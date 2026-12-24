@@ -478,3 +478,20 @@ function test_cart_quote_pressed_again_adds_only_what_the_cart_lacks()
 		pg_assert_true(strpos($body, 'pg_cart_quote_plan_missing(') !== false, $function . ' asks what the cart lacks');
 	}
 }
+
+// The list called a quote of a sold piece "Open" and nothing else, while its
+// link told the customer that nothing on it can be ordered.
+function test_cart_quote_list_says_what_an_open_quote_can_no_longer_sell()
+{
+	$lines = array(array('product_id' => 97, 'quantity' => 1), array('product_id' => 98, 'quantity' => 1));
+	$one = cart_quotes_test_product(array('inventory' => '1', 'inventory_quantity' => '1'));
+	$sold = cart_quotes_test_product(array('inventory' => '1', 'inventory_quantity' => '0'));
+
+	pg_assert_same('', pg_cart_quote_unorderable_text($lines, array(97 => $one, 98 => $one)), 'both can be ordered');
+	pg_assert_same('1 of 2 products cannot be ordered now.', pg_cart_quote_unorderable_text($lines, array(97 => $sold, 98 => $one)), 'one sold');
+	pg_assert_same('None of the products of this cart quote can be ordered now.', pg_cart_quote_unorderable_text($lines, array(97 => $sold)), 'one sold, one deleted');
+	pg_assert_same('', pg_cart_quote_unorderable_text(array(), array()), 'a quote with no line');
+
+	pg_assert_contains("'product_id' => (int) \$line['product_id']", pg_test_function_source('pg_cart_quote_panel_rows'), 'the rows name their products');
+	pg_assert_contains('pg_cart_quote_unorderable_text(', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_cart_quotes.php'), 'the list says it');
+}
