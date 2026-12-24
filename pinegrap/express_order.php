@@ -1789,6 +1789,9 @@ if (ECOMMERCE_SHIPPING) {
         // If the country has been selected and the state has also been selected or the state is not
         // required, then check if items are valid for destination.
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_forced_methods.php');
+        $refused_names = array();
+
         if ($country and ($state or !$state_required)) {
 
             $items = db_items(
@@ -1804,26 +1807,13 @@ if (ECOMMERCE_SHIPPING) {
                     AND (order_items.ship_to_id = '" . e($recipient['id']) . "')
                 ORDER BY order_items.id");
 
-            // Loop through the items for this recipient in order to determine if any are not valid for
-            // the destination.
-            foreach ($items as $item) {
+            // Every product that may not go there is named at once, under a
+            // field of the recipient's own: errors of one field replace each
+            // other, and the shopper would meet the products one by one.
+            $refused_names = pg_shipping_refused_names($items, $country, $state);
 
-                // If product is not valid for destination then return error
-                if (!validate_product_for_destination($item['product_id'], $country, $state)) {
-
-                    // If product restriction message is set, then use it
-                    if (ECOMMERCE_PRODUCT_RESTRICTION_MESSAGE) {
-                        $message = ECOMMERCE_PRODUCT_RESTRICTION_MESSAGE;
-
-                    // Otherwise product restriction message is not set, so use default message
-                    } else {
-                        $message = lang('Sorry, this item cannot be delivered to the specified shipping address. Please remove it from your order to continue.');
-                    }
-
-                    $message .= ' (' . pg_product_pair_name($item['name'], $item['short_description']) . ')';
-
-                    $liveform->mark_error('', h($message) . $output_message_ship_to_name);
-                }
+            if (!empty($refused_names)) {
+                $liveform->mark_error($prefix . 'destination', h(pg_shipping_refused_text($refused_names, ECOMMERCE_PRODUCT_RESTRICTION_MESSAGE)) . $output_message_ship_to_name);
             }
         }
 
@@ -1953,8 +1943,10 @@ if (ECOMMERCE_SHIPPING) {
             $liveform->set($prefix . 'method', '');
         }
 
-        // If the order has been submitted then require shipping method
-        if ($order_submitted) {
+        // If the order has been submitted then require shipping method. A
+        // product that may not go there has its own message: the address and
+        // the methods are not at fault, and no method is offered.
+        if ($order_submitted && empty($refused_names)) {
 
             // Nothing picked because nothing could be: no enabled method
             // serves this address. "Please select a shipping method" sends
