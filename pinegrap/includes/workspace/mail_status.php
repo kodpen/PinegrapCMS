@@ -217,6 +217,11 @@ function ws_mail_conversation_set($viewer, $conversation_id, $changes)
         ws_notify($holder, 'mail_assigned', array('channel_id' => (int) $channel['id'], 'message_id' => (int) $conversation['message_id'], 'actor_id' => (int) $viewer['id']));
     }
 
+    // It went to a stand-in: its channel says for whom.
+    if (function_exists('ws_mail_away_given_line')) {
+        ws_mail_away_given_line($conversation, $channel, (int) ($checked['meant_for'] ?? 0), $holder);
+    }
+
     // Closed: subscribers and the satisfaction surveys that follow a mail
     // conversation hear it (ids only, as workspace.mail.received). Opened
     // again: a survey still waiting for it is not sent.
@@ -280,6 +285,9 @@ function ws_mail_conversation_check($viewer, $conversation_id, $changes)
     }
 
     $assign = (string) ($changes['assign'] ?? '');
+    // Who it is given to when a stand-in may hold it for them; answered as
+    // meant_for beside the fields.
+    $meant_for = 0;
 
     // Somebody else holds it only where they may answer it, and only with
     // an account that can still sign in. The current holder sent back is no
@@ -297,7 +305,8 @@ function ws_mail_conversation_check($viewer, $conversation_id, $changes)
     // Given to somebody who is away: their stand-in holds it, where the
     // stand-in may answer (mail_away.php). Taking it oneself stays.
     if (ctype_digit($assign) && ((int) $assign > 0) && ((int) $assign !== (int) $viewer['id']) && empty($changes['as_it_was']) && function_exists('ws_mail_away_stand_in')) {
-        $changes['assign'] = (string) ws_mail_away_stand_in((int) $assign, $channel);
+        $meant_for = (int) $assign;
+        $changes['assign'] = (string) ws_mail_away_stand_in($meant_for, $channel);
     }
 
     // The priority is kept only once its column is there (mail_priority.php).
@@ -322,7 +331,7 @@ function ws_mail_conversation_check($viewer, $conversation_id, $changes)
         $changed['fields']['assignee_id'] = 0;
     }
 
-    return array('ok' => true, 'error' => '', 'conversation' => $conversation, 'channel' => $channel, 'fields' => $changed['fields']);
+    return array('ok' => true, 'error' => '', 'conversation' => $conversation, 'channel' => $channel, 'fields' => $changed['fields'], 'meant_for' => $meant_for);
 }
 
 /**

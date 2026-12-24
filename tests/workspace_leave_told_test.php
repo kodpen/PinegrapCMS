@@ -196,7 +196,7 @@ function test_workspace_leave_told_given_line()
 	pg_assert_same('Given to Bora, as Ayla is away: Order @user:5', ws_mail_away_given_text('Bora', 'Ayla', "Order  <@user:5>\n"), 'no tag of the sender stays live');
 	pg_assert_contains('(no subject)', ws_mail_away_given_text('Bora', 'Ayla', ' '));
 
-	foreach (array('ws_mail_rules_run') as $function) {
+	foreach (array('ws_mail_conversation_set', 'ws_mail_rules_run') as $function) {
 		pg_assert_contains('ws_mail_away_given_line(', pg_test_function_source($function), $function . ' writes the line');
 	}
 }
