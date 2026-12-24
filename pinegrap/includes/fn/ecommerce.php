@@ -3091,9 +3091,10 @@ function update_order_item_prices()
         && !pg_cart_payment_waits($_SESSION['ecommerce'] ?? null, $_SERVER['REQUEST_METHOD'] ?? '', pg_payment_is_return_mode($_GET['mode'] ?? ''));
     // loop through all order items
     foreach ($order_items as $key => $value) {
-        // If a product was found for the order item and the product is enabled,
-        // then continue to determine if price needs to be updated.
-        if (($order_items[$key]['product_id']) && ($order_items[$key]['product_enabled'] == 1)) {
+        // If the product of the order item can still be sold, or the line is
+        // saved for later and may come back with its product, then continue
+        // to determine if price needs to be updated.
+        if (!pg_cart_line_gone($order_items[$key]['product_id'], $order_items[$key]['product_enabled'], $order_items[$key]['saved'])) {
             // The order names the product by the item code it has when it is
             // placed: the packing slip, the shipping export and the ERP read it.
             if ((string) $order_items[$key]['product_name'] !== (string) $order_items[$key]['current_name']) {
@@ -3123,7 +3124,7 @@ function update_order_item_prices()
                 }
             }
             // Otherwise a product was not found for order item (an admin recently deleted product),
-            // or product is now disabled, so remove order item from cart.
+            // or product of a line in the cart is now disabled, so remove order item.
         } else {
             pg_cart_gone_line_keep((int) ($_SESSION['ecommerce']['order_id'] ?? 0), $order_items[$key]);
             remove_order_item($order_items[$key]['id']);

@@ -908,7 +908,7 @@ function get_catalog_detail($properties) {
                     $output_quantity_row =
                         '<tr id="quantity_row">
                             <td><strong><label for="quantity_' . $page_id . '">' . lang('Qty') . ':</label></strong></td>
-                            <td class="mobile_left">' . $form->output_field(array('type'=>'number', 'name'=>'quantity', 'id'=>'quantity_' . $page_id, 'size'=>'3', 'maxlength'=>'9', 'min'=>'1', 'max'=>'999999999', 'value'=>'1', 'class'=>'software_input_text')) . '</td>
+                            <td class="mobile_left">' . $form->output_field(array('type'=>'text', 'inputmode'=>'numeric', 'autocomplete'=>'off', 'name'=>'quantity', 'id'=>'quantity_' . $page_id, 'size'=>'3', 'maxlength'=>'9', 'value'=>'1', 'class'=>'software_input_text')) . '</td>
                         </tr>';
                 }
                 

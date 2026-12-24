@@ -134,13 +134,14 @@ function test_stepper_reads_what_the_box_holds()
 		. ' dispatchEvent: function () {}, matches: function () { return this.type === "text" && this.name.indexOf("quantities[") === 0; } }, more || {});'
 		. ' box.closest = function () { return null; }; on.keydown({ key: key, target: box, preventDefault: function () { stopped = true; } }); return [box.value, stopped]; }'
 		. 'console.log(JSON.stringify([press("2", "ArrowUp"), press("2", "ArrowDown"), press("0", "ArrowDown"), press("", "ArrowDown"), press("1.250", "ArrowUp"),'
-		. ' press("1,250", "ArrowUp"), press("1,5", "ArrowUp"), press("5", "ArrowUp", {max: "5"}), press("2", "a"), press("2", "ArrowUp", {type: "number"}), press("2", "ArrowUp", {readOnly: true})]));');
+		. ' press("1,250", "ArrowUp"), press("1,5", "ArrowUp"), press("5", "ArrowUp", {max: "5"}), press("2", "a"), press("2", "ArrowUp", {type: "number"}), press("2", "ArrowUp", {readOnly: true}),'
+		. ' press("2", "ArrowUp", {name: "quantity"}), press("2", "ArrowUp", {name: "quantity[7]"}), press("2", "ArrowUp", {name: "product_7"}), press("2", "ArrowUp", {name: "phone"}), press("2", "ArrowDown", {name: "quantity", min: "2"})]));');
 	$out = array();
 	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
 	unlink($file);
 	pg_assert_same(0, $code, implode("\n", $out));
 
 	$answer = json_decode(implode("\n", $out), true);
-	pg_assert_same(array('3', '1', '0', '0', '1251', '1251', '2', '5', '2', '2', '2'), array_column($answer, 0));
+	pg_assert_same(array('3', '1', '0', '0', '1251', '1251', '2', '5', '2', '2', '2', '3', '3', '3', '2', '2'), array_column($answer, 0));
 	pg_assert_same(false, $answer[8][1], 'typing goes on');
 }

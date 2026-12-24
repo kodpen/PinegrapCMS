@@ -1063,9 +1063,9 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             if ($region_type === 'catalog_item_view') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
                 $product_group_id = isset($cfg['product_group_id']) ? (int)$cfg['product_group_id'] : 0;
-                return pg_sw_name_quantity_boxes(
+                return pg_sw_name_quantity_boxes(pg_sw_quantity_boxes_as_text(
                     _render_system_widget_catalog_item_view($product_group_id, $tree_json, $sid, $cfg), '/^quantity$/'
-                );
+                ), '/^quantity$/');
             }
 
             // 'form_item_view' — single submitted-form detail. Reads ?r= from URL,
@@ -1156,9 +1156,9 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
                 // The visitor's last submit is read before rendering: the
                 // widget drops the form from the session as it draws.
                 $legal_values = pg_legal_documents_form_values('express_order');
-                return pg_legal_documents_inject(pg_market_cart_drawn(function () use ($tree_json, $sid, $cfg) {
+                return pg_legal_documents_inject(pg_sw_quantity_boxes_as_text(pg_market_cart_drawn(function () use ($tree_json, $sid, $cfg) {
                     return _render_system_widget_express_order($tree_json, $sid, $cfg);
-                }), $legal_values);
+                }), '/^quantity\[\d+\]$/'), $legal_values);
             }
 
             // 'order_view' — renders a single completed order (id from $_GET['order_id']).

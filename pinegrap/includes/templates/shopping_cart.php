@@ -194,7 +194,7 @@ if (!defined('PG_INIT_LOADED')) {
 	<?php if ($quick_add['quantity']): ?>
 	<div id="quick_add_quantity_row" class="form-group">
 		<label for="quick_add_quantity"><?=h(lang('Qty'))?></label>
-		<input type="number" name="quick_add_quantity" id="quick_add_quantity" class="form-control">
+		<input type="text" inputmode="numeric" autocomplete="off" name="quick_add_quantity" id="quick_add_quantity" class="form-control">
 	</div>
 	<?php endif ?>
 	<?php if ($quick_add['amount']): ?>
@@ -510,7 +510,7 @@ if (!defined('PG_INIT_LOADED')) {
 							<label for="quantity[<?=$item['id']?>]" class="visible-xs-inline-block">
 							<?=h(lang('Qty'))?>
 							</label>
-							<input type="number" name="quantity[<?=$item['id']?>]" id="quantity[<?=$item['id']?>]" aria-label="<?=h(lang('Quantity'))?>: <?=h($item['short_description'])?>" class="form-control" style="min-width: 5em">
+							<input type="text" inputmode="numeric" autocomplete="off" name="quantity[<?=$item['id']?>]" id="quantity[<?=$item['id']?>]" aria-label="<?=h(lang('Quantity'))?>: <?=h($item['short_description'])?>" class="form-control" style="min-width: 5em">
 						</div>
 						<?php endif ?>
 						<?php endif ?>
@@ -906,7 +906,7 @@ if (!defined('PG_INIT_LOADED')) {
 							<label for="quantity[<?=$item['id']?>]" class="visible-xs-inline-block">
 							<?=h(lang('Qty'))?>
 							</label>
-							<input type="number" name="quantity[<?=$item['id']?>]" id="quantity[<?=$item['id']?>]" aria-label="<?=h(lang('Quantity'))?>: <?=h($item['short_description'])?>" class="form-control" style="min-width: 5em">
+							<input type="text" inputmode="numeric" autocomplete="off" name="quantity[<?=$item['id']?>]" id="quantity[<?=$item['id']?>]" aria-label="<?=h(lang('Quantity'))?>: <?=h($item['short_description'])?>" class="form-control" style="min-width: 5em">
 						</div>
 						<?php endif ?>
 						<?php endif ?>
