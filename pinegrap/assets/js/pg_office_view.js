@@ -274,12 +274,61 @@
         return filled;
     }
 
+    // The rows of a sheet that are drawn: those the file hides (row.hide)
+    // are left out unless `all`.
+    function drawnRows(rows, all) {
+        return all ? rows : rows.filter(function (row) { return !row.hide; });
+    }
+
+    // The columns of a sheet the file hides, {0-based column: true}.
+    function hiddenColumns(sheet) {
+        var out = {};
+
+        ((sheet.sizes && sheet.sizes.hidden) || []).forEach(function (column) {
+            out[column] = true;
+        });
+
+        return out;
+    }
+
+    // How many rows, and how many of the first `width` columns, a sheet hides.
+    function hiddenCounts(sheet, width) {
+        return {
+            rows: sheet.rows.length - drawnRows(sheet.rows, false).length,
+            columns: Object.keys(hiddenColumns(sheet)).filter(function (column) { return parseInt(column, 10) < width; }).length
+        };
+    }
+
+    // "3 hidden rows, 1 hidden column"; '' when nothing is hidden.
+    function hiddenText(counts, strings) {
+        var parts = [];
+
+        if (counts.rows) {
+            parts.push((counts.rows === 1) ? strings.hidden_row : fill(strings.hidden_rows, counts.rows));
+        }
+
+        if (counts.columns) {
+            parts.push((counts.columns === 1) ? strings.hidden_column : fill(strings.hidden_columns, counts.columns));
+        }
+
+        return parts.join(', ');
+    }
+
     // The order a sheet's rows are shown in, as indexes into `rows`: those
-    // `view.filters` leaves ({column: {text: true}}, the texts hidden),
-    // sorted by `view.sort` ({column, down}) and kept in the file's order
-    // for equal values. The header row stays first.
+    // the file does not hide (every one with `view.all`) and `view.filters`
+    // leaves ({column: {text: true}}, the texts hidden), sorted by
+    // `view.sort` ({column, down}) and kept in the file's order for equal
+    // values. The header row, the first one drawn, stays first.
     function arrange(rows, view, changes, compare) {
-        var order = rows.map(function (row, index) { return index; });
+        var all = !!(view && view.all);
+        var order = [];
+
+        rows.forEach(function (row, index) {
+            if (all || !row.hide) {
+                order.push(index);
+            }
+        });
+
         var filters = (view && view.filters) || {};
         var columns = Object.keys(filters);
         var sort = view ? view.sort : null;
@@ -288,7 +337,7 @@
             return order;
         }
 
-        var head = headerRow(rows, changes) ? order.splice(0, 1) : [];
+        var head = headerRow(drawnRows(rows, all), changes) ? order.splice(0, 1) : [];
 
         order = order.filter(function (index) {
             return columns.every(function (column) {
@@ -348,9 +397,10 @@
 
     // Every cell of a workbook whose shown text holds `query`, whatever the
     // case: [{sheet, row (its number), column}], sheet by sheet in the order
-    // its rows are shown (orders[sheet]), row by row, left to right.
+    // its rows are shown (orders[sheet]), row by row, left to right;
+    // skips[sheet] ({column: true}) are columns not drawn, not searched.
     // `lower` lowers a text's case in the page's language.
-    function findCells(sheets, query, orders, changes, lower) {
+    function findCells(sheets, query, orders, changes, lower, skips) {
         lower = lower || function (text) { return text.toLowerCase(); };
 
         var needle = lower(String(query));
@@ -363,12 +413,13 @@
         sheets.forEach(function (sheet, index) {
             var width = sheetWidth(sheet);
             var sheetChanges = changes ? changes[index] : null;
+            var skip = (skips && skips[index]) || {};
 
             (orders[index] || []).forEach(function (place) {
                 var row = sheet.rows[place];
 
                 for (var column = 0; column < width; column++) {
-                    if (lower(cellText(row, column, sheetChanges)).indexOf(needle) !== -1) {
+                    if (!own(skip, column) && lower(cellText(row, column, sheetChanges)).indexOf(needle) !== -1) {
                         found.push({ sheet: index, row: row.n, column: column });
                     }
                 }
@@ -393,9 +444,10 @@
     }
 
     // A sheet as CSV, as the grid shows it: the rows in `order`, each cell's
-    // shown text, as wide as the last column holding a text; comma, CRLF,
-    // and a byte order mark so that a spreadsheet reads it as UTF-8.
-    function csvText(rows, order, changes) {
+    // shown text, as wide as the last column holding a text, without the
+    // columns in `skip` ({column: true}); comma, CRLF, and a byte order
+    // mark so that a spreadsheet reads it as UTF-8.
+    function csvText(rows, order, changes, skip) {
         var lines = order.map(function (place) {
             var row = rows[place];
             var width = row.cells.length;
@@ -410,7 +462,9 @@
             });
 
             for (var column = 0; column < width; column++) {
-                cells.push(cellText(row, column, changes));
+                if (!skip || !own(skip, column)) {
+                    cells.push(cellText(row, column, changes));
+                }
             }
 
             return cells;
@@ -1561,7 +1615,7 @@
     // A sheet's sizes as the reader sent them (pg_office_size_out()),
     // copied: widths by 0-based column, the default width and height, the
     // number of rows frozen on top, whether the sheet runs right to left,
-    // and whether the workbook's windows are locked (the panes cannot
+    // the columns the file hides (a list, when there are any), and whether the workbook's windows are locked (the panes cannot
     // change).
     function sheetSizes(sheet) {
         var sizes = (sheet && sheet.sizes) || {};
@@ -1572,6 +1626,10 @@
             frozen: sizes.frozen || 0,
             rtl: !!sizes.rtl
         };
+
+        if (sizes.hidden && sizes.hidden.length) {
+            out.hidden = sizes.hidden.slice();
+        }
 
         if (sizes.locked) {
             out.locked = true;
@@ -2113,6 +2171,19 @@
                 }
 
                 sizes.widths = widths;
+
+                // A hidden column is hidden wherever it moves; one inserted
+                // between two of them is in their run, as its width is.
+                if (sizes.hidden) {
+                    var inside = op === 'insert' && sizes.hidden.indexOf(at - 1) !== -1 && sizes.hidden.indexOf(at) !== -1;
+
+                    sizes.hidden = sizes.hidden.map(function (column) { return shiftAt(column, op, at); }).filter(function (column) { return column !== null; });
+
+                    if (inside) {
+                        sizes.hidden.push(at);
+                    }
+                }
+
                 out.sizes = sizes;
             }
         }
@@ -2380,19 +2451,10 @@
         return !head || head.offsetHeight > 0;
     }
 
-    // One sheet as a table. With `state` (a sheet offered for editing) the
-    // cells carry what the keyboard and the mouse need: the row number on
-    // each row, and the column by the cell's place in it. Each cell is drawn
-    // in its look (`looks`, by style number) and a number in its number
-    // format's text (row.show), with the format ranges waiting laid over
-    // it (state.look). `tools` ({order, sort, filters}) gives the
-    // rows' order as sorted and filtered, marked on the column heads.
-    function sheetTable(sheet, strings, state, looks, tools) {
-        var width = sheet.wide || 0;
-
-        sheet.rows.forEach(function (row) {
-            width = Math.max(width, row.cells.length);
-        });
+    // How many columns a sheet's table has: its cells', and with `state` the
+    // columns a protected sheet opens.
+    function gridWidth(sheet, state) {
+        var width = Math.max(sheet.wide || 0, sheetWidth(sheet));
 
         // A column opened by its style holds no cell in the file until one
         // is typed into it, so a protected sheet is drawn out to the last
@@ -2404,6 +2466,21 @@
             });
         }
 
+        return width;
+    }
+
+    // One sheet as a table. With `state` (a sheet offered for editing) the
+    // cells carry what the keyboard and the mouse need: the row number on
+    // each row, and the column by the cell's place in it. Each cell is drawn
+    // in its look (`looks`, by style number) and a number in its number
+    // format's text (row.show), with the format ranges waiting laid over
+    // it (state.look). `tools` ({order, sort, filters, skip}) gives the
+    // rows' order as sorted and filtered, marked on the column heads, and
+    // the columns not drawn ({column: true}): their cells stay in the
+    // table, `hidden`, so a cell's place in its row is its column.
+    function sheetTable(sheet, strings, state, looks, tools) {
+        var width = gridWidth(sheet, state);
+        var skip = (tools && tools.skip) || {};
         var table = el('table', 'office-sheet');
         var index = state ? rangeIndex(sheet) : null;
         var head = el('thead');
@@ -2424,6 +2501,7 @@
                 sizeCell(th, widthPx(sizes.widths[column]));
             }
 
+            th.hidden = own(skip, column);
             headRow.appendChild(th);
         }
 
@@ -2454,6 +2532,8 @@
                 var value = (column < row.cells.length) ? row.cells[column] : '';
                 var td = el('td');
                 var drawn = null;
+
+                td.hidden = own(skip, column);
 
                 if (state) {
                     var address = columnName(column) + row.n;
@@ -2663,13 +2743,19 @@
         var stepHistory = listHistory(100);
 
         // Per sheet, by its id in the book, how its rows are shown ({sort:
-        // {column, down}, filters: {column: {text: true}}}); nothing of it
-        // is written to the file. A sheet sorted or filtered is only looked
+        // {column, down}, filters: {column: {text: true}}, all: true with
+        // the rows and columns the file hides); nothing of it is written to
+        // the file. A sheet sorted or filtered is only looked
         // at, so that a selection, a range and a row's place on the grid
         // stay the file's. `finder` is the search through the workbook.
         var views = {};
         var tools = el('div', 'office-tools');
         var toolParts = {};
+
+        // The line under the sheet: the rows and columns the file hides.
+        var hiddenLine = el('div', 'office-note d-flex flex-wrap align-items-center gap-2');
+        var hiddenSaid = el('span');
+        var hiddenButton = el('button', 'pg-button pg-button-quiet pg-button-sm');
         var finder = { query: '', list: [], at: -1 };
         var compare = plainCompare;
         var lower = function (text) { return text.toLowerCase(); };
@@ -3222,6 +3308,11 @@
             return !!view && (!!view.sort || Object.keys(view.filters).length > 0);
         }
 
+        // The columns of a sheet not drawn, {column: true}.
+        function skipOf(index) {
+            return viewOf(index).all ? {} : hiddenColumns(workbook.sheets[index]);
+        }
+
         // The places of a sheet's rows in the order they are shown.
         function orderOf(index) {
             return arrange(workbook.sheets[index].rows, viewOf(index), workbook.values[index], compare);
@@ -3325,7 +3416,7 @@
         // Selects a cell; with `extend` (Shift) the range runs from the
         // cell first selected to this one.
         function select(td, extend) {
-            if (!td || td.tagName !== 'TD') {
+            if (!td || td.tagName !== 'TD' || td.hidden) {
                 return;
             }
 
@@ -3382,7 +3473,8 @@
             return (first === last) ? first : first + ':' + last;
         }
 
-        // The drawn cells of a range, with their row and column.
+        // The drawn cells of a range, with their row and column; a hidden
+        // row or column among them is left as it is.
         function rangeCells(range, each) {
             if (!shown.table || !range) {
                 return;
@@ -3396,7 +3488,9 @@
                 }
 
                 for (var column = range[1]; column <= range[3] && column + 1 < tr.cells.length; column++) {
-                    each(tr.cells[column + 1], row, column);
+                    if (!tr.cells[column + 1].hidden) {
+                        each(tr.cells[column + 1], row, column);
+                    }
                 }
             });
         }
@@ -3925,6 +4019,11 @@
 
             var index = td.cellIndex + columns;
 
+            // Over the hidden columns to the next one drawn.
+            while (columns !== 0 && index >= 1 && index < target.cells.length && target.cells[index].hidden) {
+                index += columns;
+            }
+
             if (index < 1 || index >= target.cells.length) {
                 return null;
             }
@@ -4113,12 +4212,13 @@
             var start = shown.table.querySelector('tbody tr[data-row="' + range[0] + '"]');
             var rows = [];
 
-            // The drawn rows from the first selected one down.
+            // The drawn rows from the first selected one down, and each
+            // one's drawn cells from the first selected column on.
             for (var tr = start; tr; tr = tr.nextElementSibling) {
-                rows.push(tr);
+                rows.push(Array.prototype.slice.call(tr.cells, range[1] + 1).filter(function (td) { return !td.hidden; }));
             }
 
-            var reason = clipCheck(block, rows.length, start ? start.cells.length - 1 - range[1] : 0);
+            var reason = clipCheck(block, rows.length, rows.length ? rows[0].length : 0);
 
             if (reason) {
                 clipNote(reason, 0);
@@ -4130,7 +4230,7 @@
 
             block.forEach(function (values, place) {
                 values.forEach(function (value, offset) {
-                    var td = rows[place].cells[range[1] + offset + 1];
+                    var td = rows[place][offset];
 
                     cells.push({ td: td, value: value });
                     corner = td;
@@ -4138,7 +4238,7 @@
             });
 
             writeCells(cells);
-            select(rows[0].cells[range[1] + 1]);
+            select(rows[0][0]);
 
             if (corner) {
                 select(corner, true);
@@ -4162,7 +4262,7 @@
                 var above = source[0].parentNode.previousElementSibling;
 
                 rows = [source];
-                source = above ? Array.prototype.slice.call(above.cells, range[1] + 1, range[1] + 1 + rows[0].length) : null;
+                source = above ? rows[0].map(function (td) { return above.cells[td.cellIndex]; }) : null;
             }
 
             if (!source || !rows.length) {
@@ -4843,7 +4943,10 @@
         }
 
         function clearView() {
-            views[workbook.sheets[shown.index].id] = { sort: null, filters: {} };
+            var view = viewOf(shown.index);
+
+            view.sort = null;
+            view.filters = {};
             rearrange(false);
         }
 
@@ -4876,7 +4979,7 @@
         // showing it, at once; the menu stays open.
         function openFilter(column) {
             var anchor = headButton(column);
-            var values = columnValues(workbook.sheets[shown.index].rows, column, workbook.values[shown.index], compare);
+            var values = columnValues(drawnRows(workbook.sheets[shown.index].rows, viewOf(shown.index).all), column, workbook.values[shown.index], compare);
             var hidden = viewOf(shown.index).filters[column] || {};
             var items = [{ label: strings.filter_all, icon: 'bi-eye', run: function () {
                 delete viewOf(shown.index).filters[column];
@@ -5311,7 +5414,7 @@
                 return;
             }
 
-            var heads = Array.prototype.slice.call(table.querySelectorAll('thead .office-head'));
+            var heads = Array.prototype.slice.call(table.querySelectorAll('thead th:not([hidden]) .office-head'));
 
             if (heads.length) {
                 heads[0].tabIndex = 0;
@@ -5337,7 +5440,9 @@
         function refind(move) {
             var orders = workbook.sheets.map(function (sheet, index) { return orderOf(index); });
 
-            finder.list = findCells(workbook.sheets, finder.query, orders, workbook.values, lower);
+            var skips = workbook.sheets.map(function (sheet, index) { return skipOf(index); });
+
+            finder.list = findCells(workbook.sheets, finder.query, orders, workbook.values, lower, skips);
 
             if (!finder.list.length) {
                 finder.at = -1;
@@ -5419,7 +5524,7 @@
             }
 
             var sheet = workbook.sheets[index];
-            var text = csvText(sheet.rows, orderOf(index), valuesNow(index));
+            var text = csvText(sheet.rows, orderOf(index), valuesNow(index), skipOf(index));
             var link = el('a');
 
             link.href = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
@@ -5541,7 +5646,7 @@
 
             if (arranged(index)) {
                 var view = viewOf(index);
-                var rows = workbook.sheets[index].rows;
+                var rows = drawnRows(workbook.sheets[index].rows, view.all);
                 var header = headerRow(rows, workbook.values[index]) ? 1 : 0;
 
                 if (view.sort) {
@@ -5740,7 +5845,7 @@
                     look: function (row, column) { return lookAt(index, row, column); },
                     formula: function (row, column) { return formulaDraw(index, row, column); },
                     number: function (row, column) { return numberDrawn(index, row, column); }
-                } : null, looks, { order: orderOf(index), sort: viewOf(index).sort, filters: viewOf(index).filters });
+                } : null, looks, { order: orderOf(index), sort: viewOf(index).sort, filters: viewOf(index).filters, skip: skipOf(index) });
                 pane.appendChild(shown.table);
                 wireHeads(shown.table, !offered);
 
@@ -5757,7 +5862,7 @@
                     // where a window opened on the workbook puts focus
                     // (pgUI's dialog focus takes [autofocus] before the
                     // first field, which is the find box).
-                    var first = shown.table.querySelector('tbody td');
+                    var first = shown.table.querySelector('tbody td:not([hidden])');
 
                     if (first) {
                         first.tabIndex = 0;
@@ -5783,7 +5888,38 @@
             drawBar();
             drawStatus();
             drawTools();
+            drawHidden();
         }
+
+        // Says under the sheet how many rows and columns the file hides,
+        // with the button that draws them and leaves them out again; no
+        // line on a sheet that hides none.
+        function drawHidden() {
+            var sheet = workbook.sheets[shown.index];
+            var text = hiddenText(hiddenCounts(sheet, gridWidth(sheet, editable && !!sheet.edit)), strings);
+
+            hiddenSaid.textContent = text;
+            hiddenButton.textContent = viewOf(shown.index).all ? strings.hidden_hide : strings.hidden_show;
+            hiddenLine.hidden = text === '';
+        }
+
+        // Draws the hidden rows and columns, or leaves them out again.
+        // Rows drawn above move the ones on show: the pane keeps its place.
+        hiddenButton.type = 'button';
+        hiddenButton.addEventListener('click', function () {
+            var scroll = [pane.scrollTop, pane.scrollLeft];
+            var view = viewOf(shown.index);
+
+            // What is being typed is kept before its cell is drawn again.
+            closeEditor(true);
+            view.all = !view.all;
+            rearrange(false);
+            pane.scrollTop = scroll[0];
+            pane.scrollLeft = scroll[1];
+        });
+        hiddenLine.hidden = true;
+        hiddenLine.appendChild(hiddenSaid);
+        hiddenLine.appendChild(hiddenButton);
 
         tabs.setAttribute('role', 'tablist');
         tabs.setAttribute('aria-label', strings.sheets || '');
@@ -5966,6 +6102,7 @@
         }
 
         book.appendChild(pane);
+        book.appendChild(hiddenLine);
 
         if (editable) {
             book.appendChild(status);
@@ -12207,7 +12344,10 @@
             findCells: findCells,
             csvField: csvField,
             csvText: csvText,
-            csvName: csvName
+            csvName: csvName,
+            hiddenColumns: hiddenColumns,
+            hiddenCounts: hiddenCounts,
+            hiddenText: hiddenText
         },
         // A workbook's waiting changes as one ordered list, and the workbook
         // it leaves.
