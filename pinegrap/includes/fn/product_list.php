@@ -159,6 +159,14 @@ function pg_product_list_filters($ships = null)
             'where' => pg_product_no_zone_where());
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_shown_in.php');
+
+    $filters['no_group_products'] = array(
+        'label' => lang('On sale, in no group'),
+        'description' => lang('Products on sale in no product group: the shop\'s lists and its search do not show them.') . ' '
+            . lang(array('string' => 'Select them and choose a group with "{var:1}".', 'vars' => array(lang('Modify Selected')))),
+        'where' => pg_product_on_sale_no_group_where());
+
     if (pg_bundles_ready()) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
 
@@ -274,7 +282,7 @@ function pg_product_list_column_codes($filter, $tax, $compare_at, $custom_labels
         $codes[] = 'product_form';
     }
 
-    if ($in(array('all_products', 'out_of_stock_products', 'low_stock_products', 'no_picture_products', 'no_zone_products', 'off_sale_part_bundles', 'seo_weak_products', 'seo_struct_error_products'))) {
+    if ($in(array('all_products', 'out_of_stock_products', 'low_stock_products', 'no_picture_products', 'no_zone_products', 'no_group_products', 'off_sale_part_bundles', 'seo_weak_products', 'seo_struct_error_products'))) {
         $codes = array_merge($codes, array('selection_type', 'default_quantity', 'shippable'));
 
         // Beside Shippable, where quick edit chooses them.
@@ -294,7 +302,7 @@ function pg_product_list_column_codes($filter, $tax, $compare_at, $custom_labels
         $codes = array_merge($codes, array('weight', 'pwp', 'swp', 'dim', 'cont_req', 'prep', 'free_ship', 'extra_ship', 'allowed_zones', 'disallowed_zones'));
     }
 
-    if ($in(array('all_products', 'donation_products', 'membership_products', 'no_picture_products', 'no_zone_products', 'seo_weak_products', 'seo_struct_error_products'))) {
+    if ($in(array('all_products', 'donation_products', 'membership_products', 'no_picture_products', 'no_zone_products', 'no_group_products', 'seo_weak_products', 'seo_struct_error_products'))) {
         $codes[] = 'recurring_payment';
     }
 
@@ -1589,14 +1597,19 @@ function pg_product_saved_text($short_description, $sku)
 }
 
 /**
- * pg_product_saved_text() of a stored product.
+ * pg_product_saved_text() of a stored product, and whether it is on sale
+ * where no visitor finds it (product_shown_in.php).
  *
  * @param int $product_id
- * @return string
+ * @return string HTML
  */
 function pg_product_saved_notice($product_id)
 {
     $product = db_item("SELECT name, short_description FROM products WHERE id = '" . (int) $product_id . "'");
 
-    return pg_product_saved_text($product['short_description'] ?? '', $product['name'] ?? '');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_shown_in.php');
+
+    $no_group = pg_product_no_group_message($product_id);
+
+    return pg_product_saved_text($product['short_description'] ?? '', $product['name'] ?? '') . (($no_group !== '') ? '. ' . $no_group : '');
 }
