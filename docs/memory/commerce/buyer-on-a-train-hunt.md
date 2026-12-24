@@ -19,7 +19,7 @@ module: passkeys
 - A plain add to cart whose answer was lost adds again on the second press: a normal act (docs/memory/platform/visitor-slow-connection-hunt.md).
 
 ## What is left?
-- `frontend.src.js` shipping methods: a failed request is not repeated for the same address, and an older answer can land last. The walk-in queue page keeps an old place without a word. Both are `bug` issues.
+- `frontend.src.js` shipping methods: a failed request is not repeated for the same address, and an older answer can land last. The walk-in queue page keeps an old place without a word. Issues #19481 and #19482.
 - `add_to_cart.src.js` says nothing when its request fails; no page of the code prints it today.
 - Not driven: a booking, a form with a photo, a comment, the bank's page, Back after the receipt, quantity answers out of order, a registration whose answer was lost.
 
