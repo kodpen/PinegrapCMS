@@ -17,6 +17,9 @@ module: importers
 - A file without the `Variant Inventory Qty` column (a shop with more than one location) gives no count: the variant is untracked, not sold out (#13340, every tracked variant came in sold out).
 - Body (HTML) → description, Tags → keywords, Type → one category, Published `true` with Status empty or active → enabled. A SKU-less variant takes `<handle>-<n>`.
 
+## Which goods come in untaxed, as a gift card or not shipped?
+- `Variant Taxable`, `Gift Card` and `Variant Requires Shipping` are read. A file without the column takes what a new product starts with here. Symptom before: untaxed goods came in taxed, a gift card as an ordinary taxed product, a download asked for an address.
+
 ## How are customers written?
 - Key `shopify:customer:<id>` (the leading apostrophe dropped), else by address, else by line. The default address is the business address (the older `Address1`… columns are read too), `Phone` the mobile, `Note` the description.
 - An address a contact holds already is skipped and named; nothing is overwritten but a no to marketing e-mail (`import-skipped-rows.md`). Values are cut to the `contacts` column lengths (`SHOW COLUMNS`, as `import_contacts.php`).
