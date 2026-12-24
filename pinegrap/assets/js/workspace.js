@@ -7169,7 +7169,9 @@
     // The head of the card: the sender's face, name, and the message's
     // number, place and time; the chip's own words until the answer. The
     // place is the server's words (ws_message_ref_place()): a direct
-    // message's channel has no name and a mailbox carries no sign.
+    // message's channel has no name and a mailbox carries no sign. An
+    // e-mail's card under the head begins with its whole subject, so the
+    // head does not say the label again.
     function messageRefHead(chip, ref, message) {
         var head = el('div', 'ws-msgref-head');
         var who = el('div', 'ws-msgref-who');
@@ -7186,7 +7188,7 @@
         who.appendChild(el('div', 'ws-msgref-name', (message && message.sender && message.sender.name) || (ref ? ref.label : chip.textContent.trim())));
 
         if (message && ref && ref.message) {
-            who.appendChild(el('div', 'pg-text-meta ws-msgref-meta', [ref.label, ref.message.place, message.time].filter(Boolean).join(' · ')));
+            who.appendChild(el('div', 'pg-text-meta ws-msgref-meta', [ref.message.mail ? '' : ref.label, ref.message.place, message.time].filter(Boolean).join(' · ')));
         }
 
         head.appendChild(who);
@@ -10325,12 +10327,19 @@
         return box;
     }
 
-    function departmentOptions(emptyLabel) {
+    // The departments in use. stored, what the record edited holds ({ id,
+    // name }), is added when it is in the archive: a form that left it out
+    // would save another in its place.
+    function departmentOptions(emptyLabel, stored) {
         var options = [[0, emptyLabel || t('no_department')]];
 
         ((BOOT && BOOT.departments) || []).forEach(function (item) {
             options.push([item.id, item.name]);
         });
+
+        if (stored && +stored.id && !options.some(function (option) { return +option[0] === +stored.id; })) {
+            options.push([+stored.id, stored.name || t('department')]);
+        }
 
         return options;
     }
@@ -12504,7 +12513,7 @@
         contactBox.appendChild(el('div', 'form-text', CFG.customer ? t('cust_help') : t('customer_help')));
         general.appendChild(contactBox);
 
-        var dept = select(departmentOptions(), channel && channel.department ? channel.department.id : (defaults.department_id || 0));
+        var dept = select(departmentOptions('', channel && channel.department), channel && channel.department ? channel.department.id : (defaults.department_id || 0));
         dept.id = nextId('ws-ch-dept-');
         general.appendChild(formRow(t('department'), dept));
 
@@ -17751,7 +17760,16 @@
             // A discussion is concluded, never archived or brought back.
             if (channel.can_manage && (channel.kind !== 'thread')) {
                 item(channel.archived ? t('unarchive') : t('archive'), 'bi-archive', function () {
-                    api('ws_channel_archive', { channel_id: channel.id, archive: channel.archived ? 0 : 1 }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
+                    if (channel.archived) {
+                        window.PGWsChannelBack.bring(channel).then(function (done) {
+                            if (done) {
+                                self.reloadChannels(channel.id);
+                            }
+                        }).catch(fail);
+                        return;
+                    }
+
+                    api('ws_channel_archive', { channel_id: channel.id, archive: 1 }).then(function () { self.reloadChannels(channel.id); }).catch(fail);
                 });
             }
 
@@ -36053,7 +36071,8 @@
 
         // A department item needs its department: no empty choice, and a
         // lead who is no settings holder is offered the departments they lead.
-        var deptChoices = departmentOptions().slice(1).filter(function (option) {
+        // The item's own department stays in the list, archived or not.
+        var deptChoices = departmentOptions('', event ? { id: event.department_id, name: event.department ? event.department.name : '' } : null).slice(1).filter(function (option) {
             return rights.settings || rights.leads.indexOf(option[0]) !== -1
                 || (event && String(event.department_id) === String(option[0]));
         });

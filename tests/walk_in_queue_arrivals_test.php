@@ -79,6 +79,29 @@ function test_walk_in_queue_arrivals_booking_pick_is_the_live_one_nearest_now_no
 	pg_assert_same(null, pg_waiting_booking_pick(array(), array(), $now));
 }
 
+// A family books with one phone: the name typed with it tells whose booking
+// it is, whatever is nearest.
+function test_walk_in_queue_arrivals_booking_pick_goes_by_the_name_given()
+{
+	$now = 1800000000;
+	$rows = array(
+		array('id' => 1, 'start_at' => $now + 600, 'status' => 'confirmed', 'name' => 'Mehmet Yılmaz'),
+		array('id' => 2, 'start_at' => $now + 7200, 'status' => 'confirmed', 'name' => 'Zeynep Yılmaz'),
+		array('id' => 3, 'start_at' => $now + 9000, 'status' => 'confirmed', 'name' => 'Zeynep Yılmaz'),
+	);
+
+	pg_assert_same(2, (int) pg_waiting_booking_pick($rows, array(), $now, 'ZEYNEP YILMAZ')['id'], 'her own, the nearest of two');
+	pg_assert_same(2, (int) pg_waiting_booking_pick($rows, array(), $now, 'Zeynep')['id'], 'a first name alone');
+	pg_assert_same(3, (int) pg_waiting_booking_pick($rows, array(2), $now, 'Zeynep Yılmaz')['id'], 'the first already in the queue');
+	pg_assert_same(1, (int) pg_waiting_booking_pick($rows, array(), $now, '')['id'], 'no name: the nearest');
+	pg_assert_same(1, (int) pg_waiting_booking_pick($rows, array(), $now, 'Can Demir')['id'], 'nobody of that name: the nearest');
+
+	$tickets = (string) preg_replace('/\s+/', ' ', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/walk_in_queue_tickets.php'));
+	$arrivals = (string) preg_replace('/\s+/', ' ', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/walk_in_queue_arrivals.php'));
+	pg_assert_contains("pg_waiting_booking_find(\$place, \$values['phone'], \$values['email'], \$now, \$values['name'])", $tickets, 'the name typed is handed on');
+	pg_assert_contains('SELECT id, start_at, status, phone, email, name FROM bookings', $arrivals, 'the booking\'s name is read');
+}
+
 function test_walk_in_queue_arrivals_day_bounds_are_the_site_day()
 {
 	$zone = date_default_timezone_get();

@@ -558,6 +558,39 @@ function erp_invoice_source_direction_check($invoice, $direction)
 }
 
 /**
+ * What a draft holds, as one digest: the header fields and the lines its form
+ * writes. What the save works out itself (the totals, the copy of the
+ * account) and the rows' ids are left out, so a save that changes nothing
+ * leaves the digest as it was. Pure.
+ *
+ * @param array $invoice the erp_invoices row
+ * @param array $lines   its erp_invoice_items rows in line order
+ * @return string
+ */
+function erp_invoice_draft_digest($invoice, $lines)
+{
+    $pick = function ($row, $fields) {
+        $out = array();
+        foreach ($fields as $field) {
+            $out[] = (string) ($row[$field] ?? '');
+        }
+        return $out;
+    };
+
+    $parts = array($pick($invoice, array('direction', 'account_id', 'issue_date', 'due_date', 'currency', 'exchange_rate',
+        'supplier_invoice_no', 'supplier_invoice_date', 'notes')));
+
+    foreach ($lines as $line) {
+        $parts[] = $pick($line, array('product_id', 'description', 'quantity', 'unit_code', 'unit_price', 'offer_id',
+            'offer_discount_rate', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate', 'source_line'));
+    }
+
+    // serialize() rather than json_encode(): it takes a text that is not
+    // valid UTF-8 as it is.
+    return sha1(serialize($parts));
+}
+
+/**
  * Save a typed invoice as a draft, or rewrite an existing draft.
  *
  * A draft takes no number and posts nothing: it is the header and the lines,
@@ -574,9 +607,13 @@ function erp_invoice_source_direction_check($invoice, $direction)
  *                           supplier_invoice_no, supplier_invoice_date, notes,
  *                           series, lines (see erp_manual_lines_build()),
  *                           created_by; quote_id, purchase_order_id and
- *                           late_fee_through only when the caller names them
+ *                           late_fee_through only when the caller names them;
+ *                           stored_was, the digest the draft had when it was
+ *                           opened (erp_invoice_draft_digest()): another one
+ *                           refuses the save
  * @param int   $invoice_id  0 to create, otherwise the draft to rewrite
- * @return array ['success' => bool, 'invoice_id' => int, 'error' => string]
+ * @return array ['success' => bool, 'invoice_id' => int, 'error' => string],
+ *               with 'stale' => true and 'stored_digest' on that refusal
  */
 function erp_invoice_draft_save($data, $invoice_id = 0)
 {
@@ -695,6 +732,22 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
         if ((string) $existing['status'] !== 'draft') {
             erp_tx_rollback();
             return $fail(lang('Only a draft can be edited. An issued invoice is corrected with a return.'));
+        }
+
+        // Every save writes the draft whole, so one from a screen opened
+        // before somebody else's save would take that person's lines away.
+        // The lines are read with a lock: a plain read inside a transaction
+        // begun earlier would still see them as they were then.
+        if ((string) ($data['stored_was'] ?? '') !== '') {
+            $stored_digest = erp_invoice_draft_digest($existing, (array) db_items("SELECT * FROM erp_invoice_items WHERE invoice_id = '" . $invoice_id . "' ORDER BY line_no ASC, id ASC FOR UPDATE"));
+
+            if ($stored_digest !== (string) $data['stored_was']) {
+                erp_tx_rollback();
+                return array_merge(
+                    $fail(lang('Somebody changed this draft while you were editing it, so it was neither saved nor issued. What you typed is still here: look at the saved draft in another tab, then save or issue again to replace it.')),
+                    array('stale' => true, 'stored_digest' => $stored_digest)
+                );
+            }
         }
 
         // A draft made from a purchase order stays a purchase, a late fee

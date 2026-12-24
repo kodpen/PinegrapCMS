@@ -29,4 +29,4 @@ Rows as in the count, `base-currency-amounts-settings.md`; the rule is the owner
 - The rate history: when `currency_rates` has no row for the new base on a day, the cross rate is read from that day's rows under the old base. No row is written.
 - Sums kept with no code in the visitor and customer summaries (`customer_values` and the like): converted, or computed again where a pass builds them.
 
-Related: docs/memory/commerce/base-currency-move-rules.md, docs/memory/commerce/base-currency-move-catalogue.md, docs/memory/plans/base-currency-move.md
+Related: docs/memory/commerce/base-currency-move-rules.md, docs/memory/commerce/base-currency-move-catalogue.md

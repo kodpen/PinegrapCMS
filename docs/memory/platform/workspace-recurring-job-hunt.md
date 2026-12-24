@@ -13,6 +13,7 @@ description: Bug hunt of the Workspace repeating tasks job (2026-12-10): a copy 
 
 ## Who is a copy made as once the setter left? (#14887, PR #14939, #18898)
 - `ws_recurrence_actor()` picks with the pure `ws_recurrence_actor_id()`: the person who set the repeat while on the team and able to write in the task's channel; else the newest copy's first assignee who is and can; else nobody. A repeated task stays in its channel; an archived one is asked as if open (`ws_channel_unarchived()`).
+- A setter who may give work to nobody on the newest copy any more (they led their department) gives way to its first assignee too, and the note says so (`ws_recurrence_actor_note()`, #19051); a copy with nobody on it stays the setter's.
 - Never an administrator. Nothing is stored: the pick is made for each copy, so series that stopped before the fix only for this reason are not revived, active ones carry on.
 - The first copy made in the new name gets a note from that person: "The person who set this repeat has left the team, so the repeat now runs in the name of …" ("… no longer writes in its channel …" while still on the team). A later copy made as the same person (the newest copy's creator) adds none.
 - Nobody left: the series ends as `failed` (Site Log line as before) and `ws_recurrence_tell_stopped()` writes a system line in the task's channel (not an archived one): "The repeat of task T-… stopped: …".

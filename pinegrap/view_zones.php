@@ -105,6 +105,7 @@ pg_page_shell([
                 'primary' => array('label' => lang('Create'), 'url' => 'add_zone.php', 'icon' => 'bi-plus-circle'),
                 'search'  => array(pg_list_table_search_box('view_zones'), pg_list_sort_menu('view_zones.php', $sort_columns, $sort_levels, $sort_default)),
             )) . '
+            ' . $liveform->output_notices() . '
             ' . $liveform->get_warnings() . '
             ' . pg_list_table_html($list['source'], $list['page'], lang('All Shipping Zones')) . '
         </div>
