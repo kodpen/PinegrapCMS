@@ -36,9 +36,26 @@ function test_erp_statement_supplier_number_is_named()
 	pg_assert_same('S-7', $named[4]['description'], 'no number of the store: the supplier\'s alone');
 }
 
+// A payment typed without a description was an empty line on the letter.
+function test_erp_statement_money_without_words_is_named()
+{
+	$rows = erp_statement_money_words(array(
+		array('doc_type' => 'payment', 'doc_id' => '2', 'description' => ' '),
+		array('doc_type' => 'collection', 'doc_id' => '3', 'description' => ''),
+		array('doc_type' => 'payment', 'doc_id' => '4', 'description' => 'Rent <b>'),
+		array('doc_type' => 'invoice', 'doc_id' => '5', 'description' => ''),
+	));
+
+	pg_assert_same(lang('Payment') . ' #2', $rows[0]['description']);
+	pg_assert_same(lang('Receipt') . ' #3', $rows[1]['description']);
+	pg_assert_same('Rent <b>', $rows[2]['description'], 'typed words stay');
+	pg_assert_same('', $rows[3]['description'], 'only money movements are named');
+}
+
 function test_erp_statement_supplier_number_is_read_by_the_statement()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/ledger.php');
 
 	pg_assert_contains('erp_statement_supplier_numbers(', substr($source, (int) strpos($source, 'function erp_account_statement(')), 'every reader of the statement sees it');
+	pg_assert_contains('erp_statement_money_words(', substr($source, (int) strpos($source, 'function erp_account_statement(')), 'the money too');
 }

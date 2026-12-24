@@ -377,6 +377,29 @@ function erp_statement_supplier_numbers(array $rows, array $numbers)
 }
 
 /**
+ * The statement's rows with a receipt or payment that was recorded without a
+ * description named by its kind and number ("Payment #12"): the
+ * reconciliation letter showed it as an amount with nothing beside it. Pure.
+ *
+ * @param array $rows  erp_account_transactions rows
+ * @return array
+ */
+function erp_statement_money_words(array $rows)
+{
+    $words = array('payment' => lang('Payment'), 'collection' => lang('Receipt'));
+
+    foreach ($rows as $index => $row) {
+        $word = $words[(string) $row['doc_type']] ?? '';
+
+        if (($word !== '') && (trim((string) $row['description']) === '')) {
+            $rows[$index]['description'] = $word . ' #' . (int) $row['doc_id'];
+        }
+    }
+
+    return $rows;
+}
+
+/**
  * An account's movements with a running balance.
  *
  * Ordered the way the ledger is keyed (date, then id) so the running figure is
@@ -414,7 +437,7 @@ function erp_account_statement($account_id, $from = '', $to = '')
         WHERE account_id = '" . $account_id . "' AND direction = 'purchase' AND supplier_invoice_no <> ''") as $invoice) {
         $numbers[(int) $invoice['id']] = (string) $invoice['supplier_invoice_no'];
     }
-    $rows = erp_statement_supplier_numbers($rows, $numbers);
+    $rows = erp_statement_money_words(erp_statement_supplier_numbers($rows, $numbers));
 
     $running = $opening;
     foreach ($rows as $index => $row) {
