@@ -11,7 +11,7 @@ description: Stock per location in the external API and MCP: GET /inventory/loca
 - `POST /inventory/transfer` (`inventory.transfer`): `pg_stock_transfer()` as the stock history's dialog, with the application owner as the moves' `user_id` (its `$options`). Answer: `product_id`, `quantity`, `from`/`to` (`location_id`, `quantity` left there), `total` (unchanged), `ref`.
 - `GET /inventory/moves` (`inventory.moves`, PR #8097): the stock history of `view_stock_moves.php`, newest first by id, cursor paged; StockMove (`api_stock_move_present()`) with `product_name` and `location_name` (null when gone), `user_id` (null for none; no user name, which `users:read` guards). Filters `product_id`, `location` (unknown: 422 `location`, where the screen drops it), `reason` (enum `pg_stock_reasons()`), `from`/`to` as moments (a bare `to` day counts whole). The WHERE is the screen's `pg_stock_move_filters()` + `pg_stock_move_condition()` plus moment bounds and cursor (`api_inventory_moves_where()`, pure). 503 `service_unavailable` before the 2026.11.0 tables. `/erp/stock/moves` is a different list: ERP document lines.
 - `inventory.php` loads `includes/fn/stock_moves.php` itself.
-- Every route is also an MCP tool (`inventory_locations`, `inventory_list`, `inventory_moves`, `inventory_transfer`); nothing else to declare.
+- Every route is also an MCP tool (`inventory_locations`, `inventory_list`, `inventory_moves`, `inventory_transfer`).
 
 ## Which scopes?
 - Reads are under `products:read` (stock was always read through products, so no `inventory:read` was added and no owner ceiling changed); the transfer under `inventory:write`.
