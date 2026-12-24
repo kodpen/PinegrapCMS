@@ -966,7 +966,7 @@ function pg_booking_agenda_list_row(array $row, array $staff, $deposit = '')
     $who = pg_booking_agenda_staff_label($staff, (int) $row['staff_id']);
     $email = (string) $row['email'];
     $phone = (string) $row['phone'];
-    $contact = h($email) . ((($email !== '') && ($phone !== '')) ? '<br>' : '') . h($phone);
+    $contact = h($email) . ((($email !== '') && ($phone !== '')) ? '<br>' : '') . pg_phone_call_link($phone);
     $badges = pg_booking_agenda_status_badges();
     $status = isset($badges[$row['status']]) ? $badges[$row['status']][0] : (string) $row['status'];
 
