@@ -12,6 +12,9 @@ description: Read receipts in the Workspace after a message is edited ("before t
 - The writer and staff see it, as they may ask in the first place (`ws_ack_can_request()`); with nobody left to ask there is no button.
 - Two presses at once tell people once: the press claims `ws_ack_requests.reminded_at`, as a reminder run does.
 
+## And through the Site API?
+- `POST /workspace/messages/{id}/ack-request` with `again: true` is the same press (`ws_ack_again_check()`, then `ws_ack_again()`): 409 when nobody asked yet or everybody has read it, 422 with `on: false`; a dry run names the people in `detail.user_ids`. The readers route marks each receipt with `before_change`.
+
 ## Who is reminded, and when?
 - Architect (2026-12-24): each person once, a day after the request or a day after joining the channel, whichever is later (`ws_channel_members.joined_at`). Before, the reminder ran once per message: who joined later counted in the total, was never reminded, and the request could not become complete.
 - After Ask again those who were told are not reminded another time; who joins after it is.

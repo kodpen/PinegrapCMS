@@ -1438,10 +1438,12 @@ function ws_api_routes()
             'dry_run'     => true,
             'returns'     => 'WorkspaceMessage',
             'summary'     => 'Ask for read receipts on a message, or stop asking',
-            'description' => 'Asks the members of the message\'s channel to say they read it, the way the message menu does: they see a button under it, and those who have not answered a day later are reminded once. Only the person who wrote the message, or an owner who is staff, may ask - a message written by an application is asked about by staff only - and only while they may write in the channel; anybody else is refused with 403. on false stops asking and drops the answers given. ack on the message says how many have read it.',
+            'description' => 'Asks the members of the message\'s channel to say they read it; those who have not answered are reminded once. Only its writer, or an owner who is staff, may ask, and only while they may write in the channel (403 otherwise). on false stops asking and drops the answers. again true asks once more those whose receipt is from before an edit and those without one; 409 when nobody asked yet or everybody has read it. ack on the message counts the readers.',
+            'details'     => 'Members see a button under the message, as with the message menu. A message written by an application is asked about by staff only. The reminder goes a day after the request, or a day after joining the channel when that is later. again drops the receipts from before the edit and tells everybody without a receipt once.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'on', 'in' => 'body', 'type' => 'bool', 'default' => true, 'description' => 'true (the default) asks for read receipts, false stops asking.'),
+                array('name' => 'again', 'in' => 'body', 'type' => 'bool', 'default' => false, 'description' => 'true asks again those who read the message before it was edited and those who have not read it. Not with on false (422).'),
             ),
         ),
 
