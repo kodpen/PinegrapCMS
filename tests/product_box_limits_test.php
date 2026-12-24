@@ -101,7 +101,7 @@ function test_product_box_limits_save_refuses_a_code_longer_than_the_column()
 	$start = strpos($source, 'function pg_pb_validate_product_post(');
 	pg_assert_true($start !== false, 'pg_pb_validate_product_post() not found');
 
-	$body = substr($source, (int) $start, 6400);
+	$body = substr($source, (int) $start, 7500);
 	pg_assert_contains("mb_strlen(\$name, 'UTF-8') > 100", $body);
 	pg_assert_true(strpos($body, 'mb_strlen') < strpos($body, 'pg_product_names_repeated('), 'length not checked before the uniqueness check');
 }
