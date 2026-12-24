@@ -5381,7 +5381,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'Comment',
 			'summary' => 'Moderate a comment',
-			'description' => 'Publish it or hold it (published), feature it or not (featured). Either value of published ends a schedule. Publishing a comment that was not published sends what the comments screen sends: the e-mail to the people watching the page and, on a form record, to the person who submitted it; the dry run says whether it would (emails). The visitor\'s words are not changed here: a verified buyer\'s review keeps its own words and stars everywhere, so message or rating sent here is refused (422, unknown_field). PATCH is accepted as well, but do not send it to an IIS server. Use POST.',
+			'description' => 'Publish it or hold it (published), feature it or not (featured). Either value of published ends a schedule. A comment\'s first publishing, and no later one, mails the people watching the page and, on a form record, the person who submitted it unless they wrote it; the dry run says whether it would (emails). The visitor\'s words are not changed here: a verified buyer\'s review keeps its own words and stars everywhere, so message or rating sent here is refused (422, unknown_field). PATCH is accepted as well, but do not send it to an IIS server. Use POST.',
 			'params'  => array(
 				array('name' => 'id',        'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'published', 'in' => 'body', 'type' => 'bool'),

@@ -765,7 +765,7 @@ function send_comment_email_to_custom_form_submitter($comment_id)
 
             return $body;
         });
-        email(array(
+        pg_comment_announce_mail(array(
             'to' => $email_address,
             'from_name' => ORGANIZATION_NAME,
             'from_email_address' => $from_email_address,
@@ -949,7 +949,7 @@ function send_comment_email_to_watchers($comment_id)
         // writer is often a watcher of the thread too, and is written to
         // again when a moderator publishes their comment.
         foreach (pg_comment_watcher_addresses($watchers, $writer_user_id, $writer_email) as $to) {
-            email(array(
+            pg_comment_announce_mail(array(
                 'to' => $to,
                 'from_name' => ORGANIZATION_NAME,
                 'from_email_address' => EMAIL_ADDRESS,
