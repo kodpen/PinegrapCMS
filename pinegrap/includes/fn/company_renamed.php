@@ -347,33 +347,78 @@ function pg_company_renamed_settings()
         'erp_invoice_template'             => lang('Invoice Template'),
         'erp_waybill_template'             => lang('Delivery Note Template'),
         'erp_reconciliation_template'      => lang('Reconciliation Letter Template'),
+        'ecommerce_preinfo_template'       => lang('Pre-Information Form'),
+        'ecommerce_contract_template'      => lang('Distance Sales Contract'),
+        'erp_invoice_mail_message'         => lang('Invoice e-mail message'),
+        'opt_in_label'                     => lang('Opt-In Label'),
+        'ecommerce_tax_exempt_label'       => lang('Tax-exempt label'),
+        'ecommerce_product_restriction_message'      => lang('Product restriction message'),
+        'ecommerce_no_shipping_methods_message'      => lang('No shipping methods message'),
+        'ecommerce_reward_program_email_subject'     => lang('Reward program') . ' (' . lang('Subject') . ')',
+        'membership_expiration_warning_email_subject' => lang('Send an expiration warning to members') . ' (' . lang('Subject') . ')',
     ) + pg_mail_recipient_settings();
+}
+
+/**
+ * The settings kept in config_text that hold texts people write, with the
+ * label of their field or card.
+ *
+ * @return array config_text name => label
+ */
+function pg_company_renamed_texts()
+{
+    return array(
+        'ecommerce_kvkk_consent_text' => lang('Explicit Consent Sentence'),
+        'booking_texts'               => lang('Bookings'),
+        'a11y_statement'              => lang('Accessibility Statement'),
+        'ap_settings'                 => lang('Fediverse account'),
+    );
 }
 
 /**
  * What still holds an old text.
  *
- * @param string $value
+ * @param string|string[] $value  the text, or the ways one text is written
  * @param string $new_value  what took its place
  * @return array replace, open (label => rows), settings (labels)
  */
 function pg_company_renamed_left($value, $new_value)
 {
     $left = array('replace' => array(), 'open' => array(), 'settings' => array());
+    $find = function ($columns) use ($value, $new_value) {
+        $parts = array();
+        $values = array();
+
+        foreach ((array) $value as $written) {
+            list($part, $taken) = pg_company_renamed_where($columns, $written, $new_value);
+            $parts[] = $part;
+            $values = array_merge($values, $taken);
+        }
+
+        return array(implode(' OR ', $parts), $values);
+    };
 
     foreach (pg_company_renamed_places() as list($tables, $live, $columns, $label, $group)) {
-        list($where, $values) = pg_company_renamed_where($columns, $value, $new_value);
+        list($where, $values) = $find($columns);
         $count = pg_address_move_count('SELECT COUNT(*) FROM ' . $tables . ' WHERE (' . $live . ') AND (' . $where . ')', $values);
 
         if ($count > 0) {
-            $left[$group][$label] = $count;
+            $left[$group][$label] = ($left[$group][$label] ?? 0) + $count;
         }
     }
 
     foreach (pg_company_renamed_settings() as $column => $label) {
-        list($where, $values) = pg_company_renamed_where(array($column), $value, $new_value);
+        list($where, $values) = $find(array($column));
 
         if (pg_schema_has('config', $column) && (pg_address_move_count('SELECT COUNT(*) FROM config WHERE ' . $where, $values) > 0)) {
+            $left['settings'][] = $label;
+        }
+    }
+
+    list($where, $values) = $find(array('value'));
+
+    foreach (pg_schema_has('config_text') ? pg_company_renamed_texts() : array() as $name => $label) {
+        if (pg_address_move_count('SELECT COUNT(*) FROM config_text WHERE (name = ?) AND (' . $where . ')', array_merge(array($name), $values)) > 0) {
             $left['settings'][] = $label;
         }
     }
