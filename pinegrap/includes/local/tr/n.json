@@ -3588,6 +3588,8 @@
     "Not read from a server": "Bir sunucudan okunmuyor",
     "Not read yet": "Henüz okunmadı",
     "Not read yet.": "Henüz okunmadı.",
+    "Not read, as the items of the list take no such field: {var:1} and {var:2} more.": "Okunmadı, çünkü listenin öğeleri böyle bir alan almıyor: {var:1} ve {var:2} tane daha.",
+    "Not read, as the items of the list take no such field: {var:1}.": "Okunmadı, çünkü listenin öğeleri böyle bir alan almıyor: {var:1}.",
     "Not read: not one of the site's files, it stays as it is.": "Okunmadı: sitenin dosyalarından biri değil, olduğu gibi kalır.",
     "Not ready": "Hazır değil",
     "Not ready for e-documents": "e-Belgeye hazır olmayan",
