@@ -64,7 +64,12 @@ function ws_meeting_url_clean($value)
 /**
  * Writes a plan item's meeting link and arms its notice:
  * WS_MEETING_REMIND_MINUTES before a timed item with a link starts. A changed
- * time or link arms it again; an all-day item, or one without a link, has none.
+ * time arms it again; an all-day item, or one without a link, has none.
+ *
+ * The lines an earlier notice wrote go when the item is armed again: they say
+ * "Starting soon" of a time that is no longer the meeting's, and while one is
+ * unread ws_notify() would fold the next notice into it. An item saved after
+ * its notice went, at the same time, tells the people it did not reach yet.
  *
  * @param int        $event_id
  * @param array|null $current   the row before the save, null for a new item
@@ -79,6 +84,49 @@ function ws_meeting_link_set($event_id, $current, $url, $starts_at)
     db("UPDATE ws_events SET meeting_url = '" . e($url) . "', remind_at = '" . $remind_at . "'"
         . ($rearm ? ", reminded_at = 0" : '') . "
         WHERE id = '" . (int) $event_id . "'");
+
+    if (!is_array($current) || ((int) $current['reminded_at'] === 0)) {
+        return;
+    }
+
+    if ($rearm) {
+        ws_inbox_delete("kind = 'meeting_soon' AND event_id = '" . (int) $event_id . "'");
+    } else {
+        ws_meeting_notice_people($event_id);
+    }
+}
+
+/**
+ * Brings the notice of a meeting already announced in line with its people:
+ * somebody added since is told while it is not over, the line of somebody
+ * taken off goes. A notice that reached nobody (the meeting was over when
+ * the job came to it) starts nothing.
+ *
+ * @param int $event_id
+ */
+function ws_meeting_notice_people($event_id)
+{
+    $told = array_map('intval', (array) db_values("SELECT user_id FROM ws_inbox WHERE kind = 'meeting_soon' AND event_id = '" . (int) $event_id . "'"));
+    $event = empty($told) ? null : db_item("SELECT * FROM ws_events WHERE id = '" . (int) $event_id . "'");
+
+    if (!is_array($event)) {
+        return;
+    }
+
+    $people = ws_event_people_ids($event);
+    $gone = array_values(array_unique(array_diff($told, $people)));
+
+    if (!empty($gone)) {
+        ws_inbox_delete("kind = 'meeting_soon' AND event_id = '" . (int) $event_id . "' AND user_id IN (" . implode(',', $gone) . ")");
+    }
+
+    if (((string) $event['meeting_url'] === '') || ((int) $event['ends_at'] <= time())) {
+        return;
+    }
+
+    foreach (array_diff($people, $told) as $user_id) {
+        ws_notify($user_id, 'meeting_soon', array('event_id' => (int) $event_id, 'actor_id' => 0));
+    }
 }
 
 /**
@@ -270,6 +318,7 @@ function ws_meeting_note_read($viewer, $note, $channel)
 {
     $lines = preg_split('/\r\n|\r|\n/', (string) $note['body']);
     $out = array('decisions' => array(), 'actions' => array());
+    $team = ws_team_members();
 
     foreach (ws_meeting_block_rows($lines, ws_meeting_block_titles('decisions')) as $index => $row) {
         $text = trim(implode(' — ', array_filter($row['cells'], 'strlen')));
@@ -296,7 +345,7 @@ function ws_meeting_note_read($viewer, $note, $channel)
             continue;
         }
 
-        $parsed = ws_command_parse_task($text);
+        $parsed = ws_meeting_action_task($viewer, $text, $channel, $team);
 
         // Brought over already: the row carries its task's tag.
         $done = (bool) preg_match('/<#task:[0-9]{1,10}>/', $text);
@@ -330,13 +379,28 @@ function ws_meeting_note_read($viewer, $note, $channel)
             'task'   => $parsed,
             'title'  => $parsed['title'],
             'people' => array_values(ws_people($parsed['assignees'])),
-            'due'    => $parsed['due_date'] ? ws_task_due_label(array('due_date' => $parsed['due_date'], 'status' => 'todo')) : lang('No due date'),
+            'due'    => $parsed['due_date'] ? ws_task_due_label(array('due_date' => $parsed['due_date'], 'due_time' => $parsed['due_time'], 'status' => 'todo')) : lang('No due date'),
             'error'  => $error,
             'done'   => $done,
         );
     }
 
     return $out;
+}
+
+/**
+ * An action item read as /task reads its line: a username typed after @ is
+ * its person, a #name a label offered on the channel's tasks.
+ *
+ * @param array      $viewer
+ * @param string     $text
+ * @param array|null $channel
+ * @param array[]    $team    ws_team_members()
+ * @return array ws_command_parse_task() with label_ids and labels
+ */
+function ws_meeting_action_task($viewer, $text, $channel, $team)
+{
+    return ws_command_task_labels($viewer, $channel, ws_command_typed_assignees(ws_command_parse_task($text), $team));
 }
 
 /**
@@ -348,7 +412,7 @@ function ws_meeting_note_read($viewer, $note, $channel)
  */
 function ws_meeting_task_data($parsed, $channel)
 {
-    return array(
+    $data = array(
         'title'            => $parsed['title'],
         'priority'         => $parsed['priority'],
         'start_date'       => $parsed['start_date'],
@@ -359,6 +423,14 @@ function ws_meeting_task_data($parsed, $channel)
         'assignees'        => $parsed['assignees'],
         'refs'             => $parsed['refs'],
     );
+
+    // Checked and written by ws_task_reminder_validate() when the site has
+    // the column.
+    if ($parsed['due_time'] !== null) {
+        $data['due_time'] = $parsed['due_time'];
+    }
+
+    return $data;
 }
 
 /**
@@ -409,7 +481,7 @@ function ws_meeting_note_transfer($viewer, $note, $channel, $decisions, $actions
 
     $read = ws_meeting_note_read($viewer, $note, $channel);
     $lines = preg_split('/\r\n|\r|\n/', (string) $note['body']);
-    $tagged = false;
+    $marks = array();
 
     foreach ($read['decisions'] as $row) {
         if (!in_array($row['index'], $decisions, true) || $row['done']) {
@@ -443,6 +515,9 @@ function ws_meeting_note_transfer($viewer, $note, $channel, $decisions, $actions
             continue;
         }
 
+        // Before the card is posted, so that it shows the labels.
+        ws_command_task_labels_write($viewer, (int) $created['task_id'], $row['task']);
+
         $sent = ws_message_send($viewer, $channel, '', array('kind' => 'task', 'task_id' => $created['task_id']));
 
         if ($sent['ok']) {
@@ -455,22 +530,76 @@ function ws_meeting_note_transfer($viewer, $note, $channel, $decisions, $actions
         if ($row['table']) {
             $cells = $row['cells'];
             $cells[0] = trim($cells[0] . ' ' . $tag);
-            $lines[$row['line']] = '| ' . implode(' | ', array_map(function ($cell) {
+            $now = '| ' . implode(' | ', array_map(function ($cell) {
                 return str_replace('|', '\\|', $cell);
             }, $cells)) . ' |';
         } else {
-            $lines[$row['line']] = rtrim($lines[$row['line']]) . ' ' . $tag;
+            $now = rtrim($lines[$row['line']]) . ' ' . $tag;
         }
 
-        $tagged = true;
+        $marks[] = array('line' => (int) $row['line'], 'was' => $lines[$row['line']], 'now' => $now);
         $out['tasks']++;
     }
 
-    if ($tagged) {
-        ws_note_save($viewer, array('note_id' => (int) $note['id'], 'body' => implode("\n", $lines)));
-    }
+    ws_meeting_note_mark($viewer, (int) $note['id'], $marks);
 
     return $out;
+}
+
+/**
+ * Writes the tags of the tasks made into the note's rows. The note is read
+ * again here: writing the tasks takes a while, and words somebody saved
+ * meanwhile stay. A save landing in between is a conflict; the tags are then
+ * laid on the note as it became.
+ *
+ * @param array   $viewer
+ * @param int     $note_id
+ * @param array[] $marks   line, was (the row as it was read), now (with its tag)
+ */
+function ws_meeting_note_mark($viewer, $note_id, $marks)
+{
+    for ($try = 0; !empty($marks) && ($try < 3); $try++) {
+        $note = ws_note_for($viewer, $note_id, 'edit');
+
+        if (!$note) {
+            return;
+        }
+
+        $body = ws_meeting_lines_marked((string) $note['body'], $marks);
+
+        if ($body === (string) $note['body']) {
+            return;
+        }
+
+        $saved = ws_note_save($viewer, array('note_id' => (int) $note_id, 'body' => $body, 'revision' => (int) ($note['revision'] ?? 0)));
+
+        if (empty($saved['conflict'])) {
+            return;
+        }
+    }
+}
+
+/**
+ * A note's text with the marked rows put in: each on its line, or where the
+ * same row stands now; a row changed meanwhile is left as it is. Pure.
+ *
+ * @param string  $body
+ * @param array[] $marks line, was, now
+ * @return string
+ */
+function ws_meeting_lines_marked($body, $marks)
+{
+    $lines = preg_split('/\r\n|\r|\n/', (string) $body);
+
+    foreach ((array) $marks as $mark) {
+        $at = (($lines[$mark['line']] ?? null) === $mark['was']) ? $mark['line'] : array_search($mark['was'], $lines, true);
+
+        if ($at !== false) {
+            $lines[$at] = $mark['now'];
+        }
+    }
+
+    return implode("\n", $lines);
 }
 
 /**

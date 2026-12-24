@@ -84,7 +84,7 @@ function get_view_order_screen_body($properties)
     // the schema has it.
     $state_columns = '';
 
-    foreach (array('refunded_amount', 'refund_status', 'cancellation_reason') as $state_column) {
+    foreach (array('refunded_amount', 'refund_status', 'cancellation_reason', 'gift_card_short') as $state_column) {
         if (pg_schema_has('orders', $state_column)) {
             $state_columns .= 'orders.' . $state_column . ', ';
         }
@@ -200,6 +200,9 @@ function get_view_order_screen_body($properties)
     $figures = pg_order_page_figures($row, $_SESSION['ecommerce'] ?? array());
 
     $output_order_state = pg_order_page_state_html($row);
+
+    // A bank transfer that came only in part.
+    $output_order_state .= pg_order_part_payment_notice(pg_order_part_payment_of($row));
 
     // The shipping the order was charged stays after Shipping is switched off.
     $shipping_shown = pg_order_view_shipping_shown(ECOMMERCE_SHIPPING, $row);
@@ -853,9 +856,7 @@ function get_view_order_screen_body($properties)
                         }
                         
                         // store information for payment period
-                        $payment_periods[$recurring_payment_period]['exists'] = true;
-                        $payment_periods[$recurring_payment_period]['subtotal'] += $total_price;
-                        $payment_periods[$recurring_payment_period]['tax'] += $total_tax;
+                        $payment_periods = pg_order_view_period_add($payment_periods, $recurring_payment_period, $total_price, $total_tax);
                     }
                     
                     // if there is an offer applied to this order item and offer has not already been added to applied offers array,
@@ -2317,9 +2318,7 @@ function get_view_order_screen_body($properties)
                         $recipient['non_donations_in_recurring'] = true;
                     }
 
-                    $payment_periods[$item['recurring_payment_period']]['exists'] = true;
-                    $payment_periods[$item['recurring_payment_period']]['subtotal'] += $item['amount'];
-                    $payment_periods[$item['recurring_payment_period']]['tax'] += $item['tax'];
+                    $payment_periods = pg_order_view_period_add($payment_periods, $item['recurring_payment_period'], $item['amount'], $item['tax']);
 
                 }
 

@@ -8,7 +8,7 @@ description: Bug hunt of AI visibility and AI crawlers (2026-12-05): AI fetch fi
 - Hunted in PR #13760 `[iş] Bug hunt: AI visibility and AI crawlers`.
 
 ## What was fixed?
-- The firewall writes the AI fetch counter and is off on a new site (`waf_enabled` default 0): the section showed zeros with each bot marked Allowed or Blocked by the firewall. It now says "Firewall off" and that nothing is counted (`ui/visitors-ai-section.md`).
+- The firewall writes the AI fetch counter; while it is off the section showed zeros with each bot marked Allowed or Blocked by the firewall. It now says "Firewall off" and that nothing is counted (`ui/visitors-ai-section.md`).
 - A page the bot was refused (archived 410, behind a login, a redirect) was filed as a page read: `get_page.php` names it before its folder checks. The answer's status now decides (`visitors/ai-fetch-counter.md`).
 - With several pages marked home, a fetched root could leave the kept home among "Sitemap pages no AI fetched" (`visitors/ai-visibility-figures.md`).
 

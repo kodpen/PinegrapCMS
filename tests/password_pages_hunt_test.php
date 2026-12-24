@@ -35,8 +35,9 @@ function test_password_reset_link_carries_send_to()
 	pg_assert_same($base . '?k=abc123', pg_password_reset_link($base, 'abc123', '//evil.example/'), 'a protocol-relative target is dropped');
 	pg_assert_same($base . '?k=abc123', pg_password_reset_link($base, 'abc123', array('/x')), 'an array counts as none');
 
-	$code = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/forgot_password.php');
-	pg_assert_contains("\$reset_link = pg_password_reset_link(URL_SCHEME . HOSTNAME_SETTING . \$set_password_url, \$token['token'], \$send_to);", $code, 'forgot_password.php builds its link with send_to');
+	$code = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/password_reset_request.php');
+	pg_assert_contains("\$reset_link = pg_password_reset_link(URL_SCHEME . HOSTNAME_SETTING . \$set_password_url, \$token['token'], \$send_to);", $code, 'the request builds its link with send_to');
+	pg_assert_contains('pg_password_reset_request($email, $send_to,', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/forgot_password.php'), 'and forgot_password.php hands it over');
 }
 
 // The token is read, then cleared by the password write. Two posts of one

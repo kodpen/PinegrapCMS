@@ -17,6 +17,6 @@ module: contacts
 - Faces: the header (`output.php`, the signed-in person), the Workspace (`ws_avatar_url()`, `ws_people_select()` reads `image_file_timestamp`), chat (`pg_chat_avatar_src()` and its three queries), the dashboard's Who is online widget (`widget_4.php`), the site account widgets (`widgets_account.php`, `^^avatar_url^^` of the account widget in `widgets.php`).
 - Contact pictures: the contacts list (`pg_contact_list_rows()` reads the stamps with the names), Edit Contact, Edit User's identity photo, the order view, the "Connected records" card.
 - Product and design pictures drawn by name: `pg_file_page_address($name)` (`asset_version.php`, the file's change time from the disk): the panel search, the product picker, All Design Files, Pick Wave, a task's product, Workspace pins, Marketplace Products.
-- Not yet: the packing screen (`pack.php`), the order and product lists' thumbnails (`ecommerce.php`), the File Manager's product cards (`view_folders.php`). A new place that draws a file by its address adds the stamp the same way.
+- Also the packing screen (`pack.php`), the File Manager's product and group cards (`includes/explorer/catalog.php`) and the image cell of the product lists with the pictures it opens (`pg_product_image_cell_content()`, #18525), the variant sets list, the lines of View Order. A new place that draws a file by its address adds the stamp the same way.
 
 Tests: `tests/file_stamped_address_test.php`, `tests/contact_picture_fallback_test.php`. Related: image-same-address.md, image-panel-thumbnails.md

@@ -836,7 +836,13 @@ function erp_stock_apply_pending($limit = 200)
         // With stock locations the move lands at the default location
         // through the writer (a decrease takes what it holds there), then
         // the flag follows the total it wrote.
+        $before = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . (int) $move['product_id'] . "' LIMIT 1");
         $written = pg_stock_total_write((int) $move['product_id'], 'adjust', $delta, 0, 'erp', 'erp:' . (int) $move['id']);
+
+        // What the count really changed by: a decrease takes no more than
+        // is there, and a write that failed took nothing.
+        erp_stock_changed_note((int) $move['id'], $delta,
+            ($written === null) ? max($delta, -$before) : (!empty($written['ok']) ? (int) $written['delta'] : 0));
 
         if ($written === null) {
             $quantity_sql = "GREATEST(0, CAST(inventory_quantity AS SIGNED) + (" . $delta . "))";
@@ -881,6 +887,127 @@ function erp_stock_apply_pending($limit = 200)
     }
 
     return $applied;
+}
+
+/**
+ * Keep what a move this request applied asked of the count and what it
+ * changed, both signed. They differ when a decrease met fewer pieces than it
+ * takes out.
+ *
+ * @param int $move_id
+ * @param int $asked
+ * @param int $changed
+ * @return void
+ */
+function erp_stock_changed_note($move_id, $asked, $changed)
+{
+    $GLOBALS['erp_stock_changed'][(int) $move_id] = array('asked' => (int) $asked, 'changed' => (int) $changed);
+}
+
+/**
+ * What erp_stock_changed_note() kept for these moves. A move applied by
+ * another request is not known and is left out.
+ *
+ * @param array $move_ids
+ * @return array  move id => array(asked, changed)
+ */
+function erp_stock_changed(array $move_ids)
+{
+    return array_intersect_key((array) ($GLOBALS['erp_stock_changed'] ?? array()), array_flip(array_map('intval', $move_ids)));
+}
+
+/**
+ * The products whose stock gave fewer pieces than the moves took out, the
+ * lines of one product added up. Pure.
+ *
+ * @param array $moves    rows with id, product_id, product_name, product_sku
+ * @param array $changed  erp_stock_changed()
+ * @return array  product id => array(name, asked, taken)
+ */
+function erp_stock_shortage_rows(array $moves, array $changed)
+{
+    $rows = array();
+
+    foreach ($moves as $move) {
+        $known = $changed[(int) $move['id']] ?? null;
+
+        if (($known === null) || ($known['asked'] >= 0)) {
+            continue;
+        }
+
+        $product_id = (int) $move['product_id'];
+
+        if (!isset($rows[$product_id])) {
+            $name = trim((string) $move['product_name']);
+            $rows[$product_id] = array('name' => ($name !== '') ? $name : (string) $move['product_sku'], 'asked' => 0, 'taken' => 0);
+        }
+
+        $rows[$product_id]['asked'] -= $known['asked'];
+        $rows[$product_id]['taken'] -= $known['changed'];
+    }
+
+    return array_filter($rows, function ($row) {
+        return $row['taken'] < $row['asked'];
+    });
+}
+
+/**
+ * The shortage in words, escaped for the page: a line per product, then
+ * what is left to do. The stock is not corrected here: nothing tells which
+ * later purchase brings the same goods in again.
+ *
+ * @param array  $rows        erp_stock_shortage_rows()
+ * @param string $place       the stock location the goods left, '' without locations
+ * @param string $counts_url  the Stock counts screen
+ * @return array  HTML, empty when nothing was short
+ */
+function erp_stock_shortage_texts(array $rows, $place, $counts_url)
+{
+    if (!$rows) {
+        return array();
+    }
+
+    $texts = array();
+
+    foreach ($rows as $row) {
+        $asked = erp_quantity_text($row['asked']);
+        $taken = erp_quantity_text($row['taken']);
+        $missing = erp_quantity_text($row['asked'] - $row['taken']);
+
+        // The pieces missing at one location may stand at another one.
+        $texts[] = h(((string) $place !== '')
+            ? lang(array('string' => '{var:1}: {var:2} of {var:3} pieces were no longer at {var:4}, {var:5} were taken from the stock there.',
+                'vars' => array($row['name'], $missing, $asked, (string) $place, $taken)))
+            : lang(array('string' => '{var:1}: {var:2} of {var:3} pieces were already sold, {var:4} were taken from the stock.',
+                'vars' => array($row['name'], $missing, $asked, $taken))));
+    }
+
+    $texts[] = h(lang('If you enter these goods again on a new invoice, the stock will be too high by the missing pieces. Correct it with a stock count.'))
+        . ' <a href="' . h($counts_url) . '">' . h(lang('Stock counts')) . '</a>';
+
+    return $texts;
+}
+
+/**
+ * What a screen says after it returned or cancelled a document: the pieces
+ * the stock no longer held. Asked in the request that wrote the document.
+ *
+ * @param int $invoice_id  the return, or the cancelled document
+ * @return array  HTML lines for liveform's warnings, empty when nothing was short
+ */
+function erp_stock_shortage_warnings($invoice_id)
+{
+    // One pass applies a limited number of moves; a long document has more.
+    while (erp_stock_apply_pending() > 0) {
+        continue;
+    }
+
+    $moves = erp_stock_document_moves($invoice_id);
+    $rows = erp_stock_shortage_rows($moves, erp_stock_changed(array_column($moves, 'id')));
+
+    return erp_stock_shortage_texts($rows,
+        ($rows && pg_stock_has_locations()) ? pg_stock_location_name(pg_stock_default_location()) : '',
+        'erp_stock_counts.php');
 }
 
 /**

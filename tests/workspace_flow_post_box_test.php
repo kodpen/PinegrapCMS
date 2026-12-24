@@ -324,20 +324,81 @@ function test_workspace_flow_post_box_one_post()
 	pg_assert_contains("(\$done['status'] >= 500)", workspace_flow_post_box_test_source('ws_ai_posts_write'));
 }
 
-// Offered nowhere until the canvas draws it, and not saved by any road.
-function test_workspace_flow_post_box_not_offered()
+// Drawn on the canvas and offered while Pinegrap AI is ready and the person
+// has a place to write in; on every list a flow is built from.
+function test_workspace_flow_post_box_offered()
 {
-	pg_assert_true(in_array('write_post', ws_flow_kinds_unfinished(), true));
-	pg_assert_false(in_array('write_post', array_column(ws_flow_kind_catalogue(), 'kind'), true), 'GET /workspace/flow-kinds, a patch and Pinegrap AI read this catalogue');
-	pg_assert_false(in_array('write_post', ws_flow_choice_kinds(array_keys(ws_flow_kinds()), array('build' => true, 'workspace' => true, 'steps' => array('ai' => true))), true));
+	pg_assert_same(array(), ws_flow_kinds_unfinished());
+	pg_assert_true(in_array('write_post', array_column(ws_flow_kind_catalogue(), 'kind'), true), 'GET /workspace/flow-kinds, a patch and Pinegrap AI read this catalogue');
 
-	$patch = ws_flow_patch_apply(array('nodes' => array(array('id' => 's', 'kind' => 'manual', 'label' => '', 'config' => array())), 'edges' => array()),
-		array(array('op' => 'add', 'id' => 'p', 'kind' => 'write_post', 'settings' => array('publish' => true))), ws_flow_ai_setting_keys(ws_flow_kind_catalogue()));
-	pg_assert_same(false, $patch['ok'], 'propose_flow and a patch over MCP refuse it');
-	pg_assert_contains('write_post', $patch['error']);
+	$offered = function ($steps) {
+		return in_array('write_post', ws_flow_choice_kinds(array_keys(ws_flow_kinds()), array('build' => true, 'workspace' => true, 'steps' => $steps)), true);
+	};
 
-	$graph = ws_flow_graph_normalize(array('nodes' => array(array('id' => 'p', 'kind' => 'write_post')), 'edges' => array()));
-	pg_assert_contains('of a kind the flow does not know', ws_flow_unfinished_refusal($graph));
-	pg_assert_same('', ws_flow_unfinished_refusal(ws_flow_graph_normalize(array('nodes' => array(array('id' => 'p', 'kind' => 'ai')), 'edges' => array()))));
-	pg_assert_contains('ws_flow_unfinished_refusal(', workspace_flow_post_box_test_source('ws_flow_save_check'));
+	pg_assert_true($offered(array('ai' => true, 'posts' => array(array('id' => 12, 'name' => 'Blog')))));
+	pg_assert_false($offered(array('ai' => false, 'posts' => array(array('id' => 12, 'name' => 'Blog')))), 'no Pinegrap AI');
+	pg_assert_false($offered(array('ai' => true, 'posts' => array())), 'no place for posts');
+
+	pg_assert_same('', ws_flow_unfinished_refusal(ws_flow_graph_normalize(array('nodes' => array(array('id' => 'p', 'kind' => 'write_post')), 'edges' => array()))));
+
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	pg_assert_contains("write_post: { name: 'fl_kind_write_post', group: 'assist', into: true, out: ['done', 'failed'] }", $js);
+	pg_assert_contains("((item[0] !== 'write_post') || (stepLists().ai && (stepLists().posts.length > 0)))", $js, 'the palette asks what the server asks');
+	pg_assert_contains("prompt: '', publish: false, closes_in: 24 };", $js, 'a new box has the switch off');
+	pg_assert_contains("write_post: [['prompt', 'fl_post_box_prompt', 4000]]", $js, 'the instruction takes values');
+}
+
+// What Pinegrap AI and a connection read of the box: where it writes, that
+// the switch is a person's, and the message after it that carries the link.
+function test_workspace_flow_post_box_hints()
+{
+	foreach (ws_flow_ai_catalogue_hints(ws_flow_kind_catalogue(), array()) as $kind) {
+		if ($kind['kind'] !== 'write_post') {
+			continue;
+		}
+
+		$settings = array_column($kind['settings'], null, 'key');
+		pg_assert_contains('a post on the site: this box, then', $kind['hint']);
+		pg_assert_contains('{{node.ID.link}}', $kind['hint']);
+		pg_assert_contains('find_post_homes', $settings['home']['hint']);
+		pg_assert_contains('only a person', $settings['publish']['hint']);
+		return;
+	}
+
+	pg_assert_true(false, 'the box is in the catalogue');
+}
+
+// What is missing for a box already on a flow, named on the box: once per
+// box, never the sentence the graph's own check says already.
+function test_workspace_flow_post_box_problems_on_the_canvas()
+{
+	$graph = ws_flow_graph_normalize(array('nodes' => array(
+		array('id' => 's', 'kind' => 'manual'),
+		array('id' => 'p', 'kind' => 'write_post', 'label' => 'News', 'config' => array('publish' => true)),
+	), 'edges' => array()));
+	$asked = array();
+	$check = function ($answer) use (&$asked) {
+		return function ($viewer, $config) use ($answer, &$asked) {
+			$asked[] = $config;
+			return $answer + array('ok' => false, 'error' => '');
+		};
+	};
+	$viewer = function () {
+		return array('id' => 3);
+	};
+
+	$found = ws_step_post_box_draft_problems(3, $graph, $viewer, $check(array('error' => 'Pinegrap AI is not set up on this site.')));
+	pg_assert_same(array('p'), array_column($found, 'node'));
+	pg_assert_contains('News', $found[0]['text']);
+	pg_assert_contains('Pinegrap AI is not set up on this site.', $found[0]['text']);
+	pg_assert_true(($asked[0]['prompt'] !== '') && ($asked[0]['publish'] === false), 'asked past what the graph check names itself');
+
+	pg_assert_same(array(), ws_step_post_box_draft_problems(3, $graph, $viewer, $check(array('ok' => true))));
+	pg_assert_same(array(), ws_step_post_box_draft_problems(3, $graph, $viewer, $check(array('error' => 'x', 'choose' => true))), 'the switch without a place is said by the graph check');
+	pg_assert_same(array(), ws_step_post_box_draft_problems(3, ws_flow_graph_empty(), function () {
+		throw new Exception('nothing is read for a flow without the box');
+	}, $check(array())));
+
+	pg_assert_contains('ws_step_post_box_draft_problems(', workspace_flow_post_box_test_source('ws_flow_draft_checks'), 'as the flow opens');
+	pg_assert_contains('ws_step_post_box_draft_problems(', workspace_flow_post_box_test_source('ws_flow_save_check'), 'and as it is saved');
 }

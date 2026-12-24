@@ -364,8 +364,8 @@ $shop_card = function ($icon_name, $title, $who, $price, $lg) use ($el, $link, $
                 // sample's words show only on the canvas.
                 $el('div', 'small text-body-secondary', lang('Description'), array(),
                     array('text' => $who, '_bindings' => array('text' => '__description'))),
-                $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3 border-top border-2 border-primary-subtle', lang('Buy Line'), array(
-                    $el('div', 'min-w-0', lang('Price'), array(
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mt-auto pt-3 border-top border-2 border-primary-subtle', lang('Buy Line'), array(
+                    $el('div', 'col', lang('Price'), array(
                         $span($price, 'pzo-price d-block fw-bold fs-5 text-primary-emphasis', lang('Price'), $bind('__price_formatted')),
                         $el('div', 'pg-hide-if-empty small text-body-secondary', lang('Reference Price'), array(
                             $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),

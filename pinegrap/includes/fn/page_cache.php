@@ -152,7 +152,7 @@ function pg_page_cache_personal($reason = null)
 function pg_page_cache_session_anonymous(array $session)
 {
     $allowed = array(
-        'token', 'device_type', 'visitor_id', 'http_referer', 'tracking_code', 'affiliate_code',
+        'token', 'device_type', 'audience_visit', 'visitor_id', 'http_referer', 'tracking_code', 'affiliate_code',
         'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'cookie_id',
         'wishlist_cookie', 'visit_start_timestamp',
     );

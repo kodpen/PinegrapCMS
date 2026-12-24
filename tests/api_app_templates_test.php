@@ -103,7 +103,7 @@ function test_api_app_templates_shape()
 	pg_assert_same('oauth', $cards['signin']['kind']);
 	pg_assert_same('device', $cards['devices']['kind']);
 	pg_assert_same(array(), $cards['own']['choices'], 'own integration: nothing ticked');
-	pg_assert_same(array(), $cards['signin']['choices'], 'sign-in: nothing ticked');
+	pg_assert_same(array('workspace' => 'write', 'tasks' => 'write'), $cards['signin']['choices'], 'sign-in: what every preset of the consent screen ticks');
 	pg_assert_same(array(), $cards['devices']['choices'], 'devices: nothing ticked');
 }
 
@@ -252,4 +252,34 @@ function test_api_app_templates_agent_card()
 	pg_assert_true($cards['agent']['secret'], 'with a key and a secret');
 	pg_assert_same('agent', $cards['agent']['guide'], 'the agent guide in step 3');
 	pg_assert_same(api_app_template_safe_choices(array('workspace' => 'write'), $groups, $money), $cards['agent']['choices'], 'the Workspace row, unless it moves money');
+}
+
+// The sign-in application is the ceiling of the consent screen: the card
+// ticks the writes every preset ticks, read from the presets' own list, and
+// no other; nothing on a site without the Workspace.
+function test_api_app_templates_signin_ticks_what_the_presets_tick()
+{
+	if (!defined('PG_INIT_LOADED')) {
+		define('PG_INIT_LOADED', true);
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/oauth/rules.php');
+
+	$groups = api_app_templates_test_groups();
+	$choices = api_app_templates_test_cards()['signin']['choices'];
+	$ticked = array();
+
+	foreach ($choices as $key => $choice) {
+		$ticked[] = $groups[$key][$choice];
+	}
+
+	foreach (pg_oauth_consent_presets($groups, array()) as $key => $preset) {
+		$writes = array_values(array_filter($preset['scopes'], function ($scope) { return substr($scope, -5) !== ':read'; }));
+		pg_assert_same($writes, $ticked, 'the card and the preset ' . $key);
+	}
+
+	// Switched off, the module keeps a smaller workspace row (flows, tables,
+	// mail) and drops the tasks.
+	unset($groups['tasks']);
+	pg_assert_same(array(), api_app_templates($groups, array(), array())['signin']['choices'], 'the Workspace switched off');
 }

@@ -52,7 +52,8 @@ function api_notifications_scope_test_rows()
 		array('id' => 2, 'action' => 'order_return', 'target_user_id' => 0),
 		array('id' => 3, 'action' => 'out_stock', 'target_user_id' => 0),
 		array('id' => 4, 'action' => 'workspace', 'target_user_id' => 99),
-		array('id' => 5, 'action' => 'access_waits', 'target_user_id' => 0)
+		array('id' => 5, 'action' => 'access_waits', 'target_user_id' => 0),
+		array('id' => 6, 'action' => 'subscription_no_card', 'target_user_id' => 0)
 	);
 }
 
@@ -89,7 +90,7 @@ function test_api_notifications_scope_list_follows_orders_read()
 {
 	$owner = api_notifications_scope_test_owner();
 
-	pg_assert_same(array(1, 2, 3, 5), api_notifications_scope_test_visible_ids(
+	pg_assert_same(array(1, 2, 3, 5, 6), api_notifications_scope_test_visible_ids(
 		api_notifications_rights($owner, array('account:read', 'orders:read'))
 	), 'with orders:read');
 
@@ -104,7 +105,7 @@ function test_api_notifications_scope_count_follows_orders_read()
 	$owner = api_notifications_scope_test_owner();
 	$rows = api_notifications_scope_test_rows();
 
-	pg_assert_same(4, api_notifications_visible_count($rows,
+	pg_assert_same(5, api_notifications_visible_count($rows,
 		api_notifications_rights($owner, array('account:read', 'orders:read'))), 'with orders:read');
 
 	pg_assert_same(1, api_notifications_visible_count($rows,
@@ -116,7 +117,7 @@ function test_api_notifications_scope_panel_rights_unchanged()
 {
 	$rights = api_notifications_scope_test_owner();
 
-	pg_assert_same(array(1, 2, 3, 5), api_notifications_scope_test_visible_ids($rights), 'no key');
+	pg_assert_same(array(1, 2, 3, 5, 6), api_notifications_scope_test_visible_ids($rights), 'no key');
 
 	$rights['manage_ecommerce'] = false;
 

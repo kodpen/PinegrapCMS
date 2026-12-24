@@ -11,7 +11,7 @@ description: Pinegrap AI proposes a plan item changed or deleted, and the asker'
 
 ## How is a plan item changed?
 - Its id is one `read_module` plan_items gave (`ws_ai_pk_seen()` marks it). Only its maker, whoever holds the Workspace settings, or its department's lead changes one (`ws_can_edit_event()`).
-- What the change does not name stays: people, scope, customer, video call (`ws_ai_pk_plan_data()`). A start moved without an end keeps the length; a time given to a whole-day item gives it times; leave and holidays take no time.
+- What the change does not name stays (`ws_ai_pk_plan_data()`); it may name the people, scope, department, customer and video call: `assistant-plan-items-for-people.md`. A start moved without an end keeps the length; a time given to a whole-day item gives it times; leave and holidays take no time.
 - A change made in the meantime is found, as the days and times are compared (`ws_ai_pk_record_of()`). A new item may be undone now, as the kind has a delete.
 
 ## Why are status and quiet hours only in the own talk?
@@ -26,7 +26,7 @@ description: Pinegrap AI proposes a plan item changed or deleted, and the asker'
 - plan_item tasks:read and tasks:write; the own kinds workspace:read and workspace:write (`ws_ai_pk_scopes()`).
 
 ## What is left out on purpose?
-- The meeting link, and until step AA8 of `plans/assistant-actions.md` lands a person's own plans (writing): `ws_ai_parity()` names each `left_out:<file>`.
+- The meeting link (the short link and its setting, not a plan item's call), and until step AA8 of `plans/assistant-actions.md` lands a person's own plans (writing): `ws_ai_parity()` names each `left_out:<file>`.
 - Owner (2026-12-23, `workflow/decisions-made-product-313.md`): the assistant drafts a plan for the person, in their own talk and by their own switch; reading alone was the size of the first step, not his line.
 
 ## What is checked when it is proposed?

@@ -21,8 +21,8 @@ module: widgets_affiliate_sign_up, commission_list
 ## What was left?
 - #18836: after the site's time zone moves west, `update_recurring_commissions()` writes every past period of a calendar profile again (tried).
 - #18837: a code typed on the Express Order page and sent with the purchase button is dropped (tried).
-- #18838: an order returned in full through Returns keeps its commission; waits for a decision.
-- #18839: a switched-off affiliate: the money owed leaves My Account, the group offer's key code stays on, recurring commissions go on; waits for a decision.
+- #18838, done: a partial refund moves no commission, and the refund that gives back the last of the money through Returns voids it (`order-returns-full-commission.md`).
+- #18839, done: a switched-off affiliate sees what they are owed, and their key codes close (`affiliate-switched-off.md`).
 - `edit_recurring_commission_profile.php`, View Order and its print find the affiliate's name by a plain join on the code, so a code two contacts hold (old imports) may show either name; the lists use `pg_commission_affiliate_join()`.
 
 Related: docs/memory/commerce/affiliates-commissions-hunt.md, docs/memory/commerce/commission-list-hunt.md

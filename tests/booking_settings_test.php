@@ -740,3 +740,55 @@ function test_booking_settings_save_reports_failure()
 	pg_assert_true(strpos($source, '$booking_written') !== false, 'the save counts its failed writes');
 	pg_assert_true(strpos($source, 'pg_booking_settings_lead_beyond_horizon(') !== false, 'the save checks the lead time against the horizon');
 }
+
+// A visitor's hold nobody finished stays in the table: it keeps no member
+// from being removed once it ran out.
+function test_booking_settings_ahead_leaves_out_lapsed_holds()
+{
+	$where = pg_booking_settings_ahead_where('7', 1000);
+
+	pg_assert_contains("bookings.staff_id = '7'", $where);
+	pg_assert_contains("bookings.status IN ('requested', 'confirmed') OR (bookings.status = 'held' AND bookings.hold_until >= '1000')", $where, 'a hold counts while it lasts');
+	pg_assert_contains("bookings.end_at > '1000'", $where);
+	pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/bookings.save.php'), 'cancel or move them') !== false, 'Bookings has no move to send the reader to');
+}
+
+// Bookings a save's new days off leave standing are counted; the ones on
+// days the save did not change, or inside the special hours, are not.
+function test_booking_settings_time_off_conflicts()
+{
+	$zone = new DateTimeZone('Europe/Istanbul');
+	$row = function ($start, $end) use ($zone) {
+		return array('start_at' => (new DateTime($start, $zone))->getTimestamp(), 'end_at' => (new DateTime($end, $zone))->getTimestamp());
+	};
+	$rows = array(
+		$row('2027-01-04 10:00', '2027-01-04 11:00'),
+		$row('2027-01-05 09:30', '2027-01-05 10:30'),
+		$row('2027-01-05 11:30', '2027-01-05 12:30'),
+		$row('2027-01-06 23:00', '2027-01-07 00:00'),
+		$row('2027-01-08 10:00', '2027-01-08 11:00'),
+	);
+	$after = array('2027-01-04' => array(), '2027-01-05' => array(array('09:00', '12:00')), '2027-01-06' => array(array('20:00', '24:00')));
+
+	pg_assert_same(2, pg_booking_settings_time_off_conflicts($rows, '{}', $after, $zone), 'the day off, and the one past the special hours');
+	pg_assert_same(1, pg_booking_settings_time_off_conflicts($rows, array('2027-01-04' => array()), $after, $zone), 'a day off that was there is not said again');
+	pg_assert_same(0, pg_booking_settings_time_off_conflicts($rows, $after, $after, $zone));
+	pg_assert_same(0, pg_booking_settings_time_off_conflicts($rows, $after, '{}', $zone), 'days given back');
+}
+
+// A member whose account is gone or switched off is not counted as taking
+// bookings, and a disabled account is not offered as a new member.
+function test_booking_settings_gone_accounts_take_no_bookings()
+{
+	$staff = array(
+		2 => array('enabled' => 1, 'account' => ''), 4 => array('enabled' => 1, 'account' => 'disabled'), 6 => array('enabled' => 1, 'account' => 'deleted'),
+	);
+
+	pg_assert_same('1 takes bookings', pg_booking_settings_fold_lines(array(), $staff, array('horizon_days' => 60), array())['staff']);
+	unset($staff[2]);
+	pg_assert_same('Nobody takes bookings yet', pg_booking_settings_fold_lines(array(), $staff, array('horizon_days' => 60), array())['staff']);
+
+	$reflection = new ReflectionFunction('pg_booking_settings_candidates');
+	$source = implode('', array_slice(file($reflection->getFileName()), $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
+	pg_assert_contains("pg_user_enabled_sql('user')", $source);
+}

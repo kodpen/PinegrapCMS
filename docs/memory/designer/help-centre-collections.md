@@ -22,8 +22,10 @@ description: Knowledge base (help centre): articles stay a collection; the ready
 - Help home: a list of Help Categories whose `parent` is empty, `order` ascending; in each row a "Records that point at the record" list on `parent` (sub-categories) and one on `category` (articles), nested as `record-tree-lists.md` says. A Search box sending to the search page.
 - Search page `help_search`: Search Results with "Search only in" the help folder.
 - Category page: "Path to the record" on `parent` as breadcrumbs, then the name; sub-categories and articles as on the home.
-- Article page: "Path to the record" on `category`, the body, "Was this helpful?" Yes and No buttons, "Related articles": the `related` titles by a `__ref` binding (`collection-references.md`), or a "Records that point at the record" list on `related` for the articles naming this one.
+- Article page: "Path to the record" on `category` (it goes on through the categories' `parent`), the body, "Was this helpful?" Yes and No buttons, "Related articles": the `related` titles by a `__ref` binding (`collection-references.md`), or a "Records that point at the record" list on `related` for the articles naming this one.
 - Contact form: "Offer articles from" the help folder on its subject field, and "Support Request" on with a support box (`workspace/support-form-request.md`).
+
+- A public list page of all categories: a sub-category shown only inside a row is in neither the sitemap nor the search (#18970).
 
 ## What is not in it?
 - No design template ships the set yet: design template plans are paused (`workflow/coordinator-no-plans.md`); the first template line the owner opens for it builds it as named here.

@@ -387,7 +387,8 @@ function pg_preview_as_record_search($cfg, $page_id, $q, $user)
  * operator's right to open the record; a chosen record they may not open,
  * or a long or sold-out one the source has none of, falls back to the
  * default pick. The default pick of a form or a product is the Preview's
- * own (the newest submission, the first product of the group).
+ * own (the newest submission the record view shows a visitor, so a Complete
+ * one on a public view; the first product of the group).
  *
  * @param array $setup   pg_preview_as_setup()
  * @param array $cfg     the widget's settings
@@ -407,6 +408,8 @@ function pg_preview_as_record_target($setup, $cfg, $page_id, $user)
     $row  = null;
     if ($args !== null && $pick !== 'default') {
         $args['id'] = isset($record['id']) ? (int)$record['id'] : 0;
+        // Only a record the operator chose may be one not Complete yet.
+        if ($source === 'form' && $pick !== 'chosen') $args['where'] .= pg_sw_record_view_complete_sql($cfg);
         $sql = pg_preview_as_record_sql($source, $pick, $args);
         if ($sql !== '') $row = db_item($sql);
     }
@@ -418,7 +421,7 @@ function pg_preview_as_record_target($setup, $cfg, $page_id, $user)
             $pid = pg_sw_form_widget_form_page_id(is_array($cfg) ? $cfg : array());
             if ($pid <= 0) return $out;
             $clause = pg_sw_record_filter_clause($pid, pg_sw_record_view_filters($cfg), (int)$page_id, true);
-            $sql = pg_preview_as_record_sql('form', 'default', array('form_page_id' => $pid, 'join' => $clause['join'], 'where' => $clause['where']));
+            $sql = pg_preview_as_record_sql('form', 'default', array('form_page_id' => $pid, 'join' => $clause['join'], 'where' => $clause['where'] . pg_sw_record_view_complete_sql($cfg)));
         } else {
             $sql = pg_preview_as_record_sql('product', 'default', array('group' => isset($cfg['product_group_id']) ? (int)$cfg['product_group_id'] : 0));
         }
@@ -715,8 +718,7 @@ function pg_preview_as_viewer()
             'email'      => defined('USER_EMAIL_ADDRESS') ? (string)USER_EMAIL_ADDRESS : '',
             'first_name' => '',
             'last_name'  => '',
-            'returning'  => function_exists('pg_audience_returning') && defined('PG_AUDIENCE_RETURNING_COOKIE')
-                && pg_audience_returning(isset($_COOKIE[PG_AUDIENCE_RETURNING_COOKIE]) ? $_COOKIE[PG_AUDIENCE_RETURNING_COOKIE] : null, time()) === '1',
+            'returning'  => function_exists('pg_audience_returning_visitor') && pg_audience_returning_visitor() === '1',
         );
     }
     $visitor   = isset($current['visitor']) ? $current['visitor'] : 'signed_out';

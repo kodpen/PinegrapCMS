@@ -19,6 +19,8 @@ if (!defined('PG_VISITORS_SCREEN')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/visitor_records.php');
+
 // Above this many buckets the line's tooltip names no content: one rollup
 // query a bucket would cost more than the note is worth.
 if (!defined('PG_VISITORS_TRAFFIC_NOTE_BUCKETS')) {
@@ -336,11 +338,48 @@ function pg_visitors_traffic_notes(array $period, array $keys)
         return array();
     }
 
-    $notes = array();
+    $buckets = array();
 
     foreach (pg_visitors_traffic_ranges($period, $keys) as $range) {
-        $top = pg_visitor_top_content($range[0], $range[1], 1);
-        $notes[] = isset($top[0]) ? pg_visitors_traffic_note($top[0]['label'], $top[0]['views']) : '';
+        $buckets[] = pg_visitor_top_content($range[0], $range[1], 1 + PG_VISITOR_RECORDS_SPARE);
+    }
+
+    return pg_visitors_traffic_top_notes($buckets, pg_visitor_records_home_ids(), 'pg_visitor_records_read');
+}
+
+/**
+ * The tooltip lines of the buckets' ranked content, each naming its busiest
+ * row as the list "Most viewed pages" does (pg_visitor_record_rows()): a
+ * record by its title with the views of all its addresses, without the page
+ * that draws it. The titles of every bucket are read at once.
+ *
+ * @param array    $buckets  one pg_visitor_top_content() list a bucket
+ * @param array    $home_ids pg_visitor_records_home_ids()
+ * @param callable $read     pg_visitor_records_read()
+ * @return array list of text
+ */
+function pg_visitors_traffic_top_notes(array $buckets, array $home_ids, $read)
+{
+    $tops = array();
+    $ids = array();
+
+    foreach ($buckets as $index => $rows) {
+        $top = pg_visitor_record_drop_drawing(pg_visitor_record_merge_rows($rows), $home_ids, 1);
+
+        if ($top) {
+            $tops[$index] = $top[0];
+
+            if (((string) $top[0]['item_type'] === 'form') && ((int) $top[0]['item_id'] > 0)) {
+                $ids[] = (int) $top[0]['item_id'];
+            }
+        }
+    }
+
+    $tops = pg_visitor_record_apply($tops, $ids ? $read($ids) : array(), pg_visitor_records_base());
+    $notes = array();
+
+    foreach (array_keys($buckets) as $index) {
+        $notes[] = isset($tops[$index]) ? pg_visitors_traffic_note($tops[$index]['label'], $tops[$index]['views']) : '';
     }
 
     return $notes;

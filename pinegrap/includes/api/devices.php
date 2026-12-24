@@ -192,6 +192,7 @@ function api_device_scopes($app, $owner) {
 //
 //   * webhooks:manage never. A subscription sends the site's events to an
 //     address; that is set up once by an integration, not by a phone.
+//   * storefront:* never. The person signed in here is staff, not a shopper.
 //   * account:read and account:write always. They cover the person's own
 //     notifications, devices and push registration, which is what signing in
 //     from a device is for in the first place.
@@ -201,7 +202,9 @@ function api_device_scopes($app, $owner) {
 //     screen; the plans routes serve only the caller's own plans.
 function api_device_scopes_adjust(array $scopes, array $owner_scopes) {
 
-	$scopes = array_values(array_diff($scopes, array('webhooks:manage')));
+	$scopes = array_values(array_filter($scopes, function ($scope) {
+		return ($scope !== 'webhooks:manage') && (strpos((string)$scope, 'storefront:') !== 0);
+	}));
 
 	foreach (array('account:read', 'account:write') as $scope) {
 

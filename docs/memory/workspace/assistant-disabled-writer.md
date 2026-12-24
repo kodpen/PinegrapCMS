@@ -10,7 +10,7 @@ description: An assistant's answer, digest, suggestion or work card is not writt
 - A flow job's card by Claude or by an application's agent goes through the person the flow runs for when the owner is disabled or gone; before, a missing owner left the job with no card (`ws_assist_claude_card_writer()`, `ws_assist_agents_card_writer()`). `add_task_note` falls back to the person who asked in the same way.
 
 ## Through whom does an assistant read where an account is disabled?
-- A disabled account stands for nobody when an assistant reads, as when it writes. `ws_claude_channel_asker()` (claude.php) passes over it and tries the asker of the next open request; with none left it answers null. The task of a run (`ws_api_claude_task_present()`), the kinds of change and the records of a request (`ws_api_claude_asker()`, a 404) and an agent's brief (`ws_agent_brief()`) read as nobody for it.
+- A disabled account stands for nobody when an assistant reads, as when it writes. `ws_claude_channel_asker()` (claude.php) passes over it and tries the asker of the next open request; with none left it answers null. The task of a run (`ws_api_claude_task_present()`), the kinds of change and the records of a request (`ws_api_claude_asker()`, a 404) an agent's brief (`ws_agent_brief()`) and the discussion an agent concludes (`ws_thread_close_for_agent()`) read as nobody for it.
 - A new caller that reads for an assistant through `ws_change_viewer_for_id()` asks `pg_user_id_is_disabled()` too, or takes the person from `ws_ai_viewer()`, which asks it.
 
 ## What says why nothing was written?

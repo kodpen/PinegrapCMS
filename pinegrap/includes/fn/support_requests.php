@@ -291,7 +291,8 @@ function pg_support_request_items($conversation)
 {
     $has_send_state = pg_schema_has('ws_mail_items', 'send_state');
     $columns = 'id, direction, from_email, from_name, to_list, cc_list, body_text, sent_at, created_at'
-        . ($has_send_state ? ', send_state' : '');
+        . ($has_send_state ? ', send_state' : '')
+        . (pg_schema_has('ws_mail_items', 'body_html') ? ', body_html' : '');
     $rows = (array) db_items("SELECT " . $columns . " FROM ws_mail_items
         WHERE " . pg_support_request_items_where($conversation, $has_send_state) . "
         ORDER BY id DESC
@@ -549,6 +550,81 @@ function pg_support_request_reply($conversation, $box, $text)
 }
 
 /**
+ * A mail's text as the page draws it, its lines kept. The team's answer has
+ * its links: an article linked by its title is in the written HTML only, as
+ * the plain text keeps the words alone, so the text is read from the HTML;
+ * a web address standing in the text is a link too. The customer's own
+ * mails are drawn without links: their sender is an address anyone can type.
+ * Nothing of the HTML but its words and its http(s) addresses is printed.
+ * Pure.
+ *
+ * @param string      $text body_text
+ * @param string|null $html body_html of the team's answer, '' without one;
+ *                          null for the customer's mail
+ * @return string HTML
+ */
+function pg_support_request_text_html($text, $html)
+{
+    if ($html === null) {
+        return nl2br(h(trim((string) $text)));
+    }
+
+    $links = array();
+
+    if (trim((string) $html) !== '') {
+        // Two private use characters hold a link's place while the HTML
+        // becomes text.
+        $html = str_replace(array("\u{E000}", "\u{E001}"), '', (string) $html);
+        // The line break written after a <br> or a list item is no second one.
+        $html = (string) preg_replace('~(<br\b[^>]*>|</li\s*>)[ \t]*\r?\n~i', '$1', $html);
+        $html = (string) preg_replace_callback('~<a\b[^>]*?\shref\s*=\s*(?:"([^"]*)"|\'([^\']*)\')[^>]*>(.*?)</a\s*>~is', function ($match) use (&$links) {
+            $address = trim(html_entity_decode(($match[1] !== '') ? $match[1] : $match[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            $words = trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($match[3]), ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+
+            if (($words === '') || !preg_match('~^https?://[^\s<>"\']+$~i', $address)) {
+                return $match[3];
+            }
+
+            $links[] = array($address, $words);
+
+            return "\u{E000}" . (count($links) - 1) . "\u{E001}";
+        }, $html);
+        $text = ws_mail_html_text($html);
+    }
+
+    $parts = preg_split('~(\x{E000}\d+\x{E001}|https?://[^\s<>"\'\x{E000}]+)~iu', trim((string) $text), -1, PREG_SPLIT_DELIM_CAPTURE);
+
+    if ($parts === false) {
+        return nl2br(h(trim((string) $text)));
+    }
+
+    $out = '';
+
+    foreach ($parts as $index => $part) {
+        if (($index % 2) === 0) {
+            $out .= h($part);
+            continue;
+        }
+
+        $after = '';
+
+        if (preg_match('/^\x{E000}(\d+)\x{E001}$/u', $part, $match)) {
+            list($address, $words) = $links[(int) $match[1]] ?? array('', '');
+        } else {
+            // The mark that ends the sentence is not the address's.
+            $address = rtrim($part, '.,;:!?)]');
+            $after = substr($part, strlen($address));
+            $words = $address;
+        }
+
+        $out .= ($address === '') ? h($after)
+            : '<a href="' . h($address) . '" target="_blank" rel="noopener noreferrer">' . h($words) . '</a>' . h($after);
+    }
+
+    return nl2br($out);
+}
+
+/**
  * The request's page (look A, light and dark): number, subject and state,
  * the mails oldest first, then the Reply box. Pure.
  *
@@ -580,7 +656,7 @@ function pg_support_request_page_html(array $conversation, array $items, array $
         $html .= '<article class="pg-card mb-5' . ($mine ? ' pg-request-mine' : '') . '"><div class="p-7">'
             . '<div class="d-flex flex-wrap justify-content-between gap-3 mb-3"><span class="fw-semibold">' . h(($name !== '') ? $name : lang('Answer')) . '</span>'
             . '<span class="pg-text-meta">' . h(($when > 0) ? date((string) $form['date_format'], $when) : '') . '</span></div>'
-            . '<div class="pg-text-2 pg-request-text">' . nl2br(h(trim((string) $item['body_text']))) . '</div>'
+            . '<div class="pg-text-2 pg-request-text">' . pg_support_request_text_html((string) $item['body_text'], $mine ? null : (string) ($item['body_html'] ?? '')) . '</div>'
             . '</div></article>';
     }
 

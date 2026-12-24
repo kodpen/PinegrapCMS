@@ -19,14 +19,14 @@ description: The installer's Design step installs a template: the two requests, 
 ## Which keys and lists must stay in sync?
 - Template home page = the page with `key => 'home'` (else the first page); admin landing page = the `key => 'staff'` page. Changing these keys in a template: account for both.
 - A new table with a `page_id` column goes into `pg_idt_page_row_columns()` (or the test's kept list), a new page setting into `pg_idt_page_setting_columns()`; `tests/install_starter_leftovers_test.php` fails until it does (`starter-removal-hunt.md`).
-- The live preview in the design step renders without a database (`pg_design_template_preview_html()`), only from the trees in the template file. It also prints the template's `assets` fonts and CSS after the framework, look and palette sheets, User Styles last (`_pg_tpl_preview_assets()`); otherwise a template's block rules would be missing there. If a DB-needing node is added to a template, the preview page can hang the request: update `pg_design_template_preview_pages()` to exclude that page.
+- The live preview in the design step renders without a database (`pg_design_template_preview_html()`), only from the trees in the template file. It also prints the template's `assets` fonts and CSS after the framework, look and palette sheets, User Styles last (`_pg_tpl_preview_assets()`). If a DB-needing node is added to a template, the preview page can hang the request: update `pg_design_template_preview_pages()` to exclude that page.
 - The tour's E-mails group comes from `pg_design_template_email_pages()`: forms' `notify_page_id` / `confirm_page_id`, comments' `email_page` setting, and widget-setting keys ending in `_email_page_id` (also the account e-mails `welcome_email_page_id`, `reset_email_page_id`). A new email link in a template that follows one of these names shows up in the preview automatically.
 
 ## Why does the installed design get Bootstrap rows in its CSS list?
 - `pg_design_template_install()` passes the template's `assets` 'css' through `pg_design_template_asset_sentinels()`: a list without a `bootstrap-css` row gets that row and `bootstrap-icons` in front, as the editor's `_ensureBootstrapSentinels()` adds them on load.
 - Without them `get_page_content.php` adds Bootstrap, the look and the palette before `</head>` after `pg-user-styles`, so a template's own `body { font-family }` lost to Bootstrap on the installed site while the preview showed it. A template made from a design already has the rows; the `custom` framework gets none.
 
-## Why does a one-story band preview three stories?
-- The DB-less preview repeats every loop three times; a template whose band shows one record hides rows 2-3 with its own CSS (`pinegrap-magazine`: `.pm-one`).
+## Does a one-story band preview three stories?
+- It does not when the list has `max_results` 1: the DB-less preview draws a row a sample, three at most ([[design-tour-samples]]). `pinegrap-magazine` also hides rows 2-3 of its band with its own CSS (`.pm-one`).
 
 Related: docs/memory/platform/install-starter-leftovers.md, docs/memory/designer/design-templates-file-format.md, docs/memory/designer/design-templates-rows.md

@@ -5,7 +5,8 @@
  * Tests that a disabled account stands for nobody when an assistant reads:
  * a channel is read through the next person whose request to Claude is open,
  * or through nobody, and the task of a run, a request's change kinds and
- * records and an agent's brief are read as nobody. The functions run in a
+ * records, an agent's brief and the channel a discussion an agent concludes
+ * is about are read as nobody. The functions run in a
  * PHP of their own, over a stand-in for the user table.
  *
  * @author      Erdal Güral (Kodpen)
@@ -142,5 +143,30 @@ function test_workspace_assistant_disabled_reader_agent_brief()
 		}
 
 		pg_assert_same(array('id' => $case[1], 'member' => $case[2]), $result, 'asked by ' . $case[1] . ', disabled: ' . implode(', ', $case[0]));
+	}
+}
+
+// An agent concludes a discussion at the request of a person who reads the
+// channel it is about.
+function test_workspace_assistant_disabled_reader_conclude()
+{
+	$script = 'function ws_channel($id) { return array("id" => $id, "kind" => "thread"); }
+		function ws_channel_is_thread($channel) { return $channel["kind"] === "thread"; }
+		function ws_thread($id) { return array("channel_id" => $id, "closed_at" => 0); }
+		function ws_message($id) { return array("id" => $id); }
+		function ws_thread_parent_channel($channel) { return array("id" => 30, "kind" => "public"); }
+		function ws_channel_membership($channel_id, $user_id) { return array("user_id" => $user_id); }
+		function ws_can_read_channel($viewer, $channel) { return !empty($viewer["member"]); }
+		function ws_thread_agent_close_problem($thread, $row, $message, $asker_in) { return $asker_in ? "" : "not in"; }
+		echo json_encode(ws_thread_close_for_agent(array("channel_id" => 31, "message_id" => 5, "requested_by" => 9), "helper", true));';
+
+	foreach (array(array(array(), true, ''), array(array(9), false, 'not in')) as $case) {
+		$result = workspace_assistant_disabled_reader_test_run($case[0], array('ws_thread_close_for_agent'), $script);
+
+		if ($result === null) {
+			return;
+		}
+
+		pg_assert_same(array('ok' => $case[1], 'error' => $case[2]), $result, 'disabled: ' . implode(', ', $case[0]));
 	}
 }

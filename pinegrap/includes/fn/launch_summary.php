@@ -1029,8 +1029,9 @@ function pg_launch_summary_answer_save($id, $answer)
 }
 
 /**
- * The bell line for an answer, addressed to the line's writer: at most one
- * an hour for a line, so an answer changed a few times is told once. For a
+ * The bell line for an answer, addressed to the line's writer, or to the
+ * administrators once the writer cannot open the summary: at most one an
+ * hour for a line, so an answer changed a few times is told once. For a
  * file line form_id carries how many files the line holds.
  *
  * @param array $line  id, line_text, created_by
@@ -1055,9 +1056,16 @@ function pg_launch_summary_bell($line, $files = 0)
         return false;
     }
 
-    return (bool) db_q("INSERT INTO notifications (action, type, title, target_user_id, reference_id, form_id, user, readed, timestamp)
-        VALUES ('launch_answer', 'info', ?, ?, ?, ?, '', '0', UNIX_TIMESTAMP())",
-        array(mb_substr((string) $line['line_text'], 0, 250, 'UTF-8'), $writer, (int) $line['id'], max(0, (int) $files)));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bell_readers.php');
+    $written = false;
+
+    foreach (pg_bell_readers(array($writer), 0) as $user_id) {
+        $written = (bool) db_q("INSERT INTO notifications (action, type, title, target_user_id, reference_id, form_id, user, readed, timestamp)
+            VALUES ('launch_answer', 'info', ?, ?, ?, ?, '', '0', UNIX_TIMESTAMP())",
+            array(mb_substr((string) $line['line_text'], 0, 250, 'UTF-8'), $user_id, (int) $line['id'], max(0, (int) $files))) || $written;
+    }
+
+    return $written;
 }
 
 /**

@@ -14,12 +14,12 @@ description: Census (2026-12-19) of the 56 shipped templates against the widget 
 - Workspace (appstudio, launch): no widget exists; nothing to place.
 
 ## Which hand-drawn stand-ins are faults?
-- Architect (2026-12-19, agent channel message 4471): all 18 templates below that draw their own catalog's products as hand-built cards are faults; so are the cards repeated beside a listing (events tickets, launch buy, magazine subscribe, podcast support). Why: when the operator changes a product's price or name, or deletes it, the hand-drawn card keeps the old one.
+- Architect (2026-12-19, agent channel message 4471): all 18 templates of the census that drew their own catalog's products as hand-built cards are faults; so are the cards repeated beside a listing (events tickets, launch buy, magazine subscribe, podcast support). Why: when the operator changes a product's price or name, or deletes it, the hand-drawn card keeps the old one.
 - The two signs refused outside a widget's tree: a catalog product's price written as text (one product is enough); two or more catalog products' names as headings of sibling nodes (a card row). A product's name in running text (an intro, an FAQ) is no fault. On courses the hand-written price on the course page is a fault, the text describing the course is not.
 - The three calendar candidates (clinic `Doctors' Week`, zoo `Today's Schedule`, events `Programme`) are no faults: blocks of the template's own family drawing what no record holds and no widget carries. An event stand-in is a hand redraw of the calendar's own events or a collection's records; the `event_list` and `calendar_grid` signs stay for new templates.
 
 ## Which templates draw product cards by hand? (the census's 18)
-- bakery, bookshop, boutique, market, planetarium, podcast, store; the pages are on the test's list ([[design-template-widget-map-test]]). Charity, courses, coworking, events, florist, gym, launch ([[design-template-launch-shop]]), magazine, skiresort, veterinary and zoo have left it: their products are drawn by the listing.
+- None any more: every template's products are drawn by the listing, and the test's list ([[design-template-widget-map-test]]) is empty. Boutique, Store and Bookshop left it last ([[design-template-home-own-prices]]).
 
 ## Which event or calendar stand-ins are there?
 - Only the three allowed blocks: clinic `Doctors' Week` table (home, doctors), a duty rota; events `Programme` (home, programme), the conference's sessions by time; zoo `Today's Schedule` (home, today), feeding and talk times. No template draws events of its `events` key by hand.
