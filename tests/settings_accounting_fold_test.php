@@ -69,7 +69,7 @@ function settings_accounting_fold_test_names($html)
 function test_settings_accounting_fold_order_and_names()
 {
 	pg_assert_same(
-		array('erp', 'erp-sales', 'erp-orders', 'erp-accounts', 'erp-currency', 'erp-notices', 'invoice', 'erp-rules', 'late-fee', 'remainder', 'efatura-threshold', 'stock-plan', 'erp-templates'),
+		array('erp', 'erp-sales', 'erp-orders', 'erp-accounts', 'erp-currency', 'erp-notices', 'invoice', 'erp-rules', 'fiscal-year', 'late-fee', 'remainder', 'efatura-threshold', 'stock-plan', 'erp-templates'),
 		pg_accounting_fold_order(),
 		'the ERP\'s six rows first, the module\'s other cards after'
 	);
@@ -85,7 +85,7 @@ function test_settings_accounting_fold_order_and_names()
 
 	pg_assert_same(
 		array(lang('Documents'), lang('Sales'), lang('Web orders'), lang('Customer accounts'), lang('Foreign currency'), lang('Reminders and notices'),
-			lang('E-Invoice'), lang('Accounting rules'), lang('Late payment fee'), lang('Small remainders'), lang('e-Fatura threshold'), lang('Stock planning'), lang('Document templates')),
+			lang('E-Invoice'), lang('Accounting rules'), lang('Fiscal year'), lang('Late payment fee'), lang('Small remainders'), lang('e-Fatura threshold'), lang('Stock planning'), lang('Document templates')),
 		$names,
 		'the rows\' names in sentence case'
 	);
@@ -242,7 +242,7 @@ function test_settings_accounting_fold_registry_and_search()
 	$accounting = substr($source, $start, strpos($source, "\n        ),\n", $start) - $start);
 	$order = array();
 
-	foreach (array('pgset-erp', 'pgset-erp-sales', 'pgset-erp-orders', 'pgset-erp-accounts', 'pgset-erp-currency', 'pgset-erp-notices', 'pgset-invoice', 'pgset-erp-rules', 'pgset-late-fee', 'pgset-remainder', 'pgset-efatura-threshold', 'pgset-stock-plan', 'pgset-erp-templates') as $id) {
+	foreach (array('pgset-erp', 'pgset-erp-sales', 'pgset-erp-orders', 'pgset-erp-accounts', 'pgset-erp-currency', 'pgset-erp-notices', 'pgset-invoice', 'pgset-erp-rules', 'pgset-fiscal-year', 'pgset-late-fee', 'pgset-remainder', 'pgset-efatura-threshold', 'pgset-stock-plan', 'pgset-erp-templates') as $id) {
 		$at = strpos($accounting, "'" . $id . "' ");
 		pg_assert_true($at !== false, $id . ' is a section');
 		pg_assert_true(substr_count($accounting, "'" . $id . "' ") === 2, $id . ' has its keywords');
@@ -273,7 +273,7 @@ function test_settings_accounting_fold_names_stay()
 {
 	$pane = settings_accounting_fold_test_source('includes/settings/accounting.php');
 
-	foreach (array('pgset-erp', 'pgset-erp-sales', 'pgset-erp-orders', 'pgset-erp-accounts', 'pgset-erp-currency', 'pgset-erp-notices', 'pgset-erp-rules', 'pgset-late-fee', 'pgset-remainder', 'pgset-stock-plan', 'pgset-erp-templates') as $id) {
+	foreach (array('pgset-erp', 'pgset-erp-sales', 'pgset-erp-orders', 'pgset-erp-accounts', 'pgset-erp-currency', 'pgset-erp-notices', 'pgset-erp-rules', 'pgset-fiscal-year', 'pgset-late-fee', 'pgset-remainder', 'pgset-stock-plan', 'pgset-erp-templates') as $id) {
 		pg_assert_contains('<div id="' . $id . '" class="pg-set-card">', $pane, $id . ' keeps its card inside its row');
 	}
 

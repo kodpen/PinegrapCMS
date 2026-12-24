@@ -395,6 +395,22 @@ $accounting_parts['erp-rules'] = array('html' => '
         </div>
     </div>') + pg_accounting_fold_rules(erp_settings_rules_editable(), $accounting_rules['vat_net_withholding'], $accounting_rules['vat_exemption_code']);
 
+// ── Fiscal Year ──
+// Drawn once config_text is there; the save writes it only then.
+if (erp_fiscal_year_ready()) {
+    $accounting_parts['fiscal-year'] = array('html' => '
+    <div id="pgset-fiscal-year" class="pg-set-card">
+        <div class="card">
+            <div class="card-header bg-reset border-0 pg-title-section">
+                ' . lang('Fiscal year') . '
+            </div>
+            <div class="card-body">
+                        ' . erp_settings_fiscal_year_fields() . '
+            </div>
+        </div>
+    </div>') + pg_accounting_fold_fiscal_year(erp_fiscal_year_start_text(erp_fiscal_year_start()));
+}
+
 // ── Late Payment Fee ──
 // Drawn once the upgrade added its columns; the save writes it only then.
 if (erp_late_fee_ready()) {
