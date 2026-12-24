@@ -116,6 +116,56 @@ function pg_layout_form_convert($code, $fields, $opts = array())
     return $out;
 }
 
+/**
+ * What the choices of a converted form lose with the first save of the widget,
+ * for the editor to name before it. A choice keeps its e-mail addresses, its
+ * upload folder and the pick list it narrows as pg_cf_write_field_options()
+ * keeps them: while the widget still has it. A choice the widget lacks (its
+ * list drawn as a text box, a prompt with no value, a second choice of one
+ * value) loses them. The classic page shortens a pick list by the default
+ * choice of an office use only one; a designed form offers the list whole, so
+ * that is named for a choice that stays, too. Pure.
+ *
+ * @param array $tree    pg_layout_form_convert()'s 'tree'
+ * @param array $fields  the form's rows, as pg_cf_load_page_fields() returns them
+ * @param int   $page_id the form's page
+ * @return array[] 'field' and 'choice' (their labels), 'mail' (the addresses
+ *                 lost, '' for none), 'folder' and 'list' (bool)
+ */
+function pg_layout_form_choice_losses($tree, $fields, $page_id)
+{
+    $by_id = array();
+    foreach (_pg_cf_wanted_fields(array(array('tree' => $tree)), (int)$page_id, $fields) as $field) {
+        if ($field['id'] > 0) $by_id[$field['id']] = $field;
+    }
+
+    $out = array();
+    foreach ((array)$fields as $f) {
+        if (!pg_cf_type_has_options((string)$f['type'])) continue;
+        $stored = array_values((array)$f['options']);
+        $now    = isset($by_id[(int)$f['id']]) ? $by_id[(int)$f['id']] : null;
+        $kept   = ($now && pg_cf_type_has_options($now['type'])) ? array_flip(pg_cf_kept_choices($stored, $now['options'])) : array();
+        // The post reads a folder off one chosen answer only (custom_form.php).
+        $one = function ($field) {
+            return $field['type'] === 'radio button' || ($field['type'] === 'pick list' && empty($field['multiple']));
+        };
+        foreach ($stored as $k => $o) {
+            $stays = isset($kept[$k]);
+            $lost  = array(
+                'mail'   => $stays ? '' : trim((string)$o['email_address']),
+                'folder' => (int)$o['upload_folder'] > 0 && $one($f) && !($stays && $one($now)),
+                'list'   => trim((string)$o['trigger']) !== '' && $f['type'] === 'pick list' && !empty($f['office_use_only'])
+                    && (!empty($f['folder_default']) || mb_strtolower((string)$o['value'], 'UTF-8') === mb_strtolower((string)$f['default_value'], 'UTF-8')),
+            );
+            if ($lost['mail'] === '' && !$lost['folder'] && !$lost['list']) continue;
+            $label = trim((string)$f['label']);
+            $out[] = array('field' => ($label !== '') ? $label : (string)$f['name'],
+                'choice' => ((string)$o['label'] !== '') ? (string)$o['label'] : (string)$o['value']) + $lost;
+        }
+    }
+    return $out;
+}
+
 // Rows a control of the parsed layout stands for, by its classic name.
 function _pg_lfc_present($nodes, &$present)
 {
@@ -499,6 +549,15 @@ function _pg_lfc_cf($f, $page_id)
     return $cf;
 }
 
+// Whether a choice is the one the form starts with, as the classic page picks
+// it: by the field's default value, else by the choices' own mark. An office
+// use only list stores it for the visitor, and its address gets the answer.
+function _pg_lfc_chosen($f, $o)
+{
+    $default = (string)$f['default_value'];
+    return ($default !== '') ? ((string)$o['value'] === $default) : !empty($o['default']);
+}
+
 /**
  * A radio or check box field as a fieldset: the legend is the field label,
  * one Bootstrap box per option of the row (the layout's own boxes when the
@@ -516,7 +575,7 @@ function _pg_lfc_choice(&$root, $f, $page_id)
     $options = array();
     foreach ((array)(isset($f['options']) ? $f['options'] : array()) as $o) {
         $options[] = array('value' => (string)$o['value'], 'label' => (string)($o['label'] !== '' ? $o['label'] : $o['value']),
-                           'default' => !empty($o['default']));
+                           'default' => _pg_lfc_chosen($f, $o));
     }
     if (empty($options)) {
         foreach ($paths as $p) {
@@ -658,11 +717,14 @@ function _pg_lfc_controls(&$nodes, $by_id, $page_id, &$used, &$moved, &$drawn)
                 }
             } else {
                 if (!empty($f['multiple'])) _pg_lfc_set_attr($n, 'multiple', '');
-                if (empty($n['children'])) {
+                // The classic page fills a pick list from its row's choices
+                // whatever options the layout holds (liveform), so those are
+                // the list; a prompt typed there was never shown.
+                if (empty($n['children']) || ($f['type'] === 'pick list' && !empty($f['options']))) {
                     $n['children'] = array();
                     foreach ((array)$f['options'] as $o) {
                         $oa = array('value' => (string)$o['value']);
-                        if (!empty($o['default'])) $oa['selected'] = '';
+                        if (_pg_lfc_chosen($f, $o)) $oa['selected'] = '';
                         $n['children'][] = pg_di_mk('semantic', array('tag' => 'option',
                             'text' => (string)($o['label'] !== '' ? $o['label'] : $o['value']), '_attrs' => _pg_lfc_mk_attrs($oa)));
                     }

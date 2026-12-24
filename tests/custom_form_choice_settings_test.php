@@ -292,3 +292,108 @@ function test_cf_choice_mail_is_handed_over_once_a_save()
 	pg_assert_contains("isset(\$settings['choice_mail']) && !isset(\$mail_sent[\$page_id])", $body);
 	pg_assert_true(strpos($body, "unset(\$settings['choice_mail']);") < strpos($body, 'pg_cf_sync_page_form('), 'no form setting of its own');
 }
+
+// ── A classic form turned into design elements ─────────────────────────
+
+// The classic form's rows as pg_cf_load_page_fields() returns them, over the
+// choices the database of _test_cf_choice_run() holds.
+function _test_cf_classic_field($more = array())
+{
+	$choice = function ($value, $label, $mail, $folder = 0, $trigger = '') {
+		return array('value' => $value, 'label' => $label, 'email_address' => $mail, 'default' => false, 'upload_folder' => $folder, 'trigger' => $trigger);
+	};
+
+	return $more + array('id' => 1, 'name' => 'branch', 'label' => 'Which branch?', 'type' => 'pick list',
+		'required' => false, 'multiple' => false, 'office_use_only' => false, 'wysiwyg' => false, 'translate' => true, 'rss_field' => '',
+		'contact_field' => '', 'default_value' => '', 'folder_default' => false, 'size' => 0, 'maxlength' => 0, 'rows' => 0, 'cols' => 0,
+		'upload_folder' => 0, 'quiz_question' => false, 'quiz_answer' => '', 'information' => '', 'regex' => '', 'regex_message' => '',
+		'options' => array($choice('a', 'Berlin', 'a@example.test', 7), $choice('b', 'Paris', 'b@example.test, c@example.test', 0, 'person=Ada, Zoe')));
+}
+
+function test_cf_converted_form_keeps_the_address_of_each_choice()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/layout_convert.php');
+
+	// The classic page fills its pick list from the row: what the layout
+	// file has typed in the list is never on the page.
+	$layouts = array(
+		'an empty list'   => array('pick list', '<select name="1"></select>'),
+		'a typed prompt'  => array('pick list', '<select name="1"><option value="">Choose</option></select>'),
+		'an old list'     => array('pick list', '<select name="1"><option value="a">Berlin</option><option value="old">Bonn</option></select>'),
+		'a loop'          => array('pick list', '<select name="1"><option value="">Choose</option><?php foreach ($o as $x): ?><option><?=$x?></option><?php endforeach ?></select>'),
+		'radio buttons'   => array('radio button', '<label><input type="radio" name="1" value="a"> Berlin</label>'),
+		'check boxes'     => array('check box', '<label><input type="checkbox" name="1[]" value="a"> Berlin</label>'),
+		'not drawn'       => array('pick list', '<p>Hello</p>'),
+	);
+	$calls = array();
+
+	foreach ($layouts as $name => $layout) {
+		$field = _test_cf_classic_field(array('type' => $layout[0]));
+		$tree = pg_layout_form_convert($layout[1], array($field), array('page_id' => 3))['tree'];
+		$wanted = _pg_cf_wanted_fields(array(array('tree' => $tree)), 3, array($field));
+
+		pg_assert_same(1, $wanted['branch']['id'], $name . ': the same row');
+		$calls[] = array('pg_cf_write_field_options', array(3, 1, $wanted['branch']['type'], $wanted['branch']['options']), 1);
+
+		foreach (pg_layout_form_choice_losses($tree, array($field), 3) as $loss) {
+			pg_assert_same('', $loss['mail'], $name . ': no address is lost');
+		}
+	}
+
+	$answers = _test_cf_choice_run($calls);
+
+	if ($answers === null) {
+		return;
+	}
+
+	pg_assert_true(!isset($answers['error']), json_encode($answers));
+	foreach (array_keys($layouts) as $i => $name) {
+		pg_assert_same(array('a' => 'a@example.test|7|0:', 'b' => 'b@example.test, c@example.test|0|2:Ada, Zoe;Max'), $answers[$i], $name . ', saved');
+	}
+}
+
+function test_cf_conversion_names_what_a_choice_loses()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/layout_convert.php');
+
+	$read = function ($field, $code) {
+		$out = array();
+		$tree = pg_layout_form_convert($code, array($field), array('page_id' => 3))['tree'];
+		foreach (pg_layout_form_choice_losses($tree, array($field), 3) as $loss) {
+			$out[$loss['choice']] = array($loss['mail'], $loss['folder'], $loss['list']);
+			pg_assert_same('Which branch?', $loss['field']);
+		}
+		return $out;
+	};
+
+	// The default of an office use only list shortens another one on the
+	// classic page; a designed form shows every list whole.
+	pg_assert_same(array(), $read(_test_cf_classic_field(), '<select name="1"></select>'), 'nothing was shortened, nothing to say');
+	pg_assert_same(array(), $read(_test_cf_classic_field(array('office_use_only' => true, 'default_value' => 'a')), '<select name="1"></select>'), 'another default');
+	pg_assert_same(array('Paris' => array('', false, true)), $read(_test_cf_classic_field(array('office_use_only' => true, 'default_value' => 'B')), '<select name="1"></select>'));
+	pg_assert_same(array('Berlin' => array('a@example.test', true, false), 'Paris' => array('b@example.test, c@example.test', false, false)),
+		$read(_test_cf_classic_field(), '<input type="text" name="1">'), 'a list drawn as a text box has no choices');
+
+	// Two boxes of one value are one box.
+	$twice = _test_cf_classic_field(array('type' => 'radio button'));
+	$twice['options'][1]['value'] = 'a';
+	pg_assert_same(array('Paris' => array('b@example.test, c@example.test', false, false)), $read($twice, '<input type="radio" name="1" value="a">'));
+}
+
+// The field's default value picks the choice on the classic page, before the
+// choices' own mark. A visitor's answer holds it on an office use only list.
+function test_cf_converted_form_starts_with_the_same_choice()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/layout_convert.php');
+
+	foreach (array('pick list' => '<select name="1"></select>', 'radio button' => '<input type="radio" name="1" value="a">') as $type => $code) {
+		foreach (array('b' => array(false, true), '' => array(true, false)) as $default => $chosen) {
+			$field = _test_cf_classic_field(array('type' => $type, 'office_use_only' => true, 'default_value' => (string) $default));
+			$field['options'][0]['default'] = true;
+			$tree = pg_layout_form_convert($code, array($field), array('page_id' => 3))['tree'];
+			$branch = _pg_cf_wanted_fields(array(array('tree' => $tree)), 3, array($field))['branch'];
+			pg_assert_same($chosen, array_column($branch['options'], 'default'), $type . ' "' . $default . '"');
+			if ($type === 'pick list') pg_assert_same(($default === '') ? 'a' : 'b', $branch['default_value'], 'what a visitor stores');
+		}
+	}
+}

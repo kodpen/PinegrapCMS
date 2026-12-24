@@ -15168,6 +15168,7 @@
     "the answer carried no mdStatus": "yanıtta mdStatus yok",
     "the answer could not be read": "yanıt okunamadı",
     "the answer had no code": "cevapta kod yoktu",
+    "the answer no longer goes to {var}": "yanıt artık {var} adresine gitmez",
     "the application itself": "uygulamanın kendisi",
     "the assistant": "asistan",
     "the assistants of the workspace may no longer propose deleting records in bulk": "Çalışma Alanı asistanları artık kayıtları toplu silmeyi öneremez",

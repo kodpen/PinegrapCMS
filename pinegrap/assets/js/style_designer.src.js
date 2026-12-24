@@ -65389,6 +65389,20 @@ const StyleDesigner = (function () {
         signature: function () { return _sdT('the signature field'); }
     };
 
+    // What choices of the converted form lose with the first save, a line a
+    // choice (pg_layout_form_choice_losses()); '' when nothing is lost.
+    function _sdLayoutChoiceLosses(list) {
+        var lines = (Array.isArray(list) ? list : []).map(function (c) {
+            var lost = [];
+            if (c.mail)   lost.push(_sdT('the answer no longer goes to {var}', c.mail));
+            if (c.folder) lost.push(_sdT('its upload folder is no longer used'));
+            if (c.list)   lost.push(_sdT('it no longer shortens another pick list'));
+            return '<li class="mt-1">' + esc(c.field + ' › ' + c.choice + ': ' + lost.join(', ')) + '</li>';
+        });
+        return lines.length ? '<div>' + esc(_sdT('Not carried over for these choices, from the first save on:')) + '</div>' +
+            '<ul class="ps-3 mb-0" style="max-height:40vh;overflow:auto">' + lines.join('') + '</ul>' : '';
+    }
+
     // A custom form page's layout as a Custom Form widget of design
     // elements, placed after the system region; the region stays until the
     // designer deletes it. One undo step; the page save writes the form's
@@ -65439,6 +65453,9 @@ const StyleDesigner = (function () {
                     var left = (Array.isArray(data.dropped) ? data.dropped : []).filter(function (c) { return SD_LAYOUT_DROPPED[c]; })
                         .map(function (c) { return SD_LAYOUT_DROPPED[c](); });
                     if (left.length) sdToast(esc(_sdT('Left out of the widget, still drawn by the region: {var}', left.join(', '))), 'warning', 12000);
+                    // Stays until closed: it is to be read before the save.
+                    var losses = _sdLayoutChoiceLosses(data.choices);
+                    if (losses) sdToast(losses, 'warning', 0);
                 });
             })
             .catch(function () { sdToast(esc(_sdT('Network error')), 'error'); });
