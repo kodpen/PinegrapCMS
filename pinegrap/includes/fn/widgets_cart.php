@@ -5533,7 +5533,7 @@ function _pg_render_quick_add($group_id, $label, $post_url, $send_to)
 
         // Label: name - description (price), plus the out-of-stock line when
         // there is one. Same composition legacy used.
-        $text = ((string)$r['name'] !== '' ? (string)$r['name'] . ' - ' : '') . (string)$r['short_description'];
+        $text = pg_product_pair_name($r['name'], $r['short_description']);
         if ($selection_type != 'donation' && function_exists('prepare_price_for_output')) {
             $has_disc = isset($discounted[$id]);
             $text .= ' (' . pg_product_price_output($id, $r['price'], $has_disc, $has_disc ? $discounted[$id] : '', 'plain_text') . ')';
