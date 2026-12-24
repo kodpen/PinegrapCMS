@@ -1,11 +1,11 @@
 ---
 name: install-region-files
-description: The region a new site takes by its country: the files under includes/install/regions/ (tr, default) and their loader install_region.php, what a file holds, the 20 % VAT rate and its GİB source
+description: The region a new site takes by its country: the files under includes/install/regions/ (default, tr, de, es, fr) and their loader install_region.php, what a file holds, the 20 % VAT rate and its GİB source
 module: install_region
 ---
 
 ## Which region does a new site take?
-- The country's: `pg_install_region_for_country($country, $timezone)` returns the country's own file when `regions/` holds one (`default.php` is US, `tr.php` TR, any other is named by its country's code), else a region built for it (`install-region-built.md`).
+- The country's: `pg_install_region_for_country($country, $timezone)` returns the country's own file when `regions/` holds one (`default.php` is US; `tr.php`, `de.php`, `es.php` and `fr.php` are named by their country's code; the last three: `install-region-euro-countries.md`), else a region built for it (`install-region-built.md`).
 - No country given: the language's home country (tr TR, de DE, es ES, fr FR, any other US).
 
 ## What does a region file hold?
@@ -30,4 +30,4 @@ module: install_region
 - Sandbox (IB4a PR): baseline loaded into two empty databases, words and region written in `en` and `tr`; the English rows equal an `english_default` install's, the Turkish ones a `turkish_default` install's but the currency names in Turkish and the rate 20 %.
 - Called by the installer's baseline path (`install-baseline-path.md`); the classic sample site and a restored backup do not call it.
 
-Related: docs/memory/platform/install-region-currencies.md, docs/memory/platform/install-region-shipping.md, docs/memory/platform/install-baseline-build.md, docs/memory/platform/install-seed-words.md, docs/memory/platform/install-baseline-why.md
+Related: docs/memory/platform/install-region-euro-countries.md, docs/memory/platform/install-region-currencies.md, docs/memory/platform/install-region-shipping.md, docs/memory/platform/install-baseline-build.md, docs/memory/platform/install-seed-words.md, docs/memory/platform/install-baseline-why.md
