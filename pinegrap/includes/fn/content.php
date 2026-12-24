@@ -1752,15 +1752,15 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
                     'required' => $required
                 );
                 $output_kept_file = '';
+                // The types and the size beside the box, and in it for the
+                // browser: the picker offers only the types the field takes.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
+                $file_takes = ($form_type == 'product') ? pg_file_box_for_rule($field['rules'] ?? null) : pg_file_box_for_field($page_id, $field['id']);
+                $file_attributes += pg_file_box_attributes($file_takes, $html_field_name);
                 // A product form in a cart shows the file the line's answer
-                // keeps (a save without a new file keeps it) and offers only
-                // the types the field takes.
+                // keeps (a save without a new file keeps it).
                 if ($form_type == 'product') {
                     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
-                    $accept = pg_pfu_accept_attribute(pg_pfu_rule_clean($field['rules'] ?? null));
-                    if ($accept !== '') {
-                        $file_attributes['accept'] = $accept;
-                    }
                     if ($order_item_id) {
                         $output_kept_file = pg_pfu_kept_file_html(pg_pfu_stored_file($order_item_id, $quantity_number, $field['id']), $html_field_name, OUTPUT_PATH);
                         // A kept file answers a required field already.
@@ -1773,7 +1773,7 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
 
                         <td style="vertical-align: top; ' . $output_label_column_width . '">' . h($field['label']) . '</td>
 
-                        <td style="vertical-align: top">' . $output_kept_file . $liveform->output_field($file_attributes) . '</td>
+                        <td style="vertical-align: top">' . $output_kept_file . $liveform->output_field($file_attributes) . pg_file_box_line_html($file_takes, $html_field_name) . '</td>
 
                     </tr>';
                 $form_info['file_upload_exists'] = true;

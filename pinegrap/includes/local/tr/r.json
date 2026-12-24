@@ -1380,6 +1380,7 @@
     "Remove the customer": "Müşteriyi kaldır",
     "Remove the element, keep the words": "Öğeyi kaldır, sözcükler kalsın",
     "Remove the expiry": "Son kullanma tarihini kaldır",
+    "Remove the file": "Dosyayı kaldır",
     "Remove the filter of column {1}": "{1} sütununun süzgecini kaldır",
     "Remove the filter: {var:1}": "Filtreyi kaldır: {var:1}",
     "Remove the frame": "Çerçeveyi kaldır",

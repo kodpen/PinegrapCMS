@@ -513,6 +513,14 @@ function pg_sw_cart_form_control(&$node, $form_id)
             $add['type'] = 'file';
             // The types the field takes, unless the design names its own.
             if (pg_sw_form_attr($node, 'accept') === null) $add['accept'] = '{{__field_accept}}';
+            // The check in the browser and the line the box is described by
+            // (pg_sw_cart_form_takes()).
+            $add['data-pg-file-box'] = '{{__field_file_box}}';
+            $described = trim((string)pg_sw_form_attr($node, 'aria-describedby'));
+            if (strpos($described, '^^__field_id^^-takes') === false) $described = trim($described . ' ^^__field_id^^-takes');
+            $add['aria-describedby'] = $described;
+            $managed['data-pg-file-box'] = 1;
+            $managed['aria-describedby'] = 1;
         } elseif ($tag === 'input') {
             $add = array('type' => '^^__field_type^^', 'value' => '^^__field_value^^', 'maxlength' => '{{__field_maxlength}}');
         } elseif ($tag === 'textarea') {
@@ -551,6 +559,54 @@ function pg_sw_cart_form_restore(&$loop)
             $loop['children'][] = pg_sw_part_cart_form_control($kind);
         }
     }
+    if (!pg_sw_cart_form_takes($loop)) pg_sw_cart_form_add_takes($loop);
+}
+
+// Gives the line of an upload's types and size under $node the id its box
+// names in aria-describedby; false when the design has none. The line is
+// the design's: its look, its place, and whether it shows.
+function pg_sw_cart_form_takes(&$node)
+{
+    if (!is_array($node)) return false;
+    if (isset($node['props']['_bindings']['text']) && $node['props']['_bindings']['text'] === '__field_file_takes') {
+        $node['props']['id'] = '^^__field_id^^-takes';
+        return true;
+    }
+    if (empty($node['children']) || !is_array($node['children'])) return false;
+    foreach ($node['children'] as &$child) {
+        if (pg_sw_cart_form_takes($child)) return true;
+    }
+    unset($child);
+    return false;
+}
+
+// Puts the line after the upload box of a design drawn before the line was,
+// after the input group or floating label the box stands in. Returns '' for
+// a part without the box, 'done', or 'after' while the line is still to
+// come after $node.
+function pg_sw_cart_form_add_takes(&$node)
+{
+    if (!is_array($node)) return '';
+    if (isset($node['props']['_bindings']['value']) && $node['props']['_bindings']['value'] === 'form_field_file') return 'after';
+    if (empty($node['children']) || !is_array($node['children'])) return '';
+    foreach (array_keys($node['children']) as $at => $key) {
+        $found = pg_sw_cart_form_add_takes($node['children'][$key]);
+        if ($found === '') continue;
+        if ($found === 'after' && !preg_match('/(^|\s)(input-group|form-floating)(\s|$)/', (string)($node['props']['cssClass'] ?? ''))) {
+            $line = pg_sw_part_cart_form_takes();
+            $line['props']['id'] = '^^__field_id^^-takes';
+            array_splice($node['children'], $at + 1, 0, array($line));
+            return 'done';
+        }
+        return $found;
+    }
+    return '';
+}
+
+// The line under an upload's box: the types and the largest size it takes.
+function pg_sw_part_cart_form_takes()
+{
+    return pg_sw_part_el('div', 'form-text pg-file-box-line', 'Accepted files', pg_sw_part_value('__field_file_takes', 'PDF, JPG or PNG, up to 10 MB', 'not_empty'));
 }
 
 // Whether a node under $node is the control of the field kind $kind: a
@@ -622,6 +678,7 @@ function pg_sw_part_cart_item_form($cfg = array())
             pg_sw_part_el('span', 'text-danger', 'Required mark', array_merge(array('text' => '*'), pg_sw_part_when('__field_required', 'not_empty'))),
         )),
     ), $controls, array(
+        pg_sw_part_cart_form_takes(),
         pg_sw_part_el('div', 'invalid-feedback d-block', 'Message', $error),
         pg_sw_part_el('div', 'form-text small pg-cart-item-file', 'Current file', $file, array(
             pg_sw_part_el('img', 'pg-cart-item-file-preview d-block rounded border mb-1', 'Preview', $preview),

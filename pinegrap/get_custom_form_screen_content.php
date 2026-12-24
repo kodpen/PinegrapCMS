@@ -553,6 +553,12 @@ function get_custom_form_screen_content($properties) {
 
                             case 'file upload':
                                 $file_upload = true;
+                                // What a generated layout prints in the box and under
+                                // it: the types and the size it takes.
+                                require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
+                                $file_takes = pg_file_box_for_field($current_page_id, $field['id']);
+                                $fields[$field['id']]['file_box'] = pg_file_box_attributes_html($file_takes, $field['id']);
+                                $fields[$field['id']]['file_line'] = pg_file_box_line_html($file_takes, $field['id']);
 
                                 break;
 

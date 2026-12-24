@@ -5011,6 +5011,7 @@
     "Accepted by the customer on {var:1}.": "Müşteri tarafından {var:1} tarihinde onaylandı.",
     "Accepted cards": "Kabul edilen kartlar",
     "Accepted documents": "Onaylanan belgeler",
+    "Accepted files": "Kabul edilen dosyalar",
     "Accepted, never expire": "Kabul ediliyor, süresiz",
     "Accepted, valid {var:1} days": "Kabul ediliyor, {var:1} gün geçerli",
     "Accepted: the licence gateway is not in place yet, so the key is not checked for now": "Kabul edildi: lisans geçidi henüz kurulmadığı için anahtar şimdilik denetlenmiyor",

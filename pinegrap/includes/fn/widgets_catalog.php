@@ -4167,6 +4167,7 @@ function _pg_cart_item_form_blocks($order_item_id, $fields, $existing, $options_
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
     $order_item_id = (int)$order_item_id;
     $by_q = array();
     $given = array();   // every stored value: a field with several choices has a row for each
@@ -4204,6 +4205,7 @@ function _pg_cart_item_form_blocks($order_item_id, $fields, $existing, $options_
             $id   = 'pgCif_' . $order_item_id . '_q' . $q . '_f' . $fid;
             $kept = ($kind === 'file' && $row) ? pg_pfu_kept_file($row, defined('PATH') ? PATH : '/') : array();
             $required = !empty($f['required']) && $kind !== 'info';
+            $takes = ($kind === 'file') ? pg_file_box_for_rule($f['rules'] ?? null) : array();
             $field = array(
                 'kind'      => $kind,
                 'label'     => (string)$f['label'],
@@ -4228,6 +4230,9 @@ function _pg_cart_item_form_blocks($order_item_id, $fields, $existing, $options_
                 // The types the field takes: an iPhone turns a HEIC photo into
                 // a JPEG for a box that asks for one.
                 'accept'    => ($kind === 'file') ? pg_pfu_accept_attribute(pg_pfu_rule_clean($f['rules'] ?? null)) : '',
+                // The line beside the box and what the browser checks a chosen file by.
+                'file_takes' => $takes ? pg_file_box_line($takes) : '',
+                'file_box'   => $takes ? pg_file_box_data($takes) : '',
                 'file'      => $kept ? $kept['name'] : '',
                 'file_size' => $kept ? $kept['size'] : '',
                 'file_url'  => $kept ? $kept['url'] : '',
@@ -4323,7 +4328,10 @@ function _pg_render_cart_item_form_html($order_item_id, $blocks, $cart_form_id =
             } elseif ($kind === 'file') {
                 $out .= '<input type="file" name="' . h($f['name']) . '" id="' . h($f['id']) . '"'
                       . ' class="form-control"' . ((($f['accept'] ?? '') !== '') ? ' accept="' . h($f['accept']) . '"' : '')
-                      . $form_attr . $req_attr . '>';
+                      . ((($f['file_box'] ?? '') !== '') ? ' data-pg-file-box="' . h($f['file_box']) . '"' : '')
+                      . ((($f['file_takes'] ?? '') !== '') ? ' aria-describedby="' . h($f['id']) . '-takes"' : '')
+                      . $form_attr . $req_attr . '>'
+                      . ((($f['file_takes'] ?? '') !== '') ? '<div id="' . h($f['id']) . '-takes" class="form-text pg-file-box-line">' . h($f['file_takes']) . '</div>' : '');
             } else {
                 $out .= '<input type="' . $f['type'] . '" name="' . h($f['name']) . '" id="' . h($f['id']) . '"'
                       . ' class="form-control" value="' . h($f['value']) . '"'

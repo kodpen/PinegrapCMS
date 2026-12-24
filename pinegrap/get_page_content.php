@@ -5810,6 +5810,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         $content = pg_site_datetime_inject($content);
     }
 
+    // The check of a chosen file at a file box, for a page that draws one.
+    if (!$email && (strpos($content, ' data-pg-file-box="') !== false)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
+        $content = pg_file_box_inject($content);
+    }
+
     $item = array();
     $current_product_group_id = '';
     

@@ -11177,6 +11177,9 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
             }
         }
         pg_cf_apply_field_bindings($tree_decoded, $cf_field_map, $cf_liveform, $cf_folder, $cf_staff, $cf_url_values);
+        // The types and the size beside every file box.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');
+        pg_file_box_draw_form($tree_decoded, $cf_field_map);
         // A refused submission marks the controls it failed on (the
         // bindings renamed them to the field ids the errors are kept by).
         if ($cf_liveform) pg_form_mark_invalid_controls($tree_decoded, $cf_liveform->field_error_texts());
