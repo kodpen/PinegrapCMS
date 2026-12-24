@@ -388,8 +388,7 @@ if (!$_POST) {
                             "Default Option":"' . lang('Default Option') . '",
                             "None":"' . lang('None') . '",
                             "Move Up":"' . lang('Move Up') . '",
-                            "Move Down":"' . lang('Move Down') . '",
-                            "Remove":"' . lang('Remove') . '"
+                            "Move Down":"' . lang('Move Down') . '"
                         }
                     });
                 </script>';

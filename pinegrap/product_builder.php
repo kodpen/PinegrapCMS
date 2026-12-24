@@ -1778,7 +1778,7 @@ function pg_pb_create_group($group)
         foreach ($group['attribute_meta'] as $meta) {
             $attribute_id = isset($meta['id']) ? (int) $meta['id'] : 0;
 
-            if (!$attribute_id) {
+            if (!$attribute_id || in_array($attribute_id, pg_product_attribute_several_ids(), true)) {
                 continue;
             }
 

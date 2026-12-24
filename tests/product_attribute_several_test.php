@@ -129,6 +129,7 @@ function test_product_attribute_several_mark_refusal_names_the_sets()
 	};
 
 	pg_assert_same(array('Gaskets'), pg_product_attribute_several_sets(9, $read));
+	pg_assert_same(array('Caps'), pg_product_attribute_several_sets(9, $read, false), 'the set that only loses a selector');
 
 	$refusal = pg_product_attribute_several_refusal(9, true, $read);
 	pg_assert_contains('Gaskets.', $refusal);
@@ -196,6 +197,13 @@ function test_product_attribute_several_form_changes_the_mark_only_when_switched
 
 	$form->remove_form();
 	pg_assert_same(true, pg_product_attribute_form_several_on($form, true), 'first drawn as stored');
+}
+
+function test_product_attribute_several_form_names_the_sets_that_lose_a_selector()
+{
+	pg_assert_same('', pg_product_attribute_form_several_losing(array()));
+	pg_assert_contains('Caps &amp; Hats, Mugs.', pg_product_attribute_form_several_losing(array('Caps & Hats', 'Mugs')));
+	pg_assert_contains('pg_product_attribute_form_several_losing($losing)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/product_attribute_form.php'), 'drawn under the switch');
 }
 
 // The queries themselves need a database; that each asks the one function is

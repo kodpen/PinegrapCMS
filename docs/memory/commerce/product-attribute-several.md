@@ -23,7 +23,7 @@ module: product_attribute_several
 - A marked attribute in a new variant set, on every path through `pg_catalog_variant_set_check()` (Create Product, the API, a Workspace card, the import, supplier feeds), and in the list Edit Product Group posts.
 
 ## Why does the mark not ask product groups to let go of it?
-- Edit Product Group writes every attribute of a group's products to `product_groups_attributes_xref`, a plain category's too, and has no button to take one off. Where the attribute tells nobody apart, giving the mark deletes those rows.
+- Edit Product Group writes every attribute of a group's products to `product_groups_attributes_xref`, a plain category's too, and has no button to take one off. Where the attribute tells nobody apart, giving the mark deletes those rows. Architect (2026-12-24): refused only where it tells a set's members apart. The form names, before the save, the sets that lose the selector.
 
 ## How do two people saving at once meet?
 - `pg_product_attribute_several_save()` checks again under `pg_product_attribute_several_lock()` (GET_LOCK); the writers of a variant set and of a group's attributes take the same lock. The mark waits 10 seconds, then says so.

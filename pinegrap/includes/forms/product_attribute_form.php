@@ -274,14 +274,32 @@ function pg_product_attribute_form_several_posted($liveform)
 }
 
 /**
+ * What giving the mark takes off the shop's pages, said before the save: the
+ * variant sets whose products are told apart without the attribute lose its
+ * selector. '' when there is none.
+ *
+ * @param string[] $losing the sets' names
+ * @return string
+ */
+function pg_product_attribute_form_several_losing($losing)
+{
+    return $losing
+        ? '
+                                            <div class="pg-field-help">' . h(lang('Turned on, the selector of this attribute leaves the product pages of these variant sets, whose products are told apart without it:') . ' ' . pg_product_attribute_several_names($losing)) . '</div>'
+        : '';
+}
+
+/**
  * The switch of the Name and label card, '' on a site whose database has no
  * such mark.
  *
  * @param liveform $liveform
  * @param bool     $stored the mark as stored
+ * @param string[] $losing the variant sets that lose the attribute's selector
+ *                         once it is marked
  * @return string
  */
-function pg_product_attribute_form_several($liveform, $stored)
+function pg_product_attribute_form_several($liveform, $stored, $losing = array())
 {
     if (!pg_product_attribute_several_ready()) {
         return '';
@@ -297,7 +315,7 @@ function pg_product_attribute_form_several($liveform, $stored)
                                                 <input type="checkbox" class="pg-switch" id="several" name="several" value="1" aria-describedby="several_hint"' . ($liveform->check_field_error('several') ? ' aria-invalid="true"' : '') . (pg_product_attribute_form_several_on($liveform, $stored) ? ' checked' : '') . '>
                                                 <label class="pg-text-2" for="several">' . h(lang('A product can have several of these')) . '</label>
                                             </div>
-                                            <div class="pg-field-help" id="several_hint">' . h(lang('For a quality of the product, such as the models a part fits or the materials it is made of. Shoppers do not choose by it on the product page. Leave it off for a choice such as size or color.')) . '</div>
+                                            <div class="pg-field-help" id="several_hint">' . h(lang('For a quality of the product, such as the models a part fits or the materials it is made of. Shoppers do not choose by it on the product page. Leave it off for a choice such as size or color.')) . '</div>' . pg_product_attribute_form_several_losing($losing) . '
                                         </div>';
 }
 
@@ -312,9 +330,10 @@ function pg_product_attribute_form_several($liveform, $stored)
  * @param array $option_products  option id => products that have it, for the
  *                                question Save asks when such an option was removed
  * @param bool $several  the mark "A product can have several of these" as stored
+ * @param string[] $losing the variant sets that lose the selector with the mark
  * @return string
  */
-function pg_product_attribute_form_cards($liveform, $usage = null, $option_products = array(), $several = false)
+function pg_product_attribute_form_cards($liveform, $usage = null, $option_products = array(), $several = false, $losing = array())
 {
     $output_options = pg_product_attribute_form_output_options($liveform->get_field_value('options'));
     $option_count = count(pg_product_attribute_form_clean_options(json_decode((string) $liveform->get_field_value('options'), true)));
@@ -365,7 +384,7 @@ function pg_product_attribute_form_cards($liveform, $usage = null, $option_produ
                                                 'aria-describedby' => 'label_hint',
                                                 'maxlength' => '255')) . '
                                             <div class="pg-field-help" id="label_hint">' . h(lang('Shown to the customer on the product page. Left empty, the name is shown.')) . '</div>
-                                        </div>' . pg_product_attribute_form_several($liveform, $several) . '
+                                        </div>' . pg_product_attribute_form_several($liveform, $several, $losing) . '
                                     </div>
                                 </div>
                             </div>

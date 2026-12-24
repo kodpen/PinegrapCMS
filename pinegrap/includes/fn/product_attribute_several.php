@@ -174,14 +174,17 @@ function pg_product_attribute_several_tells_apart($attribute_id, $members)
 }
 
 /**
- * The variant sets whose members this attribute tells apart. Every member
- * counts, switched off or binned too, as the set's own checks count them.
+ * The variant sets with this attribute whose members it tells apart, or
+ * those it does not: they only lose its selector once it is marked. Every
+ * member counts, switched off or binned too, as the set's own checks count
+ * them.
  *
  * @param int      $attribute_id
- * @param callable $read db_items, or api_rows inside the API
+ * @param callable $read  db_items, or api_rows inside the API
+ * @param bool     $apart false: the sets it does not tell apart
  * @return string[] their names
  */
-function pg_product_attribute_several_sets($attribute_id, $read = 'db_items')
+function pg_product_attribute_several_sets($attribute_id, $read = 'db_items', $apart = true)
 {
     $attribute_id = (int) $attribute_id;
     $sets = array();
@@ -223,7 +226,7 @@ function pg_product_attribute_several_sets($attribute_id, $read = 'db_items')
     $names = array();
 
     foreach ($sets as $set) {
-        if (pg_product_attribute_several_tells_apart($attribute_id, $set['members'])) {
+        if (pg_product_attribute_several_tells_apart($attribute_id, $set['members']) === $apart) {
             $names[] = $set['name'];
         }
     }
