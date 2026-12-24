@@ -2117,13 +2117,59 @@ function submit_order($type) {
         )));
     };
 
-    if ($payment_driver !== '') {
-        $payment_order = db_item("SELECT * FROM orders WHERE id = '" . (int) ($_SESSION['ecommerce']['order_id'] ?? 0) . "'");
-        $payment_order = is_array($payment_order) ? $payment_order : array();
-        $payment_return_mode = pg_payment_return_mode($payment_driver);
-        $payment_return = ($payment_return_mode !== '') && (($_GET['mode'] ?? '') === $payment_return_mode);
+    $payment_return_mode = ($payment_driver !== '') ? pg_payment_return_mode($payment_driver) : '';
+    $payment_return = ($payment_return_mode !== '') && (($_GET['mode'] ?? '') === $payment_return_mode);
 
-        if ($payment_return) {
+    // One request at a time pays an order (a second tab, a double click).
+    $payment_order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
+
+    if (!pg_payment_order_lock($payment_order_id)) {
+        $liveform->mark_error('payment_gateway', h(pg_payment_wait_busy_sentence()));
+        pg_stock_hold_release($stock_hold_order_id);
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . get_page_name($page_id));
+        exit();
+    }
+
+    $payment_order = db_item("SELECT * FROM orders WHERE id = '" . $payment_order_id . "'");
+    $payment_order = is_array($payment_order) ? $payment_order : array();
+
+    // The request this one waited for completed the order: its receipt.
+    if (in_array((string) ($payment_order['status'] ?? ''), array('complete', 'exported'), true)) {
+        $_SESSION['ecommerce']['completed_order_id'] = $payment_order_id;
+        unset($_SESSION['ecommerce']['order_id']);
+        $liveform->remove_form($type_value);
+
+        header('Location: ' . pg_order_next_page_url($page_id, $next_page_id, $payment_order_id));
+        exit();
+    }
+
+    // The order may have been paid already by a payment it was sent away
+    // with before, whichever way it is paid now: that one is settled first
+    // (includes/fn/payment_earlier.php).
+    $payment_earlier = array('answer' => null);
+
+    if (!$payment_return) {
+        $payment_earlier = pg_payment_earlier($payment_order, (int) $total, $payment_driver, $_SESSION['ecommerce']['payment_state'] ?? array());
+        $payment_order = $payment_earlier['order'];
+
+        foreach ($payment_earlier['log'] as $payment_log_line) {
+            log_activity($payment_log_line);
+        }
+
+        if ($payment_earlier['answer'] !== null) {
+            $payment_driver = $payment_earlier['driver'];
+            $payment_return_mode = pg_payment_return_mode($payment_driver);
+
+            if ($payment_earlier['answer']['success']) {
+                $liveform->assign_field_value('payment_method', $payment_earlier['method']);
+            }
+        }
+    }
+
+    if ($payment_driver !== '') {
+        if ($payment_earlier['answer'] !== null) {
+            $payment_answer = $payment_earlier['answer'];
+        } elseif ($payment_return) {
             $payment_answer = pg_payment_call($payment_driver, 'complete', array(
                 $payment_order,
                 $total,
@@ -2284,7 +2330,8 @@ function submit_order($type) {
             // The order keeps what the service says of a card the site never
             // saw: its last four digits (masked like any card number below)
             // and its expiry.
-            if (pg_payment_can($payment_driver, 'hosted_fields')) {
+            // A card typed now is not the one an earlier payment was made with.
+            if (pg_payment_can($payment_driver, 'hosted_fields') || ($payment_earlier['answer'] !== null)) {
                 $card_number = ($payment_answer['card_last4'] !== '') ? str_repeat('0', 12) . $payment_answer['card_last4'] : '';
                 $expiration_month = $payment_answer['card_exp_month'];
                 $expiration_year = $payment_answer['card_exp_year'];

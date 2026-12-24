@@ -205,6 +205,13 @@ function pg_payment_stripe_authorize($order, $amount, $payment)
     return pg_payment_stripe_authorize_with($order, $amount, $payment, pg_payment_stripe_settings(), 'pg_payment_stripe_request');
 }
 
+function pg_payment_stripe_earlier($order, $amount, $context)
+{
+    $earlier = pg_payment_stripe_earlier_with($order, $amount, pg_payment_stripe_order_settings(pg_payment_stripe_settings(), $order), 'pg_payment_stripe_request');
+
+    return ($earlier['answer'] !== null) ? $earlier['answer'] : array('success' => true, 'status' => 'none', 'log' => $earlier['log']);
+}
+
 function pg_payment_stripe_save_card($order, $payment)
 {
     return pg_payment_stripe_save_card_with($order, $payment, pg_payment_stripe_settings(), 'pg_payment_stripe_request');

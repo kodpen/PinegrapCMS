@@ -28,6 +28,16 @@
  *                                               values for this attempt - the posted
  *                                               card fields, instalment count, token,
  *                                               order lines, return address)
+ *   pg_payment_<key>_earlier($order, $amount, $context)
+ *                                               what became of the payment the order
+ *                                               was sent away with before, asked before
+ *                                               a new one is started ($context: driver,
+ *                                               the one about to be asked; state, what
+ *                                               the visit keeps of the earlier one).
+ *                                               One that pays the order answers as
+ *                                               authorize(); one that is over, or was
+ *                                               given back, answers none; anything else
+ *                                               is a failure and nothing new starts
  *   pg_payment_<key>_complete($order, $amount, $return, $state)
  *                                               the visitor is back from a 3-D Secure
  *                                               or hosted page ($amount: what the
@@ -93,7 +103,9 @@
  * units (pg_payment_decimal()). A driver never reads $_POST, $_GET, the
  * session or the database tables of an order itself, and never writes them:
  * the caller passes what it needs and records what it answers, so one place
- * decides what an order looks like after a payment.
+ * decides what an order looks like after a payment. iyzico's wrappers alone
+ * write the mark of a payment into orders.transaction_id themselves: it must
+ * be there before iyzico is asked, as no message of iyzico names the payment.
  *
  * Every operation answers an array; pg_payment_answer() fills what is missing
  * and refuses what cannot be trusted, so callers read every key without
@@ -172,6 +184,7 @@ function pg_payment_operations()
     return array(
         'prepare'   => 2,
         'authorize' => 3,
+        'earlier'   => 3,
         'complete'  => 4,
         'capture'   => 3,
         'refund'    => 3,
@@ -222,12 +235,14 @@ function pg_payment_capability_names()
  *   refunded   refund() gave the amount back
  *   cancelled  cancel() voided the payment
  *   saved      nothing was charged; the card is kept for renewals (card_ref)
+ *   none       earlier() found nothing left of an order's earlier payment: a
+ *              new one may start
  *
  * @return array
  */
 function pg_payment_statuses()
 {
-    return array('paid', 'authorized', 'pending', 'redirect', 'refunded', 'cancelled', 'saved');
+    return array('paid', 'authorized', 'pending', 'redirect', 'refunded', 'cancelled', 'saved', 'none');
 }
 
 /**
@@ -243,6 +258,9 @@ function pg_payment_operation_statuses($operation)
     switch ((string) $operation) {
         case 'authorize':
             return array('paid', 'authorized', 'pending', 'redirect');
+
+        case 'earlier':
+            return array('paid', 'authorized', 'pending', 'redirect', 'none');
 
         case 'complete':
             return array('paid', 'authorized', 'pending', 'redirect', 'saved');
@@ -1007,8 +1025,11 @@ function pg_payment_call($key, $operation, $args = array())
 
         // The visitor of a return may have paid: the sentence says so, and
         // the wait goes on.
-        if ($operation === 'complete') {
+        if (in_array($operation, array('complete', 'earlier'), true)) {
             $answer['error'] = lang('No answer came from the payment service, so your payment may have been taken. Please do not pay again before the store has checked it.');
+        }
+
+        if ($operation === 'complete') {
             $answer['state'] = is_array($args[3]) ? $args[3] : array();
         }
 
@@ -1037,7 +1058,7 @@ function pg_payment_call($key, $operation, $args = array())
         pg_base_move_order_keep($returned, $priced);
     }
 
-    if (in_array($operation, array('authorize', 'complete', 'save_card'), true)) {
+    if (in_array($operation, array('authorize', 'earlier', 'complete', 'save_card'), true)) {
         $answer['state'] = pg_payment_state_currency($answer['state'], $args[0], defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '');
     }
 
