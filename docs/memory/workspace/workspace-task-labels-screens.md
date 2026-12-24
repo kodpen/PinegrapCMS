@@ -4,8 +4,8 @@ description: Task labels on the task screens (BD5): the drawer's "Labels" row an
 ---
 
 ## Where do labels show on the task screens?
-- Board card (`taskCard()` in workspace_board_channel.js, the channel's Board and My Tasks' Board): tone chips under the title, three at most and a gray "+n" whose title lists the rest. Two lines at most (`.ws-lb-chips`).
-- A task row (`taskRows()` in workspace.js: the Board tab's List view, the Tasks tab, a record's window): the same chips under the title.
+- Board card (`taskCard()` in workspace_board_channel.js, the channel's Board and My Tasks' Board): tone chips under the title, three at most and a gray "+n" whose title lists the rest. Two lines at most.
+- A task row (`taskRows()` in workspace.js: the Board tab's List view, the Tasks tab, a record's window): the same chips under the title, then its fields' badges.
 - The channel's task card message (`ws_task_card_html()`): `ws_task_label_chips_html()` after the title.
 - Task drawer: the value row "Labels" after "Task priority", every label as a chip, "None" when empty.
 - The task menu's "Labels…" opens the drawer's picker by the card (`workspace-board-card-menu.md`); the first six labels and "Make labels": `workspace-task-labels-starter.md`.

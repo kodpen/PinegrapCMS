@@ -10,6 +10,7 @@ description: Bug hunt (2026-12-23, PR #19116) of a repair workshop, from the req
 ## What was fixed?
 - ERP > Accounts did not find an account by its phone number or e-mail address (`erp-paged-account-list.md`).
 - ERP > Invoices searched the 500 printed rows in the browser: an older repair, or a serial number in a note or a line, was never found. The search asks the database now (`erp-invoice-register-cap.md`).
+- ERP > Quotes and the Workspace's `#` list found a quote by its number and the account's name only (#19216), and `#` found no account or cart quote by phone (#19124); fixed in #19770 (`erp-quote-search.md`).
 
 ## What read clean?
 - A quote's note goes to its invoice with the quote's number under it; the machine's serial number is on both.
@@ -18,7 +19,6 @@ description: Bug hunt (2026-12-23, PR #19116) of a repair workshop, from the req
 - Submitted Forms searches every answer and offers the older dates when the month is empty; the stock history searches its notes.
 
 ## What was left?
-- #19216: Sales Quotes is searched by number and account name only. #19124: the Workspace's `#` picker finds no account by phone.
 - A guarantee invoice of 0 stays "Issued" and the API's `open` filter lists it: nothing is owed, only the word is odd.
 - A part taken off by hand on the product screen, with no invoice, is no cost in Profit and loss; a free invoice is the way that counts it.
 

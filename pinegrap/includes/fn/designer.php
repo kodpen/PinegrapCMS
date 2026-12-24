@@ -1115,6 +1115,12 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
                 return pg_legal_kvkk_signup_inject(_render_system_widget_registration($tree_json, $sid, $cfg, $mode), $kvkk_values);
             }
 
+            // An account's cart the browser names is drawn without anything
+            // of a person until that account signs in (cart_held.php).
+            if (($held_cart = pg_cart_held_page($region_type)) !== '') {
+                return $held_cart;
+            }
+
             // 'shopping_cart' — renders the active session cart with loop_area per item.
             // Static tokens: ^^__cart_total^^, ^^__cart_count^^, ^^__checkout_url^^.
             // Loop tokens: ^^__item_name^^, ^^__item_qty^^, ^^__item_price^^,

@@ -55363,12 +55363,12 @@ const StyleDesigner = (function () {
                 out += '</div>';
             } else if (style === 'button_group' || style === 'button_list') {
                 out += mirror('pg-civ-variant-attr d-none')
-                    + '<div class="' + (style === 'button_list' ? 'btn-group-vertical w-100' : 'btn-group') + ' ' + esc(ctlCls) + '"' + group;
+                    + '<div class="' + (style === 'button_list' ? 'btn-group-vertical w-100' : 'btn-group flex-wrap') + ' ' + esc(ctlCls) + '"' + group;
                 options.forEach(function (o) {
                     var oid = parseInt(o[0], 10) || 0, rid = name + '_' + oid;
                     out += '<input type="radio" class="btn-check pg-civ-variant-attr-radio" name="attribute_' + aid + '" id="' + esc(rid) + '"'
                         + ' value="' + oid + '" data-pg-civ-attr-mirror="' + aid + '" autocomplete="off"' + (oid === sel ? ' checked' : '') + '>'
-                        + '<label class="btn btn-outline-primary' + (oid === sel ? ' active' : '') + ' ' + esc(itmCls) + '" for="' + esc(rid) + '">' + esc(String(o[1])) + '</label>';
+                        + '<label class="btn btn-outline-primary text-break' + (oid === sel ? ' active' : '') + ' ' + esc(itmCls) + '" for="' + esc(rid) + '">' + esc(String(o[1])) + '</label>';
                 });
                 out += '</div>';
             } else {

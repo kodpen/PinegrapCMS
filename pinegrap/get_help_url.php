@@ -277,6 +277,7 @@ function get_help_url($properties = array())
         'view_order'                         => 'commerce#view-order',
         'print_order'                        => 'commerce#view-order',
         'import_shipments'                   => 'commerce#import-tracking-numbers',
+        'import_payments'                    => 'commerce#orders',
         'add_order'                          => 'commerce#add-local-order',
         'view_parasut_inbox'                 => 'commerce#parasut-inbox',
         'view_returns'                       => 'commerce#returns',
