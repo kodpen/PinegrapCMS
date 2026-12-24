@@ -62,7 +62,7 @@ function workspace_dates_in_scripts_run($locale, $date_format, $time_format)
 Date.now = function () { return Date.UTC(2026, 11, 23, 12, 0); };
 var RealDate = Date;
 Date = function (value) { return new RealDate(arguments.length ? value : RealDate.now()); };
-Date.UTC = RealDate.UTC; Date.now = RealDate.now;
+Date.UTC = RealDate.UTC; Date.now = RealDate.now; Date.parse = RealDate.parse;
 var CFG = { locale: ' . json_encode($locale) . ', timezone: "Europe/Istanbul" };
 var h = { cfg: CFG, t: function (key, value) { return key + (value ? " " + value : ""); } };
 window.PGWsKit = h;
@@ -106,6 +106,15 @@ var out = {};
 	out.timeline = [when(today, h), when(noon, h), when(evening - 86400, h), when(older, h)];
 	out.days = [dayWords(today, h).full, dayWords(evening - 86400, h).full, dayWords(evening - 86400, h).short, dayWords(older, h).full];
 })();
+(function () {
+	' . workspace_dates_in_scripts_function('workspace_recurrence', 'parse') . workspace_dates_in_scripts_function('workspace_recurrence', 'dayLabel') . workspace_dates_in_scripts_function('workspace_recurrence', 'shortLabel') . workspace_dates_in_scripts_function('workspace_recurrence', 'rangeLabel') . '
+	out.copies = [rangeLabel("2027-04-03", "2027-04-03"), rangeLabel("2027-04-03", "2027-04-05"), rangeLabel("2026-12-31", "2027-01-02"), dayLabel(""), shortLabel("x")];
+})();
+(function () {
+	var LANG = "en";
+	' . workspace_dates_in_scripts_function('workspace_task_read', 'dateName') . workspace_dates_in_scripts_function('workspace_task_read', 'dayText') . workspace_dates_in_scripts_function('workspace_task_read', 'clockText') . '
+	out.due = [dayText("2027-04-03"), clockText("16:05"), clockText("00:05"), clockText("")];
+})();
 if (window.PGWsDates) {
 	var text = window.PGWsDates.text;
 	out.parts = ["date_and_time", "date", "day", "day_and_time", "time"].map(function (part) { return text(older, part, CFG.timezone); });
@@ -143,6 +152,8 @@ function test_workspace_dates_in_scripts_month_first_twelve_hours_turkish_panel(
 		'memory'    => array('12/22/2026', '2026-12-22'),
 		'timeline'  => array('ctl_today_at 9:05 AM', 'ctl_yesterday_at 12:45 PM', '12/21 12:05 AM', '12/24/2025 4:05 PM'),
 		'days'      => array('ctl_today', '12/21', '21', '12/24'),
+		'copies'    => array('04/03/2027', '04/03–04/05/2027', '12/31/2026–01/02/2027', '', ''),
+		'due'       => array('Sat 04/03', '4:05 PM', '12:05 AM', ''),
 		'parts'     => array('12/24/2025 4:05 PM', '12/24/2025', '12/24', '12/24 4:05 PM', '4:05 PM'),
 		'edges'     => array('12:05 AM', '', '', '12/22/2026 9:45 AM', '2026-12-22'),
 		'bare'      => '24.12.2025 16:05',
@@ -166,6 +177,8 @@ function test_workspace_dates_in_scripts_day_first_twenty_four_hours_english_pan
 		'memory'    => array('22.12.2026', '2026-12-22'),
 		'timeline'  => array('ctl_today_at 09:05', 'ctl_yesterday_at 12:45', '21.12 00:05', '24.12.2025 16:05'),
 		'days'      => array('ctl_today', '21.12', '21', '24.12'),
+		'copies'    => array('03.04.2027', '03.04–05.04.2027', '31.12.2026–02.01.2027', '', ''),
+		'due'       => array('Sat 03.04', '16:05', '00:05', ''),
 		'parts'     => array('24.12.2025 16:05', '24.12.2025', '24.12', '24.12 16:05', '16:05'),
 		'edges'     => array('00:05', '', '', '22.12.2026 09:45', '2026-12-22'),
 		'bare'      => '24.12.2025 16:05',

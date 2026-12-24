@@ -47,6 +47,72 @@ function pg_explorer_upload_image_options($image_settings, $optimize, $to_webp, 
     return $image_options;
 }
 
+// Whether a JPEG ends before its end mark: a card or a connection that
+// failed part way. Only the mark after the scan counts, as the small picture
+// in the camera's own block carries one too; what a phone writes after it is
+// allowed. False for a file that is no JPEG.
+function pg_explorer_jpeg_cut_short($path)
+{
+    $file = @fopen($path, 'rb');
+
+    if (!$file) {
+        return false;
+    }
+
+    if (fread($file, 2) !== "\xFF\xD8") {
+        fclose($file);
+        return false;
+    }
+
+    // The blocks before the scan, each with its length.
+    $scan = false;
+
+    while (!$scan) {
+        $mark = (string) fread($file, 4);
+
+        if ((strlen($mark) < 4) || ($mark[0] !== "\xFF")) {
+            break;
+        }
+
+        // A mark may be led by more than one FF.
+        if ($mark[1] === "\xFF") {
+            fseek($file, -3, SEEK_CUR);
+            continue;
+        }
+
+        $length = unpack('n', substr($mark, 2, 2));
+        fseek($file, max(0, (int) $length[1] - 2), SEEK_CUR);
+        $scan = ($mark[1] === "\xDA");
+    }
+
+    $ended = false;
+    $last = '';
+
+    while ($scan && !$ended && !feof($file)) {
+        $part = $last . (string) fread($file, 65536);
+        $ended = (strpos($part, "\xFF\xD9") !== false);
+        $last = substr($part, -1);
+    }
+
+    fclose($file);
+
+    return !$ended;
+}
+
+// What the upload says of a photo that is stored but that visitors will not
+// see, or not whole; '' when there is nothing to say. Read from the bytes as
+// they came: the image engine writes a cut photo again with a grey rest.
+function pg_explorer_upload_picture_warning($path)
+{
+    if (pg_image_file_heic($path)) {
+        return lang('This is a HEIC photo: it is kept as a file to download, but most browsers cannot show it and no gallery lists it. Upload it as a JPEG to show it.');
+    }
+
+    return pg_explorer_jpeg_cut_short($path)
+        ? lang('The end of this photo is missing, so its lower part may not show. Upload it again from the original.')
+        : '';
+}
+
 // The largest file the File Manager's upload window takes, in bytes, and
 // the figure it prints: the server's ceiling for one JSON request
 // (pg_upload_limits()['json_max']; 0 when the server gives no memory figure),
@@ -131,6 +197,8 @@ function pg_explorer_upload_store($type, $request, $user)
         @unlink($file_path);
         return array('status' => 'error', 'message' => lang('The file could not be saved. Check write permission for the file directory.'));
     }
+
+    $picture_warning = pg_explorer_upload_picture_warning($file_path);
 
     $file_extension = mb_strtolower(pathinfo($name, PATHINFO_EXTENSION));
 
@@ -301,6 +369,10 @@ function pg_explorer_upload_store($type, $request, $user)
             'name' => $name,
             'size_label' => convert_bytes_to_string(filesize($file_path), 'auto')),
         'message' => lang(array('string' => 'The file, {var:1}, has been uploaded.', 'vars' => $name)));
+
+    if ($picture_warning !== '') {
+        $answer['warning'] = $picture_warning;
+    }
 
     if ($codec_warning !== '') {
         $answer['warning'] = $codec_warning;

@@ -10,6 +10,7 @@ description: Selects that drop the stored choice add it back selected and marked
 ## What do the screens do now?
 - `product_builder.php` passes the stored folder to `select_folder()`. That function still drops the selected folder when its access is no longer Private or it sits in the Recycle Bin, so `pg_pb_kept_option()` appends it selected with its name and "(no longer offered)".
 - `workspace_template.php` reads `ws_departments(false, true)` and `ws_template_kept_choices()` (includes/workspace/templates.php): an archived department is listed, marked "(archived)", only when the template or a task's `department:ID` holds it; a person a task's `user:ID` names who is not in `ws_team_members()` is added to the people list marked "(no longer in the team)". After a refused Save it reads the posted task JSON.
+- The task page (`keepDepartment()`, `workspace_task_read.js`): the hidden form's select gets the task's archived department, chosen, and the Department picker lists it for that task only. Before, any save of the page took it off.
 - Stored rows are never rewritten; `select_folder()` and `workspace_templates.js` are unchanged.
 
 ## Where are the tests?

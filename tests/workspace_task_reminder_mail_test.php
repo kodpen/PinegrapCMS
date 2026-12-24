@@ -45,7 +45,7 @@ function test_ws_task_reminder_mail_leaves_out_an_unreadable_channel()
 
 	pg_assert_true(strpos($mail['body'], '#') === false, 'no channel name in the body');
 	pg_assert_true(strpos($mail['body'], 'Call the supplier') !== false, 'the title is there');
-	pg_assert_true(strpos($mail['body'], '20.11.2026 14:30') !== false, 'the due time is there');
+	pg_assert_true(strpos($mail['body'], pg_short_time_text(mktime(14, 30, 0, 11, 20, 2026))) !== false, 'the due time is there');
 }
 
 // A recipient who reads the channel is told its name.

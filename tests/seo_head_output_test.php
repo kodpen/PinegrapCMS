@@ -111,7 +111,7 @@ function test_both_product_builders_use_the_offer_helpers()
 	$widget = file_get_contents(__DIR__ . '/../pinegrap/includes/fn/widgets_catalog.php');
 
 	foreach (array('get_page_content.php' => $page, 'widgets_catalog.php' => $widget) as $name => $src) {
-		pg_assert_true(strpos($src, 'pg_product_jsonld_price_cents(') !== false, $name . ' price');
+		pg_assert_true(preg_match('/pg_product_jsonld_price(_cents)?\(/', $src) === 1, $name . ' price');
 		pg_assert_true(strpos($src, 'pg_product_jsonld_availability(') !== false, $name . ' availability');
 	}
 

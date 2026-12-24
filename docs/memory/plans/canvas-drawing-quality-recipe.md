@@ -40,7 +40,7 @@ description: How the trial scenes get their soft, three-dimensional look in plai
 ## How are the words written?
 - As few as the thought needs; at 1200 wide nothing under 17.
 - Each is a `text` of its own at the top level of the SVG, turned with `rotate` at most, on a face seen from the front, in one colour or one gradient over the whole of it; a word in another colour is a `text` of its own with its own x.
-- Weights 300, 400, 600, 700, 900 (500 and 800 after CQ10); a family of the site; no letter spacing before CQ10.
+- Weights 300, 400, 500, 600, 700, 800, 900; a family of the site; letter spacing keeps the kerning.
 - Its place has room for a third more letters: another language is often longer.
 
 ## How large may it be?

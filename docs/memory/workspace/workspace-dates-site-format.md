@@ -4,7 +4,9 @@ description: Workspace dates a person reads follow the site's date order and clo
 ---
 
 ## How does a Workspace screen write a date in digits?
-- With `pg_short_time_text()`, `ws_time_label()` or `ws_day_label()` (`ui/short-dates-site-order.md`), never `date('d.m…')`. Moved: approvals, share links (item, board, channel lines), guests (link's end, messages' time), Mailboxes and quoted mail, meeting notes, discussions' "kept until", agents' reports and wakes, Claude's and voice's "wait until", flow send hours, holidays, the Data tables list's deleted rows.
+- With `pg_short_time_text()`, `ws_time_label()` or `ws_day_label()` (`ui/short-dates-site-order.md`), never `date('d.m…')`.
+- Moved: approvals, share links (item, board, channel lines), guests (link's end, messages' time), Mailboxes and quoted mail, meeting notes, discussions' "kept until", agents' reports, wakes, "Last seen" and last knock.
+- Moved too: a change card's page time and revision, a customer card's days, a repeat's "until", a task reminder's mail and "went on", the discussion closed when nobody is left, Claude's and voice's "wait until", flow send hours, holidays, the Data tables list's deleted rows.
 - Symptom: a month-first, 12-hour site read "24.12.2026 16:05" on an approval card beside a message time "12/24 4:05 PM".
 - A line written into a message, a note or a mail (a share, a meeting note's title, "On …, … wrote:") keeps the format the site had that day.
 - `assist_record.php` shows seconds: `g:i:s A` or `H:i:s` by `pg_time_format_code()`.
@@ -26,4 +28,5 @@ description: Workspace dates a person reads follow the site's date order and clo
 - `ws_written_day_pattern()`: the day before the month in words, by language.
 
 ## What is still to be moved?
-- The "Still to be moved" list in `tests/workspace_dates_site_format_test.php`. That test fails on a new `'d.m…'` line in `includes/workspace/`; when a file is moved, lower or drop its number there.
+- `actions.php`, `ai.php`, `flows.php`, `refs.php`: the "Still to be moved" list in `tests/workspace_dates_site_format_test.php`. That test fails on a new `'d.m…'` line in `includes/workspace/`; when a file is moved, lower or drop its number there.
+- Built without `date()`, so the test does not see them: the `date` fields of a change card (`ws_change_show()` in `changes.php`, `ws_assist_rd_date_text()` in `assist_review.php`), `dmy()` and "The reminder goes on …" in `workspace.js` (#19080).

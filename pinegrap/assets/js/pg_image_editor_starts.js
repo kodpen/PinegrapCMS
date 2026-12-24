@@ -79,15 +79,27 @@
     // The looks a design's "Your picture" box may carry (M.startDesign()).
     var SLOT_LOOKS = ['blend', 'shadow', 'filter', 'duo'];
 
+    // Whether a design's layer is a rectangle lying over a whole "Your picture"
+    // box under it, both upright: a tint. Opened unlocked it would take
+    // every press meant for the box; locked, it lets the press through and
+    // is drawn the same.
+    function coversSlot(design, i) {
+        var d = design.layers[i];
+
+        return (d.type === 'rect') && !d.rot && design.layers.slice(0, i).some(function (s) {
+            return (s.type === 'slot') && !s.rot && (d.x <= s.x) && (d.y <= s.y) && (d.x + d.w >= s.x + s.w) && (d.y + d.h >= s.y + s.h);
+        });
+    }
+
     // A design's board and layers: texts in the panel's words, made smaller
     // when a translation is wider than its room, placed at their anchors;
     // "Your picture" boxes as svg slot layers; a device as an empty device
-    // frame, a layout as a laid group of empty frames; each layer its own
-    // id.
+    // frame, a layout as a laid group of empty frames; a tint over a whole
+    // box locked; each layer its own id.
     Editor.prototype.startDocument = function (design) {
         var self = this, doc = { layers: [] };
 
-        design.layers.forEach(function (d) {
+        design.layers.forEach(function (d, i) {
             var l, lay, size, at, def;
 
             if (d.type === 'layout') {
@@ -132,6 +144,10 @@
                 if (l.site) {
                     l.color = M.startSiteColor(l, X.siteColorList ? X.siteColorList() : []);
                     delete l.site;
+                }
+
+                if (coversSlot(design, i)) {
+                    l.locked = true;
                 }
             }
 

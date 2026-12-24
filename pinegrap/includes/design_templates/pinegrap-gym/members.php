@@ -377,8 +377,8 @@ $membership_card = function ($sample_key, $icon_name = '', $text = false, $lg = 
                         array('_bindings' => array('text' => '__short_description', 'href' => '__detail_url'))),
                 )),
             ), $words, array(
-                $el('div', 'd-flex align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
-                    $el('div', '', lang('Price'), array(
+                $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 mt-auto pt-3', lang('Buy Line'), array(
+                    $el('div', 'col', lang('Price'), array(
                         $span($money($p['price']), 'pgy-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
                         $el('div', 'pg-hide-if-empty small fw-normal text-body-secondary', lang('Reference Price'), array(
                             $span('', 'me-1', lang('Label'), $bind('__reference_label')),

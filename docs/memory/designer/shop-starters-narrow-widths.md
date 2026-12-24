@@ -28,6 +28,15 @@ The Count is `badge rounded-pill text-bg-danger` inside the button
 
 Both are starters: a design that already saved the layout, and a design
 published from a template before the change, keep the old classes; "Load
-Default Layout" or republishing the template gives the new ones. The design
-templates' own product cards (`includes/design_templates/pinegrap-*`) were
-not checked.
+Default Layout" or republishing the template gives the new ones.
+
+## What do the design templates' own product cards do?
+
+Their "Buy Line" (price and Add to cart) is `d-flex flex-wrap` too, and the
+box holding the price and the reference price line is `col`: a zero basis,
+so the button goes under the price only when the two do not fit. Without
+`col` the line is as wide as the unwrapped reference price and the button
+drops in every card. Before #19041 the button left the card's padding by up
+to 82 px at 992 px and 37 px at 1,280 px (Bike Shop, Gym, Hotel, Museum,
+Theatre, Wedding, Zoo). `tests/design_template_buy_line_test.php` holds the
+wrap; News' plan cards are wide enough and stand on its list.

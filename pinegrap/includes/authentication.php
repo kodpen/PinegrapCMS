@@ -1159,8 +1159,14 @@ function check_private_access($folder_id)
 // valid; the end date is the last day of access. A row that has ended counts as
 // no row, so it never closes what a folder above opens. "expired" is set
 // only when nothing gives access and a row on the way up has ended.
-function pg_folder_private_access($folder_id, $user_id, $user_role)
+// A view right opens nothing while the folder is in the Recycle Bin.
+// $asked_folder_id is the folder the walk started at, passed by the walk itself.
+function pg_folder_private_access($folder_id, $user_id, $user_role, $asked_folder_id = null)
 {
+    if ($asked_folder_id === null) {
+        $asked_folder_id = $folder_id;
+    }
+
     $result = array();
     // Assume that the visitor does not have access and access has not expired until we find out otherwise.
     $result['access'] = false;
@@ -1198,7 +1204,7 @@ function pg_folder_private_access($folder_id, $user_id, $user_role)
         if ($rights == 2) {
             $result['access'] = true;
             // Otherwise if this user has private access, then determine if access has expired.
-        } else if ($rights == 1) {
+        } else if (($rights == 1) && !pg_folder_binned($asked_folder_id)) {
             // date() below must use the site's timezone. init.php sets it
             // up front; get_file.php never runs init.php and sets it
             // lazily with its own initialize_timezone(), which exists
@@ -1223,7 +1229,7 @@ function pg_folder_private_access($folder_id, $user_id, $user_role)
             }
             // If this is not the root folder, then use recursion to check parent folder for access.
             if ($parent_folder_id != 0) {
-                $parent_result = pg_folder_private_access($parent_folder_id, $user_id, $user_role);
+                $parent_result = pg_folder_private_access($parent_folder_id, $user_id, $user_role, $asked_folder_id);
                 $result['access'] = $parent_result['access'];
                 // The access that ended here is the reason only when the parent gives none.
                 $result['expired'] = ($parent_result['access'] == false) && ($result['expired'] || $parent_result['expired']);

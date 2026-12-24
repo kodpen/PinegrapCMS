@@ -22,7 +22,7 @@ module: email_address_proof
 - Confirmed and done show "Manage your e-mail preferences", signed for the contact moved. A failed write says "could not be saved" and keeps the button.
 
 ## What does confirming write?
-- `pg_eap_confirm()`: one `UPDATE contacts SET email_address` over every contact the old address has at that moment (through `mysqli_query`, so a failure shows the sentence), audit rows (`pg_audit_site_record_many()`), `log_activity()`, and `pg_mail_bounce_clear()` on the new address, as a double opt-in confirmation does.
+- `pg_eap_confirm()`: one `UPDATE contacts SET email_address` over the contact the link names and the same person's others on the old address, not somebody else who shares it ([[contact-of-person]]) (through `mysqli_query`, so a failure shows the sentence), audit rows (`pg_audit_site_record_many()`), `log_activity()`, and `pg_mail_bounce_clear()` on the new address, as a double opt-in confirmation does.
 - No `consent_log` row: the answers were recorded on the save, and the confirmation answers no marketing question.
 
 ## How many mails go?

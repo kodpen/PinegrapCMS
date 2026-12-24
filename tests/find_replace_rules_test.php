@@ -174,6 +174,21 @@ function test_find_replace_rules_submission_revision_and_last_modified()
 	pg_assert_contains('last_modified_timestamp = UNIX_TIMESTAMP()', $source, 'the submission shows it was modified');
 }
 
+// A replaced title renames the submission as every other save of it does: its
+// address name is made again (the earlier one kept) after the last field is
+// written and before the revision that records it.
+function test_find_replace_rules_submission_address_follows_the_title()
+{
+	$source = (string) pg_test_read_source(dirname(__DIR__) . '/pinegrap/find_and_replace.php');
+	$touched = strpos($source, 'last_modified_timestamp = UNIX_TIMESTAMP()');
+	$pretty = strpos($source, 'check_if_pretty_urls_are_enabled(');
+	$name = strpos($source, 'update_submitted_form_address_name(');
+	$after = strpos($source, 'pg_record_revision_after(');
+
+	pg_assert_true(($touched !== false) && ($pretty !== false) && ($name !== false) && ($after !== false), 'the address name is made again');
+	pg_assert_true(($touched < $pretty) && ($pretty < $name) && ($name < $after), 'after the fields, before the revision');
+}
+
 // The success message counts a submission once, as the results list does,
 // not once per field row the replace changed in it.
 function test_find_replace_rules_items_count_submissions()
