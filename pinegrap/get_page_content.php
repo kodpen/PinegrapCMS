@@ -1257,19 +1257,21 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $output_kiosk_activity_value = 'false';
             }
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/kiosk.php');
+            $kiosk_defaults = pg_kiosk_defaults();
+
             $output_kiosk_javascript =
                 'var software_kiosk = true;
             var software_kiosk_activity = ' . $output_kiosk_activity_value . ';
             var software_kiosk_inactivity_time = ' . escape_javascript(($_SESSION['software']['kiosk']['inactivity_time'] ?? '')) . ';
             var software_kiosk_dialog_time = ' . escape_javascript(($_SESSION['software']['kiosk']['dialog_time'] ?? '')) . ';
-            var software_kiosk_dialog_message = "' . escape_javascript(($_SESSION['software']['kiosk']['dialog_message'] ?? '')) . '";
-            var software_kiosk_continue_button_label = "' . escape_javascript(($_SESSION['software']['kiosk']['continue_button_label'] ?? '')) . '";
-            var software_kiosk_logout_button_label = "' . escape_javascript(($_SESSION['software']['kiosk']['logout_button_label'] ?? '')) . '";';
+            var software_kiosk_dialog_message = "' . escape_javascript(pg_kiosk_text($_SESSION['software']['kiosk'], 'dialog_message', $kiosk_defaults)) . '";
+            var software_kiosk_continue_button_label = "' . escape_javascript(pg_kiosk_text($_SESSION['software']['kiosk'], 'continue_button_label', $kiosk_defaults)) . '";
+            var software_kiosk_logout_button_label = "' . escape_javascript(pg_kiosk_text($_SESSION['software']['kiosk'], 'logout_button_label', $kiosk_defaults)) . '";';
 
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/kiosk.php');
             $output_kiosk_javascript .= pg_kiosk_leave_script() . pg_kiosk_keep_alive_script(
                 PATH . SOFTWARE_DIRECTORY . '/kiosk.php?action=keep_alive',
-                pg_kiosk_start_url(PATH . SOFTWARE_DIRECTORY . '/kiosk.php', $_SESSION['software']['kiosk'], pg_kiosk_defaults()),
+                pg_kiosk_start_url(PATH . SOFTWARE_DIRECTORY . '/kiosk.php', $_SESSION['software']['kiosk'], $kiosk_defaults),
                 (int) ini_get('session.gc_maxlifetime')
             );
         }
