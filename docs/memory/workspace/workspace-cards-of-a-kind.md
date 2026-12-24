@@ -1,6 +1,6 @@
 ---
 name: workspace-cards-of-a-kind
-description: Workspace cards of a kind without the coloured left bar (SS2): icon tile and tone per card, the pin and open items strips, the guest page's quote lines
+description: Workspace cards of a kind without the coloured left bar (SS2): icon tile and tone per card, the guest page's quote lines
 ---
 
 ## How does a Workspace card of a kind look now?
@@ -15,9 +15,6 @@ description: Workspace cards of a kind without the coloured left bar (SS2): icon
 - `.ws-nb-msg-card` (note group, `workspace_note_group_shares.js`): blue folder tile and its "Group of notes" label.
 - `.ws-checkin` (`workspace_status.js`): teal tile with the raised hand.
 - `.ws-task-delegate-with`: the agent's face stays first, no tile.
-
-## What are the pin and open items lines?
-- `.ws-pin-bar` and `.ws-open-bar` carry `.pg-kind-strip`: the quiet fill, no frame, the icon tile first (`kindTile()` in `workspace.js`). Pin amber; open items teal, amber when the first item waits for the reader, beside its "Waiting for you" badge.
 
 ## What did not change?
 - The Decisions tab's cards had no bar already (`workspace-channel-panes.md`); `workspace_approval.css` had none.

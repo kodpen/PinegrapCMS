@@ -1396,6 +1396,7 @@
     "Changing your choice": "Tercihinizi değiştirme",
     "Channel": "Kanal",
     "Channel #{var:1} was not added: {var:2} Finish it in that channel's settings, under Agents in this channel.": "#{var:1} kanalı eklenmedi: {var:2} İşlemi o kanalın ayarlarında, Bu kanaldaki ajanlar bölümünde tamamlayın.",
+    "Channel bar": "Kanal çubuğu",
     "Channel commands": "Kanal komutları",
     "Channel group": "Kanal grubu",
     "Channel info": "Kanal bilgisi",
