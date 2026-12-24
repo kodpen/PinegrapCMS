@@ -47,6 +47,23 @@ function test_account_devices_keep_this_browser()
 	pg_assert_same(array('a', 'c'), _account_devices(5, "x' OR 1=1 -- "), 'a cookie that is no selector');
 }
 
+// A browser that keeps no cookie still finds itself by its session.
+function test_account_current_selector()
+{
+	$kept = $_SESSION['software']['auth_selector'] ?? null;
+	$_SESSION['software']['auth_selector'] = str_repeat('c', 24);
+
+	pg_assert_same(str_repeat('a', 24), pg_account_current_selector(str_repeat('a', 24)), 'the cookie names it');
+	pg_assert_same(str_repeat('c', 24), pg_account_current_selector(''), 'the session does');
+
+	unset($_SESSION['software']['auth_selector']);
+	pg_assert_same('', pg_account_current_selector(''), 'neither');
+
+	if ($kept !== null) {
+		$_SESSION['software']['auth_selector'] = $kept;
+	}
+}
+
 function test_account_only_this_device()
 {
 	$own = str_repeat('a', 24);

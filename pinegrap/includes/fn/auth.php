@@ -1350,14 +1350,12 @@ function pg_user_agent_label($ua)
  * the one its session is bound to when the browser keeps no cookie or got it
  * with this very answer. '' for a session without a row.
  *
+ * @param string $cookie_selector '' without a cookie
  * @return string
  */
-function pg_account_current_selector()
+function pg_account_current_selector($cookie_selector)
 {
-    $cookie = $_COOKIE['software']['auth'] ?? '';
-    $selector = is_string($cookie) ? (string) strtok($cookie, ':') : '';
-
-    return ($selector !== '') ? $selector : (string) ($_SESSION['software']['auth_selector'] ?? '');
+    return ($cookie_selector !== '') ? (string) $cookie_selector : (string) ($_SESSION['software']['auth_selector'] ?? '');
 }
 
 /**
@@ -1435,7 +1433,11 @@ function pg_account_security_section()
     $token = get_token_field();
 
     // The selector of this very browser's token, to mark "this device".
-    $current_selector = pg_account_current_selector();
+    $current_selector = '';
+    if (isset($_COOKIE['software']['auth'])) {
+        $auth_parts = explode(':', (string) $_COOKIE['software']['auth'], 2);
+        $current_selector = (string) $auth_parts[0];
+    }
 
     $algo = (int) db_value("SELECT user_password_algo FROM user WHERE user_id = '" . $user_id . "'");
 
@@ -1496,6 +1498,7 @@ function pg_account_security_section()
         }
     }
 
+    $current_selector = pg_account_current_selector($current_selector);
     $devices = pg_account_devices($user_id, $current_selector);
 
     foreach ($devices as $r) {
