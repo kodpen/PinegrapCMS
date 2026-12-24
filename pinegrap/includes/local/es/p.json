@@ -3712,6 +3712,7 @@
     "Publishing day": "Día de publicación",
     "Publishing failed.": "No se pudo publicar.",
     "Publishing options": "Opciones de publicación",
+    "Publishing puts the draft in its place. Make the same changes in the draft first, then say so here.": "Al publicar, el borrador ocupa su lugar. Haga primero los mismos cambios en el borrador y después indíquelo aquí.",
     "Publishing the flow sets it to start on its own then, as its owner.": "Al publicar el flujo queda definido que se inicie solo entonces, como su propietario.",
     "Publishing {var:1}…": "Publicando {var:1}…",
     "Publishing:": "Publicación:",
