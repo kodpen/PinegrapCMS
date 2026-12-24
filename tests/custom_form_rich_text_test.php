@@ -259,3 +259,18 @@ function test_custom_form_rich_text_raw_prints_defused()
 	$order = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets_lists_order.php');
 	pg_assert_contains('prepare_form_data_for_output(pg_defuse_php_tags(pg_sanitize_rich_text($value)), $type, false)', $order, 'order form values');
 }
+
+// A visitor's text prints no player, so no form a visitor writes in has the
+// media button, and its plugin, which loads a script of another site, stays
+// out of the page.
+function test_visitor_forms_have_no_media_button()
+{
+	$editor = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/editor.php');
+	pg_assert_true(strpos($editor, "(\$media ? '' : ',oembed')") !== false, 'the plugin leaves with its button');
+
+	foreach (array('includes/fn/custom_form.php' => 1, 'get_custom_form_screen_content.php' => 2, 'get_form_item_view.php' => 1) as $file => $calls) {
+		$code = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_same($calls, preg_match_all('/= get_wysiwyg_editor_code\(/', $code), $file . ' opens the editor');
+		pg_assert_same($calls, preg_match_all("/= get_wysiwyg_editor_code\([^;]*?, true, 0, false, '', false\)/", $code), $file . ' without the media button');
+	}
+}

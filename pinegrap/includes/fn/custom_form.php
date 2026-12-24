@@ -4069,7 +4069,8 @@ function pg_cf_rich_text_inject($content)
     $ids = pg_cf_rich_text_ids($content);
     if (!$ids) return $content;
 
-    $code = get_wysiwyg_editor_code($ids) . "\n";
+    // No media button: a visitor's text is printed without any player.
+    $code = get_wysiwyg_editor_code($ids, true, 0, false, '', false) . "\n";
 
     // The last </body>: an earlier one can belong to markup the page shows
     // as text or carries in an attribute.
