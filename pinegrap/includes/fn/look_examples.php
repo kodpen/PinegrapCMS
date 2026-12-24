@@ -1095,7 +1095,7 @@ function pg_look_examples_form_drawer_pattern($p)
         . '<span class="pg-pill pg-tone-teal">' . h(lang('Active')) . '</span>'
         . '<button type="button" class="btn-close" aria-label="' . h(lang('Close')) . '"></button></div></div>'
         . '<div class="px-5 pt-3"><div class="pg-seg pg-list-seg" role="tablist">'
-        . $tab(lang('Overview'), true) . $tab(lang('Connect'), false) . $tab(lang('Permissions'), false, '12') . $tab(lang('Events'), false) . $tab(lang('Logs'), false)
+        . $tab(lang('Overview'), true) . $tab(lang('Connect'), false) . $tab(lang('Permissions'), false, '12') . $tab((lang(array('string' => 'Events (technical)', 'if_known' => true)) ?? lang('Events')), false) . $tab(lang('Logs'), false)
         . '</div></div>'
         . '<div class="drawer-body p-5" role="tabpanel" id="' . $p . '_look_form_pane" aria-labelledby="' . $p . '_look_form_tab">'
         . pg_look_examples_form_body($p . '_look_form')
@@ -1149,7 +1149,7 @@ function pg_look_examples_form_window_pattern($p)
         . '<span class="pg-pill pg-tone-teal">' . h(lang('Active')) . '</span>'
         . '<button type="button" class="btn-close" aria-label="' . h(lang('Close')) . '"></button></div>'
         . '<div class="pg-sm-drawer-bar"><div class="pg-seg pg-list-seg" role="tablist">'
-        . $tab(lang('General'), true, '', true) . $tab(lang('Permissions'), false, '12') . $tab(lang('Events'), false) . $tab(lang('Connect'), false) . $tab(lang('Logs'), false)
+        . $tab(lang('General'), true, '', true) . $tab(lang('Permissions'), false, '12') . $tab((lang(array('string' => 'Events (technical)', 'if_known' => true)) ?? lang('Events')), false) . $tab(lang('Connect'), false) . $tab(lang('Logs'), false)
         . '</div></div>'
         . '<div class="dialog-body p-5" role="tabpanel" id="' . $p . '_look_window_pane" aria-labelledby="' . $p . '_look_window_tab">'
         . pg_look_examples_form_body($p . '_look_window')

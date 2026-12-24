@@ -67,6 +67,14 @@ function test_api_app_window_markup()
 	pg_assert_same(6, substr_count($tabs, 'role="tab"'), 'six tabs beside the AI agent\'s');
 	pg_assert_same(6, substr_count($tabs, 'class="pg-seg-item'), 'each an item of the segmented row');
 	pg_assert_contains("aria-selected=\"true\">' . lang('General') . ", $view, 'the first tab reads General');
+
+	// The tab holds technical events, not calendar ones: a language with two
+	// words for them has its own wording, any other keeps the common one.
+	$events = "(lang(array('string' => 'Events (technical)', 'if_known' => true)) ?? lang('Events'))";
+	pg_assert_contains("aria-controls=\"d_hooks\" aria-selected=\"false\">' . " . $events . " . api_app_tab_mark('d_hooks')", $view, 'the Events tab has the technical word');
+
+	$look = api_app_window_test_source('includes/fn/look_examples.php');
+	pg_assert_same(2, substr_count($look, '$tab(' . $events . ', false)'), 'the form drawer and the form window on Design examples too');
 }
 
 function test_api_app_window_foot()

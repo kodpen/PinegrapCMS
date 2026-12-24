@@ -319,7 +319,7 @@ function api_app_drawer_view($parts) {
 		<div class="pg-sm-drawer-bar"><div class="pg-seg pg-list-seg" role="tablist">
 			<button class="pg-seg-item active" role="tab" data-bs-toggle="tab" data-bs-target="#d_general" type="button" id="d_general_label" aria-controls="d_general" aria-selected="true">' . lang('General') . api_app_tab_mark('d_general') . '</button>
 			<button class="pg-seg-item" role="tab" data-bs-toggle="tab" data-bs-target="#d_perms" type="button" id="d_perms_label" aria-controls="d_perms" aria-selected="false">' . lang('Permissions') . ' <span class="pg-seg-count" id="d_perms_count"></span>' . api_app_tab_mark('d_perms') . '</button>
-			<button class="pg-seg-item" role="tab" data-bs-toggle="tab" data-bs-target="#d_hooks" type="button" id="d_hooks_label" aria-controls="d_hooks" aria-selected="false">' . lang('Events') . api_app_tab_mark('d_hooks') . '</button>
+			<button class="pg-seg-item" role="tab" data-bs-toggle="tab" data-bs-target="#d_hooks" type="button" id="d_hooks_label" aria-controls="d_hooks" aria-selected="false">' . (lang(array('string' => 'Events (technical)', 'if_known' => true)) ?? lang('Events')) . api_app_tab_mark('d_hooks') . '</button>
 			<button class="pg-seg-item" role="tab" data-bs-toggle="tab" data-bs-target="#d_connect" type="button" id="d_connect_label" aria-controls="d_connect" aria-selected="false">' . lang('Connect') . '</button>
 			' . (isset($parts['agent_tab']) ? $parts['agent_tab'] : '') . '
 			<button class="pg-seg-item" role="tab" data-bs-toggle="tab" data-bs-target="#d_devices" type="button" id="d_devices_label" aria-controls="d_devices" aria-selected="false"
