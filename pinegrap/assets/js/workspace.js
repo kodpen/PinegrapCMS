@@ -8146,18 +8146,10 @@
         }
     }
 
-    // The hour and minute of a moment, in the site's time zone like the
-    // labels the server writes; a zone the browser does not know falls back
-    // to its own.
+    // The hour and minute of a moment, on the site's clock and in its time
+    // zone like the labels the server writes.
     function clockText(timestamp) {
-        var date = new Date(timestamp * 1000);
-        var shape = { hour: '2-digit', minute: '2-digit' };
-
-        try {
-            return date.toLocaleTimeString(CFG.locale || undefined, Object.assign({ timeZone: CFG.timezone || undefined }, shape));
-        } catch (error) {
-            return date.toLocaleTimeString(CFG.locale || undefined, shape);
-        }
+        return window.PGWsDates.text(timestamp, 'time', CFG.timezone);
     }
 
     // A file of a group sent together (ws_file_groups.php) that is not its

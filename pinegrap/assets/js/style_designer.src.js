@@ -89736,8 +89736,7 @@ const StyleDesigner = (function () {
         doc.head.appendChild(style);
         doc.documentElement.lang = document.documentElement.lang || '';
         doc.body.appendChild(mk('h1', '', name || _sdT('Site map')));
-        var date = new Date();
-        doc.body.appendChild(mk('p', 'date', _sdT('Site map') + ' · ' + date.toLocaleDateString(document.documentElement.lang || undefined, { year: 'numeric', month: 'long', day: 'numeric' })));
+        doc.body.appendChild(mk('p', 'date', _sdT('Site map') + ' · ' + window.PGWsDates.words(Date.now() / 1000, { year: 'numeric', month: 'long', day: 'numeric' })));
         var level = null;
         var levelKey;
         rows.forEach(function (row) {
@@ -96258,7 +96257,7 @@ const StyleDesigner = (function () {
             if ((Date.now() - record.timestamp) > 7 * 24 * 60 * 60 * 1000) {
                 localStorage.removeItem(_autosaveKey()); return;
             }
-            var dateStr = new Date(record.timestamp).toLocaleString(_sdLocale());
+            var dateStr = window.PGWsDates.text(record.timestamp / 1000);
             _showAutosavePrompt(dateStr + (record.styleName ? ' · "' + record.styleName + '"' : ''), record);
         } catch(e) { try { localStorage.removeItem(_autosaveKey()); } catch(e2) {} }
     }
@@ -96560,7 +96559,7 @@ const StyleDesigner = (function () {
         return _sdT('{var} MB', (n / (1024 * 1024)).toLocaleString(_sdLocale(), { maximumFractionDigits: 1 }));
     }
     function _sdRevisionWhen(ts) {
-        return new Date((Number(ts) || 0) * 1000).toLocaleString(_sdLocale(), { dateStyle: 'short', timeStyle: 'short' });
+        return window.PGWsDates.text(ts);
     }
     // The page the panel is about: a saved page has an id, a new tab has none.
     function _sdRevisionPageId() {
@@ -96763,7 +96762,7 @@ const StyleDesigner = (function () {
                     html += '<div class="sd-snap-item sd-snap-item-autosave">' +
                         '<div class="sd-snap-info">' +
                             '<div class="sd-snap-name"><span class="bi bi-cloud-arrow-down me-1"></span>' + esc(autosaveSnap.name) + '</div>' +
-                            '<div class="sd-snap-date">' + new Date(autosaveSnap.timestamp).toLocaleString(_sdLocale()) + '</div>' +
+                            '<div class="sd-snap-date">' + window.PGWsDates.text(autosaveSnap.timestamp / 1000) + '</div>' +
                         '</div>' +
                         '<div class="sd-snap-acts">' +
                             '<button class="sd-snap-load" data-id="__autosave__">' + esc(_sdT('Load')) + '</button>' +
@@ -96773,7 +96772,7 @@ const StyleDesigner = (function () {
                 snaps.slice().reverse().forEach(function(snap) {
                     html += '<div class="sd-snap-item">' +
                         '<div class="sd-snap-info"><div class="sd-snap-name">' + esc(snap.name) + '</div>' +
-                        '<div class="sd-snap-date">' + new Date(snap.timestamp).toLocaleString(_sdLocale()) + '</div></div>' +
+                        '<div class="sd-snap-date">' + window.PGWsDates.text(snap.timestamp / 1000) + '</div></div>' +
                         '<div class="sd-snap-acts">' +
                         '<button class="sd-snap-load" data-id="' + esc(snap.id) + '">' + esc(_sdT('Load')) + '</button>' +
                         '<button class="sd-snap-del bi bi-trash" data-id="' + esc(snap.id) + '" title="' + esc(_sdT('Delete')) + '"></button>' +
@@ -97729,8 +97728,7 @@ const StyleDesigner = (function () {
             // Update last-modified statusbar label without a full page reload
             var _lmLabel = document.getElementById('sd-last-modified-label');
             if (_lmLabel && data.saved_ts && data.saved_by) {
-                var _lmDate = new Date(data.saved_ts * 1000);
-                var _lmStr  = _lmDate.toLocaleString(_sdLocale(), { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' });
+                var _lmStr = window.PGWsDates.text(data.saved_ts);
                 _lmLabel.textContent = _sdT('Saved {var:1} by {var:2}', [_lmStr, data.saved_by]);
             }
             if (take) take(data);
@@ -102638,9 +102636,7 @@ const StyleDesigner = (function () {
         var styleId = _design.styleId;
         var state = { pages: [], durations: [], canShow: true, comments: false, approval: false };
         var when = function (unix) {
-            if (!(unix > 0)) return '';
-            try { return new Date(unix * 1000).toLocaleString(_sdLocale(), { dateStyle: 'medium', timeStyle: 'short' }); }
-            catch (e) { return new Date(unix * 1000).toLocaleString(); }
+            return window.PGWsDates.text(unix);
         };
         // Drawn dark on the chrome's tokens, as the studio around it
         // (style_designer.css, .sd-chrome-dialog).
@@ -103710,16 +103706,12 @@ const StyleDesigner = (function () {
         return _pgScheduleReady() && typeof v === 'string' && v.length >= 16 && v.slice(0, 16) > _pgScheduleSiteNow();
     }
 
-    // A time in words, for a badge's title: the wall clock it names, read
-    // in the browser's own format.
+    // A time for a badge's title: the wall clock it names, in the site's date
+    // order and clock.
     function _pgScheduleLabel(v) {
         var m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(String(v || ''));
         if (!m) return String(v || '');
-        try {
-            return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]).toLocaleString(_sdLocale(), { dateStyle: 'medium', timeStyle: 'short' });
-        } catch (e) {
-            return m[1] + '-' + m[2] + '-' + m[3] + ' ' + m[4] + ':' + m[5];
-        }
+        return window.PGWsDates.text(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) / 1000, 'date_and_time', 'UTC');
     }
 
     // What the page's times will do next, in one sentence; '' for nothing.
