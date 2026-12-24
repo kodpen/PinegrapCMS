@@ -1734,6 +1734,7 @@
     "No crew calls are open just now. Send an open application: we keep it for the next production.": "Aucun appel à équipe n’est ouvert pour le moment. Envoyez une candidature spontanée : nous la gardons pour la prochaine production.",
     "No currency picked beside {var:1}": "Aucune devise choisie à côté de {var:1}",
     "No customer is recorded on the order": "Aucun client n’est inscrit sur la commande",
+    "No customer is told by e-mail.": "Aucun client n’est prévenu par e-mail.",
     "No customer yet.": "Aucun client pour l’instant.",
     "No customers found.": "Aucun client trouvé.",
     "No daily rate is recorded.": "Aucun taux quotidien n’est enregistré.",

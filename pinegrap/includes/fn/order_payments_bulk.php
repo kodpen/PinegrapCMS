@@ -107,8 +107,9 @@ function pg_order_payments_till_currency($stored, $base, $fx_on)
  * @return array|null order (the row), number, reason
  *                    (pg_order_payments_left_reason(), or 'nothing' when
  *                    nothing is left to pay), invoice (the open invoice's row
- *                    or null), currency, amount (minor units); null when the
- *                    order is gone
+ *                    or null), currency, amount (minor units), mailed (the
+ *                    buyer is told by e-mail once it is recorded); null when
+ *                    the order is gone
  */
 function pg_order_payments_read($order_id, $receipts)
 {
@@ -125,6 +126,7 @@ function pg_order_payments_read($order_id, $receipts)
         'invoice' => null,
         'currency' => pg_order_amount_currency($order, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''),
         'amount' => 0,
+        'mailed' => false,
     );
 
     if ($out['reason'] !== '') {
@@ -150,7 +152,34 @@ function pg_order_payments_read($order_id, $receipts)
         $out['reason'] = 'nothing';
     }
 
+    $out['mailed'] = ($out['reason'] === '') && pg_order_payments_mails($order);
+
     return $out;
+}
+
+/**
+ * Whether the run's record of an order's payment e-mails its buyer. The run
+ * records a part the gift cards left unpaid and the order's own payment one
+ * after the other (pg_order_payments_mark()), so the last of them counts.
+ *
+ * @param array       $order  orders row before the record
+ * @param string|null $sender pg_order_paid_mail_to()
+ * @return bool
+ */
+function pg_order_payments_mails(array $order, $sender = null)
+{
+    $part = pg_order_record_payment_plan($order);
+
+    if ($part === 'gift_card_short') {
+        $rest = array('gift_card_short' => 0) + $order;
+
+        if (pg_order_awaiting_payment($rest)) {
+            $order = $rest;
+            $part = pg_order_record_payment_plan($rest);
+        }
+    }
+
+    return ($part !== '') && (pg_order_paid_mail_notice($order, $part, $sender) === 'email');
 }
 
 /**
@@ -160,11 +189,12 @@ function pg_order_payments_read($order_id, $receipts)
  * @param bool  $receipts pg_order_payments_receipts_on()
  * @return array amounts (order id => minor units), sums (currency =>
  *               array(count, amount)), left (reason => order numbers),
- *               no_invoice (order numbers with no open invoice to receipt)
+ *               no_invoice (order numbers with no open invoice to receipt),
+ *               mailed (how many buyers are told by e-mail)
  */
 function pg_order_payments_review(array $order_ids, $receipts)
 {
-    $out = array('amounts' => array(), 'sums' => array(), 'left' => array(), 'no_invoice' => array());
+    $out = array('amounts' => array(), 'sums' => array(), 'left' => array(), 'no_invoice' => array(), 'mailed' => 0);
 
     foreach (array_unique(array_map('intval', $order_ids)) as $order_id) {
         $read = pg_order_payments_read($order_id, $receipts);
@@ -180,6 +210,7 @@ function pg_order_payments_review(array $order_ids, $receipts)
         }
 
         $out['amounts'][$order_id] = $read['amount'];
+        $out['mailed'] += $read['mailed'] ? 1 : 0;
         $out['sums'] = pg_order_payments_add($out['sums'], $read['currency'], $read['amount']);
 
         if ($receipts && ($read['invoice'] === null)) {
@@ -948,6 +979,26 @@ function pg_order_payments_script()
 }
 
 /**
+ * What the dialog says a run does to each order, and how many buyers it
+ * e-mails. Pure but for lang().
+ *
+ * @param int $count  the orders to record
+ * @param int $mailed those of them whose buyer is told by e-mail
+ * @return string plain text
+ */
+function pg_order_payments_mail_text($count, $mailed)
+{
+    if ($mailed >= $count) {
+        return lang('Each order is marked paid and its customer is told by e-mail, as Payment Received on the order does.');
+    }
+
+    return lang('Each order is marked paid, as Payment Received on the order does.') . ' '
+        . (($mailed > 0)
+            ? lang(array('string' => 'E-mails go to the customers of {var:1} of these {var:2} orders; the others have no e-mail address or were sold on a marketplace, which tells its own customer.', 'vars' => array(pg_format_number($mailed, 0), pg_format_number($count, 0))))
+            : lang('No customer is told by e-mail.'));
+}
+
+/**
  * The body of the dialog: what will be recorded, the till and date, and what
  * is left alone. The attribute data-payments marks an answer of this function;
  * its value is the number of orders to record.
@@ -1019,7 +1070,7 @@ function pg_order_payments_dialog_body(array $review, $receipts)
             <input type="hidden" name="payments" value="' . h(json_encode((object) $review['amounts'])) . '">
             <div class="row g-5">
             <div class="col-12">
-                <p>' . h(lang('Each order is marked paid and its customer is told by e-mail, as Payment Received on the order does.')) . '</p>
+                <p>' . h(pg_order_payments_mail_text($count, (int) ($review['mailed'] ?? 0))) . '</p>
                 <div class="table-responsive"><table class="table my-0">
                     <thead><tr><th scope="col">' . h(lang('Currency')) . '</th><th scope="col" class="text-end">' . h(lang('Orders')) . '</th><th scope="col" class="text-end">' . h(lang('Total')) . '</th></tr></thead>
                     <tbody>' . $rows . '</tbody>

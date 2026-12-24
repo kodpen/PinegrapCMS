@@ -53,6 +53,75 @@ function pg_order_paid_mail_amount(array $order, $short = 0)
 }
 
 /**
+ * The address the mail goes to, '' when it cannot go: the order has none, or
+ * the site has no address to send from.
+ *
+ * @param array       $order  orders row: billing_email_address
+ * @param string|null $sender the site's sender address; null reads it
+ * @return string
+ */
+function pg_order_paid_mail_to(array $order, $sender = null)
+{
+    if ($sender === null) {
+        $sender = defined('EMAIL_ADDRESS') ? EMAIL_ADDRESS : '';
+    }
+
+    $to = trim((string) ($order['billing_email_address'] ?? ''));
+
+    return (((string) $sender !== '') && (strpos($to, '@') !== false)) ? $to : '';
+}
+
+/**
+ * What the buyer hears once the payment an order waits for is recorded: the
+ * mail's own rules, asked about the order as the record leaves it.
+ *
+ * @param array       $order  orders row before the record
+ * @param string      $part   the payment recorded
+ *                            (pg_order_record_payment_plan())
+ * @param string|null $sender pg_order_paid_mail_to()
+ * @return string email; marketplace (it tells its own buyer); still_awaiting
+ *                (another payment is awaited, so no mail goes yet); none (no
+ *                address to write to or to send from)
+ */
+function pg_order_paid_mail_notice(array $order, $part, $sender = null)
+{
+    if (!pg_order_cancellation_mails_customer($order)) {
+        return 'marketplace';
+    }
+
+    $short = 0;
+
+    if ($part === 'gift_card_short') {
+        $short = (int) ($order['gift_card_short'] ?? 0);
+        $order['gift_card_short'] = 0;
+    } else {
+        $order['paid_at'] = time();
+    }
+
+    if (pg_order_paid_mail_amount($order, $short) <= 0) {
+        return 'still_awaiting';
+    }
+
+    return (pg_order_paid_mail_to($order, $sender) !== '') ? 'email' : 'none';
+}
+
+/**
+ * The sentence a window that asks before recording an order's payment ends
+ * with, a space before it; '' when no mail will go.
+ *
+ * @param array $order orders row before the record
+ * @return string plain text
+ */
+function pg_order_paid_mail_line(array $order)
+{
+    $part = pg_order_record_payment_plan($order);
+
+    return (($part !== '') && (pg_order_paid_mail_notice($order, $part) === 'email'))
+        ? ' ' . lang('The buyer is told by e-mail.')
+        : '';
+}
+
+/**
  * The body of the mail. Pure but for lang().
  *
  * @param array $data customer, order_number, amount (plain text), order_url
@@ -157,9 +226,9 @@ function pg_order_paid_mail_send($order_id, $short = 0)
     try {
         $order = db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
         $amount = is_array($order) ? pg_order_paid_mail_amount($order, $short) : 0;
-        $to = is_array($order) ? trim((string) ($order['billing_email_address'] ?? '')) : '';
+        $to = is_array($order) ? pg_order_paid_mail_to($order) : '';
 
-        if (($amount <= 0) || (strpos($to, '@') === false) || !defined('EMAIL_ADDRESS') || (EMAIL_ADDRESS === '')) {
+        if (($amount <= 0) || ($to === '')) {
             return false;
         }
 
