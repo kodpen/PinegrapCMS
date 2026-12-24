@@ -99,3 +99,78 @@ function test_mail_provider_changed_waiting_answers_take_the_new_way()
 	pg_assert_same(null, ws_mail_box_waiting_properties(array('from_email_address' => 'info@old.test'), $before, $box, $route), 'the site\'s own mail');
 	pg_assert_same(null, ws_mail_box_waiting_properties($moved, $before, $box, $route), 'already so');
 }
+
+// The save that changes a mailbox's address keeps the one it had, each move's
+// once; an address it takes back is no former one.
+function test_mail_provider_changed_former_addresses_are_kept()
+{
+	pg_assert_same(array(), ws_mail_box_former_after(array(), 'info@old.test', 'Info@Old.test '), 'the same address in capitals is no move');
+	pg_assert_same(array('info@old.test'), ws_mail_box_former_after(array(), 'Info@Old.test', 'hello@new.test'), 'the first move');
+	pg_assert_same(array('info@old.test', 'hello@new.test'), ws_mail_box_former_after(array('info@old.test'), 'hello@new.test', 'team@third.test'), 'a second one keeps both');
+	pg_assert_same(array('hello@new.test'), ws_mail_box_former_after(array('info@old.test'), 'hello@new.test', 'INFO@old.test'), 'an address taken back leaves the list');
+	pg_assert_same(array('info@old.test'), ws_mail_box_former_after(array('info@old.test'), 'hello@new.test', 'hello@new.test'), 'a save without a move keeps the list');
+	pg_assert_same(array(), ws_mail_box_former_after(array(), '', 'hello@new.test'), 'a new box has none');
+
+	$box = array('address' => 'hello@new.test', 'settings' => json_encode(array('former_addresses' => array('Info@Old.test', 'hello@new.test', 'x', 5, 'info@old.test'))));
+	pg_assert_same(array('info@old.test'), ws_mail_box_former($box), 'read lower case, once, never the present one');
+	pg_assert_same(array(), ws_mail_box_former(array('address' => 'hello@new.test', 'settings' => '')), 'a box that never moved');
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/mail_settings.php');
+	pg_assert_contains('ws_mail_box_former_after(ws_mail_box_former($box), (string) $box[\'address\'], $values[\'address\'])', $source, 'the save keeps it');
+}
+
+// Reply to all never writes to an address the mailbox had before.
+function test_mail_provider_changed_reply_to_all_leaves_out_the_old_address()
+{
+	$box = array('address' => 'hello@new.test', 'settings' => json_encode(array('former_addresses' => array('info@old.test'))));
+	$answered = array('from_email' => 'can@client.test', 'to_list' => 'info@old.test, Info+sales@old.test', 'cc_list' => 'ece@client.test, hello@new.test, information@old.test');
+
+	pg_assert_same(array('ece@client.test', 'information@old.test'),
+		ws_mail_answer_others($answered, 'can@client.test', $box['address'], ws_mail_answer_aliases($box)), 'the colleague and a stranger on the old domain');
+}
+
+// A mail the old mailbox forwards as a new message names the customer only in
+// Reply-To: read for a former address of this very box, for no other sender.
+function test_mail_provider_changed_forwarded_mail_has_its_customer()
+{
+	$box = array('address' => 'hello@new.test', 'settings' => json_encode(array('former_addresses' => array('info@old.test'),
+		'routes' => array(array('match' => 'sales@new.test', 'channel_id' => 3)))));
+	$customer = function ($from, $reply_to) use ($box) {
+		$parsed = pg_mail_parse('From: ' . $from . "\r\n" . (($reply_to !== '') ? 'Reply-To: ' . $reply_to . "\r\n" : '') . "Subject: x\r\n\r\nHello\r\n");
+		$found = ws_mail_former_customer($parsed, $box);
+
+		return $found ? array($found['email'], $found['name']) : null;
+	};
+
+	pg_assert_same(array('can@client.test', 'Can'), $customer('Info@old.test', 'Can <Can@Client.test>'), 'the customer of Reply-To');
+	pg_assert_same(null, $customer('info@old.test', ''), 'none named: kept as it came');
+	pg_assert_same(null, $customer('ece@client.test', 'can@client.test'), 'any other sender\'s Reply-To is not read');
+	pg_assert_same(null, $customer('sales@new.test', 'can@client.test'), 'nor a route\'s');
+	pg_assert_same(null, $customer('info@old.test', 'hello@new.test'), 'the box itself is no customer');
+	pg_assert_same(null, $customer('info@old.test', 'info@old.test, hello+x@new.test, sales@new.test'), 'nor a former address, a tag or a route of it');
+	pg_assert_same(array('can@client.test', ''), $customer('info@old.test', 'info@old.test, can@client.test'), 'the first that is not the box\'s own');
+
+	$head = "Message-ID: <a@old.test>\r\nFrom: info@old.test\r\nReply-To: can@client.test\r\n";
+	pg_assert_same('can@client.test', ws_mail_fetch_head($head, $box)['from'], 'the reader counts the same sender');
+	pg_assert_same('info@old.test', ws_mail_fetch_head($head, array('address' => 'hello@new.test', 'settings' => ''))['from'], 'a box that never had the address');
+
+	$ingest = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/mail.php');
+	pg_assert_true(strpos($ingest, '$loop = ws_mail_loop_reason($parsed') < strpos($ingest, '$forwarded = ws_mail_former_customer($parsed, $box)'), 'after the loop gate');
+	pg_assert_true(strpos($ingest, '$forwarded = ws_mail_former_customer($parsed, $box)') < strpos($ingest, 'ws_mail_block_find($box_id, $from_email)'), 'before the block list and the hourly hold');
+}
+
+// The words that keep a moving mailbox from being added a second time.
+function test_mail_provider_changed_add_and_remove_say_change_it()
+{
+	pg_assert_contains('change it in its own row', ws_mail_box_remove_confirm(array('name' => 'Support'), ''), 'Remove');
+	pg_assert_contains('is changed in its own row, not added again', ws_mail_add_moves_html(true), 'Add a mailbox');
+	pg_assert_same('', ws_mail_add_moves_html(false), 'not for the first mailbox');
+}
+
+// On a phone the drawer's foot keeps Remove, Cancel and Save on one row.
+function test_mail_provider_changed_drawer_foot_is_short_on_a_phone()
+{
+	$foot = ws_mail_box_drawer_foot(array('id' => 3, 'name' => 'Support', 'address' => 'a@example.com', 'settings' => ''), 'f', true);
+
+	pg_assert_contains('<span class="d-none sm:d-inline">' . h(lang('Remove mailbox')) . '</span><span class="sm:d-none">' . h(lang('Remove')) . '</span>', $foot);
+}
