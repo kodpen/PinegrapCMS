@@ -778,7 +778,9 @@ function pgChatMount(options) {
             none.hidden = !query || shown > 0;
         }
 
-        refreshPickBar();
+        if (state.pick) {
+            refreshPickBar();
+        }
     }
 
     // ── Several conversations at once ───────────────────────────────────
