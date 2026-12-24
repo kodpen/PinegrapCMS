@@ -1518,6 +1518,32 @@ if (!$_POST) {
 
         log_activity(lang(array('string'=>'user ({var:1}) was modified','vars'=>$username)), $_SESSION['sessionusername']);
 
+        // A save that disabled the account says in the same notice what stops
+        // meanwhile and where its address still gets the site's e-mails.
+        $disabled_text = '';
+
+        if (!$was_disabled && pg_user_id_is_disabled($audit_user_id)) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_recipients.php');
+            $disabled_text = pg_user_disabled_text(pg_user_left_behind($audit_user_id), pg_mail_recipients_left(array($_POST['email'])));
+        }
+
+        // What the save says, on the screen the person is sent to: the users
+        // list, or the contact that Create Contact opens.
+        $say_saved = function ($screen) use ($disabled_text, $past_expiry_folders, $audit_user_id) {
+            $screen->add_notice(lang('The user has been saved.') . (($disabled_text !== '') ? ' ' . h($disabled_text) : ''));
+
+            if ($past_expiry_folders) {
+                $screen->add_warning(pg_user_form_past_expiry_warning($past_expiry_folders));
+            }
+
+            // A right with nothing chosen for it, or a start page the user cannot
+            // view, was saved as asked and opens nothing yet.
+            foreach (pg_user_rights_warnings($audit_user_id) as $rights_warning) {
+                $screen->add_warning(h($rights_warning));
+            }
+        };
+
         // Create Contact is a submit of this form: the edits above are saved
         // first, with every check of this branch, and only then is the
         // contact created and opened, so nothing typed is dropped.
@@ -1562,32 +1588,14 @@ if (!$_POST) {
                 pg_audit_record('update', 'user', $audit_user_id, $audit_before);
             }
 
+            $say_saved(new liveform('edit_contact'));
+
             header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_contact.php?id=' . $contact_id . '&send_to=' . urlencode((string) ($_POST['current_url'] ?? '')));
             exit();
         }
 
-        // A save that disabled the account says in the same notice what stops
-        // meanwhile and where its address still gets the site's e-mails.
-        $disabled_text = '';
+        $say_saved($liveform_view_users);
 
-        if (!$was_disabled && pg_user_id_is_disabled($audit_user_id)) {
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_recipients.php');
-            $disabled_text = pg_user_disabled_text(pg_user_left_behind($audit_user_id), pg_mail_recipients_left(array($_POST['email'])));
-        }
-
-        $liveform_view_users->add_notice(lang('The user has been saved.') . (($disabled_text !== '') ? ' ' . h($disabled_text) : ''));
-
-        if ($past_expiry_folders) {
-            $liveform_view_users->add_warning(pg_user_form_past_expiry_warning($past_expiry_folders));
-        }
-
-        // A right with nothing chosen for it, or a start page the user cannot
-        // view, was saved as asked and opens nothing yet.
-        foreach (pg_user_rights_warnings($audit_user_id) as $rights_warning) {
-            $liveform_view_users->add_warning(h($rights_warning));
-        }
-        
         // If there is a send to value then send user back to that screen
         if ((isset($_REQUEST['send_to']) == TRUE) && ($_REQUEST['send_to'] != '')) {
             header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path(($_REQUEST['send_to'] ?? '')));

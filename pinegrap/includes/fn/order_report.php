@@ -308,6 +308,67 @@ function pg_order_report_group_keys(array &$index, array $names)
 }
 
 /**
+ * The orders column of a summarize-by level that names no person and no card:
+ * the levels GET /reports/sales groups by too. '' for any other level, which
+ * only the screen reads (get_summarize_by_column()). Pure.
+ *
+ * @param string $level a summarize-by value
+ * @return string SQL
+ */
+function pg_order_report_level_column($level)
+{
+    $columns = array(
+        'order_status'         => 'status',
+        'special_offer_code'   => 'special_offer_code',
+        'referral_source_code' => 'referral_source_code',
+        'payment_method'       => 'payment_method',
+        'billing_state'        => 'billing_state',
+        'billing_country'      => 'billing_country',
+        'currency_code'        => 'currency_code',
+        'utm_source'           => 'utm_source',
+        'utm_medium'           => 'utm_medium',
+        'utm_campaign'         => 'utm_campaign',
+        'utm_term'             => 'utm_term',
+        'utm_content'          => 'utm_content',
+    );
+
+    return isset($columns[$level]) ? 'orders.' . $columns[$level] : '';
+}
+
+/**
+ * What a group of one of those levels is called: the status, the payment
+ * method and the currency by their names, any other value as stored, and
+ * "[Not Specified]" for the orders without one ("None" for the payment
+ * method). A country's name is added by pg_report_view_country_name().
+ *
+ * @param string $value the stored value
+ * @param string $level a summarize-by value
+ * @return string
+ */
+function pg_order_report_level_name($value, $level)
+{
+    $value = (string) $value;
+
+    if ($level === 'payment_method') {
+        return ($value === '') ? lang('None') : pg_payment_method_label($value);
+    }
+
+    if ($value === '') {
+        return '[' . lang('Not Specified') . ']';
+    }
+
+    if ($level === 'order_status') {
+        return pg_order_log_status($value);
+    }
+
+    if ($level === 'currency_code') {
+        return pg_currency_name_and_code(get_currency_name_from_code($value), $value);
+    }
+
+    return $value;
+}
+
+/**
  * The filters a new report starts with: carts and cancelled orders left
  * out, so the report sums only placed sales. Pure.
  *
@@ -413,9 +474,84 @@ function pg_order_report_filter_column($field, $from = null, $to = null)
 }
 
 /**
+ * The condition that a phone column holds the very number a filter was given,
+ * however either is written. Both are cut into calling code and national part
+ * (pg_phone_search_national()): the national parts are one, and so are the
+ * codes where both numbers carry one. A number without a code is one with any
+ * country's, but the national part inside a longer number is another number,
+ * and a leading 0 is not dialled in North America.
+ *
+ * @param string $stripped pg_sms_number_sql()
+ * @param string $value    the filter's value
+ * @return string '' when the value is no phone number
+ */
+function pg_order_report_same_phone_sql($stripped, $value)
+{
+    $national = pg_phone_search_national($value);
+
+    if ($national === '') {
+        return '';
+    }
+
+    static $codes = array();
+
+    if (!$codes) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/ad_conversions.php');
+
+        // Code => what is dialled before the national part inside the country:
+        // a 0, and the table's own where it names another (Russia's 8).
+        foreach (pg_ad_conversion_calling_codes() as $entry) {
+            $entry = explode('/', $entry, 2);
+            $codes[$entry[0]] = (($entry[1] ?? '') === '') ? '0' : '0|' . $entry[1];
+        }
+
+        $codes['1'] = '1';
+    }
+
+    // What was typed before the national part: a calling code, a 0, or both.
+    $typed = str_replace(pg_sms_number_separators(), '', trim((string) $value));
+    $before = substr($typed, 0, -strlen($national));
+    $code = (string) preg_replace('/^(?:\+|00)/', '', $before);
+
+    if (!isset($codes[$code]) && (substr($code, -1) === '0')) {
+        $code = (string) substr($code, 0, -1);
+    }
+
+    if (isset($codes[$code])) {
+        return "(" . $stripped . " REGEXP '^(([+]|00)?" . $code . ")?(" . $codes[$code] . ")?" . $national . "$')";
+    }
+
+    // No code: any country's after + or 00, and the two known without them.
+    $dialled = ($before === '0');
+    $known = $codes;
+    $bare = array('0');
+
+    if ($dialled) {
+        unset($known['1']);
+    }
+
+    if (preg_match('/^[1-9]\d{9}$/D', $national)) {
+        $bare[] = '900?';
+
+        if (!$dialled && ($national[0] > '1')) {
+            $bare[] = '1';
+        }
+    }
+
+    // Digits alone may be a whole number typed without its +.
+    if (!$dialled) {
+        $bare[] = '[+]|00';
+    }
+
+    return "(" . $stripped . " REGEXP '^(([+]|00)(" . implode('|', array_keys($known)) . ")0?|" . implode('|', $bare) . ")?" . $national . "$')";
+}
+
+/**
  * A phone filter's comparison: the value as typed, or the same number
- * written another way (pg_phone_search_digits()). The two negations ask that
- * neither matches. Any other column, a size comparison and a value that is
+ * written another way (pg_phone_search_national()). "Contains" looks for the
+ * national part, "is equal to" for the very number
+ * (pg_order_report_same_phone_sql()). The two negations ask that neither
+ * matches. Any other column, a size comparison and a value that is
  * no phone number compare as prepare_sql_operation() does.
  *
  * @param string $operator  the filter's operator
@@ -431,7 +567,7 @@ function pg_order_report_compare_sql($operator, $column, $operand_2)
         return $typed;
     }
 
-    $digits = pg_phone_search_digits($operand_2);
+    $digits = pg_phone_search_national($operand_2);
 
     if ($digits === '') {
         return $typed;
@@ -448,16 +584,9 @@ function pg_order_report_compare_sql($operator, $column, $operand_2)
 
         case 'is equal to':
         case 'is not equal to':
-            // Every prefix pg_phone_search_digits() drops.
-            $spellings = array();
+            $same = pg_order_report_same_phone_sql('IFNULL(' . $stripped . ", '')", $operand_2);
 
-            foreach (array('', '0', '90', '+90', '0090', '+', '00') as $prefix) {
-                $spellings[] = "'" . $prefix . $digits . "'";
-            }
-
-            $equal = ($operator === 'is equal to');
-
-            return '(' . $typed . ($equal ? ' OR ' : ' AND ') . 'IFNULL(' . $stripped . ", '') " . ($equal ? 'IN' : 'NOT IN') . ' (' . implode(', ', $spellings) . '))';
+            return '(' . $typed . (($operator === 'is equal to') ? ' OR ' : ' AND NOT ') . $same . ')';
     }
 
     return $typed;
@@ -489,6 +618,23 @@ function pg_order_report_filter_sql($column, $operator, $operand_2)
     }
 
     return pg_order_report_compare_sql($operator, $column, $operand_2);
+}
+
+/**
+ * The report's WHERE with the incomplete orders nobody put anything in left
+ * out (pg_order_cart_lines_sql()), so the report counts the carts the Orders
+ * list shows, whatever its own filters ask. Pure.
+ *
+ * @param string $where the WHERE of the filters and the period, '' for none
+ * @return string
+ */
+function pg_order_report_where_carts($where)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cart.php');
+
+    $where = rtrim((string) $where);
+
+    return (($where === '') ? 'WHERE ' : $where . ' AND ') . pg_order_cart_lines_sql();
 }
 
 /**

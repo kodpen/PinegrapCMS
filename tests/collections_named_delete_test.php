@@ -77,4 +77,7 @@ function test_collections_named_delete_confirmations_count_them()
 
 	$list = file_get_contents(PG_FUNCTIONS_DIR . '/view_submitted_forms.php');
 	pg_assert_contains('$mass_rows_count, true, $mass_named_count)', $list, 'Delete All Forms');
+
+	$chosen = file_get_contents(PG_FUNCTIONS_DIR . '/delete_submitted_forms.php');
+	pg_assert_contains('pg_coll_reference_named_count(array_merge($rows_form_ids, is_array($rows_held) ? $rows_held : array()))', $chosen, 'Delete Selected');
 }

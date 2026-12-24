@@ -14,7 +14,7 @@ module: counter_sale
 - `pg_order_is_counter_sale()` (`includes/fn/counter_sale.php`) is the one test of a counter sale (`orders.type` is `local`); a new reader that sends to an order's phone asks it first.
 
 ## Which senders ask it?
-- SMS and WhatsApp surveys after an order or an event ticket: `pg_feedback_record_facts()` gives no phone. The e-mail survey is unchanged.
+- SMS and WhatsApp surveys after an order or an event ticket: `pg_feedback_record_facts()` gives no phone. The e-mail survey goes to the contact's address (`order-mails-contact-address.md`).
 - The flow boxes "Send an SMS" and "Send a WhatsApp message": `ws_step_sms_person()` finds no number and the run says why.
 - Marketing SMS consent: `pg_sms_checkout_order_sql()` passes counter sales over (`pg_counter_sale_left_out_sql()`), so the number written at the till is never taken for the one the customer's checkout answer was about, and İYS is not told of it.
 - Ad conversions: `pg_ad_conversion_order_sendable()`; a counter sale is sent without the person only (`api/ad-conversions-counter-sales.md`).

@@ -23,7 +23,7 @@ description: Mail queue gives a message up on its first attempt when the failure
 ## How is the panel told?
 - Every given-up message (permanent, sixth attempt, unreadable row) is told once, at the end of `pg_mail_queue_run()`, through `pg_mail_given_up_notices()` → `create_notification()`.
 - Row: `action = 'mail_failed'`, type error, `title` = reason (clipped 255), `order_total` = recipient (100), `form_id` = `mail_outbox.id`, user `system`. More than 3 in one run: one row, `title` = count, no `form_id`.
-- `pg_notification_visible()`: role < 3 (manager and above, as `mail_queue.php`). `pg_notification_display()` reads the subject from `mail_outbox` while the row is kept (failed rows: 30 days) and links `mail_queue.php`. Bell only: no e-mail, no device banner.
+- `pg_notification_visible()`: role < 3 (manager and above, as `mail_queue.php`). `pg_notification_display()` reads the subject from `mail_outbox` while the row is kept (failed rows: 30 days) and leads to the message in Communication › Sends: `mail-failed-notice-link.md`. Bell only: no e-mail, no device banner.
 - Refused where it was sent at once: `mail-refused-kept.md`.
 
 ## How does it relate to the ops alert "E-mails are not being sent"?

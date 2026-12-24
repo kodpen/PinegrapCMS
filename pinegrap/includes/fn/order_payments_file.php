@@ -585,7 +585,7 @@ function pg_order_payments_file_match(array $lines, array $found)
  */
 function pg_order_payments_file_judge(array $lines, array $reads, array $options)
 {
-    $out = array('ask' => '', 'mark' => (string) $options['mark'], 'amounts' => array(), 'sums' => array(), 'left' => array(), 'no_invoice' => array(), 'lines' => array(), 'file' => array(), 'total' => null);
+    $out = array('ask' => '', 'mark' => (string) $options['mark'], 'amounts' => array(), 'sums' => array(), 'left' => array(), 'no_invoice' => array(), 'mailed' => 0, 'lines' => array(), 'file' => array(), 'total' => null);
     $shows = array('.' => false, ',' => false);
     $unclear = '';
 
@@ -674,6 +674,7 @@ function pg_order_payments_file_judge(array $lines, array $reads, array $options
 
         $read = $reads[$line['order_id']];
         $out['amounts'][$line['order_id']] = $read['amount'];
+        $out['mailed'] += !empty($read['mailed']) ? 1 : 0;
         $out['sums'] = pg_order_payments_add($out['sums'], $read['currency'], $read['amount']);
 
         if (!empty($options['receipts']) && ($read['invoice'] === null)) {

@@ -193,11 +193,15 @@ function erp_aging_where_sql($direction, $as_of, $account_id = 0, $today = null)
  *
  * Each row carries: open (document currency, kurus), open_base (base
  * currency, booked rates, kurus), effective_due, days (past due) and bucket,
- * beside the invoice columns and the live account title.
+ * beside the invoice columns and the live account title. A sales invoice
+ * whose order is paid at the door and still on its way
+ * (pg_order_cod_on_road_sql()) is never past due: once its due date has passed
+ * its days read 0 and on_road 1.
  *
  * @param string $direction  'sales' (receivables), 'purchase' (payables) or '' for both
  * @param string $as_of      Y-m-d
- * @param array  $filters    account_id (int), overdue (bool), due_within
+ * @param array  $filters    account_id (int), overdue (bool), on_road (bool:
+ *                           only those kept from overdue), due_within
  *                           (int days ahead, 0 = off), bucket (key)
  * @return array
  */
@@ -211,11 +215,13 @@ function erp_aging_invoices($direction, $as_of, $filters = array())
     $bucket = (string) ($filters['bucket'] ?? '');
 
     $where = erp_aging_where_sql($direction, $as_of, $account_id);
+    $on_road = pg_order_cod_on_road_sql('i', $as_of);
 
     $rows = (array) db_items("SELECT i.id, i.direction, i.full_number, i.account_id, i.account_title, i.order_id,
             i.issue_date, i.due_date, i.currency, i.exchange_rate, i.grand_total, i.grand_total_base, i.status,
             " . erp_aging_due_sql('i') . " AS effective_due,
             a.title AS live_account_title,
+            " . (($on_road !== '') ? "IF(i.direction = 'sales' AND " . $on_road . ', 1, 0)' : '0') . " AS on_road,
             (SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s
                 WHERE s.invoice_id = i.id AND s.doc_date <= '" . escape($as_of) . "') AS paid_as_of,
             (SELECT COALESCE(SUM(s.amount_base), 0) FROM erp_settlements s
@@ -247,9 +253,16 @@ function erp_aging_invoices($direction, $as_of, $filters = array())
         }
 
         $days = erp_aging_days((string) $row['effective_due'], $as_of);
+        $row['on_road'] = (((int) $row['on_road'] === 1) && ($days > 0)) ? 1 : 0;
+        if ($row['on_road'] === 1) {
+            $days = 0;
+        }
         $key = erp_aging_bucket($days);
 
         if ($overdue_only && ($days <= 0)) {
+            continue;
+        }
+        if (!empty($filters['on_road']) && ($row['on_road'] === 0)) {
             continue;
         }
         if (($due_within > 0) && (($days > 0) || (-$days > $due_within))) {
@@ -271,6 +284,48 @@ function erp_aging_invoices($direction, $as_of, $filters = array())
     }
 
     return $aged;
+}
+
+/**
+ * Which of these invoices have an order that is paid at the door and still on
+ * its way (pg_order_cod_on_road_sql()).
+ *
+ * @param array  $invoice_ids
+ * @param string $day  Y-m-d
+ * @return array  invoice id => true
+ */
+function erp_invoices_on_road($invoice_ids, $day)
+{
+    $ids = array_filter(array_map('intval', (array) $invoice_ids));
+    $on_road = $ids ? pg_order_cod_on_road_sql('i', $day) : '';
+
+    if ($on_road === '') {
+        return array();
+    }
+
+    return array_fill_keys(array_map('intval', (array) db_values("SELECT i.id FROM erp_invoices i
+        WHERE i.id IN (" . implode(',', $ids) . ") AND i.direction = 'sales' AND " . $on_road)), true);
+}
+
+/**
+ * The quiet line under an overdue figure that names the invoices kept out of
+ * it because their order is paid at the door and still on its way, and opens
+ * them.
+ *
+ * @param int $count
+ * @param int $account_id  0 = every account
+ * @return string  HTML, '' for none
+ */
+function erp_on_road_line_html($count, $account_id = 0)
+{
+    if ((int) $count <= 0) {
+        return '';
+    }
+
+    return '<p class="pg-report-frame-note px-7 py-5 mb-0"><a href="erp_invoices.php?filter=on_road&amp;direction=sales'
+        . (((int) $account_id > 0) ? '&amp;account_id=' . (int) $account_id : '') . '">'
+        . h(lang(array('string' => '{var:1} cash on delivery invoice{suffix:1} on the road', 'vars' => pg_format_number((int) $count, 0), 'suffix' => ((int) $count === 1) ? '' : 's')))
+        . '</a></p>';
 }
 
 /**
@@ -462,13 +517,14 @@ function erp_aging_report($direction, $as_of, $account_id = 0)
  * @return array  ['accounts' => [account_id => [id, title, count, oldest_days,
  *                buckets => [key => kurus], total, unallocated (base currency),
  *                unallocated_in (currency => kurus)]],
- *                'totals' => [buckets, total, count, unallocated]]
+ *                'totals' => [buckets, total, count, unallocated, on_road (how many are
+ *                kept from overdue)]]
  */
 function erp_aging_by_account($rows, $unallocated = array())
 {
     $empty = array_fill_keys(array_keys(erp_aging_buckets()), 0);
     $accounts = array();
-    $totals = array('buckets' => $empty, 'total' => 0, 'count' => 0, 'unallocated' => 0);
+    $totals = array('buckets' => $empty, 'total' => 0, 'count' => 0, 'unallocated' => 0, 'on_road' => 0);
 
     foreach ($rows as $row) {
         $account_id = (int) $row['account_id'];
@@ -505,6 +561,7 @@ function erp_aging_by_account($rows, $unallocated = array())
         $totals['buckets'][$key] += $base;
         $totals['total'] += $base;
         $totals['count']++;
+        $totals['on_road'] += !empty($row['on_road']) ? 1 : 0;
     }
 
     // Largest claim first; the same total keeps the order the rows came in.
@@ -525,7 +582,7 @@ function erp_aging_by_account($rows, $unallocated = array())
  * @param string $as_of      Y-m-d
  * @param int    $top        How many overdue accounts to list
  * @return array  total_base, count, overdue_count, overdue_base, due_soon_count,
- *                due_soon_base, buckets (key => kurus), top (account lines)
+ *                due_soon_base, on_road_count (kept from overdue), buckets (key => kurus), top (account lines)
  */
 function erp_aging_summary($direction, $as_of, $top = 5)
 {
@@ -539,6 +596,7 @@ function erp_aging_summary($direction, $as_of, $top = 5)
         'overdue_base' => 0,
         'due_soon_count' => 0,
         'due_soon_base' => 0,
+        'on_road_count' => (int) $folded['totals']['on_road'],
         'buckets' => $folded['totals']['buckets'],
         'top' => array(),
     );

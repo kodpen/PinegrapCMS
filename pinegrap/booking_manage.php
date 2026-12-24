@@ -66,7 +66,7 @@ $bm_context = pg_booking_message_context($bm_row) + array(
 if (!$bm_post && !empty($_GET['ics'])) {
     header('Content-Type: text/calendar; charset=utf-8');
     header('Content-Disposition: attachment; filename="booking-' . $bm_id . '.ics"');
-    print pg_booking_ics($bm_row, $bm_context, $bm_now);
+    print pg_booking_ics($bm_row, $bm_context + array('person' => pg_booking_message_person($bm_row)), $bm_now);
     exit;
 }
 
@@ -156,7 +156,7 @@ foreach ($bm_facts as $bm_label => $bm_value) {
 $bm_content .= pg_booking_link_meeting_url_row($bm_context['meeting_url']) . '</dl>';
 
 if ($bm_status !== 'cancelled') {
-    $bm_content .= '<p class="mb-12"><a class="btn btn-outline theme-secondary" href="' . h($bm_link . '&ics=1') . '">'
+    $bm_content .= '<p class="mb-12 pg-print-none"><a class="btn btn-outline theme-secondary" href="' . h($bm_link . '&ics=1') . '">'
         . '<i class="bi bi-calendar-plus me-3" aria-hidden="true"></i>' . h(lang('Add to calendar')) . '</a></p>';
 }
 
@@ -173,7 +173,7 @@ if ($bm_engine !== null) {
     $bm_day = (is_string($_GET['d'] ?? null) && in_array($_GET['d'], $bm_days, true)) ? $_GET['d'] : '';
     $bm_zone = new DateTimeZone($bm_policy['zone']);
 
-    $bm_content .= '<h2 class="h6 mb-5">' . h(lang('Move to another time')) . '</h2>'
+    $bm_content .= '<section class="pg-print-none"><h2 class="h6 mb-5">' . h(lang('Move to another time')) . '</h2>'
         . '<div class="d-flex align-items-center justify-content-between mb-5">';
     $bm_content .= ($bm_index > 0)
         ? '<a class="btn btn-sm btn-outline theme-secondary" href="' . h($bm_link . '&m=' . $bm_months[$bm_index - 1]) . '" aria-label="' . h(lang('Previous month')) . '"><i class="bi bi-chevron-left" aria-hidden="true"></i></a>'
@@ -213,12 +213,14 @@ if ($bm_engine !== null) {
 
         $bm_content .= '</div></form>';
     }
+
+    $bm_content .= '</section>';
 }
 
 if ($bm_rights['cancel']) {
     // Asked twice without a script: the button that cancels shows only once
     // the customer opened this.
-    $bm_content .= '<details><summary class="btn btn-outline theme-danger">' . h(lang('Cancel booking')) . '</summary>'
+    $bm_content .= '<details class="pg-print-none"><summary class="btn btn-outline theme-danger">' . h(lang('Cancel booking')) . '</summary>'
         . '<form method="post" action="' . h($bm_page) . '" class="mt-5">' . $bm_hidden
         . '<input type="hidden" name="action" value="cancel">'
         . '<p class="mb-5">' . h(lang('The time will be given to someone else.')) . '</p>' . $bm_paid_deposit

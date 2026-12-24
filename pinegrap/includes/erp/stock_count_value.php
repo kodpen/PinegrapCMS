@@ -1,0 +1,156 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * ERP - what a stock count's differences are worth at the products' average
+ * cost, for the count's screen. Information only: a count writes no entry
+ * and no stock move, so nothing here is stored or booked.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_ERP_ENTRY')) {
+    exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
+
+/**
+ * The value of a line's difference, signed as the difference is, in the
+ * currency's smallest unit so the lines add up to the totals shown. The
+ * stock screen's formula. Pure.
+ *
+ * @param array|null $cost     erp_stock_cost()
+ * @param int        $diff     pieces missing (below 0) or more
+ * @param string     $currency the books' currency code
+ * @return int|null  base minor units; null for a product without a cost
+ */
+function erp_stock_count_value($cost, $diff, $currency)
+{
+    $avg_cost = is_array($cost) ? (int) ($cost['avg_cost'] ?? 0) : 0;
+
+    if ($avg_cost <= 0) {
+        return null;
+    }
+
+    return (int) pg_round_to_step((int) round($avg_cost * (int) $diff), pg_currency_minor_step($currency));
+}
+
+/**
+ * The totals of the lines that have a difference. Pure.
+ *
+ * @param array $lines rows of diff (int), value (erp_stock_count_value())
+ * @return array missing (0 or below), more (0 or above), net, uncosted
+ *               (products with a difference and no cost)
+ */
+function erp_stock_count_value_totals(array $lines)
+{
+    $totals = array('missing' => 0, 'more' => 0, 'net' => 0, 'uncosted' => 0);
+
+    foreach ($lines as $line) {
+        if ((int) $line['diff'] === 0) {
+            continue;
+        }
+
+        if ($line['value'] === null) {
+            $totals['uncosted']++;
+            continue;
+        }
+
+        $totals[((int) $line['diff'] < 0) ? 'missing' : 'more'] += (int) $line['value'];
+        $totals['net'] += (int) $line['value'];
+    }
+
+    return $totals;
+}
+
+/**
+ * A value with a currency's marks and its own number of decimals, a plus
+ * before what is more. Pure.
+ *
+ * @param int   $value    base minor units
+ * @param array $marks    erp_currency_marks()
+ * @param int   $decimals pg_currency_decimals()
+ * @return string
+ */
+function erp_stock_count_value_format($value, array $marks, $decimals)
+{
+    $value = (int) $value;
+    $separators = erp_number_separators();
+
+    return (($value > 0) ? '+' : (($value < 0) ? '-' : ''))
+        . $marks['symbol'] . number_format(abs($value) / 100, (int) $decimals, $separators['decimal'], $separators['thousands']) . $marks['suffix'];
+}
+
+/**
+ * A value as the screen writes it, in the books' currency. Plain text, for
+ * callers to escape.
+ *
+ * @param int $value base minor units
+ * @return string
+ */
+function erp_stock_count_value_text($value)
+{
+    return erp_stock_count_value_format($value, erp_currency_marks(BASE_CURRENCY_CODE), pg_currency_decimals(BASE_CURRENCY_CODE));
+}
+
+/**
+ * The cell of a line's value: a dash without a cost or a difference.
+ *
+ * @param int      $diff
+ * @param int|null $value erp_stock_count_value()
+ * @return string  HTML
+ */
+function erp_stock_count_value_cell($diff, $value)
+{
+    return '<td class="text-end text-nowrap" data-sort="' . (int) $value . '">'
+        . ((((int) $diff === 0) || ($value === null)) ? '&ndash;' : h(erp_stock_count_value_text($value))) . '</td>';
+}
+
+/**
+ * What the figures are worked out at, and the products left out of them.
+ *
+ * @param array $totals  erp_stock_count_value_totals()
+ * @param bool  $applied the count was applied
+ * @return string  plain text
+ */
+function erp_stock_count_value_note(array $totals, $applied)
+{
+    $today = prepare_form_data_for_output(date('Y-m-d'), 'date');
+    $text = $applied
+        ? lang(array('string' => 'Worked out at the average cost of today, {var:1}, not of the day the count was applied. Nothing is booked.', 'vars' => array($today)))
+        : lang(array('string' => 'Worked out at the average cost of today, {var:1}. Nothing is booked.', 'vars' => array($today)));
+
+    return $text . (((int) $totals['uncosted'] > 0)
+        ? ' ' . lang(array('string' => '{var:1} product(s) with a difference have no cost and are not in these figures.', 'vars' => array(erp_quantity_text((int) $totals['uncosted']))))
+        : '');
+}
+
+/**
+ * The Summary card's rows of the totals, in its <dl>.
+ *
+ * @param array $totals  erp_stock_count_value_totals()
+ * @param bool  $applied the count was applied
+ * @param bool  $any     a line has a difference
+ * @return string  HTML, '' without a difference
+ */
+function erp_stock_count_value_summary(array $totals, $applied, $any)
+{
+    if (!$any) {
+        return '';
+    }
+
+    $row = function ($label, $value, $class, $note = '') {
+        return '<div class="d-flex justify-content-between gap-3 pt-2' . (($note === '') ? ' pb-2 border-bottom' : '') . '">
+                                <dt class="fw-normal">' . h($label) . '</dt>
+                                <dd class="mb-0 text-end text-nowrap ' . $class . '">' . h(erp_stock_count_value_text($value)) . '</dd>
+                            </div>' . (($note !== '') ? '<div class="form-text mt-1 pb-2 border-bottom">' . h($note) . '</div>' : '');
+    };
+
+    return $row(lang('Value of missing pieces'), $totals['missing'], ((int) $totals['missing'] < 0) ? 'fg-danger' : '')
+        . $row(lang('Value of extra pieces'), $totals['more'], ((int) $totals['more'] > 0) ? 'fg-success' : '')
+        . $row(lang('Net value of the difference'), $totals['net'], 'fw-bold', erp_stock_count_value_note($totals, $applied));
+}

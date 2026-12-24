@@ -195,7 +195,7 @@ function test_workspace_dates_in_scripts_day_first_twenty_four_hours_english_pan
 // for a language's date again.
 function test_workspace_dates_in_scripts_wiring()
 {
-	pg_assert_true(in_array('assets/js/workspace_dates.js', pg_js_bundles()['assets/js/workspace.min.js'], true), 'the helper is on every Workspace screen');
+	pg_assert_true(in_array('assets/js/workspace_dates.js', pg_js_bundles()['assets/js/backend.min.js'], true), 'the helper is on every panel screen');
 
 	foreach (array('workspace_page_card', 'workspace_table_card', 'workspace_highlights', 'workspace_memory', 'workspace_board_channel', 'workspace_conversation_timeline') as $script) {
 		pg_assert_same(0, preg_match('/toLocale(Date|Time)?String\(/', workspace_dates_in_scripts_source($script)), $script . ' writes its dates with PGWsDates.text()');

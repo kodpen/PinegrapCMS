@@ -968,7 +968,8 @@ function test_payment_stripe_renewal_unclear_answers()
 
 	$unreached = payment_stripe_test_renew(array('GET /v1/customers/cus_Q1a/payment_methods' => $wallet));
 	pg_assert_false($unreached['success']);
-	pg_assert_true($unreached['unclear'], 'no answer: the charge may have gone through');
+	pg_assert_same('unsent', $unreached['charge'], 'the request never left: nothing was charged');
+	pg_assert_false($unreached['unclear']);
 
 	$server = payment_stripe_test_renew(array('GET /v1/customers/cus_Q1a/payment_methods' => $wallet, 'POST /v1/payment_intents' => array(500, array('error' => array('type' => 'api_error', 'message' => 'Something went wrong')))));
 	pg_assert_true($server['unclear']);

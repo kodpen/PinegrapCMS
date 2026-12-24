@@ -9,7 +9,7 @@ module: subscription_renewal
 - New amount: `pg_subscription_price_amount()` = product price × line quantity + the tax at today's rate (`subscriptions-renewal-tax-rate.md`). Compared with the amount last told (the latest notice, else `subscriptions.amount`): an increase and a decrease alike; the same amount is never told twice. A price set back before its date is told again (the old amount), which cancels a pending increase; a told decrease stays and is charged first (`subscriptions-renewal-keeps.md`).
 - Effective date (`pg_subscription_price_effective_at()`): `next_charge_at` when at least 14 days away (`pg_subscription_price_notice_days()`), else the next date of the series after it (one period later).
 - Not told when the last payment comes before that date: `monthly-box-year-hunt.md`.
-- Written under the renewal's lock and checked again inside it: event kind `price_notice`, `amount` = the new charge amount (minor units, tax included), `detail` = the date `Y-m-d`. No column.
+- Written under the renewal's lock and checked again inside it: event kind `price_notice`, `amount` = the new charge amount (minor units, tax included), `detail` = the date `Y-m-d`, and a VAT id's reason (`subscriptions-renewal-vat-id.md`). No column.
 - A donation is never compared: its amount is the giver's (`supporter-gives-hunt.md`).
 - Only a subscription kept in the base currency is compared (`pg_subscription_price_comparable()`); one of a market's order, or older than a move of the base currency, keeps its amount (`subscriptions-market-currency.md`).
 - A line sold below the product's price (a first-order discount) is told the product's price on the first run: the rule compares the product's price, as decided.
@@ -19,12 +19,12 @@ module: subscription_renewal
 - The renewal order's line moves with it (`pg_subscription_renewal_figures()`): the product's price and today's tax rate (`subscriptions-renewal-tax-rate.md`).
 
 ## Which mail?
-- `pg_subscription_mail_action('price_notice')` → `subscription_price_changed`, sent by `pg_subscription_mail_send()` like the other subscription mails (no profile → no mail). Fields: the six of `pg_subscription_mail_fields()` plus `^^subscription_new_amount^^` and `^^subscription_new_date^^` (type date) from `pg_subscription_price_mail_fields()`.
+- `pg_subscription_mail_action('price_notice')` → `subscription_price_changed`, sent by `pg_subscription_mail_send()` like the other subscription mails (no profile → no mail). Fields: the six of `pg_subscription_mail_fields()` plus `^^subscription_new_amount^^` and `^^subscription_new_date^^` (type date) and `^^subscription_change_reason^^` from `pg_subscription_price_mail_fields()`.
 - Step 11.0.132 `upgrade_2026_11_0_subscription_price_notice()` appends the action to `email_campaign_profiles.action` and `email_campaigns.action` (read first, appended at the end, null rule and default kept, skipped when present).
-- The profile form offers it as a commerce action beside the other three (#3520): `action_item_id` 0, the fields row lists all eight fields.
+- The profile form offers it as a commerce action beside the other three (#3520): `action_item_id` 0, the fields row lists all nine fields.
 
 ## Where is it shown?
-- `pg_subscription_price_pending()`: the next change to be charged, not the last one told; none when the last of a fixed number of payments comes before its date. API and webhooks: `new_amount`, `new_amount_date`. My Account: "New amount from <date>: <amount>"; operator row page: fact "New amount"; both event lists label `price_notice` "Price change notice".
+- `pg_subscription_price_pending()`: the next change to be charged, not the last one told; none when the last of a fixed number of payments comes before its date. API and webhooks: `new_amount`, `new_amount_date`, `new_amount_reason`. My Account: "New amount from <date>: <amount>"; operator row page: fact "New amount"; both event lists label `price_notice` "Price change notice".
 
 ## Tested?
 - `tests/subscriptions_renewal_test.php`, `tests/subscription_mails_test.php`. `tests/monthly_box_year_test.php`: the payments left.

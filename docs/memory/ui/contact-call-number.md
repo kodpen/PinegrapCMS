@@ -1,6 +1,6 @@
 ---
 name: contact-call-number
-description: Calling a customer from the panel: "Call this number" on Edit Contact and a booking, linked numbers in the Contacts list, on an order and Record a return; what pg_phone_call_address() dials
+description: Calling a customer from the panel: "Call this number" on Edit Contact and a booking, linked numbers in lists, on orders, returns, ERP accounts, volunteers; what pg_phone_call_address() dials
 module: contact_list
 ---
 
@@ -9,7 +9,11 @@ module: contact_list
 - Contacts list: the numbers are links (`pg_contact_list_phone_cell()`), also in a row's Details on a phone. Quick edit still edits the number.
 - View Order: the Phone row of the Customer card and the line under each shipping address; Record a return: the number under the e-mail address (`pg_phone_call_link()`, #19014).
 - A booking's screen: "Call this number" in the phone box, as on Edit Contact; a new booking has none.
-- Not yet a link: the number on a return's own screen (`view_return.php`).
+- A return's own screen (`view_return.php`): the number under the e-mail address.
+- Bookings, list view: the number in the Contact column.
+- ERP accounts: Phone in an account's side panel (`includes/erp/drawer.php`).
+- A volunteer programme: Phone in a volunteer's side panel.
+- Left as text: the contact picked on an ERP account's form (a choice in progress) and the supplier printed on an incoming e-document.
 - Text without a number ("ask at the desk") stays text. Printed pages and the site's own order pages show plain text.
 - Before, a number was plain text everywhere in the panel and had to be typed again to be dialled.
 

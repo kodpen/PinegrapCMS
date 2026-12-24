@@ -64,16 +64,25 @@
         return d.getTime();
     }
 
-    // at: seconds; now: milliseconds. Days are the person's own (local).
+    // The day of a moment as window.PGWsDates writes it, the zone of the
+    // panel's other times; the browser's own day where the page has none.
+    function midnightOf(ms) {
+        var dates = window.PGWsDates;
+        return dates ? Date.parse(dates.text(ms / 1000, 'iso') + 'T00:00:00Z') : midnight(ms);
+    }
+
+    // at: seconds; now: milliseconds.
     function day(at, now) {
         var ms = (Number(at) || 0) * 1000;
-        var start = midnight(ms);
-        var today = midnight(now);
+        var start = midnightOf(ms);
+        var today = midnightOf(now);
         var key = String(start);
         if (start === today) return { code: 'today', key: key };
         // A day before today, also across a summer-time change.
         if (Math.round((today - start) / DAY_MS) === 1) return { code: 'yesterday', key: key };
-        var same = new Date(ms).getFullYear() === new Date(now).getFullYear();
+        var same = window.PGWsDates
+            ? new Date(start).getUTCFullYear() === new Date(today).getUTCFullYear()
+            : new Date(ms).getFullYear() === new Date(now).getFullYear();
         return { code: same ? 'date' : 'year', key: key, ms: ms };
     }
 

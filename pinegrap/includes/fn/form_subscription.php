@@ -388,7 +388,7 @@ function pg_fs_ready()
  */
 function pg_fs_key()
 {
-    return defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
+    return pg_encryption_key_own();
 }
 
 /**
@@ -612,7 +612,7 @@ function pg_fs_hold_submission($form_id, $contact_id, $group_id)
     $email = pg_fs_contact_email($contact_id);
 
     if (pg_privacy_normalize_email($email) === '') {
-        log_activity(lang(array(
+        log_activity(pg_log_lang(array(
             'string' => 'A form submission was not added to contact group {var:1}: the form asks for confirmation by e-mail and the contact has no e-mail address.',
             'vars'   => array((string) (int) $group_id))));
         return '';
@@ -621,7 +621,7 @@ function pg_fs_hold_submission($form_id, $contact_id, $group_id)
     $url = pg_fs_confirm_url($contact_id, $group_id, $email);
 
     if ($url === '') {
-        log_activity(lang(array(
+        log_activity(pg_log_lang(array(
             'string' => 'A form submission was not added to contact group {var:1}: the form asks for confirmation by e-mail and the site has no encryption key to sign the link with.',
             'vars'   => array((string) (int) $group_id))));
         return '';
@@ -647,7 +647,7 @@ function pg_fs_hold_submission($form_id, $contact_id, $group_id)
     ));
 
     if ($pending_id <= 0) {
-        log_activity(lang(array(
+        log_activity(pg_log_lang(array(
             'string' => 'No confirmation e-mail was sent for contact group {var:1}: the request could not be recorded in the consent log, which limits these e-mails to one a day.',
             'vars'   => array((string) (int) $group_id))));
         return $url;

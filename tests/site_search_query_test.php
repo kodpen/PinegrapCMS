@@ -144,7 +144,7 @@ function test_site_search_query_call_sites()
 	$widget = _site_search_query_fn('includes/fn/widgets.php', '_pg_sw_search_collect_one');
 	$legacy = _site_search_query_fn('get_search_results.php', 'get_search_results');
 	foreach (array('widget' => $widget, 'legacy' => $legacy) as $where => $body) {
-		pg_assert_contains('pg_search_boolean_terms($query)', $body, $where);
+		pg_assert_contains('pg_search_index_match($query)', $body, $where);
 		pg_assert_contains('pg_search_items_live_sql(pg_recycle_bin_folder_ids())', $body, $where);
 		pg_assert_contains('pg_search_fulltext_items(', $body, $where);
 		pg_assert_false((bool) preg_match('/AGAINST\s*\(\s*\'"\s*\.\s*e\(/', $body), $where . ': no e() inside AGAINST');

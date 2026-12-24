@@ -184,7 +184,7 @@ function api_console_conventions($base_url) {
 		array(
 			'id'      => 'formats',
 			'title'   => lang('Formats'),
-			'text'    => lang('Answers are JSON in UTF-8, apart from file downloads and this page. A body is read as JSON when its Content-Type names JSON, otherwise as a form (application/x-www-form-urlencoded, or multipart/form-data where a file is sent). Money is a whole number of minor units: 1999 is 19.99. Times are ISO-8601 in UTC. On a GET, fields=name,price keeps only those top-level fields of each record; id always stays.') . ' ' . lang('A time you send may be ISO-8601, a day (YYYY-MM-DD) or a Unix time in seconds. Write a Z or an offset such as +03:00 after the time: without one it is read in the site\'s own time zone, which GET /meta names, and not in UTC.')
+			'text'    => lang('Answers are JSON in UTF-8, apart from file downloads and this page. A body is read as JSON when its Content-Type names JSON, otherwise as a form (application/x-www-form-urlencoded, or multipart/form-data where a file is sent). Money is in minor units: hundredths, also in yen. 1999 is 19.99, and 500000 is 5000 yen. Times are ISO-8601 in UTC. On a GET, fields=name,price keeps only those top-level fields of each record; id always stays.') . ' ' . lang('A time you send may be ISO-8601, a day (YYYY-MM-DD) or a Unix time in seconds. Write a Z or an offset such as +03:00 after the time: without one it is read in the site\'s own time zone, which GET /meta names, and not in UTC.')
 		),
 		array(
 			'id'      => 'language',

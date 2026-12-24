@@ -209,3 +209,19 @@ function test_submitted_form_import_screen_says_the_date_order()
 	pg_assert_same(1, substr_count($source, 'pg_submitted_form_import_map('), 'the import reads the headings with the map');
 	pg_assert_same(2, substr_count(submitted_form_import_test_map_source(), 'pg_submitted_form_import_map('), 'and so does the answer');
 }
+
+// A Time field keeps hours and minutes: a finish time's seconds were cut
+// without a word (01:59:07 came in as 01:59).
+function test_submitted_form_import_says_when_seconds_are_left_out()
+{
+	foreach (array('01:59:07', '1:59:07', ' 17:05:30 ', '5:05:30 PM', '1899-12-30 01:59:07') as $cell) {
+		pg_assert_true(pg_submitted_form_import_seconds($cell), $cell);
+	}
+
+	foreach (array('', '17:05', '17:05:00', '5:05 PM', '59:07', 'text 1:2', '2026-10-29') as $cell) {
+		pg_assert_true(!pg_submitted_form_import_seconds($cell), $cell);
+	}
+
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/import_submitted_forms.php');
+	pg_assert_contains("(\$field['type'] === 'time') && pg_submitted_form_import_seconds(\$shown)", $source, 'the screen names the line');
+}

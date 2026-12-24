@@ -186,7 +186,7 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                         }
 
                         // if quantity entered is valid and greater than zero, then determine if we should add quantity to product in order
-                        if ((preg_match("/^\d+$/", $liveform->get_field_value('product_' . $product['id'])) == true) && ($liveform->get_field_value('product_' . $product['id']) > 0)) {
+                        if ($posted_quantity > 0) {
                             // A quantity past the stock of a product that tracks it and takes no
                             // back orders is refused, as on the product page.
                             if (($available == TRUE) && (pg_cart_add_stock_refusal($product, (int) $liveform->get_field_value('product_' . $product['id'])) === 'short')) {
@@ -556,6 +556,14 @@ if (($liveform->field_in_session('submit_add') == true) || ($liveform->field_in_
                 $posted_quantity = pg_cart_posted_quantity($liveform->get_field_value('quantity'));
                 if ($posted_quantity !== null) {
                     $liveform->assign_field_value('quantity', (string) $posted_quantity);
+
+                // Something typed that is no quantity ("2,5", a tenth digit) is
+                // refused for a donation too, whose quantity would else fall
+                // back to the default one.
+                } elseif (trim((string) $liveform->get_field_value('quantity')) !== '') {
+                    $liveform->mark_error('quantity', lang('Please enter a valid quantity.'));
+                    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . encode_url_path(get_page_name($liveform->get_field_value('page_id'))));
+                    exit();
                 }
 
                 // if product is a donation

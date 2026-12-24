@@ -134,6 +134,28 @@ function test_form_mail_other_standard_fields_still_win()
 	pg_assert_same('REF1', _test_fmof_fill($record, '^^reference_code^^'), 'the record\'s code');
 }
 
+// An answer is printed as typed: a ^^name^^ in it is not filled in, and does
+// not take the place of the subject's own ^^name^^.
+function test_form_mail_answer_is_never_read_as_a_variable()
+{
+	$fields = array(11 => array('title', 'text box'), 12 => array('city', 'text box'));
+
+	foreach (array('^^city^^', '[[^^city^^||none]]', '^^title^^', '$1 \\1', '<b>"a" & b</b>') as $typed) {
+		$record = _test_fmof_record($fields, array(11 => $typed, 12 => 'Izmir'));
+		pg_assert_same('New: ' . $typed . ' in Izmir, ' . $typed . ' ^^unknown^^ Izmir',
+			_test_fmof_fill($record, 'New[[: ^^title^^]] in ^^city^^, ^^title^^ ^^unknown^^ ^^city^^'), $typed);
+	}
+}
+
+// An answer of blanks alone names nothing.
+function test_form_mail_blank_answer_is_no_answer()
+{
+	$record = _test_fmof_record(array(11 => array('title', 'text box')), array(11 => " \n "));
+
+	pg_assert_same('New reply', _test_fmof_fill($record, 'New reply[[: ^^title^^]]'), 'no colon with nothing after it');
+	pg_assert_same('Zero: 0', _test_fmof_fill(_test_fmof_record(array(11 => array('title', 'text box')), array(11 => '0')), 'Zero[[: ^^title^^]]'), 'a zero is an answer');
+}
+
 // An answer that points at a record, a product or a page is printed by its
 // title; one that may not be told, or is gone, by what is stored.
 function test_form_mail_names_what_an_answer_points_at()
