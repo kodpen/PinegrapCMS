@@ -889,7 +889,7 @@ function pg_tr_extract_all($deadline = 0, $from = 0)
     $pages = pg_tr_translatable_pages();
     // The pictures a page in another language has shown join the whole
     // site with the bound of their own group (pg_tr_picture_owner_bound()).
-    $groups = array('catalog', 'services', 'events', 'shipping', 'lists', 'forms', 'pictures');
+    $groups = array('catalog', 'services', 'events', 'shipping', 'lists', 'mails', 'forms', 'pictures');
     $total = count($pages) + count($groups);
     $summary = array('pages' => 0, 'segments' => 0, 'next' => $total, 'total' => $total);
 
@@ -995,6 +995,8 @@ function pg_tr_extract_group($group)
             return pg_tr_extract_named_rows('shipping_method');
         case 'lists':
             return pg_tr_extract_named_rows('contact_group');
+        case 'mails':
+            return pg_tr_extract_campaign_profiles();
         case 'forms':
             return pg_tr_extract_forms();
         case 'ui':

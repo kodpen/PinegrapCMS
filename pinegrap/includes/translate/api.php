@@ -152,7 +152,7 @@ function translate_api_routes()
                 array('name' => 'language', 'in' => 'query', 'type' => 'string', 'max_length' => 16, 'required' => true, 'description' => 'A target language code, from GET /translations/languages.'),
                 array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('all', 'pending', 'machine', 'reviewed', 'suspicious'), 'default' => 'all', 'description' => 'pending has no translation yet, machine was translated by an engine and not reviewed, reviewed was checked by a person, suspicious was flagged by the check.'),
                 array('name' => 'page_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the texts of this page, its title and description included.'),
-                array('name' => 'group', 'in' => 'query', 'type' => 'enum', 'values' => array('catalog', 'services', 'events', 'shipping', 'lists', 'forms', 'pictures', 'ui'), 'description' => 'Only the products and product groups (catalog), the bookable services (services), the calendar events (events), the shipping methods (shipping), the mailing lists (lists), the forms (forms), the texts of pictures a page in another language has shown (pictures, the screen\'s Images) or the cookie window (ui), which the whole site leaves out.'),
+                array('name' => 'group', 'in' => 'query', 'type' => 'enum', 'values' => array('catalog', 'services', 'events', 'shipping', 'lists', 'mails', 'forms', 'pictures', 'ui'), 'description' => 'Only the products and product groups (catalog), the bookable services (services), the calendar events (events), the shipping methods (shipping), the mailing lists (lists), the automatic e-mails about an order (mails), the forms (forms), the texts of pictures a page in another language has shown (pictures, the screen\'s Images) or the cookie window (ui), which the whole site leaves out.'),
                 array('name' => 'search', 'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'Looks in the source text and the translation.'),
                 array('name' => 'cursor', 'in' => 'query', 'type' => 'string', 'max_length' => 200),
                 array('name' => 'limit', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 200, 'default' => 100),
@@ -204,7 +204,7 @@ function translate_api_routes()
             'details'     => 'The texts GET /translations/strings lists are the ones read off the site the last time its pages were gone through: by "Update translations" on the Translations screen, by translate-on-save, or by this endpoint.',
             'params'      => array(
                 array('name' => 'page_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Only this page, with its title, description and the components and menus it uses.'),
-                array('name' => 'group', 'in' => 'body', 'type' => 'enum', 'values' => array('catalog', 'services', 'events', 'shipping', 'lists', 'forms'), 'description' => 'Only the products and product groups (catalog), the bookable services (services), the calendar events (events), the shipping methods (shipping), the mailing lists (lists) or the forms (forms).'),
+                array('name' => 'group', 'in' => 'body', 'type' => 'enum', 'values' => array('catalog', 'services', 'events', 'shipping', 'lists', 'mails', 'forms'), 'description' => 'Only the products and product groups (catalog), the bookable services (services), the calendar events (events), the shipping methods (shipping), the mailing lists (lists), the automatic e-mails about an order (mails) or the forms (forms).'),
             ),
         ),
 
@@ -225,7 +225,7 @@ function translate_api_routes()
                 array('name' => 'hashes', 'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 200, 'description' => 'The texts to change. Left out with all.'),
                 array('name' => 'all', 'in' => 'body', 'type' => 'bool', 'description' => 'Every machine translation of the language; with status reviewed only.'),
                 array('name' => 'page_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'With all: only the texts of this page.'),
-                array('name' => 'group', 'in' => 'body', 'type' => 'enum', 'values' => array('catalog', 'services', 'events', 'shipping', 'lists', 'forms'), 'description' => 'With all: only the catalogue, the bookable services, the calendar events, the shipping methods, the mailing lists or the forms.'),
+                array('name' => 'group', 'in' => 'body', 'type' => 'enum', 'values' => array('catalog', 'services', 'events', 'shipping', 'lists', 'mails', 'forms'), 'description' => 'With all: only the catalogue, the bookable services, the calendar events, the shipping methods, the mailing lists, the automatic e-mails about an order or the forms.'),
             ),
         ),
 
@@ -342,7 +342,7 @@ function translate_api_routes()
             'params'      => array(
                 array('name' => 'language', 'in' => 'body', 'type' => 'string', 'max_length' => 16, 'required' => true, 'description' => 'A target language code.'),
                 array('name' => 'page_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Only this page, with its title, description and the components and menus it uses.'),
-                array('name' => 'group', 'in' => 'body', 'type' => 'enum', 'values' => array('catalog', 'services', 'events', 'shipping', 'lists', 'forms', 'pictures', 'ui'), 'description' => 'Only the catalogue, the bookable services (services), the calendar events (events), the shipping methods (shipping), the mailing lists (lists), the forms, the pictures\' texts (Images) or the cookie window (ui).'),
+                array('name' => 'group', 'in' => 'body', 'type' => 'enum', 'values' => array('catalog', 'services', 'events', 'shipping', 'lists', 'mails', 'forms', 'pictures', 'ui'), 'description' => 'Only the catalogue, the bookable services (services), the calendar events (events), the shipping methods (shipping), the mailing lists (lists), the automatic e-mails about an order (mails), the forms, the pictures\' texts (Images) or the cookie window (ui).'),
             ),
         ),
 
