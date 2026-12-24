@@ -322,10 +322,11 @@
 - erp-till-passive-empty.md: A till is set to passive only when empty: the refusal on the Status field of Open a Till and the till edit screen, why (a passive till is in no total), what an already passive till does
 - erp-till-period.md: Edit Till reads the Cash Book for a period: "from" and "to" days, the balance brought forward, the balance at the end, the printed sheet, how the range is kept over a receipt or an expense and back
 - erp-tills-hunt.md: Bug hunt of ERP tills and cash movements (2026-12-17): the cheque pay step's below-zero skip, what read clean, what was left for a decision [decision: decisions-made-product-15.md]
-- erp-transfer-blank-till-currency.md: A transfer counts a till with no currency stored as the store's currency and still checks both tills are in one currency (erp_transfer_till_currency()).
+- erp-transfer-blank-till-currency.md: A transfer counts a till with no currency stored as the store's currency and still compares the two tills' currencies (erp_transfer_till_currency()).
 - erp-transfer-cancel-after-gap.md: After the general job stood still, cancelling of unpaid bank transfer orders waits 24 hours and the team is told: the gap, the kept state, the bell row, the System Status tile [decision: here]
 - erp-transfer-cancel-limit.md: The unpaid bank transfer sweep never touches an order placed before the store's first recorded payment: paid_at 0 there means not known; how the limit is found, kept and told
 - erp-transfer-never-came.md: What an order says of a bank transfer that never came (Orders, View Order, My Account): "No payment received" after a cancel, nothing on an order placed before payments were recorded
+- erp-transfer-two-currencies.md: A transfer between tills of two currencies takes what left and what arrived: which currency, amount and base figure each row keeps, and what the rate did between them
 - erp-translation-traps.md: Short translation keys that read wrong as ERP labels (Quote, By, From, To, Count, Record, Due, Net, Method) and the longer keys ERP screens use instead.
 - erp-typed-line-numbers.md: How the document editors refuse a signed or lettered quantity or rate and a line amount past the cap
 - erp-typed-rate-stays.md: ERP document forms: a late answer of the server never writes over what was typed meanwhile (exchange rate, zone VAT rate, scanned product); a later request ends an earlier one
