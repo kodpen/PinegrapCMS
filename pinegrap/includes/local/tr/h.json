@@ -486,6 +486,8 @@
     "Hedges between the pitches": "Yerlerin arasında çitler",
     "Height": "Yükseklik",
     "Height (mm)": "Yükseklik (mm)",
+    "Height (number, in {var:1})": "Yükseklik (sayı, {var:1})",
+    "Height (with unit)": "Yükseklik (birimiyle)",
     "Height is required.": "Yükseklik gereklidir.",
     "Height of row {1}, in points": "{1}. satırın yüksekliği, punto olarak",
     "Held": "Yapıldı",

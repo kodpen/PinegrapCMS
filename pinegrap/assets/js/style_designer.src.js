@@ -88,6 +88,19 @@ const StyleDesigner = (function () {
         return (n < 0 ? '-' : '') + (f.symbol || '') + parts[0] + f.decimal + parts[1];
     }
 
+    // The site's Units choice (Settings > Commerce > "Units of measure"): the
+    // unit of a weight or a size, and the canvas sample of one, given in both
+    // units, as pg_sw_entity_measure() prints it.
+    function _sdMetricUnits() {
+        return typeof software_metric_units !== 'undefined' && !!software_metric_units;
+    }
+    function _sdWeightUnit() { return _sdMetricUnits() ? 'kg' : _sdT('lb'); }
+    function _sdSizeUnit() { return _sdMetricUnits() ? 'cm' : _sdT('in'); }
+    function _sdMeasure(metric, imperial, unit) {
+        var decimal = (typeof software_money_format !== 'undefined' && software_money_format && software_money_format.decimal) || '.';
+        return String(_sdMetricUnits() ? metric : imperial).replace('.', decimal) + (unit ? ' ' + unit : '');
+    }
+
     // ========================= STATE =========================
     // ─── Multi-page design ────────────────────────────────────────────────
     // One design (style row) holds the shared assets and theme; every page in
@@ -21878,6 +21891,7 @@ const StyleDesigner = (function () {
             __order_cancelled_date: stamp, __order_cancellation_reason: _sdT('Ordered by mistake'),
             __order_refund_status: _sdT('Not refunded'), __order_refunded_amount: _sdMoney(0), __order_refunded_date: stamp,
             __order_is_tax_exempt: '',
+            __order_vat_note: _sdT('Reverse charge: VAT id {var:1} confirmed by VIES.').replace('{var:1}', 'DE123456789'),
             // The totals.
             __order_subtotal: _sdMoney(m.subtotal), __order_discount: _sdMoney(m.discount), __order_tax: _sdMoney(m.tax),
             __order_shipping: _sdMoney(m.shipping), __order_surcharge: _sdMoney(0), __order_total: _sdMoney(m.total),
@@ -22014,14 +22028,17 @@ const StyleDesigner = (function () {
             __backorder: '0', __out_of_stock: '0', __preorder: '0',
             __out_of_stock_message: _sdT('This product is out of stock right now.'),
             __mpn: 'LS-2026-M', __gtin: '8690000010019', __brand: _sdT('Cooper Studio'), __manufacturer: _sdT('Cooper Studio'),
-            __weight: '0.35', __shippable: '1', __taxable: '1',
+            __weight: _sdMeasure(0.35, 0.77), __weight_with_unit: _sdMeasure(0.35, 0.77, _sdWeightUnit()), __shippable: '1', __taxable: '1',
             __category_id: '12', __category_name: _sdT('Shirts'), __active_cat_id: '12', __active_cat_name: _sdT('Shirts'),
             __active_cat_description: _sdT('Shirts in linen and cotton for every season.'), __active_cat_code: '',
             __featured: '1', __is_new: '1', __has_variants: '1', __variant_count: '3', __has_children: '0', __has_breadcrumb: '1',
             __custom_field_1: _sdT('Linen'), __custom_field_2: _sdT('Relaxed fit'), __custom_field_3: 'M', __custom_field_4: _sdT('Natural'),
             __reward_points: '45', __seo_score: '82', __is_bundle: '0', __ai_generated: '',
             __is_select_group: '1', __select_group_id: '7', __select_group_name: name,
-            __keywords: _sdT('linen, shirt, summer'), __length: '30', __width: '25', __height: '3',
+            __keywords: _sdT('linen, shirt, summer'),
+            __length: _sdMeasure(30, 11.8), __length_with_unit: _sdMeasure(30, 11.8, _sdSizeUnit()),
+            __width: _sdMeasure(25, 9.8), __width_with_unit: _sdMeasure(25, 9.8, _sdSizeUnit()),
+            __height: _sdMeasure(3, 1.2), __height_with_unit: _sdMeasure(3, 1.2, _sdSizeUnit()),
             __minimum_quantity: '1', __maximum_quantity: '10', __preparation_days: '2', __extra_shipping_cost: _sdMoney(0),
             __vat_rate: '20', __payment_period: _sdT('Monthly'), __number_of_payments: '12',
             __is_free_shipping: '0', __is_gift_card: '0', __is_donation: '0',
@@ -52754,9 +52771,12 @@ const StyleDesigner = (function () {
     // ''): only "Show only when a value…" offers it, never a text binding.
     var SW_PRODUCT_ENTITY_TOKENS = [
         ['__keywords',            _sdT('Keywords')],
-        ['__length',              _sdT('Length')],
-        ['__width',               _sdT('Width')],
-        ['__height',              _sdT('Height')],
+        ['__length',              _sdT('Length (number, in {var:1})', _sdSizeUnit())],
+        ['__length_with_unit',    _sdT('Length (with unit)')],
+        ['__width',               _sdT('Width (number, in {var:1})', _sdSizeUnit())],
+        ['__width_with_unit',     _sdT('Width (with unit)')],
+        ['__height',              _sdT('Height (number, in {var:1})', _sdSizeUnit())],
+        ['__height_with_unit',    _sdT('Height (with unit)')],
         ['__minimum_quantity',    _sdT('Minimum order quantity')],
         ['__maximum_quantity',    _sdT('Maximum order quantity')],
         ['__preparation_days',    _sdT('Preparation time (days)')],
@@ -52798,7 +52818,8 @@ const StyleDesigner = (function () {
         ['__order_refund_status',        _sdT('Refund status (Refunded, Refund in progress)')],
         ['__order_refunded_amount',      _sdT('Refunded amount (with symbol)')],
         ['__order_refunded_date',        _sdT('Refund date')],
-        ['__order_is_tax_exempt',        _sdT('Is tax exempt'), 'cond']
+        ['__order_is_tax_exempt',        _sdT('Is tax exempt'), 'cond'],
+        ['__order_vat_note',             _sdT('Reverse charge note (VAT id confirmed by VIES)')]
     ];
 
     // An order line's allow-listed values (pg_sw_entity_fields('order_line')),
@@ -52929,7 +52950,8 @@ const StyleDesigner = (function () {
             ['__manufacturer',  _sdT('Manufacturer (= Brand)')]
         ]},
         { label: _sdT('Physical'), tokens: [
-            ['__weight',     _sdT('Weight')],
+            ['__weight',     _sdT('Weight (number, in {var:1})', _sdWeightUnit())],
+            ['__weight_with_unit', _sdT('Weight (with unit)')],
             ['__shippable',  _sdT('Is it shippable')],
             ['__taxable',    _sdT('Is it taxable')]
         ]},
@@ -53134,7 +53156,8 @@ const StyleDesigner = (function () {
             ['__manufacturer',  _sdT('Manufacturer (= Brand)')]
         ]},
         { label: _sdT('Physical'), tokens: [
-            ['__weight',     _sdT('Weight')],
+            ['__weight',     _sdT('Weight (number, in {var:1})', _sdWeightUnit())],
+            ['__weight_with_unit', _sdT('Weight (with unit)')],
             ['__shippable',  _sdT('Is it shippable')],
             ['__taxable',    _sdT('Is it taxable')]
         ]},
@@ -58458,6 +58481,7 @@ const StyleDesigner = (function () {
             ['has_gift_card_discount',  _sdT('Gift cards pay part of the order')],
             ['has_po_number',           _sdT('A PO number was given')],
             ['is_tax_exempt',           _sdT('The order is tax-exempt')],
+            ['has_vat_note',            _sdT('A VAT id VIES confirmed puts the order under reverse charge')],
             ['shows_custom_field_1',    _sdT('Custom field 1 has a label and a value')],
             ['shows_custom_field_2',    _sdT('Custom field 2 has a label and a value')],
             ['billing_has_company',     _sdT('The billing address has a company')],
@@ -81989,10 +82013,11 @@ const StyleDesigner = (function () {
 
                 // Address block helper — heading + multi-line block from
                 // pre-formatted __X_address_html token (server emits <br>-joined).
+                // `more`: nodes under the address lines.
                 // `visibleIf`: optional eo_visible_if flag; backend drops the
                 // entire card when false (e.g. has_shipping=false for digital
                 // orders → Shipping Address card disappears instead of empty).
-                var addressCard = function (titleText, htmlToken, customName, visibleIf) {
+                var addressCard = function (titleText, htmlToken, customName, visibleIf, more) {
                     var props = { tag: 'div', cssClass: 'card mb-3', customName: customName };
                     if (visibleIf) props._bindings = { eo_visible_if: visibleIf };
                     return createNode('semantic', props, [
@@ -82004,7 +82029,7 @@ const StyleDesigner = (function () {
                             createNode('content', { contentType: 'paragraph',
                                 text: _sdT('Address lines'), cssClass: 'mb-0 small',
                                 _bindings: { text: htmlToken } })
-                        ])
+                        ].concat(more || []))
                     ]);
                 };
 
@@ -82062,7 +82087,15 @@ const StyleDesigner = (function () {
                                 ]),
 
                                 // ── Billing Address (always present) ─────
-                                addressCard(_sdT('Billing Address'), '__billing_address_html', _sdT('Billing Address Card')),
+                                addressCard(_sdT('Billing Address'), '__billing_address_html', _sdT('Billing Address Card'), '', [
+                                    // Why the order carries no VAT, as the classic receipt says it.
+                                    createNode('content', { contentType: 'paragraph',
+                                        text: _sdT('Tax-exempt'), cssClass: 'mb-0 mt-2 small',
+                                        _bindings: { eo_visible_if: 'is_tax_exempt' } }),
+                                    createNode('content', { contentType: 'paragraph',
+                                        text: _sdT('Reverse charge note'), cssClass: 'mb-0 small',
+                                        _bindings: { text: '__order_vat_note', eo_visible_if: 'has_vat_note' } })
+                                ]),
 
                                 // ── Shipping Address — hidden on digital orders ──
                                 addressCard(_sdT('Shipping Address'), '__shipping_address_html', _sdT('Shipping Address Card'), 'has_shipping'),
