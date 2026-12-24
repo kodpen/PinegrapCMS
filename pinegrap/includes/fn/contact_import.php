@@ -24,6 +24,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_cell.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_dates.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_import_consent.php');
 
 /**
  * The e-mail address of an imported row as the contacts table stores it:
@@ -193,7 +194,7 @@ function pg_contact_import_value($column, $cell, $max_length, $heading)
             return array('value' => ($answer === null) ? '' : ($answer ? '1' : '0'), 'problem' => '');
         }
 
-        return array('value' => '', 'problem' => lang(array('string' => 'Column {var:1}: "{var:2}" is neither yes nor no, so it was read as an empty cell.', 'vars' => array($heading, $text))));
+        return array('value' => '', 'problem' => pg_contact_import_opt_in_problem($heading, $text));
     }
 
     // A date a spreadsheet wrote with "/" or with its midnight after it.
@@ -215,6 +216,18 @@ function pg_contact_import_value($column, $cell, $max_length, $heading)
     }
 
     return array('value' => '0.00', 'problem' => lang(array('string' => 'Column {var:1}: "{var:2}" is not a commission rate from 0 to 100, so it was left empty.', 'vars' => array($heading, $text))));
+}
+
+/**
+ * The sentence for a consent cell that is neither yes nor no.
+ *
+ * @param string $heading the file's heading
+ * @param string $text    the cell
+ * @return string
+ */
+function pg_contact_import_opt_in_problem($heading, $text)
+{
+    return lang(array('string' => 'Column {var:1}: "{var:2}" is neither yes nor no, so it was read as an empty cell.', 'vars' => array($heading, $text)));
 }
 
 /**
@@ -266,7 +279,9 @@ function pg_contact_import_row_empty($row, $column_names)
  * English, and those of the languages the software ships. Case, accents,
  * spaces and signs make no difference. A word that means something else in
  * another of these languages (Service, a department in French) is not in the
- * list and stays an unknown heading, which the result names. Pure.
+ * list and stays an unknown heading, which the result names. The consent
+ * column is known in more languages (pg_contact_import_consent_heading());
+ * one that asks the opposite is no contacts column. Pure.
  *
  * @param mixed $heading
  * @return string|false
@@ -308,7 +323,11 @@ function pg_contact_import_heading($heading)
     $word = str_replace('ß', 'ss', pg_list_search_bare(pg_list_search_fold((string) $heading)));
     $word = (string) preg_replace('/[^\p{L}\p{N}]+/u', '', $word);
 
-    return isset($columns[$word]) ? $columns[$word] : false;
+    if (isset($columns[$word])) {
+        return $columns[$word];
+    }
+
+    return (pg_contact_import_consent_heading($heading) === 'asks') ? 'opt_in' : false;
 }
 
 /**

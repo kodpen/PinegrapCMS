@@ -417,11 +417,15 @@ if (!$_POST) {
     $email_address_key = null;
     $username_key = null;
 
+    // The columns that say whether somebody agreed to commercial e-mail, or
+    // refused it: all of them are read.
+    $consent_columns = pg_contact_import_consent_columns($columns, $column_names);
+
     // Headings the import does not know, named in the result.
     $unknown_headings = array();
 
     foreach ($column_names as $key => $value) {
-        if ($value === FALSE) {
+        if (($value === FALSE) && !in_array($key, $consent_columns['refuses'], true)) {
             $unknown_headings[] = $columns[$key];
         }
     }
@@ -435,7 +439,9 @@ if (!$_POST) {
     $repeated_headings = array();
 
     foreach ($unique_columns['repeated'] as $key) {
-        $repeated_headings[] = $columns[$key];
+        if (!in_array($key, $consent_columns['asks'], true)) {
+            $repeated_headings[] = $columns[$key];
+        }
     }
 
     // "May use assistants" is read for each row and is no contact field.
@@ -713,7 +719,7 @@ if (!$_POST) {
 
             $contact_row = pg_user_import_contact_row($user_to_be_imported, $column_names, $columns, $contact_column_lengths);
 
-            $contact_opt_in = pg_contact_import_row_opt_in($contact_row['values'], $opt_in_agreed);
+            $contact_opt_in = pg_contact_import_row_opt_in(pg_contact_import_consent_values($contact_row['values'], $user_to_be_imported, $consent_columns), $opt_in_agreed);
             $silent_opt_in += $contact_opt_in['silent'] ? 1 : 0;
 
             if ($contact_opt_in['refused']) {
@@ -1040,7 +1046,7 @@ if (!$_POST) {
 
         // The contact's cells, each problem named with the row's line.
         $contact_row = pg_user_import_contact_row($user_to_be_imported, $column_names, $columns, $contact_column_lengths);
-        $contact_opt_in = pg_contact_import_row_opt_in($contact_row['values'], $opt_in_agreed);
+        $contact_opt_in = pg_contact_import_row_opt_in(pg_contact_import_consent_values($contact_row['values'], $user_to_be_imported, $consent_columns), $opt_in_agreed);
         $silent_opt_in += $contact_opt_in['silent'] ? 1 : 0;
         $contact_column_list = '';
         $contact_data_list = '';
@@ -1050,7 +1056,7 @@ if (!$_POST) {
             $contact_data_list .= "'" . escape($value) . "', ";
         }
 
-        foreach ($contact_row['problems'] as $problem) {
+        foreach (array_merge($contact_row['problems'], pg_contact_import_consent_problems($user_to_be_imported, $consent_columns, $columns)) as $problem) {
             $contact_problems[] = array($line, $problem);
         }
 
