@@ -22,6 +22,9 @@ module: submitted_form_list
 ## Who uses it?
 - `pg_submitted_form_list_filter()`: the list, the Summary, Export, Export to Excel, "Export this view to Excel" and the kept filters of a list tab, so all count the same. The API has filters of its own and does not go through it.
 
+## How are the answers typed in the Excel files?
+- A rating's or a scale's number is a number and a date field a date in Export to Excel and in "Export this view to Excel" (`pg_submitted_form_export_type()`). A text box is text (a phone number keeps its first 0), and so is a column that is another kind of field on another page of the form. The CSV holds the stored values.
+
 Tests: `tests/submitted_form_list_test.php`.
 
 Related: docs/memory/ui/submitted-forms-answer-columns.md, docs/memory/ui/submitted-form-overview.md
