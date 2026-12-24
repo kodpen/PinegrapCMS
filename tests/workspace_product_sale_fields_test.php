@@ -171,7 +171,7 @@ function test_workspace_product_sale_fields_left_out()
 	$left_out = ws_ps_left_out();
 	$settings = api_product_sale_kinds();
 
-	foreach (array('grant_private_access', 'private_folder', 'private_days', 'send_to_page', 'membership_renewal', 'code', 'access_when_paid') as $column) {
+	foreach (array('grant_private_access', 'private_folder', 'private_days', 'send_to_page', 'membership_renewal', 'code') as $column) {
 		pg_assert_true(isset($left_out[$column]), $column . ' has its reason');
 	}
 

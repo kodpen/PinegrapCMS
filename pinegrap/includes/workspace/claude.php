@@ -2273,7 +2273,9 @@ Work through the queue:
           units there), shelf (an object of stock location id => shelf address,
           or one address), bundle, bundle_items (the whole list of {product_id,
           quantity}), bundle_pricing (fixed or sum), bundle_discount_bp (100 is
-          1%), gives_tickets, primary_weight_points, secondary_weight_points,
+          1%), gives_tickets, access_when_paid (the membership days and folder
+          access it sells open when the order is paid, on for a new product),
+          primary_weight_points, secondary_weight_points,
           container_required, preparation_time (days), selection_type
           (checkbox, quantity, donation or autoselect), default_quantity and
           tax_class (standard, reduced or zero). Its sale settings too, a new

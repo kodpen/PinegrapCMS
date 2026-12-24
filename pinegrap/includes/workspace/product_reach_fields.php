@@ -51,7 +51,7 @@ function ws_pf_load()
 function ws_pf_all_names()
 {
     return array_merge(array('barcode', 'hs_code', 'origin_country', 'preorder_date', 'stock_by_location', 'shelf',
-        'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items', 'gives_tickets',
+        'bundle', 'bundle_pricing', 'bundle_discount_bp', 'bundle_items', 'gives_tickets', 'access_when_paid',
         'primary_weight_points', 'secondary_weight_points', 'container_required', 'preparation_time',
         'selection_type', 'default_quantity', 'tax_class'), ws_ps_names());
 }
@@ -80,6 +80,7 @@ function ws_pf_not_ready()
         'origin_country'    => pg_product_customs_ready(),
         'preorder_date'     => pg_product_preorder_ready(),
         'gives_tickets'     => pg_event_tickets_product_mark_ready(),
+        'access_when_paid'  => pg_schema_has('products', 'access_when_paid'),
         'tax_class'         => pg_schema_has('products', 'tax_class'),
         'stock_by_location' => pg_stock_has_locations(),
         'shelf'             => pg_bins_ready(),

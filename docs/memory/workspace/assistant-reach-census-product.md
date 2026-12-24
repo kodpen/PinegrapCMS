@@ -9,7 +9,7 @@ description: Census AR2, product: Edit Product parts no kind writes (groups in o
 
 ## What does the screen change that no kind does?
 - Groups in one list: `catalog_group_ids` through `pg_pb_group_links_change()`; the `product_group` kind does it a group at a time.
-- Membership and private access: `membership_renewal`, `send_to_page`, `grant_private_access`, `private_folder`, `private_days`, `access_when_paid`; the image code block `code`. Left out on purpose.
+- Membership and private access: `membership_renewal`, `send_to_page`, `grant_private_access`, `private_folder`, `private_days`; the image code block `code`. Left out on purpose.
 - "Price from the feed": `pg_supplier_feed_follow_save()`; "Send to Merchant Center": `pg_merchant_product_push()`.
 
 ## What else does a save do that a new kind must keep?

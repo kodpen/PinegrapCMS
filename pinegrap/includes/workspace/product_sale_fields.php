@@ -85,7 +85,7 @@ function ws_ps_new_taxable($values)
 function ws_ps_left_out()
 {
     return array_fill_keys(
-        array('grant_private_access', 'private_folder', 'private_days', 'send_to_page', 'membership_renewal', 'access_when_paid', 'code'),
+        array('grant_private_access', 'private_folder', 'private_days', 'send_to_page', 'membership_renewal', 'code'),
         'left_out:workspace/product-sale-settings-for-both'
     );
 }

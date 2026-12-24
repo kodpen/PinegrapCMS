@@ -23,7 +23,8 @@ module: product_parts
 - Tier 3: the recurring payment's settings, the gift card switch, the required product, the contact group, the commission switch and rate, and the rest of the kind's `tier3` list. The others go back with Undo.
 
 ## Which ones are left out, and why?
-- `grant_private_access`, `private_folder`, `private_days`, `access_when_paid`, `membership_renewal` and `send_to_page`: they give access to what others may not see, or belong to it.
+- `grant_private_access`, `private_folder`, `private_days`, `membership_renewal` and `send_to_page`: they give access to what others may not see, or belong to it.
+- `access_when_paid` ("Open when the order is paid") is written: by `/products`, and by a proposal, where it waits for a person. It gives no access, it only says when the access opens.
 - `code`, the image code block: raw code.
 - The fields for a PayPal Payments Pro profile that is disabled, and the Sage group: they belong to one gateway.
 - `ws_ps_left_out()` lists the columns; the test reads this file for each of them.
