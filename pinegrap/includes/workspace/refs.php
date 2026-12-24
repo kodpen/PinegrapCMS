@@ -362,6 +362,8 @@ function ws_record_kinds()
                 'names'  => array('bookings.name', 'booking_services.name'),
                 'exact'  => array('bookings.email', 'bookings.phone'),
                 'people' => array(),
+                // The phone number in any other spelling.
+                'by'     => 'pg_booking_phone_search_sql',
                 'number' => true,
                 'sort'   => 'bookings.start_at DESC, bookings.id',
             ),
