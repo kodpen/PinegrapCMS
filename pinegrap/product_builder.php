@@ -5020,7 +5020,7 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
 
     $items = pg_bundle_items($product_id);
 
-    // Parts kept in different stock locations.
+    // Sets the stock locations hold and the shop does not sell.
     $apart = pg_bundle_parts_apart_note($items);
     $apart = ($apart !== '') ? '<div class="alert theme-info" role="status">' . $apart . '</div>' : '';
 

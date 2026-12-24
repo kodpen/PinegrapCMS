@@ -23,6 +23,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_moves.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/inventory.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/local_sale.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_methods.php');
 
 function bundle_one_location_test_locations($changes = array())
 {
@@ -66,8 +67,9 @@ function test_bundle_one_location_never_adds_two_locations_up()
 
 	$both = array(1 => array(7 => 4, 9 => 8), 2 => array(7 => 3, 9 => 3));
 	pg_assert_same(3, $sets($both)['inventory_quantity'], 'the location that gives the most, not 2 + 3');
-	pg_assert_same(2, $sets($both, bundle_one_location_test_locations(array(9 => array('enabled' => 0))))['inventory_quantity'], 'one turned off gives none');
-	pg_assert_same(2, $sets($both, bundle_one_location_test_locations(array(9 => array('closed_to_sale' => 1))))['inventory_quantity'], 'nor one closed to sale');
+	pg_assert_same(2, $sets($both, pg_stock_web_places_of(bundle_one_location_test_locations(array(9 => array('enabled' => 0))), array(9)))['inventory_quantity'], 'one turned off gives none');
+	pg_assert_same(2, $sets($both, pg_stock_web_places_of(bundle_one_location_test_locations(array(9 => array('closed_to_sale' => 1))), array(9)))['inventory_quantity'], 'nor one closed to sale');
+	pg_assert_same(2, $sets($both, pg_stock_web_places_of(bundle_one_location_test_locations(), array()))['inventory_quantity'], 'nor one no web order can use');
 
 	pg_assert_same(6, $sets(array())['inventory_quantity'], 'parts without rows stand at the default location');
 	pg_assert_same(0, $sets(array(2 => array(9 => 6)))['inventory_quantity'], 'so a part elsewhere does not meet them');
@@ -127,14 +129,23 @@ function test_bundle_one_location_parts_apart_names_what_lacks()
 	$locations = bundle_one_location_test_locations();
 	$apart = pg_bundle_parts_apart($parts, $locations, array(1 => array(7 => 12), 2 => array(7 => 1, 9 => 5)));
 
-	pg_assert_same(array('more' => 5, 'location_id' => 7, 'missing' => array(2 => 5)), $apart, 'fewest units to carry: the boxes to the mugs');
+	pg_assert_same(array(5, 7, array(2 => 5)), array($apart['more'], $apart['location']['id'], $apart['missing']), 'fewest units to carry: the boxes to the mugs');
 
 	$apart = pg_bundle_parts_apart($parts, $locations, array(1 => array(9 => 12), 2 => array(7 => 6)));
-	pg_assert_same(array(9, array(2 => 6)), array($apart['location_id'], $apart['missing']), 'also away from the default location');
+	pg_assert_same(array(9, array(2 => 6)), array($apart['location']['id'], $apart['missing']), 'also away from the default location');
 
 	pg_assert_same(array(), pg_bundle_parts_apart($parts, $locations, array(1 => array(7 => 12), 2 => array(7 => 6))), 'together: nothing to say');
 	pg_assert_same(array(), pg_bundle_parts_apart($parts, $locations, array(1 => array(7 => 12, 9 => 0), 2 => array(7 => 6, 9 => 0))));
 	pg_assert_same(array(), pg_bundle_parts_apart($parts, array(), array()), 'without locations neither');
+
+	$apart = pg_bundle_parts_apart($parts, pg_stock_web_places_of($locations, array()), array(1 => array(9 => 12), 2 => array(7 => 6)));
+	pg_assert_same(array(7, array(1 => 12)), array($apart['location']['id'], $apart['missing']), 'only to a place the shop sells from');
+
+	$whole = array(1 => array(9 => 12), 2 => array(9 => 6));
+	$unsold = pg_bundle_sets_unsold($parts, $locations, pg_stock_web_places_of($locations, array()), $whole);
+	pg_assert_same(array(6, 'Store'), array($unsold['sets'], $unsold['location']['name']), 'whole sets where no method sells from');
+	pg_assert_same(array(), pg_bundle_sets_unsold($parts, $locations, $locations, $whole), 'none once a method names it');
+	pg_assert_same(array(), pg_bundle_sets_unsold($parts, bundle_one_location_test_locations(array(9 => array('enabled' => 0))), pg_stock_web_places_of($locations, array()), $whole), 'nor at one turned off');
 
 	$card = pg_test_function_source('pg_pb_render_bundle_card');
 	pg_assert_contains('pg_bundle_parts_apart_note($items)', $card, 'the Bundle card says it');
@@ -163,6 +174,13 @@ class PgTestOneLocation
 		self::$db->exec('CREATE TABLE product_bundle_items (id INTEGER PRIMARY KEY, bundle_id INT, product_id INT, quantity INT, sort_order INT)');
 		self::$db->exec("CREATE TABLE stock_locations (id INTEGER PRIMARY KEY, name TEXT, address TEXT DEFAULT '', enabled INT DEFAULT 1, is_default INT DEFAULT 0, sort_order INT DEFAULT 1, closed_to_sale INT DEFAULT 0, updated_at INT)");
 		self::$db->exec('CREATE TABLE product_stock (product_id INT, location_id INT, quantity INT, updated_at INT, PRIMARY KEY (product_id, location_id))');
+		self::$db->exec("CREATE TABLE shipping_methods (id INTEGER PRIMARY KEY, name TEXT, status TEXT DEFAULT 'enabled', protected INT DEFAULT 0, stock_location_id INT DEFAULT 0,
+			start_time TEXT DEFAULT '2020-01-01', end_time TEXT DEFAULT '2099-01-01', user INT, timestamp INT)");
+		foreach (array('shipping_methods_zones_xref', 'excluded_transit_dates', 'offer_actions_shipping_methods_xref', 'shipping_cutoffs', 'ship_date_adjustments') as $table) {
+			self::$db->exec('CREATE TABLE ' . $table . ' (shipping_method_id INT)');
+		}
+
+		self::$db->exec("INSERT INTO shipping_methods (id, name, stock_location_id) VALUES (3, 'Collect', 9)");
 		self::$db->exec('CREATE TABLE config_text (name TEXT PRIMARY KEY, value TEXT)');
 		self::$db->exec("INSERT INTO products (id, name) VALUES (1, 'MUG'), (2, 'BOX')");
 		self::$db->exec("INSERT INTO products (id, name, bundle, out_of_stock) VALUES (50, 'SET', 1, 1)");
@@ -197,7 +215,7 @@ class PgTestOneLocation
 			$other();
 		}
 
-		$sql = str_replace(array('UNIX_TIMESTAMP()', 'IF('), array('1', 'IIF('), $sql);
+		$sql = str_replace(array('UNIX_TIMESTAMP()', 'IF(', 'NOW()'), array('1', 'IIF(', "'2026-12-24'"), $sql);
 		$statement = self::$db->prepare($sql);
 		$statement->execute($values);
 		self::$changed = $statement->rowCount();
@@ -231,7 +249,7 @@ class PgTestOneLocation
 		$code = 'namespace PgTestOneLocationRun;
 			const PG_BUNDLE_REFRESH_BATCH = 200;
 			const PG_BUNDLE_COUNTED = "bundle_stock_by_location";
-			function pg_config_text_save($name, $value) { db_q("INSERT INTO config_text VALUES (?, ?)", array($name, $value)); }
+			function pg_config_text_save($name, $value) { db_q("INSERT OR REPLACE INTO config_text VALUES (?, ?)", array($name, $value)); }
 			class db { public static $con; }
 			function db($sql) { return \PgTestOneLocation::run($sql); }
 			function db_q($sql, $values = array()) { return \PgTestOneLocation::run($sql, $values); }
@@ -248,6 +266,11 @@ class PgTestOneLocation
 			function pg_bundles_ready() { return true; }
 			function pg_bundle_backorder_ready() { return true; }
 			function pg_audit() {}
+			function pg_announce() {}
+			function mysqli_insert_id($con) { return (int) \PgTestOneLocation::$db->lastInsertId(); }
+			function pg_shipping_method_link_save_columns($id, $columns) { return $columns; }
+			function pg_shipping_method_save_links($id, $zones, $dates) { return true; }
+			function function_exists($name) { return strpos($name, "pg_tr_") !== 0; }
 			function pg_price_history_record() {}
 			function pg_page_cache_mark_dirty() {}
 			function pg_catalog_product_binned($id) { return false; }
@@ -274,7 +297,7 @@ class PgTestOneLocation
 		foreach (array(
 			'pg_bundle_backorder', 'pg_bundle_stock', 'pg_bundle_price', 'pg_bundle_items', 'pg_bundle_items_of', 'pg_bundle_ids_among', 'pg_bundle_ids_containing',
 			'pg_bundle_part_rows', 'pg_bundle_stock_now', 'pg_bundle_quantity_at', 'pg_bundle_rows_now', 'pg_bundle_refresh', 'pg_bundle_refresh_many',
-			'pg_bundle_refresh_for', 'pg_bundle_refresh_all', 'pg_bundle_refresh_once', 'pg_stock_rows_by_product', 'pg_stock_locations', 'pg_stock_default_location',
+			'pg_bundle_refresh_for', 'pg_bundle_refresh_all', 'pg_bundle_refresh_due', 'pg_stock_web_places', 'pg_stock_web_places_changed', 'pg_shipping_method_save', 'pg_shipping_method_delete', 'pg_stock_rows_by_product', 'pg_stock_locations', 'pg_stock_default_location',
 			'pg_stock_transfer', 'pg_stock_locations_save', 'pg_stock_closed_refresh_bundles',
 		) as $function) {
 			$code .= pg_test_function_source($function);
@@ -368,14 +391,67 @@ function test_bundle_one_location_one_pass_after_the_update()
 	PgTestOneLocation::start(array(1 => array(7 => 12), 2 => array(9 => 6)));
 	PgTestOneLocation::$db->exec('UPDATE products SET inventory_quantity = 6, out_of_stock = 0 WHERE id = 50');
 
-	pg_assert_same(1, PgTestOneLocationRun\pg_bundle_refresh_once());
+	pg_assert_same(1, PgTestOneLocationRun\pg_bundle_refresh_due());
 	pg_assert_same(array(0, 1), PgTestOneLocation::figure());
 	pg_assert_same(array('50: 6 > 0'), PgTestOneLocation::told());
 
 	PgTestOneLocation::$reads = 0;
-	pg_assert_same(0, PgTestOneLocationRun\pg_bundle_refresh_once());
-	pg_assert_same(1, PgTestOneLocation::$reads, 'the next ones read the mark alone');
-	pg_assert_contains('pg_bundle_refresh_once();', (string) file_get_contents(PG_FUNCTIONS_DIR . '/job.php'));
+	pg_assert_same(0, PgTestOneLocationRun\pg_bundle_refresh_due());
+	pg_assert_same(3, PgTestOneLocation::$reads, 'the next ones read the locations, the methods and the mark alone');
+	pg_assert_contains('pg_bundle_refresh_due();', (string) file_get_contents(PG_FUNCTIONS_DIR . '/job.php'));
+
+	// The only pickup at the Store ends by its date, which no writer sees.
+	PgTestOneLocation::$db->exec('UPDATE product_stock SET location_id = 9 WHERE product_id = 1');
+	PgTestOneLocationRun\pg_bundle_refresh(50);
+	pg_assert_same(array('50: 0 > 6'), PgTestOneLocation::told());
+	PgTestOneLocation::$db->exec("UPDATE shipping_methods SET end_time = '2026-12-01'");
+	pg_assert_same(1, PgTestOneLocationRun\pg_bundle_refresh_due());
+	pg_assert_same(array('50: 6 > 0'), PgTestOneLocation::told());
+}
+
+// What the public can choose at the checkout says which locations sell.
+function test_bundle_one_location_follows_the_shipping_methods()
+{
+	PgTestOneLocation::load();
+	PgTestOneLocation::start(array(1 => array(9 => 12), 2 => array(9 => 6)));
+	PgTestOneLocationRun\pg_bundle_refresh(50);
+	pg_assert_same(array('50: 0 > 6'), PgTestOneLocation::told(), 'a method names the Store');
+
+	$save = function ($id, $columns) {
+		return PgTestOneLocationRun\pg_shipping_method_save($id, $columns, array(), array(), 1);
+	};
+
+	foreach (array(
+		'switched'  => array(array('status' => 'disabled'), array('status' => 'enabled')),
+		'protected' => array(array('protected' => 1), array('protected' => 0)),
+		'located'   => array(array('stock_location_id' => 0), array('stock_location_id' => 9)),
+	) as $what => $columns) {
+		$save(3, $columns[0]);
+		pg_assert_same(array('50: 6 > 0'), PgTestOneLocation::told(), $what . ' away');
+		$save(3, $columns[1]);
+		pg_assert_same(array('50: 0 > 6'), PgTestOneLocation::told(), $what . ' back');
+	}
+
+	PgTestOneLocationRun\pg_shipping_method_delete(3);
+	pg_assert_same(array('50: 6 > 0'), PgTestOneLocation::told(), 'deleted');
+	$save(0, array('name' => 'Delivery from the Store', 'status' => 'enabled', 'protected' => 0, 'stock_location_id' => 9));
+	pg_assert_same(array('50: 0 > 6'), PgTestOneLocation::told(), 'added');
+
+	pg_assert_contains('pg_stock_web_places_changed();', pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/shipping_method_list_edit.php'), 'the list\'s quick edit writes the switches too');
+}
+
+function test_stock_web_places_names_what_a_web_order_can_use()
+{
+	$ids = function ($locations, $named) {
+		return array_map('intval', array_column(pg_stock_web_places_of($locations, $named), 'id'));
+	};
+	$locations = bundle_one_location_test_locations();
+
+	pg_assert_same(array(7), $ids($locations, array()), 'the default alone');
+	pg_assert_same(array(7, 9), $ids($locations, array('9', '99')), 'and one a method names');
+	pg_assert_same(array(7), $ids(bundle_one_location_test_locations(array(9 => array('closed_to_sale' => 1))), array(9)));
+	pg_assert_same(array(), $ids(array(), array()));
+	pg_assert_contains("AND (protected = '0')", pg_test_function_source('pg_stock_web_places'), 'the public\'s methods, whoever asks');
 }
 
 // 200 bundles of 5 products and 5 locations: the reads do not grow with them.
@@ -414,7 +490,7 @@ function test_bundle_one_location_reads_do_not_grow_with_the_catalogue()
 		$reads[] = PgTestOneLocation::$reads;
 	}
 
-	pg_assert_same(array(5, 5), $reads, 'the bundles, their rows, contents, the locations, the units');
+	pg_assert_same(array(6, 6), $reads, 'the bundles, their rows, contents, the locations, the shipping methods, the units');
 }
 
 /**
@@ -442,7 +518,7 @@ function test_bundle_one_location_source_pin_of_every_reader()
 		}
 
 		foreach (pg_test_source_tokens(preg_replace('/^<\?php/', '', $source)) as $token) {
-			if (is_array($token) && ($token[0] === T_STRING) && preg_match('/^(pg_bundle_stock(_now|_places|_by_location|_of_one_location)?|pg_bundle_quantity_at)$/', $token[1])) {
+			if (is_array($token) && ($token[0] === T_STRING) && preg_match('/^(pg_bundle_stock(_now|_by_location|_of_one_location)?|pg_bundle_quantity_at)$/', $token[1])) {
 				$counts[$token[1]][substr($path, strlen($root) + 1)] = true;
 			}
 		}
@@ -463,7 +539,6 @@ function test_bundle_one_location_source_pin_of_every_reader()
 		'pg_bundle_stock_by_location'     => array('includes/api/resources/inventory.php', 'includes/fn/bundles.php'),
 		'pg_bundle_stock_now'             => array('includes/fn/bundles.php'),
 		'pg_bundle_stock_of_one_location' => array('includes/fn/bundles.php'),
-		'pg_bundle_stock_places'          => array('includes/fn/bundles.php'),
 	), $readers);
 
 	// Who reads the stored figure.

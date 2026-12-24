@@ -11,8 +11,8 @@
  *
  * The bundle's inventory, inventory_quantity, out_of_stock and backorder are
  * a cache of what its components allow (pg_bundle_stock_now()): on a site with
- * stock locations the most sets that one location can give, since an order
- * takes its units from one location; the merchant's
+ * stock locations the most sets that one place of pg_stock_web_places() can
+ * give, since an order takes its units from one location; the merchant's
  * own back order choice is kept apart in bundle_backorder, so the cached
  * backorder can go up again (pg_bundle_backorder()). Every reader
  * of products.inventory_quantity keeps working unchanged. With
@@ -23,7 +23,7 @@
  * pg_product_stock_changed() included. A product import calls neither and
  * ends with pg_bundle_refresh_all(). A transfer between two locations and a
  * change of the locations themselves move no total, so they refresh the
- * bundles on their own (pg_stock_transfer(), pg_stock_locations_save()).
+ * bundles on their own (pg_stock_transfer(), pg_stock_web_places_changed()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -41,7 +41,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/bundle_parts.php');
 define('PG_BUNDLE_MAX_ITEMS', 50);
 define('PG_BUNDLE_MAX_QUANTITY', 9999);
 
-// The config_text row that says the stored figures were counted by location.
+// The config_text row that keeps the places the bundles were last counted by.
 define('PG_BUNDLE_COUNTED', 'bundle_stock_by_location');
 
 // The bundles compared with one set of reads.
@@ -256,57 +256,41 @@ function pg_bundle_stock_by_location($components, array $rows, array $location_i
 }
 
 /**
- * The locations a bundle's stock is asked of: the one list, for the figure
- * and for the parts lying apart. Pure.
- *
- * @param array $locations pg_stock_locations()
- * @return array those that are on and open to sale
- */
-function pg_bundle_stock_places(array $locations)
-{
-    return array_values(array_filter($locations, 'pg_stock_location_sells'));
-}
-
-/**
- * The most sets any ONE location that sells (on and open to sale) can give.
- * Parts in two locations are never added up: an order takes its units from
- * one. Without locations the totals count. Pure.
+ * The most sets any ONE place the shop sells from can give. Parts in two
+ * locations are never added up: an order takes its units from one. Without
+ * locations the totals count. Pure.
  *
  * @param array $components pg_bundle_items() rows
- * @param array $locations  pg_stock_locations(), empty without locations
+ * @param array $places     pg_stock_web_places(), empty without locations
  * @param array $rows       product id => (location id => units)
  * @return array as pg_bundle_stock()
  */
-function pg_bundle_stock_of_one_location($components, array $locations, array $rows)
+function pg_bundle_stock_of_one_location($components, array $places, array $rows)
 {
     $stock = pg_bundle_stock($components);
 
-    if (!$locations || !$stock['inventory']) {
-        return $stock;
+    if ($places && $stock['inventory']) {
+        $stock['inventory_quantity'] = max(pg_bundle_stock_by_location($components, $rows, array_column($places, 'id'), pg_stock_pick_default($places)));
     }
-
-    $selling = array_column(pg_bundle_stock_places($locations), 'id');
-    $sets = pg_bundle_stock_by_location($components, $rows, $selling, pg_stock_pick_default($locations));
-    $stock['inventory_quantity'] = $sets ? max($sets) : 0;
 
     return $stock;
 }
 
 /**
  * The stock of some bundles as it stands: the one place their figure is
- * worked out. Three reads, however many bundles, components and locations.
+ * worked out. A few reads, however many bundles, components and locations.
  *
  * @param array $contents bundle id => pg_bundle_items() rows
  * @return array bundle id => as pg_bundle_stock()
  */
 function pg_bundle_stock_now(array $contents)
 {
-    $locations = pg_stock_has_locations() ? pg_stock_locations() : array();
-    $rows = $locations ? pg_bundle_part_rows($contents) : array();
+    $places = pg_stock_web_places();
+    $rows = $places ? pg_bundle_part_rows($contents) : array();
     $stock = array();
 
     foreach ($contents as $bundle_id => $components) {
-        $stock[$bundle_id] = pg_bundle_stock_of_one_location($components, $locations, $rows);
+        $stock[$bundle_id] = pg_bundle_stock_of_one_location($components, $places, $rows);
     }
 
     return $stock;
@@ -360,34 +344,32 @@ function pg_bundle_quantity_at($product_id, $location_id)
 
 /**
  * What bringing the parts together would add: the sets every location's
- * units allow beyond what one location gives, the location that would need
- * the fewest units brought to it, and the units each part lacks there. Pure.
+ * units allow beyond what the shop sells, the place that would need the
+ * fewest units brought to it, and the units each part lacks there. Pure.
  *
  * @param array $components pg_bundle_items() rows
- * @param array $locations  pg_stock_locations()
+ * @param array $places     pg_stock_web_places()
  * @param array $rows       product id => (location id => units)
  * @return array empty when nothing would be gained, else more (sets),
- *               location_id, missing (product id => units)
+ *               location (the place's row), missing (product id => units)
  */
-function pg_bundle_parts_apart($components, array $locations, array $rows)
+function pg_bundle_parts_apart($components, array $places, array $rows)
 {
     $whole = pg_bundle_stock($components)['inventory_quantity'];
-    $more = $whole - pg_bundle_stock_of_one_location($components, $locations, $rows)['inventory_quantity'];
+    $more = $whole - pg_bundle_stock_of_one_location($components, $places, $rows)['inventory_quantity'];
+    $best = array();
 
-    if (!$locations || ($more <= 0)) {
+    if ($more <= 0) {
         return array();
     }
 
-    $default_id = pg_stock_pick_default($locations);
-    $best = array();
-
-    foreach (pg_bundle_stock_places($locations) as $location) {
+    foreach ($places as $place) {
         $missing = array();
 
         foreach ($components as $component) {
             $product_id = (int) $component['product_id'];
             $lacks = $whole * max(1, (int) $component['quantity'])
-                - pg_stock_available_at($rows[$product_id] ?? array(), $location['id'], $default_id, $component['inventory_quantity']);
+                - pg_stock_available_at($rows[$product_id] ?? array(), $place['id'], pg_stock_pick_default($places), $component['inventory_quantity']);
 
             if (!empty($component['inventory']) && ($lacks > 0)) {
                 $missing[$product_id] = $lacks;
@@ -395,7 +377,7 @@ function pg_bundle_parts_apart($components, array $locations, array $rows)
         }
 
         if (!$best || (array_sum($missing) < array_sum($best['missing']))) {
-            $best = array('more' => $more, 'location_id' => (int) $location['id'], 'missing' => $missing);
+            $best = array('more' => $more, 'location' => $place, 'missing' => $missing);
         }
     }
 
@@ -403,15 +385,66 @@ function pg_bundle_parts_apart($components, array $locations, array $rows)
 }
 
 /**
- * pg_bundle_parts_apart() in one line, for the Bundle card.
+ * The location that holds the most whole sets among those that are on and
+ * open to sale but that no order of the web shop can use. Pure.
  *
  * @param array $components pg_bundle_items() rows
- * @return string HTML, '' when the parts are together
+ * @param array $locations  pg_stock_locations()
+ * @param array $places     pg_stock_web_places()
+ * @param array $rows       product id => (location id => units)
+ * @return array empty for none, else sets and location (its row)
+ */
+function pg_bundle_sets_unsold($components, array $locations, array $places, array $rows)
+{
+    $best = array();
+
+    if (!pg_bundle_stock($components)['inventory']) {
+        return $best;
+    }
+
+    foreach ($locations as $location) {
+        if (!pg_stock_location_sells($location) || in_array((int) $location['id'], array_map('intval', array_column($places, 'id')), true)) {
+            continue;
+        }
+
+        $sets = pg_bundle_stock_by_location($components, $rows, array($location['id']), pg_stock_pick_default($locations))[(int) $location['id']];
+
+        if ($sets > ($best['sets'] ?? 0)) {
+            $best = array('sets' => $sets, 'location' => $location);
+        }
+    }
+
+    return $best;
+}
+
+/**
+ * Where a bundle's sets wait, in one line for the Bundle card: whole at a
+ * location the shop does not sell from (pg_bundle_sets_unsold()), else in
+ * parts that lie apart (pg_bundle_parts_apart()).
+ *
+ * @param array $components pg_bundle_items() rows
+ * @return string HTML, '' when the shop sells every set there is
  */
 function pg_bundle_parts_apart_note($components)
 {
-    $locations = pg_stock_has_locations() ? pg_stock_locations() : array();
-    $apart = $locations ? pg_bundle_parts_apart($components, $locations, pg_bundle_part_rows(array($components))) : array();
+    if (!pg_stock_has_locations()) {
+        return '';
+    }
+
+    $locations = pg_stock_locations();
+    $places = pg_stock_web_places($locations);
+    $rows = pg_bundle_part_rows(array($components));
+    $unsold = pg_bundle_sets_unsold($components, $locations, $places, $rows);
+
+    if ($unsold) {
+        return lang(array(
+            'string' => ($unsold['sets'] === 1)
+                ? '{var:1} set lies at {var:2}, which no shipping method sells from.'
+                : '{var:1} sets lie at {var:2}, which no shipping method sells from.',
+            'vars' => array(pg_format_number($unsold['sets'], 0), h($unsold['location']['name']))));
+    }
+
+    $apart = pg_bundle_parts_apart($components, $places, $rows);
 
     if (!$apart) {
         return '';
@@ -429,7 +462,7 @@ function pg_bundle_parts_apart_note($components)
         'string' => ($apart['more'] === 1)
             ? '{var:1} more set could be made if the parts were brought together: {var:2} lacks {var:3}.'
             : '{var:1} more sets could be made if the parts were brought together: {var:2} lacks {var:3}.',
-        'vars' => array(pg_format_number($apart['more'], 0), h(pg_stock_location_name($apart['location_id'])), pg_bundle_names_cut($parts))));
+        'vars' => array(pg_format_number($apart['more'], 0), h($apart['location']['name']), pg_bundle_names_cut($parts))));
 }
 
 /**
@@ -937,23 +970,31 @@ function pg_bundle_refresh_all()
 }
 
 /**
- * Once after the update that counts by location, from job.php: bring the
- * figures stored before it to what one location can give. A mark in
- * config_text, written after the whole pass, ends it for good; every later
- * change refreshes the bundles it touches. A site without locations has
- * nothing to correct: the first location's save refreshes them.
+ * The general job's look at the places the web shop sells from
+ * (pg_stock_web_places()): when they are others than the bundles were last
+ * counted by, every bundle is worked out again. That is once after the
+ * update that counts by location, and when a shipping method's start or end
+ * date passes, which no writer sees. Else four small reads and nothing done;
+ * a site without locations has one.
  *
  * @return int the bundles that changed
  */
-function pg_bundle_refresh_once()
+function pg_bundle_refresh_due()
 {
-    if (!pg_bundles_ready() || !pg_stock_has_locations() || !pg_schema_has('config_text')
-        || (db_value("SELECT value FROM config_text WHERE name = '" . PG_BUNDLE_COUNTED . "'") !== null)) {
+    if (!pg_bundles_ready() || !pg_stock_has_locations() || !pg_schema_has('config_text')) {
+        return 0;
+    }
+
+    $ids = array_map('intval', array_column(pg_stock_web_places(), 'id'));
+    sort($ids);
+    $places = implode(',', $ids);
+
+    if ((string) db_value("SELECT value FROM config_text WHERE name = '" . PG_BUNDLE_COUNTED . "'") === $places) {
         return 0;
     }
 
     $changed = pg_bundle_refresh_all();
-    pg_config_text_save(PG_BUNDLE_COUNTED, (string) time());
+    pg_config_text_save(PG_BUNDLE_COUNTED, $places);
 
     return $changed;
 }

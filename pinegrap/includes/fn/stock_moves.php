@@ -965,9 +965,8 @@ function pg_stock_locations_save(array $plan)
 
     pg_stock_has_locations(true);
 
-    // A location turned on or off, or another default, changes what one
-    // location can give of a bundle while no product's total moves.
-    pg_bundle_refresh_all();
+    // A location turned on or off, or another default, moves no total.
+    pg_stock_web_places_changed();
 
     return $ok;
 }

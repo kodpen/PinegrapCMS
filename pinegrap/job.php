@@ -235,10 +235,10 @@ if (ECOMMERCE && pg_stock_closed_ready()) {
 
 pg_job_part('bundle_stock');
 try {
-// Once after the update, with stock locations: a bundle's stock is what one
-// location can give (includes/fn/bundles.php).
+// With stock locations: the bundles are counted again when the places the
+// shop sells from are others than last time (includes/fn/bundles.php).
 if (ECOMMERCE) {
-    pg_bundle_refresh_once();
+    pg_bundle_refresh_due();
 }
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);

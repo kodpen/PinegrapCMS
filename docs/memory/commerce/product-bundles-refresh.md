@@ -5,7 +5,7 @@ module: bundles
 ---
 
 ## What refreshes a bundle?
-- `pg_marketplace_product_changed()` calls `pg_bundle_refresh_for()` first: every stock and price writer ends there, `pg_product_stock_changed()` included; a static guard skips the bundle's own call. A transfer, a location turned on or off, closed or opened, another default and the one pass after the update: [[product-bundles-one-location]].
+- `pg_marketplace_product_changed()` calls `pg_bundle_refresh_for()` first: every stock and price writer ends there, `pg_product_stock_changed()` included; a static guard skips the bundle's own call. A transfer, a location turned on or off, closed or opened, another default and a shipping method's change: [[product-bundles-one-location]].
 - `import_products.php` ends with `pg_bundle_refresh_all()`, over a stock or price the file gave a bundle.
 - A bundle's stock is never written directly: inventory API 409 `bundle` (bulk: status `bundle`); barcode screens, ERP stock count, Workspace Stock change refuse it; bulk edits (`edit_products.php`, `handle_products_bulk.php`) end with `pg_bundle_refresh()`, and Change Selected writes no count to a bundle at all (`pg_products_mass_bundle_skips()`); the quick stock cells (`pg_pb_quick_update()` code `bundle`, #2826; `handle_catalog_edit.php`) refuse it.
 - A sum-priced bundle takes no typed price: API bulk prices, Products list, Change Selected (skipped, not counted), Catalog Manager quick price and a Workspace product change refuse it (code `bundle`) (`pg_bundle_price_is_summed()`). `pg_bundle_refresh_for()` skips the bundle itself. When the refresh moves the price, `pg_bundle_refresh()` writes the audit trail's line for the bundle (#18640); a stock change alone writes none.
