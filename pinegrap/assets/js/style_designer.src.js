@@ -45841,7 +45841,8 @@ const StyleDesigner = (function () {
                         ((cfg.own_edit === true || cfg.own_edit === '1' || cfg.own_edit === 1) ? ' checked' : '') + '>' +
                     '<span class="sd-sw-track"><span class="sd-sw-thumb"></span></span>' +
                 '</label>' +
-                hint(_sdT('A signed-in member edits and deletes their own comment while the thread takes comments. Not reviews or questions.'))))
+                hint(_sdT('A signed-in member edits and deletes their own comment while the thread takes comments. Not reviews or questions.')) +
+                hint(_sdT('In a layout without them, add two links to the comment and choose their actions: Edit one\'s own comment and Delete one\'s own comment.'))))
         );
     }
 

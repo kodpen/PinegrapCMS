@@ -365,6 +365,13 @@ if (function_exists('pg_lang_redirect_page') && !$pg_link_passes)
 {
 	pg_lang_redirect_page($page_id, !(isset($_GET['page']) && $_GET['page']));
 }
+// A record this page no longer shows, but another live page does, is sent on
+// to there (includes/fn/record_moved_address.php).
+if (isset($_GET['r']) && !$pg_panel_preview)
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_moved_address.php');
+	pg_record_moved_redirect($page_id);
+}
 // A page that sends its visitor to sign in notes its address, so that the
 // sign-in or sign-up comes back to it.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');

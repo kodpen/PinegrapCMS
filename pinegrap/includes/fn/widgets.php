@@ -4002,7 +4002,9 @@ function pg_sw_record_by_address($form_page_id, $address_name)
  *   $_GET['r'], where the widget, its comments and the page's canonical
  *   address read it. A name that matches no record, or one the widget's
  *   filters keep out, leaves an empty reference and the widget shows its
- *   not-found state.
+ *   not-found state, unless another live page shows the record
+ *   (pg_record_moved_target()): then its code stays, and the page sends the
+ *   visitor there.
  *
  *   /<list page>/<name>, the classic shape: a list widget whose detail page
  *   shows the same form sends the visitor on to the record's own address,
@@ -4055,6 +4057,10 @@ function pg_sw_route_record_address($page_id, $segment)
                 // today, never drawn here.
                 $address = pg_sw_route_old_record_address($page_id, $item_view['cfg'], $form_page_id, $segment);
                 if ($address !== '') return $address;
+                // A record another page shows now keeps its code: get_page.php
+                // sends the visitor on (pg_record_moved_redirect()).
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_moved_address.php');
+                $record = pg_record_moved_by_name($page_id, $form_page_id, $segment);
             }
             $_GET['r'] = $record ? (string)$record['reference_code'] : '';
         }
