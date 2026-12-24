@@ -19,8 +19,15 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/php_run.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_bulk.php');
+
+if (!defined('PG_API_ENTRY')) {
+	define('PG_API_ENTRY', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 
 function refund_elsewhere_test_receipt($amount, $own, array $others)
 {
@@ -181,4 +188,41 @@ function test_refund_elsewhere_bulk_cancel_names_the_orders_left()
 	pg_assert_contains('already pays another invoice', $left[0]['text']);
 	pg_assert_contains('#1007', $left[0]['text']);
 	pg_assert_same(false, $left[0]['error']);
+}
+
+function test_refund_elsewhere_names_the_currency()
+{
+	$run = pg_test_php_run(<<<'PHP'
+define('PG_FUNCTIONS_DIR', $pg_dir);
+function lang($text) { if (!is_array($text)) { return (string) $text; } $out = $text['string']; foreach ((array) $text['vars'] as $i => $v) { $out = str_replace('{var:' . ($i + 1) . '}', $v, $out); } return $out; }
+function erp_money_out_currency($amount, $code) { return ($code === 'CHF') ? number_format($amount / 100, 2) . ' CHF' : '$' . number_format($amount / 100, 2); }
+require $pg_dir . '/includes/fn/refund_money_elsewhere.php';
+$found = array('amount' => 1000, 'currency' => 'CAD', 'invoices' => array(array('id' => 7, 'full_number' => 'B-2', 'amount' => 4000)));
+echo json_encode(array('text' => pg_refund_elsewhere_text($found), 'franc' => pg_refund_elsewhere_money(1000, 'CHF')));
+PHP
+	);
+
+	pg_assert_contains('$10.00 CAD of the money to be given back already pays another invoice: B-2 ($40.00 CAD).', $run['text'] ?? json_encode($run));
+	pg_assert_same('10.00 CHF', $run['franc'] ?? '', 'a code is not said twice');
+}
+
+// The yes opens nothing a refund itself is closed to: an app connected by
+// sign-in over MCP is refused before the confirmation is read.
+function test_refund_elsewhere_yes_keeps_the_money_gates()
+{
+	$routes = array();
+
+	foreach (api_schema() as $route) {
+		$routes[$route['id']] = $route;
+	}
+
+	pg_assert_same(true, $routes['returns.update']['moves_money'] ?? false, 'the whole route');
+	pg_assert_same(true, $routes['orders.update']['moves_money_path'] ?? false);
+	pg_assert_same(true, $routes['orders.refund.record']['moves_money_path'] ?? false);
+
+	foreach (array('orders.php' => 'api_orders_cancel_money_gate($id);', 'order_payment_refund.php' => 'api_order_refund_money_gate();') as $file => $gate) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/' . $file);
+		$asked = strpos($source, "\$params['confirm_money_elsewhere']");
+		pg_assert_true(($asked !== false) && (strpos($source, $gate) !== false) && (strpos($source, $gate) < $asked), $file . ': the gate first');
+	}
 }

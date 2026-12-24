@@ -5,7 +5,7 @@ module: refund_money_elsewhere
 ---
 
 ## Can an order's money be refunded while it already pays another invoice?
-- Only after a second yes. A return leaves money on its invoice, "Free … from this invoice" makes it unallocated and it can be put on a later invoice (`erp/erp-free-over-allocated.md`); the refund's own limits (paid less refunded) know nothing of that. Before, an order of 100.00 with 40.00 on a later invoice was refunded 100.00 without a word (#19908).
+- Only after a second yes. A return leaves money on its invoice, "Free … from this invoice" makes it unallocated and it can be put on a later invoice (`erp/erp-free-over-allocated.md`); the refund's own limits (paid less refunded) know nothing of that.
 - Architect (2026-12-24): one rule for the panel and the API: without the confirmation nothing moves, and the invoice and the amount that stands there are named.
 - ERP off: no question, no query.
 
@@ -25,6 +25,7 @@ module: refund_money_elsewhere
 - Not a door: a payment recorded in the ERP without the order (nothing ties it to one), a marketplace's cancel and the unpaid transfer job (no void).
 
 ## How does the API say it?
+- To an app connected by sign-in over MCP the refund stays closed: the money gates come before the confirmation is read.
 - 409 `refund_money_elsewhere`, field `confirm_money_elsewhere`; the call goes through with `confirm_money_elsewhere: true`. The shape of `cod_not_collected` / `confirm_no_collection` (`shipment-label-cod-not-collected.md`).
 
 ## How does the panel ask?
@@ -34,7 +35,7 @@ module: refund_money_elsewhere
 ## What counts as elsewhere?
 - `pg_refund_elsewhere()`: receipts recorded for the order or allocated to its invoice, less what stands on that invoice or unallocated. Only the part of the refund beyond the money still there: 100 paid, 40 elsewhere, a refund of 60 asks nothing, one of 70 names 10.
 - A receipt that paid several orders at once: its other invoices count only as far as this order's own payment is no longer covered.
-- Counted in the receipts' currency when they share one, else in the order's. Gift card money is left out.
+- Named with its currency's code; counted in the receipts' currency when they share one, else in the order's. Gift card money is left out.
 - What went back is the larger of `orders.refunded_amount` and the payments recorded for the order; a payment that only records a refund made already asks nothing.
 - Known limit: a receipt larger than the order that names no order loses its tie when it is freed whole, so it is not found.
 

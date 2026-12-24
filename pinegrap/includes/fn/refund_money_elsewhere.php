@@ -317,6 +317,22 @@ function pg_refund_elsewhere_cancel($order_id)
 /* ---------------------------------------------------------------- the words */
 
 /**
+ * An amount with its sign and its currency's code: a sign alone does not say
+ * which dollar it is. Plain text.
+ *
+ * @param int    $amount   minor units
+ * @param string $currency
+ * @return string
+ */
+function pg_refund_elsewhere_money($amount, $currency)
+{
+    $text = erp_money_out_currency((int) $amount, $currency);
+    $code = strtoupper(trim((string) $currency));
+
+    return (($code === '') || (strpos($text, $code) !== false)) ? $text : $text . ' ' . $code;
+}
+
+/**
  * The invoices and what stands on them, for a sentence: at most five by
  * number, the rest by count. Plain text.
  *
@@ -328,7 +344,7 @@ function pg_refund_elsewhere_names(array $found)
     $names = array();
 
     foreach (array_slice($found['invoices'], 0, 5) as $invoice) {
-        $names[] = $invoice['full_number'] . ' (' . erp_money_out_currency((int) $invoice['amount'], $found['currency']) . ')';
+        $names[] = $invoice['full_number'] . ' (' . pg_refund_elsewhere_money((int) $invoice['amount'], $found['currency']) . ')';
     }
 
     $more = count($found['invoices']) - count($names);
@@ -355,7 +371,7 @@ function pg_refund_elsewhere_text(array $found)
         'string' => $one
             ? '{var:1} of the money to be given back already pays another invoice: {var:2}.'
             : '{var:1} of the money to be given back already pays other invoices: {var:2}.',
-        'vars' => array(erp_money_out_currency((int) $found['amount'], $found['currency']), pg_refund_elsewhere_names($found)),
+        'vars' => array(pg_refund_elsewhere_money((int) $found['amount'], $found['currency']), pg_refund_elsewhere_names($found)),
     )) . ' ' . ($one
         ? lang('That invoice still counts it as paid after the refund, until the allocation is removed from it in the ERP.')
         : lang('Those invoices still count it as paid after the refund, until the allocations are removed from them in the ERP.'));
@@ -410,7 +426,7 @@ function pg_refund_elsewhere_log($order_number, array $found, $log_user = '')
     log_activity(pg_staff_lang(function () use ($order_number, $found) {
         return lang(array(
             'string' => 'Refund of order #{var:1}: {var:2} of it already pays invoice {var:3}; confirmed and refunded all the same.',
-            'vars' => array((string) $order_number, erp_money_out_currency((int) $found['amount'], $found['currency']), pg_refund_elsewhere_names($found)),
+            'vars' => array((string) $order_number, pg_refund_elsewhere_money((int) $found['amount'], $found['currency']), pg_refund_elsewhere_names($found)),
         ));
     }), $log_user);
 }
