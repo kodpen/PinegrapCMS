@@ -13,9 +13,15 @@ module: measure_units
 
 ## What does each screen send?
 - Edit Product and Edit Container post the stored figure each box opened with (`weight_was`, `length_was`, `width_was`, `height_was`) and the units it was shown in (`measures_metric_was`). `pg_measure_posted_unchanged()` works out what the box showed from the two, so a session that expired or a Units choice changed while the screen was open makes no difference.
-- `measures_metric_was` only serves the comparison: a figure typed under the old label after the Units choice changed is still read in the units of the setting.
 - `pg_pb_drop_unchanged_columns()` leaves the product's column out of the row, `pg_container_form_save()` the container's.
 - The quick edits compare with the value the cell opened with (`pg_list_edit_was()`). Dim holds three figures in one cell: each part is compared by itself, so a new length leaves the width and height as stored.
+
+- A cell that sends no opened value, or a blank one, is read as typed.
+
+## What if the Units choice changed while the screen was open?
+- With no weight or size box changed the save goes through. With one changed nothing is saved (`pg_measure_units_changed()`): the figure was typed under the other unit, and a posted flag never converts one.
+- Edit Container and Create Container come back with the sentence, the typed figures kept and marked, the untouched ones and the units in the new choice; Save then reads them so. Edit Product and Create Product stop on the error page, as their other refusals do: "Open again" opens the screen in the new units, "Go back" the typed form.
+- The quick edits do not know the units their list was drawn in: a figure typed on a list drawn before the change is read in the units of the setting.
 
 ## What was right already?
 - The products sheet prints one place more where it is needed (`products-sheet-units.md`). The Workspace drawers send only the fields that were changed. A product copy copies the columns. "Modify Selected" and the shipping method and zone forms take no weight or size.

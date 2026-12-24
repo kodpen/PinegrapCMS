@@ -136,6 +136,93 @@ function pg_pb_measure_for_screen($stored, $field, $metric, $finer = 0)
 }
 
 /**
+ * Whether a typed weight or size still says what its box or cell opened
+ * with. Compared as shown, never as converted: four places of pounds are
+ * finer than four of kilograms, so 45.0000 lb is shown as 20.4117 kg and
+ * would be read back as 45.0001 lb. Either decimal separator reads the same;
+ * an emptied box is a change. Pure.
+ *
+ * @param mixed $typed
+ * @param mixed $shown  the text the box or cell opened with
+ * @return bool
+ */
+function pg_measure_unchanged($typed, $shown)
+{
+    if (!is_scalar($typed) || !is_scalar($shown)) {
+        return false;
+    }
+
+    if (trim((string) $typed) === '') {
+        return trim((string) $shown) === '';
+    }
+
+    return pg_pb_decimal_from_input($typed) === pg_pb_decimal_from_input($shown);
+}
+
+/**
+ * Whether a posted weight or size box was left as it opened. The screen
+ * posts the stored figure each box opened with (<field>_was) and the units
+ * it was shown in (measures_metric_was), so neither the session, a change
+ * made elsewhere meanwhile nor a changed Units choice alters the answer. A
+ * box left blank over a stored zero is unchanged. False when the post does
+ * not carry what the box opened with. Pure.
+ *
+ * @param array  $post
+ * @param string $field   'weight', 'length', 'width' or 'height'
+ * @return bool
+ */
+function pg_measure_posted_unchanged($post, $field)
+{
+    foreach (array($field, $field . '_was', 'measures_metric_was') as $key) {
+        if (!isset($post[$key]) || !is_scalar($post[$key])) {
+            return false;
+        }
+    }
+
+    $was = trim((string) $post[$field . '_was']);
+
+    if (($was === '') || ((string) $post['measures_metric_was'] === '')) {
+        return false;
+    }
+
+    if ((trim((string) $post[$field]) === '') && (pg_pb_decimal_from_input($was) === 0.0)) {
+        return true;
+    }
+
+    return pg_measure_unchanged(
+        $post[$field],
+        pg_pb_measure_for_screen($was, $field, (string) $post['measures_metric_was'] === '1'));
+}
+
+/**
+ * Whether a posted screen's typed weight or size cannot be read: the site's
+ * Units choice was changed after the screen was opened (measures_metric_was)
+ * and one of the boxes no longer says what it opened with, so its figure was
+ * typed under the other unit. Boxes nobody changed are no obstacle: they
+ * keep what is stored. A box of a new record opened with zero. Pure.
+ *
+ * @param array $post
+ * @param bool  $metric  The site's Units choice now
+ * @return bool
+ */
+function pg_measure_units_changed($post, $metric)
+{
+    $opened = $post['measures_metric_was'] ?? null;
+
+    if ((($opened !== '0') && ($opened !== '1')) || (($opened === '1') === (bool) $metric)) {
+        return false;
+    }
+
+    foreach (array('weight', 'length', 'width', 'height') as $field) {
+        if (isset($post[$field]) && !pg_measure_posted_unchanged($post + array($field . '_was' => '0'), $field)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
  * The unit printed beside a weight or size box: kg and cm read the same in
  * every language, lbs and in are translated.
  *
