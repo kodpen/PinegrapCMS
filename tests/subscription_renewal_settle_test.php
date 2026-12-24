@@ -476,7 +476,7 @@ function test_renewal_settle_card()
 		return date('Y-m-d', $time);
 	};
 	$row = renewal_settle_test_row();
-	$draw = function ($asked, $can_ask, $allowed, $refused = array(), $kind = 'renewal_unclear') use ($row, $date) {
+	$draw = function ($asked, $can_ask, $allowed, $refused = null, $kind = 'renewal_unclear') use ($row, $date) {
 		$state = array('hold_id' => 2, 'kind' => $kind, 'held_at' => mktime(4, 0, 0, 3, 31, 2027), 'reference' => 'renewal-7-1-0-a', 'asked_at' => $asked ? 1 : 0, 'by_hand' => $asked || !$can_ask);
 
 		return pg_subscription_settle_card($row, $state, $can_ask, $allowed, array('paid' => 'P', 'unpaid' => 'U'), $refused, 'TOKEN', $date);
@@ -493,10 +493,10 @@ function test_renewal_settle_card()
 	pg_assert_same(array(), $moves($draw(true, true, false)), 'others see the state alone');
 	pg_assert_contains('has not said whether the money was taken', $draw(false, true, false));
 	pg_assert_contains('2027-04-07', $draw(false, true, true), 'when it ends without an answer');
-	pg_assert_contains('has not confirmed', $draw(false, true, true, array(), 'confirm_needed'));
+	pg_assert_contains('has not confirmed', $draw(false, true, true, null, 'confirm_needed'));
 	pg_assert_same(3, substr_count($draw(true, true, true), 'TOKEN'));
-	pg_assert_contains('data-reopen', $draw(true, true, true, array('number' => 'a"b', 'html' => 'No')));
-	pg_assert_contains('a&quot;b', $draw(true, true, true, array('number' => 'a"b', 'html' => 'No')));
+	pg_assert_contains('data-reopen', $draw(true, true, true, 'a"b'));
+	pg_assert_contains('a&quot;b', $draw(true, true, true, 'a"b'));
 }
 
 function test_renewal_settle_history_and_alert()

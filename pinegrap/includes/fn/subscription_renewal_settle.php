@@ -522,12 +522,14 @@ function pg_subscription_settle_consequences($row, $item, $left, $now, $receipt,
  * @param bool  $can_ask
  * @param bool  $allowed    pg_subscription_settle_allowed()
  * @param array $says       pg_subscription_settle_consequences()
- * @param array $refused    number (as typed), html (why it was refused)
+ * @param string|null $refused the number as typed when it was refused: the
+ *                             dialog opens again, and the panel shows the
+ *                             error under its field
  * @param string $token     get_token_field()
  * @param callable $date    timestamp => text
  * @return string HTML
  */
-function pg_subscription_settle_card($row, $state, $can_ask, $allowed, array $says, array $refused, $token, $date)
+function pg_subscription_settle_card($row, $state, $can_ask, $allowed, array $says, $refused, $token, $date)
 {
     $id = (int) $row['id'];
     $service = pg_subscription_driver_name($row['driver']);
@@ -568,7 +570,7 @@ function pg_subscription_settle_card($row, $state, $can_ask, $allowed, array $sa
     }
 
     if ($allowed && $state['by_hand']) {
-        $wrong = ((string) ($refused['html'] ?? '') !== '');
+        $wrong = ($refused !== null);
         $buttons .= '
                         <button type="button" class="pg-button pg-button-quiet" data-bs-toggle="dialog" data-bs-target="#settle_paid_dialog"><i class="bi bi-check-circle" aria-hidden="true"></i>' . h(lang('The money arrived')) . '</button>'
             . $form('settle_unpaid', '<button type="submit" class="pg-button pg-button-quiet" data-confirm-content="' . h($says['unpaid']) . '"><i class="bi bi-x-circle" aria-hidden="true"></i>' . h(lang('No money was taken')) . '</button>');
@@ -585,8 +587,7 @@ function pg_subscription_settle_card($row, $state, $can_ask, $allowed, array $sa
                     <div class="dialog-body">
                         <p>' . h($says['paid']) . '</p>
                         <label class="form-label" for="payment_number">' . h(lang(array('string' => 'The payment\'s number at {var:1}', 'vars' => array($service)))) . '</label>
-                        <input type="text" class="form-control' . ($wrong ? ' is-invalid' : '') . '" id="payment_number" name="payment_number" value="' . h((string) ($refused['number'] ?? '')) . '" maxlength="90" autocomplete="off" autocapitalize="off" spellcheck="false" required autofocus' . ($wrong ? ' aria-invalid="true" aria-describedby="payment_number_error"' : '') . '>
-                        ' . ($wrong ? '<p class="small fg-danger text-break mt-3 mb-0" id="payment_number_error" role="alert">' . $refused['html'] . '</p>' : '') . '
+                        <input type="text" class="form-control' . ($wrong ? ' is-invalid' : '') . '" id="payment_number" name="payment_number" value="' . h((string) $refused) . '" maxlength="90" autocomplete="off" autocapitalize="off" spellcheck="false" required autofocus' . ($wrong ? ' aria-invalid="true"' : '') . '>
                     </div>
                     <div class="dialog-footer">
                         <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="dialog">' . h(lang('Cancel')) . '</button>
@@ -621,10 +622,10 @@ function pg_subscription_settle_card($row, $state, $can_ask, $allowed, array $sa
  *
  * @param array $user
  * @param int   $id
- * @param array $refused number, html of a refused number
+ * @param string|null $refused a refused number as typed
  * @return string HTML
  */
-function pg_subscription_settle_html($user, $id, array $refused)
+function pg_subscription_settle_html($user, $id, $refused)
 {
     $row = db_item("SELECT * FROM subscriptions WHERE id = '" . e((int) $id) . "'");
     $can_ask = $row && pg_payment_can((string) $row['driver'], 'renewal_result');

@@ -224,9 +224,7 @@ if ($subscription_id > 0) {
     }
 
     // A refused payment number opens its dialog again, with what was typed.
-    $output_held = pg_subscription_settle_html($user, $row['id'], $liveform->check_field_error('payment_number')
-        ? array('number' => (string) $liveform->get_field_value('payment_number'), 'html' => implode(' ', (array) $liveform->get_errors()))
-        : array());
+    $output_held = pg_subscription_settle_html($user, $row['id'], $liveform->check_field_error('payment_number') ? (string) $liveform->get_field_value('payment_number') : null);
 
     $title = lang('Subscription') . ' #' . (int) $row['id'];
     $breadcrumb[] = array('label' => lang('Subscriptions'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_subscriptions.php');
