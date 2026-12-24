@@ -70,6 +70,9 @@ function test_order_screens_call_the_customer()
 		'view_order.php' => array("pg_order_view_kv(lang('Phone'), pg_phone_call_link(\$billing_phone_number))", "pg_phone_call_link(\$ship_tos[\$key]['phone_number'])"),
 		'add_return.php' => array("pg_phone_call_link(\$order['billing_phone_number'])"),
 		'edit_booking.php' => array("pg_phone_call_address(\$booking['phone'])"),
+		'view_return.php' => array("'<div>' . pg_phone_call_link(\$order['billing_phone_number']) . '</div>'"),
+		'edit_volunteer_programme.php' => array("\$line(lang('Phone'), pg_phone_call_link(\$vp_person['mobile_phone']))"),
+		'includes/erp/drawer.php' => array("lang('Phone') => pg_phone_call_link(\$account['phone'])"),
 	) as $screen => $calls) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen);
 
@@ -77,4 +80,14 @@ function test_order_screens_call_the_customer()
 			pg_assert_contains($call, $source, $screen);
 		}
 	}
+}
+
+// The bookings' list: the e-mail address and, under it, the number to call.
+function test_booking_list_calls_the_customer()
+{
+	$row = array('id' => 4, 'status' => 'confirmed', 'staff_id' => 0, 'start_at' => 1750000000, 'name' => 'Ada', 'service_name' => 'Fitting', 'email' => 'ada@example.test', 'phone' => '0532 000 00 00');
+	$link = '<a class="pg-link-secondary" href="tel:05320000000">0532 000 00 00</a>';
+
+	pg_assert_contains('ada@example.test<br>' . $link, json_decode(json_encode(pg_booking_agenda_list_row($row, array()), JSON_UNESCAPED_SLASHES), true)['cells']['contact']['html'] ?? serialize(pg_booking_agenda_list_row($row, array())), 'under the e-mail address');
+	pg_assert_contains($link, serialize(pg_booking_agenda_list_row(array('email' => '') + $row, array())), 'a number alone');
 }
