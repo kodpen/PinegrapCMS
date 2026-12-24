@@ -21,7 +21,7 @@ description: What the flow box "Write a post" says when its "Where" list is empt
 - A flow an assistant drafts (`ws_flow_draft_proposal_row()`, a patch, "Describe it to AI") that holds the box while the list is empty has the sentence as the first of its notes (`ws_step_post_box_empty_notes()`), read with the asker's rights.
 
 ## Which other boxes say why their list is empty?
-- Only WhatsApp (not set up, or no template) and the labels. A table, a contact group, a list page, a kind of record, an agent, an MCP server and a scheduled action show the empty select; each has a function and reasons of its own.
+- Beside this one, WhatsApp (not set up, or no template) and the labels. A table, a contact group, a list page, a kind of record, an agent, an MCP server and a scheduled action show the empty select; each has a function and reasons of its own.
 
 Tests: `tests/workspace_flow_post_box_test.php`.
 
