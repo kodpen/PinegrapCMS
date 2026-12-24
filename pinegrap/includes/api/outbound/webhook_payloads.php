@@ -164,11 +164,13 @@ function api_webhook_event_payloads() {
 		'next_charge_at'  => array('string?', 'The next charge (UTC), null for none. For a cancelled subscription the day it runs until; for a paused one the date it had, on which nothing is charged.'),
 		'retry_count'     => array('integer', 'How many renewal attempts failed in a row.'),
 		'product_name'    => array('string', 'The product\'s name.'),
-		'order_number'    => array('string', 'The renewal order\'s number, empty for none.')
+		'order_number'    => array('string', 'The renewal order\'s number, empty for none.'),
+		'new_amount'      => array('integer?', 'A price change the customer was told of and that is not charged yet: the amount of one period from new_amount_date on, in minor units (cents); null for none.'),
+		'new_amount_date' => array('string?', 'The day (YYYY-MM-DD) from which new_amount is charged, null for none.')
 	);
 
 	$subscription_sample = function ($status, $before, $kind, $order_id, $order_number, $next, $retries) {
-		return array('id' => 56, 'customer_id' => 884, 'product_id' => 120, 'status' => $status, 'previous_status' => $before, 'kind' => $kind, 'order_id' => $order_id, 'amount' => 14900, 'currency' => 'TRY', 'next_charge_at' => $next, 'retry_count' => $retries, 'product_name' => 'Coffee club, monthly', 'order_number' => $order_number);
+		return array('id' => 56, 'customer_id' => 884, 'product_id' => 120, 'status' => $status, 'previous_status' => $before, 'kind' => $kind, 'order_id' => $order_id, 'amount' => 14900, 'currency' => 'TRY', 'next_charge_at' => $next, 'retry_count' => $retries, 'product_name' => 'Coffee club, monthly', 'order_number' => $order_number, 'new_amount' => null, 'new_amount_date' => null);
 	};
 
 	$credit = array(

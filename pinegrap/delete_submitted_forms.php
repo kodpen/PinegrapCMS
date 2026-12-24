@@ -78,7 +78,8 @@ if (!empty($_POST['rows_count'])) {
 }
 
 if ($form_ids === null) {
-    output_error(lang('Too many forms are selected. Select fewer forms and try again.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
+    output_error(lang('Too many forms are selected. Select fewer forms and try again.') . ' ' . h(pg_bulk_result_limit_text()) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
 }
 
 // Rows picked that the list no longer holds are counted aloud.
