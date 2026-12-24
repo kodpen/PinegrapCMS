@@ -236,10 +236,10 @@ function pg_automatic_mail_job_switched_on($send_late, $now, $user_id)
 function pg_automatic_mail_paused_text($paused)
 {
     if ((int) $paused === 1) {
-        return lang('1 automatic e-mail more than 24 hours late was paused, not sent. It is listed under Campaigns; set its Status to Scheduled to send it.');
+        return lang('1 automatic e-mail more than 24 hours late was paused, not sent. It is listed under Sends; set its Status to Scheduled to send it.');
     }
 
-    return lang(array('string' => '{var:1} automatic e-mails more than 24 hours late were paused, not sent. They are listed under Campaigns; set the Status of one to Scheduled to send it.', 'vars' => array(pg_format_number((int) $paused, 0))));
+    return lang(array('string' => '{var:1} automatic e-mails more than 24 hours late were paused, not sent. They are listed under Sends; set the Status of one to Scheduled to send it.', 'vars' => array(pg_format_number((int) $paused, 0))));
 }
 
 /**
@@ -327,7 +327,7 @@ function pg_automatic_mail_late_field($waiting)
                                                     <div class="switch"><input type="checkbox" name="automatic_mail_send_late" id="automatic_mail_send_late" value="true" aria-describedby="automatic_mail_send_late_help"></div>
                                                     <label for="automatic_mail_send_late">' . h($label) . '</label>
                                                 </div>
-                                                <div class="form-text" id="automatic_mail_send_late_help">' . h(lang('Left off, they are paused when you save and stay listed under Campaigns.')) . '</div>
+                                                <div class="form-text" id="automatic_mail_send_late_help">' . h(lang('Left off, they are paused when you save and stay listed under Sends.')) . '</div>
                                             </div>
                                         </div>';
 }

@@ -127,6 +127,11 @@ function test_automatic_mail_wait_words()
 	});
 	pg_assert_contains('3 Mayıs', $turkish);
 	pg_assert_contains('otomatik e-posta', $turkish);
+
+	// Campaigns lists the bulk ones only; an automatic e-mail is found on Sends.
+	foreach (array(1, 18) as $paused) {
+		pg_assert_contains('listed under Sends;', pg_automatic_mail_paused_text($paused));
+	}
 }
 
 function test_automatic_mail_wait_bell_words()
