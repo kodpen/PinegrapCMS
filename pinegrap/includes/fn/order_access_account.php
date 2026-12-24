@@ -174,25 +174,54 @@ function pg_order_access_held_lines($order_id, $user_id)
         return array();
     }
 
-    $folders = pg_order_access_folders($lines);
+    // A folder opens with the access to any folder above it.
+    $above = array();
 
-    $endless = ($folders === array()) ? array() : db_values(
+    foreach (pg_order_access_folders($lines) as $folder) {
+        $above[$folder] = pg_order_access_folder_and_above($folder);
+    }
+
+    $asked = ($above === array()) ? array() : array_unique(array_merge(...array_values($above)));
+
+    $endless = ($asked === array()) ? array() : db_values(
         "SELECT aclfolder_folder
         FROM aclfolder
         WHERE
             (aclfolder_user = '" . (int) $user_id . "')
-            AND (aclfolder_folder IN (" . implode(', ', $folders) . "))
+            AND (aclfolder_folder IN (" . implode(', ', $asked) . "))
             AND (
                 (aclfolder_rights = 2)
                 OR ((aclfolder_rights = 1) AND (expiration_date = '0000-00-00'))
             )");
 
+    $endless = array_map('intval', is_array($endless) ? $endless : array());
+
     $contact = db_item("SELECT member_id, expiration_date FROM contacts WHERE id = '" . pg_order_rights_contact_id($user_id, 0) . "'");
 
     return pg_order_access_held_names(
         $lines,
-        is_array($endless) ? $endless : array(),
+        array_keys(array_filter($above, function ($folders) use ($endless) {
+            return array_intersect($folders, $endless) !== array();
+        })),
         is_array($contact) && pg_order_membership_lifetime($contact['member_id'], $contact['expiration_date']));
+}
+
+/**
+ * A folder and every folder above it.
+ *
+ * @param int $folder_id
+ * @return int[]
+ */
+function pg_order_access_folder_and_above($folder_id)
+{
+    $folders = array();
+
+    for ($id = (int) $folder_id; ($id > 0) && !isset($folders[$id]);) {
+        $folders[$id] = $id;
+        $id = (int) db_value("SELECT folder_parent FROM folder WHERE folder_id = '" . $id . "'");
+    }
+
+    return array_values($folders);
 }
 
 /**
@@ -607,12 +636,7 @@ function pg_order_access_notify($order_id, $order_number)
 function pg_order_access_ended_message($folder_id, $user_id)
 {
     // The folder and those above it: a row on any of them opened the page.
-    $folders = array();
-
-    for ($id = (int) $folder_id; ($id > 0) && !isset($folders[$id]);) {
-        $folders[$id] = $id;
-        $id = (int) db_value("SELECT folder_parent FROM folder WHERE folder_id = '" . $id . "'");
-    }
+    $folders = pg_order_access_folder_and_above($folder_id);
 
     if ($folders === array()) {
         return pg_order_access_ended_html('', '', '');
@@ -632,32 +656,82 @@ function pg_order_access_ended_message($folder_id, $user_id)
 }
 
 /**
- * The account's newest order holding a product of a kind.
+ * Where the account buys again what an order sold it: the newest order
+ * holding a product of a kind, when the site's order page can put it into the
+ * cart again (pg_order_access_page_reorders()), else the page of the newest
+ * bought product that is still on sale.
  *
  * @param int    $user_id
  * @param string $product_sql condition on products
- * @return array order number and address, both '' without an order or a page
- *               that shows one
+ * @return array order number and address; '' as the number for a product's
+ *               page, both '' when there is neither
  */
 function pg_order_access_last_order($user_id, $product_sql)
 {
     $page = (string) get_page_type_url('view order');
 
-    $order = ($page === '') ? null : db_item(
-        "SELECT orders.id, orders.order_number
+    $sold = "
         FROM orders
         INNER JOIN order_items ON order_items.order_id = orders.id
         INNER JOIN products ON products.id = order_items.product_id
         WHERE
             (orders.user_id = '" . (int) $user_id . "')
             AND (orders.status IN ('complete', 'exported'))
-            AND (" . $product_sql . ")
-        ORDER BY orders.order_date DESC, orders.id DESC
-        LIMIT 1");
+            AND (" . $product_sql . ")";
 
-    return empty($order['id'])
+    if (($page !== '') && pg_order_access_page_reorders($page)) {
+        $order = db_item("SELECT orders.id, orders.order_number" . $sold . "
+            ORDER BY orders.order_date DESC, orders.id DESC
+            LIMIT 1");
+
+        return empty($order['id'])
+            ? array('', '')
+            : array((string) $order['order_number'], $page . '?id=' . (int) $order['id']);
+    }
+
+    if (!defined('ECOMMERCE') || !ECOMMERCE) {
+        return array('', '');
+    }
+
+    $product = db_item("SELECT products.address_name" . $sold . "
+            AND (products.enabled = '1')
+            AND (products.address_name <> '')
+        ORDER BY orders.order_date DESC, orders.id DESC, order_items.id ASC
+        LIMIT 1");
+    $detail_page = is_array($product) ? (string) pg_sw_catalog_detail_page_name() : '';
+
+    return ($detail_page === '')
         ? array('', '')
-        : array((string) $order['order_number'], $page . '?id=' . (int) $order['id']);
+        : array('', PATH . encode_url_path($detail_page) . '/' . encode_url_path((string) $product['address_name']));
+}
+
+/**
+ * Whether the site's order page offers to buy the order again. The classic
+ * page has its Reorder button; a designed one only where its order widget
+ * places the reorder link, which the shipped designs do not.
+ *
+ * @param string $url the order page's address (get_page_type_url())
+ * @return bool
+ */
+function pg_order_access_page_reorders($url)
+{
+    if (pg_page_type_live_row('view order')) {
+        return true;
+    }
+
+    foreach (pg_sw_widget_pages('order_view') as $page) {
+        if (PATH . encode_url_path((string) $page['page_name']) !== (string) $url) {
+            continue;
+        }
+
+        $widget = pg_sw_page_widget($page['page_id'], 'order_view');
+
+        return is_array($widget) && (strpos(
+            (string) db_value("SELECT tree_json FROM shared_components WHERE id = '" . (int) $widget['id'] . "'"),
+            '__reorder_url') !== false);
+    }
+
+    return false;
 }
 
 /**
@@ -682,18 +756,20 @@ function pg_order_access_ended_html($until, $order_number, $order_url)
 }
 
 /**
- * The link from an ended access to the order that sold it, marked as the one
- * a designed error page keeps (pg_sw_error_message_html()). Pure but for
- * lang().
+ * The link from an ended access to the order that sold it, or to the
+ * product's page (pg_order_access_last_order()), marked as the one a designed
+ * error page keeps (pg_sw_error_message_html()). Pure but for lang().
  *
- * @param string $order_number
+ * @param string $order_number '' for a product's page
  * @param string $order_url
  * @return string HTML
  */
 function pg_order_access_order_link_html($order_number, $order_url)
 {
     return '<a class="pg-error-link" href="' . h($order_url) . '">'
-        . h(lang(array('string' => 'See order #{var:1}, where you can buy it again', 'vars' => array($order_number)))) . '</a>.';
+        . h(((string) $order_number !== '')
+            ? lang(array('string' => 'See order #{var:1}, where you can buy it again', 'vars' => array($order_number)))
+            : lang('Buy it again')) . '</a>.';
 }
 
 /**

@@ -101,8 +101,9 @@ function api_webhook_core_events() {
 		// pg_subscription_announce()). id is the subscription's; customer_id,
 		// product_id, status, previous_status, kind (the history event),
 		// order_id (the renewal order), amount, currency, next_charge_at,
-		// retry_count, product_name and order_number (the renewal order's)
-		// follow, never the card or its links. next_charge_at is null for a
+		// retry_count, product_name, order_number (the renewal order's),
+		// new_amount and new_amount_date (a price change told but not charged
+		// yet) follow, never the card or its links. next_charge_at is null for a
 		// subscription cancelled with a payment due (it ends at the renewal
 		// job's next run) or while a renewal payment is being settled; a paused
 		// one keeps its date, and a resume after it moves to the next of the

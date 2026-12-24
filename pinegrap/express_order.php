@@ -431,12 +431,24 @@ if ($order_submitted && !$is_gateway_return && pg_express_order_quantities_chang
     $liveform->add_notice(lang('Your quantities have been updated. Please review the new total and submit the order again.'));
 }
 
+// A gift card code typed and sent with "Complete Order" is taken as an update
+// takes it, and the page shown again: the order is never charged in full with
+// the card left in its box. Asked before the offer code, so both are taken.
+$gift_card_sent_with_purchase = false;
+if ($order_submitted && !$is_gateway_return && pg_checkout_gift_card_typed($_POST['gift_card_code'] ?? null, ECOMMERCE_GIFT_CARD == TRUE)) {
+    $gift_card_sent_with_purchase = true;
+}
+
 // So is an offer or affiliate code typed, replaced or emptied and sent with
 // "Complete Order": the notice waits for the code to be accepted below.
 $offer_code_sent_with_purchase = false;
 if ($order_submitted && !$is_gateway_return && pg_express_order_code_changed($_POST['special_offer_code'] ?? null, db_value("SELECT special_offer_code FROM orders WHERE id = '" . e($_SESSION['ecommerce']['order_id'] ?? '') . "'"))) {
     $order_submitted = false;
     $offer_code_sent_with_purchase = true;
+}
+
+if ($gift_card_sent_with_purchase) {
+    $order_submitted = false;
 }
 
 // if the order has not been submitted yet, then update order items
@@ -865,6 +877,10 @@ if ($order_submitted == false) {
                 
                 // clear the gift card code form field
                 $liveform->assign_field_value('gift_card_code', '');
+
+                if ($gift_card_sent_with_purchase) {
+                    $liveform->add_notice(lang('Your gift card has been applied. Please review the new total and submit the order again.'));
+                }
             }
         }
     }

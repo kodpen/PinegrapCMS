@@ -13,7 +13,7 @@ module: subscription_renewal
 - Only an event that was written mails: the caller passes the event id, 0 → nothing. A webhook delivered twice is refused by `uk_subscription_event_remote` (`INSERT IGNORE` → 0), and a cron run moves the row before the event, so a second run writes no second event.
 
 ## Which fields does a profile get?
-- `pg_subscription_mail_fields()`, always all six (empty when unknown, so `[[...||...]]` takes its else part): `^^subscription_product^^` (the first order line's name), `^^subscription_amount^^` (site number format + currency code), `^^subscription_next_date^^` (type date, `%%format%%` works), `^^subscription_card_url^^` (failed only), `^^subscription_confirm_url^^` (confirm_needed only: the event's link), `^^order_number^^` (the renewal order).
+- `pg_subscription_mail_fields()`, always all six (empty when unknown, so `[[...||...]]` takes its else part): `^^subscription_product^^` (`subscriptions-product-name.md`), `^^subscription_amount^^` (site number format + currency code), `^^subscription_next_date^^` (type date, `%%format%%` works), `^^subscription_card_url^^` (failed only), `^^subscription_confirm_url^^` (confirm_needed only: the event's link), `^^order_number^^` (the renewal order).
 - The next date is empty while held or when cancelled with a payment due.
 - The profile form lists them under the action (`pg_email_campaign_profile_subscription_fields()`, `#subscription_fields_row`); the four actions (with `subscription_price_changed`, #3520) are commerce actions (after the action, `action_item_id` 0); the list also names the two price-change fields. The two links are in `pg_mail_merge_address_hrefs()`'s defaults, so the Link dialog's `http://` comes off.
 
