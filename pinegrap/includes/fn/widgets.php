@@ -9962,14 +9962,15 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         : 0;
 
     // A complete bank transfer order whose money has not arrived reads as
-    // "awaiting payment" to the customer, not as complete: the status text is
+    // "awaiting payment" ("partially paid" once a part came) to the customer,
+    // not as complete: the status text is
     // replaced and the badge takes the pending colour, while orders.status
     // itself stays what it is.
     // The customer reads the status in the site's language, never the
     // stored key; the colour comes from the key.
     // The printed order summary asks the same function
     // (includes/fn/order_summary_sheet.php).
-    $_ov_state    = pg_order_customer_state($order, $_order_view_has_paid_at_col);
+    $_ov_state    = pg_order_customer_state_of($order);
     $status_text  = $_ov_state['text'];
     $status_stage = $_ov_state['stage'];
 

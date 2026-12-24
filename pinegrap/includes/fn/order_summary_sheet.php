@@ -19,17 +19,23 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * The state of an order as its buyer reads it: awaiting payment while its
- * money has not arrived, else the order's status. orders.status itself says
- * nothing about the payment.
+ * money has not arrived, partially paid once a part of its transfer came,
+ * else the order's status. orders.status itself says nothing about the
+ * payment. An order on the customer's account waits for no transfer.
  *
- * @param array $order      status and what pg_order_awaiting_payment() reads
+ * @param array $order      status and what pg_order_awaiting_payment() reads;
+ *                          part_payment (pg_order_part_payment(), absent:
+ *                          none) and erp_on_account
  * @param bool  $paid_known orders.paid_at exists: without it nobody knows
  * @return array text (translated) and stage (_pg_order_status_stage())
  */
 function pg_order_customer_state(array $order, $paid_known)
 {
     if ($paid_known && pg_order_awaiting_payment($order)) {
-        return array('text' => lang('Awaiting Payment'), 'stage' => 'pending');
+        $part = $order['part_payment'] ?? null;
+        $came = is_array($part) && ($part['state'] === 'waiting') && empty($order['erp_on_account']) && !pg_order_gift_card_short_waits($order);
+
+        return array('text' => $came ? lang('Partially paid') : lang('Awaiting Payment'), 'stage' => 'pending');
     }
 
     return array(
@@ -40,7 +46,8 @@ function pg_order_customer_state(array $order, $paid_known)
 
 /**
  * pg_order_customer_state() for a row read without the columns that came
- * with later upgrades (paid_at, gift_card_short), which are read here.
+ * with later upgrades (paid_at, gift_card_short, erp_on_account) or what was
+ * received of its transfer, which are read here.
  *
  * @param array $order orders row: id, status, total, payment_method, transaction_id, order_date
  * @return array
@@ -50,13 +57,16 @@ function pg_order_customer_state_of(array $order)
     $paid_known = pg_schema_has('orders', 'paid_at');
     $columns = array_merge(
         $paid_known ? array('paid_at') : array(),
-        pg_order_gift_card_short_ready() ? array('gift_card_short') : array()
+        pg_order_gift_card_short_ready() ? array('gift_card_short') : array(),
+        pg_schema_has('orders', 'erp_on_account') ? array('erp_on_account') : array()
     );
 
     if ($columns) {
         $row = db_item("SELECT " . implode(', ', $columns) . " FROM orders WHERE id = '" . (int) ($order['id'] ?? 0) . "' LIMIT 1");
         $order = (is_array($row) ? $row : array()) + $order;
     }
+
+    $order['part_payment'] = pg_order_part_payment_of($order);
 
     return pg_order_customer_state($order, $paid_known);
 }

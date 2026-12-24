@@ -566,13 +566,16 @@ function pg_order_page_list_amount_term($term, array $separators, $symbol)
  * @param string $short      the condition of a part the gift cards left unpaid
  * @param string $awaiting   the condition that the payment is awaited
  * @param string $cod        pg_order_is_cod_sql(), '' while no order is one
+ * @param string $part       pg_order_part_payment_unmarked_sql(), '' where
+ *                           no receipt is known
  * @return string a CASE; '' for no pill
  */
-function pg_order_page_list_payment_word_sql($paid_known, $on_account, $refunded, $short, $awaiting, $cod = '')
+function pg_order_page_list_payment_word_sql($paid_known, $on_account, $refunded, $short, $awaiting, $cod = '', $part = '')
 {
     $unknown = $paid_known ? pg_transfer_payment_unknown_sql() : '';
 
     return 'CASE WHEN ' . $short . " THEN 'short'"
+        . (($part !== '') ? ' WHEN ' . $on_account . ' = 0 AND ' . $part . " THEN CASE WHEN orders.status = 'cancelled' THEN '' ELSE 'part' END" : '')
         . " WHEN orders.status = 'incomplete' OR orders.total <= 0 THEN ''"
         . ' WHEN ' . $awaiting . ' THEN CASE WHEN ' . $on_account . " <> 0 THEN 'account_waits' WHEN " . pg_order_card_uncharged_sql() . " THEN 'card' WHEN orders.payment_method = 'Credit/Debit Card' THEN 'stripe'"
         . (($cod !== '') ? ' WHEN ' . $cod . " THEN 'cod'" : '')
@@ -598,7 +601,8 @@ function pg_order_page_list_pill_search(array $filter)
     };
 
     $payment = pg_order_page_list_payment_word_sql($filter['paid_known'], $on_account, $refunded, $short, $quick('awaiting_payment'),
-        pg_cod_event_on() ? pg_order_is_cod_sql(true, pg_schema_has('orders', 'erp_on_account')) : '');
+        pg_cod_event_on() ? pg_order_is_cod_sql(true, pg_schema_has('orders', 'erp_on_account')) : '',
+        ($filter['paid_known'] && pg_order_erp_received_ready()) ? pg_order_part_payment_unmarked_sql(pg_schema_has('erp_invoices', 'parent_invoice_id')) : '');
 
     // An address counts as begun with a parcel that left the shop or a counted
     // line partly sent.
@@ -614,6 +618,7 @@ function pg_order_page_list_pill_search(array $filter)
     $labels = array(
         array('expr' => $payment, 'labels' => array(
             'short' => lang(array('string' => 'Awaiting {var:1} (gift cards)', 'vars' => array(''))),
+            'part' => lang('Partially paid'),
             'account_waits' => lang('On account'),
             'card' => pg_order_card_uncharged_label(),
             'stripe' => lang('Payment pending on Stripe'),
