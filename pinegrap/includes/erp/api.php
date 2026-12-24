@@ -657,8 +657,8 @@ function erp_api_routes()
             'dry_run' => true,
             'returns' => 'ErpInvoice',
             'summary' => 'Close the small remainder of an invoice',
-            'description' => 'Gives up what is still open on an issued invoice, up to the largest remainder the store set in its accounting settings: one entry on the account dated today, allocated to the invoice, which then reads as paid. It counts as given up in profit and loss, or as income on a purchase invoice. The invoice and its tax do not change and no till moves. Refused with 422 validation_failed when nothing is open, when the store closes no remainders or when the amount is above its limit (an invoice in another currency is compared at its own rate), and with 422 period_locked while today is in a locked period. The application owner must hold the ERP cash right.',
-            'details' => 'A dry run answers with the amount that would be given up. It is taken back with reopen-remainder.',
+            'description' => 'Gives up what is still open on an issued invoice, up to the largest remainder set in the accounting settings: one entry on the account dated today, allocated to the invoice, which then reads as paid. No till moves; the invoice and its tax do not change. 422 validation_failed when nothing is open, no limit is set or the amount is above it; 422 period_locked while today is locked. The owner must hold the ERP cash right.',
+            'details' => 'It counts as given up in profit and loss, or as income on a purchase invoice. An invoice in another currency is compared at its own rate. A dry run answers with the amount that would be given up. It is taken back with reopen-remainder.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
