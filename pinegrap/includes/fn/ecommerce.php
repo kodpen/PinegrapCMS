@@ -1696,7 +1696,7 @@ function pg_order_gift_card_short_paid(int $order_id, int $user_id = 0): int
     }
 
     // Written over the amount read: a second click changes nothing.
-    db("UPDATE orders SET gift_card_short = 0 WHERE id = '" . $order_id . "' AND gift_card_short = '" . $amount . "'");
+    db("UPDATE orders SET gift_card_short = 0, " . pg_order_touch_sql() . " WHERE id = '" . $order_id . "' AND gift_card_short = '" . $amount . "'");
 
     if (mysqli_affected_rows(db::$con) <= 0) {
         return 0;
@@ -1755,15 +1755,23 @@ function pg_order_record_payment_plan(array $order): string
  *
  * @param int $order_id
  * @param int $user_id the operator recording the payment
+ * @param string $only 'gift_card_short' or 'payment': record this one alone,
+ *                     and nothing when another path recorded it since the
+ *                     caller read the order and the order now waits for the
+ *                     other; '' records what the plan names
  * @return bool whether anything was recorded
  */
-function pg_order_record_payment(int $order_id, int $user_id = 0): bool
+function pg_order_record_payment(int $order_id, int $user_id = 0, string $only = ''): bool
 {
     $order = db_item("SELECT payment_method, transaction_id, paid_at, status, order_date, type"
         . (pg_order_gift_card_short_ready() ? ', gift_card_short' : '')
         . " FROM orders WHERE id = '" . $order_id . "'");
 
     $plan = is_array($order) ? pg_order_record_payment_plan($order) : '';
+
+    if (($only !== '') && ($plan !== $only)) {
+        return false;
+    }
 
     if ($plan === 'gift_card_short') {
         return pg_order_gift_card_short_paid($order_id, $user_id) > 0;

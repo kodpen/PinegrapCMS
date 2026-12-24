@@ -3478,38 +3478,14 @@ if (!$_POST) {
             go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
         }
 
-        // Only from a state that actually owes money. Refuses to overwrite an
-        // order already marked refunded, and refuses to invent a refund on an
-        // order that never had one pending — either would corrupt the record
-        // this button exists to keep.
-        if (!in_array((string) $refund_row['refund_status'], array('manual_required', 'failed', 'pending'), true)) {
-            $liveform->mark_error('_error', lang('This order is not waiting for a refund.'));
+        // The one writer of the record, the Site API's too.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_processed.php');
+        $refund_marked = pg_order_refund_mark_processed($order_id, $liveform->get_field_value('refund_reference'));
+
+        if (!$refund_marked['ok']) {
+            $liveform->mark_error('_error', h($refund_marked['error']));
             go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
         }
-
-        $refund_reference = trim(mb_substr((string) $liveform->get_field_value('refund_reference'), 0, 255));
-
-        db(
-            "UPDATE orders SET
-                refund_status    = 'refunded',
-                refunded_at      = '" . time() . "',
-                refund_reference = '" . escape($refund_reference) . "',
-                " . pg_order_touch_sql() . "
-             WHERE id = '" . e($order_id) . "' AND refund_status IN ('manual_required', 'failed', 'pending')");
-
-        // Somebody else recorded the refund since the read above: their
-        // reference and the time stay.
-        if (mysqli_affected_rows(db::$con) < 1) {
-            $liveform->mark_error('_error', lang('This order is not waiting for a refund.'));
-            go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
-        }
-
-        // Says "marked", not "refunded": the log is an audit trail and must
-        // not claim the software saw money move. log_activity() attaches the
-        // signed-in username on its own.
-        log_activity(($refund_reference !== '')
-            ? lang(array('string' => 'Refund marked as processed by operator for order #{var:1}. Reference: {var:2}', 'vars' => array(pg_order_log_number($refund_row), $refund_reference)))
-            : lang(array('string' => 'Refund marked as processed by operator for order #{var:1}', 'vars' => array(pg_order_log_number($refund_row)))));
 
         pg_audit_record('update', 'orders', $order_id, $audit_before);
 

@@ -958,6 +958,62 @@ function api_schema() {
 		),
 
 		array(
+			'id'      => 'orders.payment.record',
+			'method'  => 'POST',
+			'path'    => '/orders/{id}/payment',
+			'scope'   => 'orders:write',
+			'handler' => 'api_orders_payment_record',
+			'dry_run' => true,
+			'returns' => 'OrderPayment',
+			'summary' => 'Record a payment that arrived',
+			'description' => 'Records that the money an order waits for arrived, as Payment Received on the order screen does: a bank transfer, cash on delivery, a pending payment, or the part its gift cards did not cover. It moves no money. The customer gets the store\'s payment e-mail (customer_notice says so) and what waits for a paid order starts, such as its automatic invoice. A repeat answers changed false and does nothing. Send amount to have it checked: another amount than the awaited one is refused with 409 amount_mismatch and nothing is recorded.',
+			'details' => 'One call records one payment. recorded names it: part (payment, the order\'s own; gift_card_short, what its gift cards did not cover), amount and currency; still_awaited is the payment the order waits for after the call, null when none. While both wait, part is required (422 without it) and the gift cards\' part goes first (409 gift_card_part_first). The awaited amount leaves out what receipts on the order\'s ERP invoice brought already. The panel has no way to leave the payment e-mail out, and neither has this call: do not use it to mark old orders in bulk. customer_notice: email (the payment e-mail is sent), none (the order has no e-mail address or the site no sender address), marketplace (the marketplace tells its buyer), still_awaiting (another payment is awaited, so the e-mail waits) or nothing_new (the call recorded nothing). 409 order_cancelled, 409 order_incomplete (a basket), 409 not_awaiting_payment (the store does not know whether this old order was paid), 409 currency_mismatch, 409 order_busy (the order is being cancelled or restored: send it again).',
+			'params'  => array(
+				array('name' => 'id',       'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'amount',   'in' => 'body', 'type' => 'money', 'min' => 1, 'max' => 2147483647, 'description' => 'What arrived, to be checked against what the order waits for; left out, the awaited payment is recorded whole. In hundredths, as totals.total of the order, whatever decimals the currency has: 5000 yen is 500000.'),
+				array('name' => 'currency', 'in' => 'body', 'type' => 'string', 'max_length' => 3, 'description' => 'The currency of the money that arrived, such as EUR, to be checked against the order\'s.'),
+				array('name' => 'part',     'in' => 'body', 'type' => 'enum', 'values' => array('payment', 'gift_card_short'), 'description' => 'Which payment arrived. Required while the order waits for both.')
+			)
+		),
+
+		array(
+			'id'      => 'orders.payment.undo',
+			'method'  => 'POST',
+			'path'    => '/orders/{id}/payment/undo',
+			'scope'   => 'orders:write',
+			'handler' => 'api_orders_payment_undo',
+			'dry_run' => true,
+			'returns' => 'OrderPaymentUndo',
+			'summary' => 'Take a recorded payment back',
+			'description' => 'Puts an order whose payment was recorded by mistake back to waiting for it, as Take Back Payment Received on the order screen does. Only a bank transfer, cash on delivery or a card the store charges by hand; no money moves and the customer is not told. The invoice, labels and access already given stay. 409 payment_not_undoable with the reason for any other payment, a cancelled order, or one with a refund or a return. A repeat answers changed false.',
+			'details' => 'paid_invoice is the number of the order\'s ERP invoice that still reads paid: its receipt is cancelled in Accounting when the money did not arrive. auto_cancel_days is given when the order is older than the days after which the store cancels unpaid orders by itself, so it may be cancelled soon. Both are null otherwise. The part the gift cards did not cover cannot be put back, on the screen neither.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'orders.refund.record',
+			'method'  => 'POST',
+			'path'    => '/orders/{id}/refund',
+			'scope'   => 'orders:write',
+			'handler' => 'api_orders_refund_record',
+			'moves_money_path' => true,
+			'dry_run' => true,
+			'returns' => 'OrderRefund',
+			'summary' => 'Record a cancelled order\'s refund',
+			'description' => 'For a cancelled order that still owes money (refund_status manual_required, failed or pending), as Mark refund as processed on the order screen. method manual records that you gave the money back outside the store, with your reference: it moves no money and mails nobody. method store_credit gives what is owed to the customer\'s account and mails them; it is closed to an app connected by sign-in over MCP (403 moves_money_closed). A repeat answers changed false. Another amount than the owed one is refused with 409 amount_mismatch.',
+			'details' => 'owed_before and owed_after name what the order owes: payment (payment money not given back yet), gift_card (what its gift cards paid) and total. Everything owed is recorded at once; there is no part record. refunded_amount of the order keeps counting only money the store itself gave back, so the manual record does not change it. store_credit is the card made: its amount is in the store\'s base currency and holds the site\'s bonus on refunds given as store credit. The refund through the payment service is made when the order is cancelled, or on the order screen before that, never here. customer_notice: email, none or nothing_new. 409 no_refund_waiting (the order owes no refund), 409 store_credit_unavailable (a guest order, or the exchange rate of the order\'s currency is not known), 409 refund_refused (the reason is in the message), 409 currency_mismatch. For a return use POST /returns/{id}.',
+			'params'  => array(
+				array('name' => 'id',        'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'method',    'in' => 'body', 'type' => 'enum', 'values' => array('manual', 'store_credit'), 'required' => true, 'description' => 'manual: the money went back outside the store, recorded. store_credit: given to the customer\'s account now.'),
+				array('name' => 'reference', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'manual: a reference of the transfer, kept on the order.'),
+				array('name' => 'amount',    'in' => 'body', 'type' => 'money', 'min' => 1, 'max' => 2147483647, 'description' => 'What went back, to be checked against what the order owes; left out, everything owed is recorded. In hundredths, as totals.total of the order, whatever decimals the currency has.'),
+				array('name' => 'currency',  'in' => 'body', 'type' => 'string', 'max_length' => 3, 'description' => 'The currency of amount, such as EUR, to be checked against the order\'s.')
+			)
+		),
+
+		array(
 			'id'      => 'orders.labels.create',
 			'method'  => 'POST',
 			'path'    => '/orders/{id}/shipments/label',

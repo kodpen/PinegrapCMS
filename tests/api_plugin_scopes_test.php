@@ -166,7 +166,7 @@ function test_api_plugin_scopes_money_path_routes_are_pinned()
 
 	sort($marked);
 
-	pg_assert_same(array('erp.expenses.cancel', 'erp.expenses.create', 'orders.update'), $marked, 'routes that move money on one path');
+	pg_assert_same(array('erp.expenses.cancel', 'erp.expenses.create', 'orders.refund.record', 'orders.update'), $marked, 'routes that move money on one path');
 }
 
 // The body of an ERP API handler, read from its file.
