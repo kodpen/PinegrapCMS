@@ -37,8 +37,8 @@ function test_workspace_mail_state_offer()
 {
 	$item = array('conversation' => array('id' => 3, 'message_id' => 100, 'status' => 'open', 'assignee_id' => 7));
 
-	pg_assert_same(array('status' => 'open', 'mine' => true, 'taken' => true, 'assignee' => 7, 'me' => 7), ws_mail_state_offer($item, 3, 7));
-	pg_assert_same(array('status' => 'open', 'mine' => false, 'taken' => true, 'assignee' => 7, 'me' => 8), ws_mail_state_offer($item, 3, 8), 'somebody else holds it');
+	pg_assert_same(array('status' => 'open', 'mine' => true, 'taken' => true, 'assignee' => 7, 'me' => 7, 'last_in' => 0), ws_mail_state_offer($item, 3, 7));
+	pg_assert_same(array('status' => 'open', 'mine' => false, 'taken' => true, 'assignee' => 7, 'me' => 8, 'last_in' => 0), ws_mail_state_offer($item, 3, 8), 'somebody else holds it');
 	pg_assert_same(null, ws_mail_state_offer($item, 0, 7), 'not the card, or the reader may not answer');
 	pg_assert_same(null, ws_mail_state_offer(array('conversation' => null), 3, 7));
 	pg_assert_same(false, ws_mail_state_offer(array('conversation' => array('status' => 'closed', 'assignee_id' => 0)), 3, 0)['mine'], 'nobody is not the viewer 0');

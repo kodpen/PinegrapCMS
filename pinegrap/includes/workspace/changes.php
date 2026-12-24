@@ -3457,7 +3457,7 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                 'action'    => 'bulk',
                 'record_id' => 0,
                 'fields'    => $checked['spec'],
-                'reason'    => trim(mb_substr(preg_replace('/\s+/u', ' ', (string) ($change['reason'] ?? '')), 0, 500)),
+                'reason'    => trim(mb_substr(preg_replace('/\s+/u', ' ', ws_answer_tags_said((string) ($change['reason'] ?? ''))), 0, 500)),
                 'snapshot'  => array('matched' => $checked['matched'], 'sample' => $checked['sample']),
             );
 
@@ -3718,7 +3718,7 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             'action'    => $action,
             'record_id' => ($action === 'create') ? 0 : $record_id,
             'fields'    => $list,
-            'reason'    => trim(mb_substr(preg_replace('/\s+/u', ' ', (string) ($change['reason'] ?? '')), 0, 500)),
+            'reason'    => trim(mb_substr(preg_replace('/\s+/u', ' ', ws_answer_tags_said((string) ($change['reason'] ?? ''))), 0, 500)),
             'snapshot'  => $snapshot,
         );
     }
@@ -4259,6 +4259,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             // E-mail conversations: only those of a channel the reader reads.
             if (ws_ai_mk_is($spec)) {
                 $bulk['sample'] = ws_ai_mk_sample_for($viewer, $bulk['sample']);
+                $bulk['rows'] = ws_ai_mk_sample_for($viewer, $bulk['rows']);
                 $sees = !empty($bulk['sample']);
             }
 
@@ -4289,6 +4290,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                     'create'   => is_array($spec) && (($spec['action'] ?? '') === 'create'),
                     'progress' => $bulk['progress'],
                     'mine'     => $asker,
+                    // The rows "Compare" shows its asker (ws_talk_change_table()).
+                    'rows'     => ($sees && $asker) ? $bulk['rows'] : array(),
                     'undone'   => $bulk['undone'],
                 ),
                 'status'       => (string) $row['status'],
@@ -5033,7 +5036,9 @@ function ws_change_told_job($change)
  * The decision an applied proposal posts in its channel: who changed what,
  * on Claude's proposal. A kind of record with no tag (a note) is named by its
  * words. A contact and a booking are named without the customer's values:
- * every member reads the decision, also those without the right to them.
+ * every member reads the decision, also those without the right to them. One
+ * named by its kind and number only lists which fields an update changed and
+ * no value, and nothing of a new or a deleted record.
  *
  * @param array  $types     ws_change_types()
  * @param string $type      a kind of ws_change_types()
@@ -5052,19 +5057,22 @@ function ws_change_told_job($change)
 function ws_change_decision_text(array $types, $type, $action, array $fields, array $values, $record, $record_id, array $done, $label = '', $named = true)
 {
     $record_id = (int) $record_id;
-    $tag = ws_change_decision_name($types[$type], $type, ws_change_name_after($types[$type], $type, $values, $record, $named), $record_id, $label);
+    // A name the change gives is a value too.
+    $tag = $named
+        ? ws_change_decision_name($types[$type], $type, ws_change_name_after($types[$type], $type, $values, $record, true), $record_id, $label)
+        : ws_change_decision_name($types[$type], $type, '', $record_id);
 
     if ($type === 'setting') {
         $tag = ws_change_setting_heading(array_keys($values));
     }
-    $lines = array();
+    $lines = (!$named && ($action === 'update')) ? ws_change_decision_changed($types[$type], $type, $fields) : array();
 
     // A private kind is named by its tag alone, as the proposal card hides
     // the values from a reader without the kind's right.
     $private = ws_change_decision_private($type);
     $open = ws_change_decision_open($type);
 
-    foreach ($fields as $item) {
+    foreach ($named ? $fields : array() as $item) {
         if (($private && !in_array((string) $item['name'], $open, true)) || in_array((string) $item['name'], ws_change_decision_left_out($type, $named), true)) {
             continue;
         }

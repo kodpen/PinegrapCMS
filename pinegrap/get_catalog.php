@@ -412,7 +412,7 @@ function get_catalog($properties) {
                 
                 // if this item is a product group, then get price range for all product groups and products in this product group
                 if ($top_item['type'] == 'product group') {
-                    $price_range = get_price_range($top_item['id'], $discounted_product_prices);
+                    $price_range = pg_price_range_shown(get_price_range($top_item['id'], $discounted_product_prices));
                     
                     // if there are non-donation products in product group, then output price range
                     if ($price_range['non_donation_products_exist'] == true) {
@@ -420,17 +420,17 @@ function get_catalog($properties) {
                         if ($price_range['smallest_price'] == $price_range['largest_price']) {
                             // if there is only one product and it is discounted, then prepare to show original price and discounted price
                             if (($price_range['number_of_products'] == 1) && ($price_range['discounted_products_exist'] == TRUE)) {
-                                $output_top_item_price = '<div class="price">' . prepare_price_for_output($price_range['original_price'], TRUE, $price_range['smallest_price'], 'html') . '</div>';
+                                $output_top_item_price = '<div class="price">' . pg_shown_price_output($price_range['original_price'], TRUE, $price_range['smallest_price'], 'html') . '</div>';
                                 
                             // else there is more than one product or there are no discounted products, so prepare to just show original price
                             } else {
                                 // if this product group has a select display type and there are discounted products in it, then prepare to output single price with discounted styling
                                 if (($top_item['display_type'] == 'select') && ($price_range['discounted_products_exist'] == TRUE)) {
-                                    $output_top_item_price = '<div class="price"><span class="software_discounted_price">' . prepare_price_for_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html') . '</span></div>';
+                                    $output_top_item_price = '<div class="price"><span class="software_discounted_price">' . pg_shown_price_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html') . '</span></div>';
                                     
                                 // else this product group does not have a select display type or there are no discounted products in it, so prepare to output single price without discounted styling
                                 } else {
-                                    $output_top_item_price = '<div class="price">' . prepare_price_for_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html') . '</div>';
+                                    $output_top_item_price = '<div class="price">' . pg_shown_price_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html') . '</div>';
                                 }
                             }
                             
@@ -438,11 +438,11 @@ function get_catalog($properties) {
                         } else {
                             // if this product group has a select display type and there are discounted products in it, then prepare to output price range with discounted styling
                             if (($top_item['display_type'] == 'select') && ($price_range['discounted_products_exist'] == TRUE)) {
-                                $output_top_item_price = '<div class="price"><span class="software_discounted_price">' . prepare_price_for_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html', $show_code = FALSE) . ' - ' . prepare_price_for_output($price_range['largest_price'], FALSE, $discounted_price = '', 'html') . '</span></div>';
+                                $output_top_item_price = '<div class="price"><span class="software_discounted_price">' . pg_shown_price_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html', $show_code = FALSE) . ' - ' . pg_shown_price_output($price_range['largest_price'], FALSE, $discounted_price = '', 'html') . '</span></div>';
                                 
                             // else this product group does not have a select display type or there are no discounted products in it, so prepare to output price without discounted styling
                             } else {
-                                $output_top_item_price = '<div class="price">' . prepare_price_for_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html', $show_code = FALSE) . ' - ' . prepare_price_for_output($price_range['largest_price'], FALSE, $discounted_price = '', 'html') . '</div>';
+                                $output_top_item_price = '<div class="price">' . pg_shown_price_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html', $show_code = FALSE) . ' - ' . pg_shown_price_output($price_range['largest_price'], FALSE, $discounted_price = '', 'html') . '</div>';
                             }
                         }
                     }
@@ -459,7 +459,7 @@ function get_catalog($properties) {
                         $discounted_price = $discounted_product_prices[$top_item['id']];
                     }
                     
-                    $output_top_item_price = '<div class="price">' . prepare_price_for_output($top_item['price'], $discounted, $discounted_price, 'html') . '</div>';
+                    $output_top_item_price = '<div class="price">' . pg_product_price_output($top_item['id'], $top_item['price'], $discounted, $discounted_price, 'html') . '</div>';
                     $output_top_item_price .= pg_price_reference_html(isset($reference_prices[$top_item['id']]) ? $reference_prices[$top_item['id']] : null);
                 }
                 
@@ -575,7 +575,7 @@ function get_catalog($properties) {
                                 
                                 // if this item is a product group, then get price range for all product groups and products in this product group
                                 if ($featured_item['type'] == 'product group') {
-                                    $price_range = get_price_range($featured_item['id'], $discounted_product_prices);
+                                    $price_range = pg_price_range_shown(get_price_range($featured_item['id'], $discounted_product_prices));
                                     
                                     // if there are non-donation products in product group, then output price range
                                     if ($price_range['non_donation_products_exist'] == true) {
@@ -583,17 +583,17 @@ function get_catalog($properties) {
                                         if ($price_range['smallest_price'] == $price_range['largest_price']) {
                                             // if there is only one product and it is discounted, then prepare to show original price and discounted price
                                             if (($price_range['number_of_products'] == 1) && ($price_range['discounted_products_exist'] == TRUE)) {
-                                                $output_price = '<div class="price">' . prepare_price_for_output($price_range['original_price'], TRUE, $price_range['smallest_price'], 'html') . '</div>';
+                                                $output_price = '<div class="price">' . pg_shown_price_output($price_range['original_price'], TRUE, $price_range['smallest_price'], 'html') . '</div>';
                                                 
                                             // else there is more than one product or there are no discounted products, so prepare to just show original price
                                             } else {
                                                 // if this product group has a select display type and there are discounted products in it, then prepare to output single price with discounted styling
                                                 if (($featured_item['display_type'] == 'select') && ($price_range['discounted_products_exist'] == TRUE)) {
-                                                    $output_price = '<div class="price"><span class="software_discounted_price">' . prepare_price_for_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html') . '</span></div>';
+                                                    $output_price = '<div class="price"><span class="software_discounted_price">' . pg_shown_price_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html') . '</span></div>';
                                                     
                                                 // else this product group does not have a select display type or there are no discounted products in it, so prepare to output single price without discounted styling
                                                 } else {
-                                                    $output_price = '<div class="price">' . prepare_price_for_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html') . '</div>';
+                                                    $output_price = '<div class="price">' . pg_shown_price_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html') . '</div>';
                                                 }
                                             }
                                             
@@ -601,11 +601,11 @@ function get_catalog($properties) {
                                         } else {
                                             // if this product group has a select display type and there are discounted products in it, then prepare to output price range with discounted styling
                                             if (($featured_item['display_type'] == 'select') && ($price_range['discounted_products_exist'] == TRUE)) {
-                                                $output_price = '<div class="price"><span class="software_discounted_price">' . prepare_price_for_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html', $show_code = FALSE) . ' - ' . prepare_price_for_output($price_range['largest_price'], FALSE, $discounted_price = '', 'html') . '</span></div>';
+                                                $output_price = '<div class="price"><span class="software_discounted_price">' . pg_shown_price_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html', $show_code = FALSE) . ' - ' . pg_shown_price_output($price_range['largest_price'], FALSE, $discounted_price = '', 'html') . '</span></div>';
                                                 
                                             // else this product group does not have a select display type or there are no discounted products in it, so prepare to output price without discounted styling
                                             } else {
-                                                $output_price = '<div class="price">' . prepare_price_for_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html', $show_code = FALSE) . ' - ' . prepare_price_for_output($price_range['largest_price'], FALSE, $discounted_price = '', 'html') . '</div>';
+                                                $output_price = '<div class="price">' . pg_shown_price_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html', $show_code = FALSE) . ' - ' . pg_shown_price_output($price_range['largest_price'], FALSE, $discounted_price = '', 'html') . '</div>';
                                             }
                                         }
                                     }
@@ -622,7 +622,7 @@ function get_catalog($properties) {
                                         $discounted_price = $discounted_product_prices[$featured_item['id']];
                                     }
 
-                                    $output_price = '<div class="price">' . prepare_price_for_output($featured_item['price'], $discounted, $discounted_price, 'html') . '</div>';
+                                    $output_price = '<div class="price">' . pg_product_price_output($featured_item['id'], $featured_item['price'], $discounted, $discounted_price, 'html') . '</div>';
                                     $output_price .= pg_price_reference_html(isset($reference_prices[$featured_item['id']]) ? $reference_prices[$featured_item['id']] : null);
                                 }
                                 
@@ -747,7 +747,7 @@ function get_catalog($properties) {
                                 
                                 // if this item is a product group, then get price range for all product groups and products in this product group
                                 if ($new_item['type'] == 'product group') {
-                                    $price_range = get_price_range($new_item['id'], $discounted_product_prices);
+                                    $price_range = pg_price_range_shown(get_price_range($new_item['id'], $discounted_product_prices));
                                     
                                     // if there are non-donation products in product group, then output price range
                                     if ($price_range['non_donation_products_exist'] == true) {
@@ -755,17 +755,17 @@ function get_catalog($properties) {
                                         if ($price_range['smallest_price'] == $price_range['largest_price']) {
                                             // if there is only one product and it is discounted, then prepare to show original price and discounted price
                                             if (($price_range['number_of_products'] == 1) && ($price_range['discounted_products_exist'] == TRUE)) {
-                                                $output_price = '<div class="price">' . prepare_price_for_output($price_range['original_price'], TRUE, $price_range['smallest_price'], 'html') . '</div>';
+                                                $output_price = '<div class="price">' . pg_shown_price_output($price_range['original_price'], TRUE, $price_range['smallest_price'], 'html') . '</div>';
                                                 
                                             // else there is more than one product or there are no discounted products, so prepare to just show original price
                                             } else {
                                                 // if this product group has a select display type and there are discounted products in it, then prepare to output single price with discounted styling
                                                 if (($new_item['display_type'] == 'select') && ($price_range['discounted_products_exist'] == TRUE)) {
-                                                    $output_price = '<div class="price"><span class="software_discounted_price">' . prepare_price_for_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html') . '</span></div>';
+                                                    $output_price = '<div class="price"><span class="software_discounted_price">' . pg_shown_price_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html') . '</span></div>';
                                                     
                                                 // else this product group does not have a select display type or there are no discounted products in it, so prepare to output single price without discounted styling
                                                 } else {
-                                                    $output_price = '<div class="price">' . prepare_price_for_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html') . '</div>';
+                                                    $output_price = '<div class="price">' . pg_shown_price_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html') . '</div>';
                                                 }
                                             }
                                             
@@ -773,11 +773,11 @@ function get_catalog($properties) {
                                         } else {
                                             // if this product group has a select display type and there are discounted products in it, then prepare to output price range with discounted styling
                                             if (($new_item['display_type'] == 'select') && ($price_range['discounted_products_exist'] == TRUE)) {
-                                                $output_price = '<div class="price"><span class="software_discounted_price">' . prepare_price_for_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html', $show_code = FALSE) . ' - ' . prepare_price_for_output($price_range['largest_price'], FALSE, $discounted_price = '', 'html') . '</span></div>';
+                                                $output_price = '<div class="price"><span class="software_discounted_price">' . pg_shown_price_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html', $show_code = FALSE) . ' - ' . pg_shown_price_output($price_range['largest_price'], FALSE, $discounted_price = '', 'html') . '</span></div>';
                                                 
                                             // else this product group does not have a select display type or there are no discounted products in it, so prepare to output price without discounted styling
                                             } else {
-                                                $output_price = '<div class="price">' . prepare_price_for_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html', $show_code = FALSE) . ' - ' . prepare_price_for_output($price_range['largest_price'], FALSE, $discounted_price = '', 'html') . '</div>';
+                                                $output_price = '<div class="price">' . pg_shown_price_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html', $show_code = FALSE) . ' - ' . pg_shown_price_output($price_range['largest_price'], FALSE, $discounted_price = '', 'html') . '</div>';
                                             }
                                         }
                                     }
@@ -794,7 +794,7 @@ function get_catalog($properties) {
                                         $discounted_price = $discounted_product_prices[$new_item['id']];
                                     }
                                     
-                                    $output_price = '<div class="price">' . prepare_price_for_output($new_item['price'], $discounted, $discounted_price, 'html') . '</div>';
+                                    $output_price = '<div class="price">' . pg_product_price_output($new_item['id'], $new_item['price'], $discounted, $discounted_price, 'html') . '</div>';
                                     $output_price .= pg_price_reference_html(isset($reference_prices[$new_item['id']]) ? $reference_prices[$new_item['id']] : null);
                                 }
                                 
@@ -1047,7 +1047,7 @@ function get_catalog($properties) {
                 
                 // if this item is a product group, then get price range for all product groups and products in this product group
                 if ($item['type'] == 'product group') {
-                    $price_range = get_price_range($item['id'], $discounted_product_prices);
+                    $price_range = pg_price_range_shown(get_price_range($item['id'], $discounted_product_prices));
                     
                     // if there are non-donation products in product group, then output price range
                     if ($price_range['non_donation_products_exist'] == true) {
@@ -1055,17 +1055,17 @@ function get_catalog($properties) {
                         if ($price_range['smallest_price'] == $price_range['largest_price']) {
                             // if there is only one product and it is discounted, then prepare to show original price and discounted price
                             if (($price_range['number_of_products'] == 1) && ($price_range['discounted_products_exist'] == TRUE)) {
-                                $output_price = '<div class="price">' . prepare_price_for_output($price_range['original_price'], TRUE, $price_range['smallest_price'], 'html') . '</div>';
+                                $output_price = '<div class="price">' . pg_shown_price_output($price_range['original_price'], TRUE, $price_range['smallest_price'], 'html') . '</div>';
                                 
                             // else there is more than one product or there are no discounted products, so prepare to just show original price
                             } else {
                                 // if this product group has a select display type and there are discounted products in it, then prepare to output single price with discounted styling
                                 if (($item['display_type'] == 'select') && ($price_range['discounted_products_exist'] == TRUE)) {
-                                    $output_price = '<div class="price"><span class="software_discounted_price">' . prepare_price_for_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html') . '</span></div>';
+                                    $output_price = '<div class="price"><span class="software_discounted_price">' . pg_shown_price_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html') . '</span></div>';
                                     
                                 // else this product group does not have a select display type or there are no discounted products in it, so prepare to output single price without discounted styling
                                 } else {
-                                    $output_price = '<div class="price">' . prepare_price_for_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html') . '</div>';
+                                    $output_price = '<div class="price">' . pg_shown_price_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html') . '</div>';
                                 }
                             }
                             
@@ -1073,11 +1073,11 @@ function get_catalog($properties) {
                         } else {
                             // if this product group has a select display type and there are discounted products in it, then prepare to output price range with discounted styling
                             if (($item['display_type'] == 'select') && ($price_range['discounted_products_exist'] == TRUE)) {
-                                $output_price = '<div class="price"><span class="software_discounted_price">' . prepare_price_for_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html', $show_code = FALSE) . ' - ' . prepare_price_for_output($price_range['largest_price'], FALSE, $discounted_price = '', 'html') . '</span></div>';
+                                $output_price = '<div class="price"><span class="software_discounted_price">' . pg_shown_price_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html', $show_code = FALSE) . ' - ' . pg_shown_price_output($price_range['largest_price'], FALSE, $discounted_price = '', 'html') . '</span></div>';
                                 
                             // else this product group does not have a select display type or there are no discounted products in it, so prepare to output price without discounted styling
                             } else {
-                                $output_price = '<div class="price">' . prepare_price_for_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html', $show_code = FALSE) . ' - ' . prepare_price_for_output($price_range['largest_price'], FALSE, $discounted_price = '', 'html') . '</div>';
+                                $output_price = '<div class="price">' . pg_shown_price_output($price_range['smallest_price'], FALSE, $discounted_price = '', 'html', $show_code = FALSE) . ' - ' . pg_shown_price_output($price_range['largest_price'], FALSE, $discounted_price = '', 'html') . '</div>';
                             }
                         }
                     }
@@ -1094,7 +1094,7 @@ function get_catalog($properties) {
                         $discounted_price = $discounted_product_prices[$item['id']];
                     }
                     
-                    $output_price = '<div class="price">' . prepare_price_for_output($item['price'], $discounted, $discounted_price, 'html') . '</div>';
+                    $output_price = '<div class="price">' . pg_product_price_output($item['id'], $item['price'], $discounted, $discounted_price, 'html') . '</div>';
                     $output_price .= pg_price_reference_html(isset($reference_prices[$item['id']]) ? $reference_prices[$item['id']] : null);
                 }
                 
@@ -1589,7 +1589,7 @@ function get_catalog($properties) {
                 // reference_price_info (the line the system layout prints).
                 $item_reference = (($item['type'] == 'product') && isset($reference_prices[$item['id']])) ? $reference_prices[$item['id']] : null;
                 $item['reference_label'] = pg_price_reference_label($item_reference);
-                $item['reference_price'] = ($item['reference_label'] !== '') ? prepare_price_for_output($item_reference['price'], false, '', 'plain_text', true, false) : '';
+                $item['reference_price'] = pg_price_reference_amount($item_reference);
                 $item['reference_price_info'] = pg_price_reference_html($item_reference);
 
                 $item['url'] = '';

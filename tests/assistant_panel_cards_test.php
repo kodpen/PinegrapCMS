@@ -262,7 +262,8 @@ function test_assistant_cards_decided_together()
 	pg_assert_contains("array('apply' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss')", $all, 'no Undo all');
 	pg_assert_contains('ws_handle_action($actions[$decision], array(\'change_id\' => (int) $card[\'id\']))', $all);
 	pg_assert_contains("!ws_talk_bulk_takes(\$card) || empty(\$card[\$key])", $all, 'only a card still waiting with that button, the set the row counts');
-	pg_assert_contains('ws_talk_answer_design_cards((int) $message_id)', $all, 'the answer\'s design proposals stay in its list after Apply all');
+	pg_assert_contains('ws_talk_answer_all_cards($viewer, (int) $message_id)', $all, 'every card of the answer comes back');
+	pg_assert_contains('ws_talk_answer_design_cards((int) $message_id)', pg_test_function_source('ws_talk_answer_all_cards'), 'the answer\'s design proposals stay in its list after Apply all');
 	pg_assert_false(strpos($all, 'UPDATE ') !== false, 'nothing written here');
 	pg_assert_false(strpos($all, 'break;') !== false || strpos($all, 'return array(\'ok\' => false', strpos($all, 'foreach')) !== false, 'a failure does not stop the rest');
 	pg_assert_contains("'trouble'", $all, 'what failed keeps its sentence on its card');
@@ -334,7 +335,7 @@ function test_assistant_cards_apply_all_pages()
 
 	$all = pg_test_function_source('ws_talk_decide_all');
 	pg_assert_contains('ws_talk_bulk_outcome($decision, $answers, $cards)', $all, 'counted from the cards after the press');
-	pg_assert_contains('ws_talk_answer_post_cards((int) $message_id)', $all, 'the answer\'s drafted posts stay in its list after Apply all');
+	pg_assert_contains('ws_talk_answer_post_cards((int) $message_id)', pg_test_function_source('ws_talk_answer_all_cards'), 'the answer\'s drafted posts stay in its list after Apply all');
 }
 
 function test_assistant_cards_decision_line_left_out()

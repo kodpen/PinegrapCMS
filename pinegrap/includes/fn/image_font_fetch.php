@@ -8,8 +8,10 @@
  * faces a canvas document names before it draws it with nobody in the
  * panel (includes/fn/image_draw.php draws a text only from its font's
  * file): the job that draws translated pictures
- * (includes/fn/picture_server_draw.php) and an agent's save
- * (includes/workspace/canvas_draw.php). A visitor's request never does.
+ * (includes/fn/picture_server_draw.php), an agent's save
+ * (includes/workspace/canvas_draw.php) and a picture made for an agent or
+ * an assistant (includes/fn/picture_drawing.php). A visitor's request
+ * never does.
  *
  * For the server a document chooses only among the families of the
  * editor's own Google Fonts catalogue; the address is made here and is
@@ -323,4 +325,29 @@ function pg_image_font_until($budget, $reserve)
         : pg_image_font_request_time($budget, $reserve, isset($_SERVER['REQUEST_TIME_FLOAT']) ? (float) $_SERVER['REQUEST_TIME_FLOAT'] : $now, (int) ini_get('max_execution_time'), $now);
 
     return $now + $left;
+}
+
+/**
+ * Fetches the font files a canvas document lacks before a request that
+ * makes the picture draws it: ten seconds at most, and only while the
+ * request keeps the time a drawing needs. Where this server draws no words
+ * nothing is asked. For a request of an agent, an assistant or the panel
+ * only, never a visitor's.
+ *
+ * @param mixed $doc     arrays or objects
+ * @param array $options pg_image_font_fetch_doc()'s, can (what this server
+ *                       draws, pg_image_draw_can()): the tests' own
+ * @return int the faces fetched
+ */
+function pg_image_font_fetch_now($doc, $options = array())
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php');
+
+    $can = isset($options['can']) ? $options['can'] : pg_image_draw_can();
+
+    if (empty($can['shapes']) || empty($can['text'])) {
+        return 0;
+    }
+
+    return pg_image_font_fetch_doc($doc, pg_image_font_until(10, pg_image_draw_limits()['seconds']), $options);
 }

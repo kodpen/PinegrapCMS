@@ -1850,6 +1850,19 @@ function pg_img_place_style($attrs, $size_of)
 
 
 /**
+ * Whether pg_img_place_html() keeps the place of a picture of a finished
+ * page, read from the picture's style attribute.
+ *
+ * @param string $style
+ * @return bool
+ */
+function pg_img_place_kept($style)
+{
+    return strpos((string) $style, '--pg-ratio:') !== false;
+}
+
+
+/**
  * A finished page whose pictures keep their place before their files arrive.
  *
  * Every <img> of a file of this site gets the file's size as custom

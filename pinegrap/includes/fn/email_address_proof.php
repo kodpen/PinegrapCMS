@@ -461,8 +461,10 @@ function pg_eap_moved_contact(array $parsed)
 }
 
 /**
- * The confirmation: every contact of the old address gets the new one, as
- * the preferences save did before the address needed a proof. Each contact is
+ * The confirmation: the contact the link is for gets the new address, and so
+ * do the person's other contacts of the old one (guest orders and forms make
+ * a contact each). Somebody else who shares the old address, a contact with
+ * another first name, keeps it (pg_contacts_going_along()). Each contact is
  * recorded in the audit trail and the change in the activity log. The
  * signed link proves the new mailbox is the person's, so a bounce or
  * complaint block on it lifts, as a double opt-in confirmation lifts one.
@@ -471,17 +473,28 @@ function pg_eap_moved_contact(array $parsed)
  *
  * @param string $old
  * @param string $new
+ * @param int    $contact_id pg_eap_link_contact()
  * @return bool  false when the write failed
  */
-function pg_eap_confirm($old, $new)
+function pg_eap_confirm($old, $new, $contact_id)
 {
-    $audit_before = pg_audit_fetch_by('contacts', 'email_address', $old);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+
+    $ids = pg_contacts_going_along(
+        db_items("SELECT id, first_name FROM contacts WHERE email_address = '" . e($old) . "' ORDER BY id"),
+        $contact_id);
+
+    if (!$ids) {
+        return false;
+    }
+
+    $audit_before = array_intersect_key(pg_audit_fetch_by('contacts', 'email_address', $old), array_flip($ids));
 
     // Not db(): a failed query there ends the request with an error page.
     if (@mysqli_query(db::$con,
         "UPDATE contacts
         SET email_address = '" . e($new) . "', timestamp = UNIX_TIMESTAMP()
-        WHERE email_address = '" . e($old) . "'") === false) {
+        WHERE (email_address = '" . e($old) . "') AND (id IN (" . implode(', ', $ids) . "))") === false) {
         error_log('Pinegrap: e-mail address confirmation failed: ' . mysqli_error(db::$con));
         return false;
     }

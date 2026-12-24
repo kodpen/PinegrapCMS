@@ -435,6 +435,57 @@ function ws_guest_relink($viewer, $channel, $mode, $duration)
 }
 
 /**
+ * Closes a guest's way in: the share is ended, the guest's sessions with it
+ * and their open links. Claimed where it is still open, so a share ended
+ * already (by another member, or from a screen that missed it) stays as it
+ * was: who ended it and when.
+ *
+ * @param array $viewer who ends it
+ * @param array $guest  ws_guests row
+ * @param int   $now
+ * @return bool whether this call ended it
+ */
+function ws_guest_way_in_close($viewer, $guest, $now)
+{
+    db("UPDATE ws_guests SET ended_at = '" . $now . "', ended_by = '" . (int) $viewer['id'] . "' WHERE id = '" . (int) $guest['id'] . "' AND ended_at = 0");
+
+    if (mysqli_affected_rows(db::$con) !== 1) {
+        return false;
+    }
+
+    db("UPDATE ws_guest_sessions SET ended_at = '" . $now . "' WHERE guest_id = '" . (int) $guest['id'] . "' AND ended_at = 0");
+    db("UPDATE short_links SET expires_at = '" . $now . "'
+        WHERE destination_type = 'workspace_guest' AND ws_guest_id = '" . (int) $guest['id'] . "'
+        AND (expires_at = 0 OR expires_at > '" . $now . "')");
+    ws_guest_calls_left();
+
+    return true;
+}
+
+/**
+ * The conversation's line of a guest's way in that was closed
+ * (ws_guest_way_in_close()), and the Site Log's for a shared channel.
+ *
+ * @param array $viewer
+ * @param array $channel
+ * @param array $guest   ws_guests row
+ */
+function ws_guest_way_in_closed_line($viewer, $channel, $guest)
+{
+    $who = array('<@user:' . (int) $viewer['id'] . '>', (string) $guest['name']);
+
+    if (ws_channel_is_guest($channel)) {
+        ws_message_system($channel['id'], lang(array('string' => '{var:1} ended the conversation with {var:2}', 'vars' => $who)));
+
+        return;
+    }
+
+    ws_message_system($channel['id'], lang(array('string' => '{var:1} stopped sharing this channel with {var:2}', 'vars' => $who)));
+
+    log_activity(lang(array('string' => 'workspace channel ({var:1}) is no longer shared with a guest ({var:2})', 'vars' => array((string) $channel['name'], (string) $guest['name']))), (string) ($_SESSION['sessionusername'] ?? ''));
+}
+
+/**
  * Ends the conversation: the guest's links and sessions are closed and the
  * room is archived, kept as the record of what was said. A new link opens
  * it again.
@@ -453,22 +504,12 @@ function ws_guest_end($viewer, $channel)
 
     $now = time();
 
-    // Claimed where it is still open: a room ended already (by another
-    // member, or from a screen that missed it) gets no second line, and who
-    // ended it and when stay as they were.
-    db("UPDATE ws_guests SET ended_at = '" . $now . "', ended_by = '" . (int) $viewer['id'] . "' WHERE id = '" . (int) $guest['id'] . "' AND ended_at = 0");
-
-    if (mysqli_affected_rows(db::$con) !== 1) {
+    // A room ended already gets no second line.
+    if (!ws_guest_way_in_close($viewer, $guest, $now)) {
         return array('ok' => true, 'error' => '');
     }
 
-    db("UPDATE ws_guest_sessions SET ended_at = '" . $now . "' WHERE guest_id = '" . (int) $guest['id'] . "' AND ended_at = 0");
-    db("UPDATE short_links SET expires_at = '" . $now . "'
-        WHERE destination_type = 'workspace_guest' AND ws_guest_id = '" . (int) $guest['id'] . "'
-        AND (expires_at = 0 OR expires_at > '" . $now . "')");
-    ws_guest_calls_left();
-
-    ws_message_system($channel['id'], lang(array('string' => '{var:1} ended the conversation with {var:2}', 'vars' => array('<@user:' . (int) $viewer['id'] . '>', (string) $guest['name']))));
+    ws_guest_way_in_closed_line($viewer, $channel, $guest);
 
     db("UPDATE ws_channels SET archived_at = '" . $now . "' WHERE id = '" . (int) $channel['id'] . "'");
 
@@ -718,24 +759,10 @@ function ws_channel_share_change($viewer, $channel, $guest_id, $what, $mode = 'o
         return array('ok' => $link['ok'], 'error' => $link['error'], 'url' => $link['url']);
     }
 
-    $now = time();
-
-    // Claimed where it is still open, as a room's end is (ws_guest_end()).
-    db("UPDATE ws_guests SET ended_at = '" . $now . "', ended_by = '" . (int) $viewer['id'] . "' WHERE id = '" . (int) $guest['id'] . "' AND ended_at = 0");
-
-    if (mysqli_affected_rows(db::$con) !== 1) {
-        return array('ok' => true, 'error' => '', 'url' => '');
+    // A share ended already gets no second line.
+    if (ws_guest_way_in_close($viewer, $guest, time())) {
+        ws_guest_way_in_closed_line($viewer, $channel, $guest);
     }
-
-    db("UPDATE ws_guest_sessions SET ended_at = '" . $now . "' WHERE guest_id = '" . (int) $guest['id'] . "' AND ended_at = 0");
-    db("UPDATE short_links SET expires_at = '" . $now . "'
-        WHERE destination_type = 'workspace_guest' AND ws_guest_id = '" . (int) $guest['id'] . "'
-        AND (expires_at = 0 OR expires_at > '" . $now . "')");
-    ws_guest_calls_left();
-
-    ws_message_system($channel['id'], lang(array('string' => '{var:1} stopped sharing this channel with {var:2}', 'vars' => array('<@user:' . (int) $viewer['id'] . '>', (string) $guest['name']))));
-
-    log_activity(lang(array('string' => 'workspace channel ({var:1}) is no longer shared with a guest ({var:2})', 'vars' => array((string) $channel['name'], (string) $guest['name']))), (string) ($_SESSION['sessionusername'] ?? ''));
 
     return array('ok' => true, 'error' => '', 'url' => '');
 }
