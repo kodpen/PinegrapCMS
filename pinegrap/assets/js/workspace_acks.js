@@ -37,9 +37,10 @@
     }
 
     // Who has read the message and who has not, in a drawer; a receipt from
-    // before the message was edited says so. Ask again, for those and for who
-    // has not read it, where target.ack.can_again allows it; done(data) gets
-    // its answer.
+    // before the message was edited says so, and so does somebody who joined
+    // too late to be reminded. Ask again names how many it tells
+    // (person.asks), where target.ack.can_again allows it; done(data) gets its
+    // answer.
     function people(target, h, done) {
         var t = h.t;
         var el = h.el;
@@ -50,7 +51,7 @@
         footer.classList.add('d-none');
 
         h.api('ws_ack_people', { message_id: target.id }).then(function (data) {
-            var older = (data.read || []).some(function (person) { return person.before_change; });
+            var asked = (data.read || []).concat(data.unread || []).filter(function (person) { return person.asks; }).length;
 
             [['read', t('ack_read')], ['unread', t('ack_unread')]].forEach(function (part) {
                 var list = data[part[0]] || [];
@@ -66,7 +67,7 @@
                     var face = h.avatar(person, '1.6rem');
                     face.classList.add('flex-shrink-0');
                     row.appendChild(face);
-                    row.appendChild(el('span', 'flex-grow-1', person.name));
+                    row.appendChild(el('span', 'flex-grow-1 text-break', person.name));
 
                     if (person.time) {
                         var when = el('small', 'fg-secondary text-end flex-shrink-0', person.time);
@@ -76,14 +77,16 @@
                         }
 
                         row.appendChild(when);
+                    } else if (person.joined_later) {
+                        row.appendChild(el('small', 'fg-secondary text-end flex-shrink-0', t('ack_joined_later')));
                     }
 
                     body.appendChild(row);
                 });
             });
 
-            if (target.ack.can_again && (older || (data.unread || []).length)) {
-                var again = lookButton(h, 'pg-button pg-button-fill', t('ack_again'), 'bi-arrow-repeat');
+            if (target.ack.can_again && asked) {
+                var again = lookButton(h, 'pg-button pg-button-fill', t('ack_again') + ' (' + asked + ')', 'bi-arrow-repeat');
 
                 again.addEventListener('click', function () {
                     again.disabled = true;
