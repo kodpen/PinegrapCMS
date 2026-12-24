@@ -1417,6 +1417,7 @@
 - workspace-screen-messages.md: Server-drawn Workspace screens show liveform errors, warnings and notices as corner toasts through ws_screen_messages(), never the panel's Notice/Warning/Error boxes (#6799)
 - workspace-search-hunt.md: Bug hunts of the Workspace search box (Ctrl+K, palette.php; #13658, #16015): "#" direct message, Turkish i, people order, / in capitals, scope, Enter; what read clean and was left
 - workspace-search-screens.md: The Workspace's search box (Ctrl+K) finds the panel's screens and settings as its last group: one list with the panel's box, by the reader's rights, what it costs, where it is left out
+- workspace-search-words.md: What the Workspace's searches find by words: every word in any order, a quoted phrase, a mentioned member, numbers in any writing, finished tasks named by My Tasks (#19227, #19228)
 - workspace-setting-change.md: Site settings as a Workspace proposal kind (setting, plan step AR3): the named list of 17 fields, the shared check the cards' saves use, who proposes and applies, what never reaches one, the card [decision: here]
 - workspace-settings-card-saves.md: Workspace settings card saves: list fields, a refused save, rank rule for team rows, hours and holiday checks, mailbox fields
 - workspace-settings-overview.md: Start file for the Workspace settings: the three categories of the Site Settings dialog, who opens them, the rules every card keeps, the old workspace_settings.php address, which file holds what [decision: decisions-made-workspace-13.md, decisions-made-workspace-15.md]
@@ -1488,7 +1489,7 @@
 - workspace-visit-contact.md: A customer visit on the Work Calendar names its contact (ws_events.contact_id, 11.0.118, #3517): pick check, card, history, holder, erasure, API field (#3796) [decision: decisions-made-workspace-4.md]
 - workspace-voice-answer-sound-wait.md: An answer to a recording drawn before its sound waits for it (#17089): channel.voice_speaks, speakAnswer()'s 12 s wait, heardAnswer() on the redraw, words read once
 - workspace-voice-asks.md: A voice message that asks Claude, Pinegrap AI or an MCP server (V4c): tags beside the mic, a voice answer, asked once transcribed (ws_voice_posted(), ws_voice_ask())
-- workspace-voice-assistants.md: Voice transcripts the assistants, recaps, bells, banners and search read (V4a #2798, V4b): ws_voice_transcripts(), ws_voice_with_transcript(), ws_voice_excerpt(), ws_voice_search_or()
+- workspace-voice-assistants.md: Voice transcripts the assistants, recaps, bells, banners and search read (V4a #2798, V4b): ws_voice_transcripts(), ws_voice_with_transcript(), ws_voice_excerpt(), WS_VOICE_TRANSCRIPT_SQL
 - workspace-voice-browser-route.md: Voice to assistants (#5390, VA1-VA6) and VA2: without a site key the sender's browser writes a recording out before the upload, kept as a done ws_voice row with provider browser; what is still open [decision: decisions-made-product-20.md]
 - workspace-voice-discussion-purge.md: What an expired discussion's purge does to the ws_voice rows of its recordings: moved to a message elsewhere that still carries the file, else deleted (ws_voice_channel_purge(), #17091)
 - workspace-voice-heard-line.md: The line after a voice request that was written out (ws_voice_heard_line()): the machine transcript is how the assistant hears it, so it answers what was said, not that it only reads text
