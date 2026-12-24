@@ -115,7 +115,8 @@ function pg_booking_link_again_send($id, $now)
 
     // Everything the mail says, its dates and its link too, is worded inside.
     $build = function () use ($row) {
-        $values = pg_booking_message_values($row, pg_booking_message_context($row));
+        $context = pg_booking_message_context($row);
+        $values = pg_booking_message_values($row, $context);
         $values['service'] = pg_tr_data_text($values['service']);
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
@@ -126,6 +127,9 @@ function pg_booking_link_again_send($id, $now)
             'contact_id'          => pg_contact_of_person($row['email'], $row['name'] ?? '', (int) ($row['user_id'] ?? 0)),
             'email_address'       => trim((string) $row['email']),
             'email_address_first' => true,
+            'body'                => function ($body) use ($context) {
+                return pg_booking_mail_body($body, $context['closed'], $context['contact']);
+            },
             'fields'              => pg_booking_mail_fields($values),
             'data'                => array('booking' => $row),
         ));

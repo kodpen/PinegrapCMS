@@ -601,7 +601,10 @@ function pg_booking_widget_manage($id, $now)
 
     $url = pg_booking_manage_url((int) $id, (string) $row['manage_token']);
 
-    return ($url !== '') ? array('url' => $url, 'label' => lang('Change or cancel your booking')) : null;
+    return ($url !== '') ? array(
+        'url'   => $url,
+        'label' => pg_booking_change_closed($row, pg_booking_policy(), (int) $now) ? lang('View booking') : lang('Change or cancel your booking'),
+    ) : null;
 }
 
 /* ---------------------------------------------------------------------------

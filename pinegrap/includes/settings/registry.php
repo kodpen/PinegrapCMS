@@ -416,12 +416,13 @@ function pg_settings_categories()
             'label' => lang('Bookings'),
             'group' => 'selling',
             'icon'  => 'bi-calendar-check',
-            'description' => lang('The services that can be booked, the staff who take them, the booking rules, which booking messages go and the booking widget\'s texts.'),
+            'description' => lang('The services that can be booked, the staff who take them, the booking rules, which booking messages go, the contact for bookings and the booking widget\'s texts.'),
             'sections' => array(
                 'pgset-booking-services' => lang('Bookable services'),
                 'pgset-booking-staff'    => lang('Staff'),
                 'pgset-booking-policy'   => lang('Booking rules'),
                 'pgset-booking-messages' => lang('Messages'),
+                'pgset-booking-contact'  => lang('Contact for bookings'),
                 'pgset-booking-texts'    => lang('Booking widget texts'),
             ),
             'keywords' => array(
@@ -429,6 +430,7 @@ function pg_settings_categories()
                 'pgset-booking-staff'    => pg_settings_keywords(lang('booking, appointment, staff, working hours, opening hours, time off, holiday, day off, schedule')),
                 'pgset-booking-policy'   => pg_settings_keywords(lang('booking, appointment, lead time, horizon, cancellation, reschedule, hold, reminder, confirmation')),
                 'pgset-booking-messages' => pg_settings_keywords(lang('booking, appointment, reminder, mail, e-mail, text message, SMS, campaign profile, notification')),
+                'pgset-booking-contact'  => pg_settings_keywords(lang('booking, appointment, contact, phone, telephone, e-mail address, call')),
                 'pgset-booking-texts'    => pg_settings_keywords(lang('booking, appointment, widget, text, message')),
             ),
             'lists' => array(

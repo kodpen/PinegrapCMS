@@ -103,6 +103,11 @@ function pg_mail_recipients_left($addresses)
         }
     }
 
+    // The address of Settings › Bookings › Contact for bookings.
+    foreach (pg_mail_recipients_named(pg_booking_contact_settings()['email'], $wanted) as $address) {
+        $left[$address][lang('Contact for bookings')] = 0;
+    }
+
     foreach (pg_mail_recipient_places() as list($tables, $live, $columns, $label)) {
         $typed = "CONCAT_WS(' ', " . implode(', ', $columns) . ')';
 
