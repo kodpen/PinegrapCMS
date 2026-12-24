@@ -13,7 +13,7 @@ description: A calendar event moved to another day by a Workspace change (an ass
 
 ## Which ways of changing an event go through this writer?
 - An approved card, the record drawer, a bulk change, a scheduled change and a flow's change: all of them reach `ws_change_write()`. The Site API and its MCP tool have their own writer (`api/api-calendar-event-move.md`).
-- "Undo" on a change an agent applied puts the times back, not the cleared dates: the change row keeps the fields, not the event's cancelled dates.
+- "Undo" on a change an agent applied puts the times back, not the cleared dates: the change row keeps the fields, not the event's cancelled dates (#19794).
 
 ## What did it fix?
 - Before, the move left the numbers alone (#19516): a weekly event with date 3 cancelled, moved a week on, lost another day and got the cancelled one back. Test: `tests/workspace_change_event_moved_test.php`.

@@ -26,7 +26,7 @@ define('OUTPUT_SOFTWARE_DIRECTORY', 'pinegrap');
 $asked = array();
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function pg_schema_has($table) { return true; }
-function ws_eras_ready() { return true; }
+function ws_live_messages_join_sql($channel, $message) { return 'LIVE ' . $channel . ' ' . $message; }
 function ws_channel_floor($id) { return 60; }
 function ws_marks_kind_ready() { return true; }
 function ws_task_live_sql($alias = '') { return '1 = 1'; }
@@ -47,6 +47,6 @@ PHP
 
 	pg_assert_false(isset($result['error']), (string) ($result['error'] ?? ''));
 	pg_assert_same(1, count($result['sql']), 'one count of approvals');
-	pg_assert_contains('ON ch.id = a.channel_id AND a.message_id > ch.era_floor', $result['sql'][0], 'asked after the clear');
+	pg_assert_contains('LIVE a.channel_id a.message_id', $result['sql'][0], 'asked after the clear');
 	pg_assert_contains("a.channel_id = '3'", $result['sql'][0], 'in this channel');
 }
