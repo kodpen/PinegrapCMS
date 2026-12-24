@@ -445,7 +445,7 @@ function erp_api_routes()
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'as_of', 'in' => 'query', 'type' => 'datetime', 'description' => 'The day the balance is stated for. Today when left out; a future day is not a statement and falls back to today.'),
-                array('name' => 'from', 'in' => 'query', 'type' => 'datetime', 'description' => 'The first day of the movements listed. The first day of the as_of year when left out.'),
+                array('name' => 'from', 'in' => 'query', 'type' => 'datetime', 'description' => 'The first day of the movements listed. The first day of the fiscal year as_of is in when left out.'),
                 array('name' => 'reply_days', 'in' => 'query', 'type' => 'int', 'min' => 0, 'max' => 90, 'description' => 'Days the counterparty is given to object. 0 leaves the deadline sentence out. 7 when left out.'),
             ),
         ),
@@ -462,7 +462,7 @@ function erp_api_routes()
             'details' => 'A month is 30 days. Payments and returns lower the fee from the day they came; an invoice paid late counts up to the day it was paid. Once from has moved past charged_through it can fall after to, with nothing to charge. Fee invoices earn no fee themselves. Without a from the days of past years are not in total: uncharged_from, uncharged_to and uncharged_total name the days before from that no fee ever charged and what they would add, null, null and 0 when nothing is left out. uncharged_from is the day after charged_through, or the oldest due date that earned a fee when none was ever charged. unallocated is the money the account holds on the last day that is matched to no document, one entry per currency in that currency\'s minor units. It is set against the invoice due first, in the same currency, from the day it came in; unallocated_off is what that took off total, in the store currency.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-                array('name' => 'from', 'in' => 'query', 'type' => 'datetime', 'description' => 'The first day of the period. 1 January of the as_of year when left out.'),
+                array('name' => 'from', 'in' => 'query', 'type' => 'datetime', 'description' => 'The first day of the period. The first day of the fiscal year as_of is in when left out.'),
                 array('name' => 'as_of', 'in' => 'query', 'type' => 'datetime', 'description' => 'The last day counted, today at the latest. Today when left out.'),
             ),
         ),
@@ -481,7 +481,7 @@ function erp_api_routes()
             'details' => 'Money on the account matched to no invoice lowers the fee, as in the GET. The draft is in the store currency, at the fee tax rate set in the ERP settings (the account\'s own rate when none is set), with the period on the line and each invoice\'s days and fee in the notes. Once it is issued, the account\'s next fee starts the day after the period (late_fee_through), so no day is charged twice, and uncharged days before the period can no longer be charged: read uncharged_from first and send it as from to take them in. Deleting the draft charges nothing. A new draft answers 201.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
-                array('name' => 'from', 'in' => 'body', 'type' => 'datetime', 'description' => 'The first day of the period. 1 January of the as_of year when left out; uncharged_from takes in the days before it.'),
+                array('name' => 'from', 'in' => 'body', 'type' => 'datetime', 'description' => 'The first day of the period. The first day of the fiscal year as_of is in when left out; uncharged_from takes in the days before it.'),
                 array('name' => 'as_of', 'in' => 'body', 'type' => 'datetime', 'description' => 'The last day charged, today at the latest. Today when left out.'),
             ),
         ),

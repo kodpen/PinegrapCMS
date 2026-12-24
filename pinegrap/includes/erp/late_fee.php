@@ -37,6 +37,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/fiscal_year.php');
+
 if (!defined('ERP_LATE_FEE_MAX_RATE')) {
     // Percent a month. Well above any rate a contract sets; it catches a
     // yearly rate typed into the monthly field.
@@ -309,15 +311,18 @@ function erp_late_fee_open_draft($account_id)
 
 /**
  * The first day a fee period starts on when the screen names none: the
- * first of January of the as-of year, as the reconciliation letter's
- * movements do.
+ * first of the fiscal year the as-of day is in, as the reconciliation
+ * letter's movements do.
  *
- * @param string $as_of  Y-m-d
+ * @param string   $as_of  Y-m-d
+ * @param int|null $start  the day the year starts on; the firm's when null
  * @return string  Y-m-d
  */
-function erp_late_fee_default_from($as_of)
+function erp_late_fee_default_from($as_of, $start = null)
 {
-    return substr((string) $as_of, 0, 4) . '-01-01';
+    $year = erp_fiscal_year_of((string) $as_of, ($start === null) ? erp_fiscal_year_start() : $start);
+
+    return ($year === null) ? (string) $as_of : $year['first'];
 }
 
 /**
