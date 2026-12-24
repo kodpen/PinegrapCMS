@@ -250,7 +250,7 @@ function test_cart_tax_estimate_discount_without_kept_rate()
 function test_cart_tax_estimate_widget_passes_the_discount()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_cart.php');
-	pg_assert_true((bool) preg_match('/pg_cart_estimate_tax\(\s*\$_pg_tax_lines,\s*\$_pg_def_rate,\s*\$discount_cents,/', $source), 'the discount goes in');
+	pg_assert_true((bool) preg_match('/pg_cart_estimate_tax\(\s*pg_shop_own_rate_lines\(\$_pg_tax_lines\),\s*\$_pg_def_rate,\s*\$discount_cents,/', $source), 'the discount goes in');
 	pg_assert_true((bool) preg_match('/oi\.tax_rate AS charged_rate" : ""\) \. "\s*FROM order_items oi\s*LEFT JOIN products p ON oi\.product_id = p\.id\s*WHERE oi\.order_id = \'\$oid_esc\'" \. pg_order_item_active_sql\(\'oi\'\) \. "\s*ORDER BY oi\.id ASC"/', $source), 'the lines in the order of their ids');
 }
 

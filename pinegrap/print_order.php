@@ -91,7 +91,7 @@ $charged_code = pg_order_currency_code($row['charged_currency'] ?? '');
 $currency_code = ($charged_code !== '') ? $charged_code : $row['currency_code'];
 $order_money = pg_order_money_symbol($row);
 $order_amount = function ($amount) use ($order_money) {
-    return pg_format_money($amount, $order_money['symbol'], $order_money['suffix']);
+    return pg_format_money($amount, $order_money['symbol'], $order_money['suffix'], $order_money['code']);
 };
 $http_referer = $row['http_referer'];
 $user_id = $row['user_id'];
@@ -119,6 +119,8 @@ $billing_fax_number = $row['billing_fax_number'];
 $custom_field_1 = $row['custom_field_1'];
 $custom_field_2 = $row['custom_field_2'];
 $po_number = $row['po_number'];
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+$order_note = $row['notes'] ?? '';
 $payment_method = pg_order_payment_method_shown(array('id' => $id) + $row);
 $ip_address = $row['ip_address'];
 $contact_tax_number = (string) ($row['contact_tax_number'] ?? '');
@@ -131,6 +133,11 @@ if (trim((string) ($row['vat_id'] ?? '')) !== '') {
 }
 
 $order_vat_note = pg_vat_order_note($order_vat_row);
+
+if ($order_vat_note === '') {
+    $order_vat_note = pg_vat_outside_note(pg_vat_order_outside_countries($id));
+}
+
 $order_tax_exempt_shown = pg_vat_order_tax_exempt_shown($order_vat_row);
 $contact_tax_office = (string) ($row['contact_tax_office'] ?? '');
 
@@ -1685,6 +1692,7 @@ table.order_details { width: 100%; }
 .order_details td { overflow-wrap: anywhere; }
 .order_details th, .print-order-answers td td:first-child { overflow-wrap: break-word; }
 .order_details td.print-order-figure { overflow-wrap: normal; white-space: nowrap; }
+.print-order-note { margin-bottom: 1em; overflow-wrap: anywhere; }
 legend { font-size: .9em; font-weight: bold; }
 .product_form table { width: auto !important; }
 .product_form td { border: none !important; }
@@ -1745,6 +1753,8 @@ legend { font-size: .9em; font-weight: bold; }
             </td>
         </tr>
     </table>
+
+    ' . pg_order_note_print_html($order_note, '<div class="ord-section-title">' . h(lang('Buyer\'s note')) . '</div>', 'print-order-note') . '
 
     <!-- PRODUCTS -->
     <div class="ord-section-title" style="margin-bottom:.3em">' . lang('Products') . '</div>

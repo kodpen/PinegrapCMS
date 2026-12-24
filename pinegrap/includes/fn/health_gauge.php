@@ -1020,9 +1020,9 @@ function pg_system_status_chips($reading_checks, $role, $detail_prefix = 'system
                 $check_rows .= pg_system_status_detail_row($detail_row);
             }
 
-            // An opening chip shows no popover, so the Alerts chip says
-            // under its rows what they are: a record of what was sent.
-            if (($check_key === 'Operations Alerts') && $check_detail) {
+            // An opening chip shows no popover, so these say under their rows
+            // what the rows are: a record of what was sent, products to look at.
+            if (in_array($check_key, array('Operations Alerts', 'Taxed Gift Cards'), true) && $check_detail) {
                 $check_rows .= '
                     <p class="pg-job-panel-note fg-secondary">' . h($health_check['message']) . '</p>';
             }

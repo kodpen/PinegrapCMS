@@ -137,11 +137,16 @@ function get_form_list_view($properties) {
             multiple,
             wysiwyg,
             size,
-            maxlength
+            maxlength,
+            office_use_only
         FROM form_fields
         WHERE page_id = ?";
     $result = db_q($query, array((string) $custom_form_page_id)) or output_error('Query failed.');
     $custom_fields = mysqli_fetch_items($result);
+
+    // The fields this reader searches, browses and picks from: a field for
+    // office use only is read for whoever may edit the form's records.
+    $reader_fields = pg_form_list_view_search_fields($custom_fields, pg_sw_can_edit_submitted_forms($custom_form_page_id));
 
     // What the layout's names stand for: a form's own order_number or paid
     // field before the payment column of that name.
@@ -443,6 +448,9 @@ function get_form_list_view($properties) {
                     )
                 ORDER BY form_fields.sort_order");
 
+            // Keep the fields this reader's search reads.
+            $browse_fields = pg_form_list_view_reader_browse($browse_fields, $custom_fields, $reader_fields);
+
         }
 
         // If advanced search is enabled, then get advanced search fields in
@@ -545,7 +553,7 @@ function get_form_list_view($properties) {
                     // through the custom fields in order to check if the field name
                     // is a valid custom field and to get field info
                     if ($variable_valid == FALSE) {
-                        foreach ($custom_fields as $custom_field) {
+                        foreach ($reader_fields as $custom_field) {
                             // if this custom field name matches the field name,
                             // and the field is not an information field, then the field name is valid,
                             // so remember that, store field info, and break out of loop
@@ -596,6 +604,12 @@ function get_form_list_view($properties) {
 
                                 break;
                             }
+                        }
+
+                        // The tag of a field this reader's search does not
+                        // read is taken out of the layout.
+                        if (!$advanced_search_field && pg_form_list_view_reader_lacks($field['name'], $custom_fields, $reader_fields)) {
+                            $search_advanced_content = str_replace($placeholder, '', $search_advanced_content);
                         }
                     }
                 }
@@ -1275,7 +1289,7 @@ function get_form_list_view($properties) {
                     // and then the option was removed from the pick list.
                     foreach ($dynamic_fields[$key]['filters'] as $key_2 => $filter) {
                         // If this filter was not already added up above, then add it.
-                        if (!$ordered_filters[$key_2]) {
+                        if (!isset($ordered_filters[$key_2])) {
                             $ordered_filters[$key_2] = $filter;
                         }
                     }
@@ -2323,7 +2337,7 @@ function get_form_list_view($properties) {
             }
             
             // loop through all custom fields in order to prepare sql for search
-            foreach ($custom_fields as $custom_field) {
+            foreach ($reader_fields as $custom_field) {
                 // If this custom field is a pick list and allow multiple selection is enabled,
                 // or if this custom field is a check box, then prepare field in a certain way,
                 // so that multiple values may be retrieved.  We don't just use this type of query
@@ -2346,8 +2360,13 @@ function get_form_list_view($properties) {
                     $field = "(SELECT form_data.data FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $custom_field['id'] . "') LIMIT 1)";
                 }
                 
+                // if a field has already been added, then add an or
+                if ($sql_search != '') {
+                    $sql_search .= "OR ";
+                }
+
                 // add field to sql search
-                $sql_search .= "OR (" . $field . " LIKE '%" . escape(escape_like(prepare_form_data_for_input($search_query, $custom_field['type']))) . "%') ";
+                $sql_search .= "(" . $field . " LIKE '%" . escape(escape_like(prepare_form_data_for_input($search_query, $custom_field['type']))) . "%') ";
             }
             
             // wrap sql search in an and clause

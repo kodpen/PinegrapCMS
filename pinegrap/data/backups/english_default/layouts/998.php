@@ -171,7 +171,7 @@
                         <div class="form-group add-to-cart">
                             
                         <?php if ($quantity): ?>
-                                <input type="number" name="quantity" id="quantity" value="1" min="1" max="999999999" placeholder="QTY">
+                                <input type="text" inputmode="numeric" autocomplete="off" name="quantity" id="quantity" value="1" placeholder="QTY">
                         <?php endif ?>
 
                   		<button type="submit" class="btn btn-primary" style="margin-bottom:0"><?=h($add_button_label)?></button> 

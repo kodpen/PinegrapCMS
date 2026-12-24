@@ -17,8 +17,8 @@ module: order_receipt_notes, order_access_account, order_completion
 - `$item['member_line']` (HTML) is what a layout prints. A page's own layout file without it gets the line among `$order_receipt_messages`, above the order (`pg_order_receipt_layout_messages()`). The starter site's receipt page is such a layout.
 
 ## What is said when a subscription was sold and no card was saved?
-- Where the shop runs the renewals itself (iyzico, Stripe), an order that charges nothing today completes without a card, and no subscription is started. The customer reads on the receipt page, in its plain text and in the order e-mail that the subscription will not renew by itself. The shop gets one bell, one line in the log and a note on the order screen. The order completes as before.
-- The rule is `pg_subscription_checkout_card_step()`, no second one; an order whose card was saved says nothing. The subscription rows are written after the e-mail, so the completion's `card_saved` tells the e-mail (`pg_order_receipt_card_saved()`).
+- Where the shop runs the renewals itself on a driver that cannot save a card without a payment, an order that charges nothing today completes without a card, and no subscription is started. iyzico and Stripe save it (`subscriptions-save-card-checkout.md`). The customer reads on the receipt page, in its plain text and in the order e-mail that the subscription will not renew by itself. The shop gets one bell, one line in the log and a note on the order screen. The order completes as before.
+- The rule is `pg_subscription_checkout_card_step()`, no second one; an order whose card was saved says when it is charged instead. The subscription rows are written after the e-mail, so the completion's `card_saved` tells the e-mail (`pg_order_receipt_card_saved()`).
 - Bell action `subscription_no_card`, "No card #<number>", opens View Order; seen by whoever sees `access_waits`. A subscription's renewal order writes none.
 - The note on View Order is added by `pg_order_access_waiting_html()`, which the screen already calls.
 

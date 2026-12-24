@@ -1783,7 +1783,7 @@ $pages[] = array(
     'meta_description' => lang('An entry from the journal of the boutique.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Comment'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('New comment on the journal'),
+                                'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('New comment on the journal'), 'title'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('blog_post'),
@@ -1856,7 +1856,7 @@ $pages[] = array(
     'sitemap'  => false,
     // The label is the lower-case noun key: the shared 'Reply' is a verb button.
     'comments' => array('label' => lang('reply'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new reply to your conversation'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new reply to your conversation'), 'subject'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('conversation'),
@@ -2172,6 +2172,7 @@ $pages[] = array_merge($mail_settings, array(
 // written on the element for mail programs that drop the stylesheet.
 $mail_comment_tree = $widget_root(array(
     $el('div', '', lang('Comment List'), array(
+        pg_sw_part_comment_mail_about(),
         $loop(array(
             $mail_box(array(
                 $el('p', 'mb-1', lang('Name Line'), array(

@@ -5,7 +5,7 @@ module: marketplace_pricing_settings, local_order
 ---
 
 ## What did the hunt fix?
-- Trendyol and n11 kept the price and VAT rate of the old zone rate. The scheduled job (`marketplace_pricing_requeue` in `job.php`) compares the tax each account was last sent at (`mp_pricing_requeue_tax_check()`, `data/temp/mp_pricing_tax.json`: Tax switch and default rate) and queues the account's products when it moved. The first run only notes it.
+- Trendyol and n11 kept the price and VAT rate of the old zone rate. The scheduled job (`marketplace_pricing_requeue` in `job.php`) compares the tax each account was last sent at (`mp_pricing_requeue_tax_check()`, `data/temp/mp_pricing_tax.json`: Tax switch and the shop's own rate) and queues the account's products when it moved. The first run only notes it.
 - Products > bulk edit of the tax rate, and an import file with only `tax_rate` / `taxable` (`mp_pricing_tax_columns()`), queued nothing. Both now queue the products they change.
 - A counter sale open while the rate changed completed at a total the screen never showed ($59.00 shown, $60.00 taken). `pg_local_order_check()` compares `shown_total`, refuses once with a warning and redraws the cart; the next press completes. The API sends no `shown_total` and is not asked.
 

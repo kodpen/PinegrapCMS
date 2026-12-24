@@ -5,13 +5,14 @@ module: launch_journey
 ---
 
 ## Where is it and what does it hold?
-- `includes/fn/launch_journey.php`, loaded by `functions.php`; all pure, tests in `tests/launch_journey_test.php`. The card, the go-live check and the API read it (`launch-journey.md`).
+- `includes/fn/launch_journey.php`, loaded by `functions.php`; all pure (`tests/launch_journey_test.php`). The card, the go-live check and the API read it (`launch-journey.md`).
 - Purposes: shop, company, association, school, clinic, agency, blog, other (`pg_launch_journey_purposes()`); anything else is other.
 - Steps (`pg_launch_journey_steps()`): every path starts with domain_ssl.
 - A shop, or a site of any purpose with the shop on and a product on sale (fact `shop_sells`), adds payment_live; a clinic, or a site whose published template places the booking widget (fact `booking_template`, [[design-template-booking]]), booking_hours after domain_ssl; a blog puts search_open and search_tools before mail; then mail, legal, search_open, search_tools, backups, cron, team. maintenance is a go-live check only, never a card step.
+- taxes_shipping, while one is missing: [[launch-journey-taxes-shipping]].
 
 ## What are the facts?
-- One array the caller fills from the functions that already decide each answer; the file header lists every key and its source. A missing key: the step is unknown and never blocks.
+- One array the caller fills from the deciding functions; the file header lists every key and its source. A missing key: unknown.
 
 ## When does a step block, warn or neither?
 - `pg_launch_journey_rule($key, $facts, $purpose)` answers state (done, todo, unknown), level (blocker, warning, none) and a reason code.

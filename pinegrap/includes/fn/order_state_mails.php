@@ -153,13 +153,16 @@ function pg_order_state_mails_restored($order_id, $cancelled_at)
     $order = array('id' => $order_id);
 
     try {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
+
+        $to = pg_order_mail_address($order_id);
         $order = db_item("SELECT * FROM orders WHERE id = '" . $order_id . "'");
 
-        if (!is_array($order) || !pg_order_state_restored_mail_due($order, pg_order_state_cancel_mail_setting()) || pg_order_state_cancel_mail_refused($order, $cancelled_at)) {
+        if (!is_array($order) || !pg_order_state_restored_mail_due($order, pg_order_state_cancel_mail_setting(), $to) || pg_order_state_cancel_mail_refused($order, $cancelled_at)) {
             return;
         }
 
-        $sent = pg_order_state_restored_mail_send($order);
+        $sent = pg_order_state_restored_mail_send($order, $to);
     } catch (Throwable $error) {
         pg_order_state_mails_error('Restore e-mail of order ' . $order_id, $error);
         $sent = false;
@@ -221,16 +224,17 @@ function pg_order_state_cancel_mail_setting()
  * Whether the customer of a restored order was written to by its
  * cancellation, by the conditions the cancellation itself asks. Pure.
  *
- * @param array $order   orders row: status, type, billing_email_address
- * @param bool  $setting pg_order_state_cancel_mail_setting()
+ * @param array  $order   orders row: status, type
+ * @param bool   $setting pg_order_state_cancel_mail_setting()
+ * @param string $to      pg_order_mail_address(), where the cancellation went
  * @return bool
  */
-function pg_order_state_restored_mail_due(array $order, $setting)
+function pg_order_state_restored_mail_due(array $order, $setting, $to)
 {
     return $setting
         && in_array((string) ($order['status'] ?? ''), array('complete', 'exported'), true)
         && pg_order_cancellation_mails_customer($order)
-        && (strpos(trim((string) ($order['billing_email_address'] ?? '')), '@') !== false);
+        && ((string) $to !== '');
 }
 
 /**
@@ -305,10 +309,11 @@ function pg_order_state_restored_mail_body(array $data)
  * Hands the e-mail to the mail queue, in the language the customer ordered
  * in: staff restore the order, and the mail does not speak theirs.
  *
- * @param array $order orders row
+ * @param array  $order orders row
+ * @param string $to    pg_order_mail_address()
  * @return bool sent or queued
  */
-function pg_order_state_restored_mail_send(array $order)
+function pg_order_state_restored_mail_send(array $order, $to)
 {
     $customer = pg_person_name($order['billing_first_name'] ?? '', $order['billing_last_name'] ?? '', $order['billing_country'] ?? '');
     $from_name = (defined('ORGANIZATION_NAME') && (ORGANIZATION_NAME !== ''))
@@ -328,8 +333,8 @@ function pg_order_state_restored_mail_send(array $order)
         );
     });
 
-    return (bool) email(array(
-        'to'                 => trim((string) $order['billing_email_address']),
+    $sent = (bool) email(array(
+        'to'                 => (string) $to,
         'to_name'            => $customer,
         'from_name'          => $from_name,
         'from_email_address' => EMAIL_ADDRESS,
@@ -340,6 +345,12 @@ function pg_order_state_restored_mail_send(array $order)
         'source'             => 'order:' . (int) $order['id'],
         'queue'              => true,
     ));
+
+    if ($sent) {
+        pg_order_mail_to_contact_log($order, $to, $mail['subject']);
+    }
+
+    return $sent;
 }
 
 /**

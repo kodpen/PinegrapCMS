@@ -790,7 +790,7 @@ function _render_system_widget_set_password($tree_json, $widget_id, $cfg = array
         $user = db_item(
             "SELECT user_email AS email, token_timestamp FROM user
              WHERE token = '" . e(hash('sha256', $token)) . "'" . pg_user_enabled_sql() . " LIMIT 1");
-        if (!is_array($user) || empty($user['email'])) {
+        if (!is_array($user) || empty($user['email']) || pg_set_password_token_refused($token)) {
             $state = 'invalid';
             $error = pg_set_password_token_message('invalid', $forgot_url);
         } elseif (((int)$user['token_timestamp'] + 86400) < time()) {
@@ -1051,7 +1051,7 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
     // contact has a mobile number; it starts from the person's last SMS
     // answer in the consent log, ticked when there is none.
     $sms_offered = ($mode === 'edit')
-        || pg_consent_sms_offered(pg_consent_sms_number_known(pg_consent_sms_contact_number($contact_id)));
+        || pg_consent_sms_offered(pg_consent_sms_contact_known($contact_id));
 
     $lf = new liveform('email_preferences');
     $submitted = $lf->field_in_session('token');
@@ -1188,10 +1188,7 @@ function pg_address_book_remove_url($software_path, $id, $send_to = '')
 // off, and for a link the page's dialog does not know.
 function pg_address_book_remove_question($action, $label, $back_url)
 {
-    // The secure page's colour theme is set by a script; without one a dark
-    // browser would write light text on the light card.
-    return '<noscript><style>:root{color-scheme:light}</style></noscript>'
-        . '<p class="mb-7 text-break">' . h(lang(array('string' => '{var:1} will be removed.', 'vars' => array($label)))) . '</p>'
+    return '<p class="mb-7 text-break">' . h(lang(array('string' => '{var:1} will be removed.', 'vars' => array($label)))) . '</p>'
         . '<form method="post" action="' . h($action) . '" class="d-flex flex-wrap gap-3">' . get_token_field()
         . '<button type="submit" class="btn btn-solid theme-danger">' . h(lang('Remove')) . '</button>'
         . '<a href="' . h($back_url) . '" class="btn btn-outline theme-secondary">' . h(lang('Cancel')) . '</a>'
@@ -3226,7 +3223,7 @@ function pg_account_email_send_welcome($user_id, $type, $widget_id)
     $set = pg_account_email_setting($type, 'welcome', $widget_id);
     if ($set['page_id'] <= 0) {
         if ($set['chosen'] > 0) {
-            log_activity(lang('The welcome e-mail was not sent because its page is no longer available.'));
+            log_activity(pg_log_lang(array('string' => 'The welcome e-mail was not sent because its page is no longer available.')));
         }
         return false;
     }
@@ -3285,7 +3282,7 @@ function pg_account_email_send_reset($user_id, $to, $link, $token, $set)
         'set_password_url' => (string)$link,
     ));
     if (!pg_account_email_has_link($body, $token)) {
-        log_activity(lang('The password reset e-mail page shows no set password link, so the built-in e-mail was sent.'));
+        log_activity(pg_log_lang(array('string' => 'The password reset e-mail page shows no set password link, so the built-in e-mail was sent.')));
         return false;
     }
 

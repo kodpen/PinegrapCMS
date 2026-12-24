@@ -3250,26 +3250,15 @@
         return html + '</div>';
     }
 
-    function when(unix) {
-        if (!unix) {
-            return '';
-        }
-
-        var d = new Date(unix * 1000);
-        var pad = function (n) { return (n < 10 ? '0' : '') + n; };
-
-        return pad(d.getHours()) + ':' + pad(d.getMinutes());
-    }
-
     // The list's head: the time today, the date before.
     function day(unix) {
         if (!unix) {
             return '';
         }
 
-        var d = new Date(unix * 1000);
+        var dates = window.PGWsDates;
 
-        return (d.toDateString() === new Date().toDateString()) ? when(unix) : d.toLocaleDateString();
+        return dates.text(unix, dates.text(unix, 'iso') === dates.text(Date.now() / 1000, 'iso') ? 'time' : 'date');
     }
 
     /* ------------------------------------------------------------------

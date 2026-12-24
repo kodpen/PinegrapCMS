@@ -261,7 +261,8 @@ function erp_import_guess_field($header)
  *
  * A byte order mark is dropped. Bytes that are not valid UTF-8 are taken to be
  * the Windows Turkish code page, which is what a Turkish Excel writes and a
- * superset of ISO-8859-9. CR-only and CR-LF endings both become LF so
+ * superset of ISO-8859-9; a file in the code page of Japan, China, Korea or
+ * Thailand is read as that (pg_csv_country_encoding()). CR-only and CR-LF endings both become LF so
  * fgetcsv() sees one convention.
  *
  * @param string $bytes
@@ -283,8 +284,14 @@ function erp_import_to_utf8($bytes, &$encoding = '')
     }
 
     if (($encoding === 'UTF-8') && !mb_check_encoding($bytes, 'UTF-8')) {
-        $encoding = erp_import_fallback_encoding();
-        $bytes = mb_convert_encoding($bytes, 'UTF-8', $encoding);
+        $encoding = pg_csv_country_encoding($bytes, function_exists('pg_tr_source_language') ? pg_tr_source_language() : '');
+
+        if ($encoding !== '') {
+            $bytes = pg_csv_country_utf8($bytes, $encoding);
+        } else {
+            $encoding = erp_import_fallback_encoding();
+            $bytes = mb_convert_encoding($bytes, 'UTF-8', $encoding);
+        }
     }
 
     return str_replace(array("\r\n", "\r"), "\n", $bytes);

@@ -5456,7 +5456,7 @@ function ws_handle_action($action, $request)
                 return ws_action_error($result['error']);
             }
 
-            return ws_action_ok(array('decision_id' => $result['decision_id']));
+            return ws_action_ok(array('decision_id' => $result['decision_id'], 'warnings' => $result['warnings'] ?? array()));
 
         // The next slice of a bulk change being applied (bulk.php): the
         // screen of the person who applied it carries it on.
@@ -5981,7 +5981,7 @@ function ws_handle_action($action, $request)
                 return $error;
             }
 
-            return ws_action_ok(array('lines' => $saved['lines'], 'decision_id' => $saved['decision_id']));
+            return ws_action_ok(array('lines' => $saved['lines'], 'decision_id' => $saved['decision_id'], 'off_sale' => $saved['off_sale']));
 
         // A new product or product group from the drawer's new mode
         // (quick_edit.php): off sale unless ticked, kept as an applied

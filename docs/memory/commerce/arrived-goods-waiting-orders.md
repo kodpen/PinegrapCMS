@@ -11,7 +11,8 @@ module: stock_waiting
 ## Which writers ask it?
 - `pg_product_stock_changed()` for the sources `panel`, `barcode`, `bulk_edit`, `count`: product screen, list and file manager cells, both bulk edits, barcode increase, the short pick's count.
 - By themselves: `erp_stock_apply_pending()` (purchase invoices, sales returns), `erp_stock_count_apply()`, the product import, `api_inventory_apply()` (Site API), `ws_change_write_stock()`.
-- `pg_stock_transfer()` calls `pg_stock_waiting_serve()`: units reach the location where an order waits. Only then a transfer lowers the total, and only then it is announced.
+- `pg_stock_transfer()` calls `pg_stock_waiting_serve()`: units reach the location where an order waits. One announcement follows, when the total is another than before.
+- Opening a location that was closed to sale (`pg_stock_location_set_closed()`, `stock-locations-closed.md`): right after its commit.
 - Not: a supplier feed's stock (what the supplier holds, nothing came in), a cancel's or a deleted order's put-back, a bundle (its components are served), a product whose tracking was just switched on.
 
 ## Which lines wait, for how many units?
@@ -21,7 +22,7 @@ module: stock_waiting
 
 ## How is it kept right beside other writers?
 - `GET_LOCK` per product: the second of two deliveries reads what the first gave. The units leave by the guarded stock writer, then the line is raised only over the `stock_taken` it was read with and while its order stands; else the units go back.
-- With stock locations a line takes at its order's location only. The stock history shows the take as reason `checkout` with the order number and a note.
+- With stock locations a line takes at its order's location only, and nowhere while that one is closed to sale. The stock history shows the take as reason `checkout` with the order number and a note.
 - A cancel gives the units back by its own path, since `stock_taken` holds them.
 
 ## What is said?

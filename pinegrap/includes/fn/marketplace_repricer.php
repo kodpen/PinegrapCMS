@@ -468,7 +468,7 @@ function mp_repricer_run($account, $values, $now)
     $ids = array_map('intval', array_keys($values));
     $products = array();
 
-    foreach ((array) db_items("SELECT id, price, taxable, tax_rate, brand FROM products
+    foreach ((array) db_items("SELECT id, price, taxable, tax_rate, brand" . pg_shop_tax_class_sql() . " FROM products
         WHERE id IN (" . implode(',', $ids) . ")") as $row) {
         $products[(int) $row['id']] = $row;
     }

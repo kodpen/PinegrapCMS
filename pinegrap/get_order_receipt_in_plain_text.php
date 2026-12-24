@@ -622,10 +622,10 @@ function get_order_receipt_in_plain_text_content($order_id)
     // is not open, or once the order is cancelled.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
     $access_messages = pg_order_access_receipt_messages($order_id);
-    $no_renewal_text = pg_order_receipt_no_renewal_text($receipt_notes);
+    $renewal_text = pg_order_receipt_renewal_text($receipt_notes);
 
-    if ($no_renewal_text !== '') {
-        $output_order_receipt_messages .= $no_renewal_text . "\n" . "\n";
+    if ($renewal_text !== '') {
+        $output_order_receipt_messages .= $renewal_text . "\n" . "\n";
     }
 
     foreach (array_filter($access_messages) as $access_message) {
@@ -838,6 +838,10 @@ function get_order_receipt_in_plain_text_content($order_id)
     $custom_field_1 = $row['custom_field_1'];
     $custom_field_2 = $row['custom_field_2'];
     $po_number = $row['po_number'];
+
+    // The buyer's note, read as the order's other columns are.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+    $output_order_note = pg_order_note_mail_text($row['notes'] ?? '');
     $tax_exempt = $row['tax_exempt'];
     $payment_method = pg_order_payment_method_shown(array('id' => $order_id) + $row);
     $payment_confirming_note = pg_order_payment_confirming_note($row);
@@ -1100,6 +1104,7 @@ function get_order_receipt_in_plain_text_content($order_id)
         $output_billing_information .
         $output_billing_form .
         "\n" .
+        $output_order_note .
         $output_applied_gift_cards .
         $output_payment_information .
         $output_auto_registration;

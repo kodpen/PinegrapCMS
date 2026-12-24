@@ -25,7 +25,7 @@ module: cash_on_delivery
 - An extra charge for paying at the door, and a limit by country, sum or product: Offline Payment has its switch, the per-order permission and the page's own setting only.
 
 ## What was left?
-- Decisions: #19401 the invoice's payment method, #19402 many payments at once, #19404 the due date, #19405 orders with nothing to deliver.
+- Decision: #19402 many payments at once.
 - Held files: #19403 the Order View widget's timeline, #19406 the Geliver amount after a return invoice.
 - The search box (Ctrl+K) does not find a tracking number.
 - Not tried: a real carrier label, a texted code, a designed site's order page, a market's currency.

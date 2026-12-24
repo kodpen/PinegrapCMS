@@ -14,7 +14,7 @@ module: classic_catalog
 - `$items` holds the 100, `$number_of_items` the total found. The sentence is printed above the layout, not by it, so a layout file written before the limit shows it too and needs no change.
 
 ## Does browsing a product group have the limit?
-- No: a cut there would hide products. A group with thousands of products still prints all of them.
+- No: a cut there would hide products. A large group is shown in pages, every product reachable ([[classic-catalog-pages]]).
 
 ## Who must keep all matches?
 - Nobody reads this page's search: the page's RSS feed and its ItemList data are off while it searches, and the search index renders it without a term. The Search Results widget calls `get_catalog_search_results()` itself, uncut, and pages its rows.

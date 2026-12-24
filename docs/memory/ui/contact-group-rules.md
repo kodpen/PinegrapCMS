@@ -11,9 +11,9 @@ module: audiences
 ## How does the editor work?
 - `assets/js/pg_audience_editor.js` (served as written, no bundle) reads its config from `data-pg-audience`: `pg_audience_editor_data()` (conditions with family, value kind, operators and labels; fields, consents, statuses, the per-level cap), the stored rules, the names of the records they pick (`pg_audience_ref_labels()`), the texts.
 - It keeps the hidden `rules` field as the JSON of `pg_audience_rules_clean()`; the server cleans it again on save. One "group of conditions" level under the top one, each level all/any. Changing a condition or operator redraws only that row.
-- Money is typed in a text box (`pg_typed_amount.js`; an unreadable amount stops the save) and stored in minor units. Product, product group, contact group, form and form field are `data-pg-combobox` selects searching `edit_contact_group.php?request=pick&kind=…&q=` (`pg_audience_picker_search()`, role < 3, JSON).
+- Money is typed in a text box (`pg_typed_amount.js`; an unreadable amount stops the save) and stored in minor units. Product, product group, contact group, form, form field and bookable service are `data-pg-combobox` selects searching `edit_contact_group.php?request=pick&kind=…&q=` (`pg_audience_picker_search()`, role < 3, JSON).
 - The count line asks `api.php` `audience_count` (any_role row, handler refuses role 3, token) 600 ms after the last change: `pg_audience_count()` and `pg_audience_count_text()` (exact under 100, then "about" rounded to 10, 100 or 1,000).
-- Refresh now (only on a group already saved as dynamic) calls `audience_refresh` until `done` (`core/audiences-recompute.md`); it uses the saved rules. The button is disabled only while a request runs.
+- Refresh now (only on a group already saved as dynamic) calls `audience_refresh` until `done` (`core/audiences-recompute.md`); it uses the saved rules.
 
 ## What does a save write?
 - `pg_audience_editor_posted()`: `kind` is `dynamic` only with the switch on; the cleaned rules are stored either way, so switching back to static keeps them. Dynamic with no condition is refused with a message.

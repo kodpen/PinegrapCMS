@@ -21,7 +21,7 @@ module: widgets_cart
 - `min` and `step` do nothing on a text box, so the page's stepper script (`_pg_qty_stepper_inline_js()`) holds 0 as the least itself, reads a figure grouped by thousands whole and steps the box with the arrow keys. A `max` the designer gave is kept.
 
 ## What do the classic pages do?
-- The classic cart, Express Order, order form and product page refuse what they cannot read, but their layouts still draw a number box: "1,5" typed in an English Chromium reaches them as 15.
+- The classic cart, Express Order, order form and product page refuse what they cannot read; their boxes are text too: [[storefront-quantity-boxes-text]].
 
 Tests: `tests/cart_refusals_test.php`.
 

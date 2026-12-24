@@ -1127,8 +1127,8 @@ function comments_widget_email_test_fold($body, $var)
 function test_comments_widget_email_mail_functions_folded_back()
 {
 	$frozen = array(
-		'send_comment_email_to_custom_form_submitter' => array('$comments_submitter_email_page_id', 'cb2286300c63d733f2c12a684c2ff9d136b98be4', 6332),
-		'send_comment_email_to_watchers' => array('$comments_watcher_email_page_id', 'baeb95c38158c105ea3900501bfea0ee7b10c685', 8694),
+		'send_comment_email_to_custom_form_submitter' => array('$comments_submitter_email_page_id', 'a6bfd4bc10d44f4c3a50211d6b8f62e0cf5fd72e', 6291),
+		'send_comment_email_to_watchers' => array('$comments_watcher_email_page_id', '8615578889bbd007289c3cc95d2590974c45473b', 8653),
 	);
 
 	foreach ($frozen as $fn => $want) {
@@ -1250,7 +1250,7 @@ function test_comments_widget_email_renderer_wiring()
 	pg_assert_true(($gone !== false) && ($gone < strpos($branch, 'pg_comments_widget_draw(')), 'an item whose address is gone is not drawn');
 	pg_assert_contains('$reply_ok = !$review && pg_comments_email_reply_ok(', $branch, 'no reply link under a product');
 	pg_assert_contains("'query' => \$query,", $branch, 'the links take the item\'s address');
-	pg_assert_contains("'item_name' => \$is_item ? pg_comment_item_name(\$type, \$item) : '',", $branch, 'the item\'s name');
+	pg_assert_contains("'item_name' => pg_comment_mail_item_name(\$thread_page, \$type, \$item),", $branch, 'the item\'s name');
 	pg_assert_same(1, substr_count($branch, 'pg_comments_widget_draw('), 'one draw');
 
 	$data = comments_widget_email_test_php_body('pg_comments_email_draw_data');

@@ -63,7 +63,8 @@ $query =
     "SELECT
         order_number,
         order_date,
-        status
+        status,
+        notes
     FROM orders
     WHERE orders.id = ?";
 $result = db_q($query, array((string) $ship_to['order_id'])) or output_error('Query failed.');
@@ -93,6 +94,11 @@ if ($ship_to['shipping_method_name'] != '') {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/recipient_answers.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 $output_ship_to_answers = pg_recipient_answers_html(pg_recipient_answers_rows($ship_to['id']));
+
+// What the buyer wrote with the order: it stands on the slip of each of its
+// recipients, since nothing says which parcel it is about.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+$output_order_note = pg_order_note_print_html($order['notes'], '<strong>' . h(lang('Buyer\'s note')) . '</strong>', 'slip_note');
 
 // A slip printed or opened after the order was cancelled must not send it.
 $output_cancelled = pg_pick_order_cancelled($order['status'])
@@ -346,6 +352,13 @@ foreach ($order_items as $order_item) {
             padding: .5em;
         }
 
+        .slip_note{
+            border: #aaaaaa 1px solid;
+            margin-bottom: 1em;
+            overflow-wrap: anywhere;
+            padding: .3em;
+        }
+
         .slip_contents{
             margin-top: .3em;
         }
@@ -452,6 +465,7 @@ foreach ($order_items as $order_item) {
                     </td>
                 </tr>
             </table>
+            ' . $output_order_note . '
             ' . $output_ship_to_answers . '
             <table class="order_items">
                 <thead>

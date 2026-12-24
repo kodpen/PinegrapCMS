@@ -97,26 +97,28 @@ function test_sms_codes_queue_options()
 // an order put on the member's account, and only while the event is on.
 function test_sms_codes_cod_applies()
 {
-	pg_assert_true(pg_sms_cod_applies('Offline Payment', false, true));
-	pg_assert_false(pg_sms_cod_applies('Offline Payment', true, true), 'on account');
-	pg_assert_false(pg_sms_cod_applies('Offline Payment', false, false), 'event off');
-	pg_assert_false(pg_sms_cod_applies('Credit/Debit Card', false, true), 'card');
-	pg_assert_false(pg_sms_cod_applies('Pay With Iyzico', false, true), 'redirect');
+	pg_assert_true(pg_sms_cod_applies('Offline Payment', false, true, true));
+	pg_assert_false(pg_sms_cod_applies('Offline Payment', true, true, true), 'on account');
+	pg_assert_false(pg_sms_cod_applies('Offline Payment', false, true, false), 'no goods: no code is asked for');
+	pg_assert_false(pg_sms_cod_applies('Offline Payment', false, false, true), 'event off');
+	pg_assert_false(pg_sms_cod_applies('Credit/Debit Card', false, true, true), 'card');
+	pg_assert_false(pg_sms_cod_applies('Pay With Iyzico', false, true, true), 'redirect');
 	pg_assert_same('cod_code', pg_sms_code_event('cod'));
 	pg_assert_same('', pg_sms_code_event('other'));
 }
 
-// Cash on delivery is one rule: an Offline Payment order not put on the
-// ERP account while the SMS Messages card's cod_code event is on.
+// Cash on delivery is one rule: an Offline Payment order that hands goods
+// over, not put on the ERP account, while the SMS Messages card's cod_code event is on.
 function test_sms_codes_order_is_cod()
 {
-	pg_assert_true(pg_order_is_cod('Offline Payment', false, true));
-	pg_assert_true(pg_order_is_cod('Offline Payment', 0, true), 'erp_on_account 0 as read from the row');
-	pg_assert_false(pg_order_is_cod('Offline Payment', true, true), 'on account');
-	pg_assert_false(pg_order_is_cod('Offline Payment', '1', true), 'erp_on_account 1 as read from the row');
-	pg_assert_false(pg_order_is_cod('Offline Payment', false, false), 'event off: a bank transfer');
-	pg_assert_false(pg_order_is_cod('Credit/Debit Card', false, true), 'card');
-	pg_assert_false(pg_order_is_cod('On Account', false, true), 'the checkout choice of the ERP account');
+	pg_assert_true(pg_order_is_cod('Offline Payment', false, true, true));
+	pg_assert_true(pg_order_is_cod('Offline Payment', 0, true, true), 'erp_on_account 0 as read from the row');
+	pg_assert_false(pg_order_is_cod('Offline Payment', true, true, true), 'on account');
+	pg_assert_false(pg_order_is_cod('Offline Payment', '1', true, true), 'erp_on_account 1 as read from the row');
+	pg_assert_false(pg_order_is_cod('Offline Payment', false, false, true), 'event off: a bank transfer');
+	pg_assert_false(pg_order_is_cod('Credit/Debit Card', false, true, true), 'card');
+	pg_assert_false(pg_order_is_cod('On Account', false, true, true), 'the checkout choice of the ERP account');
+	pg_assert_false(pg_order_is_cod('Offline Payment', false, true, false), 'no goods: a download or a booking');
 }
 
 // The event's stored switch decides, never the provider's readiness: an SMS
@@ -145,8 +147,9 @@ function test_sms_codes_cod_event_on_ignores_the_provider()
 function test_sms_codes_order_is_cod_sql()
 {
 	pg_assert_same('(0 = 1)', pg_order_is_cod_sql(false, true));
-	pg_assert_same("((orders.payment_method = 'Offline Payment') AND (orders.erp_on_account = 0))", pg_order_is_cod_sql(true, true));
-	pg_assert_same("(o.payment_method = 'Offline Payment')", pg_order_is_cod_sql(true, false, 'o'), 'no erp_on_account column: nothing is on account');
+	pg_assert_same("((orders.payment_method = 'Offline Payment') AND (orders.erp_on_account = 0) AND " . pg_order_hands_over_sql() . ")", pg_order_is_cod_sql(true, true));
+	pg_assert_same("((o.payment_method = 'Offline Payment') AND " . pg_order_hands_over_sql('o') . ")", pg_order_is_cod_sql(true, false, 'o'), 'no erp_on_account column: nothing is on account');
+	pg_assert_contains('(handed.order_id = o.id) AND (handed.ship_to_id > 0)', pg_order_hands_over_sql('o'), 'a line that points to a recipient');
 }
 
 // What is left to collect: the total until paid_at is set, plus what the

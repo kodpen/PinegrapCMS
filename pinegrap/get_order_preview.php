@@ -310,6 +310,9 @@ function get_order_preview_content($properties) {
                 $donations_exist_in_non_recurring = false;
                 $donations_exist_in_recurring = false;
 
+                // preorder_label: "Pre-order, ships from <date>", '' when none runs.
+                $order_items = pg_preorder_label_rows($order_items, 'product_id');
+
                 // loop through order items
                 foreach ($order_items as $order_item) {
                     $order_item_id = $order_item['id'];
@@ -372,6 +375,8 @@ function get_order_preview_content($properties) {
                         }
                     }
                     
+                    $output_description .= pg_preorder_note_html($order_item['preorder_label']);
+
                     // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to description
                     if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
                         $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
@@ -1572,6 +1577,11 @@ function get_order_preview_content($properties) {
                 $output_hosted_card_open = ($output_hosted_card !== '') ? '<div data-pg-eo-cc-fields>' : '';
                 $output_hosted_card_close = ($output_hosted_card !== '') ? '</div>' : '';
 
+                // Nothing to pay today, and the card is saved for a subscription.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
+                $card_saved_text = ($card_charge_total > 0) ? '' : pg_subscription_checkout_card_text((int) ($_SESSION['ecommerce']['order_id'] ?? 0), 'preview');
+                $output_card_saved = ($card_saved_text !== '') ? '<p class="card_saved_message" style="margin: 0 0 .75em">' . h($card_saved_text) . '</p>' : '';
+
                 $output_payment_methods .=
                     '<div class="payment data" style="margin-bottom: 1em">
                         <div style="margin-bottom: 10px">' .
@@ -1579,7 +1589,7 @@ function get_order_preview_content($properties) {
                             '<label for="payment_method_credit_debit_card"> ' . h(lang('Credit/Debit Card')) . '</label>
                         </div>
                         <div id="credit_debit_card_fields" class="credit_debit_card" style="margin-top: .25em">
-                            ' . $output_hosted_card . $output_hosted_card_open . '
+                            ' . $output_card_saved . $output_hosted_card . $output_hosted_card_open . '
                             <table>
                                 <tr>
                                     <td
@@ -2022,6 +2032,7 @@ function get_order_preview_content($properties) {
         $purchase_now_button = false;
         $installment = false;
         $installment_table = '';
+        $card_saved_text = '';
         $threedsecure = false;
         $threedsecure_required = '';
         // The billing block and the purchase button are only assembled when the
@@ -2233,6 +2244,9 @@ function get_order_preview_content($properties) {
                 $recipient['non_donations_in_recurring'] = false;
                 $recipient['donations_in_nonrecurring'] = false;
                 $recipient['donations_in_recurring'] = false;
+
+                // preorder_label: "Pre-order, ships from <date>", '' when none runs.
+                $recipient['items'] = pg_preorder_label_rows($recipient['items'], 'product_id');
 
                 foreach ($recipient['items'] as $item_key => $item) {
 
@@ -3033,6 +3047,11 @@ function get_order_preview_content($properties) {
                     // assets/js/payment_hosted.js moves it into the layout's card section
                     // and switches the layout's card inputs off.
                     $system .= _eo_hosted_card_html((int) round((($total_with_surcharge > 0) ? $total_with_surcharge : $total) * 100));
+
+                    // Nothing to pay today, and the card is saved for a subscription:
+                    // the layout says so above its card fields.
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
+                    $card_saved_text = ($total > 0) ? '' : pg_subscription_checkout_card_text((int) ($_SESSION['ecommerce']['order_id'] ?? 0), 'preview');
                 }
 
                 // If PayPal Express Checkout payment method should be shown, then prepare.
@@ -3234,9 +3253,13 @@ function get_order_preview_content($properties) {
             }
         }
 
+        // A layout of the page's own that has no place for it says it above
+        // the order.
+        $card_saved_message = ($card_saved_text !== '') ? pg_subscription_card_saved_page_message($card_saved_text, $page_id, $number_of_payment_methods > 1) : '';
+
         $layout_data = array(
             'page_id' => $page_id,
-            'messages' => $form->get_messages() . $access_account_line,
+            'messages' => $form->get_messages() . $access_account_line . $card_saved_message,
             'access_account_line' => $access_account_line,
             'form' => $form,
             'attributes' => $attributes,
@@ -3330,6 +3353,7 @@ function get_order_preview_content($properties) {
             'currency_system' => $currency_system,
             'installment' => $installment,
             'installment_table' => $installment_table,
+            'card_saved_text' => $card_saved_text,
             'threedsecure' => $threedsecure,
             'threedsecure_required' => $threedsecure_required);
 

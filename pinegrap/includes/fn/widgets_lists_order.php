@@ -464,6 +464,8 @@ function pg_sw_list_order_sources()
 // binding): the twin of the editor's SW_*_ENTITY_TOKENS list.
 function pg_sw_list_order_entity_tokens($entity)
 {
+    // The bare figure's label says which unit the site is on.
+    $size = array(pg_measure_unit_label('length', pg_site_metric_units()));
     $labels = array(
         'ship_to' => array(
             '__ship_to_name'            => lang('Ship-to name'),
@@ -485,9 +487,12 @@ function pg_sw_list_order_entity_tokens($entity)
         ),
         'product' => array(
             '__keywords'            => lang('Keywords'),
-            '__length'              => lang('Length'),
-            '__width'               => lang('Width'),
-            '__height'              => lang('Height'),
+            '__length'              => lang(array('string' => 'Length (number, in {var:1})', 'vars' => $size)),
+            '__length_with_unit'    => lang('Length (with unit)'),
+            '__width'               => lang(array('string' => 'Width (number, in {var:1})', 'vars' => $size)),
+            '__width_with_unit'     => lang('Width (with unit)'),
+            '__height'              => lang(array('string' => 'Height (number, in {var:1})', 'vars' => $size)),
+            '__height_with_unit'    => lang('Height (with unit)'),
             '__minimum_quantity'    => lang('Minimum order quantity'),
             '__maximum_quantity'    => lang('Maximum order quantity'),
             '__preparation_days'    => lang('Preparation time (days)'),
@@ -621,7 +626,8 @@ function pg_sw_order_parcels($rows, $default, $methods)
 
 // The order view's timeline events once the order is settled: a cancelled
 // order ships nothing, so its checkout estimates (Estimated shipping,
-// Estimated delivery) are left out; a step a record backs stays. Pure.
+// Estimated delivery) are left out; a step a record backs stays, "Returned
+// to sender" too (pg_sw_order_returned_step()). Pure.
 function pg_sw_order_steps_settled($events)
 {
     $events = is_array($events) ? $events : array();
@@ -630,7 +636,35 @@ function pg_sw_order_steps_settled($events)
         if (is_array($e) && isset($e['kind']) && $e['kind'] === 'cancelled' && !empty($e['ts'])) $cancelled = true;
     }
     if (!$cancelled) return $events;
-    return array_values(array_filter($events, function ($e) { return !is_array($e) || empty($e['estimate']); }));
+    return array_values(array_filter($events, function ($e) { return !is_array($e) || empty($e['estimate']) || !empty($e['returned']); }));
+}
+
+// The timeline step of an address the carrier brings its parcels back from.
+// $name: the recipient, '' when the whole order comes back; $date as the
+// timeline prints it. It takes the delivery step's place and is of its kind,
+// marked as not delivered: the timeline saved in a site's design has an icon
+// for the kinds it knows, and draws this one with the grey box. Pure.
+function pg_sw_order_returned_step($name, $date)
+{
+    return array(
+        'label'    => lang('Returned to sender'),
+        'ts'       => (string)$date,
+        'kind'     => 'delivered',
+        'estimate' => true,
+        'returned' => true,
+        'note'     => (string)$name,
+    );
+}
+
+// A recipient's ship_tos row whose parcels all come back: without the days
+// it was to arrive, which the order view would name as a delivery to come.
+// Pure.
+function pg_sw_order_returned_recipient($ship_to)
+{
+    foreach (array('arrival_date', 'delivery_date') as $column) {
+        if (isset($ship_to[$column])) $ship_to[$column] = '';
+    }
+    return $ship_to;
 }
 
 // When the order view's "Payment Received" step happened, a unix time, 0

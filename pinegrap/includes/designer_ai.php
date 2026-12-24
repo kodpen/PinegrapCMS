@@ -3639,9 +3639,7 @@ function pg_design_ai_workspace()
         return false;
     }
 
-    if (!function_exists('ws_ai_config')) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
-    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
     return function_exists('ws_ai_config') && function_exists('ws_claude_config');
 }

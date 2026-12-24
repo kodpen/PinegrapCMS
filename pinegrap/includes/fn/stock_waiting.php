@@ -235,6 +235,10 @@ function pg_stock_waiting_plan_now($product_id, $total = null)
 
     $locations = pg_stock_has_locations() ? pg_stock_locations() : array();
 
+    // Units at a location closed to sale are nobody's, also when the order's
+    // own location was closed since: its line waits.
+    $available = array_diff_key($available, array_flip(pg_stock_closed_ids($locations)));
+
     foreach ($lines as $index => $line) {
         $lines[$index]['location_id'] = $locations ? (int) pg_stock_resolve_location($locations, $line['stock_location_id']) : 0;
 

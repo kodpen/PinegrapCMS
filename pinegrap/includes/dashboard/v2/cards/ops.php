@@ -217,7 +217,7 @@ function pg_dashboard_v2_card_ops($user, $period, $compare)
                 : '',
             $shipping['late'] ? 'bad' : 'warn',
             lang('All Orders'),
-            // The list's unshipped filter over the lane's window.
+            // The list's quick filter "To ship" over the lane's window.
             pg_dashboard_ops_shipping_list_url($shipping['window_days'], $now),
             lang(array('string' => 'Nothing waiting from the last {var:1} days.', 'vars' => $shipping['window_days'])),
             // Counted in orders, drawn per recipient: an order left out of

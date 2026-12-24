@@ -10,7 +10,7 @@ module: subscriptions
 - An earlier payment the order still keeps (`pi_…`) is given back or cancelled first (`pg_payment_stripe_earlier_with()`).
 
 ## What does the form need?
-- `prepare()` with amount 0: `client.mode` `setup`, currency and method types; no amount, capture method or `setup_future_usage`. `payment_hosted.js` builds the Payment Element from it. No page asks for it yet: `_eo_hosted_card_html()` draws nothing for 0.
+- `prepare()` with amount 0: `client.mode` `setup`, currency and method types; no amount, capture method or `setup_future_usage`. `payment_hosted.js` builds the Payment Element from it. `_eo_hosted_card_html(0)` draws it for an order whose card is saved (`subscriptions-save-card-checkout.md`).
 
 ## What must the checkout do with it?
 - On `redirect` write what a payment's redirect writes (`pg_payment_started_order_values()`, `pg_order_payment_started_query()`), else the message cannot complete the order.
