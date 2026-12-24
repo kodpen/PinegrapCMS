@@ -91,6 +91,7 @@
 - booking-buffers.md: Buffers between two bookings (#10805): the larger of the two sides counts, in either order; a Workspace event or holiday keeps only the new service's buffers [decision: decisions-made-schema-105.md]
 - booking-calendar-uid.md: The UID of a booking's .ics keeps the Hostname the booking was made under (config_text booking_uid_hosts, #17988); why a list and not one fixed domain; which other calendar files were checked
 - booking-deposit-gateway-return.md: A booking deposit paid with a gateway that posts the visitor back keeps the session: the cookie is re-issued as SameSite=None before authorize() (issue #12570, PR #12588)
+- booking-deposit-given-back.md: A booking whose deposit order was refunded or cancelled (#19474): Deposit refunded, Deposit partly refunded, Deposit order cancelled, and the switch "Also cancel the booking" on the order's cancel [decision: here]
 - booking-deposit-late-payment.md: A booking deposit paid after its hold ran out (#10378): booked again under the staff lock while free, else an open request, deposit awaiting refund, honest widget text [decision: here]
 - booking-deposit-order-names-day.md: A booking deposit's order names the service, day, hour and person it holds: receipt, View Order (with a link), the customer's order page, the Order View widget and the API (#19477)
 - booking-deposit-payment.md: The booking widget's deposit payment (BK9b): hold kept, payment form posted to booking_slots.php, return and retry, paid on arrival, paid shown on the screens and the API
@@ -557,7 +558,7 @@
 - order-address-province-once.md: The order documents write a province named like its city once, compared the Turkish way (pg_order_view_same_place()); the symptom "09100 AYDIN Aydın" it fixed
 - order-auto-registration-set-password-link.md: An account an order's auto-registration opens has no password and gets the set password link; the receipt e-mail is split so the store's BCC copy never carries the link (PR #1220).
 - order-buyer-note.md: The note a buyer writes with an order (orders.notes): the one function that cleans and cuts it, the doors that write it, and every place that shows, prints, mails, exports, copies or erases it
-- order-campaign-mails-language.md: The language of the automatic campaign e-mails about one order (shipped, delivered, completed, review request, abandoned cart), caller by caller
+- order-campaign-mails-language.md: The language of the automatic campaign e-mails about one order (shipped, delivered, review request, abandoned cart) or a subscription, caller by caller; how they write dates and amounts
 - order-cancel-box-effects.md: The order screen's cancel box lists what process_order_cancellation() does to the order, a line per effect that applies (pg_order_cancel_effects()); the Cancelled rows
 - order-cancel-card-parts.md: What the Cancel Order box, the notice after it and the cancellation e-mail say of the gift card and store credit part, in the order's currency; one function, pg_order_cancel_parts()
 - order-cancel-commissions.md: Affiliate commissions on order cancel and restore (#4174): voided to ineligible with status_before_cancel, profiles stopped with disabled_by_cancel, hand edit clears it, list badge [decision: decisions-made-product-15.md, decisions-made-product-315.md]
@@ -821,6 +822,7 @@
 - product-feeds-hunt.md: Bug hunt of the product feeds (2026-11-29): restricted GTINs and stopped builds' work files fixed, what was read clean, what is left (VAT, variant attributes)
 - product-feeds.md: Product feed builder (includes/fn/product_feeds.php, PR #561): which products go into the OpenAI JSONL/CSV and Google TSV/XML feeds, field rules, skip reasons, variant families, writers
 - product-file-every-week-hunt.md: Bug hunt of the same supplier file imported every week over the shop's products (2026-12-23): yes/no words, blank cells, pictures, repeated codes, renamed products, unchanged rows, a stopped run
+- product-form-line-quantity-limit.md: A cart line of a "One Form per Quantity" product holds at most 100 pieces; every door refuses more with one sentence, and a placed order over it says how many pieces have no text (#19158) [decision: here]
 - product-form-rules-column.md: The older cart and express order layouts read form_fields.rules only where the column exists; before that both pages showed "Query failed" between an update's files and its database steps
 - product-form-upload-api-csv-completion.md: A product form answer's file after the order: the API's answers on order lines, the orders CSV cell, and the copy into a form a product creates at completion
 - product-form-upload-field.md: The File Upload field of product forms: its rule in form_fields.rules, the check, place and keep functions, who opens the file in get_file.php, the one remove function [decision: here]

@@ -195,10 +195,11 @@ if (!empty($_POST['quick_add'])) {
                             break;
                     }
 
-                    // A gift card line over its unit limit was refused by add_order_item().
-                    if (pg_gift_card_quantity_refusal_take()) {
+                    // A line over its quantity limit was refused by add_order_item().
+                    $quantity_refusal = pg_line_quantity_refusal_take();
+                    if ($quantity_refusal !== '') {
                         $order_item_added = false;
-                        $liveform->mark_error('quick_add_quantity', pg_gift_card_line_quantity_error());
+                        $liveform->mark_error('quick_add_quantity', h($quantity_refusal));
                     }
 
                     // If a quick add order item was added, then offers for this order need to be refreshed,
@@ -359,10 +360,11 @@ foreach ($order_items as $order_item) {
             pg_cart_remove_line($order_item['id']);
             $new_quantity = 0;
 
-        // A gift card line over its unit limit keeps its quantity: the line
-        // would be charged for cards it never issues.
-        } elseif (($order_item['gift_card'] == 1) && !pg_gift_card_line_quantity_allowed($posted_quantity)) {
-            $liveform->mark_error('quantity[' . $order_item['id'] . ']', pg_gift_card_line_quantity_error());
+        // A gift card line, or one with a product form for each piece, over its
+        // limit keeps its quantity: the line would be charged for cards it never
+        // issues or pieces nobody is asked about.
+        } elseif (($quantity_refusal = pg_order_item_quantity_refusal($order_item['id'], $posted_quantity, 'cart')) !== '') {
+            $liveform->mark_error('quantity[' . $order_item['id'] . ']', h($quantity_refusal));
 
         // else if new quantity is different from old quantity, update quantity for product
         } elseif ($posted_quantity != $order_item['quantity']) {
@@ -626,7 +628,11 @@ foreach ($order_items as $order_item) {
                 }
             }
 
-            pg_pfu_cart_reset($order_item['id'], $pg_file_field_ids, $number_of_forms);
+            // A cart filled before the limit of one line keeps what was typed
+            // for the pieces above it until the quantity is lowered.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+            pg_pfu_cart_reset($order_item['id'], $pg_file_field_ids, $number_of_forms,
+                pg_product_form_pieces_without($order_item['form_quantity_type'], $new_quantity, $number_of_forms) > 0);
 
             // The line's answers, stored together below.
             $pg_form_answers = array();

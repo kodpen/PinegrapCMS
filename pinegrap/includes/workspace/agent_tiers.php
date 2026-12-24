@@ -50,7 +50,7 @@ function ws_change_tier3_types()
 function ws_change_tier3_fields()
 {
     return array(
-        'order'   => array('status', 'cancellation_reason'),
+        'order'   => array('status', 'cancellation_reason', 'cancel_booking'),
         'stock'   => array('quantity'),
         'product' => array('track_stock', 'backorder'),
         'product_new' => array('track_stock', 'backorder'),

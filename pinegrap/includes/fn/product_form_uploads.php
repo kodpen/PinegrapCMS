@@ -1511,17 +1511,23 @@ function pg_pfu_holds_file($action, $has_stored)
  * it writes a line's form again: every answer of the line but its File
  * Upload answers, which stay until a new file, the Remove box or a lower
  * quantity takes them, and every answer of a unit above the line's number of
- * forms.
+ * forms. A line that holds more pieces than it has forms for keeps the
+ * answers above them until its quantity is lowered.
  *
  * @param int   $order_item_id
  * @param array $file_field_ids the product form's File Upload field ids
  * @param int   $number_of_forms the forms the line now has
+ * @param bool  $keep_above the line has more pieces than forms
  * @return string values cast, ready for SQL
  */
-function pg_pfu_reset_where($order_item_id, $file_field_ids, $number_of_forms)
+function pg_pfu_reset_where($order_item_id, $file_field_ids, $number_of_forms, $keep_above = false)
 {
     $line = "(form_data.order_item_id = '" . (int) $order_item_id . "') AND (form_data.order_item_id != '0')";
     $ids = array();
+
+    if ($keep_above) {
+        $line .= " AND (form_data.quantity_number <= '" . max(0, (int) $number_of_forms) . "')";
+    }
 
     foreach ((array) $file_field_ids as $id) {
         if (is_numeric($id) && ((int) $id > 0) && !in_array((int) $id, $ids, true)) {
@@ -1627,10 +1633,11 @@ function pg_pfu_stored_file($order_item_id, $quantity_number, $form_field_id)
  * @param int   $order_item_id
  * @param array $file_field_ids
  * @param int   $number_of_forms
+ * @param bool  $keep_above
  */
-function pg_pfu_cart_reset($order_item_id, $file_field_ids, $number_of_forms)
+function pg_pfu_cart_reset($order_item_id, $file_field_ids, $number_of_forms, $keep_above = false)
 {
-    $where = pg_pfu_reset_where($order_item_id, $file_field_ids, $number_of_forms);
+    $where = pg_pfu_reset_where($order_item_id, $file_field_ids, $number_of_forms, $keep_above);
 
     pg_pfu_remove_files_where($where);
     db("DELETE FROM form_data WHERE " . $where);
