@@ -10628,6 +10628,11 @@ const StyleDesigner = (function () {
             ? String(href || '').replace(/^(https:\/\/cdn\.jsdelivr\.net\/npm\/bootstrap@5[^\/]*\/dist\/css\/bootstrap)((?:\.min)?\.css)/, '$1.rtl$2')
             : href;
     }
+    // What such a page loads besides: the software's texts in the direction
+    // of their first letter, sideways icons mirrored (pg_rtl.css).
+    function _sdRtlSheet() {
+        return _sdDocRtl() && sdDesign.rtlSheet ? '<link rel="stylesheet" href="' + esc(sdDesign.rtlSheet) + '">' : '';
+    }
 
     // Controls that run on the canvas as on the page: Bootstrap's data-api
     // hooks and the platform scripts' own controls (the theme toggle's
@@ -10678,7 +10683,7 @@ const StyleDesigner = (function () {
         doc.write('<!DOCTYPE html><html lang="' + esc(_sdDocLang()) + '"' + (_sdDocRtl() ? ' dir="rtl"' : '') + (canvasDarkTheme ? ' data-bs-theme="dark"' : '') + '><head><meta charset="utf-8"><base href="' + _canvasBase + '">' +
             '<meta name="viewport" content="width=device-width,initial-scale=1">' +
             '<script>' + _sdMotionShim(_sdMotionPaused()) + '<\/script>' +
-            _sdConsoleHookScript() +
+            _sdConsoleHookScript() + _sdRtlSheet() +
             (_fwInfo.css ? '<link rel="stylesheet" crossorigin="anonymous" href="' + esc(_sdDirSheet(_fwInfo.css)) + '">' : '') +
             '<link rel="stylesheet" id="sd-icons-css" crossorigin="anonymous" href="' + esc(_sdIconsUrl()) + '">' +
             '<style id="sd-canvas-css">' + _sdIframeCss() + '</style></head><body' +
@@ -22863,6 +22868,26 @@ const StyleDesigner = (function () {
             && !String(n.props.text || '').trim() && !(n.children && n.children.length));
     }
 
+    // Icons a page read from right to left mirrors: the list of pg_rtl.css.
+    var _SD_ICON_SIDEWAYS = /^bi-(?:(?:arrow|box-arrow(?:-in)?|chevron|caret)-(?:(?:90deg|bar|return|compact|double|up|down)-)?(?:left|right)(?:-(?:short|circle|square))?(?:-fill)?|reply(?:-all)?(?:-fill)?|forward(?:-fill)?|indent|unindent|text-indent-(?:left|right)|backspace(?:-reverse)?(?:-fill)?|send(?:-fill)?)$/;
+
+    // The classes of an icon kept as drawn on such a page (on), or mirrored
+    // like the others. pg-flip-rtl would mirror a kept one by its own rule.
+    function _sdIconKeepClass(cls, on) {
+        var out = String(cls || '').split(/\s+/).filter(function (c) {
+            return c && c !== 'pg-no-flip-rtl' && !(on && c === 'pg-flip-rtl');
+        });
+        if (on) out.push('pg-no-flip-rtl');
+        return out.join(' ');
+    }
+
+    // The icon settings' tick for it, under an icon that points sideways.
+    function _sdIconKeepRow(n, icon) {
+        if (!_SD_ICON_SIDEWAYS.test(String(icon || ''))) return '';
+        return row(_sdT('Keep as drawn on right-to-left pages'),
+            swAttr('data-sd-icon-keep', /(?:^|\s)pg-no-flip-rtl(?=\s|$)/.test(String(n.props.cssClass || ''))));
+    }
+
     // The options section for such an element: the icon, with the picker.
     function _sdBiIconSection(n) {
         var ico = _sdBiIconClass(n);
@@ -22872,7 +22897,7 @@ const StyleDesigner = (function () {
                 '<div class="sd-pick-group">' +
                     '<input type="text" class="form-control form-control-sm" data-sd-bi-icon value="' + esc(ico) + '" placeholder="bi-icon-name">' +
                     '<button class="btn btn-sm btn-outline theme-secondary sd-pick-btn sd-bi-icon-trigger" type="button">' + esc(_sdT('Select')) + '</button>' +
-                '</div>'));
+                '</div>') + _sdIconKeepRow(n, ico));
     }
 
     // Puts another icon on an element that draws one by class: the bi-*
@@ -64840,7 +64865,7 @@ const StyleDesigner = (function () {
                     '<div class="sd-pick-group">' +
                         '<input type="text" class="form-control form-control-sm" data-prop="' + key + '" value="' + esc(String(val)) + '" placeholder="bi-icon-name">' +
                         '<button class="btn btn-sm btn-outline theme-secondary sd-pick-btn sd-icon-trigger" type="button">' + esc(_sdT('Select')) + '</button>' +
-                    '</div>');
+                    '</div>') + _sdIconKeepRow(n, val);
             } else if (ct === 'image' && key === 'src') {
                 // Image src: normal input + separate pick button (Unsplash + library + quick upload)
                 h += row(_sdPropLabel(key),
@@ -68914,6 +68939,16 @@ const StyleDesigner = (function () {
             btn.addEventListener('click', function () {
                 var inp = this.parentElement.querySelector('[data-sd-bi-icon]');
                 if (inp) openIconModal(inp);
+            });
+        });
+        document.querySelectorAll('#sd-properties [data-sd-icon-keep]').forEach(function (box) {
+            box.addEventListener('change', function () {
+                if (!selectedNode) return;
+                saveState();
+                selectedNode.props.cssClass = _sdIconKeepClass(selectedNode.props.cssClass, this.checked);
+                renderCanvas();
+                renderAttrsPanel();
+                renderHtmlTree();
             });
         });
         document.querySelectorAll('#sd-properties [data-sd-bi-icon]').forEach(function (inp) {
@@ -87826,7 +87861,7 @@ const StyleDesigner = (function () {
         // Also keep <base href> as belt-and-suspenders for any missed URL patterns.
         var _baseTag = '<base href="' + esc(_siteUrl) + '">';
         if (_sdDocRtl()) html = html.replace(/<html\b(?![^>]*\sdir\s*=)/i, '<html dir="rtl"');
-        html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n\n        ' + _baseTag);
+        html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n\n        ' + _baseTag + _sdRtlSheet());
 
         // Replace the <meta_tags> placeholder with the design's and the page's
         // own meta tags (the front end adds its generated ones as well).
