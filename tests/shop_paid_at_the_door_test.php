@@ -1,0 +1,78 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for a shop that is paid at the door: what an order still owes once a
+ * part of its goods came back on a return invoice, a parcel the carrier
+ * brings back, an order found by its parcel's number, and the words asked
+ * when the money of a cash-on-delivery order is recorded.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+function paid_at_the_door_order(array $over = array())
+{
+	return array_merge(array(
+		'id' => 7,
+		'status' => 'complete',
+		'payment_method' => 'Offline Payment',
+		'erp_on_account' => 0,
+		'paid_at' => 0,
+		'total' => 41338,
+		'refunded_amount' => 0,
+		'gift_card_short' => 0,
+		'charged_currency' => '',
+	), $over);
+}
+
+// Two of four units taken: 240.29 collected, 173.09 on a return invoice.
+function test_paid_at_the_door_a_return_invoice_leaves_nothing_open()
+{
+	$marked = paid_at_the_door_order(array('paid_at' => 1798075533));
+
+	pg_assert_same(null, pg_order_part_payment(array('returned' => 17309) + $marked, 24029), 'the return invoice closed the rest');
+	pg_assert_same(17309, pg_order_part_payment($marked, 24029)['left'], 'without a return the rest is open');
+	pg_assert_same(7309, pg_order_part_payment(array('returned' => 10000) + $marked, 24029)['left'], 'a return of less leaves its rest');
+	pg_assert_same(null, pg_order_part_payment(array('returned' => 17309, 'refunded_amount' => 17309) + $marked, 24029), 'the refund of the same goods is counted once');
+	pg_assert_same(5000, pg_order_part_payment(array('returned' => 5000, 'refunded_amount' => 12309) + $marked, 24029)['left'], 'the larger of the two is taken off');
+}
+
+function test_paid_at_the_door_a_return_lowers_what_is_still_to_be_paid()
+{
+	$order = paid_at_the_door_order(array('returned' => 17309));
+
+	pg_assert_same(24029, pg_order_cod_remainder($order), 'what the courier still collects');
+	pg_assert_same(14029, pg_order_cod_remainder($order + array('received' => 10000)));
+	pg_assert_same(0, pg_order_cod_remainder(array('returned' => 41338) + $order), 'all of it came back');
+	pg_assert_same(array('state' => 'waiting', 'received' => 10000, 'left' => 14029), pg_order_part_payment($order, 10000), 'the customer is not asked for the goods that went back');
+}
+
+function test_paid_at_the_door_returns_are_read_from_the_orders_invoice()
+{
+	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	$db = new PDO('sqlite::memory:');
+	$db->exec('CREATE TABLE orders (id INT, erp_invoice_id INT)');
+	$db->exec('CREATE TABLE erp_invoices (id INT, order_id INT, parent_invoice_id INT, doc_type TEXT, status TEXT, grand_total INT)');
+	$db->exec('INSERT INTO orders VALUES (7, 3), (8, 0)');
+	$db->exec("INSERT INTO erp_invoices VALUES
+		(3, 7, 0, 'invoice', 'paid', 41338),
+		(4, 7, 3, 'return', 'issued', 10000),
+		(5, 7, 3, 'return', 'issued', 7309),
+		(6, 7, 3, 'return', 'cancelled', 9999),
+		(9, 0, 0, 'return', 'issued', 500)");
+
+	pg_assert_same(17309, (int) $db->query(pg_order_erp_returned_sql(7))->fetchColumn(), 'cancelled returns are left out');
+	pg_assert_same(0, (int) $db->query(pg_order_erp_returned_sql(8))->fetchColumn(), 'an order without an invoice has none');
+	pg_assert_contains("'returned' => pg_order_erp_returned(", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_part_payment.php'));
+}
