@@ -654,6 +654,7 @@ function pg_audit_view_labels($kind)
             'style'        => lang('Design'),
             'shared_component' => lang('Shared component'),
             'audit'        => lang('Audit trail'),
+            'submitted_form' => lang('Submitted form'),
         ),
         'action' => array(
             'create'  => lang('Record created'),
@@ -674,6 +675,7 @@ function pg_audit_view_labels($kind)
             'refuse'  => lang('Refused'),
             'close'   => lang('Closed'),
             'link'    => lang('Download link sent'),
+            'mail_held' => lang('Automatic e-mails held back'),
             'download' => lang('Downloaded'),
             'pack'     => lang('Packed'),
             // The application review desk (includes/fn/application_*.php).

@@ -35,4 +35,5 @@ module: payment_provider, payments
 ## Tested?
 - `tests/payment_provider_test.php`, `tests/payment_unanswered_test.php`; a sandbox with stand-ins for Stripe, iyzico and PayPal, with and without the column. No real service.
 
+Paid again after a change: commerce/payment-iyzico-earlier-payment.md
 Related: commerce/payment-refunds.md, commerce/payment-provider-changed-hunt.md, commerce/payment-return-belongs-to-order.md

@@ -271,7 +271,8 @@ function pg_stock_transfer_ref($product_id, $from_id, $to_id, $now)
  * Move $quantity units of a product from one location to another: two
  * pg_stock_change() calls in one transaction, so both rows change or
  * neither does. The product's total is the same afterwards, so nothing is
- * announced and no marketplace is queued (they read the total).
+ * announced and no marketplace is queued (they read the total), unless an
+ * order that waits at the receiving location takes units there.
  *
  * @param int    $product_id
  * @param int    $from_id
@@ -339,6 +340,18 @@ function pg_stock_transfer($product_id, $from_id, $to_id, $quantity, $note = '',
     }
 
     db("COMMIT");
+
+    // Units an order at the receiving location already waits for are taken
+    // there at once. Only then the total falls, so only then it is announced.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+
+    if (pg_stock_waiting_serve($product_id, (int) $given['total_before'] <= 0) > 0) {
+        $rows = pg_stock_rows($product_id);
+        $given['after'] = (int) ($rows[$check['to']] ?? 0);
+        $taken['after'] = (int) ($rows[$check['from']] ?? 0);
+        $given['total'] = pg_product_stock_changed($product_id, (int) $given['total'], null, 'transfer',
+            array('id' => $check['to'], 'name' => pg_stock_location_name($check['to']), 'quantity' => $given['after']));
+    }
 
     return array('ok' => true, 'error' => '', 'ref' => $ref, 'from' => $taken, 'to' => $given);
 }

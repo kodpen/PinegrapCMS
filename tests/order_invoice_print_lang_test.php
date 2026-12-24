@@ -32,7 +32,7 @@ function test_order_invoice_print_html_language()
 	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/order_invoice_print.php');
 
 	pg_assert_same(false, strpos($source, '<html lang="tr">') !== false, 'no fixed Turkish language');
-	pg_assert_contains("<html lang=\"<?= h(lang(array('info' => true))) ?>\">", $source, 'the visitor language');
+	pg_assert_contains("<html lang=\"<?= h(lang(array('info' => true))) ?>\"<?= pg_tr_dir_attr(lang(array('info' => true))) ?>>", $source, 'the visitor language');
 }
 
 function test_order_invoice_print_names_a_product_in_the_visitors_language()

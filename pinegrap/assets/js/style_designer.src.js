@@ -10629,6 +10629,20 @@ const StyleDesigner = (function () {
         return (document.documentElement && document.documentElement.lang) || 'en';
     }
 
+    // A site written in Arabic, Hebrew, Persian or Urdu: its pages say
+    // dir="rtl" and load Bootstrap's right-to-left file on the way out
+    // (pg_tr_rtl_page()), so the canvas and the preview do too. The tree, the
+    // assets and the exported HTML keep the usual file.
+    function _sdDocRtl() {
+        var langs = (typeof sdDesign !== 'undefined' && sdDesign && Array.isArray(sdDesign.siteLanguages)) ? sdDesign.siteLanguages : [];
+        return !!(langs[0] && langs[0].rtl);
+    }
+    function _sdDirSheet(href) {
+        return _sdDocRtl()
+            ? String(href || '').replace(/^(https:\/\/cdn\.jsdelivr\.net\/npm\/bootstrap@5[^\/]*\/dist\/css\/bootstrap)((?:\.min)?\.css)/, '$1.rtl$2')
+            : href;
+    }
+
     // Controls that run on the canvas as on the page: Bootstrap's data-api
     // hooks and the platform scripts' own controls (the theme toggle's
     // button, a scroller's previous / next buttons; the theme switch is an
@@ -10675,11 +10689,11 @@ const StyleDesigner = (function () {
         }
         // The editor's view of the design sits on <html>, where the theme
         // switchers' engine writes it too (applyCanvasTheme()).
-        doc.write('<!DOCTYPE html><html lang="' + esc(_sdDocLang()) + '"' + (canvasDarkTheme ? ' data-bs-theme="dark"' : '') + '><head><meta charset="utf-8"><base href="' + _canvasBase + '">' +
+        doc.write('<!DOCTYPE html><html lang="' + esc(_sdDocLang()) + '"' + (_sdDocRtl() ? ' dir="rtl"' : '') + (canvasDarkTheme ? ' data-bs-theme="dark"' : '') + '><head><meta charset="utf-8"><base href="' + _canvasBase + '">' +
             '<meta name="viewport" content="width=device-width,initial-scale=1">' +
             '<script>' + _sdMotionShim(_sdMotionPaused()) + '<\/script>' +
             _sdConsoleHookScript() +
-            (_fwInfo.css ? '<link rel="stylesheet" crossorigin="anonymous" href="' + esc(_fwInfo.css) + '">' : '') +
+            (_fwInfo.css ? '<link rel="stylesheet" crossorigin="anonymous" href="' + esc(_sdDirSheet(_fwInfo.css)) + '">' : '') +
             '<link rel="stylesheet" id="sd-icons-css" crossorigin="anonymous" href="' + esc(_sdIconsUrl()) + '">' +
             '<style id="sd-canvas-css">' + _sdIframeCss() + '</style></head><body' +
             (_bodyCls.length ? ' class="' + _bodyCls.join(' ') + '"' : '') + '></body></html>');
@@ -18702,6 +18716,7 @@ const StyleDesigner = (function () {
                     eo_address_book_shipping:  _sdT('Saved Addresses for shipping (the member\'s address book — hidden when empty)'),
                     eo_upsell_offers:          _sdT('Upsell Offers (notice strip, "only $100 to go")'),
                     eo_applied_offers:         _sdT('Applied Offers (from the offers of the order and its lines)'),
+                    eo_store_credit:           _sdT('Use my store credit (check box, shown to a customer who has credit)'),
                     eo_totals:                 _sdT('Order Totals (calculated by the backend — VAT, surcharge, total)'),
                     eo_submit_button:          _sdT('Complete the Order Button'),
                     eo_update_button:          _sdT('Update Button (for the cart quantities)')
@@ -39073,7 +39088,7 @@ const StyleDesigner = (function () {
         // ── CSS: external links ──
         var cssHrefs = [];
         cssRows.forEach(function(f) {
-            if (f.type === 'external-css' && f.content && f.content.trim()) cssHrefs.push(_sdAssetHref(f));
+            if (f.type === 'external-css' && f.content && f.content.trim()) cssHrefs.push(_sdDirSheet(_sdAssetHref(f)));
         });
         _sdSyncCanvasLinks('pg-ext-css-', cssHrefs, true);
         // The editor's own Bootstrap Icons sheet (its toolbars draw with it)
@@ -48425,6 +48440,7 @@ const StyleDesigner = (function () {
                     eo_upsell_offers:          _sdT('Upsell Offers (alert strip)'),
                     eo_applied_offers:         _sdT('Applied Offers (promotions active in the cart)'),
                     eo_payment_periods:        _sdT('Recurring Totals (one line per payment period)'),
+                    eo_store_credit:           _sdT('Use my store credit'),
                     eo_totals:                 _sdT('Order Totals'),
                     eo_submit_button:          _sdT('Complete the Order button'),
                     eo_update_button:          _sdT('Update button')
@@ -48440,7 +48456,7 @@ const StyleDesigner = (function () {
                 // _bindings.eo_field='billing_country' — server injects options
                 // via the field-binding walker. No section anchor needed.
                 var _eoRequiredKeys  = ['eo_payment_methods'];
-                var _eoSectionsOrder = ['eo_errors_notices', 'eo_upsell_offers', 'eo_saved_cart_link', 'eo_shipping', 'eo_billing_country_select', 'eo_payment_methods', 'eo_installment', 'eo_applied_offers', 'eo_terms'];
+                var _eoSectionsOrder = ['eo_errors_notices', 'eo_upsell_offers', 'eo_saved_cart_link', 'eo_shipping', 'eo_billing_country_select', 'eo_payment_methods', 'eo_installment', 'eo_applied_offers', 'eo_store_credit', 'eo_terms'];
                 var _eoMissingReq    = _eoRequiredKeys.filter(function (k) { return !_eoPresent[k]; });
                 var _eoHasAnyBinding = Object.keys(_eoPresent).length > 0;
 
@@ -55362,12 +55378,12 @@ const StyleDesigner = (function () {
                 out += '</div>';
             } else if (style === 'button_group' || style === 'button_list') {
                 out += mirror('pg-civ-variant-attr d-none')
-                    + '<div class="' + (style === 'button_list' ? 'btn-group-vertical w-100' : 'btn-group') + ' ' + esc(ctlCls) + '"' + group;
+                    + '<div class="' + (style === 'button_list' ? 'btn-group-vertical w-100' : 'btn-group flex-wrap') + ' ' + esc(ctlCls) + '"' + group;
                 options.forEach(function (o) {
                     var oid = parseInt(o[0], 10) || 0, rid = name + '_' + oid;
                     out += '<input type="radio" class="btn-check pg-civ-variant-attr-radio" name="attribute_' + aid + '" id="' + esc(rid) + '"'
                         + ' value="' + oid + '" data-pg-civ-attr-mirror="' + aid + '" autocomplete="off"' + (oid === sel ? ' checked' : '') + '>'
-                        + '<label class="btn btn-outline-primary' + (oid === sel ? ' active' : '') + ' ' + esc(itmCls) + '" for="' + esc(rid) + '">' + esc(String(o[1])) + '</label>';
+                        + '<label class="btn btn-outline-primary text-break' + (oid === sel ? ' active' : '') + ' ' + esc(itmCls) + '" for="' + esc(rid) + '">' + esc(String(o[1])) + '</label>';
                 });
                 out += '</div>';
             } else {
@@ -58592,6 +58608,7 @@ const StyleDesigner = (function () {
             ['password_not_set',    _sdT('The account has no password yet (signs in with Google)')],
             ['has_devices',         _sdT('There are remembered devices')],
             ['no_devices',          _sdT('There are no remembered devices')],
+            ['only_this_device',    _sdT('No device but this browser is signed in')],
             ['device_is_current',   _sdT('Row: this browser')],
             ['device_online',       _sdT('Row: used in the last five minutes')],
             ['device_offline',      _sdT('Row: not used in the last five minutes')],
@@ -80013,6 +80030,7 @@ const StyleDesigner = (function () {
                             sem('h2', 'h6 mb-0 fw-semibold', _sdT('Gift card code'))
                         ]),
                         sem('div', 'card-body', [
+                            bind('store_credit'),
                             sem('div', 'input-group', [
                                 input('gift_card_code', 'text', _sdT('Enter your code if you have one'), false, false, [
                                     { name: 'maxlength',    value: '50' },
@@ -83006,6 +83024,8 @@ const StyleDesigner = (function () {
                             createNode('content', { contentType: 'heading', tag: 'h6', text: _sdT('Remembered devices'), cssClass: 'mb-2' }),
                             createNode('content', { contentType: 'paragraph', text: _sdT('No remembered devices.'), cssClass: 'text-muted mb-0',
                                 _bindings: { eo_visible_if: 'no_devices' } }),
+                            createNode('content', { contentType: 'paragraph', text: _sdT('No other device is signed in to your account.'), cssClass: 'text-muted',
+                                _bindings: { eo_visible_if: 'only_this_device' } }),
                             asForm(_sdT('Devices Form'), 'has_devices', '', [
                                 createNode('semantic', { tag: 'div', cssClass: 'list-group mb-3', customName: _sdT('Device List') }, [asDevice]),
                                 asButton(_sdT('Sign out of all devices'), 'logout_all', 'btn btn-sm btn-outline-danger', _sdT('Sign Out All Button'))
@@ -87685,6 +87705,7 @@ const StyleDesigner = (function () {
 
         // Also keep <base href> as belt-and-suspenders for any missed URL patterns.
         var _baseTag = '<base href="' + esc(_siteUrl) + '">';
+        if (_sdDocRtl()) html = html.replace(/<html\b(?![^>]*\sdir\s*=)/i, '<html dir="rtl"');
         html = html.replace('<meta charset="utf-8">', '<meta charset="utf-8">\n\n        ' + _baseTag);
 
         // Replace the <meta_tags> placeholder with the design's and the page's
@@ -87719,7 +87740,7 @@ const StyleDesigner = (function () {
         }
         var _pvThemeDone = false;
         html = html.replace('<stylesheet></stylesheet>',
-            (!_pvSentinel && _pvFw.css ? '<link rel="stylesheet" href="' + esc(_pvFw.css) + '">\n        ' : '') +
+            (!_pvSentinel && _pvFw.css ? '<link rel="stylesheet" href="' + esc(_sdDirSheet(_pvFw.css)) + '">\n        ' : '') +
             '<!--pg-theme-slot-->' +
             (!_pvSentinel && !_pvOwnIcons ? '<link rel="stylesheet" href="' + esc(_sdIconsUrl()) + '">' : ''));
 
@@ -87760,7 +87781,7 @@ const StyleDesigner = (function () {
                 return;
             }
             if (f.type === 'external-css') {
-                if (f.content && f.content.trim()) _pvExtCss += '    <link rel="stylesheet" href="' + f.content.trim() + '">\n';
+                if (f.content && f.content.trim()) _pvExtCss += '    <link rel="stylesheet" href="' + _sdDirSheet(f.content.trim()) + '">\n';
                 if (_pvTheme && _sdIsBootstrapCssHref(f.content)) { _pvExtCss += _pvTheme + '\n'; _pvThemeDone = true; }
             } else {
                 if (f.content) _pvInlineCss += '/* ' + f.name.replace(/\*\//g, '') + ' */\n' + f.content + '\n';
@@ -97115,6 +97136,7 @@ const StyleDesigner = (function () {
                 eo_installment: _sdT('Instalment Picker'), eo_terms: _sdT('Terms Acceptance (LEGACY)'),
                 eo_saved_cart_link: _sdT('Saved Cart Link'), eo_address_book: _sdT('Address Book'),
                 eo_upsell_offers: _sdT('Upsell Offers'), eo_applied_offers: _sdT('Applied Offers'),
+                eo_store_credit: _sdT('Use my store credit'),
                 eo_totals: _sdT('Order Totals'), eo_submit_button: _sdT('Complete the Order button'),
                 eo_update_button: _sdT('Update button'), eo_errors_notices: _sdT('Error / Notice')
             };

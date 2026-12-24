@@ -23,8 +23,13 @@ module: classic_catalog, widgets_catalog
 
 ## What stays?
 - Without scripts the price on the page is the drawn variant's; the cart shows the chosen one's.
-- With scripts, a stock answer that comes in after "No products match this selection." lights Add to Cart again (`refreshFromApi()` in `pg_civ_variants.js`). Before, that sold the variant shown before; now it is refused.
-- The button group does not wrap: three wide options run past a 390 px screen.
+
+## What may a late stock answer change? (PR #19781)
+- `refreshFromApi()` (`pg_civ_variants.js`) opens or closes Add to Cart only for the product the options chosen now name (`chosenPid`, '' when they name none). Before, an answer that came after "No products match this selection." opened the button again.
+- Of several requests only the newest one's answer is read. For the variant still shown it refreshes the fields. No answer leaves the button as it is: the server checks the stock.
+
+## How does the button group fit a phone? (PR #19781)
+- It wraps (`flex-wrap`), and one word wider than the row breaks (`text-break` on each option), left to right and right to left; the canvas twin prints the same. Before, three wide options ran past a 390 px screen.
 
 Tests: `tests/designed_options_posted_test.php`, `tests/catalog_detail_closed_blocks_test.php` (the twin).
 

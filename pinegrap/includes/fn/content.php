@@ -3897,6 +3897,7 @@ function get_catalog_item_from_url($forget = false)
     $item_full_description = '';
     $item_address_name = '';
     $item_price = '';
+    $item_selection_type = '';
     $item_brand = '';
     $item_meta_description = '';
     $item_mpn = '';
@@ -3947,6 +3948,7 @@ function get_catalog_item_from_url($forget = false)
                 full_description,
                 address_name,
                 products.price as price,
+                products.selection_type as selection_type,
                 products.brand as brand,
                 products.meta_description as meta_description,
                 products.mpn as mpn,
@@ -3970,6 +3972,7 @@ function get_catalog_item_from_url($forget = false)
             $item_full_description = $row['full_description'];
             $item_address_name = $row['address_name'];
             $item_price = $row['price'];
+            $item_selection_type = $row['selection_type'];
             $item_brand = $row['brand'];
             $item_meta_description = $row['meta_description'];
             $item_mpn = $row['mpn'];
@@ -3996,6 +3999,7 @@ function get_catalog_item_from_url($forget = false)
         'full_description' => $item_full_description,
         'address_name' => $item_address_name,
         'price' => $item_price,
+        'selection_type' => $item_selection_type,
         'brand' => $item_brand,
         'meta_description' => $item_meta_description,
         'mpn' => $item_mpn,

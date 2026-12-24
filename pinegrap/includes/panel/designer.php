@@ -379,6 +379,14 @@ function pg_panel_designer($request, $action)
             ));
             break;
 
+        // The Comments tab came in sight with something new on it: the bell
+        // rows of the design's comments and verdicts are read. The list is
+        // also fetched for the count alone, so fetching it reads nothing.
+        case 'proto_comments_seen':
+            pg_proto_comments_bell_seen(isset($request['style_id']) ? (int)$request['style_id'] : 0, $user);
+            respond(array('status' => 'success'));
+            break;
+
         // "Make a task" on a thread: the designer's own Workspace task about
         // the comment; the list does not change, so the answer is the task.
         case 'proto_comment_task':

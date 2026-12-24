@@ -134,6 +134,8 @@
     // ERP on (1.234,56 / 1,234.56), the store's e-commerce format otherwise.
     var decimalMark = (typeof cfg.decimal === 'string' && cfg.decimal !== '') ? cfg.decimal : '.';
     var thousandsMark = (typeof cfg.thousands === 'string') ? cfg.thousands : ',';
+    // The currency's smallest unit in hundredths: 100 without decimals.
+    var moneyStep = (cfg.step > 1) ? cfg.step : 1;
 
     function amountText(cents) {
         var parts = (Math.abs(cents) / 100).toFixed(2).split('.');
@@ -164,7 +166,17 @@
             fraction = text.slice(at + 1);
         }
         whole = whole.replace(/[.,]/g, '');
-        return Math.round(parseFloat((whole || '0') + '.' + (fraction || '0')) * 100);
+        var cents = Math.round(parseFloat((whole || '0') + '.' + (fraction || '0')) * 100);
+        return Math.round(cents / moneyStep) * moneyStep;
+    }
+
+    // In a currency without decimals a box left with a fraction in it shows
+    // the whole amount it counts as.
+    function showWholeAmount(input) {
+        var cents = (moneyStep > 1) ? parseAmount(input.value) : 0;
+        if (cents > 0) {
+            input.value = amountText(cents).split(thousandsMark).join('');
+        }
     }
 
     /* ── Sound and announcements ──────────────────────────────────────── */
@@ -735,6 +747,9 @@
             }
             refreshSplit();
             refreshSavebar();
+        });
+        amount.addEventListener('change', function () {
+            showWholeAmount(amount);
         });
         amount.addEventListener('keydown', function (event) {
             if (isEnter(event)) {
@@ -1456,6 +1471,9 @@
 
     if (el.received) {
         el.received.addEventListener('input', refreshChange);
+        el.received.addEventListener('change', function () {
+            showWholeAmount(el.received);
+        });
         el.received.addEventListener('keydown', function (event) {
             if (isEnter(event)) {
                 event.preventDefault();

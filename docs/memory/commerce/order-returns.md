@@ -19,7 +19,7 @@ description: Customer return model (includes/fn/returns.php; order_returns, orde
 
 ## How is the withdrawal window worked out?
 - 14 days counted from the day after delivery, open up to and including the deadline, and before delivery too. Delivery is known when every numbered parcel has `shipping_tracking_numbers.delivered_at` (11.0.20): the day the last one arrived (`pg_return_parcel_delivery()`, read since PR #808; written by `pg_shipment_delivered()`, `shipment-write-path.md`).
-- Otherwise it is the latest of `ship_tos.ship_date` + 3 days, `ship_tos.delivery_date` and the day a parcel that did arrive arrived (`parcel_delivered`). The latest never cuts the legal period short. A repaired piece's parcel does not count.
+- Otherwise it is the latest of `ship_tos.ship_date` + 3 days, `ship_tos.delivery_date` and the day a parcel that did arrive arrived (`parcel_delivered`); none known: `shipping-method-no-days-no-estimate.md`. A repaired piece's parcel does not count.
 - No date at all: a customer request is refused with "contact us"; staff record it. A customer request also needs the goods to have left: a tracking number, a shipped quantity or a ship date that has come (`pg_return_goods_left()`); before that it is a cancellation, not a return.
 - Refund deadline (`pg_return_refund_deadline()`): 14 days after `shipped_at`, when the goods reached the carrier (RG 32909, 24 May 2025), else after `received_at`.
 

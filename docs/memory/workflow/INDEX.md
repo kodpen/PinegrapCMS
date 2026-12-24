@@ -78,6 +78,7 @@
 - decisions-made-panel-25.md: Decisions list, panel part 25 (2026-12-21): the bell's drawer and the Settings window build no blur over the page behind them; the page is only dimmed by the look's scrim
 - decisions-made-panel-26.md: Decisions list, panel part 26 (2026-12-21): the panel stays fluent on a device that draws without a graphics card; a stutter is a fault with a figure
 - decisions-made-panel-27.md: Decisions list, panel part 27 (2026-12-21): on a phone the top bar shows "Ask the assistant", in the room won by a smaller gap between the account menu and the site link
+- decisions-made-panel-28.md: Decisions list, panel part 28 (2026-12-24): the owner's yes to Application Access drawn again: area tiles in the list, a rail an area, windows instead of drawers, the token first, one agent start text
 - decisions-made-panel-3.md: Decisions list, panel part 3: Bootstrap 6 choices of 2026-10-25 (multiselect kept, liked screens, Stepper, Avatar, password meter, old browser notice); the Site Settings dialog's drawer (2026-11-11)
 - decisions-made-panel-4.md: Decisions list, panel part 4: the bell (owner 2026-11-11): a right drawer, rows as the dashboard's Next up rows, module chips, unread only, asked of me, search, in-place actions, read when opened
 - decisions-made-panel-5.md: Decisions list, panel part 5 (2026-11-11 on): the dashboard's notes card as a My Notes shortcut, last online times, the world map without city names (#8672); the report screens' renewal (#8673)

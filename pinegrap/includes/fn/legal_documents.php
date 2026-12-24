@@ -189,18 +189,18 @@ function pg_legal_document_lines_html(array $lines, $money)
     foreach ($lines as $line) {
         $rows .= '<tr>'
             . '<td>' . h((string) ($line['name'] ?? '')) . '</td>'
-            . '<td style="text-align: right">' . h((string) ($line['quantity'] ?? '')) . '</td>'
-            . '<td style="text-align: right; white-space: nowrap">' . h((string) $money((int) round($line['unit_price'] ?? 0))) . '</td>'
-            . '<td style="text-align: right; white-space: nowrap">' . h((string) $money((int) round($line['line_total'] ?? 0))) . '</td>'
+            . '<td style="text-align: end">' . h((string) ($line['quantity'] ?? '')) . '</td>'
+            . '<td style="text-align: end; white-space: nowrap">' . h((string) $money((int) round($line['unit_price'] ?? 0))) . '</td>'
+            . '<td style="text-align: end; white-space: nowrap">' . h((string) $money((int) round($line['line_total'] ?? 0))) . '</td>'
             . '</tr>';
     }
 
     return '<table class="pg-legal-lines" style="width: 100%; border-collapse: collapse">'
         . '<thead><tr>'
-        . '<th style="text-align: left">' . h(lang('Item')) . '</th>'
-        . '<th style="text-align: right">' . h(lang('Qty')) . '</th>'
-        . '<th style="text-align: right">' . h(lang('Unit Price')) . '</th>'
-        . '<th style="text-align: right">' . h(lang('Amount')) . '</th>'
+        . '<th style="text-align: start">' . h(lang('Item')) . '</th>'
+        . '<th style="text-align: end">' . h(lang('Qty')) . '</th>'
+        . '<th style="text-align: end">' . h(lang('Unit Price')) . '</th>'
+        . '<th style="text-align: end">' . h(lang('Amount')) . '</th>'
         . '</tr></thead>'
         . '<tbody>' . $rows . '</tbody>'
         . '</table>';
@@ -1737,7 +1737,7 @@ function pg_legal_documents_for_cart(array $posted = array())
 function pg_legal_document_page_html($title, $body, $language, $note = '')
 {
     return '<!DOCTYPE html>
-<html lang="' . h((string) $language) . '">
+<html lang="' . h((string) $language) . '"' . pg_tr_dir_attr($language) . '>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1757,7 +1757,7 @@ th { font-weight: 600; }
 </style>
 </head>
 <body>
-<main>' . $body . ((trim((string) $note) !== '') ? '<p class="pg-legal-note">' . h((string) $note) . '</p>' : '') . '</main>
+<main dir="auto">' . $body . ((trim((string) $note) !== '') ? '<p class="pg-legal-note">' . h((string) $note) . '</p>' : '') . '</main>
 </body>
 </html>';
 }

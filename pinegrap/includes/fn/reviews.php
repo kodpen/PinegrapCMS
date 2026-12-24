@@ -615,7 +615,7 @@ function pg_review_reply_html($reply, $when, $bootstrap)
             . '</div>';
     }
 
-    return '<div class="software_seller_reply" style="margin-top: 1em; padding-left: 1em; border-left: 3px solid #ccc">'
+    return '<div class="software_seller_reply" style="margin-top: 1em; padding-inline-start: 1em; border-inline-start: 3px solid #ccc">'
         . '<div class="seller_reply_heading" style="font-weight: bold">' . $heading
         . (((string) $when !== '') ? ' <span class="date_and_time" style="font-weight: normal">' . $when . '</span>' : '') . '</div>'
         . '<div class="message">' . $text . '</div>'

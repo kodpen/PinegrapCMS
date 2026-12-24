@@ -17,7 +17,7 @@ description: External API 422 lists every wrong field in error.errors (field, co
 - Only at the top of the body: a field nobody reads inside an item of a list is named in the answer of a call that goes on (`api-unread-list-fields.md`).
 
 ## Which row codes exist?
-- `required`, `unknown_field`, `not_single`, `not_integer`, `not_minor_units`, `not_number`, `below_min`, `above_max`, `not_boolean`, `not_allowed` (enum), `not_date`, `not_object`, `not_list`, `too_many_items`, `items_not_single`, `too_long`. The sentences are the ones a single refusal gave before.
+- `required`, `unknown_field`, `not_single`, `not_integer`, `not_minor_units`, `not_number`, `below_min`, `above_max`, `not_boolean`, `not_allowed` (enum), `not_date`, `not_object`, `not_list`, `too_many_items`, `items_not_single`, `items_not_integer`, `too_long`. The sentences are the ones a single refusal gave before.
 
 ## What about a JSON list as body?
 - A JSON body that is a list with items (`[{"name":"Pen"}]`) is 400 `invalid_json`, "The request body must be a JSON object, not a list.", as a bare value already was (`api_json_body_is_list()`). Before, its 0, 1, 2 were read as field names and the answer was "name is required".

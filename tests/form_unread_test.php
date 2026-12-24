@@ -102,7 +102,7 @@ function test_form_unread_is_wired()
 	pg_assert_contains("pg_submitted_form_list_value(\$state, 'unread') === '1'", $list, 'the list filter');
 
 	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
-	pg_assert_contains('pg_form_unread_mark_read($id, (int) $user[\'id\']);', $edit, 'opening marks read');
+	pg_assert_contains('pg_notification_record_opened(\'form_id\', $id, $user);', $edit, 'opening marks read');
 }
 
 // The kept count is the person's own: after "Log in as user" the session
@@ -141,7 +141,5 @@ function test_form_unread_forget()
 
 	$records = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
 	pg_assert_contains('pg_form_unread_forget();', $records, 'through the helper that deletes its bell rows');
-
-	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/form_unread.php');
-	pg_assert_contains('pg_form_unread_forget();', $module, 'opening a submission drops it');
+	pg_assert_contains('pg_form_unread_forget();', (string) substr($records, (int) strpos($records, 'function pg_notification_record_opened(')), 'opening a submission drops it');
 }

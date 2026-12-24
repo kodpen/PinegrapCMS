@@ -270,14 +270,14 @@ function pg_pack_items($ship_to_id)
 
     foreach ($items as $item) {
         $id = ($item['catalog_id'] !== null) ? (int) $item['product_id'] : 0;
-        $name = pg_product_title_text($item['short_description']);
+        $names = pg_pick_line_names($item);
 
         $out[] = array(
             'item_id' => (int) $item['item_id'],
             'product_id' => $id,
             'quantity' => (int) $item['quantity'],
-            'name' => ($name !== '') ? $name : (string) $item['product_name'],
-            'code' => ($id > 0) ? (string) $item['code'] : (string) $item['product_name'],
+            'name' => $names['name'],
+            'code' => $names['code'],
             'image' => ($id > 0) ? (string) $item['image_name'] : '',
             'group_id' => isset($facts[$id]) ? $facts[$id]['group_id'] : 0,
             'options' => isset($facts[$id]) ? $facts[$id]['options'] : array(),

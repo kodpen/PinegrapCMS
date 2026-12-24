@@ -23,8 +23,8 @@ module: product_pictures, asset_version, product_feeds
 ## Who can still hold one?
 - Products of an import made before `pg_products_import_picture_cell()`: today's import refuses the address (`product-file-every-week-hunt.md`), and so does the API's `images`.
 
-## Which places still write the address by hand?
-- Those of issue #19768: `get_page.php`, the cart and order pages, the cart and catalog widgets, the structured data, the API's product answer, the local sale and Edit Product.
+## Which places write the address by hand?
+- None: the cart and order pages, the structured data, the RSS feeds, the API's product answer, the counter sale and Edit Product follow since #19822 (`product-picture-other-site-places.md`).
 
 ## Is the picture looked at?
 - No. The software asks nothing of the other site, so a picture that is gone there is still sent.
