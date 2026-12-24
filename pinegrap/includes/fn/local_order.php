@@ -832,6 +832,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
         'total' => (int) $totals['gross'],
         'order_number' => $order_number,
         'order_date' => $now,
+        'access_waits_payment' => $erp && ((int) $totals['gross'] > 0) && in_array(pg_local_order_pay_method($input['pay_method'] ?? 'cash'), array('later', 'split'), true),
         'user_id' => ($buyer_id > 0) ? $buyer_id : '',
         'contact_id' => $contact_id,
         'reference_code' => (string) ($order_row['reference_code'] ?? ''),
@@ -842,7 +843,10 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
     db_value("SELECT RELEASE_LOCK(" . $lock . ")");
     $contact_groups = $collected['contact_groups'];
 
-    pg_order_complete_private_access($buyer_id);
+    // It waits when it opens what a line keeps until the invoice is paid.
+    if (!pg_order_paid_access_store_folder_waits(pg_order_paid_access_held_lines($site_lines, $collected['access_waits']))) {
+        pg_order_complete_private_access($buyer_id);
+    }
 
     if (
         pg_order_complete_rewards(($buyer_id > 0) ? $buyer_id : '', $contact_id, $collected['reward_points'], $order_number, $buyer_email)

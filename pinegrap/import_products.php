@@ -1287,6 +1287,16 @@ if (!$_POST) {
                     $insert_columns .= 'enabled';
                     $insert_values .= "'1'";
                 }
+
+                // The access a new product sells opens when the order is paid,
+                // unless the file says otherwise.
+                $access_when_paid_position = array_search('access_when_paid', $column_names, true);
+
+                if (pg_schema_has('products', 'access_when_paid')
+                    && (($access_when_paid_position === false) || (pg_products_import_row_value($row, $access_when_paid_position) === ''))) {
+                    $insert_columns .= ', access_when_paid';
+                    $insert_values .= ", '1'";
+                }
                 
                 // The product's address goes into the same statement, so that an
                 // import stopped at any point leaves no product without one: its
@@ -1661,6 +1671,10 @@ function convert_column_name($column_name)
         // Customs data (2026.11.0), on the same condition.
         if (($column === 'hs_code') || ($column === 'origin_country')) {
             return pg_product_customs_ready() ? $column : false;
+        }
+
+        if ($column === 'access_when_paid') {
+            return pg_schema_has('products', 'access_when_paid') ? $column : false;
         }
 
         return $column;

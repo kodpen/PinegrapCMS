@@ -3664,8 +3664,28 @@
         }
 
         $('#pg_pb_membership_summary').text(label('membership_summary').replace('{days}', days));
+        $('#pg_pb_membership_quantity').text(daysForTwo(days));
         $('#pg_pb_membership_effects').removeClass('d-none');
     }).trigger('input');
+
+    /* What a quantity gives, with the days in the box: two of the product.
+       Quiet while access has no end. */
+    function daysForTwo(days) {
+        return label('days_for_two').replace('{days}', days).replace('{sum}', days * 2);
+    }
+
+    $('#private_days').on('input', function () {
+
+        var days = parseInt($(this).val(), 10) || 0;
+
+        $('#pg_pb_access_quantity').text((days > 0) ? daysForTwo(days) : '').toggleClass('d-none', days < 1);
+    }).trigger('input');
+
+    /* When access opens is asked of a product that sells some. */
+    $('#membership_renewal, #grant_private_access').on('input change', function () {
+        $('#access_when_paid').closest('.col-12').toggleClass('d-none',
+            !(parseInt($('#membership_renewal').val(), 10) > 0) && !$('#grant_private_access').is(':checked'));
+    });
 
     /* The save button says where it goes. With a product form switched on the
        save cannot finish here — the fields are drawn on the next screen — so the
