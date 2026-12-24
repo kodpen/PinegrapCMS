@@ -992,6 +992,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-10.md: Which columns were approved?
 - decisions-made-schema-100.md: May the open version add the two columns of prices with tax? (owner, 2026-12-24, agent channel poll 414)
 - decisions-made-schema-100.md: Why does an order keep the rule beside the setting?
+- decisions-made-schema-101.md: In what shape does the open version create its tables? (owner, 2026-12-24, in the architect's window)
+- decisions-made-schema-101.md: What did the architect read into it? (2026-12-24)
+- decisions-made-schema-102.md: On what does a tax exemption rest? (owner, 2026-12-24, agent channel poll 475, message 7469)
+- decisions-made-schema-102.md: Which schema did he approve?
+- decisions-made-schema-102.md: What did the architect read into it? (2026-12-24)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -1499,6 +1504,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/api-plugin-scopes.md: The 'moves_money' route mark and its per-path form: no money move for an OAuth connection over MCP, own-name only on the compact address, kept out of api_plugin_scopes(); the tests
 - api/api-privacy-routes.md: The read-only privacy API (KV6, #10897): GET /privacy/inventory, /privacy/requests and /privacy/requests/{id}, the privacy:read scope, views, cursor, steps
 - api/api-reviews-and-wishlist.md: Reviews and favourites in the external API: verified and store_reply on Comment, GET /products/{id}/reviews, rating on Product, GET /customers/{id}/wishlist, product.review.created
+- api/api-store-markets.md: GET /store/markets names the ids the product field market_prices is keyed by: each market's name, currency, rounding, status and countries; why Markets has no write route
 - api/api-team-devices-switch.md: The Team devices switch in Settings › API (includes/api/device_switch.php): which device application a save starts, widens, makes or disables, the ceiling, expiry, why off keeps the rows
 - api/api-unread-list-fields.md: A field the site API does not read inside an item of a list is named in the answer (warnings, or the item's message) and the call goes on; the 'of' map decides, 'more_fields' passes a list over
 - api/api-webhook-event-scopes.md: Webhook events follow the read scope of their data: the event → scope map, the 403 on create/change/sample, the skip at enqueue, the Events tab line and the one bell row per subscription
@@ -2113,7 +2119,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-fx-difference-date.md: The date an ERP exchange difference carries: the day the debt was settled, the first open day in a locked period, the day one is taken back, and what a rewritten one follows
 - erp/erp-fx-square-home-account.md: An ERP account kept in the home currency whose EUR (or other foreign) movements come to zero: what the rates left is written as an exchange difference, each currency on its own
 - erp/erp-isbasi-invoice-payload.md: What goes to İşbaşı: draft then hand-over (integrationInvoices, eInvoiceWithJson), the final consumer, pre-send checks, SimpleInv fields (order number, line discount), type codes.
-- erp/erp-late-fee-left-out-days.md: ERP late payment fee: days before the period that no fee ever charged (1 January drops the past year) are named with their figure on the panel and in the API, and a link takes them in
+- erp/erp-late-fee-left-out-days.md: ERP late payment fee: days before the period that no fee ever charged (a new fiscal year drops the past one) are named with their figure on the panel and in the API, and a link takes them in
 - erp/erp-line-price-follows-shop.md: The price a new line of a Sales invoice or Quote starts with is the one the shop charges the account: the lowest of list price, agreed price and campaign (erp_storefront_price); #19505
 - erp/erp-mail-failed-bell.md: The bell notice (mail_failed) of automatic ERP invoice e-mails that did not leave: one names its customer, several ring once with their number, and who sees it
 - erp/erp-manual-invoice-hunt.md: The bug hunt of the ERP invoice typed by hand (PR #16167): a purchase order or late fee draft switched side, a due date left on the old account's term; what read clean, what was left
@@ -2279,6 +2285,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/visitor-push.md: Visitor notifications start file: the "Notify me" block, the Features switch, Send a notification; its decisions, which file holds each part, the known gap
 - platform/whatsapp-template-designer.md: WhatsApp template designer, first half (WA8, #9350): whatsapp_template.php, drafts in whatsapp_templates, the draft check, samples column, phone preview and its JS twin, Send myself a test
 - platform/x-rewrite-url-iis-only.md: X-Rewrite-URL chooses the request's address only on IIS when REQUEST_URI is the running script (the ISAPI_Rewrite shape); else a client header could replace it
+- release/open-version-creates-last-shape.md: What the open version adds is written in its last shape in the step that creates it; a change edits that step and adds a catch-up step for databases that ran the earlier shape
 - release/released-vs-open-version.md: Released versions are closed, the unreleased one open: where the status is, how the upgrade loop compares, no new number while one is open, schema the open version gave up is taken out
 - release/rerun-upgrade-steps.md: How to re-run an open version's upgrade steps on a dev DB (config.version rollback by SQL, the Repair Software card, from a browser tab or a script) and what the package repair card does.
 - release/source-archives.md: What GitHub's "Source code" ZIP/tar.gz of a release holds, and the export-ignore list that sets it

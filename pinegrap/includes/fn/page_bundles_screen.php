@@ -5,7 +5,7 @@
  * The Bundles screen's read side (page_bundles.php): the labels and themes
  * of a bundle's status, the pages a bundle may take (live pages for "Add a
  * copy of a page", drafts for "Add a draft"), a bundle's pages as the screen
- * lists them with "changed since", the publish time read from the form, and
+ * lists them with "changed since" and who changed what, the publish time read from the form, and
  * the Publish and Take back buttons with what their dialogs post back.
  * The rules and the writes are in page_bundles.php.
  *
@@ -54,6 +54,80 @@ function pg_page_bundle_status_theme($status)
     $themes = array('scheduled' => 'info', 'published' => 'success', 'partial' => 'danger', 'reverted' => 'secondary');
 
     return isset($themes[$status]) ? $themes[$status] : '';
+}
+
+/**
+ * The words for where a bundle's page stands, by its item's status.
+ *
+ * @param string $status        page_bundle_item.status
+ * @param string $bundle_status
+ * @return string
+ */
+function pg_page_bundle_item_status_label($status, $bundle_status)
+{
+    switch ((string) $status) {
+        case 'waiting':
+            return pg_page_bundle_holds($bundle_status) ? lang('Waiting') : lang('Not published');
+        case 'left_out':
+            return lang('Left out');
+        case 'kept':
+            return lang('Stays as it is');
+        case 'reverted':
+            return lang('Taken back');
+        default:
+            return lang('Written to the site');
+    }
+}
+
+/**
+ * What stands under a "Changed since" page: who changed what on the site
+ * since the copy, the way to see it, and the answer "I have carried the
+ * changes over", which posts the page's state as it is shown here.
+ *
+ * @param array  $item    pg_page_bundle_screen_items() row
+ * @param array  $changes pg_page_bundle_changes()
+ * @param string $edit    the page's address in the editor, '' for none
+ * @return string
+ */
+function pg_page_bundle_screen_changes($item, $changes, $edit)
+{
+    if ($changes['seen'] === '') {
+        return '<div class="pg-text-2">' . h(lang(array('string' => 'The page "{var:1}" is no longer on the site.', 'vars' => array((string) $item['live_name'])))) . '</div>';
+    }
+
+    $rows = '';
+
+    foreach (array_slice($changes['changes'], 0, 5) as $change) {
+        $rows .= '<li class="text-break"><strong>' . h(($change['user'] !== '') ? $change['user'] : lang('Unknown')) . '</strong> &middot; '
+            . get_relative_time(array('timestamp' => (int) $change['at'])) . ' &middot; ' . h(pg_page_bundle_change_words($change['parts'])) . '</li>';
+    }
+
+    // History's comparison shows the layout; a change of the title or the
+    // settings alone is read on the page itself.
+    $layout = false;
+
+    foreach ($changes['changes'] as $change) {
+        $layout = $layout || in_array('layout', $change['parts'], true);
+    }
+
+    $compare = $layout && ($changes['base_no'] > 0);
+    $see = ($edit === '') ? '' : '<a class="pg-button pg-button-sm" href="' . h($edit . ($compare ? '&compare=' . (int) $changes['base_no'] : '')) . '"><i class="bi ' . ($compare ? 'bi-arrow-left-right' : 'bi-box-arrow-up-right') . '" aria-hidden="true"></i>'
+        . h($compare ? lang('See the changes') : lang('Open the page')) . '</a>';
+
+    $more = count($changes['changes']) - 5;
+
+    if ($more > 0) {
+        $rows .= '<li>' . h(lang(array('string' => 'and {var:1} earlier changes', 'vars' => array($more)))) . '</li>';
+    }
+
+    return '<div class="pg-text-2">' . h(lang(array('string' => 'Changed on "{var:1}" since the copy was made:', 'vars' => array((string) $item['live_name'])))) . '</div>'
+        . (($rows !== '') ? '<ul class="list-unstyled my-2">' . $rows . '</ul>' : '<div class="my-2">' . h(lang('Its History does not hold who changed what.')) . '</div>')
+        . '<div class="pg-text-2 mb-3">' . h(lang('Publishing puts the draft in its place. Make the same changes in the draft first, then say so here.')) . '</div>'
+        . '<div class="d-flex flex-wrap gap-2">'
+        . $see
+        . '<input type="hidden" form="page_bundle_carried" name="seen[' . (int) $item['id'] . ']" value="' . h($changes['seen']) . '">'
+        . '<button type="submit" form="page_bundle_carried" name="item_id" value="' . (int) $item['id'] . '" class="pg-button pg-button-quiet pg-button-sm"><i class="bi bi-check2" aria-hidden="true"></i>' . h(lang('I have carried the changes over')) . '</button>'
+        . '</div>';
 }
 
 /**
@@ -307,7 +381,7 @@ function pg_page_bundle_screen_outcome($action, $done)
 
     if (!empty($done['ok']) && ($error === '')) {
         return array('ok' => true, 'text' => ($action === 'take_back')
-            ? lang('The bundle was taken back.')
+            ? lang('The bundle was taken back and its drafts are in Drafts again. Put the design right, then press Try again.')
             : lang('The bundle was published: its pages are on the site.'));
     }
 
@@ -401,6 +475,6 @@ function pg_page_bundle_time_warning($items, $time)
     }
 
     return lang(array(
-        'string' => 'The bundle will not be published at its time as it is now: {var:1} changed on the site since its copy was made. Publish it by hand and choose Replace anyway, or remove the page and add a new copy.',
+        'string' => 'The bundle will not be published at its time as it is now: {var:1} changed on the site since its copy was made. Make the same changes in the draft and press "I have carried the changes over", or publish the bundle by hand and choose Replace anyway.',
         'vars' => array(implode(', ', $names))));
 }

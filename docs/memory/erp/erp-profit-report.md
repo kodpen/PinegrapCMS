@@ -33,4 +33,4 @@ description: ERP profit and loss (includes/erp/profit.php): what counts as reven
 
 ## How are the months and the picker built?
 - `erp_profit_months($from, $to)` counts year × 12 + month; never compare `Y-m` strings: after `9999-12` `date()` gives `10000-01`, which sorts first, and the loop ran until the 300 s fatal (#5700).
-- `erp_profit_period_options()` (from `erp_profit_period_choices()`) builds the month/quarter/year lists of both screens: last 24 / 8 / 6, plus the shown period when older, selected, so a submit or the orders switch keeps it (#5704).
+- `erp_profit_period_options()` (from `erp_profit_period_choices()`) builds the month/quarter/year lists of both screens: last 24 / 8 / 6 fiscal and the shown period when older, selected, so a submit or the orders switch keeps it (#5704).
