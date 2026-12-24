@@ -1584,6 +1584,7 @@
 - shared-component-opened-alone.md: A shared component opened on its own in the designer (edit_system_style.php ?component=): who may, which design draws it, the one synthetic tab, Save writing only the component, the edit links [decision: here]
 - shared-components-panel.md: Deleting shared components and system widgets without opening a design (designs home panel), how usage is counted, and why deleting a design leaves those rows alone (pg_designer_delete_design()).
 - shipping-address-verified-box.md: Verified shipping addresses help box of the Shipping Address widget (#3177): has_verified_addresses, the verified_addresses section, the fill script by name
+- shipping-address-verified-open.md: Shipping Address's verified_addresses opened into elements: labels, pick lists, message, picked address and Use This Address, each found by its data-pg-sa-v
 - shipping-address-widget.md: The Shipping Address and Arrival widget (first step of the classic multi-step checkout): handler, page row, recipient gate, controls by name, state switch, arrival date rows, what is left out.
 - shipping-method-items-open.md: Shipping Method's recipient_items opened into elements: the list shipping.items, the restriction line and its Remove link, whose address the server prints
 - shipping-method-widget.md: The Shipping Method widget (second step of the classic multi-step checkout): handler, next page, methods from get_shipping_methods(), the chosen method, the recipient's items, what is left out.
