@@ -464,13 +464,13 @@ if (!empty($_POST['orders'])) {
             // reports interpret as "customer self-service".
             $cancel_admin_user_id = (int) (isset($user['id']) ? $user['id'] : 0);
             $bulk_cancelled = 0;
+            // What became of the subscriptions the cancelled orders started.
+            $bulk_subscription_notices = array();
             // The orders left as they are, by reason, each by its number.
             $bulk_left = array('already' => array(), 'incomplete' => array(), 'shipped' => array(), 'busy' => array(), 'gone' => array(), 'failed' => array());
             // The cancelled orders with their refund outcome, for the money
             // notices below (pg_order_bulk_cancel_refunds()).
             $bulk_cancelled_refunds = array();
-            // What became of the subscriptions those orders started.
-            $bulk_subscription_notices = array();
 
             foreach ($_POST['orders'] as $order_id) {
                 $bulk_order = db_item("SELECT id, order_number, status FROM orders WHERE id = '" . (int) $order_id . "'");
@@ -532,6 +532,9 @@ if (!empty($_POST['orders'])) {
             $bulk_numbers = function (array $numbers) {
                 return '#' . implode(', #', $numbers);
             };
+            foreach ($bulk_subscription_notices as $subscription_notice) {
+                $liveform_view_orders->{$subscription_notice['warning'] ? 'add_warning' : 'add_notice'}($subscription_notice['html']);
+            }
             if ($bulk_refunds['refunded']) {
                 $liveform_view_orders->add_notice(lang(array(
                     'string' => 'The payment has been refunded for order(s) {var:1}.',
@@ -551,9 +554,6 @@ if (!empty($_POST['orders'])) {
                 $liveform_view_orders->add_warning(lang(array(
                     'string' => 'Gift cards paid {var:1} of order(s) {var:2}. Return the amounts to the cards; the site log names them.',
                     'vars'   => array(pg_format_money($bulk_refunds['gift_card_amount'] / 100, BASE_CURRENCY_SYMBOL), $bulk_numbers($bulk_refunds['gift_card'])))));
-            }
-            foreach ($bulk_subscription_notices as $subscription_notice) {
-                $liveform_view_orders->{$subscription_notice['warning'] ? 'add_warning' : 'add_notice'}($subscription_notice['html']);
             }
             foreach (pg_order_bulk_left_texts('cancel', $bulk_left) as $bulk_text) {
                 $liveform_view_orders->{$bulk_text['error'] ? 'add_error' : 'add_warning'}(h($bulk_text['text']));

@@ -3347,10 +3347,6 @@ if (!$_POST) {
                 false                                           // no void: the money is back already
             );
 
-            foreach (pg_order_subscriptions_cancel_notices($response['subscriptions'] ?? array()) as $subscription_notice) {
-                $liveform->{$subscription_notice['warning'] ? 'add_warning' : 'add_notice'}($subscription_notice['html']);
-            }
-
             // Another cancellation or a restore did not end in time.
             if ($response['status'] == 'busy') {
                 $liveform->add_warning(lang('The refund was made, but the order was not cancelled.') . ' ' . h($response['message']));
@@ -3359,6 +3355,11 @@ if (!$_POST) {
 
         // One line for the refund, the cancellation it caused included.
         pg_audit_record('refund', 'orders', $order_id, $audit_before);
+
+        // The subscriptions the order started went with that cancellation.
+        foreach (pg_order_subscriptions_cancel_notices($response['subscriptions'] ?? array()) as $subscription_notice) {
+            $liveform->{$subscription_notice['warning'] ? 'add_warning' : 'add_notice'}($subscription_notice['html']);
+        }
 
         // The return invoice for the same lines comes next, filled in; the
         // operator checks it and saves. Nothing is issued without them.
