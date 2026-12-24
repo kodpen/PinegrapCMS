@@ -22,7 +22,7 @@ module: markets_site, market_prices, market_cart
 - The designed Catalog List (its price sort and filter too), Catalog Item View and Product carousel (`includes/fn/widgets_catalog.php`), and the catalog RSS and the product feed's sale prices. They still print the base price converted.
 
 ## What does the reference price line show there?
-- A product with a fixed price has no history of it, so the line names the fixed price as the current one (kind `current`); a compare-at price is a base figure and is left out beside a fixed price. A converted product keeps its lowest price, converted.
+- A product with a fixed price reads its own history in that market (`market-price-history.md`): the lowest price there once the window is covered, else the current one; a compare-at price is a base figure and is left out beside a fixed price. A converted product keeps its lowest price, converted.
 
 ## What was wrong?
 - The pages converted a base amount that named no product, so a product with a fixed price showed the converted one while the cart charged the fixed one (#18974): base 100.10, rate 0.90, fixed 120.00 showed 90.09 and cost 120.00; with 20% off, 72.07 against 96.00.
