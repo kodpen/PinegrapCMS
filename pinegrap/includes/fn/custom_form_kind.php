@@ -815,7 +815,8 @@ function pg_cf_ranking_assets()
 // beside it takes what the visitor means. The text box is part of the
 // group, never a field of its own. The field carries `rules.other` =
 // array('label' => the option's text), written by the design save from
-// the markup (_pg_cf_controls()); the answer is stored as "<label>: <text>"
+// the markup (_pg_cf_controls()), with `earlier` => the texts it had before
+// (pg_cf_other_keep_earlier()); the answer is stored as "<label>: <text>"
 // (pg_cf_other_answer()), so the lists, the export, the mails and the API
 // show plain text and a summary counts it under "Other" (pg_cf_other_text()).
 
@@ -848,7 +849,9 @@ function pg_cf_kind_takes_other($kind_is)
 /**
  * A field's `other` rule in its one shape: array('label' => the option's
  * text, plain, one line, at most 200 characters, "Other" when empty); null
- * when the type or the kind takes none. Pure.
+ * when the type or the kind takes none. `earlier` holds the texts the option
+ * had before, the latest first, at most pg_cf_other_earlier_max(); it is
+ * there only when there is one. Pure.
  *
  * @param mixed  $other   the stored or derived `other` value
  * @param string $type    form_fields.type; '' when not known
@@ -861,7 +864,76 @@ function pg_cf_other_clean($other, $type = '', $kind_is = '')
     if ($type !== '' && $type !== 'radio button' && $type !== 'check box') return null;
     if ($kind_is !== '' && $kind_is !== 'picture') return null;
     $label = (is_array($other) && isset($other['label'])) ? pg_cf_picture_text_clean($other['label']) : '';
-    return array('label' => ($label === '') ? 'Other' : $label);
+    $out = array('label' => ($label === '') ? 'Other' : $label);
+    $earlier = array();
+    foreach ((is_array($other) && isset($other['earlier']) && is_array($other['earlier'])) ? $other['earlier'] : array() as $text) {
+        $text = pg_cf_picture_text_clean($text);
+        if ($text === '' || $text === $out['label'] || in_array($text, $earlier, true)) continue;
+        if (count($earlier) >= pg_cf_other_earlier_max()) break;
+        $earlier[] = $text;
+    }
+    if ($earlier) $out['earlier'] = $earlier;
+    return $out;
+}
+
+// How many earlier texts of an "Other" option are kept.
+function pg_cf_other_earlier_max()
+{
+    return 20;
+}
+
+/**
+ * A field's rules as the design save writes them: the markup says the
+ * "Other" option's text of today, the stored row the texts it had. An answer
+ * is stored behind the text of its day, so a reworded option keeps those,
+ * or its earlier answers would belong to no option. Pure.
+ *
+ * @param mixed      $rules  the rules read from the markup
+ * @param string     $type   form_fields.type to be written
+ * @param array|null $stored the form_fields row before the save (type,
+ *                           rules); null for a new field
+ * @return array pg_cf_rules_clean()
+ */
+function pg_cf_other_keep_earlier($rules, $type, $stored)
+{
+    $rules = pg_cf_rules_clean($rules, $type);
+    $was = $stored ? pg_cf_field_other($stored) : null;
+    if ($was === null || !isset($rules['other'])) return $rules;
+    $rules['other']['earlier'] = array_merge(pg_cf_other_labels($was),
+        isset($rules['other']['earlier']) ? $rules['other']['earlier'] : array());
+    return pg_cf_rules_clean($rules, $type);
+}
+
+/**
+ * The texts an "Other" option's answers may stand behind: the one it has,
+ * then those it had. Pure.
+ *
+ * @param array $other pg_cf_field_other()'s answer
+ * @return string[]
+ */
+function pg_cf_other_labels($other)
+{
+    return array_merge(array($other['label']), isset($other['earlier']) ? $other['earlier'] : array());
+}
+
+/**
+ * The text typed behind one of an "Other" option's texts in a stored
+ * answer, '' for none typed, null when the answer is behind none of them.
+ * The longest text is tried first: "Other" may be the start of the one it
+ * was changed to. Pure.
+ *
+ * @param string[] $labels pg_cf_other_labels()'s answer
+ * @param string   $value  one stored answer
+ * @return string|null
+ */
+function pg_cf_other_typed($labels, $value)
+{
+    usort($labels, function ($a, $b) { return strlen($b) - strlen($a); });
+    foreach ($labels as $label) {
+        if ($value === $label) return '';
+        if (strpos($value, $label . ': ') === 0) return (string)substr($value, strlen($label) + 2);
+    }
+    return null;
 }
 
 /**
@@ -979,10 +1051,7 @@ function pg_cf_other_text($field, $value)
 {
     $other = pg_cf_field_other($field);
     if ($other === null || !is_scalar($value)) return null;
-    $value = (string)$value;
-    if ($value === $other['label']) return '';
-    $head = $other['label'] . ': ';
-    return (strpos($value, $head) === 0) ? (string)substr($value, strlen($head)) : null;
+    return pg_cf_other_typed(pg_cf_other_labels($other), (string)$value);
 }
 
 // Whether a node is the "Other" option's radio or check box, or its text

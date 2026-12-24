@@ -16,12 +16,12 @@ module: submitted_form_list
 ## How is a value shown?
 - `pg_submitted_form_answer_cell()`: several values joined with ", "; date and time in the site's format; a rich text answer as its words. A stored text that is no date is shown as it is.
 - A Reference, product or page answer is stored as a code or an id and shown by the title of what it names, a deleted one by its code (`pg_submitted_form_reference_text()`, #19067). "Export this view to Excel" writes the title too.
-- The cell holds the first 500 characters. "Export this view to Excel" writes the whole answer, a date as a date; the Export and Import files are unchanged.
+- The cell holds the first 500 characters. "Export this view to Excel" writes the whole answer, a date as a date, a rating's or a scale's number as a number (`pg_submitted_form_export_type()`, PR #19706); Export to Excel does the same. A text box is always text (a phone number keeps its first 0), and so is a column that is another kind of field on another page of the form. The CSV holds the stored values.
 - Heading: the field's label cut to 40 characters, its name when it has none; a heading the list has twice gets the field's name in brackets.
 
 ## What does it cost?
 - One query more for a list narrowed to one form (its fields); none for [All]. With answers shown, one `form_data` query for each batch of rows, whatever the number of columns; with none shown, no `form_data` read.
 - One query more for the kinds of the shown fields, and one for each different record they name.
-- Answers are not sorted. The search box reads every answer (`visitor-enquiry-hunt.md`), and like the advanced filters' field boxes it also finds a Reference answer by the record's title.
+- Answers are not sorted. The search box reads every answer (`visitor-enquiry-hunt.md`), and like the advanced filters' field boxes (`submitted-forms-option-filter.md`) it also finds a Reference answer by the record's title.
 
 Related: docs/memory/ui/submitted-forms-export-columns.md, docs/memory/ui/forms-list-by-name.md, docs/memory/ui/list-table-lazy-columns.md

@@ -1841,7 +1841,7 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
     $old_list = array();
     foreach ((array)db_items(
         "SELECT id, name, label, type, wysiwyg, rss_field"
-         . ($has_translate ? ", translate_values" : "") . " FROM form_fields
+         . ($has_translate ? ", translate_values" : "") . ($has_rules ? ", rules" : "") . " FROM form_fields
          WHERE page_id = '$page_id' AND form_type = 'custom'
          ORDER BY sort_order ASC, id ASC") as $row) {
         $existing[(int)$row['id']] = $row;
@@ -1921,9 +1921,11 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
                 ($id > 0 && isset($existing[$id])) ? $existing[$id] : null);
         }
 
-        // The visitor rules (form_fields.rules), NULL when there are none.
+        // The visitor rules (form_fields.rules), NULL when there are none. A
+        // reworded "Other" option keeps the texts its answers stand behind.
         if ($has_rules) {
-            $set['rules'] = pg_cf_rules_json(isset($f['rules']) ? $f['rules'] : array(), $type);
+            $set['rules'] = pg_cf_rules_json(pg_cf_other_keep_earlier(isset($f['rules']) ? $f['rules'] : array(), $type,
+                ($id > 0 && isset($existing[$id])) ? $existing[$id] : null), $type);
         }
 
         // A collection field's kind, kept only where the field's type can

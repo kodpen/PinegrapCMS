@@ -5,7 +5,23 @@ module: submitted_form_list
 ---
 
 ## What does a text in a question's box find?
-- A text that is one of the question's options, by its value or its text and without case, finds the answers that are that option. "Satisfied" listed the "Dissatisfied" answers too, and 1 on a 0 to 10 scale every 10 (#19234).
-- Any other text is searched inside the answers.
+- A text that is one of the question's options, by its value or its text and without case, finds the answers that are that option (`pg_submitted_form_list_named_option()`, pure). "Satisfied" listed the "Dissatisfied" answers too, and 1 on a 0 to 10 scale every 10 (#19234, PR #19706).
+- Any other text is searched inside the answers (`LIKE '%text%'`): a part of an option, a text box, an "Other" text, the name an option had before it was renamed.
+- Only a pick list, a radio group and check boxes have options. On a form with several pages each page's own options are asked.
+
+## Which option is named when two are alike?
+- The same spelling wins over one that differs in case, and that over one with ss for ß. Two options of one text are both found, and so is a text that is one option's value and another's text.
+- Case is read by the default and by the Turkish rules ("ığdır" is "Iğdır", "istanbul" is "İstanbul"); a Greek final sigma is a sigma. An accent is another word: "schon" does not name "schön".
+- A number is read as text: "01" does not name 1. An option without a value is no answer and is not named.
+
+## How is it asked in SQL?
+- `form_data.data IN (…)`, and the answers that are exactly another option of the field are left out (`CAST(data AS BINARY) NOT IN (…)`): the collation `utf8mb4_unicode_ci` holds "schon" and "schön" for one text, "Masse" and "Maße" too, but not ı and i.
+- Check boxes keep one row for each ticked box, whoever writes them (site, panel, import, API), so nothing is split.
+- "Other" is named by its text and by those it had (`designer/custom-form-other-reworded.md`); it finds the answers with a typed text and without.
+
+## Who uses it?
+- `pg_submitted_form_list_filter()`: the list, the Summary, Export, Export to Excel, "Export this view to Excel" and the kept filters of a list tab, so all count the same. The API has filters of its own and does not go through it.
+
+Tests: `tests/submitted_form_list_test.php`.
 
 Related: docs/memory/ui/submitted-forms-answer-columns.md, docs/memory/ui/submitted-form-overview.md
