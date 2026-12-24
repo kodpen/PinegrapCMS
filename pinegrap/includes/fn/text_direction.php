@@ -1,0 +1,207 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Direction of a page written from right to left (Arabic, Hebrew, Persian,
+ * Urdu): which languages those are, the dir attribute, and what the page's
+ * last pass (pg_tr_finalize()) adds for them:
+ *
+ *   - Bootstrap's own right-to-left file in place of the usual one,
+ *   - a left-to-right mark before a telephone number and a signed amount,
+ *     which the browser would otherwise show turned round ("4567 123 50 971+",
+ *     "$36.50-"),
+ *   - the card number and its expiry date typed from left to right.
+ *
+ * A page read from left to right passes unchanged, byte for byte.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+/**
+ * Whether a language is written from right to left. A region ("ar-AE") is
+ * read as its language.
+ *
+ * @param string $code
+ * @return bool
+ */
+function pg_tr_language_rtl($code)
+{
+    $code = (string) $code;
+
+    if ($code === '') {
+        return false;
+    }
+
+    pg_tr_load();
+    $known = pg_tr_known_languages();
+    $row = isset($known[$code]) ? $known[$code] : (isset($known[strtolower(strtok($code, '-'))]) ? $known[strtolower(strtok($code, '-'))] : null);
+
+    return is_array($row) && ((int) $row[5] === 1);
+}
+
+/**
+ * The dir attribute an element in a language needs, with a leading space: ''
+ * for a language written from left to right, and where the element's
+ * attributes name a direction already.
+ *
+ * @param string $code
+ * @param string $attrs the element's attributes as written
+ * @return string
+ */
+function pg_tr_dir_attr($code, $attrs = '')
+{
+    return (pg_tr_language_rtl($code) && !preg_match('~\sdir\s*=~i', (string) $attrs)) ? ' dir="rtl"' : '';
+}
+
+/**
+ * A page drawn from right to left loads Bootstrap's own right-to-left file in
+ * place of the usual one: the usual file writes its start and end as left and
+ * right (me-2 is margin-right), so on such a page every margin, input group,
+ * list and drawer would stand on the wrong side. Only the address of
+ * Bootstrap 5 at jsdelivr is known to have the other file beside it; a design
+ * that already links a right-to-left file is left as it is. Called for a page
+ * whose <html> says rtl (pg_tr_rtl_page()).
+ *
+ * @param string $content the assembled page
+ * @return string
+ */
+function pg_tr_bootstrap_rtl($content)
+{
+    $content = (string) $content;
+
+    if (preg_match('~<link\b[^>]*/bootstrap\.rtl(?:\.min)?\.css~i', $content)) {
+        return $content;
+    }
+
+    return (string) preg_replace_callback('~<link\b[^>]*\shref=(["\'])https://cdn\.jsdelivr\.net/npm/bootstrap@5[^/"\']*/dist/css/bootstrap(?:\.min)?\.css\1[^>]*>~i', function ($match) {
+        // The hash of the usual file would refuse the other one.
+        $link = preg_replace('~\sintegrity\s*=\s*(?:"[^"]*"|\'[^\']*\')~i', '', $match[0]);
+
+        return preg_replace('~/bootstrap((?:\.min)?\.css)~i', '/bootstrap.rtl$1', $link, 1);
+    }, $content);
+}
+
+/**
+ * A plain text with a left-to-right mark (U+200E) before what the browser
+ * would turn round between right-to-left words: a telephone number written in
+ * groups, and a number with a sign before it. The mark is invisible, and the
+ * digits after it read in the order they were written. A currency written in
+ * right-to-left letters keeps its own order. Also used for text inside HTML,
+ * so the currency may be an entity (&#8378;).
+ *
+ * @param string $text
+ * @return string the text as it came when it is not UTF-8
+ */
+function pg_rtl_text_marks($text)
+{
+    $text = (string) $text;
+
+    if (!preg_match('~[0-9]~', $text)) {
+        return $text;
+    }
+
+    $before = '(?<=^|[\s(\[>:\x{00A0};])';
+    $gap = '(?:[ \x{00A0}.-]|&nbsp;|\)[ -]?|[ ]\()';
+    // "+971 50 123 4567", "00971 4 ...", "050 123 4567", "(04) 123 4567",
+    // "800 1234": seven digits or more in two groups or more.
+    $phone = $before . '(?=(?:[^0-9<]{0,6}[0-9]){7})(?:\+[0-9]{1,4}|\(?0[0-9]{1,5}|800)(?:' . $gap . '[0-9]{1,8}){1,6}(?![0-9/:])';
+    $signed = $before . '(?=[+\x{2212}-](?:(?:[$\x{20A0}-\x{20CF}\x{00A2}-\x{00A5}]|[A-Z]{2,3}|&#[0-9]+;)(?:[ \x{00A0}]|&nbsp;)?)?[0-9])';
+
+    $marked = preg_replace('~' . $phone . '~u', "\u{200E}$0", $text);
+    $marked = ($marked === null) ? null : preg_replace('~' . $signed . '~u', "\u{200E}", $marked);
+
+    return ($marked === null) ? $text : $marked;
+}
+
+/**
+ * pg_rtl_text_marks() for the texts of an HTML document or a part of one:
+ * attributes, scripts, styles and text boxes keep what they hold.
+ *
+ * @param string $html
+ * @return string
+ */
+function pg_rtl_html_marks($html)
+{
+    $html = (string) $html;
+
+    $marked = preg_replace_callback('~<(script|style|textarea|svg)\b.*?</\1\s*+>(*SKIP)(*FAIL)|<!--.*?-->(*SKIP)(*FAIL)|<(?:"[^"]*"|\'[^\']*\'|[^\'">])*+>(*SKIP)(*FAIL)|[^<]++~is', function ($match) {
+        return pg_rtl_text_marks($match[0]);
+    }, $html);
+
+    return ($marked === null) ? $html : $marked;
+}
+
+/**
+ * A customer's name or address in a line of another direction: with
+ * right-to-left letters in it, it is set apart in a <bdi>, or the browser
+ * lays the digits and Latin letters beside it out as part of it ("3B" at the
+ * end of an Arabic street comes out as a 3 and a B at the two ends of the
+ * line). Any other value comes back as it was.
+ *
+ * @param string $html escaped text, or markup of a line's part
+ * @return string
+ */
+function pg_rtl_isolate($html)
+{
+    $html = (string) $html;
+
+    return preg_match('~[\x{0590}-\x{08FF}\x{FB1D}-\x{FDFF}\x{FE70}-\x{FEFC}]~u', $html) ? '<bdi>' . $html . '</bdi>' : $html;
+}
+
+/**
+ * Whether a document's <html> says dir="rtl".
+ *
+ * @param string $html
+ * @return bool
+ */
+function pg_html_says_rtl($html)
+{
+    return (bool) preg_match('~<html\b[^>]*\sdir\s*=\s*["\']?rtl\b~i', (string) $html);
+}
+
+/**
+ * The last pass of a page whose <html> says dir="rtl"; any other page comes
+ * back as it was.
+ *
+ * @param string $content the assembled page
+ * @return string
+ */
+function pg_tr_rtl_page($content)
+{
+    if (!pg_html_says_rtl($content)) {
+        return $content;
+    }
+
+    $content = pg_rtl_html_marks(pg_tr_bootstrap_rtl($content));
+
+    // Groups of digits typed with spaces between them ("4242 4242", "12 / 28")
+    // would stand in the opposite order. A browser does this for a telephone
+    // and an e-mail field by itself.
+    if (preg_match('~\bname=["\']card_number["\']|\bautocomplete=["\']cc-~i', $content)) {
+        $content = preg_replace('~</head>~i', '<style>input[name="card_number"],input[name="expiration"],input[autocomplete^="cc-n"],input[autocomplete^="cc-e"]{direction:ltr}</style></head>', $content, 1);
+    }
+
+    return $content;
+}
+
+/**
+ * An e-mail drawn from a designed page, written from right to left: the same
+ * pass as the page, and the direction on <body> too, since a mail program may
+ * throw <html> away and keep what is inside it.
+ *
+ * @param string $html
+ * @return string
+ */
+function pg_tr_rtl_mail($html)
+{
+    if (!pg_html_says_rtl($html)) {
+        return $html;
+    }
+
+    $marked = pg_tr_rtl_page($html);
+
+    return (string) preg_replace('~<body\b(?![^>]*\sdir\s*=)~i', '<body dir="rtl"', $marked, 1);
+}

@@ -2351,7 +2351,7 @@ function pg_record_head_meta(array $parts)
         return '';
     }
 
-    return '<p class="pg-record-head-meta">' . implode(' · ', $parts) . '</p>';
+    return '<p class="pg-record-head-meta">' . implode(' · ', array_map('pg_rtl_isolate', $parts)) . '</p>';
 }
 
 /**

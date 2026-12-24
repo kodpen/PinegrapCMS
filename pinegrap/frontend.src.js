@@ -7335,7 +7335,7 @@ var software = {
 
         style.id = 'pg-dialog-style';
         style.textContent =
-            'dialog.pg-dialog{box-sizing:border-box;display:flex;flex-direction:column;margin:auto;padding:.2em .2em 1em;max-width:calc(100% - 16px);max-height:calc(100% - 16px);overflow:hidden;border:1px solid #c5c5c5;border-radius:0;background:#fff;color:#333;box-shadow:0 0 20px #000;font:13px/24px Arial,Helvetica,sans-serif;text-align:left}' +
+            'dialog.pg-dialog{box-sizing:border-box;display:flex;flex-direction:column;margin:auto;padding:.2em .2em 1em;max-width:calc(100% - 16px);max-height:calc(100% - 16px);overflow:hidden;border:1px solid #c5c5c5;border-radius:0;background:#fff;color:#333;box-shadow:0 0 20px #000;font:13px/24px Arial,Helvetica,sans-serif;text-align:start}' +
             'dialog.pg-dialog:not([open]){display:none}' +
             'dialog.pg-dialog-plain{position:fixed;inset:0;z-index:2147482000}' +
             'dialog.pg-dialog-top{inset:0 0 auto 0;margin:0 auto;max-width:100%}' +

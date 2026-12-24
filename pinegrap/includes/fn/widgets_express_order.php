@@ -5496,6 +5496,9 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         return formatCost(Math.round(parseFloat((cents * moneyRate()).toPrecision(12))) / 100);
     }
     function drawFigure(name, text) {
+        // On a right-to-left page the minus would stand after the amount
+        // (pg_rtl_text_marks()).
+        if (document.documentElement.dir === 'rtl' && text.charAt(0) === '-') text = '\u200E' + text;
         document.querySelectorAll('.pg-eo-' + name + '-formatted').forEach(function (el) { el.textContent = text; });
     }
     function drawTotal(cents) {

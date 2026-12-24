@@ -1247,7 +1247,7 @@ function pg_pfu_order_file_html($file_name, $base_path, $mode = 'link')
         return $link;
     }
 
-    return '<a href="' . $href . '" target="_blank" rel="noopener"><img src="' . $href . '" alt="" loading="lazy" style="max-width: 80px; max-height: 80px; vertical-align: middle; margin-right: .5em"></a>' . $link;
+    return '<a href="' . $href . '" target="_blank" rel="noopener"><img src="' . $href . '" alt="" loading="lazy" style="max-width: 80px; max-height: 80px; vertical-align: middle; margin-inline-end: .5em"></a>' . $link;
 }
 
 /**
@@ -1563,7 +1563,7 @@ function pg_pfu_kept_file_html($file, $html_field_name, $base_path)
     $preview = '';
 
     if (in_array($extension, pg_pfu_image_extensions(), true)) {
-        $preview = '<a href="' . $href . '" target="_blank"><img src="' . $href . '" alt="" style="max-width: 80px; max-height: 80px; vertical-align: middle; margin-right: .5em"></a>';
+        $preview = '<a href="' . $href . '" target="_blank"><img src="' . $href . '" alt="" style="max-width: 80px; max-height: 80px; vertical-align: middle; margin-inline-end: .5em"></a>';
     }
 
     return '<div class="software_product_form_file" style="margin-bottom: .5em">'

@@ -770,9 +770,9 @@ if ($ship_to_exists == true) {
 
             $shipping_card_rows = array(
                 lang('Ship to Name')      => h($ship_tos[$key]['ship_to_name']),
-                lang('Full Name')         => h(trim($name)),
-                lang('Company')           => h($ship_tos[$key]['company']),
-                lang('Address')           => h(rtrim($address, ', ')),
+                lang('Full Name')         => pg_rtl_isolate(h(trim($name))),
+                lang('Company')           => pg_rtl_isolate(h($ship_tos[$key]['company'])),
+                lang('Address')           => pg_rtl_isolate(h(rtrim($address, ', '))),
                 lang('Address Type')      => pg_order_view_address_type($ship_tos[$key]['address_type']),
                 lang('Address Verified')  => $output_address_verified_check_mark,
                 lang('Phone')             => h($ship_tos[$key]['phone_number']),
@@ -1617,7 +1617,7 @@ $_cs = trim(h($billing_city) . ($billing_state ? ' / ' . h($billing_state) : '')
 if ($_cs) $_addr_parts[] = $_cs;
 if ($billing_zip_code) $_addr_parts[] = h($billing_zip_code);
 if ($billing_country)  $_addr_parts[] = h(pg_order_view_country($billing_country));
-$billing_address_inline = implode(', ', $_addr_parts);
+$billing_address_inline = pg_rtl_isolate(implode(', ', $_addr_parts));
 unset($_addr_parts, $_cs);
 
 // The header's payment block: method, offer and reference codes, currency.
@@ -1635,16 +1635,16 @@ if ($ship_to_exists) {
         if ($st['ship_to_id'] > 0) {
             $st_name = trim(($st['salutation'] ? h($st['salutation']) . ' ' : '') . h($st['first_name']) . ' ' . h($st['last_name']));
             $st_addr = '';
-            if ($st['address_1']) $st_addr .= h($st['address_1']) . '<br/>';
-            if ($st['address_2']) $st_addr .= h($st['address_2']) . '<br/>';
+            if ($st['address_1']) $st_addr .= pg_rtl_isolate(h($st['address_1'])) . '<br/>';
+            if ($st['address_2']) $st_addr .= pg_rtl_isolate(h($st['address_2'])) . '<br/>';
             $st_district = pg_order_view_district(isset($st['district']) ? $st['district'] : '', $st['city']);
             if ($st_district !== '') $st_addr .= h($st_district) . '<br/>';
             $_st_cs = trim(h($st['city']) . ($st['state'] ? ', ' . h($st['state']) : '') . ' ' . h($st['zip_code']));
-            if ($_st_cs) $st_addr .= $_st_cs . '<br/>';
+            if ($_st_cs) $st_addr .= pg_rtl_isolate($_st_cs) . '<br/>';
             if ($st['country']) $st_addr .= h(pg_order_view_country($st['country']));
             $st_method = $st['shipping_method_name'] ? $st['shipping_method_name'] : $st['shipping_method_code'];
             if ($st_name) $output_print_shipping .= '<div><strong>' . $st_name . '</strong></div>';
-            if ($st['company']) $output_print_shipping .= '<div>' . h($st['company']) . '</div>';
+            if ($st['company']) $output_print_shipping .= '<div>' . pg_rtl_isolate(h($st['company'])) . '</div>';
             if ($st_addr) $output_print_shipping .= '<div style="margin-top:2px">' . $st_addr . '</div>';
             if ($st['phone_number']) $output_print_shipping .= '<div>&#9990; ' . h($st['phone_number']) . '</div>';
             if ($st_method) $output_print_shipping .= '<div style="margin-top:3px">' . lang('Shipping Method') . ': ' . h($st_method) . '</div>';

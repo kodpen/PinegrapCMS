@@ -268,7 +268,7 @@ hr {
 .form-select {
     padding-top: var(--pg-input-py);
     padding-bottom: var(--pg-input-py);
-    padding-left: var(--pg-input-px);
+    padding-inline-start: var(--pg-input-px);
     border-width: var(--pg-control-border-width);
     border-color: var(--pg-control-border-color);
     border-radius: var(--pg-radius-input);
@@ -276,12 +276,17 @@ hr {
 }
 
 .form-control {
-    padding-right: var(--pg-input-px);
+    padding-inline-end: var(--pg-input-px);
 }
 
 .form-select {
-    padding-right: calc(var(--pg-input-px) + 1.75rem);
+    padding-inline-end: calc(var(--pg-input-px) + 1.75rem);
     background-position: right var(--pg-input-px) center;
+}
+
+/* A background has no start or end of its own. */
+[dir="rtl"] .form-select {
+    background-position: left var(--pg-input-px) center;
 }
 
 .form-control::file-selector-button {
@@ -294,24 +299,24 @@ hr {
 .form-select-sm {
     padding-top: calc(var(--pg-input-py) * 0.66);
     padding-bottom: calc(var(--pg-input-py) * 0.66);
-    padding-left: calc(var(--pg-input-px) * 0.7);
+    padding-inline-start: calc(var(--pg-input-px) * 0.7);
     border-radius: var(--pg-radius-btn-sm);
 }
 
 .form-control-sm {
-    padding-right: calc(var(--pg-input-px) * 0.7);
+    padding-inline-end: calc(var(--pg-input-px) * 0.7);
 }
 
 .form-control-lg,
 .form-select-lg {
     padding-top: calc(var(--pg-input-py) * 1.35);
     padding-bottom: calc(var(--pg-input-py) * 1.35);
-    padding-left: calc(var(--pg-input-px) * 1.3);
+    padding-inline-start: calc(var(--pg-input-px) * 1.3);
     border-radius: var(--pg-radius-btn-lg);
 }
 
 .form-control-lg {
-    padding-right: calc(var(--pg-input-px) * 1.3);
+    padding-inline-end: calc(var(--pg-input-px) * 1.3);
 }
 
 .form-control-plaintext {
@@ -387,8 +392,8 @@ hr {
 }
 
 .form-floating > label {
-    padding-left: var(--pg-input-px);
-    padding-right: var(--pg-input-px);
+    padding-inline-start: var(--pg-input-px);
+    padding-inline-end: var(--pg-input-px);
 }
 
 /* ── Cards, list groups, accordions ──────────────────────────────────────── */
@@ -563,17 +568,17 @@ a:hover > .card,
 }
 
 .pagination .page-item:not(:first-child) .page-link {
-    margin-left: calc(-1 * var(--bs-pagination-border-width) * var(--pg-pagination-joined));
+    margin-inline-start: calc(-1 * var(--bs-pagination-border-width) * var(--pg-pagination-joined));
 }
 
 .pagination .page-item:first-child .page-link {
-    border-top-left-radius: var(--bs-pagination-border-radius);
-    border-bottom-left-radius: var(--bs-pagination-border-radius);
+    border-start-start-radius: var(--bs-pagination-border-radius);
+    border-end-start-radius: var(--bs-pagination-border-radius);
 }
 
 .pagination .page-item:last-child .page-link {
-    border-top-right-radius: var(--bs-pagination-border-radius);
-    border-bottom-right-radius: var(--bs-pagination-border-radius);
+    border-start-end-radius: var(--bs-pagination-border-radius);
+    border-end-end-radius: var(--bs-pagination-border-radius);
 }
 
 .breadcrumb {
@@ -685,7 +690,7 @@ a:hover > .card,
     :root:not([data-pg-still]) .carousel-inner > .carousel-item {
         display: block;
         flex: 0 0 100%;
-        margin-right: 0;
+        margin-inline-end: 0;
         opacity: 1;
     }
 }

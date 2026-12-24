@@ -998,7 +998,7 @@ function pg_tr_render_finalize($content)
                 $attrs .= ' lang="' . h($source) . '"';
             }
 
-            return '<html' . $attrs . '>';
+            return '<html' . $attrs . pg_tr_dir_attr($source, $attrs) . '>';
         }, $content, 1);
     }
 
@@ -1026,16 +1026,7 @@ function pg_tr_render_finalize($content)
                 $attrs .= ' data-pg-lang="' . h($current) . '"';
             }
 
-            if ($row = pg_tr_language_row($current)) {
-                $known = pg_tr_known_languages();
-                $rtl = isset($known[$current]) && ($known[$current][5] === 1);
-
-                if ($rtl && !preg_match('~\sdir=~i', $attrs)) {
-                    $attrs .= ' dir="rtl"';
-                }
-            }
-
-            return '<html' . $attrs . '>';
+            return '<html' . $attrs . pg_tr_dir_attr($current, $attrs) . '>';
         }, $content, 1);
 
         // The texts the widgets, the forms and the catalog printed from the
