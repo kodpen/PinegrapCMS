@@ -20,7 +20,7 @@ description: A customer's e-mail, SMS or WhatsApp message in a conversation nobo
 
 ## When is the line read?
 - For everybody when somebody takes the conversation, is given it, or it is closed (`ws_mail_notice_settle()` in `ws_mail_conversation_set()`); a queued banner is dropped.
-- For one person: the channel opened, the conversation opened in Incoming e-mail or an app (`ws_mail_read_mark()`), Mark all as read, or the bell.
+- For one person: the channel opened, the conversation opened in Incoming e-mail or an app (`ws_mail_notice_read()`; not in `frame.php`, which panel pages load alone), Mark all as read, or the bell.
 - For everybody too when a person answers without taking it (`ws_mail_notice_answered()`), a Send later mail when it is written, an answer from another mail program when the Sent folder is read. An automatic answer is none; "Waiting" set by hand leaves the line.
 
 ## What does it say?

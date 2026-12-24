@@ -214,7 +214,9 @@ function test_workspace_mail_unheld_wiring()
 
 	pg_assert_true(strpos(pg_test_function_source('ws_mail_auto_reply_send'), 'ws_mail_notice_answered') === false, 'an automatic answer is none');
 	pg_assert_contains('ws_mail_notice_tell($conversation_id, $channel, (int) $message_id, $opened, ws_mail_notice_phone_facts($message));', pg_test_function_source('ws_mail_phone_ingest'), 'WhatsApp and SMS');
-	pg_assert_contains('ws_mail_notice_read($user_id, $conversation_id);', pg_test_function_source('ws_mail_read_mark'), 'opened on the E-mails screen or in an app');
+	pg_assert_contains("ws_mail_notice_read((int) \$viewer['id'], (int) \$pane['conversation']['id']);", pg_test_function_source('ws_mail_pane_open'), 'opened on the E-mails screen');
+	pg_assert_contains("ws_mail_notice_read((int) \$viewer['id'], (int) \$row['conversation_id']);", pg_test_function_source('ws_mail_read_rows'), 'shown in its channel');
+	pg_assert_contains("ws_mail_notice_read((int) \$viewer['id'], (int) \$conversation['id']);", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_mail.php'), 'marked read in an app');
 	pg_assert_contains('ws_mail_notice_read($user_id, 0);', pg_test_function_source('ws_mail_read_all'), 'Mark all as read');
 	pg_assert_true(strpos(pg_test_function_source('ws_mail_ingest'), 'ws_mail_notice_tell(') > strpos(pg_test_function_source('ws_mail_ingest'), 'ws_mail_rules_run('), 'after the rules');
 	pg_assert_same(array('title' => lang(array('string' => '{var:1} wrote', 'vars' => 'Ada')), 'place' => '#support'), ws_bell_title('mail_unheld', 'Ada', array('thread' => false, 'name' => '#support')), 'the bell\'s short form keeps the box on its own line');

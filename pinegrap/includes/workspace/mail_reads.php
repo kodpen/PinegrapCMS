@@ -99,6 +99,7 @@ function ws_mail_read_rows($viewer, $rows)
     foreach ((array) db_items("SELECT conversation_id, MAX(id) AS item_id FROM ws_mail_items
         WHERE id IN (" . implode(',', $ids) . ") AND conversation_id > 0 GROUP BY conversation_id") as $row) {
         ws_mail_read_mark((int) $viewer['id'], (int) $row['conversation_id'], (int) $row['item_id']);
+        ws_mail_notice_read((int) $viewer['id'], (int) $row['conversation_id']);
     }
 }
 

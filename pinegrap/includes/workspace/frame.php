@@ -902,11 +902,6 @@ function ws_mail_read_mark($user_id, $conversation_id, $item_id)
     if (((int) $conversation_id > 0) && function_exists('ws_mail_remind_read')) {
         ws_mail_remind_read($user_id, $conversation_id);
     }
-
-    // So is the line about a customer nobody had answered to (mail_notice.php).
-    if (((int) $conversation_id > 0) && function_exists('ws_mail_notice_read')) {
-        ws_mail_notice_read($user_id, $conversation_id);
-    }
 }
 
 /**
