@@ -665,6 +665,10 @@ if (!empty($settlements)) {
                     </div>';
 }
 
+// Money the account already holds and no invoice has taken: asked for again
+// here unless the reader sees it.
+$output_open_deposits = erp_open_deposits_html(erp_open_deposits($invoice), $invoice, $currency);
+
 // The returns, listed on the document they were raised against, because that is
 // where somebody looking at a total that no longer matches will look first.
 $output_returns = '';
@@ -1722,6 +1726,7 @@ pg_page_shell([
                             <div class="pg-figure-value ' . (($open_amount > 0) ? 'fg-danger' : 'fg-secondary') . '">' . $money($open_amount) . '</div>
                         </div>
                     </div>
+                    ' . $output_open_deposits . '
                     ' . $output_settlements . '
                     ' . $output_returns . '
                 </div>

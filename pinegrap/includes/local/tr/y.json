@@ -560,6 +560,7 @@
     "You have {var:1} meetings on the calendar today.": "Bugün takviminde {var:1} toplantı var.",
     "You have {var:1} on the calendar today: {var:2}.": "Bugün takviminde {var:1} var: {var:2}.",
     "You have {var:1} tables already, the most one person may have.": "Zaten {var:1} tablonuz var; bir kişinin sahip olabileceği en fazla sayı bu.",
+    "You have {var:1} with this account that is not tied to an invoice yet.": "Bu hesapta sizin henüz bir faturaya bağlanmamış {var:1} alacağınız var.",
     "You hear what happened": "Sonucu öğrenirsiniz",
     "You hear what it built": "Neye dönüştüğünü duyarsınız",
     "You joined the discussion.": "Tartışmaya katıldınız.",

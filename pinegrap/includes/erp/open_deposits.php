@@ -136,32 +136,83 @@ function erp_open_deposit_currency_sql($alias, $currency, $base, $fx_on)
 }
 
 /**
- * The receipts (on a purchase invoice the payments) with money left that the
- * account of an open invoice holds.
+ * What is held, as erp_account_open_deposits() returns it. Pure.
  *
- * Only money in the invoice's currency: a receipt in another one cannot close
- * it (erp_settlement_allocate()). A cancelled receipt is left out, and so are
- * both movements of a bounced cheque or note, which take no allocation.
+ * The total is the whole credit. The receipts name a part of it: an invoice
+ * paid and then returned leaves its money on the account with the receipt
+ * still allocated, and an opening balance never had one.
+ *
+ * @param int   $credit erp_open_deposit_credit()
+ * @param array $named  erp_open_deposit_pick()
+ * @return array  count of the receipts named; total, the credit (kurus);
+ *                named, the part of it the receipts name (kurus); rows, the
+ *                first ERP_OPEN_DEPOSITS_SHOWN of them
+ */
+function erp_open_deposits_answer($credit, array $named)
+{
+    return array(
+        'count' => count($named),
+        'total' => (int) $credit,
+        'named' => (int) array_sum(array_column($named, 'named')),
+        'rows' => array_slice($named, 0, ERP_OPEN_DEPOSITS_SHOWN),
+    );
+}
+
+/**
+ * What the account of an open invoice holds: erp_account_open_deposits() for
+ * the invoice's side and currency, nothing for one that asks for no money.
  *
  * @param array $invoice id, account_id, direction, doc_type, status, currency,
  *                       exchange_rate, grand_total, paid_total
- * @return array  erp_open_deposit_pick()
+ * @return array  erp_account_open_deposits()
  */
 function erp_open_deposits($invoice)
 {
-    $account_id = (int) ($invoice['account_id'] ?? 0);
-
-    if (($account_id <= 0) || (erp_invoice_open_amount($invoice) <= 0)) {
-        return array();
+    if (erp_invoice_open_amount($invoice) <= 0) {
+        return erp_open_deposits_answer(0, array());
     }
 
-    $is_sales = ((string) $invoice['direction'] === 'sales');
-    $currency = erp_fx_money_currency($invoice);
+    return erp_account_open_deposits((int) ($invoice['account_id'] ?? 0), erp_fx_money_currency($invoice), (string) $invoice['direction'] === 'sales');
+}
+
+/**
+ * The money of an account that no document has taken, in one currency: what
+ * a customer has with the shop, or the shop with a supplier.
+ *
+ * What counts: the account's credit (erp_open_deposit_credit()), whatever it
+ * comes from. The receipts, or the payments to a supplier, with a part not
+ * allocated name it as far as they go; the rest comes from a return, an
+ * opening balance or another entry, and has nothing to allocate.
+ *
+ * What does not:
+ * - a cancelled receipt or payment;
+ * - both movements of a bounced cheque or note, which take no allocation;
+ * - fx_diff rows, which square the base value of a document in another
+ *   currency and are nobody's money;
+ * - money in another currency, which cannot close a document in this one
+ *   (erp_settlement_allocate()); each currency is asked for on its own;
+ * - on an account that is customer and supplier at once, what the other side
+ *   explains: open invoices of both sides are taken into the credit, so an
+ *   advance received and an advance paid cancel each other out.
+ *
+ * @param int    $account_id
+ * @param string $currency erp_fx_money_currency() of the document asked about
+ * @param bool   $is_sales true for a customer's money, false for a supplier's
+ * @return array  erp_open_deposits_answer(), each row with cash_id,
+ *                description, order_id and order_number
+ */
+function erp_account_open_deposits($account_id, $currency, $is_sales)
+{
+    $none = erp_open_deposits_answer(0, array());
+    $account_id = (int) $account_id;
+
+    if ($account_id <= 0) {
+        return $none;
+    }
+
     $base = erp_base_currency();
     $fx_on = erp_fx_enabled();
 
-    // An exchange difference squares the base value of a document in another
-    // currency; it is nobody's money.
     $position = (int) db_value("SELECT COALESCE(SUM(IF(t.direction = 'debit', t.amount, -t.amount)), 0)
         FROM erp_account_transactions t
         WHERE t.account_id = '" . $account_id . "'
@@ -184,7 +235,7 @@ function erp_open_deposits($invoice)
     $credit = erp_open_deposit_credit($position, $open['sales'], $open['purchase'], $is_sales);
 
     if ($credit <= 0) {
-        return array();
+        return $none;
     }
 
     $bounced = erp_cheques_ready()
@@ -192,8 +243,10 @@ function erp_open_deposits($invoice)
                 WHERE q.account_id = t.account_id AND q.status = 'bounced' AND t.doc_id IN (q.open_cash_id, q.close_cash_id))"
         : '';
 
+    // Only what the choice needs: an account can hold tens of thousands of
+    // receipts, and the few that are shown are read whole below.
     $rows = array('collection' => array(), 'payment' => array());
-    foreach ((array) db_items("SELECT t.id, t.doc_type, t.doc_date, t.description, t.doc_id AS cash_id,
+    foreach ((array) db_items("SELECT t.id, t.doc_type, t.doc_date,
             t.amount - COALESCE((SELECT SUM(s.amount) FROM erp_settlements s WHERE s.account_txn_id = t.id), 0) AS left_amount
         FROM erp_account_transactions t
         WHERE t.account_id = '" . $account_id . "'
@@ -204,7 +257,111 @@ function erp_open_deposits($invoice)
         $rows[(string) $row['doc_type']][] = $row;
     }
 
-    return $is_sales
+    $named = $is_sales
         ? erp_open_deposit_pick($rows['collection'], $rows['payment'], $credit)
         : erp_open_deposit_pick($rows['payment'], $rows['collection'], $credit);
+
+    $held = erp_open_deposits_answer($credit, $named);
+
+    if (empty($held['rows'])) {
+        return $held;
+    }
+
+    $shown = array();
+    foreach ($held['rows'] as $row) {
+        $shown[(int) $row['id']] = $row;
+    }
+
+    // The order a receipt was taken for: money of an order not invoiced yet
+    // is on the account too, and the reader sees whose it is.
+    $has_order = erp_overdue_column_exists('erp_cash_transactions', 'order_id');
+
+    foreach ((array) db_items("SELECT t.id, t.doc_id AS cash_id, t.description, "
+            . ($has_order ? 'c.order_id, o.order_number' : "0 AS order_id, '' AS order_number") . "
+        FROM erp_account_transactions t"
+            . ($has_order ? ' LEFT JOIN erp_cash_transactions c ON c.id = t.doc_id LEFT JOIN orders o ON o.id = c.order_id' : '') . "
+        WHERE t.id IN (" . implode(',', array_keys($shown)) . ")") as $row) {
+        $shown[(int) $row['id']] += $row;
+    }
+
+    $held['rows'] = array_values($shown);
+
+    return $held;
+}
+
+/**
+ * The note under the figures of an open invoice: how much the account holds,
+ * the receipts it is on, and the part that has none. A receipt is a link for a viewer who may open
+ * it, otherwise its number alone (erp_receipt_link_html()).
+ *
+ * @param array     $held        erp_open_deposits()
+ * @param array     $invoice     direction, order_id, account_id
+ * @param string    $currency    the invoice's currency
+ * @param bool|null $can_open    may open a receipt; null reads the viewer's right
+ * @param bool|null $can_record  may allocate; null reads the viewer's right
+ * @return string  HTML, '' when nothing is held
+ */
+function erp_open_deposits_html(array $held, $invoice, $currency, $can_open = null, $can_record = null)
+{
+    if ((int) $held['total'] <= 0) {
+        return '';
+    }
+
+    $is_sales = ((string) $invoice['direction'] === 'sales');
+    $total = erp_money_out_currency((int) $held['total'], $currency);
+    $rows = '';
+
+    foreach ($held['rows'] as $row) {
+        $label = lang(array('string' => $is_sales ? 'Receipt #{var:1}' : 'Payment #{var:1}', 'vars' => (int) $row['cash_id']));
+        $facts = array(
+            erp_receipt_link_html((int) $row['cash_id'], $label, 'pg-link-body-emphasis', $can_open),
+            h(prepare_form_data_for_output((string) $row['doc_date'], 'date', false)),
+            '<b class="text-nowrap">' . h(erp_money_out_currency((int) $row['named'], $currency)) . '</b>',
+        );
+
+        if (((int) ($row['order_id'] ?? 0) > 0) && ((int) $row['order_id'] !== (int) ($invoice['order_id'] ?? 0)) && ((string) $row['order_number'] !== '')) {
+            $facts[] = h(lang(array('string' => 'Order #{var:1}', 'vars' => (string) $row['order_number'])));
+        }
+
+        $description = trim((string) $row['description']);
+
+        $rows .= '
+                                <li class="mt-3">' . implode(' &middot; ', $facts)
+            . (($description !== '') ? '<div class="small text-break">' . h($description) . '</div>' : '') . '</li>';
+    }
+
+    $more = (int) $held['count'] - count($held['rows']);
+    if ($more > 0) {
+        $rows .= '
+                                <li class="mt-3"><a href="edit_erp_account.php?id=' . (int) $invoice['account_id'] . '" class="pg-link-body-emphasis">' . h(lang(array('string' => 'and {var:1} more on the account', 'vars' => $more))) . '</a></li>';
+    }
+
+    // After the line about allocating, which speaks of the receipts alone.
+    $rest = (int) $held['total'] - (int) $held['named'];
+    $output_rest = ($rest > 0)
+        ? '
+                            <div class="mt-3" id="erp_open_deposits_rest">'
+            . (!empty($held['rows']) ? '<b class="text-nowrap">' . h(erp_money_out_currency($rest, $currency)) . '</b>' : '')
+            . '<div class="small">' . h(lang('From a return, an opening balance or another entry on the account, without a receipt or payment to allocate')) . '</div></div>'
+        : '';
+
+    return '
+                    <div class="alert theme-primary d-flex align-items-start gap-3 mt-3 mb-0" id="erp_open_deposits">
+                        <i class="bi bi-info-circle" aria-hidden="true"></i>
+                        <div class="flex-grow-1">
+                            <div>' . h(lang(array(
+                                'string' => $is_sales ? 'The account holds {var:1} that is not tied to an invoice yet.' : 'You have {var:1} with this account that is not tied to an invoice yet.',
+                                'vars' => $total,
+                            ))) . '</div>'
+                            . (($rows !== '') ? '
+                            <ul class="list-unstyled mb-0">' . $rows . '
+                            </ul>' : '')
+                            . (!empty($held['rows']) && erp_can_open_receipt($can_open) && (($can_record === null) ? erp_can_record_receipt() : $can_record)
+                                ? '
+                            <div class="small mt-3">' . h($is_sales
+                                ? lang('To take it off this invoice, open the receipt and allocate it.')
+                                : lang('To take it off this invoice, open the payment and allocate it.')) . '</div>'
+                                : '') . $output_rest . '
+                        </div>
+                    </div>';
 }
