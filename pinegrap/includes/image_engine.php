@@ -5003,12 +5003,66 @@ function pg_image_derivative($file_id, $source_path, $request, $directory, $sett
         return $busy;
     }
 
+    // The picture was deleted while its copy was made, and its copies with it
+    // (pg_image_derivative_forget()): this one goes too, or it would outlive
+    // the picture until the daily sweep.
+    clearstatcache(true, $source_path);
+
+    if (!@is_file($source_path)) {
+        @unlink($path);
+        pg_image_derivative_unlock($lock, $path);
+        @rmdir($folder);
+        return $original;
+    }
+
     pg_image_derivative_prune($folder, $width, $extension, $name);
     pg_image_derivative_unlock($lock, $path);
 
     $made['made'] = true;
 
     return $made;
+}
+
+
+/**
+ * pg_image_derivative(), waiting up to $limit_ms for another request's copy or
+ * for an encode slot instead of answering busy at once. For a photo sent
+ * through a form: no job makes its copies ahead (they are made only for a
+ * visitor who may open the photo), so the first visit of a list of new photos
+ * asks for more copies at once than the server encodes, and each busy answer
+ * is an original of several megabytes. A cache folder that cannot be written
+ * is answered at once.
+ *
+ * @param int           $file_id
+ * @param string        $source_path
+ * @param array         $request   pg_image_derivative_request()
+ * @param string        $directory pg_image_derivative_directory()
+ * @param array|null    $settings  pg_image_delivery_settings(); null for the defaults
+ * @param int           $limit_ms  how long it may wait in all
+ * @param callable|null $pause     called with the ms to wait (usleep)
+ * @return array pg_image_derivative()'s answer; busy once the time is up
+ */
+function pg_image_derivative_waited($file_id, $source_path, $request, $directory, $settings = null, $limit_ms = 4000, $pause = null)
+{
+    $folder = rtrim((string) $directory, '/\\') . '/' . (int) $file_id;
+    $step = 200;
+    $waited = 0;
+
+    while (true) {
+        $derivative = pg_image_derivative($file_id, $source_path, $request, $directory, $settings);
+
+        if (($derivative['status'] !== 'busy') || (($waited + $step) > (int) $limit_ms) || !pg_dir_writable($folder)) {
+            return $derivative;
+        }
+
+        if ($pause === null) {
+            usleep($step * 1000);
+        } else {
+            call_user_func($pause, $step);
+        }
+
+        $waited += $step;
+    }
 }
 
 
