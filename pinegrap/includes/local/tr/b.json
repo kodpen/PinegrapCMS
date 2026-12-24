@@ -1441,6 +1441,7 @@
     "Bought apart": "Ayrı ayrı alınırsa",
     "Bought from a product group": "Bir ürün grubundan almış",
     "Bought in the Old Town": "Eski Şehir'den aldı",
+    "Bought labels marked as sent: {var:1}.": "Gönderildi olarak işaretlenen satın alınmış etiket: {var:1}.",
     "Bought together": "Birlikte alınanlar",
     "Bounce": "Zıplama",
     "Bounced": "Karşılıksız",
