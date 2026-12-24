@@ -114,7 +114,7 @@ function pg_list_search_fold($text) { return strtolower((string) $text); }
 // The report's small remainders, closed on invoices: this shop closed none.
 function erp_remainder_profit(&$totals, &$months, $from, $to) {}
 
-foreach (array('fn/ecommerce', 'fn/xlsx_write', 'fn/order_discount_donation', 'erp/money', 'erp/export', 'erp/fx', 'erp/order_bridge', 'erp/accountant', 'erp/vat_report', 'erp/profit', 'erp/order_profit', 'erp/profitability', 'erp/order_profit_view', 'erp/api_reports') as $file) {
+foreach (array('fn/ecommerce', 'fn/xlsx_write', 'fn/order_discount_donation', 'erp/money', 'erp/export', 'erp/fx', 'erp/order_bridge', 'erp/accountant', 'erp/vat_report', 'erp/cash_rounding', 'erp/profit', 'erp/order_profit', 'erp/profitability', 'erp/order_profit_view', 'erp/api_reports') as $file) {
     require_once(PG_FUNCTIONS_DIR . '/includes/' . $file . '.php');
 }
 

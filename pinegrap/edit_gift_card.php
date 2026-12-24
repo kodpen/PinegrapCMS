@@ -86,7 +86,7 @@ if (!$_POST) {
         // The money mask takes the panel language's separators
         // (pg_money_mask_attributes()), so the balance is filled with
         // pg_format_input_amount() and read back with pg_normalize_amount().
-        $liveform->assign_field_value('balance', pg_format_input_amount($gift_card['balance'] / 100));
+        $liveform->assign_field_value('balance', pg_money_box($gift_card['balance'], pg_shop_currency_code()));
 
         // The balance the screen opened with, so a save that leaves the
         // balance as it was does not write it back over an amount an order
@@ -416,7 +416,7 @@ if (!$_POST) {
         $notes = $liveform->get_field_value('notes');
 
         // A balance is required and 0 or above; a typed date must be valid.
-        $balance = pg_gift_card_form_check($liveform, 'edit');
+        $balance = pg_gift_card_form_check($liveform, 'edit', $liveform->get_field_value('balance_was'));
 
         // If there is an error, forward user back to previous screen.
         if ($liveform->check_form_errors() == true) {

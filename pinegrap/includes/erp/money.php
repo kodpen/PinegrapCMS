@@ -1052,16 +1052,19 @@ function erp_rate_vat($lines, $step = 1)
 /**
  * An amount as an input box is filled with: the store's separators and no
  * currency symbol or minus (5.536,40), since the box's adornment names the
- * currency and erp_kurus() reads the figure back.
+ * currency and erp_kurus() reads the figure back. A whole amount of a
+ * currency without decimals has none (pg_money_decimals()).
  *
- * @param int $kurus
+ * @param int    $kurus
+ * @param string $currency  the box's currency; '' keeps two decimals
  * @return string
  */
-function erp_money_input($kurus)
+function erp_money_input($kurus, $currency = '')
 {
     $separators = erp_number_separators();
+    $amount = abs((int) $kurus) / 100;
 
-    return number_format(abs((int) $kurus) / 100, 2, $separators['decimal'], $separators['thousands']);
+    return number_format($amount, pg_money_decimals($amount, $currency), $separators['decimal'], $separators['thousands']);
 }
 
 /**

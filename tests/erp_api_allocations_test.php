@@ -142,6 +142,7 @@ function db_value($sql)
 	$l = $GLOBALS['l'];
 	if (preg_match("/FROM erp_settlements\s+WHERE account_txn_id = '70' AND invoice_id = '(\d+)'/", $sql, $m)) { return held($m[1]); }
 	if (strpos($sql, 'SUM(amount), 0) FROM erp_settlements WHERE account_txn_id') !== false) { return array_sum($l['settlements']); }
+	if (strpos($sql, 'SELECT doc_id FROM erp_account_transactions') !== false) { return 0; }
 	if (strpos($sql, 'SELECT amount FROM erp_account_transactions') !== false) { return $l['receipt']['amount']; }
 	if (strpos($sql, 'SELECT id FROM erp_account_transactions') !== false) { return (strpos($sql, "doc_id = '7'") !== false) ? 70 : 0; }
 	throw new Exception('unexpected db_value: ' . $sql);

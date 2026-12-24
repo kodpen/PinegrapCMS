@@ -13,7 +13,7 @@ module: translate
 
 ## Which file holds which part?
 - Owner types, who rewrites them, what a deleted page's texts do: [[content-translation-uses]].
-- Services, shipping methods, mailing lists: [[content-translation-named-rows]]; calendar events: [[content-translation-calendar-events]]; a product's texts in answers after the page is drawn: [[content-translation-product-answers]].
+- Services, shipping methods, mailing lists: [[content-translation-named-rows]]; calendar events: [[content-translation-calendar-events]]; automatic e-mails: [[translation-automatic-mails]]; a product's texts in answers after the page is drawn: [[content-translation-product-answers]].
 - Stored HTML cut into texts: [[content-translation-html-pieces]].
 - Jobs opened by a save: [[content-translation-owner-save-jobs]] (one record), [[content-translation-record-save-jobs]] (form records); no second job, no text sent twice: [[content-translation-jobs-duplicates]].
 - Engines failing: [[content-translation-fallback-engine]], [[content-translation-google-lasting-error]]; a refused or suspicious answer: [[content-translation-result-check]].

@@ -90,7 +90,7 @@ function encode_url_path($path) { return rawurlencode($path); }
 function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES); }
 function prepare_form_data_for_output($data) { return $data; }
 
-foreach (array('lang_files', 'language_redirect', 'lang', 'translate', 'order_completion', 'reviews', 'mail') as $module) {
+foreach (array('lang_files', 'language_redirect', 'lang', 'translate', 'order_completion', 'reviews', 'email_campaign_profiles', 'mail') as $module) {
 	require_once($pg_dir . '/includes/fn/' . $module . '.php');
 }
 

@@ -797,6 +797,60 @@ function _pg_offer_clean_tiers($tiers_in)
     return array($tiers, $error);
 }
 
+// The amounts of a checked offer that have a fraction in a shop whose
+// currency has no decimals: error key => message, as _pg_offer_validate()
+// gives them. An amount the stored offer (_pg_offer_load()) has already is
+// left alone. Apart from the validation because the API, which shares it,
+// stores what it is sent.
+function _pg_offer_fraction_errors($clean, $stored)
+{
+    $errors = array();
+    $check = function ($key, $label, $minor, $kept) use (&$errors) {
+        $refusal = in_array((int) $minor, $kept, true) ? '' : pg_money_fraction_refusal($label, $minor, pg_shop_currency_code());
+        if (($refusal !== '') && !isset($errors[$key])) {
+            $errors[$key] = $refusal;
+        }
+    };
+    $stored = is_array($stored) ? $stored : array();
+
+    if (!empty($clean['offer']['upsell']['enabled'])) {
+        $check('offer.upsell.trigger_subtotal', lang('Subtotal'), $clean['offer']['upsell']['trigger_subtotal'], array((int) ($stored['offer']['upsell']['trigger_subtotal'] ?? 0)));
+    }
+
+    $kept_subtotals = array();
+    foreach ((array) ($stored['conditions'] ?? array()) as $condition) {
+        if ($condition['type'] == 'subtotal') {
+            $kept_subtotals[] = (int) $condition['amount'];
+        }
+    }
+    foreach ($clean['conditions'] as $index => $condition) {
+        if ($condition['type'] == 'subtotal') {
+            $check('conditions.' . $index . '.amount', lang('Subtotal'), $condition['amount'], $kept_subtotals);
+        }
+    }
+
+    $kept_values = array();
+    $kept_tiers = array();
+    foreach ((array) ($stored['actions'] ?? array()) as $action) {
+        if ($action['unit'] == 'amount') {
+            $kept_values[(int) $action['id']][] = (int) $action['value'];
+        }
+        foreach ((array) $action['tiers'] as $tier) {
+            $kept_tiers[] = (int) $tier['min'];
+        }
+    }
+    foreach ($clean['actions'] as $index => $action) {
+        if ($action['unit'] == 'amount') {
+            $check('actions.' . $index . '.value', lang('Amount'), $action['value'], $kept_values[(int) $action['id']] ?? array());
+        }
+        foreach ($action['tiers'] as $tier) {
+            $check('actions.' . $index, lang('Subtotal'), $tier['min'], $kept_tiers);
+        }
+    }
+
+    return $errors;
+}
+
 // Validates a save request and normalises it. Returns array(errors, clean).
 // Nothing is written while this runs; the caller writes only when errors is
 // empty. Error keys name the row the message belongs to
@@ -2252,6 +2306,9 @@ function pg_offer_editor_handle($request)
 
         case 'offer_save':
             $checked = _pg_offer_validate($request);
+            if (!$checked['errors']) {
+                $checked['errors'] = _pg_offer_fraction_errors($checked['clean'], ($checked['clean']['offer']['id'] > 0) ? _pg_offer_load($checked['clean']['offer']['id']) : null);
+            }
             if (!isset($checked['errors']['offer.code'])) {
                 $code_error = _pg_offer_code_key_code_error($checked['clean']['offer']['code'], _pg_offer_stored_code($checked['clean']['offer']['id']));
                 if ($code_error !== '') {

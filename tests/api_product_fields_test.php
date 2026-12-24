@@ -56,6 +56,7 @@ function api_product_fields_test_site($changes = array())
 		'labels'           => array(1 => 'Fabric', 2 => '', 3 => 'Care', 4 => ''),
 		'tax_class'        => true,
 		'vat_ready'        => true,
+		'access_ready'     => true,
 		'country'          => 'US',
 		'markets'          => array(3 => array('currency_code' => 'JPY'), 4 => array('currency_code' => 'EUR')),
 		'bundle_backorder' => true,
@@ -129,7 +130,7 @@ function test_api_product_fields_round_trip()
 	pg_assert_same(array(3 => 150000), $answer['market_prices']);
 
 	// Even where every setting the fields need is off.
-	$read = api_product_fields_test_read($answer, $stored, array('shipping' => false, 'labels' => array(), 'tax_class' => false, 'vat_ready' => false));
+	$read = api_product_fields_test_read($answer, $stored, array('shipping' => false, 'labels' => array(), 'tax_class' => false, 'vat_ready' => false, 'access_ready' => false));
 
 	pg_assert_false(isset($read['refused']), 'accepted: ' . json_encode($read));
 
@@ -143,6 +144,21 @@ function test_api_product_fields_only_what_was_sent()
 	pg_assert_same(array('columns' => array(), 'market_prices' => array(), 'sent' => false), api_product_fields_test_read(array('title' => 'x')));
 	pg_assert_same(array('reward_points' => '9'), api_product_fields_test_read(array('reward_points' => 9))['columns']);
 	pg_assert_same('{}', json_encode(api_product_market_prices_object(array())), 'no price is an object, never a list');
+}
+
+// Written off for a product made new, on for one there was; a value it
+// already has passes on a database without the column.
+function test_api_product_fields_access_when_paid()
+{
+	pg_assert_same(array(), api_product_fields_test_read(array('access_when_paid' => true))['columns'], 'a new product has it on');
+	pg_assert_same(array('access_when_paid' => '0'), api_product_fields_test_read(array('access_when_paid' => false))['columns']);
+	pg_assert_same(array('access_when_paid' => '1'), api_product_fields_test_read(array('access_when_paid' => true), array('access_when_paid' => '0'))['columns']);
+	pg_assert_same(true, api_product_fields_present(array('access_when_paid' => '1') + api_product_field_defaults())['access_when_paid']);
+
+	$before = array('access_ready' => false);
+
+	pg_assert_same(array(), api_product_fields_test_read(array('access_when_paid' => false), array('access_when_paid' => '0'), $before)['columns']);
+	api_product_fields_test_refused('access_when_paid', array('access_when_paid' => true), array('access_when_paid' => '0'), $before);
 }
 
 // A field the screen hides says which setting it needs.
