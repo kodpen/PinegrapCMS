@@ -16,6 +16,7 @@
  */
 
 include('init.php');
+pg_guest_page_language();
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_landing.php');
 
 // A personal answer: never kept by a cache, never indexed, and the signed

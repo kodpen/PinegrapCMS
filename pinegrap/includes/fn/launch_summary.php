@@ -673,7 +673,12 @@ function pg_launch_summary_folder_id()
 
     $quoted = array();
 
-    foreach (array_unique(array(lang('From the customer'), 'From the customer')) as $name) {
+    // The staff read the folder's name, whatever language the page speaks.
+    $own_name = pg_staff_lang(function () {
+        return lang('From the customer');
+    });
+
+    foreach (array_unique(array($own_name, 'From the customer')) as $name) {
         $quoted[] = "'" . e($name) . "'";
     }
 
@@ -689,7 +694,7 @@ function pg_launch_summary_folder_id()
     $level = (int) db_value("SELECT folder_level FROM folder WHERE folder_id = '" . $top . "'");
 
     db("INSERT INTO folder (folder_name, folder_parent, folder_level, folder_order, folder_access_control_type, folder_archived, folder_timestamp, folder_user)
-        VALUES ('" . e(lang('From the customer')) . "', '" . $top . "', '" . ($level + 1) . "', '0', 'private', '0', UNIX_TIMESTAMP(), '0')");
+        VALUES ('" . e($own_name) . "', '" . $top . "', '" . ($level + 1) . "', '0', 'private', '0', UNIX_TIMESTAMP(), '0')");
 
     return (int) mysqli_insert_id(db::$con);
 }
@@ -853,7 +858,7 @@ function pg_launch_summary_files_add_held($state, $id, $uploads)
 
         $stored = pg_file_store_upload($upload['tmp_name'], pg_launch_summary_file_name($name, $extension), (int) @filesize($upload['tmp_name']), array(
             'folder'      => $folder,
-            'description' => mb_substr(lang('From the customer') . ': ' . (string) $line['line_text'], 0, 250, 'UTF-8'),
+            'description' => mb_substr(pg_log_lang(array('string' => 'From the customer')) . ': ' . (string) $line['line_text'], 0, 250, 'UTF-8'),
             'file_max'    => $limits['file_max'],
         ));
 
@@ -941,7 +946,7 @@ function pg_launch_summary_file_remove_held($state, $id, $file_id)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/explorer/recycle_bin.php');
     pg_delete_file_record($found);
-    log_activity(lang(array('string' => 'file ({var:1}) was deleted', 'vars' => array($found['name']))), lang('Customer'));
+    log_activity(pg_log_lang(array('string' => 'file ({var:1}) was deleted', 'vars' => array($found['name']))), pg_log_lang(array('string' => 'Customer')));
     pg_launch_summary_line_files_store($id, $ids);
 
     return 'removed';
