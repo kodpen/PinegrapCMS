@@ -7786,6 +7786,7 @@
     "Another agent already has that handle. Choose another.": "Otro agente ya tiene ese identificador. Elija otro.",
     "Another agent already works through this application: give this agent its own application under Settings › API › Application Access.": "Otro agente ya trabaja mediante esta aplicación: dé a este agente su propia aplicación en Configuración › API › Acceso de aplicaciones.",
     "Another app in mind?": "¿Otra aplicación en mente?",
+    "Another application in the same PHP pool can leave a page less room than the limit says.": "Otra aplicación del mismo grupo de PHP puede dejar a una página menos espacio del que indica el límite.",
     "Another appointment?": "¿Otra cita?",
     "Another baking class?": "¿Otra clase de panadería?",
     "Another bike to look at?": "¿Otra bicicleta que revisar?",
