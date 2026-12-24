@@ -33,7 +33,8 @@ function pg_pasted_text_bare($text)
 }
 
 /**
- * A pasted e-mail address without its invisible marks and with İ read as I:
+ * A pasted e-mail address without its invisible marks, in plain letters where
+ * it was typed in full-width ones (pg_full_width_plain()), and with İ read as I:
  * no mailbox the site can write to has either. Anything that is not one
  * address (a sentence, a name) comes back unchanged. A dotless ı and a space
  * inside are left for the validation to refuse, as what was meant is a
@@ -47,14 +48,16 @@ function pg_pasted_text_bare($text)
 function pg_email_address_pasted($text)
 {
     $text = (string) $text;
+    // Typed with a Japanese or Chinese input method still on.
+    $plain = pg_full_width_plain($text);
 
-    if (strpos($text, '@') === false) {
+    if (strpos($plain, '@') === false) {
         return $text;
     }
 
     // JavaScript makes İ lower case as an i followed by a combining dot
     // (U+0307), which the panel's e-mail boxes post.
-    $address = str_replace(array('İ', "i\xCC\x87", "I\xCC\x87"), array('I', 'i', 'I'), pg_pasted_text_bare($text));
+    $address = str_replace(array('İ', "i\xCC\x87", "I\xCC\x87"), array('I', 'i', 'I'), pg_pasted_text_bare($plain));
 
     return preg_match('/^[^\s@]+@[^\s@]+$/D', $address) ? pg_email_pasted_spelling($text, $address) : $text;
 }
@@ -222,14 +225,16 @@ function pg_email_search_or_sql(array $columns, $text)
 
 /**
  * A pasted phone number without its invisible marks, its long dashes as the
- * plain one and its special spaces as a plain space.
+ * plain one, its special spaces as a plain space and its full-width digits
+ * and signs as plain ones; the long sound mark a Japanese keyboard has in the
+ * dash's place ("090ー1234") is a dash between two digits.
  *
  * @param string $text
  * @return string
  */
 function pg_phone_number_pasted($text)
 {
-    $number = preg_replace(array('/[\x{2010}-\x{2015}\x{2212}]/u', '/[\s\p{Z}]+/u'), array('-', ' '), pg_pasted_text_bare($text));
+    $number = preg_replace(array('/[\x{2010}-\x{2015}\x{2212}]|(?<=[0-9])\x{30FC}(?=[0-9])/u', '/[\s\p{Z}]+/u'), array('-', ' '), pg_full_width_plain(pg_pasted_text_bare($text)));
 
     return is_string($number) ? $number : (string) $text;
 }

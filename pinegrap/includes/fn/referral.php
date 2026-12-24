@@ -718,7 +718,11 @@ function pg_referral_order_row($order_id)
 function pg_referral_issue_credit($user_id, $amount, array $order, $days)
 {
     $expires = ((int) $days > 0) ? time() + ((int) $days * 86400) : 0;
-    $reason = lang(array('string' => 'Referral: order #{var:1}', 'vars' => array(pg_order_log_number($order))));
+    // The referrer reads it on their account, not the friend whose checkout
+    // writes it.
+    $reason = pg_site_lang(function () use ($order) {
+        return lang(array('string' => 'Referral: order #{var:1}', 'vars' => array(pg_order_log_number($order))));
+    });
     $card_id = pg_credit_issue((int) $user_id, (int) $amount, 'referral', $reason, $expires, 0);
 
     if ($card_id > 0) {
@@ -1171,12 +1175,12 @@ function pg_referral_take_back($order_id, $why)
     $order_number = pg_order_log_number(is_array($order) ? $order : array('id' => $order_id));
     $plan = pg_referral_take_back_plan($cards, $amount);
     $taken = 0;
-    $note = lang(array(
+    $note = pg_log_lang(array(
         'string' => 'Referral reward of order #{var:1} taken back on {var:2}: {var:3}.',
         'vars'   => array($order_number, date('Y-m-d'), $why)));
 
     if ($plan['spent'] > 0) {
-        $note .= ' ' . lang(array('string' => '{var:1} had been spent and could not be taken back.', 'vars' => array(pg_order_log_money($plan['spent']))));
+        $note .= ' ' . pg_log_lang(array('string' => '{var:1} had been spent and could not be taken back.', 'vars' => array(pg_order_log_money($plan['spent']))));
     }
 
     foreach ($plan['cuts'] as $card_id => $cut) {

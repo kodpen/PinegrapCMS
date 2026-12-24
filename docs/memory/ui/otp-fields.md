@@ -8,7 +8,7 @@ description: Code and PIN fields on the Bootstrap 6 OTP component (B9d, #2210): 
 - The site profile code field stays on Bootstrap 5.3.8 (site output); never this markup there.
 
 ## How is a field written?
-- `<div class="otp" data-bs-otp="">` around one `<input class="otp-input" name=… maxlength=N>`: the data API starts it on DOMContentLoaded (the bridge module runs before), the one real input is what is posted, slot count is `maxlength`.
+- `<div class="otp" data-bs-otp="">` around one `<input class="otp-input" name=… maxlength=N>`: the data API starts it on DOMContentLoaded (the bridge module runs before), the one real input is what is posted, slot count is `maxlength` (the recovery box says 9 and a script sets 8: `core/two-step-without-script.md`).
 - App code: `otp-lg`, `data-bs-groups="[3,3]"`. Recovery code: `data-bs-type="alphanumeric"`, `data-bs-groups="[4,4]"`, `data-bs-separator="-"`, `text-uppercase` on the container; the dash is drawn, not posted, and `pg_mfa_recovery_normalize()` ignores case anyway. PIN: `otp-connected`, `data-bs-mask="true"` (stays a text input).
 - `.pg-otp-fluid` (min-width 0 on slots) lets the slots shrink in a phone-width card; the rule sits in a `@layer custom` style block of each screen. The block also sets `--bs-otp-size`: `backend.src.css` puts Bootstrap's `--bs-btn-input-lg-min-height` at 0, and without it every slot was 2px wide (PR #18596).
 

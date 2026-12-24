@@ -1767,6 +1767,26 @@ function api_form_submission_update($params) {
 
 	}
 
+	// A question the form's own rules hide for the record's answers is not
+	// asked, so none of them is missing.
+	if ($complete_after && $fields) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
+
+		$rule_hidden = pg_submitted_form_rule_hidden((int)$row['page_id'], $id, $answers);
+
+		foreach ($fields as $i => $field) {
+
+			if (isset($rule_hidden[(string)$field['id']])) {
+
+				$fields[$i]['required'] = 0;
+
+			}
+
+		}
+
+	}
+
 	$refusal = api_form_update_required_refusal($fields, $answers, $uploads, $complete_after, $filled);
 
 	if ($refusal !== '') {

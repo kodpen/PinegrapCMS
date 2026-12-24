@@ -38,8 +38,8 @@ function test_cf_same_choices_by_value_then_label()
 	pg_assert_same(array(0 => 2, 1 => 0, 2 => 1),
 		pg_cf_same_choices($stored, _test_cf_choice_list(array(array('c', 'Lyon'), array('a', 'Berlin Mitte'), array('b', 'Paris')))),
 		'another order and another label');
-	pg_assert_same(array(0 => 1),
-		pg_cf_same_choices($stored, _test_cf_choice_list(array(array('B', 'City of Paris')))), 'the value without case, as the database reads it');
+	pg_assert_same(array(),
+		pg_cf_same_choices($stored, _test_cf_choice_list(array(array('B', 'City of Paris')))), 'the value in another case is another value');
 	pg_assert_same(array(0 => 2),
 		pg_cf_same_choices($stored, _test_cf_choice_list(array(array('lyon-2', 'Lyon')))), 'a new value under the label it had');
 	pg_assert_same(array(),

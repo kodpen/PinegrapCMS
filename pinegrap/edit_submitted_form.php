@@ -192,7 +192,7 @@ if (!$_POST) {
             form_editor_user.user_username as form_editor_username,
             contacts.member_id,
             contacts.id as contact_id,
-            CONCAT(contacts.first_name, ' ', contacts.last_name) as contact_name,
+            TRIM(CONCAT_WS(' ', contacts.first_name, contacts.last_name)) as contact_name,
             submitted_user.user_username as submitted_username,
             forms.submitted_timestamp,
             last_modified_user.user_username as last_modified_username,
@@ -445,9 +445,11 @@ if (!$_POST) {
         if ($payment_order && $may_open_orders && ($form_payment['state'] === 'unpaid') && pg_order_awaiting_payment($payment_order)) {
             // The payment asked about, which the press records or nothing: the
             // part the gift cards left unpaid comes before the order's own.
-            $payment_question = pg_order_gift_card_short_waits($payment_order)
-                ? lang(array('string' => 'Record that the {var:1} the gift cards did not cover has been paid?', 'vars' => array(pg_order_money((array) db_item("SELECT * FROM orders WHERE id = '" . (int) $payment_order['id'] . "'"), $payment_order['gift_card_short']))))
-                : lang('Record that the payment for this order has arrived?');
+            $payment_row = (array) db_item("SELECT * FROM orders WHERE id = '" . (int) $payment_order['id'] . "'");
+            $payment_question = (pg_order_gift_card_short_waits($payment_order)
+                ? lang(array('string' => 'Record that the {var:1} the gift cards did not cover has been paid?', 'vars' => array(pg_order_money($payment_row, $payment_order['gift_card_short']))))
+                : lang('Record that the payment for this order has arrived?'))
+                . pg_order_paid_mail_line($payment_row);
             $output_payment_button = '<button type="submit" form="pg_record_offline_payment" name="record_offline_payment" value="1" class="pg-button pg-button-quiet pg-button-sm" data-confirm-content="' . h($payment_question) . '"><i class="bi bi-cash-coin" aria-hidden="true"></i>' . lang('Record an offline payment') . '</button>';
             $output_payment_form = '
                     <form id="pg_record_offline_payment" action="edit_submitted_form.php?id=' . $id . '" method="post">
@@ -920,6 +922,10 @@ if (!$_POST) {
             }
         }
 
+        // The questions the form's own rules hide for these answers: their
+        // sender never saw them, so none of them is a missing answer.
+        $rule_hidden = pg_submitted_form_rule_hidden($page_id, $id, pg_submitted_form_posted_answers($liveform, $fields, $submitted_forms_manager));
+
         // Loop through fields in order to validate them.
         foreach ($fields as $field) {
             $not_asked = false;
@@ -941,6 +947,7 @@ if (!$_POST) {
             // answer to a question its sender never saw.
             if (
                 $field['required']
+                and !isset($rule_hidden[(string) $field['id']])
                 and !($not_asked and $complete and $submitted_forms_manager)
                 and
                 (

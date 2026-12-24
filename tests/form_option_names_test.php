@@ -473,17 +473,69 @@ function test_option_names_mails_follow_the_choice()
 		pg_assert_same(0, preg_match('/form_data\.data = form_field_options\.value|form_field_options\.value = form_data\.data/', $source), $file);
 	}
 
-	$sql = pg_test_php_run('
+	// The condition itself over SQLite, whose NOCASE stands for a collation
+	// to which two options are one text.
+	$found = pg_test_php_run('
+		if (!class_exists("PDO") || !in_array("sqlite", PDO::getAvailableDrivers(), true)) { echo "null"; exit; }
 		define("PG_FUNCTIONS_DIR", $pg_dir);
-		function e($text) { return addslashes($text); }
+		$pdo = new PDO("sqlite::memory:");
+		$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+		$pdo->exec("CREATE TABLE form_field_options (form_field_id INT, value TEXT COLLATE NOCASE, email_address TEXT)");
+		$pdo->exec("CREATE TABLE form_data (form_field_id INT, data TEXT COLLATE NOCASE)");
+		$pdo->exec("INSERT INTO form_field_options VALUES (4, \'small\', \'a\'), (4, \'Small\', \'b\'), (4, \'Large\', \'c\'), (4, \'NEW\', \'d\')");
+		function e($text) { return str_replace("\'", "\'\'", $text); }
 		function pg_schema_has($table, $column) { return true; }
 		function pg_cf_type_has_options($type) { return true; }
-		function db_items($sql) { return array(array("id" => 4, "type" => "pick list", "rules" => json_encode(array("earlier" => array(array("is" => "O\'Hara", "was" => array("Why?"))))))); }
+		function db_items($sql) { return array(array("id" => 4, "type" => "pick list", "rules" => json_encode(array("earlier" => array(array("is" => "Large", "was" => array("new"))))))); }
 		require $pg_dir . "/includes/fn/form_option_names.php";
-		echo json_encode(array(pg_cf_option_answer_sql(3)));
+		$sql = pg_cf_option_answer_sql(3);
+		$out = array(strpos($sql, "?"));
+		foreach (array("small", "Small", "SMALL", "Large", "LARGE", "new", "NEW") as $answer) {
+			$pdo->exec("DELETE FROM form_data");
+			$pdo->prepare("INSERT INTO form_data VALUES (4, ?)")->execute(array($answer));
+			$out[$answer] = implode("", $pdo->query(str_replace("AS BINARY)", "AS BLOB)", "SELECT email_address FROM form_field_options JOIN form_data ON form_data.form_field_id = form_field_options.form_field_id WHERE " . $sql . " ORDER BY email_address"))->fetchAll(PDO::FETCH_COLUMN));
+		}
+		echo json_encode($out);
 	');
 
-	if ($sql !== null) {
-		pg_assert_same("((form_data.data = form_field_options.value) OR (form_field_options.form_field_id = '4' AND form_field_options.value = 'O\\'Hara' AND form_data.data = CONVERT(X'5768793f' USING utf8mb4)))", $sql[0] ?? json_encode($sql));
+	if ($found !== null) {
+		pg_assert_same(array(0 => false, 'small' => 'a', 'Small' => 'b', 'SMALL' => 'ab', 'Large' => 'c', 'LARGE' => 'c', 'new' => 'c', 'NEW' => 'd'), $found,
+			'each to its own option; one no option has exactly is matched as before');
+	}
+
+	$site = (string) file_get_contents(PG_FUNCTIONS_DIR . '/custom_form.php');
+	pg_assert_same(3, substr_count($site, 'value AS BINARY) = CAST('), 'the addresses and the upload folder of the choice sent');
+}
+
+// ── Two options that differ by a letter's case or accent ──────────────
+
+// What a case fold joins differs between PHP versions ("İ" is "i" before
+// 7.3), so the texts are compared as written and the answer is the same on
+// every version.
+function test_option_names_two_spellings_are_two_options()
+{
+	$pairs = array('dotted I' => array('Istanbul', 'İstanbul'), 'dotless i' => array('IRMAK', 'ırmak'), 'case' => array('small', 'Small'), 'sharp s' => array('Straße', 'STRASSE'),
+		'sigma' => array("\u{039F}\u{03A3}", "\u{03BF}\u{03C2}"), 'two ways to write é' => array("caf\u{00E9}", "cafe\u{0301}"));
+
+	foreach ($pairs as $name => $pair) {
+		list($a, $b) = $pair;
+
+		pg_assert_same(array(), pg_cf_kept_choices(_test_option_list(array($a)), _test_option_list(array($b))), $name . ': one gone, one new');
+		pg_assert_same(array(1 => 1), pg_cf_kept_choices(_test_option_list(array($a, 'x')), _test_option_list(array($b, 'x'))), $name . ': beside another option');
+
+		// Both in one field, the first renamed.
+		$keys = array('sd_1', 'sd_2');
+		$plan = _test_option_plan(array($a, $b), array('Other town', $b), $keys, $keys);
+		pg_assert_same(array(array('Other town' => array($a)), array()), array($plan['earlier'], $plan['moved']), $name);
+		$field = array('type' => 'radio button', 'rules' => json_encode(array('earlier' => array(array('is' => 'Other town', 'was' => array($a))))));
+		$bars = pg_form_summary_choice(_test_option_list(array('Other town', $b)), array(array('answer' => $a, 'answers' => 5), array('answer' => $b, 'answers' => 2)), 7, null, pg_cf_option_earlier($field));
+		pg_assert_same(array('Other town' => 5, $b => 2), array_column($bars, 'count', 'value'), $name . ': each its own answers');
+
+		$named = pg_submitted_form_list_named_option($field + array('options' => _test_option_list(array('Other town', $b))), $b);
+		pg_assert_same(array(array($b), true), array($named['values'], in_array($a, $named['others'], true)), $name . ': the filter leaves the other\'s out');
+
+		// Respelled on purpose, by the option's own key.
+		$own = _test_option_plan(array($a, 'x'), array($b, 'x'), $keys, $keys);
+		pg_assert_same(array(array($b => array($a)), array($a => $b)), array($own['earlier'], $own['renamed']), $name . ': the same option under another spelling');
 	}
 }

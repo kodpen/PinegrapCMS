@@ -1,13 +1,16 @@
 ---
 name: subscriptions-renewal-tax-rate
-description: Which tax rate a subscription renewal takes: today's, as the cart would for the first order's address, told 14 days ahead as a price change; how the renewal order's line is split
+description: Which tax rate a subscription renewal takes: today's, as the cart would for the address it goes to, told 14 days ahead as a price change; how the renewal order's line is split
 module: subscription_renewal
 ---
 
 ## Which tax rate does a renewal take?
 - Today's: the rate the cart would take today for the product and the first order's address (the line's recipient, else billing). A changed rate changes the amount, so the price notice tells it 14 days ahead (`subscriptions-price-notice.md`), a rise and a fall alike; a price and a rate changed together are one notice (PR #18680). Before, a renewal kept the first order's rate for ever.
-- `pg_subscription_tax_rate_today()` calls the functions of `update_order_item_taxes()`: tax zone or EU list, the product's own rate and class, the Tax switch, the first order's tax exemption and the reverse charge of its VAT id. An exempt buyer stays at 0.
+- `pg_subscription_tax_rate_today()` calls the functions of `update_order_item_taxes()`: tax zone or EU list, the product's own rate and class, the Tax switch, the first order's tax exemption and the reverse charge while its VAT id holds (`subscriptions-renewal-vat-id.md`). A buyer with the tax-exempt box stays at 0.
 - `pg_subscription_price_today()` reads the product's price, that rate and the money's smallest unit; null (amount and tax stay as they were) for a subscription in another currency than the base (`pg_subscription_price_comparable()`) and when the first order, its recipient or the product is gone.
+
+## Whose address, when another one was chosen since?
+- The chosen one's rate counts in place of the first order's recipient's; a line sold at the rate of another place no longer splits the amount (rule 2 below): `subscriptions-delivery-address.md`.
 
 ## When is the rate taken as unchanged?
 - `pg_subscription_line_taxed_at()`: the first line's stored `tax_rate` equals today's; a line without one (older than the column) by its tax, one smallest unit either way.
@@ -17,7 +20,7 @@ module: subscription_renewal
 `pg_subscription_renewal_known_figures()`, the first that fits the amount charged:
 1. What the store charges today: the product's price and today's rate.
 2. The last renewal order's line (`pg_subscription_renewal_last_line()`), else the first order's: a change is told but its date has not come, so the old price and rate stay.
-3. Neither (the price moved again on the day a told amount is charged): the amount split at today's rate.
+3. Neither (the price moved again on the day a told amount is charged): the amount split at today's rate; for a VAT id that ended or holds again, at the rate the amount was told with (`charged_rate`).
 
 ## A shop that keeps the customer's price when the rate changes?
 - Product prices are stored without tax; there is no setting for prices with tax inside. Such a shop lowers the product's price with the new rate: the amount is the same, no notice goes out, and rule 1 splits the next renewal at the new rate.

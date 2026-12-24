@@ -167,7 +167,7 @@ $registration_pages[] = array(
     'title'    => lang('Academy Registration'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $rg_comments(lang('There is a new message about your academy registration')),
+    'comments' => $rg_comments(pg_comment_mail_subject(lang('There is a new message about your academy registration'), 'team')),
     'tree'     => $page(array(
         $widget('registration_detail'),
         $comments_section(lang('Messages'), 'registration_messages'),
@@ -312,7 +312,7 @@ $registration_pages[] = array(
     'title'    => lang('Trial Request'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $rg_comments(lang('There is a new message about your trial request')),
+    'comments' => $rg_comments(pg_comment_mail_subject(lang('There is a new message about your trial request'), 'team')),
     'tree'     => $page(array(
         $widget('trial_detail'),
         $comments_section(lang('Messages'), 'trial_messages'),

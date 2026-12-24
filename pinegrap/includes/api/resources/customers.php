@@ -827,6 +827,7 @@ function api_subscription_present($row, $order_data = false) {
 		// A price change told but not charged yet, named as the webhooks do.
 		'new_amount'     => $told['new_amount'],
 		'new_amount_date' => $told['new_amount_date'],
+		'new_amount_reason' => $told['new_amount_reason'],
 		'retry_count'    => (int)$row['retry_count'],
 		'card_last4'     => $order_data ? (string)$row['card_last4'] : null,
 		'actions'        => array_values(array_diff(pg_subscription_customer_actions($row), array('update_card'))),
@@ -856,6 +857,7 @@ function api_subscription_schema() {
 		'next_charge_at' => 'datetime?',
 		'new_amount'     => 'integer?',
 		'new_amount_date' => 'date?',
+		'new_amount_reason' => 'string?',
 		'retry_count'    => 'integer',
 		'card_last4'     => 'string?',
 		'actions'        => 'string[]',

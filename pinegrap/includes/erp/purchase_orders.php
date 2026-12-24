@@ -286,7 +286,7 @@ function erp_purchase_order_save($data, $order_id, $user_id, $shown_hash = '')
         return $fail($account_refusal, 'account_id');
     }
 
-    $built = erp_manual_lines_build($data['lines'] ?? array());
+    $built = erp_manual_lines_build($data['lines'] ?? array(), pg_currency_minor_step($header['currency']));
 
     if ($built['error'] !== '') {
         return $fail($built['error'], $built['field']);
@@ -386,7 +386,7 @@ function erp_purchase_order_save($data, $order_id, $user_id, $shown_hash = '')
     }
 
     $series = erp_purchase_order_series();
-    $numbered = erp_next_number($series, 'purchase_order', (int) substr($header['issue_date'], 0, 4));
+    $numbered = erp_next_number($series, 'purchase_order', $header['issue_date']);
 
     if (empty($numbered['success'])) {
         erp_tx_rollback();

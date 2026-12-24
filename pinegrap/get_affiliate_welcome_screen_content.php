@@ -18,6 +18,8 @@
 
 function get_affiliate_welcome_screen_content() {
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/outside_mail_language.php');
+
     // get commission rate for affiliate
     $query = "SELECT affiliate_commission_rate FROM contacts WHERE affiliate_code = ?";
     $result = db_q($query, array((string) ($_SESSION['software']['affiliate_welcome']['affiliate_code'] ?? ''))) or output_error('Query failed.');
@@ -41,7 +43,7 @@ function get_affiliate_welcome_screen_content() {
         '<div>
             ' . lang('Affiliate Code') . ': ' . h(($_SESSION['software']['affiliate_welcome']['affiliate_code'] ?? '')) . '<br />
             ' . lang('Affiliate Link') . ': <a href="' . h($affiliate_link) . '">' . h($affiliate_link) . '</a><br>
-            ' . lang('Affiliate Commission Rate') . ': ' . $affiliate_commission_rate . '%
+            ' . lang('Affiliate Commission Rate') . ': ' . h(pg_outside_mail_percent($affiliate_commission_rate)) . '
         </div>';
 
     return $output;

@@ -1,11 +1,11 @@
 ---
 name: workspace-flows-box-lists
-description: Flow boxes that choose from a list (table, contact group, list page, kind of record, agent, MCP server, scheduled action): why the list is empty, the way out, a chosen value that is gone
+description: Flow boxes that choose from a list (table, contact group, list page, record kind, agent, MCP server, action, flow, channel): why the list is empty, the way out, a chosen value that is gone
 ---
 
 ## What does a box draw while its list is empty?
 - No select but one sentence that says why and who ends it, with a link that opens in a new tab for a reader who may go there. Symptom before (#19947): an empty select, and at most "The box … needs the table it reads" on the Problems list.
-- `flow_box_lists.php` words every sentence, alone. Lists: `tables`, `tables_edit`, `groups`, `mail_groups` (e-mail to a contact group), `list_pages`, `reads`, `agents`, `mcp`, `targets`.
+- `flow_box_lists.php` words every sentence, alone. Lists: `tables`, `tables_edit`, `groups`, `mail_groups` (e-mail to a contact group), `list_pages`, `reads`, `agents`, `mcp`, `targets`, `flows`, `channels`.
 - Reasons (`ws_flow_list_reason()`, pure): `off` the Workspace is off; `setup` the database update is missing; `person` the account lacks a right, a group or its own MCP account; `none` there is nothing; `fit` nothing that fits (tables shared to read only or with no column that keeps what is written, groups filled by rules, pages not open to everyone or without an RSS title field, agents allowed in no channel the account writes in, servers with no tool that reads).
 - No sentence names a thing the reader may not know of: it says "this account", since a colleague reads it too.
 
@@ -22,8 +22,8 @@ description: Flow boxes that choose from a list (table, contact group, list page
 
 ## What does a new list cost?
 - A case in `ws_flow_box_choice()`, `ws_flow_list_items()`, `ws_flow_list_reason()`, `ws_flow_list_gone()`, its key in `ws_flow_lists_form()`, one `listChoice()` call, `ws_flow_list_refusal()` in the box's check.
-- Not there yet: "Start a flow" (another flow to start), whose list the canvas makes itself from the flow list, and the channel selects.
+- "Start a flow" (another flow to start) and the channel selects take their entries on the canvas, from the flow list and the channels the person reads; the reason goes to the canvas whatever there is, and the flow's own id is handed to `ws_flow_list_problems()` and `ws_flow_list_refusal()`: a flow is no choice of its own box (#20047).
 
 Tests: `tests/workspace_flow_box_lists_test.php`.
 
-Related: docs/memory/workspace/workspace-flows-write-post-no-place.md, docs/memory/workspace/workspace-flows-canvas.md
+Related: docs/memory/workspace/workspace-flows-channel-select.md, docs/memory/workspace/workspace-flows-write-post-no-place.md, docs/memory/workspace/workspace-flows-canvas.md

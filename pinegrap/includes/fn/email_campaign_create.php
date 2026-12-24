@@ -619,7 +619,7 @@ function pg_email_campaign_pasted_html($html)
  */
 function pg_email_campaign_prepare_html_body($body, $tracking_name, $with_footer = true, $tracking_code = '')
 {
-    $body = (string) $body;
+    $body = pg_mail_decode_merge_fields($body);
     $tracking_name = (string) $tracking_name;
 
     // The base tag and whole addresses for relative links and pictures, the

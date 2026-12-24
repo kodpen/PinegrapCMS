@@ -406,7 +406,7 @@ function _test_forum_threads()
 		'topic_replies' => array(
 			'page' => 'topic',
 			'view' => 'topic_view',
-			'options' => array('order' => 'oldest', 'featured' => 'first', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false, 'time' => 'date', 'own_edit' => false),
+			'options' => array('order' => 'oldest', 'featured' => 'first', 'layout' => 'threaded', 'max_depth' => 2, 'per_page' => 20, 'reply_box' => 'foot', 'replies_shown' => 0, 'long_thread' => 'pages', 'likes' => false, 'time' => 'date', 'own_edit' => true),
 			'rating' => false,
 			'featured' => lang('Best answer'),
 			'empty' => lang('No replies yet. Be the first to answer.'),
@@ -2222,7 +2222,7 @@ function test_forum_comments()
 	// and to the moderators, who see no list of them elsewhere.
 	$c = $pages['blog_post']['comments'];
 	pg_assert_same(array(true, '{{tab:email_comment}}', '{{site_email}}'), array($c['auto_publish'], $c['email_page'], $c['notify_email']), 'a post\'s comments');
-	pg_assert_same(lang('There is a new comment on a post you follow'), $c['email_subject'], 'the comment e-mail\'s subject');
+	pg_assert_same(pg_comment_mail_subject(lang('There is a new comment on a post you follow'), 'title'), $c['email_subject'], 'the comment e-mail\'s subject');
 	pg_assert_true(empty($c['rating']), 'comments take no rating');
 	pg_assert_same(lang('Your comment is signed with the name in your profile and appears at once.'), isset($c['message']) ? $c['message'] : null, 'the line over the comment form');
 	pg_assert_same(lang('This post takes no new comments.'), isset($c['closed_message']) ? $c['closed_message'] : null, 'a closed post says so');
@@ -2389,6 +2389,18 @@ function test_forum_reply_widgets()
 		}
 		$edit = _test_forum_bound_items($tree, 'href', '__comment_edit_url');
 		pg_assert_true(count($edit) === 1 && $edit[0][4] && (_test_forum_flag($edit[0][0]) === 'comment_can_edit' || in_array('comment_can_edit', $edit[0][1], true)), $key . ': Edit for whoever may edit, in the comment');
+		$own = $thread['options']['own_edit'];
+		pg_assert_same($own ? lang('Moderate') : lang('Edit'), $edit ? $edit[0][0]['props']['text'] : null, $key . ': the moderators\' link beside the writer\'s own Edit has another word');
+		// The writer's own Edit and Delete and the edited mark, where the
+		// widget's switch is on.
+		foreach (array('comment_edit_own' => lang('Edit'), 'comment_delete_own' => lang('Delete')) as $action => $text) {
+			$items = _test_forum_bound_items($tree, 'action', $action);
+			pg_assert_same($own ? 1 : 0, count($items), $key . ' places ' . $action . ' with the switch');
+			if ($items) {
+				pg_assert_true($items[0][4], $key . ' ' . $action . ' is in the comment');
+				pg_assert_same($text, $items[0][0]['props']['text'], $key . ' ' . $action . ' words');
+			}
+		}
 		$message = _test_forum_bound_items($tree, 'text', '__comment_message_html');
 		pg_assert_true(count($message) === 1 && $message[0][4], $key . ': the message in the comment');
 		$quote = _test_forum_bound_items($tree, 'text', '__comment_quote');

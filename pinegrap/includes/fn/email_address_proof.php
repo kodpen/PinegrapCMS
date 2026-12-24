@@ -262,19 +262,21 @@ function pg_eap_send($old, $new, $url)
 {
     $site = (defined('ORGANIZATION_NAME') && (ORGANIZATION_NAME !== '')) ? ORGANIZATION_NAME : HOSTNAME_SETTING;
 
-    $body =
+    list($subject, $body) = pg_site_lang(function () use ($site, $old, $new, $url) {
+        return array(lang('Confirm your new e-mail address'),
         lang(array(
             'string' => 'Someone, probably you, asked to receive the e-mails of {var:1} at {var:2} instead of {var:3}.',
             'vars'   => array($site, $new, $old))) . "\n\n"
         . lang('To confirm, open the link below and press the button on the page:') . "\n"
         . $url . "\n\n"
-        . lang('If you did not ask for this, you can ignore this e-mail: nothing changes without your confirmation, and the link stops working after seven days.') . "\n";
+        . lang('If you did not ask for this, you can ignore this e-mail: nothing changes without your confirmation, and the link stops working after seven days.') . "\n");
+    }, true);
 
     return (bool) email(array(
         'to'                 => trim((string) $new),
         'from_name'          => ORGANIZATION_NAME,
         'from_email_address' => EMAIL_ADDRESS,
-        'subject'            => lang('Confirm your new e-mail address'),
+        'subject'            => $subject,
         'format'             => 'plain_text',
         'body'               => $body,
         'secret'             => true,

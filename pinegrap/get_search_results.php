@@ -102,13 +102,13 @@ function get_search_results($properties) {
                 $catalog_search_query = str_replace('+', '', $catalog_search_query);
             }
             
-            $catalog_items = get_catalog_search_results($catalog_search_query, $product_group_id);
+            $catalog_items = get_catalog_search_results($catalog_search_query, $product_group_id, false);
 
             // The best matches come first; the page shows the first 100 of
             // them, the limit of the page search below, and says so.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog.php');
             $best = pg_catalog_search_best($catalog_items);
-            $catalog_items = $best['items'];
+            $catalog_items = pg_catalog_search_item_details($best['items']);
             $catalog_limited = $best['limited'];
             unset($best);
 
@@ -423,21 +423,9 @@ function get_search_results($properties) {
                 $sql_where_folders .= ")";
             }
 
-            $sql_boolean_mode = "";
-
-            // The search text as a valid fulltext string: boolean operators a
-            // word does not carry are dropped, so no input is a syntax error
-            // (pg_search_boolean_terms()). A single word or a word with a
-            // joining character (e.g. multi-recipient) is an exact phrase.
-            $filter_search_query = pg_search_boolean_terms($query);
-
-            // The score is a natural language search even for a boolean
-            // search, because the boolean relevancy is bad.
-            $score_search_query = pg_search_score_terms($filter_search_query);
-
-            if (pg_search_needs_boolean_mode($filter_search_query)) {
-                $sql_boolean_mode = " IN BOOLEAN MODE";
-            }
+            // The search text as a condition and a score over the index;
+            // null when nothing searchable is left in it.
+            $match = pg_search_index_match($query);
 
             // Pages binned, archived or removed since the index was built
             // stay out of the results.
@@ -450,11 +438,11 @@ function get_search_results($properties) {
                 $sql_where_and .= " AND ";
             }
 
-            // Do a fulltext search for the keywords column first in order to get
+            // Search the keywords column first in order to get
             // featured items.
             // A search MySQL refuses lists nothing instead of the error page.
             $featured_items = array();
-            if ($filter_search_query != '') {
+            if ($match !== null) {
                 $featured_items = pg_search_fulltext_items(
                     "SELECT
                         id,
@@ -462,15 +450,15 @@ function get_search_results($properties) {
                         url,
                         title,
                         description,
-                        MATCH(keywords) AGAINST (?) AS score
+                        {$match['featured_score']} AS score
                     FROM search_items
                     WHERE
                         $sql_where_folders
                         $sql_where_and
-                        (MATCH(keywords) AGAINST(?$sql_boolean_mode))
+                        ({$match['featured_where']})
                         $sql_where_live
                     ORDER BY score DESC
-                    LIMIT 100", array($score_search_query, $filter_search_query));
+                    LIMIT 100", $match['featured_params']);
             }
 
             // Prepare where filter in order to prevent getting results that
@@ -500,29 +488,25 @@ function get_search_results($properties) {
                 $sql_where_and .= " AND ";
             }
 
-            // Now do a fulltext search to get the normal results.
+            // Now search the text to get the normal results.
             $results = array();
-            if ($filter_search_query != '') {
+            if ($match !== null) {
                 $results = pg_search_fulltext_items(
                     "SELECT
                         page_id,
                         url,
                         title,
                         description,
-                        (
-                            (3 * (MATCH(title) AGAINST (?)))
-                            + (2 * (MATCH(description) AGAINST (?)))
-                            + (1 * (MATCH(content) AGAINST (?)))
-                        ) AS score
+                        {$match['score']} AS score
                     FROM search_items
                     WHERE
                         $sql_where_folders
                         $sql_where_not_featured
                         $sql_where_and
-                        (MATCH(content) AGAINST(?$sql_boolean_mode))
+                        ({$match['where']})
                         $sql_where_live
                     ORDER BY score DESC
-                    LIMIT 100", array($score_search_query, $score_search_query, $score_search_query, $filter_search_query));
+                    LIMIT 100", $match['params']);
             }
         }
 

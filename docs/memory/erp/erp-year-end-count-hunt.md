@@ -21,8 +21,8 @@ description: Bug hunt of the shelf count at the year's end: a count while the si
 - Bundles and the marketplaces follow an applied count; the daily low stock notice reads the new stock.
 - The ERP stock screen and the accountant's pack value the stock by the same formula, products in the Recycle Bin included.
 
-## What is left?
-- Units of orders still waiting for their payment are on the shelf and not in the stock, but the short pick's reader leaves them out, so counting them makes them sellable again.
-- The count shows no value of its differences.
+## What was left, and added later?
+- Units of orders still waiting for their payment were counted as sellable: `erp-stock-count-held-units.md`.
+- The count showed no value of its differences: `erp-stock-count-value.md`.
 
 Related: docs/memory/erp/erp-stock-count.md, docs/memory/erp/erp-stock-count-scan-stock.md, docs/memory/erp/erp-purchase-stock-count-hunt.md, docs/memory/commerce/stock-two-places-hunt.md

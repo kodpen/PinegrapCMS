@@ -1759,7 +1759,7 @@ function pg_proto_link_password_try($row, $password, $now)
 function pg_proto_link_set_pass_cookie($row, $now, $path)
 {
     $expires = (int) $now + pg_proto_link_pass_ttl();
-    $value = pg_proto_link_pass_value($row['id'], (string) $row['password_hash'], $expires, defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '');
+    $value = pg_proto_link_pass_value($row['id'], (string) $row['password_hash'], $expires, pg_encryption_key_own());
 
     if ($value === '') {
         return false;

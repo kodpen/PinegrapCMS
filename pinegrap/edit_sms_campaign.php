@@ -92,18 +92,17 @@ if ($_POST && !$readonly) {
     validate_token_field();
 
     if (isset($_POST['submit_cancel']) && $id && ($campaign['status'] === 'ready')) {
-        $cancelled = db_q("UPDATE sms_campaigns SET status = 'cancelled', updated_at = ?, updated_by = ? WHERE id = ? AND status = 'ready'",
-            array((string) time(), (string) $user['id'], (string) $id));
+        $cancelled = pg_sms_campaign_cancel($id, $user['id']);
 
-        if ($cancelled === false) {
+        if ($cancelled === -1) {
             output_error('Query failed.');
         }
 
-        // No row changed when the job claimed the campaign after it was read:
-        // it is no longer ready, so nothing was cancelled to log.
+        // Nothing was cancelled when the job claimed the campaign after it was
+        // read: it is no longer ready, so there is nothing to log.
         $liveform = new liveform('view_email_campaigns');
 
-        if (mysqli_affected_rows(db::$con) === 1) {
+        if ($cancelled === 1) {
             log_activity(lang(array('string' => 'SMS campaign cancelled: {var:1}', 'vars' => array($campaign['name']))), $_SESSION['sessionusername']);
             $liveform->add_notice(lang('The SMS campaign was cancelled.'));
         } else {
@@ -304,6 +303,12 @@ if ($readonly) {
                 pg_format_number($counts['failed'], 0)))) : '')
             . '</p></div>';
     }
+
+    // The numbers as they are kept now, whichever they were when it was queued.
+    if ($campaign['status'] !== 'cancelled') {
+        $contacts = pg_sms_campaign_group_contacts(pg_sms_campaign_saved_groups($id));
+        $output_delivery .= pg_sms_campaign_unreadable_html(pg_sms_campaign_unreadable_pick($contacts['included'], $contacts['excluded']), $user);
+    }
 } else {
     $output_send_options = '';
 
@@ -327,7 +332,8 @@ if ($readonly) {
     }
 
     if (in_array('included', array_column($chosen, 'type'), true)) {
-        $audience_size = count(pg_sms_campaign_audience_of_groups($chosen));
+        $contacts = pg_sms_campaign_group_contacts($chosen);
+        $audience_size = count(pg_sms_campaign_audience_pick($contacts['included'], $contacts['excluded']));
         $reach = pg_sms_campaign_reach($audience_size);
 
         if ($reach < $audience_size) {
@@ -337,6 +343,8 @@ if ($readonly) {
                     'vars'   => array(pg_format_number($audience_size, 0), pg_format_number($reach, 0), (int) (pg_sms_campaign_expiry() / 3600)),
                 ))) . '</p></div></div>';
         }
+
+        $output_reach .= pg_sms_campaign_unreadable_html(pg_sms_campaign_unreadable_pick($contacts['included'], $contacts['excluded']), $user);
     }
 
     $output_delivery =

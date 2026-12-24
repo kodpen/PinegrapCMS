@@ -118,5 +118,5 @@ function test_order_cancel_parts_readers()
 	pg_assert_same(3, substr_count($screen, 'pg_order_cancel_parts_lines('), 'the box, the banner and the notice');
 	pg_assert_contains('pg_order_cancel_parts_lines(', pg_test_read_source(PG_FUNCTIONS_DIR . '/cancel_order.php'), 'the list\'s row Cancel');
 	pg_assert_contains('pg_order_cancel_parts_mail_html(', pg_test_function_source('_send_order_cancellation_email'), 'the e-mail');
-	pg_assert_same(1, substr_count(pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php'), ' _send_order_cancellation_email($order, $reason_clean'), 'one call, in the cancellation every door goes through');
+	pg_assert_same(1, substr_count(pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php'), ' _send_order_cancellation_email($order, $mail_reason, $refund_status_outcome)'), 'one call, in the cancellation every door goes through');
 }

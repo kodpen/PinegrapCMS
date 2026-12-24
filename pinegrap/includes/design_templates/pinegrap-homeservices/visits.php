@@ -185,7 +185,7 @@ $visit_pages[] = array(
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                         'attachments' => false,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your visit booking'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your visit booking'), 'service'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('visit_detail'),

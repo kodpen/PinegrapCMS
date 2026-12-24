@@ -575,7 +575,7 @@ function mp_order_mark_dates($order_id, $stage) {
 	if (mysqli_affected_rows(db::$con) > 0) {
 
 		require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_correction.php');
-		pg_shipment_correction_invoice_follow($order_id, '0000-00-00');
+		pg_shipment_correction_invoice_follow($order_id, array('date' => '0000-00-00', 'estimate' => ''));
 
 	}
 

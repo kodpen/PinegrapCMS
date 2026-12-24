@@ -594,14 +594,14 @@ function pg_dashboard_v2_gate($gate, $user)
         case 'workspace':
         case 'team':
             require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
-            $rights = pg_dashboard_workspace_rights($user);
+            $rights = pg_dashboard_workspace_rights($user, 'dashboard');
             if ($rights === null) {
                 return false;
             }
             return ($gate === 'workspace') || !empty($rights['board']) || !empty(ws_led_people($rights['id']));
         case 'notes':
             require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
-            $rights = pg_dashboard_workspace_rights($user);
+            $rights = pg_dashboard_workspace_rights($user, 'dashboard');
             return pg_dashboard_v2_notes_gate($rights, ($rights !== null) && function_exists('ws_notes_ready') && ws_notes_ready());
         case 'calendars':
             return defined('CALENDARS') && (CALENDARS === true) && (validate_calendars_access($user, true) != false);

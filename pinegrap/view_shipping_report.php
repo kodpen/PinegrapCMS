@@ -129,6 +129,7 @@ $order_items = db_items(
         products.id AS live_product_id,
         products.name,
         products.short_description,
+        orders.order_date,
         ship_tos.ship_date
     FROM order_items
     LEFT JOIN orders ON order_items.order_id = orders.id
@@ -299,9 +300,21 @@ if (count($products) > 0) {
         $output_grand_total = pg_format_number($totals['total'], 0);
     }
 
-    // Plain text: the orders list filters by a range of ship dates and has
-    // no filter for an order without one.
-    $output_no_date_heading = $has_no_date ? '<th class="' . $side_class . '">' . h(lang('No date')) . '</th>' : '';
+    // Opens the orders the column counts: those with units of the report's
+    // status for an address without a ship date, from the first one's order
+    // date to the last one's.
+    $output_no_date_heading = '';
+
+    if ($has_no_date) {
+        list($no_date_first, $no_date_last) = pg_shipping_report_no_date_bounds($order_items);
+        $output_no_date_heading = '<th class="' . $side_class . '">' . $output_orders_heading(h('view_orders.php?' . http_build_query(array(
+            'reset' => 'true',
+            'status' => 'complete_or_exported',
+            'advanced_filters' => 'true',
+            'shipping_status' => (string) ($_SESSION['software']['ecommerce']['view_shipping_report']['status'] ?? 'any'),
+        )) . '&date_type=no_ship_date&start_month=' . date('m', strtotime($no_date_first)) . '&start_day=' . date('d', strtotime($no_date_first)) . '&start_year=' . date('Y', strtotime($no_date_first))
+            . '&stop_month=' . date('m', strtotime($no_date_last)) . '&stop_day=' . date('d', strtotime($no_date_last)) . '&stop_year=' . date('Y', strtotime($no_date_last))), h(lang('No date'))) . '</th>';
+    }
 
     // A plain report table, not a list: its columns are the period's days,
     // its headings open the orders of a day and its foot is the Grand Total.

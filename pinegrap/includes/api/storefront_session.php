@@ -71,7 +71,7 @@ function api_storefront_access_read($token, $app_id, $now, $key) {
 
 	$invalid = array('state' => 'invalid', 'selector' => '');
 
-	if (!is_string($token) || (preg_match('/\Acu1\.([0-9a-f]{24})\.([0-9]{1,12})\.[0-9a-f]{64}\z/', $token, $part) !== 1)) {
+	if (((string)$key === '') || !is_string($token) || (preg_match('/\Acu1\.([0-9a-f]{24})\.([0-9]{1,12})\.[0-9a-f]{64}\z/', $token, $part) !== 1)) {
 
 		return $invalid;
 
@@ -125,7 +125,7 @@ function api_storefront_refresh_hash($validator, $app_id, $key) {
 // expires_at a full lifetime ahead, which says when it was.
 function api_storefront_refresh_decision($row, $validator, $app_id, $now, $key) {
 
-	if (!is_array($row) || !isset($row['kind']) || ((string)$row['kind'] !== 'customer')) {
+	if (((string)$key === '') || !is_array($row) || !isset($row['kind']) || ((string)$row['kind'] !== 'customer')) {
 
 		return 'invalid';
 
@@ -164,7 +164,7 @@ function api_storefront_session_open($app, $user_id) {
 	$user_id = (int)$user_id;
 	$selector = bin2hex(random_bytes(12));
 	$now = time();
-	$validator = api_storefront_refresh_first($selector, $user_id, $now, $app_id, ENCRYPTION_KEY);
+	$validator = api_storefront_refresh_first($selector, $user_id, $now, $app_id, pg_encryption_key_own());
 
 	// user_agent carries the application's name: the caller is its server,
 	// and the name is what the person knows the session by.
@@ -172,7 +172,7 @@ function api_storefront_session_open($app, $user_id) {
 		(selector, validator_hash, user_id, expires_at, created_at, last_used_at, user_agent, ip_address, kind)
 		VALUES (
 			'" . escape($selector) . "',
-			'" . escape(api_storefront_refresh_hash($validator, $app_id, ENCRYPTION_KEY)) . "',
+			'" . escape(api_storefront_refresh_hash($validator, $app_id, pg_encryption_key_own())) . "',
 			'" . $user_id . "',
 			'" . ($now + api_storefront_refresh_lifetime()) . "',
 			'" . $now . "',
@@ -219,7 +219,7 @@ function api_storefront_session_tokens($selector, $validator, $user_id, $app_id,
 		'error'           => '',
 		'selector'        => $selector,
 		'user_id'         => (int)$user_id,
-		'access_token'    => api_storefront_access_token($selector, $app_id, $expires, ENCRYPTION_KEY),
+		'access_token'    => api_storefront_access_token($selector, $app_id, $expires, pg_encryption_key_own()),
 		'access_expires'  => $expires,
 		'refresh_token'   => $selector . ':' . $validator,
 		'refresh_expires' => (int)$refresh_expires
@@ -259,7 +259,7 @@ function api_storefront_session_exchange($presented, $app) {
 	for ($round = 0; $round < 3; $round++) {
 
 		$row = api_storefront_session_row($selector);
-		$decision = api_storefront_refresh_decision($row, $validator, $app_id, time(), ENCRYPTION_KEY);
+		$decision = api_storefront_refresh_decision($row, $validator, $app_id, time(), pg_encryption_key_own());
 
 		if ($decision === 'reused') {
 
@@ -293,7 +293,7 @@ function api_storefront_session_exchange($presented, $app) {
 
 		}
 
-		$next = api_storefront_refresh_next($selector, $validator, $app_id, ENCRYPTION_KEY);
+		$next = api_storefront_refresh_next($selector, $validator, $app_id, pg_encryption_key_own());
 
 		if ($decision === 'again') {
 
@@ -304,7 +304,7 @@ function api_storefront_session_exchange($presented, $app) {
 		$now = time();
 
 		$written = api_exec("UPDATE auth_tokens SET
-				validator_hash = '" . escape(api_storefront_refresh_hash($next, $app_id, ENCRYPTION_KEY)) . "',
+				validator_hash = '" . escape(api_storefront_refresh_hash($next, $app_id, pg_encryption_key_own())) . "',
 				expires_at = '" . ($now + api_storefront_refresh_lifetime()) . "',
 				last_used_at = '" . $now . "',
 				ip_address = '" . escape(mb_substr(api_client_ip(), 0, 45)) . "'
@@ -347,9 +347,9 @@ function api_storefront_session_restore($stored) {
 
 	}
 
-	$first = api_storefront_refresh_first($selector, $row['user_id'], $row['created_at'], $app_id, ENCRYPTION_KEY);
+	$first = api_storefront_refresh_first($selector, $row['user_id'], $row['created_at'], $app_id, pg_encryption_key_own());
 
-	if ((api_storefront_refresh_decision($row, $first, $app_id, time(), ENCRYPTION_KEY) !== 'rotate')
+	if ((api_storefront_refresh_decision($row, $first, $app_id, time(), pg_encryption_key_own()) !== 'rotate')
 		|| (pg_auth_remembered_signin_refusal((int)$row['user_id']) !== '')) {
 
 		return $stored;
@@ -369,7 +369,7 @@ function api_storefront_session_restore($stored) {
 // it is refused with.
 function api_storefront_token_check($token, $app_id) {
 
-	$read = api_storefront_access_read($token, $app_id, time(), ENCRYPTION_KEY);
+	$read = api_storefront_access_read($token, $app_id, time(), pg_encryption_key_own());
 
 	if ($read['state'] !== 'ok') {
 

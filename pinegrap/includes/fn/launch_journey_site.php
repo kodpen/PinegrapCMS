@@ -173,6 +173,34 @@ function pg_launch_journey_payment_facts()
 }
 
 /**
+ * What the shop lacks of a tax zone and a shipping method
+ * (pg_launch_journey_taxes_shipping_missing()), asked of the tables as Site
+ * Settings › Ecommerce asks them. Empty when the products cannot be read.
+ *
+ * @return array
+ */
+function pg_launch_journey_taxes_shipping_facts()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_settings_fold.php');
+
+    $sale = db_item("SELECT COUNT(*) AS on_sale, SUM(taxable <> 0) AS taxable, SUM(shippable <> 0) AS shippable FROM products WHERE enabled = 1");
+
+    if (!is_array($sale) || !$sale) {
+        return array();
+    }
+
+    return pg_launch_journey_taxes_shipping_missing(array(
+        'tax_on'      => defined('ECOMMERCE_TAX') && ECOMMERCE_TAX,
+        'tax_set'     => pg_tax_by_country_on() || (bool) db_value(pg_tax_zone_covers_sql()),
+        'shipping_on' => defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING,
+        'method_set'  => (bool) db_value(pg_shipping_method_reaches_sql()),
+        'on_sale'     => (int) $sale['on_sale'],
+        'taxable'     => (int) $sale['taxable'],
+        'shippable'   => (int) $sale['shippable'],
+    ));
+}
+
+/**
  * The scheduled tasks' health as the operations alert judges it: stalled
  * when a job that ran has gone silent, never when nothing has run, ok
  * otherwise; null before the run table exists.
@@ -380,6 +408,11 @@ function pg_launch_journey_facts($user, $purpose)
     if ((pg_launch_journey_purpose($purpose) === 'shop') || $facts['shop_sells']) {
         $facts['payments'] = $shop ? pg_launch_journey_payment_facts() : array();
         $facts['gateway_mode'] = defined('ECOMMERCE_PAYMENT_GATEWAY_MODE') ? (string) ECOMMERCE_PAYMENT_GATEWAY_MODE : '';
+    }
+
+    // Taxes and shipping: asked where payments are, of a shop that is on.
+    if ($shop && ((pg_launch_journey_purpose($purpose) === 'shop') || $facts['shop_sells'])) {
+        $facts += pg_launch_journey_taxes_shipping_facts();
     }
 
     // The design template's sample products still on sale.

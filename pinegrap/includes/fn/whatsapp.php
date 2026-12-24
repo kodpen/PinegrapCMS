@@ -1038,7 +1038,8 @@ function pg_whatsapp_queue_ready()
  * options; no database.
  *
  * The number goes through the SMS layer's normalising (pg_sms_number()), so
- * a national form reads as a Turkish mobile as it does for a text message.
+ * a number without a country code reads by the site's country, as it does for
+ * a text message.
  * A reference is refused rather than dropped when it is not a name, since
  * dropping it would lose the guard against queueing the same message twice.
  *

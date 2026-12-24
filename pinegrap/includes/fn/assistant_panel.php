@@ -440,6 +440,7 @@ function pg_assistant_panel_words()
         'rows_all'      => lang(array('string' => 'Show all {var:1}', 'vars' => '{n}')),
         'rows_fewer'    => lang('Show fewer'),
         'take_out'      => lang(array('string' => 'Leave {var:1} out', 'vars' => '{name}')),
+        'apply_row'     => lang(array('string' => 'Apply {var:1} alone', 'vars' => '{name}')),
         'compare_title' => lang('Before and after'),
         'field_name'    => lang('Field'),
         'before'        => lang('Before'),

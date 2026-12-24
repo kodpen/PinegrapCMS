@@ -33,7 +33,7 @@ module: order_auto_receipt
 ## What is known and left?
 - Bank transfer or payment at the door is read from today's text message switch (`pg_order_is_cod()`): an order placed before it was flipped goes to the other method's till.
 - A provider's commission and its payout to the bank are a transfer and an expense by hand.
-- A refund or cancel takes nothing back yet: [[erp-auto-receipts-writer]].
+- A refund or a cancel takes it back: [[erp-auto-receipt-taken-back]].
 
 Tests: `tests/erp_auto_receipt_writer_test.php`, `tests/order_payments_bulk_test.php`.
 

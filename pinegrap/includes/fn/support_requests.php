@@ -80,7 +80,7 @@ function pg_support_request_token_valid($conversation_id, $created_at, $token, $
  */
 function pg_support_request_key()
 {
-    return defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
+    return pg_encryption_key_own();
 }
 
 /**

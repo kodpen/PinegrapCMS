@@ -454,7 +454,7 @@ $lesson_pages[] = array(
 
 // One lesson request: the request, its status and the messages.
 $lesson_pages[] = $request_view('lesson_view', lang('lesson-request'), lang('Lesson Request'),
-    'lesson_detail', 'lesson_messages', lang('There is a new message about your lesson'));
+    'lesson_detail', 'lesson_messages', pg_comment_mail_subject(lang('There is a new message about your lesson'), 'lesson'));
 
 // My Lessons: the guest's own requests (for the staff, everybody's).
 $lesson_pages[] = array(

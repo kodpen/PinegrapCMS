@@ -415,7 +415,10 @@ function pg_iys_sms_contacts_by_number($rows)
             continue;
         }
 
-        $number = pg_sms_number((string) $row['phone']);
+        // İYS names Turkish numbers only, so a stored number is asked whether it
+        // can be the Turkish one, whichever country its contact is in: a
+        // refusal then stops it however the number was read before.
+        $number = pg_sms_number_read((string) $row['phone'], 'TR', 'TR');
 
         if (($number !== '') && !isset($contacts[$number][(int) $row['id']])) {
             $contacts[$number][(int) $row['id']] = $row;
@@ -731,7 +734,7 @@ function pg_iys_state_save($state)
  */
 function pg_iys_push_rows($after_id, $limit, $sms = false)
 {
-    return db_items(
+    $rows = db_items(
         "SELECT
             consent_log.id,
             consent_log.created_at,
@@ -741,6 +744,8 @@ function pg_iys_push_rows($after_id, $limit, $sms = false)
             consent_log.contact_id,
             COALESCE(NULLIF(contacts.email_address, ''), user.user_email, '') AS email,
             COALESCE(contacts.mobile_phone, '') AS phone,
+            contacts.home_country,
+            contacts.business_country,
             IF(
                 (consent_log.channel = 'sms') AND (consent_log.contact_id > 0)
                 AND (
@@ -754,7 +759,8 @@ function pg_iys_push_rows($after_id, $limit, $sms = false)
                                 AND (asked.channel = 'sms')
                                 AND (asked.source = 'checkout')))),
                 (SELECT orders.billing_phone_number FROM orders WHERE (orders.contact_id = consent_log.contact_id) AND " . pg_sms_checkout_order_sql('orders') . "),
-                NULL) AS order_phone
+                NULL) AS order_phone,
+            (SELECT orders.billing_country FROM orders WHERE (consent_log.channel = 'sms') AND (consent_log.contact_id > 0) AND (orders.contact_id = consent_log.contact_id) AND " . pg_sms_checkout_order_sql('orders') . ") AS order_country
         FROM consent_log
         LEFT JOIN contacts ON (consent_log.contact_id > 0) AND (contacts.id = consent_log.contact_id)
         LEFT JOIN user ON (consent_log.user_id > 0) AND (user.user_id = consent_log.user_id)
@@ -766,6 +772,25 @@ function pg_iys_push_rows($after_id, $limit, $sms = false)
             AND (consent_log.source <> 'iys')
         ORDER BY consent_log.id
         LIMIT " . (int) $limit);
+
+    return is_array($rows) ? array_map('pg_iys_push_row_read', $rows) : $rows;
+}
+
+/**
+ * A row of the push with its numbers read, each by its own country (the
+ * contact's, the order's billing country), so that a number which is another
+ * country's is not pushed as the Turkish one with the same digits.
+ *
+ * @param array $row phone, home_country, business_country, order_phone, order_country
+ * @return array the row, phone and order_phone with their country code or ''
+ */
+function pg_iys_push_row_read($row)
+{
+    $row['phone'] = pg_sms_dial(pg_sms_number((string) ($row['phone'] ?? ''), pg_sms_contact_countries($row)));
+    $row['order_phone'] = pg_sms_dial(pg_sms_number((string) ($row['order_phone'] ?? ''), (string) ($row['order_country'] ?? '')));
+    unset($row['home_country'], $row['business_country'], $row['order_country']);
+
+    return $row;
 }
 
 /**
