@@ -119,6 +119,8 @@ $billing_fax_number = $row['billing_fax_number'];
 $custom_field_1 = $row['custom_field_1'];
 $custom_field_2 = $row['custom_field_2'];
 $po_number = $row['po_number'];
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+$order_note = $row['notes'] ?? '';
 $payment_method = pg_order_payment_method_shown(array('id' => $id) + $row);
 $ip_address = $row['ip_address'];
 $contact_tax_number = (string) ($row['contact_tax_number'] ?? '');
@@ -1732,6 +1734,7 @@ table.order_details { width: 100%; }
 .order_details td { overflow-wrap: anywhere; }
 .order_details th, .print-order-answers td td:first-child { overflow-wrap: break-word; }
 .order_details td.print-order-figure { overflow-wrap: normal; white-space: nowrap; }
+.print-order-note { margin-bottom: 1em; overflow-wrap: anywhere; }
 legend { font-size: .9em; font-weight: bold; }
 .product_form table { width: auto !important; }
 .product_form td { border: none !important; }
@@ -1792,6 +1795,8 @@ legend { font-size: .9em; font-weight: bold; }
             </td>
         </tr>
     </table>
+
+    ' . pg_order_note_print_html($order_note, '<div class="ord-section-title">' . h(lang('Buyer\'s note')) . '</div>', 'print-order-note') . '
 
     <!-- PRODUCTS -->
     <div class="ord-section-title" style="margin-bottom:.3em">' . lang('Products') . '</div>

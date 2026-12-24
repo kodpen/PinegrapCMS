@@ -123,7 +123,10 @@ function api_order_present($row, $items = null, $shipments = null) {
 		// the check and the VIES consultation number (2026.11.0).
 		'vat_id'         => array_key_exists('vat_id', $row) ? (string)$row['vat_id'] : null,
 		'vat_checked_at' => array_key_exists('vat_checked_at', $row) ? api_time($row['vat_checked_at']) : null,
-		'vat_request_id' => array_key_exists('vat_request_id', $row) ? (string)$row['vat_request_id'] : null
+		'vat_request_id' => array_key_exists('vat_request_id', $row) ? (string)$row['vat_request_id'] : null,
+		// What the buyer wrote with the order, plain text with its line
+		// breaks; '' for none.
+		'notes'          => array_key_exists('notes', $row) ? (string)$row['notes'] : null
 	);
 
 	foreach (api_order_money_fields() as $field) {
@@ -347,15 +350,16 @@ function api_order_shipment_answers_present($rows) {
 }
 
 // The order's kind, cancellation state, EU VAT id, payment time, the part
-// its gift cards left unpaid and the driver that took its payment, each added
-// by a later migration (type 2026.1.4, refunded_amount 2026.1.14, the
-// cancellation 2026.1.26, refund_status 2026.1.27, paid_at 2026.4.4, the VAT
-// id, gift_card_short and payment_driver 2026.11.0): a site that missed one
+// its gift cards left unpaid, the driver that took its payment and the buyer's
+// note, each added by a later migration (type 2026.1.4, refunded_amount
+// 2026.1.14, the cancellation 2026.1.26, refund_status 2026.1.27, paid_at
+// 2026.4.4, the VAT id, gift_card_short, payment_driver and notes 2026.11.0):
+// the API also answers while an update has yet to run them, so a site without one
 // still answers, with that field null (gift_card_short only feeds
 // awaiting_payment, payment_driver payment.provider).
 function api_order_state_columns() {
 
-	return array('type', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short', 'payment_driver');
+	return array('type', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short', 'payment_driver', 'notes');
 
 }
 
@@ -950,17 +954,6 @@ function api_order_item_file_schema() {
 
 }
 
-// Does this installation keep notes on orders?
-//
-// Asked once per request and answered from the table itself rather than from a
-// version number: the column was added by an upgrade, so its presence does not
-// follow from anything else the software can check.
-function api_orders_has_notes() {
-
-	return pg_schema_has('orders', 'notes');
-
-}
-
 // What a status change asks of an order, from the status it has ($from) to the
 // one sent ($to): 'none', 'set', 'cancel', 'restore' or 'refuse'. The store's
 // one rule, pg_order_status_move() (includes/fn/order_status.php), which the
@@ -991,9 +984,9 @@ function api_orders_update($params) {
 	//
 	// The order matters: cancelling runs the store's own cancellation path,
 	// which refunds and mails, and it must not run only for the call to be
-	// refused a few lines later over a notes column this installation does not
-	// have. It is also what lets a dry run mean something on this endpoint - the
-	// checks are above the first write, so X-Dry-Run answers after all of them.
+	// refused a few lines later. It is also what lets a dry run mean something
+	// on this endpoint - the checks are above the first write, so X-Dry-Run
+	// answers after all of them.
 	$move = isset($params['status'])
 		? api_orders_status_move($existing['status'], $params['status'])
 		: 'none';
@@ -1018,19 +1011,11 @@ function api_orders_update($params) {
 
 	if (isset($params['notes'])) {
 
-		// orders.notes is not part of the base schema. It arrived with an
-		// upgrade path and a good share of installations do not have it, which
-		// is why the order screen probes for it too (functions.php, the order
-		// view). Writing it blind turned a field an integration is entitled to
-		// send into a 500 with nothing in it.
-		if (!api_orders_has_notes()) {
-
-			api_fail_validation(
-				lang('This installation does not keep notes on orders.'), 'notes');
-
-		}
-
-		$set[] = "notes = '" . escape($params['notes']) . "'";
+		// A longer text was refused by the parameter's max_length; the rest
+		// of what the checkout does to a note is done here as well.
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+		$note = pg_order_note_stored($params['notes']);
+		$set[] = 'notes = ' . (($note === null) ? 'NULL' : "'" . escape($note) . "'");
 
 	}
 
@@ -2440,6 +2425,7 @@ function api_order_schema() {
 		'vat_id'              => 'string?',
 		'vat_checked_at'      => 'datetime?',
 		'vat_request_id'      => 'string?',
+		'notes'               => 'string?',
 		'items' => array(array(
 			'id'             => 'integer',
 			'product_id'     => 'integer?',

@@ -149,6 +149,10 @@ function get_order_receipt_content($properties) {
     $custom_field_1 = $row['custom_field_1'];
     $custom_field_2 = $row['custom_field_2'];
     $po_number = $row['po_number'];
+
+    // The buyer's note.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+    $order_note = pg_order_note($order_id);
     $tax_exempt = $row['tax_exempt'];
     $discount_offer_id = $row['discount_offer_id'];
     $gift_card_discount = $row['gift_card_discount'] / 100;
@@ -1573,6 +1577,7 @@ function get_order_receipt_content($properties) {
                 '. $output_billing_information . '
                 ' . get_submitted_form_content_with_form_fields(array('type' => 'custom_billing_form', 'order_id' => $order_id, 'skip_empty' => true)) . '
             </div>
+            ' . pg_order_note_print_html($order_note, '<div class="heading">' . h(lang('Order note')) . '</div>', 'order_note data') . '
             ' . $output_applied_gift_cards . '
             ' . $output_payment_information . '
             ' . $output_auto_registration;
@@ -1649,6 +1654,14 @@ function get_order_receipt_content($properties) {
         $order_receipt_messages = (($way_back !== '') ? array('way_back' => '<p>' . $way_back . '</p>') : array())
             + pg_order_receipt_page_messages($receipt_notes, $page_id)
             + pg_order_access_receipt_messages($order_id);
+
+        // The order e-mail, whose copy the shop reads, always carries the note.
+        $order_note_html = $email ? pg_order_note_mail_html($order_note, pg_order_receipt_page_layout($page_id), 'order_note') : '';
+
+        if ($order_note_html !== '') {
+            $order_receipt_messages['order_note'] = $order_note_html;
+        }
+
         $taxable_items = false;
         $shippable_items = false;
         $nonrecurring_items = false;
@@ -2523,6 +2536,7 @@ function get_order_receipt_content($properties) {
             'billing_fax_number' => $billing_fax_number,
             'billing_email_address' => $billing_email_address,
             'po_number' => $po_number,
+            'order_note' => $order_note,
             'tax_exempt' => $tax_exempt,
             'vat_note' => $vat_note,
             'discount_offer_id' => $discount_offer_id,

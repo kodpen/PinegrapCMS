@@ -7165,6 +7165,7 @@
     "The order is tax-exempt": "Sipariş vergiden muaf",
     "The order just opened an account for the buyer": "Sipariş alıcı için az önce bir hesap açtı",
     "The order must be at least {var:1}.": "Sipariş en az {var:1} olmalıdır.",
+    "The order note (notes) takes up to 1,000 characters. The shop reads it on View Order, on the printed order and the packing slip, in the order e-mail, in the export and over the API.": "Sipariş notu (notes) en çok 1.000 karakter alır. Mağaza bu notu Siparişi Görüntüle ekranında, yazdırılan siparişte ve paketleme fişinde, sipariş e-postasında, dışa aktarımda ve API üzerinden okur.",
     "The order number could not be taken. Try again.": "Sipariş numarası alınamadı. Tekrar deneyin.",
     "The order number is missing.": "Sipariş numarası eksik.",
     "The order of this folder among the folders beside it": "Klasörün, aynı düzeydeki klasörler arasındaki sırası",
