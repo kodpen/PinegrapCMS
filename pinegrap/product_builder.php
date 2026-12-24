@@ -3955,7 +3955,7 @@ function pg_pb_render_stock_quantity($mode, $product_id, $total)
             ' . $held_line . '
             ' . (pg_stock_closed_ids($locations) ? '<div class="form-text">' . lang('What is for sale: units at a location closed to sale are not counted.') . '</div>' : '') . '
         </div>'
-        . (($unsold !== '') ? '<div class="col-12">' . $unsold . '</div>' : '');
+        . (($unsold !== '') ? '<div class="col-12 mt-3">' . $unsold . '</div>' : '');
 }
 
 /**
