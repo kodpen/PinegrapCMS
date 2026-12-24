@@ -717,7 +717,7 @@ if (!$_POST) {
         : '';
 
     $output_customer_rows = pg_order_view_kv(lang('Email'), ((string) $billing_email_address !== '') ? '<span id="pg_order_email">' . h($billing_email_address) . '</span> <span class="pg-copy">' . pg_copy_button($billing_email_address, lang('Copy the e-mail address'), 'pg_order_email') . '</span>' : '')
-        . pg_order_view_kv(lang('Phone'), h($billing_phone_number))
+        . pg_order_view_kv(lang('Phone'), pg_phone_call_link($billing_phone_number))
         . pg_order_view_kv(lang('Fax'), h($billing_fax_number))
         . ((($username != '') && !$order_is_local) ? pg_order_view_kv(lang('User'), $output_order_user) : '')
         . pg_order_view_kv(MEMBER_ID_LABEL, h($member_id))
@@ -1377,7 +1377,7 @@ if (!$_POST) {
                 $shipping_address['first_name'] = trim($ship_tos[$key]['salutation'] . ' ' . $ship_tos[$key]['first_name']);
                 $shipping_address_id = 'pg_ship_address_' . (int) $ship_tos[$key]['ship_to_id'];
                 $shipping_address_meta = implode(' · ', array_filter(array(
-                    h($ship_tos[$key]['phone_number']),
+                    pg_phone_call_link($ship_tos[$key]['phone_number']),
                     pg_order_view_address_type($ship_tos[$key]['address_type']),
                 ), 'strlen'));
 
