@@ -67,8 +67,8 @@ function test_taxes_shipping_step_is_new_to_nobody_else()
 function test_taxes_shipping_step_says_what_is_missing_and_where_it_is_done()
 {
 	$expected = array(
-		'none' => array(taxes_shipping_test_facts(true, true), 'No tax zone and no shipping method reaches a country yet', '#settings/commerce/pgset-store'),
-		'no_tax_zone' => array(taxes_shipping_test_facts(true, false), 'Tax is on, but no tax zone covers a country: no tax is charged', '#settings/commerce/pgset-store'),
+		'none' => array(taxes_shipping_test_facts(true, true), 'No tax zone and no shipping method yet', '#settings/commerce/pgset-store'),
+		'no_tax_zone' => array(taxes_shipping_test_facts(true, false), 'No tax zone covers a country yet', '#settings/commerce/pgset-store'),
 		'no_shipping_method' => array(taxes_shipping_test_facts(false, true), 'No shipping method reaches a country yet', '#settings/commerce/pgset-shipping'),
 	);
 
