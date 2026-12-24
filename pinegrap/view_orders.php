@@ -18,7 +18,7 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_hold.php');
 
 // A status changed in place on the list (pg_list_edit_request() in
@@ -1773,110 +1773,8 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                 $output_custom_field_4 .
                 '"' . pg_csv_formula_guard($order_item['notes']) . '"' . "\n";
 
-            // get maximum quantity number, so we can determine how many product forms there are for this order item
-            $query = "SELECT MAX(quantity_number) as number_of_forms FROM form_data WHERE order_item_id = ?";
-            $result = db_q($query, array((string) $order_item['id'])) or output_error('Query failed.');
-            $row = mysqli_fetch_assoc($result);
-            $number_of_forms = $row['number_of_forms'];
-
-            // if there is a form for this order item, then prepare to output form
-            if ($number_of_forms > 0) {
-                $heading_row = $submitted_product_form_indentation;
-                $data_rows = '';
-
-                // create loop in order to output all forms
-                for ($quantity_number = 1; $quantity_number <= $number_of_forms; $quantity_number++) {
-                    // get form data items for order item
-                    $query =
-                        "SELECT
-                            form_data.form_field_id,
-                            form_data.data,
-                            " . pg_form_data_name_sql() . " AS name,
-                            MAX(files.name) AS file_name,
-                            count(*) as number_of_values
-                        FROM form_data
-                        LEFT JOIN files ON (files.id = form_data.file_id) AND (form_data.file_id > 0)
-                        WHERE
-                            (form_data.order_item_id = ?)
-                            AND (form_data.quantity_number = ?)
-                        GROUP BY form_data.form_field_id
-                        ORDER BY form_data.id";
-                    $result = db_q($query, array((string) $order_item['id'], (string) $quantity_number)) or output_error('Query failed.');
-
-                    $form_data_items = array();
-
-                    // loop through form data items in order to add them to array
-                    while ($row = mysqli_fetch_assoc($result)) {
-                        $form_data_items[] = $row;
-                    }
-
-                    // loop through form data items in order to prepare rows of data
-                    foreach ($form_data_items as $key => $form_data_item) {
-                        // if this is the first product form, then prepare heading row
-                        if ($quantity_number == 1) {
-                            // if this is not the first form data item, then add a comma to the heading
-                            if ($key != 0) {
-                                $heading_row .= ',';
-                            }
-
-                            $heading_row .= '"' . csv_cell($form_data_item['name']) . '"';
-
-                            // if this is the last data item, then add a new line
-                            if ($key == (count($form_data_items) - 1)) {
-                                $heading_row .= "\n";
-                            }
-                        }
-
-                        // if this is the first form data item, then add indentation
-                        if ($key == 0) {
-                            $data_rows .= $submitted_product_form_indentation;
-
-                        // else this is not the first form data item, so add a comma
-                        } else {
-                            $data_rows .= ',';
-                        }
-
-                        $data = '';
-
-                        // if there is more than one value, then get all values so data can be set to all values
-                        if ($form_data_item['number_of_values'] > 1) {
-                            $query =
-                                "SELECT data
-                                FROM form_data
-                                WHERE
-                                    (order_item_id = ?)
-                                    AND (quantity_number = ?)
-                                    AND (form_field_id = ?)
-                                ORDER BY id";
-                            $result = db_q($query, array((string) $order_item['id'], (string) $quantity_number, (string) $form_data_item['form_field_id'])) or output_error('Query failed.');
-
-                            while ($row = mysqli_fetch_assoc($result)) {
-                                // if data is not empty, then add comma and space
-                                if ($data != '') {
-                                    $data .= ', ';
-                                }
-
-                                $data .= $row['data'];
-                            }
-
-                        // else there is just one value, so set data
-                        } else {
-                            // A File Upload answer shows its file's name.
-                            $data = pg_pfu_answer_text($form_data_item['data'], $form_data_item['file_name']);
-                        }
-
-                        $data_rows .= '"' . csv_cell($data) . '"';
-
-                        // if this is the last data item, then add a new line
-                        if ($key == (count($form_data_items) - 1)) {
-                            $data_rows .= "\n";
-                        }
-                    }
-                }
-
-                print $heading_row;
-                print $data_rows;
-            }
+            // The answers of the line's product form, one row a piece.
+            print pg_product_form_pieces_export($order_item['id'], $submitted_product_form_indentation);
         }
 
         // loop through ship tos for this order in order to prepare data
@@ -2014,110 +1912,8 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                     $output_custom_field_4 .
                     '"' . pg_csv_formula_guard($order_item['notes']) . '"' . "\n";
 
-                // get maximum quantity number, so we can determine how many product forms there are for this order item
-                $query = "SELECT MAX(quantity_number) as number_of_forms FROM form_data WHERE order_item_id = ?";
-                $result = db_q($query, array((string) $order_item['id'])) or output_error('Query failed.');
-                $row = mysqli_fetch_assoc($result);
-                $number_of_forms = $row['number_of_forms'];
-
-                // if there is a form for this order item, then prepare to output form
-                if ($number_of_forms > 0) {
-                    $heading_row = $submitted_product_form_indentation;
-                    $data_rows = '';
-
-                    // create loop in order to output all forms
-                    for ($quantity_number = 1; $quantity_number <= $number_of_forms; $quantity_number++) {
-                        // get form data items for order item
-                        $query =
-                            "SELECT
-                                form_data.form_field_id,
-                                form_data.data,
-                                " . pg_form_data_name_sql() . " AS name,
-                                MAX(files.name) AS file_name,
-                                count(*) as number_of_values
-                            FROM form_data
-                            LEFT JOIN files ON (files.id = form_data.file_id) AND (form_data.file_id > 0)
-                            WHERE
-                                (form_data.order_item_id = ?)
-                                AND (form_data.quantity_number = ?)
-                            GROUP BY form_data.form_field_id
-                            ORDER BY form_data.id";
-                        $result = db_q($query, array((string) $order_item['id'], (string) $quantity_number)) or output_error('Query failed.');
-
-                        $form_data_items = array();
-
-                        // loop through form data items in order to add them to array
-                        while ($row = mysqli_fetch_assoc($result)) {
-                            $form_data_items[] = $row;
-                        }
-
-                        // loop through form data items in order to prepare rows of data
-                        foreach ($form_data_items as $key => $form_data_item) {
-                            // if this is the first product form, then prepare heading row
-                            if ($quantity_number == 1) {
-                                // if this is not the first form data item, then add a comma to the heading
-                                if ($key != 0) {
-                                    $heading_row .= ',';
-                                }
-
-                                $heading_row .= '"' . csv_cell($form_data_item['name']) . '"';
-
-                                // if this is the last data item, then add a new line
-                                if ($key == (count($form_data_items) - 1)) {
-                                    $heading_row .= "\n";
-                                }
-                            }
-
-                            // if this is the first form data item, then add indentation
-                            if ($key == 0) {
-                                $data_rows .= $submitted_product_form_indentation;
-
-                            // else this is not the first form data item, so add a comma
-                            } else {
-                                $data_rows .= ',';
-                            }
-
-                            $data = '';
-
-                            // if there is more than one value, then get all values so data can be set to all values
-                            if ($form_data_item['number_of_values'] > 1) {
-                                $query =
-                                    "SELECT data
-                                    FROM form_data
-                                    WHERE
-                                        (order_item_id = ?)
-                                        AND (quantity_number = ?)
-                                        AND (form_field_id = ?)
-                                    ORDER BY id";
-                                $result = db_q($query, array((string) $order_item['id'], (string) $quantity_number, (string) $form_data_item['form_field_id'])) or output_error('Query failed.');
-
-                                while ($row = mysqli_fetch_assoc($result)) {
-                                    // if data is not empty, then add comma and space
-                                    if ($data != '') {
-                                        $data .= ', ';
-                                    }
-
-                                    $data .= $row['data'];
-                                }
-
-                            // else there is just one value, so set data
-                            } else {
-                                // A File Upload answer shows its file's name.
-                                $data = pg_pfu_answer_text($form_data_item['data'], $form_data_item['file_name']);
-                            }
-
-                            $data_rows .= '"' . csv_cell($data) . '"';
-
-                            // if this is the last data item, then add a new line
-                            if ($key == (count($form_data_items) - 1)) {
-                                $data_rows .= "\n";
-                            }
-                        }
-                    }
-
-                    print $heading_row;
-                    print $data_rows;
-                }
+                // The answers of the line's product form, one row a piece.
+                print pg_product_form_pieces_export($order_item['id'], $submitted_product_form_indentation);
             }
         }
     }
@@ -2145,7 +1941,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     }
 
     if ($paid_at_column_exists) {
-        $statuses[] = array('label' => lang('Awaiting Bank Transfer'), 'value' => 'awaiting_transfer');
+        $statuses[] = array('label' => pg_order_page_list_awaiting_label(), 'value' => 'awaiting_transfer');
     }
 
     // The status filter in the toolbar (pg_filter_select()).

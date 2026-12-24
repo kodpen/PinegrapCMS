@@ -4,7 +4,7 @@
  *
  * A cart line the cart itself lowers (the stock check, the fixed or maximum
  * quantity, a reservation's remaining spots, a bundle's stock pool) loses
- * the File Upload answers and files of the units above its new quantity,
+ * the answers and files of the units above its new quantity,
  * as a line the shopper lowers does (includes/fn/product_form_uploads.php).
  *
  * @author      Erdal Güral (Kodpen)
@@ -43,4 +43,13 @@ function test_product_form_uploads_lowered_quantity_every_cart_path_drops()
 		pg_assert_same($calls, substr_count($src, 'pg_pfu_quantity_lowered('), $function . '() lowers a quantity and keeps the files above it');
 		pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');", $src, $function . '() calls the drop without loading it');
 	}
+}
+
+function test_product_form_uploads_lowered_quantity_takes_the_texts_too()
+{
+	$body = pg_test_function_source('pg_pfu_drop_units_above');
+
+	pg_assert_contains('DELETE FROM form_data', $body);
+	pg_assert_contains('quantity_number >', $body);
+	pg_assert_false(strpos($body, 'file_id > 0'), 'the text of a piece no longer ordered stays on the line');
 }

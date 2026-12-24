@@ -192,6 +192,26 @@ function pg_stock_pickup_location($method_id, $enabled_only = true)
 }
 
 /**
+ * Whether a pickup method's place is closed on a requested day: the day is
+ * one of the method's excluded transit dates. A parcel that arrives before
+ * the requested day is in time, but a customer who chose a day to collect on
+ * comes on that day. Always false for a method that is not a pickup.
+ *
+ * @param mixed  $method_id
+ * @param string $day 'Y-m-d'
+ * @return bool
+ */
+function pg_stock_pickup_closed_on($method_id, $day)
+{
+    if (!pg_stock_pickup_method_locations(array($method_id))) {
+        return false;
+    }
+
+    return (bool) db_value("SELECT id FROM excluded_transit_dates
+        WHERE (shipping_method_id = '" . (int) $method_id . "') AND (date = '" . e($day) . "') LIMIT 1");
+}
+
+/**
  * The rates a shipping method takes on top of its own: none for a pickup at
  * a location, which is free, the given ones for any other method. Every copy
  * of the rate formula passes its zone rates (base, weight, item) and each

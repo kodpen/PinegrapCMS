@@ -222,3 +222,16 @@ function test_calendar_event_notice_question_switch_in_the_dialog()
 	pg_assert_contains('pgConfirmCheckField(el.form, checkName, check.checked === true)', $js);
 	pg_assert_contains('data-pg-confirm-check', $js);
 }
+
+// A counter sale has no billing address: the notice of a moved event went to
+// the cashier's account, not to the buyer.
+function test_calendar_event_notice_counter_sale_is_told_to_the_buyer()
+{
+	$function = new ReflectionFunction('pg_calendar_event_notice_holders');
+	$lines = file($function->getFileName());
+	$source = implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
+
+	pg_assert_contains("IF(orders.type <=> 'local', contacts.email_address, user.user_email)", $source, 'the contact\'s address for a counter sale');
+	pg_assert_contains('LEFT JOIN contacts ON (orders.contact_id > 0) AND (contacts.id = orders.contact_id)', $source, 'the order\'s contact');
+	pg_assert_contains("\$counter = pg_schema_has('orders', 'type');", $source, 'only where the column is');
+}

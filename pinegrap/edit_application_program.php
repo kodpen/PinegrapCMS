@@ -120,17 +120,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // Decisions: a button for the ticked rows, or each row's own choice.
     if (isset($_POST['submit_bulk']) || isset($_POST['submit_decisions'])) {
         $ap_listed = pg_application_decision_rows($ap_program, 'all');
-        $ap_changes = array();
-
-        if (isset($_POST['submit_bulk'])) {
-            $ap_code = pg_application_decision_code($_POST['submit_bulk']);
-
-            foreach (pg_application_posted_ids($_POST['entries'] ?? null, $ap_listed) as $ap_eid) {
-                $ap_changes[$ap_code][] = $ap_eid;
-            }
-        } else {
-            $ap_changes = pg_application_decision_changes($_POST['decision'] ?? null, $_POST['shown'] ?? null, $ap_listed);
-        }
+        $ap_shown = $_POST['shown'] ?? null;
+        $ap_chosen = isset($_POST['submit_bulk']) ? pg_application_bulk_choice($_POST['submit_bulk'], $_POST['entries'] ?? null, $ap_listed) : ($_POST['decision'] ?? null);
+        $ap_changes = pg_application_decision_changes($ap_chosen, $ap_shown, $ap_listed);
+        $ap_overtaken = pg_application_decision_overtaken($ap_chosen, $ap_shown, $ap_listed);
 
         $ap_changed = 0;
         $ap_called = array();
@@ -143,8 +136,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($ap_changed > 0) {
             $liveform->add_notice(h(lang(array('string' => '{var:1} decisions were recorded. Their e-mails go when you send them.', 'vars' => array($ap_changed)))));
-        } else {
+        } elseif ($ap_overtaken === 0) {
             $liveform->add_error(h(lang('No decision changed. Tick entries first; a declined place cannot be given back.')));
+        }
+
+        if ($ap_overtaken > 0) {
+            $liveform->add_error(h(lang(array('string' => 'Entries left as they are, because their decision was changed after you opened this page: {var:1}. Look at them and decide again.', 'vars' => array($ap_overtaken)))));
         }
 
         if ($ap_called) {
@@ -165,10 +162,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (isset($_POST['submit_send'])) {
-        $ap_sent = pg_application_mail_send($ap_program);
+        $ap_sent = pg_application_mail_send($ap_program, $_POST['mail_shown'] ?? null);
 
-        if (($ap_sent['sent'] > 0) || ($ap_sent['failed'] === 0)) {
+        if (($ap_sent['sent'] > 0) || (($ap_sent['failed'] === 0) && ($ap_sent['unseen'] === 0))) {
             $liveform->add_notice(h(lang(array('string' => '{var:1} decision e-mails were sent.', 'vars' => array($ap_sent['sent'])))));
+        }
+
+        if ($ap_sent['unseen'] > 0) {
+            $liveform->add_error(h(lang(array('string' => 'E-mails that still wait, because their decision was recorded after you opened this page: {var:1}. Look at them and send again.', 'vars' => array($ap_sent['unseen'])))));
         }
 
         if ($ap_sent['failed'] > 0) {
@@ -337,6 +338,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $ap_input = pg_application_program_input($_POST, $ap_field_types, $ap_program['rounds']);
+
+    // Drawn before a colleague's save: the typed values are shown again, over
+    // a form that carries the newer stamp.
+    if (($_POST['setup_shown'] ?? null) !== pg_application_setup_stamp($ap_program)) {
+        $ap_input['errors'][] = lang('Somebody changed this programme while you were editing it. What you typed is still here: look at the saved programme in another tab, then save again to replace it.');
+    }
 
     // An open programme keeps its closing time and its weights of 100.
     $ap_save_missing = pg_application_program_save_missing($ap_input['program'], $ap_program['status']);
@@ -702,6 +709,7 @@ if ($ap_view === 'reviewers') {
 $ap_setup_html = '<form id="aprog_form" action="edit_application_program.php" method="post">
         ' . get_token_field() . '
         <input type="hidden" name="id" value="' . $ap_id . '">
+        <input type="hidden" name="setup_shown" value="' . pg_application_setup_stamp($ap_program) . '">
         <section class="pg-card p-5 mb-5" aria-labelledby="aprog_name_title"><h2 class="pg-title-section mb-0" id="aprog_name_title">' . h(lang('Programme')) . '</h2><p class="pg-card-sub mb-5">' . h(lang('The name staff and reviewers see.')) . '</p>
         <label class="pg-field-label" for="aprog_name">' . h(lang('Name')) . '</label><input type="text" class="pg-input" id="aprog_name" name="name" maxlength="150" required value="' . h($ap_values['name']) . '"></section>
         ' . $ap_period . $ap_categories . $ap_eligibility . $ap_rounds_html . $ap_blind . $ap_mails . '
@@ -961,7 +969,7 @@ if ($ap_view === 'decisions') {
         . '<tbody>' . $ap_rows . '</tbody></table></section>'
         . '<dialog class="drawer drawer-end" id="aprog_send" aria-labelledby="aprog_send_title" style="width:min(560px,100%)">
         <form method="post" action="edit_application_program.php" class="d-flex flex-column h-100">
-            ' . get_token_field() . '<input type="hidden" name="id" value="' . $ap_id . '"><input type="hidden" name="view" value="decisions"><input type="hidden" name="filter" value="' . $ap_filter . '">
+            ' . get_token_field() . '<input type="hidden" name="id" value="' . $ap_id . '"><input type="hidden" name="view" value="decisions"><input type="hidden" name="filter" value="' . $ap_filter . '"><input type="hidden" name="mail_shown" value="' . pg_application_mail_shown(pg_application_mail_sendable_rows($ap_queue, $ap_program['texts'])) . '">
             <div class="drawer-header">
                 <div class="flex-grow-1 min-w-0">
                     <h5 class="drawer-title mb-0" id="aprog_send_title">' . h(lang('Send the decision e-mails')) . '</h5>

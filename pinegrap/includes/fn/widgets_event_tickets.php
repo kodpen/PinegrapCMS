@@ -25,7 +25,8 @@ define('PG_EVENT_TICKETS_ACCOUNT_LIMIT', 50);
 /**
  * The signed-in member's orders that hold tickets, newest first, with how
  * many each holds, how many are still valid (a date no longer on the
- * calendar is not) and the events' names.
+ * calendar is not) and the events' names. Tickets sold at the counter are
+ * the buyer's, not the cashier's (pg_order_rights_orders_sql()).
  *
  * @param int $user_id
  * @return array rows of id, order_number, order_date, tickets, valid, titles
@@ -51,7 +52,7 @@ function pg_event_tickets_account_rows($user_id)
         LEFT JOIN products ON products.id = event_tickets.product_id
         -- A deleted product is still named by its order line.
         LEFT JOIN order_items ON order_items.id = event_tickets.order_item_id
-        WHERE orders.user_id = '" . (int) $user_id . "'
+        WHERE " . pg_order_rights_orders_sql((int) $user_id) . "
         GROUP BY orders.id, orders.order_number, orders.order_date
         ORDER BY orders.order_date DESC, orders.id DESC
         LIMIT " . PG_EVENT_TICKETS_ACCOUNT_LIMIT);

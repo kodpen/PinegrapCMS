@@ -120,7 +120,7 @@ function api_openapi_build() {
 
 				// A body field is described in its own schema: unlike a query
 				// parameter it has no entry of its own to carry the text.
-				$said = isset($param['description']) ? $param['description'] : api_openapi_id_description($route, $param);
+				$said = isset($param['description']) ? api_param_said($param) : api_openapi_id_description($route, $param);
 
 				if ($said !== null) {
 
@@ -169,7 +169,7 @@ function api_openapi_build() {
 
 			if (isset($param['description'])) {
 
-				$entry['description'] = $param['description'];
+				$entry['description'] = api_param_said($param);
 
 			} elseif (($generated = api_openapi_id_description($route, $param)) !== null) {
 
@@ -749,6 +749,28 @@ function api_openapi_example_body($route)
     }
 
     return empty($body) ? null : $body;
+}
+
+/**
+ * A parameter's description as a reader is shown it. A parameter may name in
+ * 'kinds' a function that gives the text for {kinds} in its description: a
+ * list that depends on the site, which is asked for only when the text is
+ * read and not when the routes are declared on every request.
+ *
+ * @param array $param a row of a route's params
+ * @return string '' when it has none
+ */
+function api_param_said($param)
+{
+    $said = isset($param['description']) ? (string)$param['description'] : '';
+
+    if (!empty($param['kinds']) && (strpos($said, '{kinds}') !== false)) {
+
+        $said = str_replace('{kinds}', (string)call_user_func($param['kinds']), $said);
+
+    }
+
+    return $said;
 }
 
 /**

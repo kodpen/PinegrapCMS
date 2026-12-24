@@ -877,6 +877,9 @@ StyleDesigner.definePart('tour', function (K) {
         var ask = list.length > 1 ? _sdT('This page is empty. How do you want to start?') : _sdT('This page is empty.');
         var el = document.createElement('div');
         el.className = 'sd-empty-starts';
+        // Over the link marks and the spacing handles (layers 20 and 21) of a
+        // page that starts with its design's header and footer.
+        el.style.zIndex = '22';
         el.setAttribute('role', 'group');
         el.setAttribute('aria-label', ask);
         var cards = list.map(function (id) {

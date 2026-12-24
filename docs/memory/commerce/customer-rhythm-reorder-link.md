@@ -10,7 +10,7 @@ module: customer_rhythm_link
 - Built by `pg_customer_rhythm_link_url()` (host `HOSTNAME_SETTING`, as links that leave the request); a site without a key gets `''`.
 
 ## Where does it go?
-- `customer.reorder_due` carries it as `reorder_url` (field and sample in `webhook_payloads.php`); the pass makes it in `pg_customer_rhythm_tell()` for the products it names. Flows offer it as the output "Reorder link" (`ws_flow_event_outputs()`), so an e-mail, SMS or WhatsApp box can send it.
+- `customer.reorder_due` carries it as `reorder_url` (field and sample in `webhook_payloads.php`); the pass makes it in `pg_customer_rhythm_tell()` for the products it names. A donation is never named (`pg_customer_rhythm_product_available()`, #19133): the link leaves it out, so a regular giver got a reminder whose link offered nothing. Flows offer it as the output "Reorder link" (`ws_flow_event_outputs()`), so an e-mail, SMS or WhatsApp box can send it.
 
 ## What does reorder.php do?
 - `pg_customer_rhythm_link_state()`: `open` (signed, end within the next 30 days), `ended` (signed, past its end), `invalid` (anything else, also an end further than 30 days ahead).

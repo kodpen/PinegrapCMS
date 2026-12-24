@@ -77,7 +77,7 @@ function test_workspace_event_form_posts_the_names_of_before()
 	pg_assert_same(array('id', 'kind', 'title', 'scope', 'people', 'department_id', 'start', 'end', 'all_day', 'start_time', 'end_time', 'note', 'meeting_url', 'contact_id'), $names[1], 'the names posted before the step, in order');
 	pg_assert_contains("api('ws_event_delete', { event_id: event.id })", $form, 'the delete post');
 	pg_assert_contains("ask(t('delete_item_confirm'), t('delete'), true)", $form, 'the confirmation');
-	pg_assert_contains("toast(t('plan_saved'), 'success');", $form, 'the toast');
+	pg_assert_contains('planItemSaved(answer);', $form, 'the notice');
 	pg_assert_same(2, substr_count($form, 'onDone();'), 'onDone after a save and a delete');
 
 	// Defaults and limits of before.

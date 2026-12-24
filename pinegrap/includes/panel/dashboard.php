@@ -34,7 +34,7 @@
  *                                six spans (includes/dashboard/v2/cards/
  *                                goals.php)
  *   launch_journey_save          the set-up card's purpose, a step not for
- *                                this site, Hide set-up, or Go live
+ *                                this site, Hide set-up, "Later" or Go live
  *                                (administrators)
  *   launch_summary               the agency summary's lines and signed link:
  *                                read, add, remove, a line's answer kind,
@@ -636,6 +636,14 @@ function pg_panel_launch_journey_save($request, $action)
         if ($refused !== '') {
             respond(array('status' => 'error', 'message' => $refused));
         }
+
+        respond(array('status' => 'success'));
+    }
+
+    // "Later" on the purpose dialog: this person's own, kept with the
+    // sign-in and in no column (pg_dashboard_v2_launch_asks() reads it).
+    if (!empty($request['later'])) {
+        $_SESSION['software']['launch_ask_later'] = (string) ($_SESSION['software']['token'] ?? '');
 
         respond(array('status' => 'success'));
     }

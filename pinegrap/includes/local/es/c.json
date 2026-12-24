@@ -800,8 +800,6 @@
     "Card content text.": "Texto del contenido de la tarjeta.",
     "Card covers are left out: {var:1}.": "Las portadas de las tarjetas se dejan fuera: {var:1}.",
     "Card data was removed from {var:1} order(s).": "Se quitaron los datos de la tarjeta de {var:1} pedido(s).",
-    "Card details are encrypted and never stored by us.": "Los datos de la tarjeta se cifran y nunca los almacenamos.",
-    "Card details are encrypted by the payment provider and never stored by us.": "El proveedor de pago cifra los datos de la tarjeta y nosotros nunca los almacenamos.",
     "Card ending {var:1}": "Tarjeta terminada en {var:1}",
     "Card gallery and look": "Galería de tarjetas y aspecto",
     "Card grid": "Cuadrícula de tarjetas",

@@ -487,6 +487,83 @@ function pg_form_reply_newer(array $rows, $seen, $user_id)
 }
 
 /**
+ * The support request a submission opened (support_forms.php): the newest
+ * conversation whose source is this submission, whichever way it was
+ * answered. Its words are not read; who may open it is the caller's
+ * $may_open.
+ *
+ * @param int           $submitted_form_id
+ * @param callable|null $may_open  fn(int $channel_id): bool, null for nobody
+ * @return array|null  id, status, last_out_at, url ('' when not openable)
+ */
+function pg_form_reply_request($submitted_form_id, $may_open = null)
+{
+    $submitted_form_id = (int) $submitted_form_id;
+
+    if (($submitted_form_id < 1) || !pg_schema_has('ws_mail_conversations', 'source')) {
+        return null;
+    }
+
+    $row = db_item(
+        "SELECT id, channel_id, status, last_out_at
+        FROM ws_mail_conversations
+        WHERE (source = 'form') AND (source_id = '" . $submitted_form_id . "')
+        ORDER BY id DESC
+        LIMIT 1"
+    );
+
+    if (!is_array($row) || empty($row['id'])) {
+        return null;
+    }
+
+    return array(
+        'id'          => (int) $row['id'],
+        'status'      => (string) $row['status'],
+        'last_out_at' => (int) $row['last_out_at'],
+        'url'         => (($may_open !== null) && call_user_func($may_open, (int) $row['channel_id'])) ? 'messages_mail.php?conversation=' . (int) $row['id'] : '',
+    );
+}
+
+/**
+ * Whether the submission's support request was answered after the Reply card
+ * was drawn. A card that did not say what it showed asks nothing. Pure.
+ *
+ * @param array|null $request  pg_form_reply_request()
+ * @param mixed      $seen     last_out_at the card showed, as posted
+ * @return bool
+ */
+function pg_form_reply_request_newer($request, $seen)
+{
+    return is_array($request) && is_scalar($seen) && preg_match('/^[0-9]+$/', (string) $seen)
+        && ((int) $request['last_out_at'] > (int) $seen);
+}
+
+/**
+ * The Reply card's lines on the submission's support request: its number,
+ * its state and the last answer, so nobody answers the customer a second
+ * time here. Pure but for the words.
+ *
+ * @param array|null $request  pg_form_reply_request()
+ * @return string  HTML rows of a pg-kv list, '' without a request
+ */
+function pg_form_reply_request_rows($request)
+{
+    if (!is_array($request)) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_requests.php');
+
+    $states = array('open' => lang('Open'), 'waiting' => lang('Waiting for the customer'), 'closed' => lang('Closed'));
+    $number = h(pg_support_request_number($request['id']));
+    $answered = ((int) $request['last_out_at'] > 0) ? get_relative_time(array('timestamp' => (int) $request['last_out_at'])) : h(lang('Not answered'));
+
+    return pg_submitted_form_status_row(lang('Support Request'), (((string) $request['url'] !== '') ? '<a class="pg-link-secondary" href="' . h($request['url']) . '">' . $number . '</a>' : $number)
+            . ' · ' . h($states[$request['status']] ?? $states['open']))
+        . pg_submitted_form_status_row(lang('Last answer'), $answered);
+}
+
+/**
  * Who sent a reply: the account's name now, else the one stored when the
  * reply was written (the account was deleted), else Unknown.
  *
@@ -867,19 +944,25 @@ function pg_form_reply_card($state)
         $seen = max($seen, (int) ($row['id'] ?? 0));
     }
 
+    // The request the submission opened stands above the box: its answers go
+    // to the same person.
+    $request_rows = pg_form_reply_request_rows($state['request'] ?? null);
+
     if ($address === '') {
-        $body = '<div class="pg-text-meta">' . h(lang('This submission has no e-mail address.')) . '</div>';
+        $body = (($request_rows !== '') ? '<dl class="pg-kv">' . $request_rows . '</dl>' : '')
+            . '<div class="pg-text-meta">' . h(lang('This submission has no e-mail address.')) . '</div>';
     } elseif ($conversation_url !== '') {
-        $body = '<dl class="pg-kv">' . pg_submitted_form_status_row(lang('To'), h($address)) . '</dl>'
+        $body = '<dl class="pg-kv">' . $request_rows . pg_submitted_form_status_row(lang('To'), h($address)) . '</dl>'
             . '<div class="pg-text-meta mt-2">' . h(lang('This submission has a conversation on the site.')) . '</div>'
             . '<a class="pg-button pg-button-quiet pg-button-sm mt-3" href="' . h($conversation_url) . '" target="_blank" rel="noopener">' . h(lang('Open conversation')) . '</a>';
     } else {
-        $body = '<dl class="pg-kv">' . pg_submitted_form_status_row(lang('To'), h($address)) . '</dl>'
+        $body = '<dl class="pg-kv">' . $request_rows . pg_submitted_form_status_row(lang('To'), h($address)) . '</dl>'
             . '<div class="mt-3"><label class="pg-field-label" for="reply_message">' . h(lang('Message')) . '</label>'
             . '<textarea class="pg-input' . (($error !== '') ? ' is-invalid' : '') . '" id="reply_message" name="reply_message" form="pg_form_reply" rows="4" maxlength="' . pg_form_reply_max_length() . '"'
             . (($error !== '') ? ' aria-invalid="true"' : '') . '>' . h((string) ($state['message'] ?? '')) . '</textarea>'
             . '<button type="submit" form="pg_form_reply" name="reply_send" value="1" class="pg-button pg-button-quiet pg-button-sm mt-3">' . h(lang('Send reply')) . '</button></div>';
-        $form = '<form id="pg_form_reply" action="edit_submitted_form.php?id=' . $id . '" method="post">' . get_token_field() . '<input type="hidden" name="id" value="' . $id . '"><input type="hidden" name="reply_seen" value="' . $seen . '"></form>';
+        $form = '<form id="pg_form_reply" action="edit_submitted_form.php?id=' . $id . '" method="post">' . get_token_field() . '<input type="hidden" name="id" value="' . $id . '"><input type="hidden" name="reply_seen" value="' . $seen . '">'
+            . '<input type="hidden" name="request_seen" value="' . (int) ($state['request']['last_out_at'] ?? 0) . '"></form>';
     }
 
     foreach ((array) ($state['rows'] ?? array()) as $index => $row) {

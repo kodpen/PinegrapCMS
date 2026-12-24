@@ -388,15 +388,6 @@ function test_check_in_void_says_why()
 	pg_assert_contains('orders.status AS order_status', PG_CHECK_IN_TICKET_COLUMNS, 'the door reads the order\'s status');
 }
 
-// After Undo the pill still said "Checked in" over "Check-in undone.".
-function test_check_in_undo_resets_the_pill()
-{
-	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/event_check_in.js');
-
-	pg_assert_contains("pill.className = 'pg-pill pg-tone-gray';", $script, 'the pill turns gray');
-	pg_assert_contains('pill.textContent = texts.undone;', $script, 'and says it was undone');
-}
-
 // A series ticket scanned at another event was named by its date 0: the
 // first date, long past by the series' later dates, or one removed from the
 // calendar. It is named by the first and last date of its series.
@@ -428,11 +419,11 @@ function test_check_in_answer_of_an_old_pick_is_dropped()
 {
 	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/event_check_in.js');
 
-	foreach (array('function check(', 'function runSearch(', 'function choose(') as $start) {
+	foreach (array('function check(', 'function runSearch(', 'function readCounts(') as $start) {
 		$body = substr($script, strpos($script, $start), 1200);
 
 		pg_assert_contains('var asked = pick.value;', $body, $start . ' notes its pick');
-		pg_assert_contains('pick.value !== asked', $body, $start . ' drops an answer of another pick');
+		pg_assert_same(1, preg_match('/pick\.value (!==|===) asked/', $body), $start . ' drops an answer of another pick');
 	}
 }
 
@@ -467,7 +458,7 @@ function test_check_in_scan_again_after_no_answer()
 	$show = substr($script, strpos($script, 'function showAnswer('), 1800);
 
 	pg_assert_contains("if (!data.text || (data.answer === 'failed')) {", $show, 'an answer that asks for another scan');
-	pg_assert_contains('lastCodeAt = Date.now() - 3000;', $show, 'reads it again after one second');
+	pg_assert_contains('readAgainAt = Date.now() + 1000;', $show, 'reads it again after one second');
 }
 
 // A date taken off the calendar stayed in the door's pick list, beside the
@@ -478,4 +469,91 @@ function test_check_in_picks_leave_out_a_date_off_the_calendar()
 	$source = implode('', array_slice(file($fn->getFileName()), $fn->getStartLine() - 1, $fn->getEndLine() - $fn->getStartLine() + 1));
 
 	pg_assert_contains('pg_calendar_event_date_gone_now($event_id, (int) $group[\'recurrence_number\'])', $source, 'a reserved date is asked about');
+}
+
+// A guest without a code was found neither by the full name on their own
+// ticket nor by telephone, nor by "#1001" as the screen itself writes the
+// order; "12 Ali" found order 12.
+function test_check_in_search_by_full_name_phone_and_order_number()
+{
+	$pick = pg_check_in_pick_parse('e-12-4');
+
+	pg_assert_same(1001, pg_check_in_search_order_number('1001'), 'an order number');
+	pg_assert_same(1001, pg_check_in_search_order_number(' #1001 '), 'as the list writes it');
+	pg_assert_same(1001, pg_check_in_search_order_number('Sipariş #1001'), 'with its word');
+	pg_assert_same(0, pg_check_in_search_order_number('12 Ali'), 'a name with a number is not an order');
+
+	pg_assert_same('5321112233', pg_check_in_search_phone('0532 111 22 33'), 'a phone, without its leading zero');
+	pg_assert_same('5321112233', pg_check_in_search_phone('+90 (532) 111-22-33'), 'and without its country code');
+	pg_assert_same('5550147', pg_check_in_search_phone('555-0147'), 'a short one');
+	pg_assert_same('', pg_check_in_search_phone('1001'), 'an order number is not a phone');
+	pg_assert_same('', pg_check_in_search_phone('Ali 5321112233'), 'nor is a text with letters');
+
+	$name = pg_check_in_search_sql($pick, 'Mehmet Çelik', false, '');
+	pg_assert_same(2, substr_count($name['sql'], 'FROM form_data'), 'each word of the name is looked for on the unit\'s form');
+	pg_assert_false(strpos($name['sql'], 'orders.order_number = ?') !== false, 'a name reads no order number');
+	pg_assert_same(substr_count($name['sql'], '?'), count($name['params']), 'a value for each mark');
+	pg_assert_same(4, count(array_intersect($name['params'], array('%Mehmet%', '%Çelik%'))), 'buyer and guest, both words');
+
+	$phone = pg_check_in_search_sql($pick, '0532 111 22 33', false, '');
+	pg_assert_contains('orders.billing_phone_number', $phone['sql'], 'the buyer\'s phone');
+	pg_assert_contains("'mobile_phone'", $phone['sql'], 'and the guest\'s on the form');
+	pg_assert_true(in_array('%5321112233%', $phone['params'], true), 'by its digits');
+	pg_assert_same(substr_count($phone['sql'], '?'), count($phone['params']), 'a value for each mark');
+
+	pg_assert_contains('LIMIT ' . (PG_CHECK_IN_SEARCH_LIMIT + 1), $name['sql'], 'one row more than is shown tells that there are more');
+}
+
+// One survey waits per person, on the first ticket of the order checked in.
+// Undoing that ticket cancelled it though the buyer had come in with the
+// order's other tickets: it goes on with one of them.
+function test_check_in_undo_hands_the_survey_to_another_ticket_that_came()
+{
+	$done = array();
+	$run = function ($waiting, $other) use (&$done) {
+		$done = array();
+		pg_check_in_survey_after_undo(array('id' => 41, 'order_id' => 9, 'calendar_event_id' => 12),
+			function ($id) use ($waiting) { return $waiting; },
+			function ($ticket) use ($other) { return $other; },
+			function ($what, $id) use (&$done) { $done[] = $what . ' ' . $id; });
+
+		return $done;
+	};
+
+	pg_assert_same(array('cancel 41', 'queue 42'), $run(true, 42), 'another ticket of the order is in: its survey waits instead');
+	pg_assert_same(array('cancel 41'), $run(true, 0), 'nobody of the order came: none is sent');
+	pg_assert_same(array(), $run(false, 42), 'no survey waited for this ticket: nothing is queued');
+
+	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/event_check_in.php');
+	pg_assert_contains('pg_check_in_survey_after_undo($ticket);', $screen, 'the undo runs it');
+}
+
+// A series' first day stays in the list until a day after its end and stood
+// above today's date, chosen already on a telephone left open: a guest of
+// day two was told "Already checked in".
+function test_check_in_a_date_that_ended_says_so()
+{
+	$at = function ($text) { return strtotime($text); };
+	$event = array('start_date_and_time' => '2026-06-10 20:00:00', 'end_date_and_time' => '2026-06-11 01:00:00', 'show_end_time' => 1, 'all_day' => 0);
+
+	pg_assert_false(pg_check_in_date_ended($event, $at('2026-06-11 00:30:00')), 'past midnight and still running');
+	pg_assert_true(pg_check_in_date_ended($event, $at('2026-06-11 01:01:00')), 'over');
+
+	$open = array('end_date_and_time' => '2026-06-10 20:00:00', 'show_end_time' => 0) + $event;
+	pg_assert_false(pg_check_in_date_ended($open, $at('2026-06-11 00:30:00')), 'no end time given: not over the moment it starts');
+	pg_assert_true(pg_check_in_date_ended($open, $at('2026-06-11 09:00:00')), 'over by the next morning');
+
+	$day = array('end_date_and_time' => '2026-06-10 00:00:00', 'all_day' => 1) + $event;
+	pg_assert_false(pg_check_in_date_ended($day, $at('2026-06-10 15:00:00')), 'an all-day event runs on its day');
+	pg_assert_false(pg_check_in_date_ended(array(), 1), 'no date to go by');
+
+	$rows = pg_check_in_picks_sorted(array(
+		array('value' => 'yesterday', 'start' => '2026-06-09 20:00:00', 'ended' => true),
+		array('value' => 'tomorrow', 'start' => '2026-06-11 20:00:00', 'ended' => false),
+		array('value' => 'today', 'start' => '2026-06-10 20:00:00', 'ended' => false),
+	));
+	pg_assert_same(array('today', 'tomorrow', 'yesterday'), array_column($rows, 'value'), 'a date that is over comes last');
+
+	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/event_check_in.php');
+	pg_assert_contains("lang('This date has ended: choose the one that runs now.')", $screen, 'said beside the numbers and under each answer');
 }

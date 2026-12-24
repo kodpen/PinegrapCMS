@@ -342,6 +342,56 @@ function test_collections_check_number_as_typed()
 	}
 }
 
+// 250.000 on a page with a decimal comma: 250000 with its thousands marked, or
+// 250 with three decimals. Every other way of writing a number says which.
+function test_collections_number_read_two_ways()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
+	$read = array('250.000' => array('250000', '250,000'), ' 1.500 ' => array('1500', '1,500'), '-41.034' => array('-41034', '-41,034'), '+7.125' => array('7125', '7,125'));
+
+	foreach ($read as $text => $ways) {
+		pg_assert_same($ways, pg_submitted_form_number_ways((string) $text, true), $text);
+		pg_assert_same(null, pg_submitted_form_number_ways((string) $text, false), $text . ' where the point is the decimal mark');
+	}
+
+	foreach (array('', '250000', '250,000', '250.00', '250.0000', '0.250', '1234.567', '1.234.567', '1.234,50', 'abc') as $text) {
+		pg_assert_same(null, pg_submitted_form_number_ways($text, true), '"' . $text . '"');
+	}
+}
+
+function test_collections_check_number_read_two_ways()
+{
+	$kinds = array(33 => array('kind' => 'number', 'reference_page_id' => 0));
+	$comma = (pg_number_separators()['decimal'] === ',');
+	$check = function ($value, $field = array(), $was = null) use ($kinds) {
+		$liveform = new _CollectionsInputsLiveform();
+		$liveform->values[33] = $value;
+		if ($was !== null) $liveform->values['33_was'] = json_encode(array($was));
+		pg_coll_check_field($liveform, $field + array('id' => 33, 'label' => 'Price'), $kinds, true);
+		return isset($liveform->errors[33]) ? $liveform->errors[33] : $liveform->values[33];
+	};
+
+	pg_assert_contains('250000', $check('250.000'), 'refused, with both ways to write it');
+	pg_assert_contains('250,000', $check('250.000'));
+	pg_assert_same('41.034', $check('41.034', array(), '41.034'), 'the stored value the box opened with');
+	pg_assert_contains('250000', $check('250.000', array(), '41.034'), 'typed over another value');
+	pg_assert_same('41.034', $check('41,034'), 'a decimal comma says which');
+	pg_assert_same('41.034', $check('41.034', array('number_read' => true)), 'a value the API or an assistant already read');
+	pg_assert_same('1.250', $check('1.250', array('default_value' => '1.250')), 'the value the form starts with');
+
+	$liveform = new _CollectionsInputsLiveform();
+	$liveform->values[33] = '250.000';
+	pg_coll_check_field($liveform, array('id' => 33, 'label' => 'Price'), $kinds);
+	pg_assert_same($comma, isset($liveform->errors[33]), 'the page\'s own decimal mark decides');
+}
+
+function test_collections_number_doors_that_read_before()
+{
+	foreach (array('includes/api/resources/forms.php', 'includes/workspace/ai_agenda_kinds.php', 'includes/fn/record_new.php') as $file) {
+		pg_assert_contains("'number_read'", file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
+	}
+}
+
 function test_collections_site_product_pick_list()
 {
 	$prompt = array('type' => 'semantic', 'props' => array('tag' => 'option', 'text' => 'Choose', '_attrs' => array(array('name' => 'value', 'value' => ''))), 'children' => array());

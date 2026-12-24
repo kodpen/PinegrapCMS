@@ -222,6 +222,38 @@ function pg_lang_shard_problems($name, $text)
     return $problems;
 }
 
+// The keys whose Turkish value may say "sen": a card or a quote between people
+// who know each other. Every other value speaks to its reader as "siz"
+// (docs/memory/core/panel-turkish-terms-2.md).
+function pg_lang_tone_allowed()
+{
+    return array(
+        'Thank you for the long dinners, the stories and the room by the sea. We miss you already.',
+    );
+}
+
+// The Turkish values of $map (key => value) that say "sen" to their reader, one
+// line each: the pronoun as a whole word, outside pg_lang_tone_allowed(). A
+// verb's ending is not looked at ("seversin" and "Mersin" end alike). "İ" is
+// made a plain "i" first, as case folding turns it into two characters.
+function pg_lang_tone_problems(array $map)
+{
+    $allowed = array_flip(pg_lang_tone_allowed());
+    $problems = array();
+
+    foreach ($map as $key => $value) {
+        if (!is_string($value) || isset($allowed[$key])) {
+            continue;
+        }
+
+        if (preg_match('/(?<!\p{L})(?:sen|seni|sana|senin|sende|senden)(?!\p{L})/iu', str_replace('İ', 'i', $value), $match)) {
+            $problems[] = 'says "' . $match[0] . '" to the reader, who is "siz": ' . $key;
+        }
+    }
+
+    return $problems;
+}
+
 // Writes a language file through a temporary file and rename(): lang() reads
 // the file on every request, and a half-written one does not decode, so every
 // text of that page would fall back to English. Windows does not rename over

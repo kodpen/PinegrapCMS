@@ -169,9 +169,10 @@ function ws_canvas_pictures_point($doc, $saved)
  * Keeps each picture from this computer (the save's pictures, as
  * pg_image_editor_picture_list() reads them) as a file in the folder of the
  * canvas's file, so it is read by whoever may read the canvas, and points
- * its layer at it. A picture over the Workspace's file size, of a blocked
- * name or that cannot be written stays in the document as it came; the
- * document is then not kept and the canvas opens as a flat picture.
+ * its layer at it; equal bytes in two layers are one file. A picture over
+ * the Workspace's file size, of a blocked name or that cannot be written
+ * stays in the document as it came; the document is then not kept and the
+ * canvas opens as a flat picture.
  *
  * @param int   $file_id the canvas's file
  * @param mixed $doc     decoded as objects; changed
@@ -192,8 +193,17 @@ function ws_canvas_pictures_keep($file_id, $doc, $pictures, $user_id)
 
     $settings = pg_image_settings();
     $saved = array();
+    $kept = array();
 
     foreach ($list as $picture) {
+        // The same picture in two layers is one file.
+        $same = sha1($picture['data']);
+
+        if (isset($kept[$same])) {
+            $saved[$picture['id']] = $kept[$same];
+            continue;
+        }
+
         $type = (strncmp($picture['data'], 'data:image/png', 14) === 0) ? 'png' : 'jpg';
         $name = get_unique_name(array('name' => prepare_file_name(ws_canvas_picture_name($picture['name'], $type)), 'type' => 'file'));
 
@@ -233,7 +243,7 @@ function ws_canvas_pictures_keep($file_id, $doc, $pictures, $user_id)
             continue;
         }
 
-        $saved[$picture['id']] = array('id' => $id, 'url' => PATH . encode_url_path($name));
+        $saved[$picture['id']] = $kept[$same] = array('id' => $id, 'url' => PATH . encode_url_path($name));
     }
 
     ws_canvas_pictures_point($doc, $saved);

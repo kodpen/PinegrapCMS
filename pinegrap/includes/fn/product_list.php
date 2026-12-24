@@ -920,7 +920,7 @@ function pg_product_list_row($product, $view, $context)
             'sku' => (string) $product['name'],
             'short_description' => (string) $product['short_description'],
             'price' => number_format($product['price'] / 100, 2, '.', ''),
-            'productImageSrc' => $product['image_name'] ? OUTPUT_PATH . $product['image_name'] : '',
+            'productImageSrc' => pg_file_page_address($product['image_name']),
         );
 
         $menu .= '<li><button type="button" class="menu-item" data-pg-barcode-product="' . h(encode_json($label)) . '" onclick="pgPrintProductBarcode(' . $id . ', this)"><i class="bi bi-printer me-3" aria-hidden="true"></i>' . h(lang('Print Barcode')) . '</button></li>';

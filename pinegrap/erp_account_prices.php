@@ -191,6 +191,8 @@ $quick_edit = (!$readonly && $ready) ? erp_account_price_edit_columns() : array(
 // to an edit; the cells are keyed the way the answer names them.
 $list_rows = array();
 
+$account_rate = (float) ($account['discount_rate'] ?? 0);
+
 // Read in the status column: how many products the list holds, and how many
 // of them have a price or a discount of their own.
 $summary_products = 0;
@@ -202,15 +204,18 @@ foreach (erp_account_price_rows($account_id) as $row) {
     $summary_products++;
     $summary_priced += ((int) $row['price'] > 0) ? 1 : 0;
     $summary_discounted += ((float) $row['discount_rate'] > 0) ? 1 : 0;
-    $cells = erp_account_price_cells($row);
+    $cells = erp_account_price_cells($row, $account_rate);
+    $row['net'] = $cells['net']['sort'];
 
     $list_rows[] = array(
         'id' => $product_id,
         'cells' => erp_list_export_account_price(array(
             'product' => pg_list_cell($cells['product']['html'], 'align-middle text-wrap text-break'),
+            'code' => pg_list_cell($cells['code']['html'], 'align-middle ' . $cells['code']['class']),
             'list_price' => pg_list_cell(h(erp_money_out((int) $row['list_price'])), 'align-middle text-nowrap', array('data-pg-sort-value' => (string) (int) $row['list_price'])),
             'price' => pg_list_cell($cells['price']['html'], 'align-middle ' . $cells['price']['class'], pg_list_edit_cell_attributes($quick_edit, 'price', $product_id, erp_account_price_input($row['price'])) + array('data-pg-sort-value' => (string) $cells['price']['sort'])),
             'discount' => pg_list_cell($cells['discount']['html'], 'align-middle ' . $cells['discount']['class'], pg_list_edit_cell_attributes($quick_edit, 'discount', $product_id, erp_account_rate_input($row['discount_rate'])) + array('data-pg-sort-value' => (string) $cells['discount']['sort'])),
+            'net' => pg_list_cell($cells['net']['html'], 'align-middle ' . $cells['net']['class'], array('data-pg-sort-value' => (string) $cells['net']['sort'])),
         ), $row),
     );
 }
@@ -219,10 +224,12 @@ $list = pg_list_table_printed(array(
     'list' => 'erp_account_prices',
     'columns' => pg_commerce_list_specs(array(
         'product' => array('heading' => lang('Product')),
+        'code' => array('heading' => lang('Code')),
         'list_price' => array('heading' => lang('List price'), 'kind' => 'money'),
         'price' => array('heading' => lang('Account price'), 'kind' => 'money', 'width' => '10rem'),
         'discount' => array('heading' => lang('Discount %'), 'kind' => 'number', 'width' => '8rem'),
-    ), array('product' => 1, 'list_price' => 1, 'price' => 1, 'discount' => 1), $quick_edit),
+        'net' => array('heading' => lang('Net price'), 'kind' => 'money'),
+    ), array('product' => 1, 'code' => 1, 'list_price' => 1, 'price' => 1, 'discount' => 1, 'net' => 1), $quick_edit),
     'rows' => $list_rows,
     'edit' => array('url' => 'erp_account_prices.php?account_id=' . $account_id, 'columns' => $quick_edit),
 ));
@@ -272,6 +279,7 @@ pg_page_shell([
         <div class="col-12 lg:col-8 2xl:col-9 order-1">
             <div class="card my-7" id="erp_prices">
                 ' . ($list_rows ? pg_list_table_html($list['source'], $list['page'], lang('Account prices')) : '<p class="text-center fg-secondary py-7 mb-0">' . lang('No product has a price of its own for this account yet. Find one below and add it.') . '</p>') . '
+                ' . (($account_rate > 0) ? '<p class="pg-text-2 px-5 mt-5 mb-0">' . h(lang(array('string' => 'Every product that is not on this list: {var:1}% off its list price.', 'vars' => erp_account_rate_shown($account_rate, erp_number_separators()['decimal'])))) . '</p>' : '') . '
                 <div class="form-text px-5 pb-5">' . lang('A price replaces the list price; with no price, the discount applies to the list price. Clear both to take the product off the list. Prices are in the catalogue\'s basis, the way the list price is.'). '</div>
             </div>
 
