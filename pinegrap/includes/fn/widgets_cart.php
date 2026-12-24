@@ -4194,7 +4194,10 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         // A row's own flags stay for the row pass.
         $_eo_row_flag_names = array_keys(pg_cart_row_flags(array()));
         _eo_keep_live_rows($tree_decoded_for_eo, $_eo_vis_ctx, $_eo_live_rows);
+        // A layout saved without the gift card code box gets it here.
+        $_eo_adds_gift_box = pg_eo_gift_card_box_wanted($tree_decoded_for_eo, $_eo_vis_ctx['has_gift_card_code']);
         _eo_apply_visibility_bindings($tree_decoded_for_eo, $_eo_vis_ctx, array_fill_keys($_eo_row_flag_names, true));
+        if ($_eo_adds_gift_box) pg_eo_add_gift_card_box($tree_decoded_for_eo);
         _eo_apply_section_bindings($tree_decoded_for_eo, $sections_html);
 
         // The opt_in_displayed field the system screens post, added only
