@@ -3862,7 +3862,8 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     // ── Section: Payment methods (conditional on settings + total > 0) ───────
     // A card gateway whose driver takes the card in the service's own fields
     // draws them instead of the card inputs, for the total the card pays.
-    $_eo_hosted_card_html = ($total_cents > 0) ? _eo_hosted_card_html($total_with_surcharge_cents) : '';
+    // At a total of 0 they only save the card of an order with a subscription.
+    $_eo_hosted_card_html = _eo_hosted_card_html(($total_cents > 0) ? $total_with_surcharge_cents : 0);
     // The cash-on-delivery code's field follows the payment methods
     // (includes/fn/sms_codes.php); a tree that draws both payment sections
     // keeps the first one's.

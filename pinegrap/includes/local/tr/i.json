@@ -1898,6 +1898,8 @@
     "It will also be removed from {var:1} tax zone{suffix:1}.": "Ayrıca {var:1} vergi bölgesinden çıkarılacak.",
     "It will assist you in your local sales transactions by scanning with your barcode device.": "Barkod cihazınız ile okutarak yerel satış işlemlerinizde size yardımcı olacaktır.",
     "It will be able to:": "Şunları yapabilecek:",
+    "It will be charged as follows: {var:1}.": "Karttan şu çekimler yapılacak: {var:1}.",
+    "It will be charged {var:1} on {var:2}.": "Karttan {var:2} tarihinde {var:1} çekilecek.",
     "It will be my first time at the club: should I have read the whole book before I come?": "Kulübe ilk kez geleceğim: gelmeden önce kitabın tamamını okumuş olmam gerekir mi?",
     "It will help you to decrease the amount of product stock with the barcode device.": "Barkod cihazı ile ürün stok miktarını azaltmanıza yardımcı olacaktır.",
     "It will help you to increase the amount of product stock with the barcode device.": "Barkod cihazı ile ürün stok miktarını arttırmanıza yardımcı olacaktır.",

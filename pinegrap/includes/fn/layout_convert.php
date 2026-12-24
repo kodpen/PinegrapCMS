@@ -1713,6 +1713,8 @@ function _pg_lc_order_preview_map($none)
             '$offline_payment' => $flag('pays_offline'),
             // The widget adds this row itself (pg_op_offer_on_account()).
             '$on_account' => array('becomes' => 'widget'),
+            // The widget says it above the card itself (pg_op_add_above_card()).
+            "\$card_saved_text !== ''" => array('becomes' => 'widget'),
             '$pay_with_iyzico' => array('becomes' => 'flag', 'flag' => 'pays_by_iyzico', 'in_tag' => 'keep'),
             '$installment' => $flag('has_installments'),
             '$installment_table' => $flag('has_installment_table'),

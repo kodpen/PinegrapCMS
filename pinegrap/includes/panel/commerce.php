@@ -794,9 +794,11 @@ function pg_panel_eo_tax_totals($request, $action)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
+
     respond(pg_express_order_live_tax_answer(
         pg_express_order_live_totals($order_id, pg_express_order_total_lines($items), $needs_shipping)
-    ));
+    ) + array('card_saved' => pg_subscription_checkout_card_text($order_id, 'widget')));
 }
 
 function pg_panel_update_order($request, $action)
