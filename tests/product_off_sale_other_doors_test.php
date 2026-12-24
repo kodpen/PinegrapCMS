@@ -126,6 +126,38 @@ function test_off_sale_group_doors_read_before_and_tell_after()
 		array('pg_product_groups_going_off(array($id))', 'update_product_group_status(array(', "'going_off' => \$going_off"), 'the Workspace');
 }
 
+/* ---------------------------------------------------------- the Workspace */
+
+function test_off_sale_workspace_knows_a_group_and_a_delete()
+{
+	pg_assert_true(ws_off_sale_switches('product_group', 'update', array('enabled' => false)));
+	pg_assert_true(ws_off_sale_switches('product', 'delete', array()));
+	pg_assert_same(false, ws_off_sale_switches('product_group', 'delete', array()), 'its products stay on sale');
+	pg_assert_same(false, ws_off_sale_switches('page', 'delete', array()));
+
+	$delete = array('type' => 'product', 'action' => 'delete');
+	pg_assert_same(array(4, 5), ws_off_sale_bulk_ids($delete, array(4, 5)));
+	pg_assert_same(array(), ws_off_sale_bulk_ids(array('type' => 'product_group') + $delete, array(4)));
+	pg_assert_same(array(3), ws_off_sale_bulk_ids(array('type' => 'product_group', 'action' => 'update', 'field' => 'enabled', 'operation' => 'set', 'value' => false), array(3)));
+}
+
+function test_off_sale_workspace_doors_hand_on_the_writers_answer()
+{
+	foreach (array(
+		'/includes/workspace/changes.php' => 'ws_change_apply',
+		'/includes/workspace/quick_edit.php' => 'ws_quick_edit_save',
+		'/includes/workspace/scheduled.php' => 'ws_scheduled_change') as $file => $name) {
+		off_sale_doors_test_in_order(off_sale_doors_test_body($file, $name), array('$done = ws_change_write(', 'ws_off_sale_facts_after(', '$values, $done)'), $name);
+	}
+}
+
+function test_off_sale_scheduled_change_says_it_in_its_line_and_the_log()
+{
+	$body = off_sale_doors_test_body('/includes/workspace/scheduled.php', 'ws_scheduled_change');
+
+	off_sale_doors_test_in_order($body, array('$log .=', '$text .=', "\$said['body'] . ((\$goes_on", 'log_activity('), 'the run, the decision and the log');
+}
+
 /* ------------------------------------------------------- the price shield */
 
 function off_sale_doors_test_alert($ids, $goes_on)
