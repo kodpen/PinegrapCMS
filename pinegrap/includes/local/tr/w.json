@@ -132,6 +132,7 @@
     "Waits for a reply": "Yanıt bekler",
     "Waits for the database upgrade": "Veritabanı güncellemesini bekliyor",
     "Waits for the database upgrade.": "Veritabanı güncellemesini bekliyor.",
+    "Waits its turn: {var:1} was woken too often in the last hour": "Sırasını bekliyor: {var:1} son bir saatte çok sık uyandırıldı",
     "Waits until {var:1}": "{var:1} tarihine kadar bekliyor",
     "Waits until {var:1}, then the boxes after it start.": "{var:1} tarihine kadar bekler, sonra ardından gelen kutular başlar.",
     "Waits until {var:1}.": "{var:1} tarihine kadar bekliyor.",

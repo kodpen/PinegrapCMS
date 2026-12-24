@@ -551,7 +551,7 @@ function ws_api_agent_request_or_404($agent, $id)
         api_fail_not_found(lang('Request'));
     }
 
-    return $row;
+    return ws_agent_waited_row($row);
 }
 
 /**
@@ -633,6 +633,12 @@ function ws_api_agent_requests_list($params)
     $value = e(ws_agent_request_value($agent));
     $status = (string) ($params['status'] ?? 'open');
 
+    // Messages waiting for the hour to have room come with the list, not
+    // with the job's next run; a push door needs no knock for them now.
+    if ($status === 'open') {
+        ws_agent_waiting_turn(ws_agent_wait_value(ws_agent_request_value($agent)), false);
+    }
+
     if ($status === 'all') {
         $rows = (array) db_items("SELECT * FROM ws_ai_requests WHERE agent = '" . $value . "' ORDER BY id DESC LIMIT 50");
     } else {
@@ -642,7 +648,9 @@ function ws_api_agent_requests_list($params)
     }
 
     api_ok_list(array_map(function ($row) use ($viewer) {
-        return ws_api_claude_request_present($viewer, $row);
+        $row = ws_agent_waited_row($row);
+
+        return ws_agent_waited_present($viewer, $row, ws_api_claude_request_present($viewer, $row));
     }, $rows), 50);
 }
 
@@ -698,7 +706,8 @@ function ws_api_agent_request_claim($params)
         ws_assist_claude_claimed($row);
     }
 
-    api_ok(ws_api_claude_request_present($viewer, ws_api_agent_request_or_404($agent, $row['id'])));
+    $row = ws_api_agent_request_or_404($agent, $row['id']);
+    api_ok(ws_agent_waited_present($viewer, $row, ws_api_claude_request_present($viewer, $row)));
 }
 
 /**
