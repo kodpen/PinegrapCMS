@@ -30,6 +30,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_search.php');
 
 /**
  * Every kind of token a text can hold, whatever the reader may see: what the
@@ -118,6 +119,8 @@ function ws_record_kinds()
                 'names'  => array('orders.billing_company'),
                 'exact'  => array('orders.order_number', 'contacts.email_address'),
                 'people' => array(array('orders.billing_first_name', 'orders.billing_last_name'), array('contacts.first_name', 'contacts.last_name')),
+                // The address, the phones and the parcels the order carries.
+                'by'     => 'pg_order_search_own_sql',
                 'number' => true,
                 'sort'   => 'orders.id DESC',
             ),
@@ -683,9 +686,13 @@ function ws_record_search_where($kind, $query, $match)
         $parts[] = call_user_func($match, $names, $search['exact'], $query);
     }
 
-    // A kind with a search of its own: a product by its codes and name.
-    if (isset($search['by'])) {
-        $parts[] = call_user_func($search['by'], $query);
+    // A kind with a search of its own: a product by its codes and name, an
+    // order by the address, phone or parcel it carries ('' when what is
+    // typed can be none of them).
+    $own = isset($search['by']) ? (string) call_user_func($search['by'], $query) : '';
+
+    if ($own !== '') {
+        $parts[] = $own;
     }
 
     if ($joined) {
