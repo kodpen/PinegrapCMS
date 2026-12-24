@@ -1888,7 +1888,7 @@
     "{var:1} list item": "{var:1} elemento de lista",
     "{var:1} list items": "{var:1} elementos de lista",
     "{var:1} lists": "{var:1} listas",
-    "{var:1} lists, {var:2} cards, {var:3} labels, {var:4} people": "{var:1} listas, {var:2} tarjetas, {var:3} etiquetas, {var:4} personas",
+    "{var:1} lists, {var:2} cards, {var:3} labels, {var:4} people, {var:5} fields": "{var:1} listas, {var:2} tarjetas, {var:3} etiquetas, {var:4} personas, {var:5} campos",
     "{var:1} locations": "{var:1} ubicaciones",
     "{var:1} locations, {var:2} off": "{var:1} ubicaciones, {var:2} desactivadas",
     "{var:1} locked notes were left out of this export. Export a locked note on its own with the lock open.": "{var:1} notas bloqueadas se omitieron en esta exportación. Exporte una nota bloqueada por separado, con el bloqueo abierto.",
