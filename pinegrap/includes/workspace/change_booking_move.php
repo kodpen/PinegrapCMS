@@ -354,15 +354,17 @@ function ws_booking_move_show($name, $value, $record_id = 0)
 
 /**
  * The line of a waiting card about the customer: said while the tick is on,
- * by what the site sends for a moved booking and what the booking holds.
+ * by what the site sends for a moved booking and what the booking holds. ''
+ * for any other kind.
  *
- * @param int   $booking_id
- * @param array $values     the change's fields
+ * @param string $type
+ * @param int    $booking_id
+ * @param array  $values     the change's fields
  * @return string
  */
-function ws_booking_move_warning($booking_id, $values)
+function ws_booking_move_warning($type, $booking_id, $values)
 {
-    if (((int) $booking_id <= 0) || !ws_booking_move_asked($values) || empty($values['notify'])) {
+    if (((string) $type !== 'booking') || ((int) $booking_id <= 0) || !ws_booking_move_asked($values) || empty($values['notify'])) {
         return '';
     }
 

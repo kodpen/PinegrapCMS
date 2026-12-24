@@ -4610,14 +4610,13 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             }
         }
 
-        $warning = '';
+        // How the customer hears of a booking's move (change_booking_move.php).
+        $warning = ($sees && ($row['status'] === 'pending')) ? ws_booking_move_warning($type, (int) $row['record_id'], $values) : '';
 
         if ($sees && $cancels) {
             $warning = lang('Cancelling tries to refund the payment and e-mails the customer.');
         } elseif ($sees && ($type === 'order') && ($action === 'ship') && function_exists('ws_order_ship_mail_warning')) {
             $warning = ws_order_ship_mail_warning((int) $row['record_id']);
-        } elseif ($sees && ($type === 'booking') && ($row['status'] === 'pending')) {
-            $warning = ws_booking_move_warning((int) $row['record_id'], $values);
         } elseif ($sees && ($type === 'calendar_event') && ($action === 'update') && ($row['status'] === 'pending')) {
             $warning = ws_change_calendar_event_dates_warning((int) $row['record_id'], $values);
         } elseif ($sees && ($board['warning'] !== '')) {
