@@ -32,6 +32,9 @@ class PgTestMoved
 	public static $member = false;    // the visitor may open closed folders
 	public static $staff = false;
 	public static $form_on = true;
+	public static $dated = false;     // the page left holds a date to today
+	public static $on_time = true;
+	public static $asked = 0;         // other pages asked for the record
 	public static $run = 0;
 }
 
@@ -48,7 +51,8 @@ function record_moved_test_target($page_id)
 			. 'function pg_sw_page_widget($id, $type) { $all = pg_sw_page_widgets($id); return $all ? $all[0] : null; }'
 			. 'function pg_sw_record_view_filters($cfg) { return array($cfg["section"]); }'
 			. 'function pg_sw_record_view_complete_only($cfg) { return true; }'
-			. 'function pg_sw_record_filter_state($form, $filters, $id, $page, $complete) { return $filters[0] === "closed" ? "closed" : ($filters[0] === S::$section ? "pass" : "rows"); }'
+			. 'function pg_sw_record_filter_state($form, $filters, $id, $page, $complete = false) { if ($page !== 5) S::$asked++; if ($filters[0] === "date") return S::$on_time ? "pass" : "rows"; return $filters[0] === "closed" ? "closed" : ($filters[0] === S::$section ? "pass" : "rows"); }'
+			. 'function pg_record_moved_date_filters($filters) { return empty(S::$dated) ? array() : array("date"); }'
 			. 'function pg_record_moved_view_counts($cfg) { return empty($cfg["own"]); }'
 			. 'function pg_ap_record_view_ids($form) { return array(1); }'
 			. 'function pg_record_moved_live_pages($ids) { $out = array(); foreach (S::$live as $id => $access) $out[] = array("page_id" => (string) $id, "page_name" => "page-" . $id, "page_folder" => (string) $id); return $out; }'
@@ -59,6 +63,7 @@ function record_moved_test_target($page_id)
 			. 'function db_item($sql) { return S::$form_on ? S::$record : null; }'
 			. 'function pg_sw_record_named_on_page($page, $form) { return true; }'
 			. 'function pg_sw_record_by_address($form, $name) { return $name === "twin" ? array("id" => 1) : array("id" => S::$record["id"]); }'
+			. str_replace('static $cache = array();', '$cache = array();', pg_test_function_source('pg_record_moved_pages'))
 			. pg_test_function_source('pg_record_moved_target'));
 	}
 
@@ -81,6 +86,9 @@ function record_moved_test_magazine($section)
 	PgTestMoved::$member = false;
 	PgTestMoved::$staff = false;
 	PgTestMoved::$form_on = true;
+	PgTestMoved::$dated = false;
+	PgTestMoved::$on_time = true;
+	PgTestMoved::$asked = 0;
 }
 
 function record_moved_test_page($id, $access, $listed = false, $opens = false, $filtered = true)
@@ -181,6 +189,53 @@ function test_record_moved_answers_as_before_when_no_page_shows_it()
 	record_moved_test_magazine('paid');
 	PgTestMoved::$form_on = false;
 	pg_assert_same(null, record_moved_test_target(5), 'a form switched off, or a record that is not complete');
+}
+
+// A story planned for later, or one whose day is over, has not moved: it is
+// refused before any other page is asked for it, whatever that page shows.
+function test_record_moved_a_planned_or_passed_date_is_refused_before_any_search()
+{
+	record_moved_test_magazine('paid');
+	PgTestMoved::$dated = true;
+	PgTestMoved::$on_time = false;
+	pg_assert_same(null, record_moved_test_target(5));
+	pg_assert_same(0, PgTestMoved::$asked, 'no other page was asked for it');
+
+	PgTestMoved::$on_time = true;
+	pg_assert_same('/en/page-9/story', record_moved_test_target(5)['address'], 'on its day it is found');
+
+	$dates = array();
+	foreach (array('current date', 'current date and time', 'days ago') as $dynamic) {
+		$dates[] = array('field' => 'date', 'operator' => 'is less than', 'value' => '', 'dynamic_value' => $dynamic);
+	}
+	$others = array(array('field' => 'section', 'operator' => 'is equal to', 'value' => 'Free', 'dynamic_value' => ''),
+		array('field' => 'date', 'operator' => 'is less than', 'value' => '2026-01-01', 'dynamic_value' => 'current date'));
+	pg_assert_same($dates, pg_record_moved_date_filters(array_merge($others, $dates)), 'the filters that read the clock');
+}
+
+// An address that names no record looks the form's pages up as well, so its
+// 404 takes as long as that of a record kept out.
+function test_record_moved_an_unknown_record_takes_as_long()
+{
+	foreach (array('pg_record_moved_by_name', 'pg_record_moved_redirect', 'pg_record_moved_target') as $function) {
+		pg_assert_contains('pg_record_moved_pages($form_page_id);', pg_test_function_source($function), $function);
+	}
+
+	$by_name = pg_test_function_source('pg_record_moved_by_name');
+	pg_assert_true(strpos($by_name, 'pg_record_moved_pages(') < strpos($by_name, 'pg_sw_record_by_address('), 'before the name is known');
+	$target = pg_test_function_source('pg_record_moved_target');
+	pg_assert_true(strpos($target, "!== 'rows'") < strpos($target, 'pg_record_moved_pages('), 'never for a record the page shows');
+}
+
+// The redirect says what the list's own link says, and no more.
+function test_record_moved_redirect_carries_only_the_address()
+{
+	record_moved_test_magazine('paid');
+	$target = record_moved_test_target(5);
+	pg_assert_same(array('address', 'opens'), array_keys($target), 'nothing else of the record leaves');
+	pg_assert_same(pg_sw_record_url('page-9', 'CODE', 'story', true, '/en/'), $target['address'], 'the address a list links');
+	pg_assert_same(2, count(pg_record_moved_headers('https://example.test/a')), 'no other header');
+	pg_assert_contains('exit();', pg_test_function_source('pg_record_moved_redirect'), 'and no page is drawn');
 }
 
 function test_record_moved_a_page_closed_for_another_reason_sends_nobody()

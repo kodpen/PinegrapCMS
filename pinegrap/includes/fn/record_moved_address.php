@@ -99,6 +99,21 @@ function pg_record_moved_view_counts($cfg)
 }
 
 /**
+ * Of a record view's filters, the ones that hold a date to today: a record
+ * planned for later, or whose day is over, is kept out by one of them. Pure.
+ *
+ * @param array $filters pg_sw_record_view_filters()
+ * @return array
+ */
+function pg_record_moved_date_filters(array $filters)
+{
+    return array_values(array_filter($filters, function ($filter) {
+        return ((string) ($filter['value'] ?? '') === '')
+            && in_array((string) ($filter['dynamic_value'] ?? ''), array('current date', 'current date and time', 'current time', 'days ago'), true);
+    }));
+}
+
+/**
  * The live standard pages whose layout names one of the components: not in
  * an archived folder, the Recycle Bin or the drafts, and not past the time
  * they leave the site at. In page id order.
@@ -192,11 +207,64 @@ function pg_record_moved_listed($form_page_id, $form_id, array $views)
 }
 
 /**
+ * The live pages whose first record view, the one their addresses name, shows
+ * a form's records and may take a moved one in, with what holds for every
+ * record of the form. Read once per form and request.
+ *
+ * Finding them is nearly all the time a moved record's answer takes, so an
+ * address that names no record asks for them too, before its 404: how long
+ * the answer takes does not tell a record kept out from none at all. An
+ * address whose record the page shows never asks.
+ *
+ * @param int $form_page_id
+ * @return array page id => array(page: a row for pg_record_moved_pick() and
+ *               page_name, cfg: the record view's settings)
+ */
+function pg_record_moved_pages($form_page_id)
+{
+    static $cache = array();
+
+    $form_page_id = (int) $form_page_id;
+
+    if (isset($cache[$form_page_id])) {
+        return $cache[$form_page_id];
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_outbox.php');
+
+    $pages = array();
+
+    foreach (pg_record_moved_live_pages(pg_ap_record_view_ids($form_page_id)) as $row) {
+        $id = (int) $row['page_id'];
+        $view = pg_sw_page_widget($id, 'form_item_view');
+
+        if (!$view || (pg_sw_form_widget_form_page_id($view['cfg']) !== $form_page_id) || !pg_record_moved_view_counts($view['cfg'])) {
+            continue;
+        }
+
+        $pages[$id] = array(
+            'page' => array(
+                'page_id' => $id,
+                'page_name' => (string) $row['page_name'],
+                'access' => (string) get_access_control_type((int) $row['page_folder']),
+                'filtered' => (bool) pg_sw_record_view_filters($view['cfg']),
+                'listed' => false,
+                'opens' => (bool) check_view_access((int) $row['page_folder']),
+            ),
+            'cfg' => $view['cfg'],
+        );
+    }
+
+    return $cache[$form_page_id] = $pages;
+}
+
+/**
  * Where a record that a page's record view keeps out is shown now, for this
  * visitor: the page (pg_record_moved_pick()) and the record's address on it.
  * null when the page shows the record after all, when its view is closed for
  * another reason (a missing field, a failed query, a view of the visitor's
- * own records), when the form is switched off, and when no other page counts.
+ * own records), when the record waits for its date or its day is over, when
+ * the form is switched off, and when no other page counts.
  *
  * The page answered with passes the record itself, so it never sends the
  * visitor on: two pages cannot send a visitor back and forth.
@@ -243,6 +311,16 @@ function pg_record_moved_target($page_id, $form_page_id, $form_id)
             return null;
         }
 
+        // Before what the record itself says (pg_record_moved_pages()).
+        $candidates = pg_record_moved_pages($form_page_id);
+        // Not moved but not on the site at this time: no other page is asked
+        // for it.
+        $dates = pg_record_moved_date_filters(pg_sw_record_view_filters($widget['cfg']));
+
+        if ($dates && (pg_sw_record_filter_state($form_page_id, $dates, $form_id, $page_id) !== 'pass')) {
+            return null;
+        }
+
         $kept_out = true;
     }
 
@@ -261,29 +339,14 @@ function pg_record_moved_target($page_id, $form_page_id, $form_id)
         return null;
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_outbox.php');
-
     $pages = array();
     $views = array();
 
-    foreach (pg_record_moved_live_pages(pg_ap_record_view_ids($form_page_id)) as $page) {
-        $id = (int) $page['page_id'];
-        // The first record view of the page is the one its addresses name.
-        $view = ($id === $page_id) ? null : pg_sw_page_widget($id, 'form_item_view');
-
-        if (!$view || !$shows_form($view['cfg']) || !pg_record_moved_view_counts($view['cfg']) || ($state($view['cfg'], $id) !== 'pass')) {
-            continue;
+    foreach ($candidates as $id => $candidate) {
+        if (($id !== $page_id) && ($state($candidate['cfg'], $id) === 'pass')) {
+            $views[$id] = $candidate['cfg'];
+            $pages[$id] = $candidate['page'];
         }
-
-        $views[$id] = $view['cfg'];
-        $pages[$id] = array(
-            'page_id' => $id,
-            'page_name' => (string) $page['page_name'],
-            'access' => (string) get_access_control_type((int) $page['page_folder']),
-            'filtered' => (bool) pg_sw_record_view_filters($view['cfg']),
-            'listed' => false,
-            'opens' => (bool) check_view_access((int) $page['page_folder']),
-        );
     }
 
     if (!$pages) {
@@ -332,6 +395,9 @@ function pg_record_moved_target($page_id, $form_page_id, $form_id)
  */
 function pg_record_moved_by_name($page_id, $form_page_id, $segment)
 {
+    // As long an answer for a name nobody has (pg_record_moved_pages()).
+    pg_record_moved_pages($form_page_id);
+
     $record = pg_sw_record_by_address($form_page_id, $segment);
 
     if (!$record && function_exists('pg_record_old_address_record')) {
@@ -379,6 +445,13 @@ function pg_record_moved_redirect($page_id)
     }
 
     $form_id = (int) db_value("SELECT id FROM forms WHERE page_id = '" . $form_page_id . "' AND reference_code = '" . e($code) . "' LIMIT 1");
+
+    // As long an answer for a code nobody has.
+    if ($form_id <= 0) {
+        pg_record_moved_pages($form_page_id);
+        return;
+    }
+
     $target = pg_record_moved_target($page_id, $form_page_id, $form_id);
 
     if ($target === null) {
