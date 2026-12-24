@@ -1,6 +1,6 @@
 ---
 name: erp-line-price-follows-shop
-description: The price a new line of a Sales invoice or Quote starts with is the one the shop charges the account: the lowest of list price, agreed price and campaign (erp_storefront_price)
+description: The price a new line of a Sales invoice or Quote starts with is the one the shop charges the account: the lowest of list price, agreed price and campaign (erp_storefront_price); #19505
 ---
 
 ## Which price does a picked product bring to an ERP sales line?
@@ -17,6 +17,7 @@ description: The price a new line of a Sales invoice or Quote starts with is the
 ## Where is it applied?
 - `erp_storefront_line_product()` (pure, `includes/erp/storefront.php`) takes the terms off the product the editor gets when they do not win, and the campaign when they do; `get_erp_products.php` passes every answer through it (search, barcode, the lines read again when the account changes).
 - `erp_product_for_line()` itself gives the terms as agreed; a new reader that proposes a sales price passes its product through `erp_storefront_line_product()`.
+- Not yet: the draft invoice made from a delivery note writes the list price with no discount (`erp_waybill_invoice_locked()`, issue #19510).
 
 Test: `tests/erp_line_price_follows_shop_test.php`.
 

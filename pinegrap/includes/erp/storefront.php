@@ -17,7 +17,8 @@
  * And the prices the account has agreed (price_lists.php), as the store shows
  * and charges them to that customer when config.erp_storefront_account_prices
  * is on: erp_storefront_price() is the one rule, pg_erp_member_prices()
- * (includes/fn/ecommerce.php) applies it to the catalogue and the cart.
+ * (includes/fn/ecommerce.php) applies it to the catalogue and the cart, and
+ * erp_storefront_line_product() to the product an ERP sales line is given.
  *
  * And whether an order may go on the account at checkout
  * (config.erp_open_account_payment): erp_storefront_on_account() weighs it
@@ -119,6 +120,41 @@ function erp_storefront_price($list_price, $terms, $offer_price = null)
     }
 
     return $best;
+}
+
+/**
+ * A product for an ERP sales line (erp_product_for_line()) with only the
+ * terms or the campaign that set its price in the store, by
+ * erp_storefront_price(): the line then starts at the price the shop charges
+ * the same account. Terms that do not win are taken off, so an own price
+ * left above a lowered list price is not written on the line; when they win,
+ * the campaign is, as the two never stack. A product without terms comes
+ * back as it is. Weighed in the main currency, which all three figures are
+ * in. A purchase line reads neither. Pure.
+ *
+ * @param array $product  price (kurus), account_terms, offer (its rate, or null)
+ * @return array  The same product
+ */
+function erp_storefront_line_product($product)
+{
+    $terms = $product['account_terms'] ?? null;
+
+    if (!is_array($terms)) {
+        return $product;
+    }
+
+    $list = (int) $product['price'];
+    $offer = is_array($product['offer'] ?? null)
+        ? ($list - erp_apply_rate($list, (float) $product['offer']['rate']))
+        : null;
+
+    if (erp_storefront_price($list, $terms, $offer)['source'] === 'account') {
+        $product['offer'] = null;
+    } else {
+        $product['account_terms'] = null;
+    }
+
+    return $product;
 }
 
 /**
