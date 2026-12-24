@@ -9368,7 +9368,7 @@
             face: (message.poll || message.file_kind) ? null : (person || { name: message.sender || '#', avatar_kind: 'user' }),
             mark: search,
             // Digits are the number's: the words keep theirs unmarked.
-            labelMark: /^#?[0-9]+$/.test(String(search || '').trim()) ? '' : search,
+            labelMark: message.marks || (/^#?[0-9]+$/.test(String(search || '').trim()) ? '' : search),
             token: '<#message:' + id + '>',
             recordType: 'message',
             shown: t('mr_label', id),
@@ -9563,33 +9563,40 @@
     }
 
     // A text with every place the typed words are found in a <mark>, as
-    // nodes: nothing the server sent is read as markup.
+    // nodes: nothing the server sent is read as markup. query: what was
+    // typed, or the list of words and phrases the server looked for.
     function hashMarked(text, query) {
         var box = document.createDocumentFragment();
         var source = String(text || '');
-        var needle = foldText(String(query || '').trim());
         var hay = foldText(source);
+        var places = [];
         var at = 0;
-        var found;
 
         // A fold that changes the length (a dotted capital I outside
         // Turkish) would put the marks in the wrong place: none then.
-        if (!needle || (hay.length !== source.length)) {
-            box.appendChild(document.createTextNode(source));
-            return box;
-        }
+        ((hay.length === source.length) ? [].concat(query) : []).forEach(function (words) {
+            var needle = foldText(String(words || '').trim());
+            var found = needle ? hay.indexOf(needle) : -1;
 
-        found = hay.indexOf(needle);
+            while (found !== -1) {
+                places.push([found, found + needle.length]);
+                found = hay.indexOf(needle, found + needle.length);
+            }
+        });
 
-        while (found !== -1) {
-            if (found > at) {
-                box.appendChild(document.createTextNode(source.slice(at, found)));
+        // The longest of those that begin at one place, and none inside it.
+        places.sort(function (a, b) { return (a[0] - b[0]) || (b[1] - a[1]); }).forEach(function (place) {
+            if (place[0] < at) {
+                return;
             }
 
-            box.appendChild(el('mark', 'ws-palette-mark', source.slice(found, found + needle.length)));
-            at = found + needle.length;
-            found = hay.indexOf(needle, at);
-        }
+            if (place[0] > at) {
+                box.appendChild(document.createTextNode(source.slice(at, place[0])));
+            }
+
+            box.appendChild(el('mark', 'ws-palette-mark', source.slice(place[0], place[1])));
+            at = place[1];
+        });
 
         if (at < source.length) {
             box.appendChild(document.createTextNode(source.slice(at)));
@@ -33838,6 +33845,9 @@
         var noticePane = el('div', 'card ws-mt-noticed');
         // Says how many tasks the list holds after a filter or a search.
         var countLine = el('div', 'visually-hidden');
+        // "3 finished tasks match" and its press, for the Board; the List
+        // draws the line under its rows (finishedFound()).
+        var finishedPane = el('div', 'card pg-round mb-4');
 
         bar.classList.add('ws-bar-list', 'ws-bar-tasks');
         countLine.setAttribute('role', 'status');
@@ -34115,6 +34125,7 @@
         }
 
         noticePane.hidden = true;
+        finishedPane.hidden = true;
         root.appendChild(filter.tags);
         root.appendChild(countLine);
         root.appendChild(noticePane);
@@ -34167,6 +34178,7 @@
 
             list.hidden = onBoard;
             boardPane.hidden = !onBoard;
+            finishedPane.hidden = true;
 
             // The views keep the counts of the last reading; My time
             // carries none.
@@ -34244,13 +34256,17 @@
                     filter.refresh();
                     sideDue(data);
                     drawNoticed(data);
-                    countLine.textContent = tasks.length ? t('task_count', total) : t('nothing_found');
+                    sayCount(tasks.length ? total : 0, data.finished);
 
                     if (tasks.length) {
                         drawMyTasks(tasks, fresh, data.due_counts);
                         listFoot(data.after, total, more ? tasks[older] : null, !!more);
                     } else {
-                        clear(listBody).appendChild(tasksEmpty());
+                        clear(listBody).appendChild(tasksEmpty(data.finished));
+                    }
+
+                    if (tasks.length && data.finished) {
+                        listBody.appendChild(finishedFound(data.finished));
                     }
 
                     tellMade(tasks);
@@ -34307,6 +34323,59 @@
             }
 
             next('', null);
+        }
+
+        // How many tasks a filter or a search left, for a screen reader; the
+        // finished ones it left out with them.
+        function sayCount(count, finished) {
+            var said = count ? t('task_count', count) : t('nothing_found');
+
+            countLine.textContent = finished ? said.replace(/\.$/, '') + '. ' + finishedWords(finished) : said;
+        }
+
+        function finishedWords(count) {
+            return (count === 1) ? t('tasks_finished_one') : t('tasks_finished', count);
+        }
+
+        // The Board drawn next moves to its first column with a card: on a
+        // phone one column shows at a time, and "To do" is empty then.
+        var toFinished = false;
+
+        function firstFullColumn(board) {
+            var filled = (board.columns || []).findIndex(function (column) { return column.items.length > 0; });
+
+            toFinished = false;
+
+            // Once the answer is drawn.
+            setTimeout(function () {
+                var column = boardPane.querySelectorAll('.ws-cb-col')[filled];
+
+                if (column) {
+                    column.scrollIntoView({ block: 'nearest', inline: 'start' });
+                }
+            }, 0);
+        }
+
+        // A search of the open tasks that finished ones match too: how many,
+        // and a press that shows them (the filter "Finished tasks", whose tag
+        // under the bar takes it off again).
+        function finishedFound(count) {
+            var line = el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-3 px-4 py-3');
+            var show = lookButton('pg-button pg-button-quiet pg-button-sm', t('tasks_finished_show'), 'bi-check2-all');
+
+            line.appendChild(el('span', 'small fg-secondary', finishedWords(count)));
+            show.addEventListener('click', showFinished);
+            line.appendChild(show);
+
+            return line;
+        }
+
+        function showFinished() {
+            state.status = 'closed';
+            status.value = 'closed';
+            toFinished = true;
+            load();
+            searchGroup.input.focus({ preventScroll: true });
         }
 
         // The agent channel of each row, named on the row.
@@ -34381,8 +34450,20 @@
                             filter.refresh();
                             sideDue(data);
                             drawNoticed(data);
-                            countLine.textContent = data.tasks.length ? t('task_count', data.total || data.tasks.length) : t('nothing_found');
+                            sayCount(data.tasks.length ? (data.total || data.tasks.length) : 0, data.finished);
+                            finishedPane.hidden = !data.finished;
+
+                            if (data.finished) {
+                                clear(finishedPane).appendChild(finishedFound(data.finished));
+                                // Over the columns when they are all empty.
+                                root.insertBefore(finishedPane, data.tasks.length ? boardPane.nextSibling : boardPane);
+                            }
+
                             tellMade(data.tasks);
+
+                            if (toFinished) {
+                                firstFullColumn(data.board);
+                            }
                         }
 
                         return window.PGWsMyTasksBoard.withTasks(data.board, data.tasks);
@@ -34419,8 +34500,13 @@
         }
 
         // Nothing in the list: narrowed by a filter or the search, it says
-        // so and offers Clear; else New task.
-        function tasksEmpty() {
+        // so and offers Clear, or the finished tasks where the search finds
+        // some of them; else New task.
+        function tasksEmpty(finished) {
+            if (finished) {
+                return emptyScreen({ tone: 'gray', icon: 'bi-funnel', title: t('bar_found_none'), text: finishedWords(finished), action: { label: t('tasks_finished_show'), icon: 'bi-check2-all', onClick: showFinished } });
+            }
+
             if (filter.isSet() || state.search) {
                 return barEmptyFound(t('tasks_found_none'), function () {
                     filter.reset();

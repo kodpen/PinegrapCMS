@@ -81,7 +81,8 @@ function ws_palette_mode($q)
 }
 
 /**
- * What a text column is searched in: the column itself and, for more than
+ * What a text column is searched in for a phrase (ws_search_phrase_sql()):
+ * the column itself and, for more than
  * one word, the column as a line of the answer reads it. A line end, a
  * doubled blank or a bold mark between two words is not seen there, so words
  * that stand next to each other on the screen are found together. Pure.
@@ -100,22 +101,6 @@ function ws_palette_text_columns($column, $query)
 
     // Twice: a blank line with its two line ends is up to four blanks.
     return array($column, "REPLACE(REPLACE(" . $line . ", '  ', ' '), '  ', ' ')");
-}
-
-/**
- * The condition that finds the words in a message's text, the Turkish i
- * folded (ws_text_like_sql()), over line ends and bold marks too.
- *
- * @param string      $column  a column name the caller wrote, never input
- * @param string      $query
- * @param string|null $charset as for ws_text_like_sql()
- * @return string parenthesised SQL condition
- */
-function ws_palette_text_sql($column, $query, $charset = null)
-{
-    return '(' . implode(' OR ', array_map(function ($expression) use ($query, $charset) {
-        return ws_text_like_sql($expression, $query, $charset);
-    }, ws_palette_text_columns($column, $query))) . ')';
 }
 
 /**

@@ -24,10 +24,11 @@
  *   });
  *   box.open({query}); box.close(after); box.isOpen(); box.query(typed)
  *
- * An answer is {query, note, empty, plain, later, groups: [{title, icon, count,
+ * An answer is {query, marks, note, empty, plain, later, groups: [{title, icon, count,
  * action: {label, run}, more: {label, load}, items: [{title, sub, icon,
  * date, overdue, done, …}]}]}: note stands above the groups, empty replaces
- * the "nothing" words, plain leaves the words unmarked, count false leaves a
+ * the "nothing" words, marks is the list of words marked in the lines where
+ * the source looked for more than query as one phrase, plain leaves the words unmarked, count false leaves a
  * group's number out. more draws a last line under the group; load() gives a
  * Promise of {items, more}, the lines that follow and the next such line, or
  * none. later is a Promise of further groups, drawn under the others when

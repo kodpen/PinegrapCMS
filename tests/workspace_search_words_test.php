@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(__DIR__ . '/helpers/search_window_run.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/my_tasks_over_limit.php');
 
 function workspace_search_words_test_terms($query)
 {
@@ -237,7 +238,7 @@ function test_workspace_search_words_is_the_one_rule()
 		'ws_palette_channels'  => 'ws_search_holds(',
 		'ws_note_lock_list_filter' => 'ws_search_holds(',
 		'ws_message_search'    => 'ws_search_phrase_first($query, ws_search_message_fields(), ',
-		'ws_search_ai_message_where' => 'ws_search_words_sql($words, ws_search_message_fields()',
+		'ws_search_ai_messages' => 'ws_search_phrase_first($words, ws_search_message_fields(), ',
 		'ws_tasks_filters_sql' => "ws_search_words_sql((string) \$filters['search'], array(array('sql' => 't.title')))",
 	) as $function => $call) {
 		$source = pg_test_function_source($function);
@@ -245,4 +246,29 @@ function test_workspace_search_words_is_the_one_rule()
 		pg_assert_contains($call, $source, $function);
 		pg_assert_false(strpos($source, 'LIKE'), $function . ' writes no LIKE of its own');
 	}
+}
+
+// My Tasks: a search of the open tasks tells how many finished ones match,
+// by the view's own rights; a task is found by its number.
+function test_workspace_search_words_finished_tasks_are_named()
+{
+	$found = pg_test_function_source('ws_my_tasks_finished_found');
+
+	pg_assert_contains("ws_my_tasks_where(\$viewer, array('status' => 'closed') + \$filters)", $found, 'only what the reader may see');
+	pg_assert_contains("ws_task_live_sql('t')", $found, 'and nothing of the bin');
+	pg_assert_same(0, ws_my_tasks_finished_found(array('id' => 7), array('status' => 'open', 'search' => ' ')), 'without words nothing is asked');
+	pg_assert_same(0, ws_my_tasks_finished_found(array('id' => 7), array('status' => 'closed', 'search' => 'fair')), 'nor where the view holds them');
+	pg_assert_contains("'finished'       => ws_my_tasks_finished_found(\$viewer, \$filters)", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'));
+
+	$where = ws_tasks_filters_sql(array('status' => 'all', 'search' => 'T-41'))['where'];
+
+	pg_assert_same(1, count($where));
+	pg_assert_contains("OR t.id = '41')", $where[0]);
+	pg_assert_false(strpos(ws_tasks_filters_sql(array('status' => 'all', 'search' => '41'))['where'][0], 't.id'), 'a number alone is a word');
+
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+
+	pg_assert_contains('tasksEmpty(data.finished)', $js, 'the empty list says it');
+	pg_assert_contains('listBody.appendChild(finishedFound(data.finished));', $js, 'under the open ones too');
+	pg_assert_contains('clear(finishedPane).appendChild(finishedFound(data.finished));', $js, 'and the Board');
 }

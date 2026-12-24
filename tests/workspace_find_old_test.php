@@ -101,12 +101,12 @@ function test_workspace_find_old_words_over_a_line_end()
 		pg_assert_contains($part, $columns[1]);
 	}
 
-	$sql = ws_palette_text_sql('body', 'agreed price', '');
+	$sql = ws_search_phrase_sql('agreed price', array(array('sql' => 'body', 'text' => true)), array(), '');
 
-	pg_assert_same("((body LIKE '%agreed price%') OR (" . $columns[1] . " LIKE '%agreed price%'))", $sql);
-	pg_assert_contains("ws_palette_text_columns('n.body', ", pg_test_function_source('ws_notes_filter_sql'), 'the notes too');
-	pg_assert_contains("ws_palette_text_columns('body', ", pg_test_function_source('ws_timeline_where'), 'and the decisions screen');
-	pg_assert_contains("ws_palette_text_sql('body', ", pg_test_function_source('ws_message_search'), 'the # list of messages');
+	pg_assert_same("((((body LIKE '%agreed price%') OR (" . $columns[1] . " LIKE '%agreed price%'))))", $sql);
+	pg_assert_contains("array('sql' => 'n.body', 'text' => true", pg_test_function_source('ws_notes_filter_sql'), 'the notes too');
+	pg_assert_contains("array('sql' => 'body', 'text' => true", pg_test_function_source('ws_timeline_where'), 'and the decisions screen');
+	pg_assert_contains('ws_search_message_fields()', pg_test_function_source('ws_message_search'), 'the # list of messages');
 }
 
 // An archived channel is found by its name, after the open ones, and says

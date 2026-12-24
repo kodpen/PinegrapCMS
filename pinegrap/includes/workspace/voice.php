@@ -3442,25 +3442,6 @@ function ws_voice_excerpt_text($text, $recording, $transcript, $length, $label)
 define('WS_VOICE_TRANSCRIPT_SQL', "(SELECT v.transcript FROM ws_voice v WHERE v.file_id = ws_messages.file_id AND v.status = 'done')");
 
 /**
- * The condition that finds a message by its recording's transcript, to be
- * joined with OR to a search on the body: '' while transcripts have no
- * table. The reach rules of the search stay as they are: a transcript is
- * found as its message is.
- *
- * @param string $like the search words, already through e(escape_like())
- * @param string $alias the ws_messages alias, '' for none
- * @return string
- */
-function ws_voice_search_or($like, $alias = '')
-{
-    if (!ws_voice_schema_ready()) {
-        return '';
-    }
-
-    return ' OR ' . (($alias !== '') ? $alias . '.' : '') . "file_id IN (SELECT v.file_id FROM ws_voice v WHERE v.status = 'done' AND v.transcript LIKE '%" . $like . "%')";
-}
-
-/**
  * Was a message found by its transcript rather than by its words? The
  * transcript in one line when a word of the search is in it and not in the
  * message's own text, '' otherwise: the search's answer shows where the
