@@ -182,6 +182,63 @@ function ws_api_task_field_refuse($check)
 }
 
 /**
+ * field and field_value of the task reads, checked: a field that is not one
+ * of these, of a type that is not filtered by, or a value it does not take
+ * is refused here, where the screen's read narrows nothing.
+ *
+ * @param array[] $fields the channel's fields the caller may read
+ * @param array   $params field, field_value
+ * @return array|null ws_task_field_filter_check()'s filter; null when no
+ *                    field is asked for
+ */
+function ws_api_task_field_filter($fields, $params)
+{
+    $value = $params['field_value'] ?? '';
+    $field_id = (int) ($params['field'] ?? 0);
+
+    if ($field_id <= 0) {
+        if ((string) $value !== '') {
+            api_fail_validation(lang('Send field with field_value: the id of the field the value is of.'), 'field');
+        }
+
+        return null;
+    }
+
+    $check = ws_task_field_filter_check($fields, $field_id, $value);
+
+    if ($check['error'] === 'field_value') {
+        $taken = array('checkbox' => 'true, false', 'person' => '-1, <user id>', 'status' => implode(', ', $check['keys']));
+        api_fail_validation(lang(array('string' => '{var:1} must be one of: {var:2}', 'vars' => array('field_value', $taken[$check['type']]))), 'field_value');
+    } elseif ($check['error'] !== '') {
+        api_fail_validation(ws_task_field_error_text($check['error']), 'field');
+    }
+
+    return $check['filter'];
+}
+
+/**
+ * The fields of the channel a field id belongs to, for a read that may name
+ * no channel: none when the owner may not read that channel, or when it is
+ * not the channel asked for.
+ *
+ * @param array $viewer
+ * @param int   $field_id
+ * @param int   $channel_id 0 for any
+ * @return array[]
+ */
+function ws_api_task_fields_of($viewer, $field_id, $channel_id)
+{
+    $of = (($field_id > 0) && ws_task_fields_ready()) ? (int) db_value("SELECT channel_id FROM ws_channel_task_fields WHERE id = '" . (int) $field_id . "'") : 0;
+    $channel = ($of > 0) ? ws_channel($of) : null;
+
+    if (!is_array($channel) || (($channel_id > 0) && ($channel_id !== $of)) || !ws_can_read_channel($viewer, $channel)) {
+        return array();
+    }
+
+    return ws_task_fields($of);
+}
+
+/**
  * The channel of a field route the owner reads, or 404.
  *
  * @param array $viewer

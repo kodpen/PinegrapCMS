@@ -3499,7 +3499,7 @@ function pg_pb_render_image_picker_assets()
 function pg_pb_picture_facts($image, $row, $may_edit = false)
 {
     $image = (string) $image;
-    $remote = (bool) preg_match('#^https?://#i', $image);
+    $remote = (pg_product_picture_outside($image) !== '');
     $row = is_array($row) ? $row : array();
     $type = isset($row['type']) ? (string) $row['type'] : '';
 
@@ -3602,11 +3602,11 @@ function pg_pb_render_picture_tile($image, $is_cover = false, $base = null, $fac
     $image = (string) $image;
     $base = ($base === null) ? OUTPUT_PATH : (string) $base;
 
-    // Absolute URLs (stock photo services) are stored whole and drawn as
-    // they are; local files are relative to the site root.
-    $remote = (bool) preg_match('#^https?://#i', $image);
-    $full = $remote ? $image : $base . encode_url_path($image);
-    $thumb = $remote ? $image : pg_image_panel_thumb_url($full);
+    // Absolute URLs (stock photo services) are stored whole and drawn by
+    // their own address; local files are relative to the site root.
+    $remote = (pg_product_picture_outside($image) !== '');
+    $full = pg_product_picture_url($image, $base);
+    $thumb = $remote ? $full : pg_image_panel_thumb_url($full);
     $name = $remote ? $image : basename($image);
     $facts = is_array($facts) ? $facts : array('state' => $remote ? 'address' : 'file');
     $state = (string) ($facts['state'] ?? 'file');
@@ -4175,7 +4175,7 @@ function pg_pb_render_head($product_id, $recycled, $has_form)
         'title' => (trim((string) $row['short_description']) !== '') ? (string) $row['short_description'] : $sku,
         'pills' => pg_product_insights_head_pills($row),
         'media' => ($image !== '')
-            ? '<img class="pg-pb-head-cover" src="' . h(preg_match('#^https?://#i', $image) ? $image : OUTPUT_PATH . $image) . '" alt="" />'
+            ? '<img class="pg-pb-head-cover" src="' . h(pg_product_picture_url($image, PATH)) . '" alt="" />'
             : '<span class="pg-icon-tile pg-pb-head-cover" aria-hidden="true"><i class="bi bi-box-seam"></i></span>',
         'meta' => array(
             '<span id="pg_pb_head_sku" class="pg-tabular">' . h($sku) . '</span><span class="pg-copy">' . pg_copy_button($sku, lang('Copy the Product ID / SKU'), 'pg_pb_head_sku') . '</span>',
@@ -5012,6 +5012,9 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
 
     $rows = '';
     $refused = '';
+    $waits = '';
+    $today = pg_preorder_today();
+    $ships_from = pg_preorder_active_date(pg_preorder_product_row($product_id), $today);
 
     foreach (pg_bundle_items($product_id) as $item) {
         $label = pg_bundle_item_label($item);
@@ -5020,12 +5023,25 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
         // A component the rules refuse now (a product that grants private
         // access, accepted before) still sells until the next save, which is
         // refused until it is taken out: the card says which one.
-        $problem = pg_bundle_component_problem($item);
+        $problem = pg_bundle_component_problem($item, true);
 
         if ($problem !== '') {
             $refused .= '<div class="alert theme-warning" role="alert">' . h($label) . ': ' . lang($problem) . ' ' . lang('Take it out of the bundle before saving.') . '</div>';
+        } elseif (($gift_note = pg_bundle_part_gift_note($item)) !== '') {
+            $refused .= '<div class="alert theme-warning" role="alert">' . $gift_note . '</div>';
+        }
+
+        // The product the bundle waits for.
+        if (($ships_from !== '') && ($waits === '') && (pg_preorder_active_date(pg_preorder_product_row($item['product_id']), $today) === $ships_from)) {
+            $waits = '<div class="alert theme-info" role="status">' . lang(array('string' => 'The bundle ships from {var:1}: {var:2} is on pre-order until then.', 'vars' => array(h(pg_preorder_date_text($ships_from)), h($label)))) . '</div>';
         }
     }
+
+    // This product as a part of other bundles.
+    $part_note = pg_bundle_part_note($product_id);
+    $part_note = ($part_note !== '') ? '<div class="alert theme-warning" role="alert">' . $part_note . '</div>' : '';
+
+    $price_gaps = pg_bundle_price_gaps_note($product_id);
 
     $pricing     = (isset($values['bundle_pricing']) && ($values['bundle_pricing'] === 'sum')) ? 'sum' : 'fixed';
     $discount_bp = isset($values['bundle_discount_bp']) ? (int) $values['bundle_discount_bp'] : 0;
@@ -5043,6 +5059,7 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
                             </div>
                             <div class="card-body">
                                 <input type="hidden" name="bundle_card" value="1" />
+                                ' . $part_note . '
                                 <div class="row">
                                     ' . pg_pb_render_switch_row(
                                             pg_pb_render_switch(array(
@@ -5064,7 +5081,8 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
                                                         <div class="invalid-feedback">' . h(pg_pb_bundle_discount_problem('-')) . '</div>
                                                     </div>
                                                     <div class="col-12 my-3">
-                                                        ' . $refused . '
+                                                        ' . $refused . $waits . '
+                                                        <div class="alert theme-info" role="status" id="pg_pb_bundle_price_gaps"' . ((($pricing === 'sum') && ($price_gaps !== '')) ? '' : ' hidden') . '>' . $price_gaps . '</div>
                                                         <div class="alert theme-warning" role="status" id="pg_pb_bundle_empty"' . (($rows === '') ? '' : ' hidden') . '>' . lang('This bundle cannot be sold until a product is added to it.') . '</div>
                                                         <table class="table table-sm align-middle mb-3" id="pg_pb_bundle_table"' . (($rows === '') ? ' hidden' : '') . '>
                                                             <thead><tr><th>' . lang('Product') . '</th><th>' . lang('Quantity') . '</th><th></th></tr></thead>
@@ -5447,7 +5465,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                     price:            ' . json_encode($values['price'], JSON_HEX_TAG) . ',
                     attributes:       ' . json_encode($bc_attributes, JSON_HEX_TAG) . ',
                     labelTemplate:    ' . json_encode(BARCODE_LABEL_TEMPLATE, JSON_HEX_TAG) . ',
-                    productImageSrc:  ' . json_encode($values['image_name'] ? OUTPUT_PATH . $values['image_name'] : '', JSON_HEX_TAG) . ',
+                    productImageSrc:  ' . json_encode(pg_product_picture_url($values['image_name'], PATH), JSON_HEX_TAG) . ',
                     apiToken:         ' . json_encode($_SESSION['software']['token'] ?? '', JSON_HEX_TAG) . '
                 };
                 </script>' .
@@ -7187,9 +7205,9 @@ function pg_pb_render_product_screen($values = array(), $context = array())
             token: ' . str_replace('</', '<\/', encode_json($_SESSION['software']['token'])) . ',
             // Host only, the way a search result prints it — no scheme.
             siteUrl: ' . str_replace('</', '<\/', encode_json(HOSTNAME . PATH)) . ',
-            // The accent table the save transliterates an address with, so the
+            // The letters the save spells an address with, so the
             // search result preview shows the address the save will write.
-            asciiTable: ' . str_replace('</', '<\/', encode_json(pg_transliterate_ascii_table())) . ',
+            asciiTable: ' . str_replace('</', '<\/', encode_json(pg_address_ascii_table())) . ',
             // On Edit, a blank Catalog Name box keeps the stored address
             // (the save rebuilds it only when the box changed), so the preview
             // shows that address instead of one made from the description.
@@ -7523,6 +7541,7 @@ function pg_pb_update_product($product_id)
     // The stock as stored, read before the row is written: a save that moved
     // it is announced below the way a stock write through the API is.
     $stock_was = db_item("SELECT inventory, inventory_quantity FROM products WHERE id = '" . e($product_id) . "'");
+    $ships_from_was = pg_preorder_active_date(pg_preorder_product_row($product_id), pg_preorder_today());
 
     // The count is written only when it was changed on the screen, and then
     // only over the count the screen opened with (inventory_quantity_was):
@@ -7705,6 +7724,8 @@ function pg_pb_update_product($product_id)
     if (function_exists('pg_marketplace_product_changed')) {
         pg_marketplace_product_changed($product_id);
     }
+
+    pg_bundle_preorder_moved($product_id, $ships_from_was);
 
     pg_pb_sync_tag_cloud_keywords(
         $product_id,

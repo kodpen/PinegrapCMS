@@ -218,3 +218,19 @@ function test_workspace_leave_told_checkin_does_not_wait()
 	pg_assert_same(array(), ws_on_leave_of(array(4), array(array_merge($leave, array('kind' => 'holiday'))), $today, $none, array()), 'nor is a holiday');
 	pg_assert_same(array(), ws_on_leave_ids(array(4), array('id' => 0, 'guest_id' => 7)), 'a guest is told of nobody\'s leave');
 }
+
+// GET /workspace/inbox names the kinds of a leave and of a forgotten timer.
+function test_workspace_inbox_route_names_the_leave_and_timer_kinds()
+{
+	foreach (ws_api_routes() as $route) {
+		if ($route['id'] === 'workspace.inbox.list') {
+			foreach (array_merge(ws_leave_kinds(), array('timer_kept')) as $kind) {
+				pg_assert_contains($kind, $route['details'], $kind);
+			}
+
+			return;
+		}
+	}
+
+	pg_assert_true(false, 'the inbox route is there');
+}

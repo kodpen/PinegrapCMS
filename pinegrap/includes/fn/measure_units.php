@@ -7,7 +7,8 @@
  * typed decimal with either separator, and the conversion between the
  * stored pounds and inches (decimal(12,4) columns) and the kilograms and
  * centimetres a metric site shows and takes. Used by the product screen
- * (product_builder.php) and the shipping containers' form and list.
+ * (product_builder.php), the shipping containers' form and list, and the
+ * Workspace's proposals (includes/workspace/change_measures.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -192,4 +193,89 @@ function pg_measure_dimensions_text($length, $width, $height, $metric)
     }
 
     return implode(' x ', $shown) . ($metric ? ' cm' : '');
+}
+
+/**
+ * A stored weight or size with its unit, in the figures the product screen's
+ * box shows: "0.3 kg", "33.3 cm"; "0.6614 lbs", "13.1102 in". Zero is
+ * written, as the box writes it. Plain text.
+ *
+ * @param mixed  $stored  pounds or inches
+ * @param string $field   'weight', 'length', 'width' or 'height'
+ * @param bool   $metric
+ * @return string
+ */
+function pg_measure_text($stored, $field, $metric)
+{
+    return pg_pb_measure_for_screen($metric ? $stored : (float) $stored, $field, $metric) . ' ' . pg_measure_unit_label($field, $metric);
+}
+
+/**
+ * The units a weight or a size may be written in, each with how many
+ * kilograms, centimetres, pounds or inches it is: unit => array(factor,
+ * metric). The panel's own labels are among them in the panel's language.
+ *
+ * @param string $field  'weight', 'length', 'width' or 'height'
+ * @return array
+ */
+function pg_measure_units($field)
+{
+    if ($field === 'weight') {
+        $units = array(
+            array(0.000001, true, array('mg', 'milligram', 'milligrams')),
+            array(0.001, true, array('g', 'gr', 'gram', 'grams')),
+            array(1, true, array('kg', 'kgs', 'kilo', 'kilos', 'kilogram', 'kilograms')),
+            array(0.0625, false, array('oz', 'ounce', 'ounces')),
+            array(1, false, array('lb', 'lbs', 'pound', 'pounds', mb_strtolower(lang('lb')), mb_strtolower(lang('lbs')))),
+        );
+    } else {
+        $units = array(
+            array(0.1, true, array('mm', 'millimetre', 'millimetres', 'millimeter', 'millimeters')),
+            array(1, true, array('cm', 'centimetre', 'centimetres', 'centimeter', 'centimeters')),
+            array(100, true, array('m', 'metre', 'metres', 'meter', 'meters')),
+            array(1, false, array('in', 'inch', 'inches', '"', '″', mb_strtolower(lang('in')))),
+            array(12, false, array('ft', 'foot', 'feet')),
+        );
+    }
+
+    $out = array();
+
+    foreach ($units as $unit) {
+        foreach ($unit[2] as $word) {
+            // A label may end with a point ("pulg."), which the reader drops.
+            $out += array(rtrim($word, '.') => array($unit[0], $unit[1]));
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * A weight or a size written with its unit ("300 g", "0,3 kg", "12 in") as
+ * its column stores it, pounds and inches to four places. Null for a text
+ * that is no figure followed by a unit of the field: a bare figure among
+ * them, whose unit only the caller knows. Either decimal separator is read;
+ * thousands are not grouped.
+ *
+ * @param mixed  $value
+ * @param string $field   'weight', 'length', 'width' or 'height'
+ * @return float|null
+ */
+function pg_measure_with_unit($value, $field)
+{
+    if (!is_string($value) || !preg_match('/^(-?)(\d+(?:[.,]\d*)?|[.,]\d+)\s*([^\d\s.,-][^\d,]*)$/u', trim($value), $match)) {
+        return null;
+    }
+
+    $unit = pg_measure_units($field)[mb_strtolower(rtrim(trim($match[3]), '.'))] ?? null;
+
+    if ($unit === null) {
+        return null;
+    }
+
+    // Ten places: a milligram is 0.000001 kg, and a float this small would
+    // be written with an exponent.
+    $figure = number_format((float) str_replace(',', '.', $match[2]) * $unit[0], 10, '.', '');
+
+    return (($match[1] === '-') ? -1 : 1) * round(pg_pb_measure_from_input($figure, $field, $unit[1]), 4);
 }

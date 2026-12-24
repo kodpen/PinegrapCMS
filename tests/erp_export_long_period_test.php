@@ -40,7 +40,7 @@ function erp_export_long_test_read($ids, $load)
 	};
 	$rows = array();
 
-	foreach (erp_export_invoice_rows($ids, $load, $map, $tally) as $row) {
+	foreach (erp_export_part_rows($ids, $load, $map, $tally) as $row) {
 		$rows[] = $row[0];
 	}
 

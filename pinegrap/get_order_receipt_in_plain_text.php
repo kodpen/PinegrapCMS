@@ -1136,10 +1136,10 @@ function get_order_receipt_in_plain_text_content($order_id)
     }
     
     // The tax-exempt line, and the reverse charge of a VAT id VIES confirmed,
-    // which exempts the order whatever the box setting is.
+    // as the order was sold, whatever the box setting is now.
     $vat_billing = pg_vat_customer_billing(
         array('tax_exempt' => $tax_exempt) + pg_vat_order_columns($order_id),
-        (ECOMMERCE_TAX_EXEMPT == true));
+        true);
 
     if ($vat_billing['tax_exempt']) {
         $output_billing_information .= lang('Tax-Exempt') . "\n";

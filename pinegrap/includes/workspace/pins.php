@@ -302,5 +302,13 @@ function ws_pins_js_strings()
         'bar_mine_one'  => lang('one waits for you'),
         'bar_mine'      => ws_js_template('{var:1} wait for you', 1),
         'bar_done'      => lang('Done'),
+        // The news pill over the conversation (drawNews()): in full, and the
+        // short words of a narrow one.
+        'news_count_one' => lang('1 new message'),
+        'news_count'     => ws_js_template('{var:1} new messages', 1),
+        'news_new'       => ws_js_template('{var:1} new', 1),
+        'news_by'        => ws_js_template('{var:1} mentioned you', 1),
+        'news_you'       => lang('you were mentioned'),
+        'news_recap'     => lang('Summarize'),
     );
 }

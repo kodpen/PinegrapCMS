@@ -200,7 +200,7 @@ function ws_task_due_label($task, $today = '')
 
     // The time on the due date, where the task has one (reminders.php).
     if ((string) ($task['due_time'] ?? '') !== '') {
-        $label .= ' ' . substr((string) $task['due_time'], 0, 5);
+        $label .= ' ' . ws_scheduled_clock_text(substr((string) $task['due_time'], 0, 5));
     }
 
     if (($due < $today) && ws_task_is_open($task['status'] ?? 'todo')) {
@@ -315,6 +315,40 @@ function ws_task_day_in_zone($timestamp, $zone)
 function ws_task_reader_today()
 {
     return ws_task_day_in_zone(time(), pg_time_uses_user_zone(array()) ? (string) USER_TIMEZONE : '');
+}
+
+/**
+ * Task rows with what ws_task_brief() reads beside the row handed in, read
+ * for all of them at once: the time spent, the open tasks they wait for,
+ * the proposals waiting, labels, files, fields and parents.
+ *
+ * @param array[] $rows ws_tasks rows
+ * @return array[]
+ */
+function ws_tasks_with_parts($rows)
+{
+    $rows = (array) $rows;
+    $ids = array_map('intval', array_column($rows, 'id'));
+    $times = ws_task_time_totals($ids);
+    $blockers = ws_task_links_open_map($ids);
+    $waiting = ws_task_delegation_waiting_map($ids);
+    $labels = ws_task_labels_map($ids);
+    ws_task_app_names(array_column($rows, 'app_id'));
+    $files = ws_task_files_count_map($ids);
+    $parents = ws_subtask_live_parents($rows);
+    $rows = ws_tasks_with_field_lines($rows);
+
+    foreach ($rows as $index => $row) {
+        $task_id = (int) $row['id'];
+        $rows[$index]['_ws_time'] = $times[$task_id] ?? 0;
+        $rows[$index]['_ws_blockers'] = $blockers[$task_id] ?? array();
+        $rows[$index]['_ws_waiting'] = $waiting[$task_id] ?? 0;
+        $rows[$index]['_ws_labels'] = $labels[$task_id] ?? array();
+        $rows[$index]['_ws_files'] = $files[$task_id] ?? 0;
+        $rows[$index]['_ws_parents'] = $parents;
+    }
+
+    return $rows;
 }
 
 /**
@@ -1782,6 +1816,11 @@ function ws_tasks_filters_sql($filters)
         $where[] = ws_labels_ready() ? ws_tasks_label_sql($label) : (($label > 0) ? '0 = 1' : '1 = 1');
     }
 
+    // Holding a value of one of the channel's own fields (task_fields.php).
+    if (!empty($filters['field'])) {
+        $where[] = ws_tasks_field_sql($filters['field']);
+    }
+
     // Given to each of these people (-1: to nobody; 0 is no condition).
     foreach (array_filter(array_map('intval', (array) ($filters['people'] ?? array()))) as $person) {
         $where[] = ws_tasks_person_sql($person);
@@ -1847,7 +1886,8 @@ function ws_tasks_filters_sql($filters)
  *                       nobody is, 0 no condition), stage (a
  *                       column row with its board's stages: ws_tasks_stage_sql()),
  *                       parent (the task whose item it was made of),
- *                       after (a place in the list: ws_tasks_after_sql())
+ *                       after (a place in the list: ws_tasks_after_sql()),
+ *                       field (ws_task_field_filter_check()'s filter)
  * @param array|null $more set to the place of the last row read when more
  *                         rows may follow it (ws_tasks_place()), else null
  * @return array[] briefs
@@ -1929,14 +1969,7 @@ function ws_tasks_list($viewer, $filters, &$more = null)
     }
 
     $assignees = ws_task_assignees_map($ids);
-    $times = ws_task_time_totals($ids);
-    $blockers = ws_task_links_open_map($ids);
-    $waiting = ws_task_delegation_waiting_map($ids);
-    $labels = ws_task_labels_map($ids);
-    ws_task_app_names(array_column($rows, 'app_id'));
-    $files = ws_task_files_count_map($ids);
-    $parents = ws_subtask_live_parents($rows);
-    $rows = ws_tasks_with_field_lines($rows);
+    $rows = ws_tasks_with_parts($rows);
     $out = array();
     $read = 0;
 
@@ -1948,12 +1981,6 @@ function ws_tasks_list($viewer, $filters, &$more = null)
             continue;
         }
 
-        $row['_ws_time'] = $times[$task_id] ?? 0;
-        $row['_ws_blockers'] = $blockers[$task_id] ?? array();
-        $row['_ws_waiting'] = $waiting[$task_id] ?? 0;
-        $row['_ws_labels'] = $labels[$task_id] ?? array();
-        $row['_ws_files'] = $files[$task_id] ?? 0;
-        $row['_ws_parents'] = $parents;
         $row['_ws_today'] = (string) ($filters['today'] ?? '');
 
         $brief = ws_task_brief($row, $assignees[$task_id] ?? array());
@@ -2421,6 +2448,7 @@ function ws_task_card_html($viewer, $task, $assignees)
                 </div>
             </div>
             ' . ws_task_label_chips_html($brief['labels']) . '
+            ' . ws_task_field_badges_html($brief['field_line']) . '
             ' . $progress . '
             <div class="ws-card-pills">' . $status_pill . $priority_pill . '</div>
             <div class="ws-card-foot">' . $buttons . '</div>

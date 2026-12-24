@@ -8,7 +8,7 @@ module: store_credit_refunds
 - Before: nothing, so the customer's account stayed in credit by the payment the card had already given back.
 - Its invoice stands: the same entries as a return (`erp_store_credit_given()`, erp-return-store-credit.md); cancelling the invoice afterwards takes the sale off.
 - No standing invoice (cancelled or never issued): `erp_store_credit_order_given()` (`includes/erp/settlement.php`) turns round the payment part alone, on each account that holds the order's receipts. The gift card part needs nothing: its credit left with the invoice or never came.
-- One debit, `kind = adjustment`, `doc_type = store_credit_order`, `doc_id` the order, in the order's currency at its rate (`erp_order_invoice_currency()`). The statement says "Order #… - Store credit".
+- One debit, `kind = adjustment`, `doc_type = store_credit_order`, `doc_id` the order, in the order's currency at its rate (`erp_order_invoice_currency()`); money that came in another one counts at its own day's rate (erp-store-credit-other-currency.md). The statement says "Order #… - Store credit".
 - At most the order's receipts, less its payments back, less what is posted already (`erp_store_credit_order_due()`). A receipt never recorded posts nothing.
 
 ## And when the receipt came in at another rate?

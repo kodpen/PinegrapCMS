@@ -85,6 +85,7 @@ function test_express_order_state_list_fit_country_without_states()
 	$kids = $tree['children'][0]['children'];
 	pg_assert_same('billing_state', express_order_state_list_test_attr($kids[1], 'name'), 'the text box posts');
 	pg_assert_same('Bavaria', express_order_state_list_test_attr($kids[1], 'value'));
+	pg_assert_same(null, express_order_state_list_test_attr($kids[1], 'required'), 'and may stay empty, as the handler asks no state there');
 	pg_assert_same('', express_order_state_list_test_attr($kids[2], 'name'), 'the pick list posts nothing');
 	pg_assert_same('', express_order_state_list_test_attr($kids[2], 'hidden'));
 }

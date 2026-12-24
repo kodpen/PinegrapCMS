@@ -57,3 +57,24 @@ function test_contact_list_calls_a_number()
 	pg_assert_same(pg_list_cell('<a class="pg-link-secondary" href="tel:05320000000">0532 000 00 00</a>'), pg_contact_list_phone_cell('0532 000 00 00'), 'a number is a link');
 	pg_assert_same(pg_list_cell('at the desk'), pg_contact_list_phone_cell('at the desk'), 'other text is text');
 }
+
+// A screen that shows a customer's number beside an order gives it as a link
+// to tap; a number was plain text there, to be typed again on a phone.
+function test_order_screens_call_the_customer()
+{
+	pg_assert_same('<a class="pg-link-secondary" href="tel:+905320000000">+90 532 000 00 00</a>', pg_phone_call_link('+90 532 000 00 00'), 'a number');
+	pg_assert_same('ask at the &lt;desk&gt;', pg_phone_call_link('ask at the <desk>'), 'other text is text');
+	pg_assert_same('', pg_phone_call_link(null), 'no number');
+
+	foreach (array(
+		'view_order.php' => array("pg_order_view_kv(lang('Phone'), pg_phone_call_link(\$billing_phone_number))", "pg_phone_call_link(\$ship_tos[\$key]['phone_number'])"),
+		'add_return.php' => array("pg_phone_call_link(\$order['billing_phone_number'])"),
+		'edit_booking.php' => array("pg_phone_call_address(\$booking['phone'])"),
+	) as $screen => $calls) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen);
+
+		foreach ($calls as $call) {
+			pg_assert_contains($call, $source, $screen);
+		}
+	}
+}

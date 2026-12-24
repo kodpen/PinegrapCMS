@@ -2859,23 +2859,28 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                             $jsonld_price = pg_product_jsonld_price($item['id'], (int) str_replace(',', '', $item['price']), $jsonld_offer_price,
                                 $jsonld_offer_ends[$item['id']] ?? null, date('Y-m-d'));
 
-                            $jsonld['offers'] = array(
-                                '@type'           => 'Offer',
-                                'url'             => $canonical_url,
-                                'priceCurrency'   => $jsonld_price['currency'],
-                                'price'           => sprintf('%01.2f', $jsonld_price['cents'] / 100),
-                                'itemCondition'   => 'https://schema.org/NewCondition',
-                                'availability'    => $availability,
-                            );
+                            // A donation whose amount the visitor types has no
+                            // price to name: no offer, and none of the facts
+                            // that ride on it.
+                            if (!pg_catalog_product_open_amount($item)) {
+                                $jsonld['offers'] = array(
+                                    '@type'           => 'Offer',
+                                    'url'             => $canonical_url,
+                                    'priceCurrency'   => $jsonld_price['currency'],
+                                    'price'           => sprintf('%01.2f', $jsonld_price['cents'] / 100),
+                                    'itemCondition'   => 'https://schema.org/NewCondition',
+                                    'availability'    => $availability,
+                                );
 
-                            // Google's merchant listing facts (shipping, returns)
-                            // ride on the offer; site-wide values from Settings,
-                            // physical products only.
-                            if (pg_merchant_jsonld_configured()) {
-                                $merchant_shippable = (int) db_value("SELECT shippable FROM products WHERE id = '" . e($item['id']) . "'");
+                                // Google's merchant listing facts (shipping, returns)
+                                // ride on the offer; site-wide values from Settings,
+                                // physical products only.
+                                if (pg_merchant_jsonld_configured()) {
+                                    $merchant_shippable = (int) db_value("SELECT shippable FROM products WHERE id = '" . e($item['id']) . "'");
 
-                                foreach (pg_product_merchant_jsonld_parts($merchant_shippable) as $merchant_key => $merchant_value) {
-                                    $jsonld['offers'][$merchant_key] = $merchant_value;
+                                    foreach (pg_product_merchant_jsonld_parts($merchant_shippable) as $merchant_key => $merchant_value) {
+                                        $jsonld['offers'][$merchant_key] = $merchant_value;
+                                    }
                                 }
                             }
 
@@ -3173,7 +3178,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             }
             
             // determine what type of page this is and output it's content
-            switch ($system_region_properties['page_type']) {
+            // An account's cart waits for its sign-in (cart_held.php).
+            $held_cart = ($mode === 'edit') ? '' : pg_cart_held_page($system_region_properties['page_type']);
+            $system_output .= $held_cart;
+            switch (($held_cart !== '') ? '' : $system_region_properties['page_type']) {
                 case 'change password':
                     
                     require_once(dirname(__FILE__) . '/get_change_password.php');

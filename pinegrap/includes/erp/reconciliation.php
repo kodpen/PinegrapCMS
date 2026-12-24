@@ -210,6 +210,31 @@ function erp_reconciliation_fc_sentence($balance_fc, $balance_base, $currency_co
 }
 
 /**
+ * What the letter says of money no invoice has taken, read after the balance
+ * sentence: the balance has it taken off already, so without a word the
+ * account cannot tell an open invoice it has paid from one it has not. An
+ * account that is both a customer and a supplier can be told of both sides.
+ *
+ * It is part of letter.sentence, so a letter template saved by the shop says
+ * it too.
+ *
+ * @param int    $account_id
+ * @param string $as_of  Y-m-d
+ * @return string  '' when the account holds none, or has nothing open
+ */
+function erp_reconciliation_held_sentence($account_id, $as_of)
+{
+    $open_rows = erp_aging_invoices('', $as_of, array('account_id' => (int) $account_id));
+    $texts = array();
+
+    foreach (array('sales', 'purchase') as $direction) {
+        $texts = array_merge($texts, erp_held_money_texts(erp_held_money($account_id, $as_of, $direction, $open_rows), $direction));
+    }
+
+    return implode(' ', $texts);
+}
+
+/**
  * The own-currency figure the letter's balance box prints under the base
  * amount, above the base balance's Debit / Credit caption. When the figure
  * runs the other way or the base balance is zero
@@ -358,6 +383,12 @@ function erp_reconciliation_data($account_id, $options)
         $sentence .= ' ' . $fc_sentence;
     }
 
+    $held_sentence = erp_reconciliation_held_sentence($account_id, $options['as_of']);
+
+    if ($held_sentence !== '') {
+        $sentence .= ' ' . $held_sentence;
+    }
+
     // -------------------------------------------------------- the reply terms
     $reply_by = '';
     $reply_sentence = '';
@@ -494,7 +525,26 @@ function erp_reconciliation_template()
 }
 
 /**
- * The letter as HTML.
+ * The letter's data in the account's language (erp_account_language()): its
+ * sentences, day and figures are written while that language is held.
+ *
+ * @param int   $account_id
+ * @param array $options
+ * @return array|false  erp_reconciliation_data()
+ */
+function erp_reconciliation_letter_data($account_id, $options)
+{
+    $data = erp_reconciliation_data($account_id, $options);
+
+    if (is_array($data)) {
+        $data['language'] = (string) lang(array('info' => ''));
+    }
+
+    return $data;
+}
+
+/**
+ * The letter as HTML, in the account's language.
  *
  * @param int   $account_id
  * @param array $options
@@ -502,13 +552,11 @@ function erp_reconciliation_template()
  */
 function erp_reconciliation_html($account_id, $options, $template = null)
 {
-    $data = erp_reconciliation_data($account_id, $options);
+    return erp_outsider_lang(erp_account_language($account_id), function () use ($account_id, $options, $template) {
+        $data = erp_reconciliation_letter_data($account_id, $options);
 
-    if ($data === false) {
-        return false;
-    }
-
-    return erp_template_render(($template === null) ? erp_reconciliation_template() : (string) $template, $data);
+        return ($data === false) ? false : erp_template_render(($template === null) ? erp_reconciliation_template() : (string) $template, $data);
+    });
 }
 
 /**
@@ -584,7 +632,7 @@ function erp_reconciliation_mail_html($data)
  * Send the letter to an address, as a PDF attached to a short covering
  * e-mail. Nothing is recorded on the account beyond the activity log: the
  * letter is a question to the counterparty, and the answer, when it comes,
- * is what matters.
+ * is what matters. The mail and the letter are in the account's language.
  *
  * The letter that went is kept with a row in erp_reconciliation_log (4.65),
  * so what was sent to whom, and when, can be found again.
@@ -610,13 +658,22 @@ function erp_reconciliation_send($account_id, $options, $to, $created_by = 0)
         return array('success' => false, 'error' => lang('The store has no e-mail address to send from. Set one under Settings.'), 'field' => '_error');
     }
 
-    $data = erp_reconciliation_data($account_id, $options);
+    $letter = erp_outsider_lang(erp_account_language($account_id), function () use ($account_id, $options) {
+        $data = erp_reconciliation_letter_data($account_id, $options);
 
-    if ($data === false) {
+        return ($data === false) ? false : array(
+            'to_name' => (string) $data['account']['title'],
+            'html'    => erp_template_render(erp_reconciliation_template(), $data),
+            'subject' => lang(array('string' => '{var:1} - account reconciliation as of {var:2}', 'vars' => array(ORGANIZATION_NAME, $data['letter']['as_of']))),
+            'body'    => erp_reconciliation_mail_html($data),
+        );
+    });
+
+    if ($letter === false) {
         return array('success' => false, 'error' => lang('The account could not be found.'), 'field' => '_error');
     }
 
-    $pdf = erp_invoice_pdf(erp_template_render(erp_reconciliation_template(), $data));
+    $pdf = erp_invoice_pdf($letter['html']);
 
     if ($pdf === false) {
         return array('success' => false, 'error' => lang('The PDF library is not installed.'), 'field' => '_error');
@@ -630,13 +687,13 @@ function erp_reconciliation_send($account_id, $options, $to, $created_by = 0)
 
     $sent = email(array(
         'to'                 => $to,
-        'to_name'            => (string) $data['account']['title'],
+        'to_name'            => $letter['to_name'],
         'from_name'          => ORGANIZATION_NAME,
         'from_email_address' => $sender,
         'reply_to'           => $sender,
-        'subject'            => lang(array('string' => '{var:1} - account reconciliation as of {var:2}', 'vars' => array(ORGANIZATION_NAME, $data['letter']['as_of']))),
+        'subject'            => $letter['subject'],
         'format'             => 'html',
-        'body'               => erp_reconciliation_mail_html($data),
+        'body'               => $letter['body'],
         'type'               => 'system',
         'attachments'        => array(
             array(

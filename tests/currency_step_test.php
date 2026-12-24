@@ -465,3 +465,280 @@ function pg_test_currency_step_return_lines($lines)
 
 	return $lines;
 }
+
+// Two lines as a checkout in yen charged them: 1,999 with 10% and 980 with
+// 8%, less a discount of 447, with a tax of 237.
+function pg_test_currency_step_part_lines()
+{
+	return array(
+		1 => array('price' => 199900, 'quantity' => 1, 'tax_total' => 20000, 'tax_rate' => '10.000'),
+		2 => array('price' => 98000, 'quantity' => 1, 'tax_total' => 7800, 'tax_rate' => '8.000'),
+	);
+}
+
+// The refund worked out from the lines that come back: whole yen that add
+// up to what the goods cost, however the pieces are split over returns.
+function test_currency_step_refund_of_lines()
+{
+	$lines = pg_test_currency_step_part_lines();
+	$first = pg_return_refund_estimate($lines, array(1 => 1), 44700, 100, 23700);
+	$second = pg_return_refund_estimate($lines, array(2 => 1), 44700, 100, 23700, array(1 => 1));
+	pg_assert_same(186900, $first, '1,999 less 300 with a tax of 170');
+	pg_assert_same(90000, $second, '980 less 147 with a tax of 67');
+	pg_assert_same(276900, pg_return_refund_estimate($lines, array(1 => 1, 2 => 1), 44700, 100, 23700), 'both together');
+
+	// 3 x 1,000 less 100 with 10%: 3,190 cannot be shared in three.
+	$three = array(5 => array('price' => 100000, 'quantity' => 3, 'tax_total' => 30000, 'tax_rate' => '10.000'));
+	$seen = array();
+	foreach (array(0, 1, 2) as $earlier) {
+		$seen[] = pg_return_refund_estimate($three, array(5 => 1), 10000, 100, 29000, array(5 => $earlier));
+	}
+	pg_assert_same(319000, array_sum($seen), 'three returns of a piece');
+	foreach ($seen as $minor) {
+		pg_assert_same(0, $minor % 100, 'whole yen');
+	}
+
+	// A line below zero comes back with the goods, whole and to the last yen.
+	$credit = array(
+		1 => array('price' => 100000, 'quantity' => 3, 'tax_total' => 0, 'tax_rate' => '0.000'),
+		2 => array('price' => -10000, 'quantity' => 1, 'tax_total' => 0, 'tax_rate' => '0.000'),
+	);
+	$one = pg_return_refund_estimate($credit, array(1 => 1), 0, 100, 0);
+	$two = pg_return_refund_estimate($credit, array(1 => 2), 0, 100, 0, array(1 => 1));
+	pg_assert_same(96700, $one);
+	pg_assert_same(290000, $one + $two);
+
+	// An order charged in hundredths before, and every currency with
+	// decimals: the figures as they were. KWD is kept in hundredths too.
+	$old = array(1 => array('tax_total' => 19990) + $lines[1], 2 => array('tax_total' => 7840) + $lines[2]);
+	pg_assert_same(pg_return_refund_estimate($old, array(1 => 1), 44700), pg_return_refund_estimate($old, array(1 => 1), 44700, 100, 23655), 'charged in hundredths');
+	foreach (array('USD', 'EUR', 'KWD') as $code) {
+		pg_assert_same(1, pg_currency_minor_step($code), $code);
+		pg_assert_same(186896, pg_return_refund_estimate($old, array(1 => 1), 44700, pg_currency_minor_step($code), 23655), $code);
+	}
+}
+
+// The bonus of a refund given as store credit is whole in the refund's own
+// currency before the order's rate takes it to the shop's.
+function test_currency_step_refund_bonus()
+{
+	pg_assert_same(196200, pg_credit_refund_card_amount(186900, 5, 100), '5% of 1,869 is 93.45 -> 93');
+	pg_assert_same(196245, pg_credit_refund_card_amount(186900, 5), 'two decimals, as before');
+	pg_assert_same(206200, pg_credit_refund_card_amount_on(196900, 186900, 5, 100), 'the gift card part earns none');
+	pg_assert_same(206200, pg_credit_refund_cancel_card_amount(array('total' => 196900, 'payment' => 186900), 5, 100));
+
+	pg_assert_same(196200, pg_credit_refund_card_base(186900, 186900, 5, 1.0, 100), 'a yen shop');
+	pg_assert_same(1315, pg_credit_refund_card_base(186900, 186900, 5, 0.0067, 100), 'a yen market of a dollar shop: 1,962 yen at 0.0067 is $13.15');
+	pg_assert_same(158250, pg_credit_refund_card_base(1005, 1005, 5, 150.0, 1), 'a dollar order of a yen shop: the bonus in cents');
+
+	foreach (array('USD', 'EUR', 'KWD') as $code) {
+		pg_assert_same(196245, pg_credit_refund_card_base(186900, 186900, 5, 1.0, pg_currency_minor_step($code)), $code);
+	}
+}
+
+// Each line's tax in the exports: what the checkout charged, line by line.
+function test_currency_step_line_charged_taxes()
+{
+	$lines = array(
+		1 => array('amount' => 199900, 'rate' => '10.000', 'tax' => 20000),
+		2 => array('amount' => 98000, 'rate' => '8.000', 'tax' => 7800),
+	);
+	pg_assert_same(array(1 => 17000, 2 => 6700), pg_order_line_charged_taxes($lines, 44700, 23700, 100));
+	pg_assert_same(23700, pg_order_charged_tax($lines, 44700, 100), 'as the order');
+
+	$unrated = array(1 => array('rate' => null) + $lines[1], 2 => array('rate' => null) + $lines[2]);
+	$taxes = pg_order_line_charged_taxes($unrated, 44700, pg_order_charged_tax($unrated, 44700, 100), 100);
+	pg_assert_same(pg_order_charged_tax($unrated, 44700, 100), array_sum($taxes), 'no rate kept');
+	pg_assert_same(0, $taxes[1] % 100);
+
+	pg_assert_same(array(1 => 17100, 2 => 6700), pg_order_line_charged_taxes($lines, 44700, 23800, 100), 'a yen of rounding goes to the lines');
+
+	$before = array(1 => 16991, 2 => 6664);
+	pg_assert_same($before, pg_order_line_charged_taxes($lines, 44700, 23655, 100), 'an order charged in hundredths');
+	foreach (array('USD', 'EUR', 'KWD') as $code) {
+		pg_assert_same($before, pg_order_line_charged_taxes($lines, 44700, 23655, pg_currency_minor_step($code)), $code);
+	}
+}
+
+// The EU report: the lines' tax in the order's currency, then the shop's.
+function test_currency_step_oss_report()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_oss_report.php');
+	$line = array('quantity' => 1, 'alone' => false, 'country' => 'DE', 'stored' => true, 'goods' => true, 'donation' => false);
+	$lines = array(
+		1 => array('amount' => 199900, 'rate' => '10.000', 'tax' => 20000) + $line,
+		2 => array('amount' => 98000, 'rate' => '8.000', 'tax' => 7800) + $line,
+	);
+	$groups = function ($order, $lines, $base) {
+		list($order, $lines) = pg_oss_order_in_base($order + array('id' => 1, 'day' => '2026-12-20', 'discount' => 44700, 'tax' => 23700), $lines, $base);
+		$out = array();
+		foreach (pg_oss_report_add(pg_oss_report_empty(), $order, $lines)['stored'] as $group) {
+			$out[] = array($group['taxable'], $group['tax']);
+		}
+		return $out;
+	};
+
+	pg_assert_same(array(array(169900, 17000), array(83300, 6700)), $groups(array('charged_currency' => ''), $lines, 'JPY'), 'a yen shop');
+
+	$market = $groups(array('charged_currency' => 'JPY', 'charged_rate' => '0.0067'), $lines, 'USD');
+	pg_assert_same(array(array(1138, 114), array(559, 45)), $market, 'a yen market of a dollar shop');
+	pg_assert_same((int) round(23700 * 0.0067), array_sum(array_column($market, 1)), 'the order\'s tax in dollars');
+
+	list($order, $kept) = pg_oss_order_in_base(array('discount' => 0, 'tax' => 38000, 'day' => '2026-12-20', 'charged_currency' => ''), array(1 => array('rate' => null, 'tax' => 38000) + $lines[1]), 'JPY');
+	pg_assert_same(19.0, (float) $kept[1]['rate'], '380 yen of 1,999 (379.81) is the 19% of Germany');
+
+	foreach (array('USD', 'EUR', 'KWD') as $code) {
+		pg_assert_same(array(array(169905, 16991), array(83295, 6664)), $groups(array('charged_currency' => '', 'tax' => 23655), $lines, $code), $code);
+	}
+}
+
+// A subscription whose product costs another price now.
+function test_currency_step_subscription_price()
+{
+	$item = array('price' => 199900, 'quantity' => 1, 'tax_total' => 20000, 'tax_rate' => '10.000', 'today' => array('price' => '215500', 'rate' => 10.0, 'step' => 100));
+	pg_assert_same(237100, pg_subscription_price_amount($item, 215500), '2,155 and 216 of tax');
+	pg_assert_same(219900, pg_subscription_price_amount($item, 199900), 'the same price is the amount charged');
+	pg_assert_same(242000, pg_subscription_price_amount($item, 219955), 'a price typed 2,199.55 is 2,200 yen, as the cart charges it');
+
+	$renewal = pg_subscription_renewal_known_figures(242000, array('today' => array('price' => '219955', 'rate' => 10.0, 'step' => 100)) + $item);
+	pg_assert_same(220000, $renewal['price'], 'the renewal order\'s line');
+	pg_assert_same(22000, $renewal['tax']);
+
+	foreach (array('USD', 'EUR', 'KWD') as $code) {
+		$cents = array('tax_total' => 19990, 'today' => array('price' => '215555', 'rate' => 10.0, 'step' => pg_currency_minor_step($code))) + $item;
+		pg_assert_same(237111, pg_subscription_price_amount($cents, 215555), $code);
+	}
+}
+
+// The price a marketplace is told and the quantity prices of a product.
+function test_currency_step_shown_prices()
+{
+	pg_assert_same(219900, get_tax_inclusive_price(199900, 1, null, 10.0, true, 100), '1,999 and 200 of tax');
+	pg_assert_same(2200, get_tax_inclusive_price(1999, 1, null, 10.0, true, 100), 'a price typed 19.99 is 20');
+	pg_assert_same(2000, get_tax_inclusive_price(1999, 0, null, 10.0, true, 100), 'without tax too');
+	pg_assert_same(219890, get_tax_inclusive_price(199900, 1, null, 10.0, true), 'two decimals, as before');
+
+	$offers = array(array('quantity' => 3, 'amount' => 0, 'percentage' => '15'), array('quantity' => 6, 'amount' => 40050, 'percentage' => '0'));
+	pg_assert_same(array(array('quantity' => 3, 'price' => 169900), array('quantity' => 6, 'price' => 159900)), pg_offer_quantity_break_rows($offers, 199900, 199900, 100));
+	pg_assert_same(array(array('quantity' => 3, 'price' => 169915), array('quantity' => 6, 'price' => 159850)), pg_offer_quantity_break_rows($offers, 199900, 199900), 'as before');
+	pg_assert_same(169900, pg_offer_quantity_ceiling(199900, 199900, array(array('amount' => 0, 'percentage' => '15')), 100));
+	pg_assert_same(169915, pg_offer_quantity_ceiling(199900, 199900, array(array('amount' => 0, 'percentage' => '15'))), 'as before');
+
+	$one = array(array('amount' => 57930, 'rate' => 20, 'tax' => 11586));
+	pg_assert_same(5000, pg_order_installment_charge($one, 0, array(), 5000, 100), 'a charge in whole units is taken as quoted');
+}
+
+// Shipping and the surcharge on an invoice with their tax inside.
+function test_currency_step_charge_lines()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php');
+	$goods = array(
+		array('line_total' => 199900, 'discount_amount' => 30000, 'tax_rate' => 10.0, 'tax_total' => 17000),
+		array('line_total' => 98000, 'discount_amount' => 14700, 'tax_rate' => 8.0, 'tax_total' => 6700),
+	);
+	$charges = array('shipping' => array('Shipping', 78800), 'surcharge' => array('Surcharge', 11700));
+	$built = erp_order_charge_lines($goods, $charges, true, array('shipping'), 100);
+
+	foreach (array('shipping' => 78800, 'surcharge' => 11700) as $name => $gross) {
+		$sum = 0;
+		foreach ($built[$name] as $line) {
+			pg_assert_same(0, $line['line_total'] % 100, $name . ': the net');
+			pg_assert_same(0, $line['tax_total'] % 100, $name . ': the tax');
+			pg_assert_same($line['line_total'], $line['unit_price']);
+			$sum += $line['line_total'] + $line['tax_total'];
+		}
+		pg_assert_same($gross, $sum, $name . ' adds up to what was charged');
+	}
+
+	$before = erp_order_charge_lines($goods, $charges, true);
+	foreach (array('USD', 'EUR', 'KWD') as $code) {
+		pg_assert_same($before, erp_order_charge_lines($goods, $charges, true, array(), pg_currency_minor_step($code)), $code);
+	}
+	pg_assert_true(($before['shipping'][0]['tax_total'] % 100) !== 0, 'cents stay cents');
+
+	// Through the order.
+	$items = array(
+		array('id' => 1, 'product_id' => 7, 'product_name' => 'Chair', 'short_description' => '', 'quantity' => 1, 'price' => 199900, 'tax_total' => 20000, 'tax_rate' => '10.000'),
+		array('id' => 2, 'product_id' => 8, 'product_name' => 'Tea', 'short_description' => '', 'quantity' => 1, 'price' => 98000, 'tax_total' => 7800, 'tax_rate' => '8.000'),
+	);
+	foreach (array(0 => 27800, 44700 => 23700) as $discount => $tax) {
+		$invoice = erp_order_lines(array('discount' => $discount, 'tax' => $tax, 'shipping' => 78800, 'charged_currency' => 'JPY'), $items, true);
+		foreach ($invoice['lines'] as $line) {
+			pg_assert_same(0, $line['tax_total'] % 100, $line['description'] . ' at a discount of ' . $discount);
+		}
+	}
+}
+
+// Some pieces of an invoice's line given back, then the rest.
+function test_currency_step_part_return()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/returns.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_refund.php');
+	$line = array('id' => 1, 'product_id' => 7, 'description' => 'Chair', 'quantity' => 3, 'unit_code' => 'C62', 'unit_price' => 199900, 'line_total' => 599700,
+		'discount_amount' => 44800, 'tax_rate' => '10.000', 'tax_total' => 55500, 'returned_qty' => 0, 'remaining_qty' => 3,
+		'returned_tax' => 0, 'returned_line_total' => 0, 'returned_discount' => 0);
+
+	$first = erp_return_build(array($line), array(1 => 1), 100);
+	pg_assert_same(array(199900, 14900, 18500), array($first['lines'][0]['line_total'], $first['lines'][0]['discount_amount'], $first['lines'][0]['tax_total']));
+	pg_assert_same(199900, $first['lines'][0]['unit_price']);
+
+	$given = array('returned_qty' => 1, 'remaining_qty' => 2, 'returned_tax' => 18500, 'returned_line_total' => 199900, 'returned_discount' => 14900) + $line;
+	pg_assert_same($first, erp_return_build(array(array('money_step' => 100) + $line), array(1 => 1)), 'the step the lines were read with');
+	$rest = erp_return_build(array($given), array(1 => 2), 100);
+	pg_assert_same(610400, $first['totals']['grand_total'] + $rest['totals']['grand_total'], 'the two returns are the invoice');
+	pg_assert_same(0, $rest['totals']['tax_total'] % 100);
+
+	// A refund by lines keeps the quantities alone: what the first one gave
+	// is worked out again from them.
+	foreach (array(1, 2) as $count) {
+		$source = array('step' => 100, 'lines' => erp_order_refund_order_lines(array($line), array(array('id' => 9))));
+		$one = erp_order_refund_amount($source, array(9 => $count));
+		$source['lines'] = erp_order_refund_order_lines(array($line), array(array('id' => 9)), array(9 => $count), 100);
+		$two = erp_order_refund_amount($source, array(9 => 3 - $count));
+		pg_assert_same(610400, $one['amount'] + $two['amount'], $count . ' first');
+		pg_assert_same($two['amount'], erp_order_refund_line_prices($source['lines'][0], 200, 100)[3 - $count], 'the dialog\'s figure');
+
+		$noted = erp_order_refund_invoice_lines(array($line), array(1 => $count), 100);
+		$left = erp_order_refund_amount(array('step' => 100, 'lines' => $noted), array(1 => 3 - $count));
+		pg_assert_same(610400, $one['amount'] + $left['amount'], 'on an invoice, ' . $count . ' first');
+	}
+
+	// An invoice written in hundredths, and any currency with decimals.
+	$old = array('tax_total' => 55490) + $line;
+	pg_assert_same(erp_return_build(array($old), array(1 => 1)), erp_return_build(array($old), array(1 => 1), 100), 'an invoice in hundredths');
+	foreach (array('USD', 'EUR', 'KWD') as $code) {
+		$built = erp_return_build(array($old), array(1 => 1), pg_currency_minor_step($code));
+		pg_assert_same(array(14933, 18497), array($built['lines'][0]['discount_amount'], $built['lines'][0]['tax_total']), $code);
+	}
+}
+
+// Each caller names the currency its figures are in; none rounds money to
+// two decimals of its own.
+function test_currency_step_part_wiring()
+{
+	$root = PG_FUNCTIONS_DIR . '/includes/';
+	$wanted = array(
+		'fn/returns.php'            => array('pg_order_money_step((int) $order[\'id\'])', '$credit_rate, pg_order_money_step((int) $return[\'order_id\']))'),
+		'fn/order_export.php'       => array('(int) $order[\'tax\'], pg_currency_minor_step(pg_order_amount_currency($order'),
+		'fn/order_list.php'         => array("(int) \$order['tax'],\n                pg_currency_minor_step(pg_order_amount_currency(\$order"),
+		'fn/ecommerce.php'          => array('pg_offer_quantity_ceiling($list_cents, $own_cents, $campaigns, $step), $step)'),
+		'erp/returns.php'           => array('$lines[$index][\'money_step\'] = $step;'),
+		'api/outbound/connectors/base.php' => array('pg_currency_minor_step(BASE_CURRENCY_CODE)'),
+	);
+
+	foreach ($wanted as $file => $parts) {
+		$source = file_get_contents($root . $file);
+		foreach ($parts as $part) {
+			pg_assert_contains($part, $source, $file);
+		}
+	}
+
+	foreach (array('fn/returns.php', 'fn/store_credit_refunds.php', 'fn/subscription_renewal.php', 'fn/order_export.php', 'fn/tax_oss_report.php', 'erp/returns.php', 'erp/order_refund.php', 'erp/order_bridge.php', 'erp/money.php') as $file) {
+		foreach (file($root . $file) as $number => $code) {
+			// A percentage has two decimals in every currency.
+			if (strpos($code, '$percent') === false) {
+				pg_assert_same(0, preg_match('/\bround\(.*,\s*2\)/', $code), $file . ':' . ($number + 1) . ' rounds to two decimals: pg_round_to_step() with the currency\'s step');
+			}
+		}
+	}
+}

@@ -120,18 +120,24 @@ function erp_mail_invoice($invoice_id)
 }
 
 /**
- * Runs a builder of the text an invoice is e-mailed with: for an order's
- * invoice in the language the customer ordered in (pg_order_mail_lang()),
- * whoever issues or sends it; an invoice without an order keeps the
- * request's. The document itself stays in the store's language.
+ * Runs a builder of a document made out to an account, or of the text it
+ * is e-mailed with, in the document's language: for an order's the one the
+ * customer ordered in (pg_order_mail_lang()), otherwise the account's
+ * (erp_account_language()) - whoever issues, prints or sends it. The mail
+ * and the document attached to it both ask here.
  *
- * @param array    $invoice  From erp_mail_invoice()
+ * @param array    $invoice  From erp_mail_invoice(); order_id, account_id
+ *                           and legal_acceptance are read
  * @param callable $build
  * @return mixed  what the builder returns
  */
 function erp_mail_invoice_lang($invoice, callable $build)
 {
-    return ((int) ($invoice['order_id'] ?? 0) > 0) ? pg_order_mail_lang($invoice, $build) : $build();
+    if ((int) ($invoice['order_id'] ?? 0) > 0) {
+        return pg_order_mail_lang($invoice, $build);
+    }
+
+    return erp_outsider_lang(erp_account_language($invoice['account_id'] ?? 0), $build);
 }
 
 /**
@@ -371,9 +377,7 @@ function erp_mail_invoice_html($invoice, $message)
     $currency = strtoupper(trim((string) $invoice['currency']));
     $title = (trim((string) $invoice['account_title']) !== '') ? (string) $invoice['account_title'] : (string) ($invoice['live_account_title'] ?? '');
     $open = erp_mail_invoice_amount_due($invoice);
-    $date = function ($value) {
-        return ((string) $value > '0000-00-00') ? prepare_form_data_for_output((string) $value, 'date', false) : '';
-    };
+    $date = 'erp_document_date';
 
     $rows = array(
         array(erp_mail_invoice_kind($invoice), (string) $invoice['full_number']),

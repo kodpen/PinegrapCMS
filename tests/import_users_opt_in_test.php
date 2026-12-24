@@ -30,7 +30,7 @@ function import_users_opt_in_row(array $columns, array $row, $agreed)
 {
 	if (!function_exists('pg_contact_import_row_opt_in')) {
 		pg_assert_true(false, 'pg_contact_import_row_opt_in() is missing');
-		return array('values' => array(), 'refused' => null);
+		return array('values' => array(), 'refused' => null, 'silent' => null);
 	}
 
 	$read = pg_user_import_contact_row($row, array_values($columns), array_keys($columns), array());
@@ -69,8 +69,12 @@ function test_import_users_with_the_column_follows_the_column()
 	pg_assert_same(false, $yes['refused'], 'changes no other contact');
 
 	$empty = import_users_opt_in_row($columns, array('ada@example.com', ''), '1');
-	pg_assert_same('0', $empty['values']['opt_in'] ?? null, 'an empty cell is a no');
-	pg_assert_same(true, $empty['refused'], 'and counts as one');
+	pg_assert_same('0', $empty['values']['opt_in'] ?? null, 'an empty cell opts nobody in');
+	pg_assert_same(false, $empty['refused'], 'and takes no consent away');
+	pg_assert_same(true, $empty['silent'], 'but is counted');
+
+	$unknown = import_users_opt_in_row($columns, array('ada@example.com', 'vielleicht'), '1');
+	pg_assert_same(array(false, true), array($unknown['refused'], $unknown['silent']), 'a word that is neither yes nor no says as little');
 }
 
 function test_import_users_writes_the_answer()

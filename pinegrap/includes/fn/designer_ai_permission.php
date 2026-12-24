@@ -11,8 +11,8 @@
  * Assistants and agents name the permission by its Application Access label
  * and offer "Give the permission" to a person who may change that
  * application there. Nothing is given without that person's yes; the giving
- * is one write of the application's scopes, kept in the audit trail and
- * written to the Site Log.
+ * itself is the one of every assistant permission
+ * (pg_assistant_permission_give()).
  *
  * The rules (what is lacking, its label, who may give it, the scopes after)
  * are pure; pg_design_ai_permission() and pg_design_ai_give() read and write.
@@ -26,6 +26,8 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/assistant_permission.php');
 
 /**
  * The permissions an assistant's application needs to work on pages.
@@ -93,15 +95,7 @@ function pg_design_ai_lacking_labels($lacking, $groups)
  */
 function pg_design_ai_may_give($giver_role, $owner_role)
 {
-    if ((int) $giver_role > 1) {
-        return false;
-    }
-
-    if (($owner_role === null) || ((string) $owner_role === '')) {
-        return true;
-    }
-
-    return (int) $owner_role >= (int) $giver_role;
+    return pg_assistant_permission_may_give($giver_role, $owner_role, pg_design_ai_scopes(), ((int) $giver_role <= 1) ? pg_design_ai_scopes() : array());
 }
 
 /**
@@ -114,23 +108,7 @@ function pg_design_ai_may_give($giver_role, $owner_role)
  */
 function pg_design_ai_scopes_given($stored)
 {
-    $out = array();
-
-    foreach ((array) $stored as $scope) {
-        $scope = strtolower(trim((string) $scope));
-
-        if (($scope !== '') && ($scope !== 'design:read') && !in_array($scope, $out, true)) {
-            $out[] = $scope;
-        }
-    }
-
-    if (!in_array('design:write', $out, true)) {
-        $out[] = 'design:write';
-    }
-
-    sort($out);
-
-    return $out;
+    return pg_assistant_permission_scopes_given($stored, array('design:write'));
 }
 
 /**
@@ -215,47 +193,7 @@ function pg_design_ai_scope_groups()
  */
 function pg_design_ai_give($user, $agent)
 {
-    $fail = function ($error) {
-        return array('ok' => false, 'error' => $error, 'app_name' => '');
-    };
+    $given = pg_assistant_permission_give($user, $agent, pg_design_ai_scopes());
 
-    if (!in_array($agent, array('claude', 'ai'), true)) {
-        return $fail(lang('Sorry, we could not accept your request.'));
-    }
-
-    $permission = pg_design_ai_permission($agent, $user);
-
-    if (!$permission) {
-        return $fail(($agent === 'claude') ? lang('No application is chosen for Claude.') : lang('No application is chosen for Pinegrap AI.'));
-    }
-
-    if (empty($permission['lacking'])) {
-        return array('ok' => true, 'error' => '', 'app_name' => $permission['app_name']);
-    }
-
-    if (!$permission['may_give']) {
-        return $fail(lang('An administrator gives this permission in Application Access.'));
-    }
-
-    $app_id = (int) $permission['app_id'];
-    $stored = json_decode((string) db_value("SELECT scopes FROM api_apps WHERE id = '" . $app_id . "'"), true);
-    $before = function_exists('pg_audit_fetch') ? pg_audit_fetch('api_apps', $app_id) : array();
-
-    $done = db("UPDATE api_apps SET scopes = '" . escape(json_encode(pg_design_ai_scopes_given(is_array($stored) ? $stored : array()))) . "', updated_timestamp = UNIX_TIMESTAMP()
-        WHERE id = '" . $app_id . "'");
-
-    if ($done === false) {
-        return $fail(lang('The permission could not be given.'));
-    }
-
-    if (function_exists('pg_audit_record')) {
-        pg_audit_record('update', 'api_apps', $app_id, (array) $before);
-    }
-
-    log_activity(lang(array(
-        'string' => 'API application ({var:1}) was given the permission Page design for {var:2}.',
-        'vars'   => array($permission['app_name'], ($agent === 'claude') ? 'Claude' : 'Pinegrap AI'),
-    )), (string) ($_SESSION['sessionusername'] ?? ''));
-
-    return array('ok' => true, 'error' => '', 'app_name' => $permission['app_name']);
+    return array('ok' => $given['ok'], 'error' => $given['error'], 'app_name' => $given['app_name']);
 }

@@ -426,11 +426,9 @@ function ws_ai_pk_show($type, $name, $value)
  */
 function ws_ai_pk_step_text($step)
 {
-    $day = explode('-', (string) ($step['day'] ?? ''));
-
     return implode(' · ', array_filter(array(
         (string) ($step['title'] ?? ''),
-        (count($day) === 3) ? $day[2] . '.' . $day[1] . '.' . $day[0] : '',
+        ws_customer_date_text((string) ($step['day'] ?? '')),
         !empty($step['done']) ? lang('Done') : '',
     ), 'strlen'));
 }

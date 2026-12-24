@@ -192,6 +192,9 @@
             var chosenText = el("span", "pg-dash-item-text");
             var every = button("pg-button pg-button-ghost pg-button-sm", L.every);
             var said = status();
+            // How the picked metric counts gift cards: sold with everything
+            // counted, left out of one product group's money.
+            var cards = el("p", "form-text");
             var value = {id: 0};
             var timer = null;
             var asked = 0;
@@ -212,6 +215,7 @@
                 chosenText.textContent = name;
                 chosen.hidden = !id;
                 input.hidden = !!id;
+                cards.textContent = id ? L.cards : L.paid;
                 found.textContent = "";
                 said.textContent = "";
                 if (!id) {
@@ -222,6 +226,7 @@
             function redraw() {
                 var k = kind();
                 row.hidden = !k;
+                cards.hidden = (data.net || []).indexOf(metric.value) === -1;
                 input.placeholder = (L.find || {})[k] || "";
                 pick(0, "");
             }
@@ -285,6 +290,7 @@
             row.appendChild(input);
             row.appendChild(chosen);
             row.appendChild(found);
+            row.appendChild(cards);
             row.appendChild(said);
             form.appendChild(row);
             redraw();
@@ -557,6 +563,9 @@
         main.appendChild(el("span", "pg-dash-goal-figure", goal.value + " " + goal.of));
         if (goal.only) {
             main.appendChild(el("span", "pg-dash-item-note pg-dash-goal-only-note", goal.only));
+        }
+        if (goal.cards) {
+            main.appendChild(el("span", "pg-dash-item-note pg-dash-goal-only-note", goal.cards));
         }
         var tone = el("span", "pg-dash-item-note", goal.note);
         tone.setAttribute("data-tone", goal.tone);
@@ -870,6 +879,9 @@
             top.appendChild(tone);
             if (goal.only) {
                 top.appendChild(el("span", "pg-dash-item-note pg-dash-goal-only-note", goal.only));
+            }
+            if (goal.cards) {
+                top.appendChild(el("span", "pg-dash-item-note pg-dash-goal-only-note", goal.cards));
             }
             body.appendChild(top);
 

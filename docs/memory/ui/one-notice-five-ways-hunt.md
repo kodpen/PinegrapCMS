@@ -12,8 +12,8 @@ description: Bug hunt of one piece of news on its five ways to a person (bell, e
 | Mention | the person | yes, after a minute while they look at the Workspace | no | no |
 | Task due | its people, else its creator | yes | yes | due today, overdue |
 | Approval that waits | who is asked | yes | only somebody outside the team | yes |
-| Customer's reply by e-mail | the conversation's holder | yes | no | unanswered ones |
-| Customer's WhatsApp message | who may open the contact | yes, once an hour while unread; the holder alone when one is told | no | no |
+| Customer's e-mail or SMS | the conversation's holder, else the people of the box | yes, once an hour a conversation while nobody holds it | no | unanswered ones |
+| Customer's WhatsApp message | as an e-mail; without a conversation who may open the contact | yes, as an e-mail; once an hour while unread | no | no |
 | Return asked | who manages orders | yes | no | no |
 | Booking | nobody (#19190) | no | no | no |
 | Sold out, low stock | order right; ERP right | low stock only | no | yes |

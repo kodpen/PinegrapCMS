@@ -32,10 +32,13 @@ function router_redirects_test_source($relative)
 function test_router_redirects_answer_zero_address_is_completed_like_301()
 {
 	$router = router_redirects_test_source('router.php');
-	$case = (string) substr($router, (int) strpos($router, "case 'url':"));
-	$case = (string) substr($case, 0, (int) strpos($case, 'exit();'));
+	$answer = (string) substr($router, (int) strpos($router, 'function router_short_link_answer('));
+	$answer = (string) substr($answer, 0, (int) strpos($answer, "\n}\n"));
+	$case = (string) substr($answer, (int) strpos($answer, "    if (\$to_address) {\n"));
+	$case = (string) substr($case, 0, (int) strpos($case, "\n    }\n"));
 
-	pg_assert_contains('pg_short_link_location($short_link, array(), $carried,', $case, 'the address comes from pg_short_link_location()');
+	pg_assert_contains('$query = $carried;', $case, 'nothing else goes along');
+	pg_assert_contains('$location = pg_short_link_location($short_link, $captures, $query,', $answer, 'the address comes from pg_short_link_location()');
 	pg_assert_contains('$carried = pg_short_link_carried_query(', $case, 'only the tracking code is taken along');
 	pg_assert_true(strpos($case, 'REQUEST_URL') === false, 'never the visitor\'s query');
 	pg_assert_true(strpos($case, 'parse_url($short_link') === false, 'the address is not rebuilt from parse_url()');
@@ -82,8 +85,8 @@ function test_router_redirects_cart_link_of_a_closed_language()
 	$call = strpos($router, "\nrouter_closed_language_cart_link(");
 
 	pg_assert_true($call !== false, 'the router asks');
-	pg_assert_true($call > strpos($router, "case 'url':"), 'after the files and the short links');
-	pg_assert_true($call < strpos($router, "define('PG_SHORT_LINK_PATH'"), 'before the page lookup');
+	pg_assert_true($call > strpos($router, "\n    router_short_link_answer("), 'after the files and the short links');
+	pg_assert_true($call < strpos($router, "define('PG_SHORT_LINK_PATH', \$short_link_name)"), 'before the page lookup');
 
 	$body = (string) substr($router, (int) strpos($router, 'function router_closed_language_cart_link('));
 	$body = (string) substr($body, 0, (int) strpos($body, "\n}\n"));

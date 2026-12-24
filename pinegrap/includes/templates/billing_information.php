@@ -82,7 +82,7 @@ if (!defined('PG_INIT_LOADED')) {
 		<input type="email" name="billing_email_address" id="billing_email_address" class="form-control">
 	</div>
 	<div class="form-group">
-		<label for="tax_number"><?=h(lang('VKN / TCKN'))?></label>
+		<label for="tax_number"><?=h(pg_vat_tax_number_label())?></label>
 		<input type="text" name="tax_number" id="tax_number" class="form-control">
 	</div>
 	<div class="form-group">
