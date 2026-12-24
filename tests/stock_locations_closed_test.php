@@ -210,6 +210,26 @@ function test_stock_closed_put_back_note()
 	pg_assert_same('location_closed', pg_stock_put_back_notes_of(array($move), $places['orders'], $locations)[0]['reason'], 'turned off as well: closed is what matters');
 }
 
+function test_stock_closed_tracking_off_says_what_is_no_longer_kept()
+{
+	pg_stock_closed_forgotten();
+	pg_assert_same('', pg_stock_closed_forgotten_text());
+
+	pg_stock_closed_forgotten('Repairs', 4);
+	pg_stock_closed_forgotten('Repairs', 3);
+	pg_stock_closed_forgotten('Returns', 2);
+	$text = pg_stock_closed_forgotten_text();
+	pg_assert_contains('Repairs (7), Returns (2)', $text, 'one sentence, added up over the products of the save');
+	pg_assert_same('', pg_stock_closed_forgotten_text(), 'said once');
+
+	$sync = stock_closed_test_function('includes/fn/stock_locations.php', 'pg_stock_tracking_sync');
+	pg_assert_true(strpos($sync, 'pg_stock_closed_forgotten($row') < strpos($sync, 'DELETE product_stock'), 'read before the rows go');
+
+	foreach (array('edit_product.php', 'edit_products.php', 'import_products.php', 'includes/explorer/handle_products_bulk.php', 'includes/api/resources/products.php', 'includes/workspace/changes.php') as $relative) {
+		pg_assert_contains('pg_stock_closed_forgotten_text()', stock_closed_test_source($relative), $relative . ' says it');
+	}
+}
+
 function test_stock_closed_words_on_count_and_card()
 {
 	pg_assert_contains('Repairs', erp_stock_count_locations_text(stock_closed_test_locations()), 'a count says to leave the closed shelf out');

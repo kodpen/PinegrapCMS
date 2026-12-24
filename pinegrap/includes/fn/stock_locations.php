@@ -607,7 +607,9 @@ function pg_stock_seed_product($product_id, $default_id)
  * have switched it: a product that does not track stock has no rows (they
  * are deleted, no move: the total is unchanged), a tracked product with no
  * row gets its default row from its total, as the first location seeds
- * every product. Rerunnable; nothing without locations.
+ * every product. Rerunnable; nothing without locations. Units at a location
+ * closed to sale are not in the total that stays, so they are kept nowhere
+ * any more: the screen says so (pg_stock_closed_forgotten_text()).
  *
  * @param int[] $product_ids
  * @return void
@@ -628,6 +630,16 @@ function pg_stock_tracking_sync(array $product_ids)
 
     $list = "'" . implode("', '", $ids) . "'";
 
+    foreach (pg_stock_closed_ready() ? db_items("SELECT stock_locations.name, SUM(product_stock.quantity) AS units
+        FROM product_stock
+        INNER JOIN products ON products.id = product_stock.product_id
+        INNER JOIN stock_locations ON stock_locations.id = product_stock.location_id
+        WHERE (product_stock.product_id IN (" . $list . ")) AND (products.inventory <> '1')
+            AND (stock_locations.closed_to_sale = '1') AND (product_stock.quantity > 0)
+        GROUP BY stock_locations.id, stock_locations.name") : array() as $row) {
+        pg_stock_closed_forgotten($row['name'], $row['units']);
+    }
+
     db("DELETE product_stock FROM product_stock
         INNER JOIN products ON products.id = product_stock.product_id
         WHERE (product_stock.product_id IN (" . $list . ")) AND (products.inventory <> '1')");
@@ -635,6 +647,51 @@ function pg_stock_tracking_sync(array $product_ids)
     foreach (db_values("SELECT id FROM products WHERE (id IN (" . $list . ")) AND (inventory = '1')") as $product_id) {
         pg_stock_seed_product((int) $product_id, pg_stock_default_location());
     }
+}
+
+/**
+ * The units at locations closed to sale that this request stopped keeping,
+ * since their products no longer track stock. With a name they are added,
+ * without one what was kept is answered and cleared.
+ *
+ * @param string|null $name
+ * @param int         $units
+ * @return array location name => units
+ */
+function pg_stock_closed_forgotten($name = null, $units = 0)
+{
+    static $kept = array();
+
+    if ($name !== null) {
+        $kept[(string) $name] = ($kept[(string) $name] ?? 0) + (int) $units;
+
+        return $kept;
+    }
+
+    $answer = $kept;
+    $kept = array();
+
+    return $answer;
+}
+
+/**
+ * The one sentence a save says about them, for all its products. Plain text.
+ *
+ * @return string '' when there are none
+ */
+function pg_stock_closed_forgotten_text()
+{
+    $places = array();
+
+    foreach (pg_stock_closed_forgotten() as $name => $units) {
+        $places[] = $name . ' (' . pg_format_number($units, 0) . ')';
+    }
+
+    if (!$places) {
+        return '';
+    }
+
+    return lang(array('string' => 'Stock tracking was switched off, so the units at locations closed to sale are no longer kept: {var:1}.', 'vars' => array(implode(', ', $places))));
 }
 
 /**

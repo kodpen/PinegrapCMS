@@ -1037,6 +1037,12 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
             'vars' => $quantity_too_large));
     }
 
+    $stock_forgotten = pg_stock_closed_forgotten_text();
+
+    if ($stock_forgotten !== '') {
+        $message .= ' ' . $stock_forgotten;
+    }
+
     if ($set_refusals) {
         $message .= ' ' . pg_variant_set_switch_sentence(array_values($set_refusals), 'db_value', lang('These products were not added to the variant set, because they do not fit its other products:'));
     }

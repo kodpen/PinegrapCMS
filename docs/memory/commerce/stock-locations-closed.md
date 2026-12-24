@@ -27,8 +27,8 @@ module: stock_locations_closed, stock_locations, stock_moves
 ## What does a transfer do?
 - Between an open and a closed location the total changes: sold-out mark, `inventory.changed` (source `transfer`) and the marketplace queue, after the commit; the notice says from what to what. This is how repaired goods come back on sale.
 
-## What is left?
-- Switching a product's stock tracking off deletes its rows (`stock-locations-total-writers.md`): the units at a closed location are then forgotten, as only the total is kept.
+## What when stock tracking is switched off?
+- The product's rows are deleted, as before (`stock-locations-total-writers.md`), and only the total stays, so units at a closed location are kept nowhere. The save says so in one sentence, location and units (`pg_stock_closed_forgotten_text()`): Edit Product, both bulk edits, import, Workspace, `warnings` in the API's answer.
 
 Tests: `tests/stock_locations_closed_test.php`; it lists every file that reads `product_stock`.
 

@@ -210,6 +210,9 @@ if ($_POST) {
         ? lang(array('string' => 'The stock of this product changed while the screen was open: it is now {var:1}; the count you typed was not saved.', 'vars' => array((int) $result['stock_kept'])))
         : '';
 
+    // Tracking switched off: what a location closed to sale held.
+    $stock_warning = trim($stock_warning . ' ' . h(pg_stock_closed_forgotten_text()));
+
     // Switched off with this save: where the product goes on being sold.
     $off_sale_warning = pg_product_switched_off_sentence($on_sale_before);
 
