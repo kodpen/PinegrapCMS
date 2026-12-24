@@ -11,6 +11,7 @@ module: application_my_reviews, collections
 - The scoring screen linked an upload at its site address. `get_file.php` opens it to those who may read the record, so before the entry was published an outside juror got the sign-in page and a panel reviewer a 403.
 - Now the link is the review's own page with `&file=<id>` (`my_reviews.php`, `application_juror.php`). `pg_application_review_file_send()` runs after the page's own check (own review, not removed, link open) and sends only a file the screen shows: of that entry, not in a field blind review hides, not office use only. The upload folder's access is not asked.
 - A picture or PDF is shown, anything else is downloaded; `private, no-store`.
+- The files follow what the screen shows: a panel reviewer who still reads their sent review opens its files there; an outside juror's link ends with the round.
 
 ## What else was fixed?
 - A form's image field took a HEIC named `image.jpg` and refused `IMG_1.HEIC` without advice (`platform/heic-photo-refused.md`).
