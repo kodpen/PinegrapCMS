@@ -438,7 +438,7 @@ function ws_home_calendar_rows($items, $start, $end, $now)
 
         $all_day = !empty($event['all_day']);
         $from = max((int) $start, (int) $event['starts_at']);
-        $to = min((int) $end, (int) $event['ends_at']);
+        $to = min((int) $end + 1, (int) $event['ends_at']);
 
         $rows[] = array(
             'id'          => (int) ($event['id'] ?? 0),
@@ -446,7 +446,8 @@ function ws_home_calendar_rows($items, $start, $end, $now)
             'kind'        => (string) ($event['kind'] ?? ''),
             'all_day'     => $all_day,
             'time'        => $all_day ? '' : date('H:i', $from),
-            'until'       => $all_day ? '' : date('H:i', $to),
+            // "24:00" when it runs on past the day, as the calendars say.
+            'until'       => ws_calendar_until($event, (int) $end + 1),
             'now'         => !$all_day && ($from <= $now) && ($now < $to),
             'past'        => !$all_day && ($to <= $now),
             'meeting_url' => (string) ($event['meeting_url'] ?? ''),
