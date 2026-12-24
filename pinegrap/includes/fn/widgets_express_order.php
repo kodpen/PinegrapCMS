@@ -5302,6 +5302,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     $_eo_label_exp_past     = json_encode((string)lang('The card expiry date has already passed.'));
 
     $_eo_ship_drawn   = (int)($totals['shipping_drawn'] ?? 0);
+    $_eo_ship_untaxed = json_encode((string)($totals['shipping_untaxed'] ?? ''), JSON_HEX_TAG);
     $_eo_ship_charged = (int)($totals['shipping'] ?? $_eo_ship_drawn);
     $_eo_total_shown  = (int)($totals['total'] ?? 0);
     $_eo_gift_drawn   = (int)($totals['gift_card_discount'] ?? 0);
@@ -5332,6 +5333,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     var DATE_FORMAT = {$date_format_json};
     var SHIP_DRAWN   = {$_eo_ship_drawn};
     var SHIP_CHARGED = {$_eo_ship_charged};
+    var SHIP_UNTAXED = {$_eo_ship_untaxed};
     var TOTAL_SHOWN  = {$_eo_total_shown};
     // What the applied gift cards pay of the drawn total, what they hold
     // (store credit apart) and the part of the total credit cannot pay.
@@ -5613,6 +5615,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         TOTAL_CARD = json.total_with_surcharge;
         SHIP_DRAWN   = json.shipping_drawn;
         SHIP_CHARGED = json.shipping;
+        SHIP_UNTAXED = json.shipping_untaxed || '';
         OTHER_LINES = json.discount + json.tax;
         GIFT_DRAWN  = json.gift_card_discount;
         GIFT_CREDIT = json.gift_card_credit;
@@ -5959,6 +5962,21 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     // the order's tax rates need it (pg_order_charges_reachable() on the
     // server). With none picked it is the stored one, or none where no
     // method serves the address.
+    // The line under the shipping that says it is without tax, as the server
+    // worded it; it goes while nothing is charged.
+    function drawUntaxedNote(show) {
+        document.querySelectorAll('.pg-eo-shipping-formatted').forEach(function (el) {
+            var note = el.querySelector('.pg-shipping-untaxed');
+            if (note) note.remove();
+            if (!show) return;
+            note = document.createElement('small');
+            note.className = 'pg-shipping-untaxed text-muted';
+            note.style.display = 'block';
+            note.textContent = SHIP_UNTAXED;
+            el.style.textAlign = 'end';
+            el.appendChild(note);
+        });
+    }
     function redrawShipping() {
         var total = 0, picked = form.querySelectorAll('input.pg-eo-method-radio:checked');
         picked.forEach(function (r) {
@@ -5969,6 +5987,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         if (RIDS.length) {
             drawFigure('shipping', shipCents > 0 ? visitorMoney(shipCents) : (picked.length ? {$_eo_label_free} : '—'));
         }
+        drawUntaxedNote(SHIP_UNTAXED !== '' && shipCents > 0);
         recomputeSidebarTotal(shipCents);
     }
     function recomputeSidebarTotal(shipCents) {
