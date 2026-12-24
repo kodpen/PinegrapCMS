@@ -986,7 +986,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'OrderPaymentUndo',
 			'summary' => 'Take a recorded payment back',
-			'description' => 'Puts an order whose payment was recorded by mistake back to waiting for it, as Take Back Payment Received on the order screen does. Only a bank transfer, cash on delivery or a card the store charges by hand; no money moves and the customer is not told. The invoice, labels and access already given stay. 409 payment_not_undoable with the reason for any other payment, a cancelled order, or one with a refund or a return. A repeat answers changed false.',
+			'description' => 'Puts an order whose payment was recorded by mistake back to waiting for it, as Take Back Payment Received on the order screen does. Only a bank transfer, cash on delivery or a card the store charges by hand; no money moves and the customer is not told. What ran when it was recorded stays: the invoice, a label, a form record or booking marked paid. 409 payment_not_undoable with the reason for any other payment, a cancelled order, or one with a refund or a return. A repeat answers changed false.',
 			'details' => 'paid_invoice is the number of the order\'s ERP invoice that still reads paid: its receipt is cancelled in Accounting when the money did not arrive. auto_cancel_days is given when the order is older than the days after which the store cancels unpaid orders by itself, so it may be cancelled soon. Both are null otherwise. The part the gift cards did not cover cannot be put back, on the screen neither.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)

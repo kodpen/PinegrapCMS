@@ -205,6 +205,21 @@ function test_api_plugin_scopes_money_path_handlers_ask_the_gate()
 	pg_assert_true($gate < strpos($cancel, 'api_dry_run_stop('), 'before the dry run stops');
 }
 
+// A cancelled order's refund as store credit asks the gate before the order is
+// read and before the dry run stops; the manual record never asks it.
+function test_api_plugin_scopes_order_store_credit_asks_the_gate()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/order_payment_refund.php');
+	$start = strpos($source, 'function api_orders_refund_record(');
+	$body = substr($source, (int) $start, (int) strpos($source, "\n}\n", (int) $start) - (int) $start);
+	$gate = strpos($body, 'api_order_refund_money_gate()');
+
+	pg_assert_true(($start !== false) && ($gate !== false), 'store credit asks the gate');
+	pg_assert_true($gate > strpos($body, 'if ($credit) {'), 'only the store credit path asks it');
+	pg_assert_true($gate < strpos($body, 'api_order_money_row('), 'before the order is read');
+	pg_assert_true($gate < strpos($body, 'api_dry_run_stop('), 'before the dry run stops');
+}
+
 // Cancelling an order over the API asks the gate as soon as the move is
 // known to be a cancel: before the other checks and before the dry run stops,
 // so nothing is written and a dry run is refused too.

@@ -35,7 +35,11 @@ module: order_refund_processed
 ## What may an app connected by sign-in do?
 - Everything but `store_credit` (`moves_money_path`, 403 `moves_money_closed`, a dry run too): the other calls move no money, credit is money to spend, as `customers.credit.issue`.
 
+## Why has recording a payment no money mark?
+- With the ERP on it writes the automatic invoice and its account line, no till, bank or cheque row (tried 2026-12-24). A step that posts the automatic receipt when an order is paid (`includes/erp/auto_receipts.php` holds its setting) makes it move till money: the route needs `moves_money_path` then.
+- The undo leaves what ran at the payment, as the screen does (`workflow/decisions-made-product-278.md`). Access sold with an order is given when it is placed, not when it is paid.
+
 ## What is left out?
-- The refund through the payment service: the panel offers it only on an order that is not cancelled, so a cancelled one is refused it everywhere.
+- The refund through the payment service: the panel offers it only on an order that is not cancelled, so a cancelled one is refused it everywhere (architect, 2026-12-24).
 
 Tests: `tests/api_order_payment_refund_test.php`. Related: docs/memory/commerce/gift-card-short-awaiting-payment.md, docs/memory/commerce/payment-refunds.md, docs/memory/commerce/store-credit-refunds.md, docs/memory/api/api-moves-money-path.md

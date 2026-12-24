@@ -230,19 +230,6 @@ function test_api_order_payment_refund_write_through_the_screens_functions()
 	pg_assert_contains("(\$plan !== \$only)", pg_test_function_source('pg_order_record_payment'));
 }
 
-// Store credit is money to spend: its path asks the gate first of all, so a
-// dry run of an app connected by sign-in is refused too.
-function test_api_order_refund_store_credit_asks_the_money_gate_first()
-{
-	$source = pg_test_function_source('api_orders_refund_record');
-	$gate = strpos($source, 'api_order_refund_money_gate()');
-
-	pg_assert_true($gate !== false);
-	pg_assert_true($gate < strpos($source, 'api_order_money_row('));
-	pg_assert_true($gate < strpos($source, 'api_dry_run_stop('));
-	pg_assert_contains('if ($credit) {', substr($source, 0, $gate));
-}
-
 function test_api_order_payment_refund_routes()
 {
 	$routes = array();
