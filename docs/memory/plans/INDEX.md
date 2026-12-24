@@ -51,6 +51,7 @@
 - canvas-3d-drawings-assistant.md: Plan canvas-3d-drawings: what an assistant reads, calls and is told so that it draws well within its eight model calls, and what the trial with the model behind Pinegrap AI showed
 - canvas-3d-drawings-contract.md: Plan canvas-3d-drawings: the calls of the Kodpen API's /3d address as a site sends them: the key, what is ordered (draft, final, turn, loop), what an id does, every refusal
 - canvas-3d-drawings-layer.md: Plan canvas-3d-drawings: what a 3D drawing is on a canvas: a picture layer with its recipe, draft first and full size after, what keeps or drops the recipe, words laid on a thing and moved with it
+- canvas-3d-drawings-platform.md: 3D drawings plan: what the owner and the platform side settled on 2026-12-24 after the plan was written: names by language, long drawings, status, licence, site mark, a key's share, instructions
 - canvas-3d-drawings-rules.md: Plan canvas-3d-drawings: what the software does with the /3d address: when 3D is offered, how an id is made, waiting, each refusal's sentence, what is kept, who may draw, what leaves the site
 - canvas-3d-drawings-steps-2.md: TH4 and TH5 of plans/canvas-3d-drawings.md: words and pictures laid on a thing, moved with it and fitted in every language; the tools read_3d_guide and draw_3d of both assistants on the open canvas
 - canvas-3d-drawings-steps-3.md: TH6-TH8 of plans/canvas-3d-drawings.md: a talk's design and a channel's canvas with later changes, the API, MCP and a picture for Files, the editor's 3D mode where a person finds a thing and places it
@@ -90,6 +91,7 @@
 - features-merged-2.md: Plan (owner 2026-12-22), second file of the merging steps: the log screens share period, search, figures, clear button and failure notice; one read and one card of a person; LG, PN steps
 - features-merged-3.md: Plan (owner 2026-12-22), third file of the merging steps: calendars share the repeat rule, the .ics text, the weeks of a month and one grid; the panel's site calendar on that grid; CL steps
 - features-merged.md: Plan (owner 2026-12-22): the merging steps the six censuses of plan merge-candidates-census give: one search window and one list of record kinds, one task row, one file reader; SM, TM, FD steps
+- file-manager-artifacts.md: Plan (owner 2026-12-24, poll 481): the File Manager's Artifacts view of what was made in the Artifact Canvas: pictures, animations, videos, presentations; steps AV1-AV4
 - file-screens-removal-jobs.md: Plan file-screens-removal, read on development 2026-12-14: who reaches Edit File and Edit Design File, what each still does alone and how its new place is drawn
 - file-screens-removal-upload.md: Plan file-screens-removal, read on development 2026-12-14: Upload File (add_file.php) is the upload door of other screens and the cloud picker's only place; where both go
 - file-screens-removal.md: Plan (owner 2026-12-14): Edit File, Edit Design File and Upload File are removed once the File Manager does everything they alone do; the order and the steps
@@ -166,7 +168,6 @@
 - storefront-api-routes-checkout.md: Storefront API design note: checkout routes (create from cart, totals, payment intent through the payment driver layer, confirm), the totals functions they call, guest checkout
 - storefront-api-routes-customer.md: Storefront API design note: customer routes (sign-in, sign-up, refresh, sign-out, password reset, profile, orders, addresses, returns) with scopes, limits and the website code each one calls
 - subscription-address.md: Plan (owner 2026-12-23): a subscription keeps a delivery address the customer and the shop choose from the address book, renewals go to it, receipts to the current e-mail; steps SA1-SA3
-- subscription-card-without-payment.md: Plan (owner 2026-12-23): a subscription whose order charges nothing today still saves the card on iyzico and Stripe, opens and renews; steps CS1-CS5
 - tax-exemption-certificates.md: Plan (owner 2026-12-24, poll 475): a tax exemption is a certificate on the contact card by country and state with a last day; checkout, counter, orders and subscriptions follow it; steps TE1-TE6
 - template-second-round-steps-2.md: Steps TF2 to TF16 of plans/template-second-round.md: the 2026.11.0 features each group of shipped templates still lacks, each after its theme step
 - template-second-round-steps.md: Steps of plans/template-second-round.md: TS1 the look's key and the test, TS2 to TS15 the theme pass by groups of templates, TF1 sample events; what every step keeps

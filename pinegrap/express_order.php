@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
 // An order with a File Upload field posts multipart: a body over
 // post_max_size arrives empty and would read as a missing token.
@@ -69,12 +70,12 @@ require_cookies();
 
 // The form names the express order page it was posted from, and the order is
 // checked and placed with that page's settings (custom forms and fields,
-// terms, receipt e-mail, next page). An id that names no such page (unknown,
-// empty or posted as an array) stops here, as on the shipping address and
-// arrival step, instead of placing the order without them. A gateway callback
-// brings back the id its submit was checked with.
-if (!$is_gateway_return && !pg_order_page_known($_POST['page_id'] ?? '', 'express order')) {
-    output_error(lang('An express order page could not be found for the id that was passed.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+// terms, receipt e-mail, next page). An id that names no such page the visitor
+// may open (unknown, empty or posted as an array) stops here instead of placing
+// the order without them. A gateway callback brings back the id its submit was
+// checked with.
+if (!pg_checkout_step_page_known('express order', $is_gateway_return)) {
+    pg_page_not_found();
 }
 
 // The payment service's own message may have completed the order before
@@ -158,9 +159,10 @@ if (!$is_gateway_return) {
     // Identity / tax number for the invoice (contacts.tax_number, read by the
     // ERP and the e-document integrations): optional, but when a Turkish
     // billing address carries one it has to be a real one, 10 digits for a
-    // company, 11 for a person. Spaces and dots typed as separators go.
+    // company, 11 for a person. A Turkish number is kept as its digits, any
+    // other as the buyer wrote it (pg_checkout_tax_number()).
     if ($liveform->field_in_session('tax_number')) {
-        $pg_tax_number = preg_replace('/[\s.\-]+/', '', (string) $liveform->get_field_value('tax_number'));
+        $pg_tax_number = pg_checkout_tax_number((string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('billing_country'));
         $liveform->set('tax_number', $pg_tax_number);
         if (($pg_tax_number !== '') && (strtoupper((string) $liveform->get_field_value('billing_country')) === 'TR')
             && !preg_match('/^[0-9]{10,11}$/', $pg_tax_number)) {
@@ -310,10 +312,11 @@ if (!empty($_POST['quick_add'])) {
                             break;
                     }
 
-                    // A gift card line over its unit limit was refused by add_order_item().
-                    if (pg_gift_card_quantity_refusal_take()) {
+                    // A line over its quantity limit was refused by add_order_item().
+                    $quantity_refusal = pg_line_quantity_refusal_take();
+                    if ($quantity_refusal !== '') {
                         $order_item_added = false;
-                        $liveform->mark_error('quick_add_quantity', pg_gift_card_line_quantity_error());
+                        $liveform->mark_error('quick_add_quantity', h($quantity_refusal));
                     }
 
                     // If a quick add order item was added, then offers for this order need to be refreshed,
@@ -518,10 +521,11 @@ if ($order_submitted == false) {
                 remove_order_item($order_item['id']);
                 unset($order_items[$key]);
 
-            // A gift card line over its unit limit keeps its quantity: the line
-            // would be charged for cards it never issues.
-            } elseif (($order_item['gift_card'] == 1) && !pg_gift_card_line_quantity_allowed($posted_quantity)) {
-                $liveform->mark_error('quantity[' . $order_item['id'] . ']', pg_gift_card_line_quantity_error());
+            // A gift card line, or one with a product form for each piece, over its
+            // limit keeps its quantity: the line would be charged for cards it never
+            // issues or pieces nobody is asked about.
+            } elseif (($quantity_refusal = pg_order_item_quantity_refusal($order_item['id'], $posted_quantity, 'cart')) !== '') {
+                $liveform->mark_error('quantity[' . $order_item['id'] . ']', h($quantity_refusal));
 
             // else if new quantity is different from old quantity, then update quantity
             } elseif ($posted_quantity != $order_item['quantity']) {
@@ -1180,7 +1184,7 @@ if ($order_submitted == false) {
                 // The card is not updated from the billing block, but a card with no
                 // tax number still takes the one typed here: the order keeps none of
                 // its own, and the account its invoice goes to is opened from the card.
-                pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (int) $user_id, empty($new_contact_id));
+                pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (string) $liveform->get_field_value('billing_country'), (int) $user_id, empty($new_contact_id));
             }
 
             // So does a card without a phone, when the form had no "Update my
@@ -1476,7 +1480,11 @@ foreach ($order_items as $order_item) {
             }
         }
 
-        pg_pfu_cart_reset($order_item['id'], $pg_file_field_ids, $number_of_forms);
+        // A cart filled before the limit of one line keeps what was typed
+        // for the pieces above it until the quantity is lowered.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+        pg_pfu_cart_reset($order_item['id'], $pg_file_field_ids, $number_of_forms,
+            pg_product_form_pieces_without($order_item['form_quantity_type'], $order_item['quantity'], $number_of_forms) > 0);
         
         // create loop in order to loop through all forms for order item
         for ($quantity_number = 1; $quantity_number <= $number_of_forms; $quantity_number++) {

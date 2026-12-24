@@ -190,3 +190,20 @@ function test_api_price_history_route_names_every_source()
 
 	pg_assert_contains('supplier feed', $route['details'], 'what a supplier row is');
 }
+
+// A product's fixed price in a market keeps its own rows, on a channel the
+// route takes: the documentation and the refusal name every shape taken.
+function test_api_price_history_texts_name_the_market_channel()
+{
+	$route = api_price_history_test_route();
+	$params = array_column($route['params'], null, 'name');
+
+	pg_assert_same('market:2', pg_price_history_channel('market:2'), 'the channel is taken');
+	pg_assert_contains('market:<market id>', $params['channel']['description'], 'the parameter names it');
+	pg_assert_contains('GET /store/markets', $params['channel']['description'], 'and where the id comes from');
+	pg_assert_contains('market:<market id>', $route['details'], 'the route says what its rows are');
+	pg_assert_contains(
+		"lang('channel must be web, pos, marketplace:<code> or market:<market id>.')",
+		(string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/products.php'),
+		'the refusal names it');
+}

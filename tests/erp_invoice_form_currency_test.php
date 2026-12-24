@@ -63,3 +63,16 @@ function test_erp_invoice_form_currency_wired_into_the_form()
 	pg_assert_contains("erp_invoice_form_keep_currency(erp_fx_currency_options(), \$options['stored'] ?? null)", $form);
 	pg_assert_contains("erp_invoice_form_currency(\$liveform->get_field_value('currency'), erp_fx_enabled(), \$stored, \$base)", $form);
 }
+
+function test_erp_invoice_form_currency_steps_names_the_whole_unit_currencies()
+{
+	pg_assert_same(array('JPY' => 100, 'KRW' => 100), erp_invoice_form_currency_steps(array('EUR', '', 'JPY', 'krw', 'USD')));
+	pg_assert_same(array(), erp_invoice_form_currency_steps(array('EUR', '')), 'no such currency');
+
+	// The invoice editor and the expense form hand their scripts one list.
+	foreach (array('includes/erp/invoice_form.php', 'add_erp_expense.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains('erp_invoice_form_currency_steps(', $source, $file);
+		pg_assert_contains('data-currency-steps="', $source, $file);
+	}
+}

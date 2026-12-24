@@ -530,7 +530,7 @@ function api_orders_list_where($params, $statuses) {
 
 	if (isset($params['email']) && $params['email'] !== '') {
 
-		$where[] = "orders.billing_email_address = '" . escape(pg_email_address_from_query($params['email'])) . "'";
+		$where[] = pg_email_address_sql('orders.billing_email_address', pg_email_address_from_query($params['email']));
 
 	}
 
@@ -787,7 +787,8 @@ function api_order_booking_present($facts) {
 		'staff_name'    => ($facts['staff'] !== '') ? $facts['staff'] : null,
 		'start_at'      => api_time($facts['start_at']),
 		'end_at'        => api_time($facts['end_at']),
-		'state'         => $facts['state']
+		'state'         => $facts['state'],
+		'deposit_state' => pg_booking_deposit_state_name($facts['deposit'])
 	);
 
 }
@@ -802,7 +803,8 @@ function api_order_booking_schema() {
 		'staff_name'    => 'string?',
 		'start_at'      => 'datetime?',
 		'end_at'        => 'datetime?',
-		'state'         => 'string'
+		'state'         => 'string',
+		'deposit_state' => 'string?'
 	);
 
 }
@@ -1105,6 +1107,15 @@ function api_orders_update($params) {
 	// the order started are cancelled with it.
 	$cancel_subscriptions = isset($params['cancel_subscriptions']) ? (bool)$params['cancel_subscriptions'] : null;
 
+	// cancel_booking left out: nobody was asked, so the booking stays.
+	$cancel_booking = isset($params['cancel_booking']) ? (bool)$params['cancel_booking'] : null;
+
+	if ($cancelling && $cancel_booking) {
+
+		api_orders_cancel_booking_gate($id);
+
+	}
+
 	// A rehearsal hears that the payment a cancel would refund pays another
 	// invoice, too; the cancel itself asks again under its lock.
 	if ($cancelling && api_dry_run_requested()) {
@@ -1155,7 +1166,7 @@ function api_orders_update($params) {
 		// a tracking number (pg_order_cancel_puts_stock_back()).
 		$put_stock_back = isset($params['put_stock_back']) ? (bool)$params['put_stock_back'] : null;
 
-		$outcome = process_order_cancellation($id, $reason, true, (int)$app['owner']['id'], null, $put_stock_back, $cancel_subscriptions, !empty($params['confirm_money_elsewhere']));
+		$outcome = process_order_cancellation($id, $reason, true, (int)$app['owner']['id'], null, $put_stock_back, $cancel_subscriptions, !empty($params['confirm_money_elsewhere']), $cancel_booking);
 
 		// Part of the payment the cancel would refund pays another invoice.
 		if ($outcome['status'] === 'money_elsewhere') {
@@ -1247,7 +1258,53 @@ function api_orders_update($params) {
 
 	}
 
-	api_ok(api_order_present($row) + api_order_stock_put_back_notes($id));
+	api_ok(api_order_present($row) + api_order_stock_put_back_notes($id) + ($cancelling ? api_orders_cancel_booking_answer(isset($outcome['booking']) ? $outcome['booking'] : null) : array()));
+
+}
+
+// Whether the caller may cancel the booking that order $id is the deposit of:
+// what POST /bookings/{id}/cancel asks, the scope and the owner's own reach.
+// Refused before anything is written, a dry run too. An order without such a
+// booking has nothing to refuse.
+function api_orders_cancel_booking_gate($id) {
+
+	$facts = pg_booking_deposit_of_order((int)$id);
+
+	if ($facts === null) {
+
+		return;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+
+	$reach = pg_booking_agenda_user_scope(api_current_app()['owner']);
+
+	if (!api_has_scope(api_current_scopes(), 'bookings:write') || !pg_booking_agenda_scope_allows($reach, $facts['staff_id'])) {
+
+		api_fail(403, 'forbidden', lang('This application may not cancel the booking of this order. Leave cancel_booking out: the booking then stays.'), 'cancel_booking');
+
+	}
+
+}
+
+// What the answer of a cancel says of the booking whose deposit the order was
+// ($result, the 'booking' of process_order_cancellation()'s answer); nothing
+// for any other order.
+function api_orders_cancel_booking_answer($result) {
+
+	$notices = pg_booking_deposit_cancel_notices($result, false);
+
+	if (!$notices) {
+
+		return array();
+
+	}
+
+	return array(
+		'booking'      => api_order_booking_present($result['facts']),
+		'booking_note' => $notices[0]['text']
+	);
 
 }
 
@@ -1911,6 +1968,34 @@ function api_order_document_schema() {
 
 }
 
+// The stock changes of a call as the answer and a rehearsal list them.
+// quantity is signed; location_id is null on a site without stock locations.
+function api_return_stock_moves_present($changes) {
+
+	$moves = array();
+
+	foreach ((array)$changes as $change) {
+
+		if ((int)$change['delta'] === 0) {
+
+			continue;
+
+		}
+
+		$moves[] = array(
+			'order_item_id' => (int)$change['item_id'],
+			'product_id'    => (int)$change['product_id'],
+			'location_id'   => ((int)$change['location_id'] > 0) ? (int)$change['location_id'] : null,
+			'quantity'      => (int)$change['delta'],
+			'fit'           => (bool)$change['fit']
+		);
+
+	}
+
+	return $moves;
+
+}
+
 // A customer return (includes/fn/returns.php): one request to send back goods
 // of one delivery of the order, as pg_return_load() and pg_returns_of_order()
 // read it. The lines are the order's own line ids and how many of each go
@@ -1936,8 +2021,12 @@ function api_order_return_present($row, $reasons = null, $windows = array()) {
 	foreach ((array)(isset($row['items']) ? $row['items'] : array()) as $item) {
 
 		$items[] = array(
-			'order_item_id' => (int)$item['order_item_id'],
-			'quantity'      => (int)$item['quantity']
+			'order_item_id'   => (int)$item['order_item_id'],
+			'quantity'        => (int)$item['quantity'],
+			// How many of them were found fit for sale, null while nobody has
+			// said, and the stock location that took them.
+			'fit_quantity'    => isset($item['fit_quantity']) ? (int)$item['fit_quantity'] : null,
+			'fit_location_id' => !empty($item['fit_location_id']) ? (int)$item['fit_location_id'] : null
 		);
 
 	}
@@ -1959,6 +2048,8 @@ function api_order_return_present($row, $reasons = null, $windows = array()) {
 		'carrier_code'    => (string)$row['carrier_code'],
 		'tracking_number' => (string)$row['tracking_number'],
 		'items'           => $items,
+		// What this call moved in the stock (POST /returns/{id}), empty on a read.
+		'stock_moves'     => api_return_stock_moves_present(isset($row['stock_moves']) ? $row['stock_moves'] : array()),
 		'requested_at'    => api_time($row['requested_at']),
 		'decided_at'      => api_time($row['decided_at']),
 		'shipped_at'      => api_time($row['shipped_at']),
@@ -2404,8 +2495,17 @@ function api_order_return_schema() {
 		'carrier_code'    => 'string',
 		'tracking_number' => 'string',
 		'items'           => array(array(
+			'order_item_id'   => 'integer',
+			'quantity'        => 'integer',
+			'fit_quantity'    => 'integer?',
+			'fit_location_id' => 'integer?'
+		)),
+		'stock_moves'     => array(array(
 			'order_item_id' => 'integer',
-			'quantity'      => 'integer'
+			'product_id'    => 'integer',
+			'location_id'   => 'integer?',
+			'quantity'      => 'integer',
+			'fit'           => 'boolean'
 		)),
 		'requested_at'    => 'datetime',
 		'decided_at'      => 'datetime?',
@@ -2597,6 +2697,8 @@ function api_order_schema() {
 		)),
 		// GET /orders/{id}; null for an order that is no booking's deposit.
 		'booking' => 'OrderBooking?',
+		// The answer of a cancel of a booking's deposit order only, with booking.
+		'booking_note' => 'string',
 		// GET /orders/{id} of a marketplace order only.
 		'marketplace_notes' => array(array(
 			'note'   => 'string',

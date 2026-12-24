@@ -238,7 +238,7 @@ function pg_dashboard_v2_card_ops($user, $period, $compare)
             $list[] = array(
                 'id'           => $order['id'],
                 'order_number' => $order['order_number'],
-                'name'         => trim((string) $order['billing_first_name'] . ' ' . (string) $order['billing_last_name']),
+                'name'         => pg_person_name($order['billing_first_name'], $order['billing_last_name'], $order['billing_country'] ?? ''),
                 'owed'         => $owed,
                 // In the currency the order was charged in: a market's
                 // order owes it back in that currency.

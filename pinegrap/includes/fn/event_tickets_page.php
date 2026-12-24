@@ -455,7 +455,7 @@ function pg_event_tickets_page_views(array $order, $base_url)
     $rows = pg_event_tickets_page_rows((int) $order['id']);
     $key = pg_event_tickets_key();
     $guests = pg_event_tickets_page_guests(array_column($rows, 'order_item_id'));
-    $buyer = trim((string) $order['billing_first_name'] . ' ' . (string) $order['billing_last_name']);
+    $buyer = pg_person_name($order['billing_first_name'], $order['billing_last_name'], $order['billing_country'] ?? '');
     $date_format = pg_sw_default_date_format('date and time');
     $events = array();
     $gone = array();

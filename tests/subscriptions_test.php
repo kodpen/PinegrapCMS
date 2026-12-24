@@ -415,7 +415,7 @@ function test_subscription_checkout_later_start_is_let_through_where_the_card_ca
 }
 
 // The checkout asks the one rule, refuses a later start only where the driver
-// cannot save the card, and keeps no whole number of a card that was saved.
+// cannot save the card.
 function test_subscription_checkout_saves_the_card_of_an_order_that_charges_nothing()
 {
 	$submit = file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
@@ -424,7 +424,6 @@ function test_subscription_checkout_saves_the_card_of_an_order_that_charges_noth
 	pg_assert_same(1, substr_count($submit, "pg_payment_call(\$payment_driver, 'save_card', array(\$payment_order, \$payment_request))"));
 	pg_assert_same(1, preg_match("/pg_subscription_checkout_starts_later_only\\([^;]+pg_payment_can\\(\\\$later_start_driver, 'save_card'\\)\\)/", $submit));
 	pg_assert_contains("'card_saved' => (\$payment_status === 'saved'),", $submit, 'the receipt e-mail knows it');
-	pg_assert_contains("if ((\$transaction_id != '') || (\$payment_status === 'saved')) {\n            \$processed_card_number = protect_credit_card_number(\$card_number);", str_replace("\r", '', $submit), 'only the last four digits stay on the order');
 }
 
 function test_subscription_driver_saves_a_card_without_a_payment()

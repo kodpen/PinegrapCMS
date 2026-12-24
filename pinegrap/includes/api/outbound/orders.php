@@ -932,11 +932,18 @@ function mp_order_line_drop($account, $order_id, $order_number, $line, $units, $
 
 	$kept = mp_order_line_returned_values($item_id);
 
-	$bundle = function_exists('pg_bundle_return_stock') ? pg_bundle_return_stock($item_id, $units, 'marketplace') : false;
+	// Units a return of the order already said where they went stay there.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+
+	$settled = pg_return_stock_settled(array($order_id));
+
+	$stock_units = min($units, max(0, (int)$item['quantity'] - (isset($settled[$item_id]) ? $settled[$item_id] : 0)));
+
+	$bundle = function_exists('pg_bundle_return_stock') ? pg_bundle_return_stock($item_id, $stock_units, 'marketplace') : false;
 
 	if (($bundle === false) && ((string)$item['inventory'] === '1')) {
 
-		$back = pg_stock_taken_put_back($item['stock_taken'], $units);
+		$back = pg_stock_taken_put_back($item['stock_taken'], $stock_units);
 
 		if ($back > 0) {
 
@@ -1246,7 +1253,7 @@ function mp_order_write($account, $package, $map_id) {
 		transaction_id  = '" . e(mb_substr((string)$package['remote_order_id'], 0, 50)) . "',
 		billing_first_name   = '" . e(mb_substr((string)$customer['first_name'], 0, 50)) . "',
 		billing_last_name    = '" . e(mb_substr((string)$customer['last_name'], 0, 50)) . "',
-		billing_email_address = '" . e(mb_substr((string)$customer['email'], 0, 100)) . "',
+		billing_email_address = '" . e(mb_substr(pg_email_one_spelling($customer['email']), 0, 100)) . "',
 		billing_company      = '" . e(mb_substr((string)$customer['company'], 0, 50)) . "',
 		billing_phone_number = '" . e(mb_substr((string)$customer['phone'], 0, 50)) . "',
 		billing_address_1    = '" . e($billing_lines['address_1']) . "',
@@ -1593,7 +1600,7 @@ function mp_order_match_product($account, $line) {
 // own contact row.
 function mp_order_contact($customer, $billing) {
 
-	$email = isset($customer['email']) ? trim((string)$customer['email']) : '';
+	$email = isset($customer['email']) ? pg_email_one_spelling(trim((string)$customer['email'])) : '';
 
 	$first = isset($customer['first_name']) ? trim((string)$customer['first_name']) : '';
 

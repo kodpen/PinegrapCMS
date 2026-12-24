@@ -128,6 +128,11 @@ if (!$_POST) {
         }
     }
 
+    if (($refusal = pg_money_fraction_refusal(lang('Opening Balance'), erp_kurus($liveform->get_field_value('opening_balance')), $currency)) !== '') {
+        $liveform->mark_error('opening_balance', h($refusal));
+        go(PATH . SOFTWARE_DIRECTORY . '/add_erp_till.php');
+    }
+
     erp_query("INSERT INTO erp_cash_accounts SET
         name = '" . escape(trim((string) $liveform->get_field_value('name'))) . "',
         kind = '" . escape($kind) . "',

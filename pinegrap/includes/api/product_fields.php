@@ -42,6 +42,7 @@ function api_product_field_kinds() {
 		'custom_field_4'          => 'text',
 		'tax_class'               => 'text',
 		'vat_exemption_code'      => 'text',
+		'access_when_paid'        => 'switch',
 		'slug'                    => 'text',
 		'market_prices'           => 'prices'
 	);
@@ -49,6 +50,8 @@ function api_product_field_kinds() {
 }
 
 // What a new product has in these columns before anything is written.
+// access_when_paid is not the column's default: pg_pb_create_product() writes
+// it on for a product made new.
 function api_product_field_defaults() {
 
 	return array(
@@ -58,7 +61,7 @@ function api_product_field_defaults() {
 		'out_of_stock_message' => '', 'selection_type' => 'checkbox', 'default_quantity' => 1,
 		'minimum_quantity' => 0, 'maximum_quantity' => 0, 'reward_points' => 0, 'order_receipt_message' => '',
 		'custom_field_1' => '', 'custom_field_2' => '', 'custom_field_3' => '', 'custom_field_4' => '',
-		'tax_class' => 'standard', 'vat_exemption_code' => '', 'address_name' => '', 'market_prices' => array()
+		'tax_class' => 'standard', 'vat_exemption_code' => '', 'access_when_paid' => 1, 'address_name' => '', 'market_prices' => array()
 	);
 
 }
@@ -75,7 +78,8 @@ function api_product_fields_select() {
 			products.order_receipt_message, products.custom_field_1, products.custom_field_2,
 			products.custom_field_3, products.custom_field_4, products.address_name,
 			" . (pg_schema_has('products', 'tax_class') ? "products.tax_class," : "'standard' AS tax_class,") . "
-			" . (pg_schema_has('products', 'vat_exemption_code') ? "products.vat_exemption_code," : "'' AS vat_exemption_code,");
+			" . (pg_schema_has('products', 'vat_exemption_code') ? "products.vat_exemption_code," : "'' AS vat_exemption_code,") . "
+			" . (pg_schema_has('products', 'access_when_paid') ? "products.access_when_paid," : "0 AS access_when_paid,");
 
 }
 
@@ -108,6 +112,7 @@ function api_product_fields_present($row, $market_prices = array()) {
 		'custom_field_4'          => (string)$row['custom_field_4'],
 		'tax_class'               => (string)$row['tax_class'],
 		'vat_exemption_code'      => ((string)$row['vat_exemption_code'] !== '') ? (string)$row['vat_exemption_code'] : null,
+		'access_when_paid'        => ((int)$row['access_when_paid'] === 1),
 		'market_prices'           => api_product_market_prices_object($market_prices)
 	);
 
@@ -137,6 +142,7 @@ function api_product_fields_schema() {
 		'custom_field_4'          => 'string',
 		'tax_class'               => 'string',
 		'vat_exemption_code'      => 'string?',
+		'access_when_paid'        => 'boolean',
 		'market_prices'           => 'object'
 	);
 
@@ -193,7 +199,7 @@ function api_product_field_refusal($field, $message, $status = 422, $code = 'val
 // written.
 //
 // $site: shipping (bool), labels (1..4 => custom field label), tax_class
-// (whether the screen draws it), vat_ready, country (two letters), markets
+// (whether the screen draws it), vat_ready, access_ready, country (two letters), markets
 // (id => row with currency_code), bundle_backorder (whether the column is
 // there), component (whether a bundle holds the product), slug_taken
 // (callable: slug => bool).
@@ -297,7 +303,7 @@ function api_product_fields_read($params, $stored, $site) {
 
 			}
 
-		} elseif (in_array($field, array('tax_class', 'vat_exemption_code', 'slug'), true) || (($field === 'inventory') && $bundle)) {
+		} elseif (in_array($field, array('tax_class', 'vat_exemption_code', 'access_when_paid', 'slug'), true) || (($field === 'inventory') && $bundle)) {
 
 			// Unchanged: the column may be missing, or is a cache.
 			continue;
@@ -379,6 +385,10 @@ function api_product_field_problem($field, $value, $params, $stored, $site, $bun
 			}
 
 			return preg_match('/^[A-Za-z0-9.\/-]+\z/', $value) ? null : api_product_field_refusal($field, lang('The VAT exemption code may hold only letters, digits, dots, slashes and hyphens.'));
+
+		case 'access_when_paid':
+
+			return $site['access_ready'] ? null : api_product_field_refusal($field, lang('The database has to be updated first.'), 503, 'service_unavailable');
 
 		case 'inventory':
 
@@ -537,6 +547,9 @@ function api_product_fields_stored($id = 0) {
 
 		$row = db_item("SELECT * FROM products WHERE id = '" . (int)$id . "' LIMIT 1");
 
+		// Without the column the product reads as off.
+		$stored['access_when_paid'] = 0;
+
 		$stored = array_merge($stored, is_array($row) ? $row : array());
 		$stored['market_prices'] = pg_market_prices_for_product((int)$id);
 
@@ -559,6 +572,7 @@ function api_product_fields_site($id = 0) {
 		'labels'           => pg_pb_custom_product_field_labels(),
 		'tax_class'        => pg_product_tax_class_drawn(),
 		'vat_ready'        => pg_schema_has('products', 'vat_exemption_code'),
+		'access_ready'     => pg_schema_has('products', 'access_when_paid'),
 		'country'          => pg_erp_store_country(),
 		'markets'          => pg_market_prices_ready() ? pg_market_list() : array(),
 		'bundle_backorder' => pg_bundle_backorder_ready(),

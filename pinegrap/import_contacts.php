@@ -110,7 +110,7 @@ if (!$_POST) {
                                 <div class="my-3">
                                     <label for="file" class="form-label">' . lang('Select Formatted Text File to Upload') . '</label>
                                     <input name="file" id="file" type="file" class="form-control" accept=".csv,.txt,text/csv,' . PG_SHEET_IMPORT_ACCEPT . '" aria-describedby="file_help" required />
-                                    <div id="file_help" class="form-text">' . h(lang('The first row of the file names the columns. A file exported from the contacts list can be imported as it is.')) . ' ' . h(lang('Recognised headings include First Name, Last Name, Email, Company, Job Title, Mobile Phone, Business Phone, Address, City, Zip Code, Country, Description and the column names of the export.')) . ' ' . h(lang('Spreadsheets drop the first zeros of a number and shorten long ones. Format the phone, zip code, member ID and affiliate code columns as text; the file of Export to Excel already is.')) . '</div>
+                                    <div id="file_help" class="form-text">' . h(lang('The first row of the file names the columns. A file exported from the contacts list can be imported as it is.')) . ' ' . h(lang('Recognised headings include First Name, Last Name, Email, Company, Job Title, Mobile Phone, Business Phone, Address, City, Zip Code, Country, Description and the column names of the export.')) . ' ' . h(lang('The headings may also be in Turkish, German, French or Spanish.')) . ' ' . h(lang('Spreadsheets drop the first zeros of a number and shorten long ones. Format the phone, zip code, member ID and affiliate code columns as text; the file of Export to Excel already is.')) . '</div>
                                     ' . pg_sheet_import_hint() . pg_upload_limit_hint() . '
                                 </div>
                                 ' . pg_import_dates_line() . '
@@ -283,16 +283,18 @@ if (!$_POST) {
     }
 
     // create array with column field names
-    foreach ($columns as $key => $value) {
-        $column_names[] = convert_column_name($value);
-    }
+    $column_names = pg_contact_import_columns($columns, 'convert_column_name');
+
+    // The columns that say whether somebody agreed to commercial e-mail, or
+    // refused it: all of them are read.
+    $consent_columns = pg_contact_import_consent_columns($columns, $column_names);
 
     // Headings the import does not know, named in the result. The export's
     // own column is not among them.
     $unknown_headings = array();
 
     foreach ($column_names as $key => $value) {
-        if (($value === FALSE) && !pg_contact_import_export_only($columns[$key])) {
+        if (($value === FALSE) && !pg_contact_import_export_only($columns[$key]) && !in_array($key, $consent_columns['refuses'], true)) {
             $unknown_headings[] = $columns[$key];
         }
     }
@@ -304,7 +306,9 @@ if (!$_POST) {
     $repeated_headings = array();
 
     foreach ($unique_columns['repeated'] as $key) {
-        $repeated_headings[] = $columns[$key];
+        if (!in_array($key, $consent_columns['asks'], true)) {
+            $repeated_headings[] = $columns[$key];
+        }
     }
 
     foreach ($column_names as $key => $value) {
@@ -458,7 +462,7 @@ if (!$_POST) {
         if ($line_has_value == true) {
             $rows_with_values++;
             $contact_id = 0;
-            $row_opt_in = pg_contact_import_row_opt_in(($opt_in_key !== false) ? array('opt_in' => $row[$opt_in_key] ?? '') : array(), $opt_in_agreed);
+            $row_opt_in = pg_contact_import_row_opt_in(pg_contact_import_consent_values(array(), $row, $consent_columns), $opt_in_agreed);
             $kept_before = $kept_opted_out;
 
             // The address as it is stored, for the insert and for every
@@ -488,6 +492,10 @@ if (!$_POST) {
 
             if ($row_opt_in['silent']) {
                 $silent_opt_in++;
+            }
+
+            foreach (pg_contact_import_consent_problems($row, $consent_columns, $columns) as $problem) {
+                $problems[] = array($line, $problem);
             }
 
             // A member's row with an unreadable end date makes no contact; a no
@@ -689,7 +697,7 @@ if (!$_POST) {
                         FROM opt_in
                         INNER JOIN contacts ON contacts.id = opt_in.contact_id
                         WHERE
-                            (contacts.email_address = '" . e($row[$email_address_key]) . "')
+                            (" . pg_email_address_sql('contacts.email_address', $row[$email_address_key]) . ")
                             AND (contacts.id != '" . (int) $contact_id . "')
                             AND (opt_in.opt_in = 0)"), 'contact_group_id');
 
@@ -797,6 +805,7 @@ if (!$_POST) {
 
 function convert_column_name($column_name)
 {
+    $heading = $column_name;
     // lowercase, with the Turkish I letters as one (İl, IL and ıl are "il"),
     // so a heading typed in Turkish is matched as written below
     $column_name = pg_list_search_fold(trim((string) $column_name));
@@ -1052,6 +1061,6 @@ function convert_column_name($column_name)
             return('affiliate_commission_rate');
             break;
     }
-    return FALSE;
+    return pg_contact_import_heading($heading);
 }
 ?>

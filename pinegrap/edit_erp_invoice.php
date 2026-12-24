@@ -652,6 +652,7 @@ if (function_exists('erp_stock_ready') && erp_stock_ready() && ((string) $invoic
 // "paid" without saying which receipt paid it is the thing nobody can reconcile.
 $output_settlements = '';
 $given_up = 0;
+$cash_rounding = 0;
 // Why allocations inside the locked books stay, once per date.
 $unsettle_locked = array();
 
@@ -687,12 +688,15 @@ if (!empty($settlements)) {
         }
         $is_remainder = ((string) $settlement['source_type'] === 'remainder');
         $given_up += $is_remainder ? (int) $settlement['amount'] : 0;
+        $is_rounding = ((string) $settlement['source_type'] === 'cash_rounding');
+        $cash_rounding += $is_rounding ? (int) $settlement['amount'] : 0;
         $unsettle_label = $is_remainder ? lang('Take the closed remainder back') : lang('Remove allocation');
         $unsettle_question = $is_remainder
             ? lang('Take the closed remainder back? The invoice asks for it again and the account carries it again from today.')
             : lang('Remove this allocation? The money stays on the account; the invoice will ask for it again.');
 
-        if ($can_unsettle && ((string) $settlement['source_type'] !== 'gift_card')) {
+        // It goes with its receipt's allocation, so it has no button of its own.
+        if ($can_unsettle && !$is_rounding && ((string) $settlement['source_type'] !== 'gift_card')) {
             $settlement_locked = erp_lock_refusal((string) $settlement['doc_date']);
             $locked_id = 'erp_unsettle_locked_' . str_replace('-', '', (string) $settlement['doc_date']);
 
@@ -1830,8 +1834,9 @@ pg_page_shell([
                         </div>
                         <div class="col-12 sm:col-3 my-3">
                             <div class="pg-figure-label">' . lang('Paid') . '</div>
-                            <div class="pg-figure-value fg-success">' . $money((int) $invoice['paid_total'] - $given_up) . '</div>
+                            <div class="pg-figure-value fg-success">' . $money((int) $invoice['paid_total'] - $given_up - $cash_rounding) . '</div>
                             ' . (($given_up > 0) ? '<div class="pg-figure-note">' . lang(array('string' => 'and a remainder of {var:1} closed', 'vars' => $money($given_up))) . '</div>' : '') . '
+                            ' . (($cash_rounding > 0) ? '<div class="pg-figure-note">' . lang(array('string' => 'and {var:1} of cash rounding', 'vars' => $money($cash_rounding))) . '</div>' : '') . '
                         </div>
                         <div class="col-12 sm:col-3 my-3">
                             <div class="pg-figure-label">' . lang('Returned') . '</div>
@@ -1861,7 +1866,7 @@ pg_page_shell([
                                 <span>' . lang('Subtotal') . '</span><b>' . $money((int) $invoice['subtotal']) . '</b>
                             </div>
                             <div class="d-flex justify-content-between py-1">
-                                <span>' . lang('Discount') . '</span><b>&minus;' . $money((int) $invoice['discount_total']) . '</b>
+                                <span>' . lang('Discount') . '</span><b>' . (((int) $invoice['discount_total'] !== 0) ? '&minus;' : '') . $money((int) $invoice['discount_total']) . '</b>
                             </div>
                             <div class="d-flex justify-content-between py-1">
                                 <span>' . h(erp_tax_label('tax')) . '</span><b>' . $money((int) $invoice['tax_total'] - (int) ($invoice['tax2_total'] ?? 0)) . '</b>

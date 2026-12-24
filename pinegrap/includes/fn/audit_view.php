@@ -694,6 +694,8 @@ function pg_audit_view_labels($kind)
             'juror_link'      => lang('Juror link sent'),
             'fix_link'        => lang('Correction link sent'),
             'fix'             => lang('Entry corrected'),
+            // A booking (includes/fn/booking_link_again.php).
+            'booking_link'    => lang('Booking link sent'),
             // A release bundle (includes/fn/page_bundles_again.php).
             'carried_over'    => lang('Changes carried over'),
             'try_again'       => lang('Tried again'),

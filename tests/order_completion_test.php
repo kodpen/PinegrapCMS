@@ -1111,6 +1111,31 @@ function test_order_completion_card_type_from_payment()
 	pg_assert_same(array('card_type' => str_repeat('x', 50)), pg_order_payment_card_type('Credit/Debit Card', null, str_repeat('x', 60)), 'kept to the column');
 }
 
+// The digits and the expiry a payment service's message names, as the
+// visitor's return keeps them.
+function test_order_completion_card_digits_from_payment()
+{
+	$paid = array('card_last4' => '4242', 'card_exp_month' => '12', 'card_exp_year' => '2030');
+
+	pg_assert_same(array('card_number' => '************4242', 'expiration_month' => '12', 'expiration_year' => '2030'), pg_order_payment_card_digits('Credit/Debit Card', '', $paid));
+	pg_assert_same(array(), pg_order_payment_card_digits('Credit/Debit Card', '************1111', $paid), 'a card the order keeps stays');
+	pg_assert_same(array(), pg_order_payment_card_digits('Offline Payment', '', $paid), 'not a card order');
+
+	foreach (array('', '42', '4242424242424242') as $last4) {
+		pg_assert_same(array(), pg_order_payment_card_digits('Credit/Debit Card', null, array('card_last4' => $last4) + $paid), 'not four digits: ' . $last4);
+	}
+
+	pg_assert_same(array(), pg_order_payment_card_digits('Credit/Debit Card', '', array()), 'a message without a card');
+
+	foreach (array('card_number', 'expiration_month', 'expiration_year') as $column) {
+		pg_assert_true(in_array($column, pg_order_complete_columns(), true), $column . ' is a completion column');
+	}
+
+	$text = order_completion_test_function_text(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php', 'pg_order_complete_from_payment');
+	pg_assert_contains("pg_order_payment_card_digits(\$order['payment_method'], \$order['card_number'], \$paid)", $text);
+	pg_assert_contains("'card_last4' => (string) (\$paid['card_last4'] ?? ''),", $text, 'the receipt names the digits');
+}
+
 function test_order_completion_from_payment_writes_the_card_type()
 {
 	$text = order_completion_test_function_text(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php', 'pg_order_complete_from_payment');

@@ -1263,7 +1263,8 @@ function pg_import_sweep_sql($import_id)
 
 /**
  * The general job's part: a running import is worked for the tick's budget,
- * and the source file and swept rows (pg_import_swept_kinds()) of imports
+ * waiting product pictures (includes/fn/product_picture_fetch.php) are
+ * fetched, and the source file and swept rows (pg_import_swept_kinds()) of imports
  * finished more than 30 days ago go. A site with no import reads one small
  * table.
  *
@@ -1278,12 +1279,19 @@ function pg_import_job_tick($budget)
         return $answer;
     }
 
+    $started = microtime(true);
+
     $running = (int) db_value("SELECT id FROM imports WHERE status = 'running' ORDER BY id LIMIT 1");
 
     if ($running > 0) {
         pg_import_run($running, $budget);
         $answer['worked'] = $running;
     }
+
+    // Product pictures given as an address on another site, in the time the
+    // import left, five seconds at least while one runs for hours.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_picture_fetch.php');
+    pg_product_pictures_fetch_run(($budget > 0) ? max(min(5, $budget), $budget - (int) (microtime(true) - $started)) : 0);
 
     $cutoff = time() - (PG_IMPORT_UNDO_DAYS * 86400);
 

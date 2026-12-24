@@ -99,6 +99,33 @@ function test_checkout_refuses_card_without_encryption()
 	pg_assert_true(preg_match("/ECOMMERCE_PAYMENT_GATEWAY == ''\)\s*&&\s*!credit_card_encryption_is_available\(\)/", $submit) === 1, 'refusal at validation');
 }
 
+// With a payment gateway chosen the order keeps the last four digits, whether
+// or not anything was charged; without one, the sealed number staff run by hand.
+function test_card_number_an_order_keeps()
+{
+	pg_assert_same('************1111', pg_card_number_kept('4111111111111111', true), 'a gateway is chosen');
+	pg_assert_same('***********0005', pg_card_number_kept('378282246310005', true), 'fifteen digits');
+	pg_assert_same('', pg_card_number_kept('', true), 'no number typed');
+	pg_assert_same('', pg_card_number_kept(null, false), 'nothing is not sealed as a number');
+
+	if (credit_card_encryption_is_available()) {
+		$sealed = pg_card_number_kept('4111111111111111', false);
+		pg_assert_true(pg_sealed_value_is_sealed($sealed), 'no gateway: sealed');
+		pg_assert_same('4111111111111111', decrypt_credit_card_number($sealed, ENCRYPTION_KEY));
+	} else {
+		pg_assert_same('', pg_card_number_kept('4111111111111111', false), 'never in clear');
+	}
+}
+
+// The checkout asks that rule by the Payment Gateway setting, not by the payment.
+function test_checkout_keeps_the_card_by_the_gateway_setting()
+{
+	$submit = str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php'));
+
+	pg_assert_contains("'card_number' => pg_card_number_kept(\$card_number ?? '', ((string) ECOMMERCE_PAYMENT_GATEWAY !== '') || (\$payment_driver !== '') || (\$transaction_id != '')),", $submit);
+	pg_assert_same(false, strpos($submit, 'encrypt_credit_card_number('), 'no second rule');
+}
+
 // A panel user sees the number masked when role 3 lacks view_card_data; other users and masked numbers pass through.
 function test_card_number_for_user()
 {

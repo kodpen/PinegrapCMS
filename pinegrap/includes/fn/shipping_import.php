@@ -148,9 +148,9 @@ function pg_shipping_import_trim($cell)
 }
 
 /**
- * The form a tracking number is compared in when the import decides whether
- * an address has it already: lower case, without spaces, so '1Z 999 AA1' and
- * '1z999aa1' are one parcel.
+ * A tracking number as a statement upload's is looked up in the table
+ * (pg_order_payments_file_find()): lower case, without spaces. The import
+ * itself compares by pg_shipment_number_key().
  *
  * @param  string $number
  * @return string
@@ -268,16 +268,16 @@ function pg_shipping_import_entries($existing, $rows, $labels = array())
     $out = array('entries' => array(), 'status' => array());
 
     $seen = array();
-    $unreported = array_fill_keys(array_map('pg_shipping_import_number_key', (array) $labels), true);
+    $unreported = array_fill_keys(array_map('pg_shipment_number_key', (array) $labels), true);
 
     foreach ((array) $existing as $number) {
         $out['entries'][] = $number;
-        $seen[pg_shipping_import_number_key($number)] = true;
+        $seen[pg_shipment_number_key($number)] = true;
     }
 
     foreach ($rows as $row) {
 
-        $key = pg_shipping_import_number_key($row['number']);
+        $key = pg_shipment_number_key($row['number']);
 
         if (isset($seen[$key])) {
             $out['status'][$row['line']] = isset($unreported[$key]) ? 'label' : 'present';
@@ -313,11 +313,11 @@ function pg_shipping_import_entries($existing, $rows, $labels = array())
  */
 function pg_shipping_import_left_numbers($numbers, $named, $stored, $short_at)
 {
-    $named = array_fill_keys(array_map('pg_shipping_import_number_key', (array) $named), true);
+    $named = array_fill_keys(array_map('pg_shipment_number_key', (array) $named), true);
     $waiting = array();
 
     foreach ((array) $stored as $row) {
-        $key = pg_shipping_import_number_key($row['number']);
+        $key = pg_shipment_number_key($row['number']);
 
         if (!isset($named[$key]) && !pg_order_ship_mark_told(array($row))
             && (((int) $short_at === 0) || ((int) $row['created_at'] >= (int) $short_at))) {
@@ -328,7 +328,7 @@ function pg_shipping_import_left_numbers($numbers, $named, $stored, $short_at)
     $left = array();
 
     foreach ((array) $numbers as $number) {
-        if (!isset($waiting[pg_shipping_import_number_key($number)])) {
+        if (!isset($waiting[pg_shipment_number_key($number)])) {
             $left[] = $number;
         }
     }
@@ -382,7 +382,7 @@ function pg_shipping_import_label_error($order, $labels)
  * each. Return labels are left out, they bring a parcel back.
  *
  * @param  array $rows valid rows of the file
- * @return array pg_shipping_import_number_key() => list for
+ * @return array pg_shipment_number_key() => list for
  *               pg_shipping_import_label_error()
  */
 function pg_shipping_import_labels($rows)
@@ -396,6 +396,7 @@ function pg_shipping_import_labels($rows)
     foreach ($rows as $row) {
         $numbers[$row['number']] = true;
         $numbers[pg_shipping_import_number_key($row['number'])] = true;
+        $numbers[pg_shipment_number_key($row['number'])] = true;
     }
 
     $found = array();
@@ -410,7 +411,7 @@ function pg_shipping_import_labels($rows)
                 AND shipment_labels.number IN ('" . implode("', '", array_map('e', array_map('strval', $chunk))) . "')");
 
         foreach (is_array($labels) ? $labels : array() as $label) {
-            $found[pg_shipping_import_number_key($label['number'])][] = $label;
+            $found[pg_shipment_number_key($label['number'])][] = $label;
         }
     }
 
@@ -494,7 +495,7 @@ function pg_shipping_full_items($items)
  */
 function pg_shipping_sent_items($items, $numbers, $stored, $pack)
 {
-    $keys = array_values(array_unique(array_filter(array_map('pg_shipping_import_number_key', (array) $numbers), 'strlen')));
+    $keys = array_values(array_unique(array_filter(array_map('pg_shipment_number_key', (array) $numbers), 'strlen')));
 
     if (!$keys) {
         return array();
@@ -504,7 +505,7 @@ function pg_shipping_sent_items($items, $numbers, $stored, $pack)
     $told = 0;
 
     foreach ((array) $stored as $row) {
-        $key = pg_shipping_import_number_key($row['number'] ?? '');
+        $key = pg_shipment_number_key($row['number'] ?? '');
 
         if ($key !== '') {
             $by_key[$key] = $row;
@@ -556,7 +557,7 @@ function pg_shipping_sent_items($items, $numbers, $stored, $pack)
  * label bought before the close is the pack's own box, one however many were
  * bought; a parcel the customer was told of before it is none. Pure.
  *
- * @param  string[] $keys     pg_shipping_import_number_key() of each number
+ * @param  string[] $keys     pg_shipment_number_key() of each number
  * @param  array    $by_key   the stored parcels by the same key: number,
  *                            source, created_at
  * @param  int      $short_at order_packs.short_at
@@ -1094,10 +1095,10 @@ function pg_shipping_import_order_write($order, $recipient, $rows, $notify, $lab
     foreach ($stored as $parcel) {
         if (trim($parcel['number']) !== '') {
             $existing[] = $parcel['number'];
-            $has[pg_shipping_import_number_key($parcel['number'])] = true;
+            $has[pg_shipment_number_key($parcel['number'])] = true;
 
             if (!pg_order_ship_mark_told(array($parcel))) {
-                $unreported[pg_shipping_import_number_key($parcel['number'])] = $parcel['number'];
+                $unreported[pg_shipment_number_key($parcel['number'])] = $parcel['number'];
             }
         }
     }
@@ -1105,7 +1106,7 @@ function pg_shipping_import_order_write($order, $recipient, $rows, $notify, $lab
     $out = array();
 
     foreach ($rows as $i => $row) {
-        $key = pg_shipping_import_number_key($row['number']);
+        $key = pg_shipment_number_key($row['number']);
         $error = (isset($has[$key]) || !isset($labels[$key])) ? '' : pg_shipping_import_label_error($order, $labels[$key]);
 
         if ($error !== '') {
@@ -1129,7 +1130,7 @@ function pg_shipping_import_order_write($order, $recipient, $rows, $notify, $lab
         if ($status === 'add') {
             $added[] = $row['number'];
         } elseif ($status === 'label') {
-            $sent[$row['line']] = $unreported[pg_shipping_import_number_key($row['number'])];
+            $sent[$row['line']] = $unreported[pg_shipment_number_key($row['number'])];
         }
     }
 

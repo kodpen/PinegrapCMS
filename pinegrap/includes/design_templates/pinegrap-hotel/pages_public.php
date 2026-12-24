@@ -637,7 +637,7 @@ $public_pages[] = array(
                             array(lang('Is my request a confirmed reservation?'), lang('Not yet: the reception checks the room for your dates and answers within a day. The stay is confirmed when you read "Confirmed" on your request.'), lang('confirmation, reservation, request, availability')),
                             array(lang('How do I follow my request?'), lang('Sending the form opens an account for you. Under My Account you see the state of each request and can write to the reception there.'), lang('my account, status, follow, message')),
                             array(lang('Can I cancel or change my dates?'), lang('Yes, free of charge up to three days before arrival. Write to us on your request and we change it.'), lang('cancel, cancellation, change dates, refund')),
-                            array(lang('Do you take a deposit?'), lang('No deposit is taken online. The stay is paid at the hotel, by card or in cash.'), lang('deposit, payment, pay, card')),
+                            array(lang('Do you take a deposit?'), lang('No deposit is taken online. The stay is paid at the hotel.'), lang('deposit, payment, pay, card')),
                         )),
                         $faq_group('ht-faq-stay', lang('Your stay'), array(
                             array(lang('What time are check-in and check-out?'), sprintf(lang('Check-in is from %1$s and check-out until %2$s. If the room is free, we are glad to give it earlier or keep it longer.'), $hotel['check_in'], $hotel['check_out']), lang('check-in, check-out, early, late, time')),

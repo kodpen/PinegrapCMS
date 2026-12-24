@@ -23,5 +23,10 @@ description: ws_ai_parity() holds every Site API route in a family against Pineg
 - Site Settings > Assistants and agents, under the Pinegrap AI card: the folded sub-row "Next to Claude", its state "N of M in full", one value row a family with its state (has it, part of it, not yet, or the reason not given). Added in `includes/settings/workspace_assistants.php` after `ws_ai_settings_card()`, since `ai.php` was held by open PRs.
 - State: `ws_ai_parity_state()` gives done (tools, nothing owed), partial (tools and a write owed), missing (no tool), not_for.
 
+## What is told to both and is no route?
+- The notes pinned on the Artifact Canvas, words: Pinegrap AI in its prompt, Claude in its brief, the same `canvas notes` block (`assistant-talk-canvas-notes.md`).
+- The notes' places: both in the `canvas` block, as data.
+- The notes of earlier lines: Pinegrap AI with `read_talk`, Claude with `GET /workspace/claude/requests/{id}/talk`.
+
 ## What does a later step change?
 - A step that gives Pinegrap AI a family's tool adds the tool to the family and replaces the owed rows it brings; a step that adds routes places them (the test says where one is missing).

@@ -28,6 +28,7 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM orders WHERE id = '" . $i
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 include_once('liveform.class.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 $liveform = new liveform('view_order');
 
 // The payment period, number of payments and start date columns only when
@@ -93,6 +94,20 @@ $order_money = pg_order_money_symbol($row);
 $order_amount = function ($amount) use ($order_money) {
     return pg_format_money($amount, $order_money['symbol'], $order_money['suffix'], $order_money['code']);
 };
+
+// A cash payment rounded to a coin: what the ERP's receipts hold, or, with no
+// ERP to keep it, what the till says as the sale is printed (cash=1).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_rounding.php');
+$cash_rounding = pg_cash_rounding_order((int) $id);
+
+if (($cash_rounding === null) && ((string) ($_GET['cash'] ?? '') === '1') && ((string) $row['type'] === 'local') && !ERP_ENABLED) {
+    $cash_taken = pg_cash_rounding($total_cents);
+    $cash_rounding = ($cash_taken === $total_cents) ? null : array('cash' => $cash_taken, 'rounding' => $cash_taken - $total_cents);
+}
+
+$output_cash_rounding = ($cash_rounding === null) ? '' : '
+        <tr><td style="padding:.15em .5em">' . lang('Cash rounding') . '</td><td style="padding:.15em .5em;text-align:right">' . (($cash_rounding['rounding'] < 0) ? '-' : '') . $order_amount(abs($cash_rounding['rounding']) / 100) . '</td></tr>
+        <tr><td style="padding:.15em .5em">' . lang('Paid in cash') . '</td><td style="padding:.15em .5em;text-align:right">' . $order_amount($cash_rounding['cash'] / 100) . '</td></tr>';
 $http_referer = $row['http_referer'];
 $user_id = $row['user_id'];
 $username = $row['username'];
@@ -696,44 +711,10 @@ if ($ship_to_exists == true) {
                 $ship_tos[$key]['country'] = mb_strtoupper($ship_tos[$key]['country']);
             }
             
-            if ($ship_tos[$key]['salutation']) {
-                $name = $ship_tos[$key]['salutation'] . ' ' . $ship_tos[$key]['first_name'] . ' ' . $ship_tos[$key]['last_name'];
-            } else {
-                $name = $ship_tos[$key]['first_name'] . ' ' . $ship_tos[$key]['last_name'];
-            }
-            
-            $address = '';
-            
-            if ($ship_tos[$key]['address_1']) {
-                $address .= $ship_tos[$key]['address_1'] . ', ';
-            }
-            if ($ship_tos[$key]['address_2']) {
-                $address .= $ship_tos[$key]['address_2'] . ', ';
-            }
-
-            // The district, when it differs from the city, before the city.
-            $district = pg_order_view_district(isset($ship_tos[$key]['district']) ? $ship_tos[$key]['district'] : '', $ship_tos[$key]['city']);
-
-            if ($district !== '') {
-                $address .= $district . ', ';
-            }
-            
-            if ($ship_tos[$key]['city']) {
-                $address .= $ship_tos[$key]['city'] . ', ';
-            }
-            
-            if ($ship_tos[$key]['state']) {
-                $address .= $ship_tos[$key]['state'] . ', ';
-            }
-            
-            if ($ship_tos[$key]['zip_code']) {
-                $address .= $ship_tos[$key]['zip_code'] . ', ';
-            }
-            
-            // The country's name, not its code, ends the address line.
-            if ($ship_tos[$key]['country']) {
-                $address .= pg_order_view_country($ship_tos[$key]['country']);
-            }
+            $name = pg_person_name($ship_tos[$key]['first_name'], $ship_tos[$key]['last_name'], $ship_tos[$key]['country'], $ship_tos[$key]['salutation']);
+            $address = implode(', ', pg_address_lines(array(
+                'name' => '', 'company' => '', 'country_label' => pg_order_view_country($ship_tos[$key]['country']),
+            ) + $ship_tos[$key], 'parts'));
             
             $output_address_verified_check_mark = '';
 
@@ -778,9 +759,9 @@ if ($ship_to_exists == true) {
 
             $shipping_card_rows = array(
                 lang('Ship to Name')      => h($ship_tos[$key]['ship_to_name']),
-                lang('Full Name')         => pg_rtl_isolate(h(trim($name))),
+                lang('Full Name')         => pg_rtl_isolate(h($name)),
                 lang('Company')           => pg_rtl_isolate(h($ship_tos[$key]['company'])),
-                lang('Address')           => pg_rtl_isolate(h(rtrim($address, ', '))),
+                lang('Address')           => pg_rtl_isolate(h($address)),
                 lang('Address Type')      => pg_order_view_address_type($ship_tos[$key]['address_type']),
                 lang('Address Verified')  => $output_address_verified_check_mark,
                 lang('Phone')             => h($ship_tos[$key]['phone_number']),
@@ -882,6 +863,7 @@ if ($ship_to_exists == true) {
                     products.id as product_id,
                     products.image_name as image_name,
                     products.short_description,
+                    products.form_quantity_type,
                     products.custom_field_1,
                     products.custom_field_2,
                     products.custom_field_3,
@@ -1149,6 +1131,8 @@ if ($ship_to_exists == true) {
                             </div>
                         </fieldset>';
                 }
+
+                $output_forms .= pg_product_form_pieces_without_html($order_item['form_quantity_type'], $quantity, $number_of_forms);
             }
             
             $output_form_row = '';
@@ -1271,6 +1255,7 @@ if ($ship_to_exists == true) {
                 products.id as product_id,
                 products.image_name as image_name,
                 products.short_description,
+                products.form_quantity_type,
                 products.custom_field_1,
                 products.custom_field_2,
                 products.custom_field_3,
@@ -1521,6 +1506,8 @@ if ($ship_to_exists == true) {
                                 </div>
                             </fieldset>';
             }
+
+            $output_forms .= pg_product_form_pieces_without_html($order_item['form_quantity_type'], $quantity, $number_of_forms);
         }
         
         $output_form_row = '';
@@ -1613,20 +1600,12 @@ if (($gift_card_discount > 0)  && (count($applied_gift_cards) > 0)) {
             </div>';
 }
 // -- Display preparation --
-$billing_name_full = trim(
-    ($billing_salutation ? h($billing_salutation) . ' ' : '') .
-    h($billing_first_name) .
-    ($billing_last_name ? ' ' . h($billing_last_name) : '')
-);
-$_addr_parts = array();
-if ($billing_address_1) $_addr_parts[] = h($billing_address_1);
-if ($billing_address_2) $_addr_parts[] = h($billing_address_2);
-$_cs = trim(h($billing_city) . ($billing_state ? ' / ' . h($billing_state) : ''));
-if ($_cs) $_addr_parts[] = $_cs;
-if ($billing_zip_code) $_addr_parts[] = h($billing_zip_code);
-if ($billing_country)  $_addr_parts[] = h(pg_order_view_country($billing_country));
-$billing_address_inline = pg_rtl_isolate(implode(', ', $_addr_parts));
-unset($_addr_parts, $_cs);
+// The name and the company have lines of their own.
+$billing_name_full = h(pg_person_name($billing_first_name, $billing_last_name, $billing_country, $billing_salutation));
+$billing_address_inline = pg_address_html(array(
+    'address_1' => $billing_address_1, 'address_2' => $billing_address_2, 'city' => $billing_city, 'state' => $billing_state,
+    'zip_code' => $billing_zip_code, 'country' => $billing_country, 'country_label' => pg_order_view_country($billing_country),
+), 'print', ', ');
 
 // The header's payment block: method, offer and reference codes, currency.
 // The codes print for a free order too, where the offer code made it free.
@@ -1641,15 +1620,10 @@ $output_print_shipping = '';
 if ($ship_to_exists) {
     foreach ($ship_tos as $key => $st) {
         if ($st['ship_to_id'] > 0) {
-            $st_name = trim(($st['salutation'] ? h($st['salutation']) . ' ' : '') . h($st['first_name']) . ' ' . h($st['last_name']));
-            $st_addr = '';
-            if ($st['address_1']) $st_addr .= pg_rtl_isolate(h($st['address_1'])) . '<br/>';
-            if ($st['address_2']) $st_addr .= pg_rtl_isolate(h($st['address_2'])) . '<br/>';
-            $st_district = pg_order_view_district(isset($st['district']) ? $st['district'] : '', $st['city']);
-            if ($st_district !== '') $st_addr .= h($st_district) . '<br/>';
-            $_st_cs = trim(h($st['city']) . ($st['state'] ? ', ' . h($st['state']) : '') . ' ' . h($st['zip_code']));
-            if ($_st_cs) $st_addr .= pg_rtl_isolate($_st_cs) . '<br/>';
-            if ($st['country']) $st_addr .= h(pg_order_view_country($st['country']));
+            $st_name = h(pg_person_name($st['first_name'], $st['last_name'], $st['country'], $st['salutation']));
+            $st_addr = pg_address_html(array(
+                'name' => '', 'company' => '', 'country_label' => pg_order_view_country($st['country']),
+            ) + $st, 'receipt', '<br/>');
             $st_method = $st['shipping_method_name'] ? $st['shipping_method_name'] : $st['shipping_method_code'];
             if ($st_name) $output_print_shipping .= '<div><strong>' . $st_name . '</strong></div>';
             if ($st['company']) $output_print_shipping .= '<div>' . pg_rtl_isolate(h($st['company'])) . '</div>';
@@ -1756,7 +1730,7 @@ legend { font-size: .9em; font-weight: bold; }
             </td>
             <td style="text-align:right;vertical-align:top">
                 <strong>' . h(ORGANIZATION_NAME) . '</strong>
-                <div>' . pg_organization_address_html(pg_organization_address(), h(pg_order_view_country(ORGANIZATION_COUNTRY))) . '</div>
+                <div>' . pg_organization_address_html(pg_organization_address(), pg_order_view_country(ORGANIZATION_COUNTRY)) . '</div>
             </td>
         </tr>
     </table>
@@ -1820,7 +1794,7 @@ legend { font-size: .9em; font-weight: bold; }
         ' . ($refunded_amount_cents > 0 ?
             '<tr><td style="padding:.15em .5em;color:#dc3545">' . lang('Total Refunded') . '</td><td style="padding:.15em .5em;text-align:right;color:#dc3545">-' . $order_amount($refunded_amount_cents / 100) . '</td></tr>
             <tr style="border-top:1px solid #333"><td style="padding:.2em .5em"><strong>' . lang('Net Total') . '</strong></td><td style="padding:.2em .5em;text-align:right"><strong>' . $order_amount(($total_cents - $refunded_amount_cents) / 100) . '</strong></td></tr>'
-        : '') . '
+        : '') . $output_cash_rounding . '
     </table>
 
     <!-- EXTRA INFO: payment details, source, gift cards, affiliate -->

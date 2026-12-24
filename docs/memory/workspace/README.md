@@ -31,9 +31,10 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 ## Clusters
 
 - `agent-canvas-*`: 29 files; start at `agent-canvas-overview.md`.
+- `agent-question-*`: 6 files; start at `agent-questions.md`.
 - `assistant-reach-*`: 6 files.
 - `assistant-screen-*`: 16 files; start at `assistant-screen-overview.md`.
-- `assistant-talk-*`: 28 files; start at `assistant-talk-overview.md`.
+- `assistant-talk-*`: 30 files; start at `assistant-talk-overview.md`.
 - `automation-flows-*`: 6 files.
 - `block-windows-*`: 6 files.
 - `channel-memory-*`: 7 files; start at `channel-memory.md`.
@@ -60,7 +61,7 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `workspace-daily-*`: 7 files.
 - `workspace-editor-*`: 9 files.
 - `workspace-file-*`: 17 files; start at `workspace-file-overview.md`.
-- `workspace-flows-*`: 237 files; start at `workspace-flows-overview.md`.
+- `workspace-flows-*`: 238 files; start at `workspace-flows-overview.md`.
 - `workspace-guest-*`: 6 files.
 - `workspace-mcp-*`: 6 files.
 - `workspace-menu-*`: 8 files.

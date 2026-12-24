@@ -339,7 +339,7 @@ function pg_email_preferences_signature($email_address, $contact_id = 0)
         return '';
     }
 
-    $address = strtolower(trim((string) $email_address));
+    $address = strtolower(pg_email_one_spelling(trim((string) $email_address)));
     $contact_id = (int) $contact_id;
 
     if ($contact_id <= 0) {
@@ -1554,9 +1554,8 @@ function pg_mail_merge_contact_fields($contact)
         return trim((string) $contact[$key]);
     };
 
-    $name = ($part('nickname') !== '') ? $part('nickname') : trim($part('salutation')
-        . (($part('first_name') !== '') ? ' ' . $part('first_name') : '')
-        . (($part('last_name') !== '') ? ' ' . $part('last_name') : '')
+    $name = ($part('nickname') !== '') ? $part('nickname') : trim(pg_person_name($contact['first_name'], $contact['last_name'],
+        $contact['business_country'] ?? '', $contact['salutation'])
         . (($part('suffix') !== '') ? ', ' . $part('suffix') : ''));
 
     return array(
@@ -1757,6 +1756,8 @@ function pg_auto_campaigns_write($properties)
         ORDER BY email_campaign_profiles.name ASC");
     // Loop through the profiles in order to create auto email campaigns.
     foreach ($email_campaign_profiles as $email_campaign_profile) {
+        // The profile's words in the order's language, before a field is filled in.
+        $email_campaign_profile = pg_auto_campaign_words_translated($email_campaign_profile, $order_id);
         // If the purpose is commercial and there is a contact email and the contact is opted-out,
         // then we don't want to send email to recipient, so skip to the next profile.
         if ($email_campaign_profile['purpose'] == 'commercial' and !empty($contact['email_address']) and $contact['opt_in'] != 1) {

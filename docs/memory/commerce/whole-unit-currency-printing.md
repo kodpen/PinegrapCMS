@@ -19,10 +19,10 @@ module: order_currency, ecommerce
 ## How do the browser scripts know it?
 - The server hands them the number of decimals; no script has a list of currencies and none reads it from the symbol.
 - Storefront: `software_money_format` (`pg_money_format_json()`), read by the code after the figure; no code is the base currency. `frontend.min.js` is patched by hand with `frontend.src.js`.
-- ERP invoice editor: `data-whole-currencies` on the form. Counter sale, offer editor, product builder, order charts and the refund dialog: one `decimals` value each.
+- ERP invoice editor and expense form: `data-currency-steps` (100 is a currency without decimals), from `erp_invoice_form_currency_steps()`. Counter sale, offer editor, product builder, order charts and the refund dialog: one `decimals` value each.
 - `erp/money.php` loads `order_currency.php` itself, so a script that takes only the ERP's money functions works.
 
 ## Which places keep two decimals?
 - What a machine reads: product feeds, structured data, marketplace and carrier requests, CSV and Excel exports, the API. "3300.00" is a valid number there and importers rely on the form.
-- The boxes a price is typed in still show and take two decimals.
+- Boxes a price is typed in show a whole amount without decimals and refuse a new fraction: `typed-whole-amounts.md`.
 - `tests/whole_unit_currency_printing_test.php` refuses a second list of currencies; the lists of payment providers, marketplaces, the installer's countries and the API's ISO minor units are named there with their reasons.

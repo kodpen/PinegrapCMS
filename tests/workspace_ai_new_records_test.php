@@ -154,6 +154,24 @@ function test_ai_new_records_told_and_line()
 	}
 }
 
+// "5-x" was read by its digits as person 5 and the task went to them.
+function test_ai_new_records_assignee_is_a_whole_id()
+{
+	pg_assert_same(array('people' => array(5, 7), 'unread' => array()), ws_ai_assignees_read(array(5, '7', '<@user:5>', ' 5 ', null, ''), array(5, 7)));
+	pg_assert_same(array('people' => array(), 'unread' => array()), ws_ai_assignees_read(array(9), array(5)), 'nobody of the team: left out, as before');
+
+	foreach (array('5-x', 'x5', '5.5', '<@task:5>', '<@user:5> and <@user:7>', true, array(5), 0, -5) as $value) {
+		$read = ws_ai_assignees_read(array($value), array(5, 55, 57));
+		pg_assert_same(array(), $read['people'], json_encode($value) . ' is nobody');
+		pg_assert_same(1, count($read['unread']), json_encode($value) . ' is told');
+	}
+
+	$source = pg_test_function_source('ws_ai_drafts_input');
+	pg_assert_contains("ws_ai_assignees_read(\$task['assignees']", $source);
+	pg_assert_contains("'error' => 'assignees: '", $source, 'the refusal names the field');
+	pg_assert_true(ws_ai_new_task_mark(array('title' => 'a', 'assignees' => array('5-x'))) !== ws_ai_new_task_mark(array('title' => 'a', 'assignees' => array(5))));
+}
+
 function test_ai_new_records_propose_task()
 {
 	$paint = array('title' => 'Paint', 'assignees' => array(5));

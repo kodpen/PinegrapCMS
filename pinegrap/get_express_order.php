@@ -357,6 +357,12 @@ function get_express_order_content($properties) {
                 $prefill['country'] = $prefill['country_code'];
             }
 
+            // The buyer's own recipient without a name starts with the
+            // account's, unless the buyer has emptied it.
+            if (USER_LOGGED_IN and !$ghost) {
+                $prefill = pg_checkout_account_name_offer($prefill, (int) $recipient['id'], (string) $recipient['ship_to_name'], (int) USER_CONTACT_ID);
+            }
+
             $form->set($prefix . 'salutation', $prefill['salutation']);
             $form->set($prefix . 'first_name', $prefill['first_name']);
             $form->set($prefix . 'last_name', $prefill['last_name']);
@@ -406,6 +412,11 @@ function get_express_order_content($properties) {
                     ORDER BY sort_order, arrival_date
                     LIMIT 1"));
             }
+
+        // The form comes back as it was sent: a name sent empty stays empty.
+        } elseif (USER_LOGGED_IN and !$ghost) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_sign_in.php');
+            pg_checkout_account_name_sent((int) $recipient['id'], $form->get_field_value($prefix . 'first_name'), $form->get_field_value($prefix . 'last_name'));
         }
 
         $form->set($prefix . 'salutation', 'options',
@@ -4363,79 +4374,8 @@ function get_express_order_content($properties) {
                         $recipient['country'] = mb_strtoupper($recipient['country']);
                     }
 
-                    if ($recipient['salutation'] and $recipient['last_name']) {
-                        $recipient['name'] = $recipient['salutation'];
-                    }
-
-                    if ($recipient['first_name']) {
-                        if ($recipient['name']) {
-                            $recipient['name'] .= ' ';
-                        }
-                        
-                        $recipient['name'] .= $recipient['first_name'];
-                    }
-
-                    if ($recipient['last_name']) {
-                        if ($recipient['name']) {
-                            $recipient['name'] .= ' ';
-                        }
-                        
-                        $recipient['name'] .= $recipient['last_name'];
-                    }
-
-                    $recipient['address'] = $recipient['company'];
-
-                    if ($recipient['address_1']) {
-                        if ($recipient['address']) {
-                            $recipient['address'] .= ', ';
-                        }
-                        
-                        $recipient['address'] .= $recipient['address_1'];
-                    }
-                    
-                    if ($recipient['address_2']) {
-                        if ($recipient['address']) {
-                            $recipient['address'] .= ', ';
-                        }
-                        
-                        $recipient['address'] .= $recipient['address_2'];
-                    }
-                    
-                    if ($recipient['city']) {
-                        if ($recipient['address']) {
-                            $recipient['address'] .= ', ';
-                        }
-                        
-                        $recipient['address'] .= $recipient['city'];
-                    }
-                    
-                    if ($recipient['state']) {
-                        if ($recipient['address']) {
-                            $recipient['address'] .= ', ';
-                        }
-                        
-                        $recipient['address'] .= $recipient['state'];
-                    }
-                    
-                    if ($recipient['zip_code']) {
-                        if ($recipient['address']) {
-                            $recipient['address'] .= ', ';
-                        }
-                        
-                        $recipient['address'] .= $recipient['zip_code'];
-                    }
-                    
-                    if ($recipient['country']) {
-                        if ($recipient['address']) {
-                            if (!$recipient['zip_code']) {
-                                $recipient['address'] .= ',';
-                            }
-
-                            $recipient['address'] .= ' ';
-                        }
-                        
-                        $recipient['address'] .= $recipient['country'];
-                    }
+                    $recipient['name'] = pg_person_name($recipient['first_name'], $recipient['last_name'], $recipient['country_code'], $recipient['last_name'] ? $recipient['salutation'] : '');
+                    $recipient['address'] = implode(', ', pg_address_lines(array('name' => '', 'country' => $recipient['country_code'], 'country_label' => $recipient['country']) + $recipient, 'line'));
 
                     $recipient['form'] = false;
 

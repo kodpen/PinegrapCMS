@@ -88,6 +88,7 @@ function lang($text)
 
 require $pg_dir . '/includes/fn/ecommerce.php';
 require $pg_dir . '/includes/fn/order_completion.php';
+require $pg_dir . '/includes/fn/preorder.php';
 require $pg_dir . '/includes/local_sale.php';
 
 $mug = array('id' => 7, 'name' => 'MUG-7', 'short_description' => 'Blue mug', 'enabled' => 1, 'inventory' => 0, 'inventory_quantity' => 0);
@@ -173,7 +174,7 @@ $out['set_empty_shelf'] = array('ok' => $set['ok'], 'message' => $set['message']
 $gift = array(
 	array('value', "/SELECT status FROM orders WHERE id = '50'/", 'incomplete'),
 	array('item', "/WHERE oi.id = '13'/", array('id' => 13, 'product_id' => 40, 'quantity' => 100, 'product_name' => 'GIFT-40', 'name' => 'GIFT-40', 'short_description' => 'Gift card', 'inventory' => 0, 'inventory_quantity' => 0)),
-	array('value', "/SELECT products.gift_card\s+FROM order_items/", 1),
+	array('item', "/products\.gift_card,.*FROM order_items/s", array('name' => 'GIFT-40', 'gift_card' => 1, 'selection_type' => 'checkbox')),
 	array('value', "/SUM\(quantity\)/", 0),
 );
 

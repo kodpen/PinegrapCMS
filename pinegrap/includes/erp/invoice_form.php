@@ -549,19 +549,25 @@ function erp_invoice_form_keep_currency($currency_options, $stored)
 }
 
 /**
- * The codes the editor's script prints whole amounts of without decimals:
- * those of the base currency and the select that have no smaller unit
- * (pg_currency_decimals()). Pure.
+ * The smallest unit of each currency a document can be in that has none
+ * smaller than a whole one, for a form's script to round as the save does.
  *
- * @param string $base              erp_base_currency()
- * @param array  $currency_options  label => code; array() without the select
- * @return string  codes with a space between them
+ * @param array $codes currency codes, empty ones passed over
+ * @return array code => step in hundredths
  */
-function erp_invoice_form_whole_currencies($base, $currency_options)
+function erp_invoice_form_currency_steps($codes)
 {
-    return implode(' ', array_unique(array_filter(array_merge(array((string) $base), array_values($currency_options)), function ($code) {
-        return pg_currency_decimals($code) === 0;
-    })));
+    $steps = array();
+
+    foreach ($codes as $code) {
+        $code = strtoupper(trim((string) $code));
+
+        if (($code !== '') && (pg_currency_minor_step($code) > 1)) {
+            $steps[$code] = pg_currency_minor_step($code);
+        }
+    }
+
+    return $steps;
 }
 
 /**
@@ -711,15 +717,7 @@ function erp_invoice_form_cards($liveform, $options = array())
 
     $columns = !empty($options['columns']);
 
-    // The smallest unit of each currency the document can be in, for the
-    // editor to round as the save does (erp_manual_lines_build()).
-    $currency_steps = array();
-    foreach (array_merge(array($base, (string) ($options['stored']['currency'] ?? '')), array_values(erp_fx_currency_options())) as $code) {
-        $code = strtoupper(trim((string) $code));
-        if (($code !== '') && (pg_currency_minor_step($code) > 1)) {
-            $currency_steps[$code] = pg_currency_minor_step($code);
-        }
-    }
+    $currency_steps = erp_invoice_form_currency_steps(array_merge(array($base, $options['stored']['currency'] ?? ''), array_values(erp_fx_currency_options())));
 
     return '
     <div id="erp_invoice_editor"' . ($columns ? ' class="row"' : '') . '
@@ -728,7 +726,6 @@ function erp_invoice_form_cards($liveform, $options = array())
          data-rate-url="get_erp_rate.php"
          data-fx="' . ($fx_on ? '1' : '0') . '"
          data-base-currency="' . h($base) . '"
-         data-whole-currencies="' . h(erp_invoice_form_whole_currencies($base, $fx_on ? erp_invoice_form_keep_currency(erp_fx_currency_options(), $options['stored'] ?? null) : array())) . '"
          data-date-format="' . $date_format . '"
          data-decimal-comma="' . (erp_decimal_comma() ? '1' : '0') . '"
          data-max-lines="' . (int) ERP_MANUAL_MAX_LINES . '"

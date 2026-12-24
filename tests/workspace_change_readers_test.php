@@ -47,7 +47,7 @@ function workspace_change_readers_test_kinds()
 			}
 		}
 
-		if ((basename($file) === 'ai_task_kinds.php') && preg_match_all("/\\\$kinds\\['([a-z_]+)'\\]\\s*=\\s*\\\$on_task\\(/", $source, $found)) {
+		if (in_array(basename($file), array('ai_task_kinds.php', 'talk_work.php'), true) && preg_match_all("/\\\$kinds\\['([a-z_]+)'\\]\\s*=\\s*\\\$on_(?:task|message)\\(/", $source, $found)) {
 			$kinds = array_merge($kinds, $found[1]);
 		}
 	}

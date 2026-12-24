@@ -453,12 +453,18 @@ function add_order_item($product_id, $quantity, $donation_amount, $ship_to, $add
     $query = "SELECT
             id,
             name,
+            short_description,
             price,
             shippable,
             selection_type,
             submit_form,
             form,
-            gift_card
+            form_quantity_type,
+            gift_card,
+            maximum_quantity,
+            inventory,
+            inventory_quantity,
+            backorder
         FROM products
         WHERE
             (id = ?)
@@ -499,12 +505,13 @@ function add_order_item($product_id, $quantity, $donation_amount, $ship_to, $add
         $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) $product_id, (string) $ship_to_id, (string) $calendar_event_id, (string) $recurrence_number)) or output_error(lang('Query failed.'));
         $row = mysqli_fetch_assoc($result);
     }
-    // A gift card line issues one card per unit up to a limit; a line over it
-    // would be charged for cards it never issues, so the add is refused and
-    // the caller shows pg_gift_card_line_quantity_error().
-    if (($product['gift_card'] == 1) && ($product['selection_type'] != 'donation')
-        && !pg_gift_card_line_quantity_allowed((int) ($row['quantity'] ?? 0) + (int) $quantity)) {
-        pg_gift_card_quantity_refusal(true);
+    // A gift card line issues one card per unit and a product form asked per
+    // piece is asked up to a limit; a line over it would be charged for cards
+    // it never issues or pieces nobody was asked about, so the add is refused
+    // and the caller shows pg_line_quantity_refusal_take().
+    $refusal = pg_line_quantity_refusal_text($product, (int) ($row['quantity'] ?? 0) + (int) $quantity, 'cart');
+    if ($refusal !== '') {
+        pg_line_quantity_refusal($refusal);
         return false;
     }
     // The add is accepted: create the recipient (or get it again) and put
@@ -1270,71 +1277,6 @@ function get_page_name($page_id)
     return db("SELECT page_name FROM page WHERE page_id = '" . e($page_id) . "'");
 }
 
-/**
- * Whether $page_id names a page that a checkout step of $page_type ('express
- * order', 'order preview', 'billing information') is posted from: a page of
- * that type or, for an express order, order preview or billing information,
- * a page that carries the designer's widget for it (the widget gives its page
- * an express_order_pages, order_preview_pages or billing_information_pages
- * row).
- * The step reads that page's settings by this id: required custom fields and
- * forms, terms, the order receipt e-mail and the next page. For any other id
- * it would carry on without them. Only a string of digits can name a page, so
- * an array, an empty value or 0 is turned away before any query runs.
- *
- * @param mixed  $page_id
- * @param string $page_type
- * @return bool
- */
-function pg_order_page_known($page_id, $page_type)
-{
-    if (is_int($page_id)) {
-        $page_id = (string) $page_id;
-    }
-
-    if (!is_string($page_id) || !ctype_digit($page_id) || ((int) $page_id <= 0)) {
-        return false;
-    }
-
-    if ($page_type === 'express order') {
-        return (bool) db(
-            "SELECT page.page_id
-            FROM page
-            LEFT JOIN express_order_pages ON express_order_pages.page_id = page.page_id
-            WHERE
-                (page.page_id = '" . e($page_id) . "')
-                AND ((page.page_type = 'express order') OR (express_order_pages.page_id IS NOT NULL))
-            LIMIT 1");
-    }
-
-    if ($page_type === 'order preview') {
-        return (bool) db(
-            "SELECT page.page_id
-            FROM page
-            LEFT JOIN order_preview_pages ON order_preview_pages.page_id = page.page_id
-            WHERE
-                (page.page_id = '" . e($page_id) . "')
-                AND ((page.page_type = 'order preview') OR (order_preview_pages.page_id IS NOT NULL))
-            LIMIT 1");
-    }
-
-    if ($page_type === 'billing information') {
-        return (bool) db(
-            "SELECT page.page_id
-            FROM page
-            LEFT JOIN billing_information_pages ON billing_information_pages.page_id = page.page_id
-            WHERE
-                (page.page_id = '" . e($page_id) . "')
-                AND ((page.page_type = 'billing information') OR (billing_information_pages.page_id IS NOT NULL))
-            LIMIT 1");
-    }
-
-    return (bool) db(
-        "SELECT page_id FROM page
-        WHERE (page_id = '" . e($page_id) . "') AND (page_type = '" . e($page_type) . "')
-        LIMIT 1");
-}
-
 
 // Marks a card number sealed in the older AES-256-CBC form, still read by
 // decrypt_credit_card_number(); new values are written in the authenticated
@@ -1983,7 +1925,8 @@ function pg_order_mark_paid(int $order_id, int $user_id = 0): bool
 /**
  * What waits for an order to be paid, run once it is: the invoice a store
  * issues on its own (pg_erp_auto_invoice()), the designed form's record whose
- * fee the order charged, the booking whose deposit it charged, the sale
+ * fee the order charged, the booking whose deposit it charged, the access
+ * its products open when the order is paid, the sale
  * and its payment for the connected accounting service, and the review
  * request of an order shipped before it was paid.
  *
@@ -1999,6 +1942,9 @@ function pg_order_paid_steps(int $order_id)
     // whose deposit it charged, is now paid.
     pg_form_payment_mark_paid($order_id);
     pg_booking_deposit_mark_paid($order_id);
+
+    // The access its products open when the order is paid.
+    pg_order_paid_access_open($order_id);
 
     // The sale and its payment wait for the connected accounting service.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync.php');
@@ -2516,6 +2462,32 @@ function pg_card_number_cleared($stored, $key = null): string
 }
 
 /**
+ * The card number a checkout writes on its order. With a payment gateway the
+ * card is the gateway's to charge: the last four digits, whether or not
+ * anything was charged. Without one, staff charge the card by hand: the
+ * number sealed, cleared once the order is processed
+ * (pg_order_card_data_clear()), never in clear.
+ *
+ * @param string|null $card_number the digits typed; '' or null for none
+ * @param bool        $gateway     a payment gateway is chosen, or took the payment
+ * @return string
+ */
+function pg_card_number_kept($card_number, $gateway): string
+{
+    $card_number = (string) $card_number;
+
+    if ($card_number === '') {
+        return '';
+    }
+
+    if ($gateway) {
+        return protect_credit_card_number($card_number);
+    }
+
+    return credit_card_encryption_is_available() ? (string) encrypt_credit_card_number($card_number, ENCRYPTION_KEY) : '';
+}
+
+/**
  * Clear an order's card data: the number masked to its last four digits, the
  * security code emptied. Used once the order is processed (exported, cancelled,
  * or the panel's Remove Card Data).
@@ -2893,7 +2865,8 @@ function pg_cart_restore_unavailable($order_item_id)
         }
     }
 
-    $at_location = pg_stock_quantity_at($line['product_id'], $location_id, $line['inventory_quantity']);
+    $at_location = pg_bundle_quantity_at($line['product_id'], $location_id)
+        ?? pg_stock_quantity_at($line['product_id'], $location_id, $line['inventory_quantity']);
     $stock = (int) (($at_location !== null) ? $at_location : $line['inventory_quantity']);
     $in_cart = (int) db_value("SELECT COALESCE(SUM(quantity), 0) FROM order_items
         WHERE (order_id = '" . (int) $line['order_id'] . "') AND (product_id = '" . (int) $line['product_id'] . "')" . pg_order_item_active_sql());
@@ -4064,8 +4037,10 @@ function pg_catalog_variant_set_minor_units($value)
 /**
  * What would stop a variant set from being written, checked before anything
  * is: the product screen's group mode and POST /product-groups/variant-sets
- * meet the same refusals. Needs no database; the API adds its own checks
- * against the rows (names taken, parent, options) before it writes.
+ * meet the same refusals. Needs no database but for the attributes that tell
+ * no variants apart (pg_product_attribute_several_axis_refusal()); the API
+ * adds its own checks against the rows (names taken, parent, options) before
+ * it writes.
  *
  * @param array $data see pg_catalog_variant_set_create()
  * @return array list of array('field' => ..., 'message' => ...); empty when
@@ -4102,6 +4077,12 @@ function pg_catalog_variant_set_check($data)
         }
     }
 
+    $refusal = pg_product_attribute_several_axis_refusal(pg_catalog_variant_set_attribute_ids($data));
+
+    if ($refusal !== '') {
+        $errors[] = array('field' => 'variants', 'message' => $refusal);
+    }
+
     // What the rules give a row is a price too: a factor or a percentage can
     // take a base the column holds past its top, which the session (not
     // strict) would store as 2147483647 without a word.
@@ -4121,6 +4102,30 @@ function pg_catalog_variant_set_check($data)
     }
 
     return $errors;
+}
+
+/**
+ * The attributes a variant set is written with: the ones its group lists
+ * and the ones its rows name. Pure.
+ *
+ * @param array $data see pg_catalog_variant_set_create()
+ * @return int[]
+ */
+function pg_catalog_variant_set_attribute_ids($data)
+{
+    $ids = array();
+
+    foreach ((isset($data['attribute_meta']) && is_array($data['attribute_meta'])) ? $data['attribute_meta'] : array() as $meta) {
+        $ids[] = (is_array($meta) && isset($meta['id'])) ? (int) $meta['id'] : 0;
+    }
+
+    foreach ((isset($data['variants']) && is_array($data['variants'])) ? $data['variants'] : array() as $variant) {
+        foreach ((is_array($variant) && isset($variant['attributes']) && is_array($variant['attributes'])) ? $variant['attributes'] : array() as $pair) {
+            $ids[] = (is_array($pair) && isset($pair['attribute_id'])) ? (int) $pair['attribute_id'] : 0;
+        }
+    }
+
+    return array_values(array_unique(array_filter($ids)));
 }
 
 /**
@@ -4391,6 +4396,22 @@ function pg_catalog_variant_set_create($data, $user = null, $opts = array())
         $group['user'] = $user_id;
     }
 
+    // Until its products are written nothing tells a set's attributes are
+    // chosen by, so no mark is given meanwhile; one given since the check
+    // above refuses the set.
+    $locked = pg_product_attribute_several_ready() && pg_product_attribute_several_lock();
+
+    if ($locked) {
+        pg_product_attribute_several_ids(true);
+        $refusal = pg_product_attribute_several_axis_refusal(pg_catalog_variant_set_attribute_ids($data));
+
+        if ($refusal !== '') {
+            pg_product_attribute_several_unlock();
+
+            return array('group_id' => 0, 'product_ids' => array(), 'name' => $name, 'errors' => array(array('field' => 'variants', 'message' => $refusal)), 'parent_note' => '');
+        }
+    }
+
     $group_id = pg_pb_create_group($group);
 
     $ai_posted   = isset($opts['ai_fields']) ? $opts['ai_fields'] : null;
@@ -4417,6 +4438,10 @@ function pg_catalog_variant_set_create($data, $user = null, $opts = array())
         pg_pb_apply_barcode($product_id, isset($variant['barcode']) ? $variant['barcode'] : '', isset($opts['barcode_auto']) ? $opts['barcode_auto'] : null);
 
         $product_ids[] = $product_id;
+    }
+
+    if ($locked) {
+        pg_product_attribute_several_unlock();
     }
 
     if (!empty($data['price_rules'])) {
@@ -6933,7 +6958,7 @@ function pg_offer_customer_orders_sql($user_id, $email, $contact_id = 0)
     $folded = (strpos($email, '@') === false) ? '' : pg_referral_fold_email($email);
     if ($folded === '') {
         // Nothing to fold: compared as it is written.
-        $address = "(orders.billing_email_address = '" . e($email) . "')";
+        $address = "(" . pg_email_address_sql('orders.billing_email_address', $email) . ")";
     } else {
         $at = strrpos($folded, '@');
         $local = substr($folded, 0, $at);
@@ -10684,9 +10709,12 @@ function get_discounted_product_prices($for_member = true, &$offer_ends = null)
 // machine format 1234.56.
 
 /**
- * Decimal and thousands separators of the site language, read from the
- * translation of the sample figure "1,234.56". A translation that is missing
- * or does not have that shape leaves the software's own separators.
+ * Decimal and thousands separators of the language being written
+ * (pg_page_language()). The panel's are read from the translation of the
+ * sample figure "1,234.56"; a page or an e-mail in another language takes
+ * that language's sample (pg_tr_number_sample()), whether or not the
+ * software has texts for it. A sample that is missing or does not have that
+ * shape leaves the software's own separators.
  *
  * @return array ['decimal' => string, 'thousands' => string]
  */
@@ -10696,15 +10724,16 @@ function pg_number_separators()
 
     // Kept per language: a request can hold another one for a part of it (a
     // customer's e-mail, pg_tr_hold_language()) and go on in its own.
-    $locale = function_exists('pg_tr_locale') ? pg_tr_locale('number') : '';
-    $key = (function_exists('pg_lang_frontend_language') ? pg_lang_frontend_language() : '') . '|' . $locale;
+    $language = function_exists('pg_page_language') ? pg_page_language() : '';
+    $other = function_exists('pg_tr_active') && (pg_tr_active() || ($language !== pg_software_language_spoken()));
+    $key = $language . ($other ? '|page' : '');
 
     if (!isset($kept[$key])) {
         $separators = array('decimal' => '.', 'thousands' => ',');
         $sample = function_exists('lang') ? (string) lang('1,234.56') : '1,234.56';
-        // A page served in another language writes figures that language's
-        // way (Settings > Languages and Translation).
-        if ($locale !== '') $sample = $locale;
+        // Settings > Languages and Translation, else the known languages.
+        $own = $other ? pg_tr_number_sample($language) : '';
+        if ($own !== '') $sample = $own;
         // "1<thousands>234<decimal>56"; the thousands separator may be empty
         // ("1234,56") or a space.
         if (preg_match('/^1(\D?)234(\D)56$/u', $sample, $m) && ($m[1] !== $m[2])) {
@@ -11578,6 +11607,10 @@ function check_inventory($liveform)
     if (pg_cart_checks_wait()) {
         return;
     }
+
+    // A pre-order with a limit first: its lines are on the back order path,
+    // so no stock check below reads them (includes/fn/preorder.php).
+    pg_preorder_cart_check($liveform);
 
     // A cart with a bundle is checked against one stock pool, so a component
     // in a bundle and bought alone counts once (includes/fn/bundles.php).
@@ -12726,6 +12759,12 @@ function pg_product_copy_extra_sql($row, $ai_fields, $now = null)
         $values .= "'" . (((string) $row['gives_tickets'] === '1') ? 1 : 0) . "',";
     }
 
+    // When the access it sells opens: a copy keeps the product's choice.
+    if (array_key_exists('access_when_paid', $row)) {
+        $columns .= 'access_when_paid,';
+        $values .= "'" . (((string) $row['access_when_paid'] === '1') ? 1 : 0) . "',";
+    }
+
     if (array_key_exists('bundle', $row) && array_key_exists('bundle_pricing', $row) && array_key_exists('bundle_discount_bp', $row)) {
         $bp = (int) $row['bundle_discount_bp'];
 
@@ -12833,7 +12872,7 @@ function pg_duplicate_products_leaves_set($copy, $set_attributes, $members)
 {
     $pairs = array();
 
-    foreach ((array) $copy as $attribute_id => $option_id) {
+    foreach (pg_product_attribute_without_several($copy) as $attribute_id => $option_id) {
         $pairs[] = array('attribute_id' => (int) $attribute_id, 'option_id' => (int) $option_id);
     }
 
@@ -14156,12 +14195,19 @@ function get_protected_shipping_method_filter()
  *                                 (default): nobody can be asked (a customer's
  *                                 own cancel), so the order is cancelled and
  *                                 its payment left to the operator.
+ * @param bool|null $cancel_booking whether the booking whose deposit the
+ *                                 order is goes with it
+ *                                 (pg_booking_deposit_order_cancelled()):
+ *                                 TRUE and FALSE are the person's answer.
+ *                                 NULL (default): nobody was asked, so it
+ *                                 stays and its staff member is told.
  * @return array also 'stock_put_back' => units put back (0 on every answer
  *               but 'success') and, on 'success', 'subscriptions' => the
  *               order's subscriptions as 'cancelled', 'left' (could not be
- *               cancelled) and 'kept'
+ *               cancelled) and 'kept', and 'booking' => what became of the
+ *               booking, null for an order that is no booking's deposit
  */
-function process_order_cancellation($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null, $cancel_subscriptions = null, $money_elsewhere = null)
+function process_order_cancellation($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null, $cancel_subscriptions = null, $money_elsewhere = null, $cancel_booking = null)
 {
     $order_id = (int) $order_id;
 
@@ -14170,7 +14216,7 @@ function process_order_cancellation($order_id, $reason = '', $is_admin = false, 
     }
 
     try {
-        return process_order_cancellation_locked($order_id, $reason, $is_admin, $user_id, $attempt_refund, $put_stock_back, $cancel_subscriptions, $money_elsewhere);
+        return process_order_cancellation_locked($order_id, $reason, $is_admin, $user_id, $attempt_refund, $put_stock_back, $cancel_subscriptions, $money_elsewhere, $cancel_booking);
     } finally {
         pg_order_cancel_unlock($order_id);
     }
@@ -14233,7 +14279,7 @@ function pg_order_cancel_reason_text($reason)
 
 // The cancellation itself, the order's cancel lock held. Only
 // process_order_cancellation() calls it.
-function process_order_cancellation_locked($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null, $cancel_subscriptions = null, $money_elsewhere = null)
+function process_order_cancellation_locked($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null, $cancel_subscriptions = null, $money_elsewhere = null, $cancel_booking = null)
 {
     $order_id = (int) $order_id;
     if ($order_id <= 0) {
@@ -14487,6 +14533,11 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // Only with tickets on; those waiting for a freed date are mailed.
     pg_order_event_places_cancelled($order_id);
 
+    // ── The booking whose deposit the order holds ───────────────────────
+    // Cancelled with it when the person said so; with nobody asked it stays
+    // and its staff member is told. A restore does not book it again.
+    $booking_result = pg_booking_deposit_order_cancelled($order_id, $order_log_number, $cancel_booking, $user_id);
+
     // ── Put the order's stock back ─────────────────────────────────────
     // Only what the sale took, once: the guarded status write above lets one
     // request through, and the put-back records the units on the line
@@ -14649,6 +14700,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         'order_id'      => $order_id,
         'stock_put_back' => $stock_put_back,
         'subscriptions'  => $subscriptions,
+        'booking'        => $booking_result,
     );
 }
 
@@ -15128,6 +15180,9 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
     // And the membership days.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_membership_back.php');
     pg_order_membership_give_again($order_id);
+
+    // What still waits for the payment opens if the order is paid.
+    pg_order_paid_access_open($order_id);
 
     // The event tickets the cancellation voided; the units whose ticket
     // comes back are the ones whose places are taken again.
@@ -15665,7 +15720,7 @@ function _send_order_cancellation_email($order, $reason, $refund_status)
         ? (string) $order['order_number']
         : (string) $order_id;
     $total_amount = isset($order['total']) ? (int) $order['total'] : 0;
-    $customer     = trim((string) ($order['billing_first_name'] ?? '') . ' ' . (string) ($order['billing_last_name'] ?? ''));
+    $customer     = pg_person_name($order['billing_first_name'] ?? '', $order['billing_last_name'] ?? '', $order['billing_country'] ?? '');
 
     // What was given back before and what gift cards and store credit paid,
     // from the function the cancel box reads. The manual sentence is about
@@ -16925,14 +16980,23 @@ function pg_products_import_price_cents($value)
  * fifteen digits, as on the product screen (pg_pb_price_above_column_top()).
  * A cell that is not an amount at all is refused with 'too_large' false.
  *
+ * With $comma, the file writes its decimals with a comma
+ * (pg_products_import_comma_prices()), so a point groups thousands: 1.234 is
+ * 1234, not 1.23.
+ *
  * @param mixed $value
+ * @param bool  $comma
  * @return array  'cents' (int, or null when refused), 'too_large' (bool)
  */
-function pg_products_import_price_read($value)
+function pg_products_import_price_read($value, $comma = false)
 {
     $refused = array('cents' => null, 'too_large' => false);
     $too_large = array('cents' => null, 'too_large' => true);
     $value = trim((string) $value);
+
+    if ($comma && preg_match('/^[1-9]\d{0,2}(\.\d{3})+$/D', $value)) {
+        $value = str_replace('.', '', $value);
+    }
 
     if (preg_match('/^\d+(\.\d+)?([eE][+-]?\d+)?$/', $value)) {
 
@@ -16974,21 +17038,53 @@ function pg_products_import_price_read($value)
     return array('cents' => (int) $amount, 'too_large' => false);
 }
 
+/**
+ * Whether the prices of a CSV file are written with a decimal comma: one of
+ * them is (59,90 or 1.299,00) and none has a decimal point (59.90, 1799.988).
+ * Excel saves such a file where the comma is the country's decimal mark, and a
+ * whole price beside them, 1.234, is one thousand two hundred and thirty-four.
+ * A file whose prices show neither, or both, says nothing. Pure.
+ *
+ * @param iterable $cells the file's price cells
+ * @return bool
+ */
+function pg_products_import_comma_prices($cells)
+{
+    $comma = false;
+
+    foreach ($cells as $cell) {
+        $figure = (string) preg_replace('/[^0-9.,]/', '', (string) $cell);
+
+        if (preg_match('/\.\d{1,2}$/D', $figure) || preg_match('/^(?:\d*\.\d{4,}|\d{4,}\.\d+|0\.\d+|[\d,]*,\d{3}\.\d+)$/D', $figure)) {
+            return false;
+        }
+
+        $comma = $comma || (preg_match('/,\d{1,2}$/D', $figure) === 1);
+    }
+
+    return $comma;
+}
+
 // The money cells of one import row, read before the database is touched.
 // $money_positions maps each money column the header has (price,
 // extra_shipping_cost, compare_at_price) to its position. Returns
 // array('prices' => array(column => minor units), 'refused' => bool,
-// 'too_large' => bool): an empty cell (or spaces alone) is left out, as is a
-// compare_at_price that starts with a minus sign, which leaves the stored one
+// 'too_large' => bool, 'rounded' => bool): 'rounded' tells that an amount had
+// a fraction the shop's currency does not have and was rounded. An empty cell
+// (or spaces alone) is left out, as is a compare_at_price that starts with a minus sign, which leaves the stored one
 // alone; a cell that is not an amount, or is one the price columns cannot
 // hold ('too_large'), refuses the whole row.
 //
 // A function of its own because the importer keeps each header column's
 // position in a script variable named <column>_key: a loop there with a
 // variable such as $price_key overwrote the price column's position.
-function pg_products_import_row_prices($row, $money_positions)
+// $comma: the file's prices are written with a decimal comma
+// (pg_products_import_comma_prices()).
+function pg_products_import_row_prices($row, $money_positions, $comma = false)
 {
     $prices = array();
+    $rounded = false;
+    $step = pg_shop_money_step();
 
     foreach ($money_positions as $money_column => $money_position) {
         $cell = trim(pg_products_import_row_value($row, $money_position));
@@ -16997,16 +17093,17 @@ function pg_products_import_row_prices($row, $money_positions)
             continue;
         }
 
-        $read = pg_products_import_price_read($cell);
+        $read = pg_products_import_price_read($cell, $comma);
 
         if ($read['cents'] === null) {
-            return array('prices' => array(), 'refused' => true, 'too_large' => $read['too_large']);
+            return array('prices' => array(), 'refused' => true, 'too_large' => $read['too_large'], 'rounded' => false);
         }
 
-        $prices[$money_column] = $read['cents'];
+        $prices[$money_column] = pg_round_to_step($read['cents'], $step);
+        $rounded = $rounded || ($prices[$money_column] !== $read['cents']);
     }
 
-    return array('prices' => $prices, 'refused' => false, 'too_large' => false);
+    return array('prices' => $prices, 'refused' => false, 'too_large' => false, 'rounded' => $rounded);
 }
 
 // The column name an import file's heading stands for: trimmed, lower-cased
@@ -17097,6 +17194,7 @@ function pg_products_import_fixed_column($heading)
         'grant_private_access' => 'grant_private_access',
         'private_folder_id' => 'private_folder',
         'private_days' => 'private_days',
+        'access_when_paid' => 'access_when_paid',
         'start_page_id' => 'send_to_page',
         'reward_points' => 'reward_points',
         'gift_card' => 'gift_card',

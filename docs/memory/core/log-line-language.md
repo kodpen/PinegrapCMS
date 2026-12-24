@@ -21,7 +21,7 @@ module: lang, forms
 - `tests/visitor_log_language_test.php` reads every root script without `validate_user()` and a list of modules, and refuses `lang()`, bare English or a variable filled with `lang()` in `log_activity()`. A module a visitor's request starts to log from is added to `visitor_log_language_files()`; a panel function in one goes to `visitor_log_language_allowed()` with its reason.
 - How a hunt is done: in a throwaway copy, `lang()` puts a mark before every text it takes from the page's language and `db()` / `db_q()` log each INSERT or UPDATE that holds the mark, with its trace; then walk the site under `/de/`.
 
-## What did another change move?
-- PR #20014 (#19930): `pg_fs_hold_submission()`, access denied on a submitted form's page (`get_form_item_view.php`), a form's WhatsApp message that was not queued, a member's own comment deleted. The test lists them as "still to do" and accepts them moved or not; those entries go once it has landed.
+## What did PR #20014 move?
+- `pg_fs_hold_submission()`, access denied on a submitted form's page (`get_form_item_view.php`), a form's WhatsApp message that was not queued, a member's own comment deleted. The test holds them to the rule as every other function.
 
 Related: docs/memory/core/reader-language.md, docs/memory/ui/site-log-paging.md

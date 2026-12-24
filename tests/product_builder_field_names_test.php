@@ -50,6 +50,7 @@ function pg_pb_field_names_drawn()
 function test_product_builder_field_names_unchanged()
 {
 	$expected = array(
+		'access_when_paid',
 		'add_comment',
 		'add_comment_message',
 		'add_comment_name',
@@ -132,6 +133,7 @@ function test_product_builder_field_names_unchanged()
 		'pg_pb_upload_folder',
 		'preorder',
 		'preorder_date',
+		'preorder_limit',
 		'preparation_time',
 		'price',
 		'price_was',

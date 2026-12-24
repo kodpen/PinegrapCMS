@@ -4,11 +4,11 @@ description: Plan canvas-3d-drawings: the calls of the Kodpen API's /3d address 
 ---
 
 ## Which calls are there?
-- On the vendor API's base (`pg_vendor_api_url('/3d/…')`, `platform/vendor-api-client.md`). Headers: `Authorization: Bearer <licence key>`, `User-Agent: Pinegrap/<version>`, and with a body `Content-Type: application/json`. No `X-Pinegrap-Site`, no cookie, nothing about who asks.
-- `GET /3d/status`: `enabled` (this licence may draw), `available` (somebody draws now), `version`, `daily` {draft, final, long: each {used, most}}, `resets_at`.
+- On the vendor API's base (`pg_vendor_api_url('/3d/…')`, `platform/vendor-api-client.md`). Headers: `Authorization: Bearer <licence key>`, `User-Agent: Pinegrap/<version>`, and with a body `Content-Type: application/json`. A site mark goes with every call, its field still open (`-platform.md`). No `X-Pinegrap-Site`, no cookie, nothing about who asks.
+- `GET /3d/status`: `enabled` (this licence may draw; false for a licence without 3D, never a 403 here), `available` (somebody draws now), `version`, `daily` {draft, final, long: each {used, most}}, `resets_at`.
 - `GET /3d/catalogue`: what an assistant reads and a person picks from, about 90 KB, with an ETag (`canvas-3d-drawings-answers.md`).
 - `GET /3d/things/{name}.webp` (240 px, see-through, about 4 KB), `GET /3d/examples/{name}.webp`. The catalogue and these pictures count as no drawing and come also while nobody draws.
-- `PUT /3d/drawings/{id}?wait=0..10` orders a drawing and waits up to that many seconds for it; `GET` of the same address tells how far it is; `DELETE` stops one that runs and takes away one that has ended.
+- `POST /3d/drawings/{id}?wait=0..10` orders a drawing and waits up to that many seconds for it; `GET` of the same address tells how far it is; `POST /3d/drawings/{id}/delete` stops one that runs and takes away one that has ended. Only GET and POST are used.
 - `GET /3d/drawings/{id}/{file}`: a file of a finished one, at most 20 MB. A drawing is kept 24 hours.
 
 ## What is ordered?
@@ -21,13 +21,13 @@ description: Plan canvas-3d-drawings: the calls of the Kodpen API's /3d address 
 
 ## What does an id do?
 - The site makes it: 8 to 40 small letters, digits and `-`. The same id with the same bytes is the same drawing however often it is sent, and counts once; with other bytes it is refused. A drawing that ends `refused` or `failed` is given back to the day's number.
-- A `failed` or `stopped` drawing keeps its id until a DELETE; sent again after it, it is drawn anew.
+- A `failed` or `stopped` drawing keeps its id until it is taken away; sent again after it, it is drawn anew.
 
 ## Which refusals are there?
 - All as `application/problem+json` with a `code`. `pg_vendor_api_problem()` gives status and code alone: `reason` is read beside it, `Retry-After` by `pg_problem_report_retry_after()`, which says a day where the header is missing. A fault in a recipe is no refusal: that drawing ends as `refused` (`canvas-3d-drawings-answers.md`).
 - 400, 413: the call is built wrong, a fault of the software.
 - 403 `drawing_off`: no licence, or one without 3D drawings.
-- 404 `not_found`: no drawing with this id, or one older than a day. A 404 of the status or of a PUT: the address is not there (a test server, an older API).
+- 404 `not_found`: no drawing with this id, or one older than a day. A 404 of the status or of an order: the address is not there (a test server, an older API).
 - 409 `id_taken`: the id with other bytes.
 - 429 `quota_exceeded`, `reason` `daily_drawings_used`: `Retry-After` runs to the next day. 429 `busy` and `group_busy`: too many are waiting, `Retry-After` is some seconds.
 - 503 `drawing_away`, `Retry-After: 60`: nobody draws now. A drawing ordered before is not lost, it is drawn later.
