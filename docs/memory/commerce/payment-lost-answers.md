@@ -21,7 +21,7 @@ module: payments
 - Stripe and PayPal at `complete()`: the same sentence, the alert, and the wait kept (`payment-provider-of-order.md`). Before: "The payment could not be verified. Please try again."
 
 ## What do staff see of a second payment?
-- `pg_payment_notify_second_payment()`: a taken payment whose order keeps another one, told from another shop's order by `reference_code` in Stripe's metadata → a log line and the `payment_notice` alert that name both payments. The order is not changed. PayPal and PayTR messages carry no code and stay `unknown_order`.
+- `pg_payment_notify_second_payment()`: a taken payment whose order keeps another one → a log line and the `payment_notice` alert. The order is not changed. What each driver does and how another shop's order is told apart: `payment-no-payment-unheard.md`.
 - `pg_payment_notify_wait_placed()`: a message for an incomplete order with no payment id waits up to 10 s for the checkout that is still writing it. Before, a card charged without the bank's page could raise a false "not completed" alert.
 
 ## What read clean?

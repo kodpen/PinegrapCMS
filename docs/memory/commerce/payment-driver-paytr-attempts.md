@@ -1,6 +1,6 @@
 ---
 name: payment-driver-paytr-attempts
-description: PayTR payment made in an earlier attempt of the same order (two frames opened): found by the PG<id>T prefix, completes the incomplete order only for its total in its currency
+description: PayTR payment made in an earlier attempt of the same order (two frames opened): found by the PG<id>T prefix, completes the incomplete order for its total, is told to the store otherwise
 ---
 
 ## What was the symptom?
@@ -15,10 +15,11 @@ description: PayTR payment made in an earlier attempt of the same order (two fra
 - The completion records the paid oid as `transaction_id` (`pg_order_payment_completion_transaction()`), so a refund goes to the payment that was taken.
 - Owner (2026-12-15): find the order and complete it when the signature and the amount match; otherwise keep the safe answer; never complete an order twice.
 
-## What stays `unknown_order`?
-- Another amount or currency, an order already completed (a second payment on it) or cancelled: 200 `OK`, nothing done, no alert, as before.
+## What when it does not complete the order?
+- Another amount or currency, an order already completed, cancelled, placed without a payment or deleted: 200 `OK`, the order is not changed, a Site Log line and one alert name the order, the amount and PayTR's number (#19893, `payment-no-payment-unheard.md`). Before, nobody was told.
+- `unknown_order`, silent: an attempt another store on the same PayTR account started. How that is told: same file.
 
 ## How was it verified?
-- `tests/payment_paytr_earlier_attempt_test.php` (pure outcome cases); no live PayTR call.
+- `tests/payment_paytr_earlier_attempt_test.php`, `tests/payment_second_payment_test.php` (pure outcome cases); no live PayTR call.
 
-Related: commerce/payment-driver-paytr.md, commerce/payment-callback.md, commerce/order-completion-from-payment.md
+Related: commerce/payment-no-payment-unheard.md, commerce/payment-driver-paytr.md, commerce/payment-callback.md, commerce/order-completion-from-payment.md

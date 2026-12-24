@@ -631,7 +631,11 @@ function pg_payment_paytr_notify_with($body, $settings)
     // Every attempt has its own merchant_oid and the order keeps only the
     // last one: the visitor who opened the frame twice may pay in the first.
     // The order the oid was made for lets the callback find it then.
+    // The moment it carries is the one the Site Log has the start of that
+    // payment under, which tells this store's attempts from another's
+    // (pg_payment_notify_attempt_started()).
     $raw['attempt_order_id'] = (int) substr($oid, 2, strpos($oid, 'T') - 2);
+    $raw['attempt_at'] = (int) substr($oid, strpos($oid, 'T') + 1);
 
     return array(
         'success'         => true,
