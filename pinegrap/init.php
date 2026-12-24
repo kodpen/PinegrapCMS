@@ -1067,6 +1067,13 @@ if (!empty($_SERVER['HTTP_HOST'])) {
 
 define('PRIVATE_LABEL', $private_label);
 
+// custom_form.php: a form sent by another person than the one a form signed in
+// here is handled as a new visitor's (includes/fn/form_account.php). Before the
+// user is read, as the request keeps the user it starts with.
+if (defined('PG_CUSTOM_FORM_ENTRY')) {
+    pg_form_account_leave();
+}
+
 // Initialize user in order to handle remember me and set user information if user is logged in.
 initialize_user();
 

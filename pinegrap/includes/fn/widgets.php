@@ -4575,7 +4575,7 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
         $new_account_email = pg_cf_new_account_email((int)$form_row['id']);
         $new_account_link  = ($new_account_email !== '') ? pg_cf_new_account_link((int)$form_row['id']) : '';
         $new_account_note  = ($new_account_email !== '')
-            ? pg_cf_new_account_password_note($new_account_link, pg_cf_new_account_for_submitter()) : '';
+            ? pg_cf_new_account_password_note($new_account_link, pg_cf_new_account_for_submitter(), pg_cf_new_account_link_mailed((int)$form_row['id'])) : '';
 
         // The record's edit link, for whoever may edit this form's
         // submissions: the designer on this page and record where the
@@ -4668,6 +4668,12 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
         $rendered = ($designer_url !== '')
             ? pg_sw_add_edit_chip($rendered, $designer_url, lang('Edit record'), 'forms')
             : pg_sw_add_edit_chip($rendered, $panel_edit_url, lang('Edit the record'), 'forms');
+    }
+    // In kiosk mode the set password link went by e-mail alone: a layout that
+    // does not print the note says so above the record.
+    if ($found_and_allowed && pg_cf_new_account_link_mailed((int)$form_row['id'])
+        && strpos($loop_template . $static_html, '^^__new_account_password^^') === false) {
+        $rendered = '<div class="alert alert-info pg-form-told" role="status">' . $extra['__new_account_password'] . '</div>' . $rendered; /* @pg-site-output */
     }
     if ($static === '') return _pg_sw_resolve_visibility($rendered, $flags);
     return _pg_sw_resolve_visibility(str_replace('<!--pg-loop-slot-->', $rendered, $static), $flags);
@@ -11084,9 +11090,10 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
     if ($form_page_id > 0
         && isset($_GET[$form_page_id . '_confirmation'])
         && $_GET[$form_page_id . '_confirmation'] === 'true'
-        && pg_cf_confirmation_shows_message($cf_page_row['confirmation_type'] ?? '', $cf_page_row['confirmation_page_id'] ?? 0)) {
+        && (pg_cf_confirmation_shows_message($cf_page_row['confirmation_type'] ?? '', $cf_page_row['confirmation_page_id'] ?? 0)
+            || pg_form_account_page_shut((int)($cf_page_row['confirmation_page_id'] ?? 0)))) {
         $cf_done = pg_cf_confirmation_message_or_default($cf_page_row['confirmation_message'] ?? '');
-        return '<div class="confirmation_message alert alert-success">' . $cf_done . '</div>';
+        return '<div class="confirmation_message alert alert-success">' . $cf_done . pg_form_account_message_html() . '</div>';
     }
 
     // Error / success messages from session

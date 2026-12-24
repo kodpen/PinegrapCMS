@@ -2161,7 +2161,7 @@ function pg_order_complete_receipt($order_id, $order_number, array $receipt, $cu
         pg_order_receipt_audience('screen');
         pg_order_receipt_new_account(false);
 
-        email(array(
+        $sent = email(array(
             'to' => $receipt_copy['to'],
             'bcc' => $receipt_copy['bcc'],
             'from_name' => ORGANIZATION_NAME,
@@ -2177,6 +2177,10 @@ function pg_order_complete_receipt($order_id, $order_number, array $receipt, $cu
             'attachments' => pg_legal_documents_attachments($order_id, $order_number),
             'source' => 'order:' . (int) $order_id,
             'queue' => true));
+
+        if ($sent && $has_account && ($receipt_copy['audience'] === 'customer')) {
+            pg_form_account_link_mailed(pg_set_password_link((int) $new_account['user_id']), $body);
+        }
     }
 }
 
