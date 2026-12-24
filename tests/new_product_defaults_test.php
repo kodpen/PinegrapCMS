@@ -33,13 +33,31 @@ function test_new_product_defaults_taxable()
 	pg_assert_same(null, $row['tax_rate'], 'the rate of the tax zone');
 }
 
+function test_new_product_defaults_shippable_by_kind()
+{
+	pg_assert_same(true, pg_new_product_defaults()['shippable']);
+	pg_assert_same(false, pg_new_product_defaults(true)['shippable'], 'a gift card goes by e-mail');
+	pg_assert_same(false, pg_new_product_defaults(false, true)['shippable'], 'a download');
+	pg_assert_same(true, pg_new_product_defaults(false, true)['taxable'], 'which is taxed');
+	pg_assert_same(true, pg_new_product_defaults()['commissionable']);
+	pg_assert_same('1', pg_new_product_row(4)['commissionable']);
+}
+
 // A column the file has is the row's own; what it lacks starts as elsewhere.
 function test_new_product_defaults_import_columns()
 {
-	pg_assert_same(array('taxable' => '1', 'default_quantity' => '1'), pg_new_product_import_columns(array('name', 'price'), false));
-	pg_assert_same('0', pg_new_product_import_columns(array('name', 'gift_card'), true)['taxable'], 'a gift card row');
-	pg_assert_same(array('default_quantity' => '1'), pg_new_product_import_columns(array(0 => 'name', 3 => 'taxable'), false), 'the column is there, empty or not');
-	pg_assert_same(array(), pg_new_product_import_columns(array('taxable', 'default_quantity'), true));
+	$all = array('default_quantity' => '1', 'taxable' => '1', 'shippable' => '1', 'commissionable' => '1');
+	$none = array('taxable' => '0', 'shippable' => '0') + $all;
+
+	pg_assert_true($all == pg_new_product_import_columns(array('MUG', '5'), array('name', 'price')));
+	pg_assert_true($none == pg_new_product_import_columns(array('GC', '1'), array('name', 'gift_card')), 'a gift card row');
+	pg_assert_true($all == pg_new_product_import_columns(array('MUG', '0'), array('name', 'gift_card')), 'an ordinary row of that file');
+	pg_assert_true(array('shippable' => '0') + $all == pg_new_product_import_columns(array('D', 'donation'), array('name', 'selection_type')), 'a donation');
+	pg_assert_true(array('shippable' => '0') + $all == pg_new_product_import_columns(array('PDF', '1'), array('name', 'grant_private_access')), 'a download');
+
+	$left = pg_new_product_import_columns(array('MUG', 'x', ''), array(0 => 'name', 2 => 'taxable'));
+	pg_assert_false(isset($left['taxable']), 'the column is there, empty or not');
+	pg_assert_same(array(), pg_new_product_import_columns(array('M', '', '', '', ''), array('name', 'taxable', 'shippable', 'commissionable', 'default_quantity')));
 }
 
 function test_new_product_defaults_import_text()
@@ -47,6 +65,8 @@ function test_new_product_defaults_import_text()
 	pg_assert_same('', pg_new_product_import_taxed_text(0), 'nothing to say');
 	pg_assert_contains('1', pg_new_product_import_taxed_text(1));
 	pg_assert_contains('20', pg_new_product_import_taxed_text(20));
+	pg_assert_same('', pg_new_product_import_zones_text(0));
+	pg_assert_contains('20', pg_new_product_import_zones_text(20));
 }
 
 // The new row takes the defaults; the update of a product on file does not.
@@ -57,6 +77,8 @@ function test_new_product_defaults_import_loop()
 
 	pg_assert_same(1, substr_count($source, 'pg_new_product_import_columns('));
 	pg_assert_true(($insert !== false) && (strpos($source, 'pg_new_product_import_columns(') > $insert), 'only where a product is made');
+	pg_assert_same(1, substr_count($source, 'pg_pb_save_zones('), 'an updated product keeps its zones');
+	pg_assert_true(strpos($source, 'pg_pb_save_zones(') > $insert);
 	pg_assert_contains('pg_new_product_import_taxed_text($products_taxed_by_default)', $source);
 }
 

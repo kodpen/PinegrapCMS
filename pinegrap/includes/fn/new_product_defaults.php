@@ -24,17 +24,20 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * The choices a new product starts with. It is taxable whether or not the
  * shop charges tax today: no tax is taken while Tax is off, and a product
  * stored untaxed would stay so, unsaid, once it is turned on. A gift card is
- * not, as its goods are taxed when the card is spent. Pure.
+ * not, as its goods are taxed when the card is spent, and it goes by e-mail,
+ * so it is not shipped. Pure.
  *
- * @param bool $gift_card whether the product is a gift card
- * @return array taxable, shippable, free_shipping (bool), default_quantity (int)
+ * @param bool $gift_card     whether the product is a gift card
+ * @param bool $ships_nothing whether it is of another kind that is not shipped
+ * @return array taxable, shippable, free_shipping, commissionable (bool), default_quantity (int)
  */
-function pg_new_product_defaults($gift_card = false)
+function pg_new_product_defaults($gift_card = false, $ships_nothing = false)
 {
     return array(
         'taxable'          => !$gift_card,
-        'shippable'        => true,
+        'shippable'        => !$gift_card && !$ships_nothing,
         'free_shipping'    => false,
+        'commissionable'   => true,
         'default_quantity' => 1,
     );
 }
@@ -55,7 +58,7 @@ function pg_new_product_row($user_id)
         'name' => '', 'enabled' => '0', 'price' => 0,
         'taxable' => $defaults['taxable'] ? '1' : '0', 'tax_rate' => null,
         'shippable' => $defaults['shippable'] ? '1' : '0', 'free_shipping' => $defaults['free_shipping'] ? '1' : '0',
-        'default_quantity' => $defaults['default_quantity'],
+        'commissionable' => $defaults['commissionable'] ? '1' : '0', 'default_quantity' => $defaults['default_quantity'],
         'title' => '', 'short_description' => '', 'full_description' => '', 'details' => '',
         'meta_description' => '', 'meta_keywords' => '', 'keywords' => '',
         'brand' => '', 'gtin' => '', 'mpn' => '', 'google_product_category' => '',
@@ -69,19 +72,31 @@ function pg_new_product_row($user_id)
 /**
  * The columns Import Products writes on a new product because the file does
  * not have them. A column the file has is the row's own, an empty cell too.
- * Pure.
+ * A donation and a product that opens a private folder (a download) ship
+ * nothing. Pure.
  *
- * @param array $column_names the products columns of the file
- * @param bool  $gift_card    whether the row is a gift card
+ * @param array $row          the row's cells, its yes/no cells read
+ * @param array $column_names the products columns of the file: position => column
  * @return array column => value
  */
-function pg_new_product_import_columns($column_names, $gift_card)
+function pg_new_product_import_columns($row, $column_names)
 {
-    $defaults = pg_new_product_defaults($gift_card);
+    $cells = array();
 
-    return array_diff_key(
-        array('taxable' => $defaults['taxable'] ? '1' : '0', 'default_quantity' => (string) $defaults['default_quantity']),
-        array_flip(array_filter($column_names, 'is_string')));
+    foreach (array_filter($column_names, 'is_string') as $position => $column) {
+        $cells[$column] = isset($row[$position]) ? trim((string) $row[$position]) : '';
+    }
+
+    $defaults = pg_new_product_defaults(
+        ($cells['gift_card'] ?? '') === '1',
+        (strtolower($cells['selection_type'] ?? '') === 'donation') || (($cells['grant_private_access'] ?? '') === '1'));
+    $columns = array('default_quantity' => (string) $defaults['default_quantity']);
+
+    foreach (array('taxable', 'shippable', 'commissionable') as $name) {
+        $columns[$name] = $defaults[$name] ? '1' : '0';
+    }
+
+    return array_diff_key($columns, $cells);
 }
 
 /**
@@ -100,4 +115,22 @@ function pg_new_product_import_taxed_text($count)
     return ($count === 1)
         ? lang('1 new product was marked Taxable, because the file has no taxable column.')
         : lang(array('string' => '{var:1} new products were marked Taxable, because the file has no taxable column.', 'vars' => array(pg_format_number($count, 0))));
+}
+
+/**
+ * What the import's result says of the new products given every shipping
+ * zone, '' for none.
+ *
+ * @param int $count
+ * @return string
+ */
+function pg_new_product_import_zones_text($count)
+{
+    if ($count <= 0) {
+        return '';
+    }
+
+    return ($count === 1)
+        ? lang('1 new product can be shipped to every shipping zone.')
+        : lang(array('string' => '{var:1} new products can be shipped to every shipping zone.', 'vars' => array(pg_format_number($count, 0))));
 }

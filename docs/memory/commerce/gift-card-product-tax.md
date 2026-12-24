@@ -12,6 +12,7 @@ module: gift_card_product_tax
 - On a product not yet saved it unticks Taxable and gives the tick back when switched off again. A box the person sets while the switch is on is kept from then on (`pgGiftCardTax()` in `assets/js/product_builder.js`).
 - On a saved product the box never moves; only the sentence shows.
 - The rule runs on the switch's `click`, not its `change`: a form the browser restores on Back raises `change` alone, and a tick made on purpose would be lost.
+- Shippable goes and comes back the same way: a card is sent by e-mail.
 - It does so while Tax is off too, as the box starts ticked then as well.
 - The sentence is the Taxable switch's help text, so the panel ties it to the box for a screen reader.
 

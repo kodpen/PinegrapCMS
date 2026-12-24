@@ -10034,7 +10034,7 @@ function _pg_tpl_gift_card_columns($p)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_product_defaults.php');
     return array(
         'gift_card'               => '1',
-        'shippable'               => '0',
+        'shippable'               => pg_new_product_defaults(true)['shippable'] ? '1' : '0',
         'taxable'                 => pg_new_product_defaults(true)['taxable'] ? '1' : '0',
         'gift_card_email_subject' => isset($card['subject']) ? mb_substr((string)$card['subject'], 0, 255) : '',
         'gift_card_email_format'  => 'plain_text',

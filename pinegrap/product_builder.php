@@ -5185,7 +5185,8 @@ function pg_pb_render_product_screen($values = array(), $context = array())
         $values = array_merge(array(
             'enabled'   => TRUE,
             'taxable'   => $new_defaults['taxable'],
-            'shippable' => (defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING == TRUE),
+            'shippable' => $new_defaults['shippable'] && defined('ECOMMERCE_SHIPPING') && (ECOMMERCE_SHIPPING == TRUE),
+            'commissionable' => $new_defaults['commissionable'],
         ), $values);
     }
 

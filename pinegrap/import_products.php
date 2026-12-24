@@ -337,6 +337,8 @@ if (!$_POST) {
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_product_defaults.php');
     $products_taxed_by_default = 0;
+    $products_given_zones = 0;
+    $new_zone_ids = pg_pb_new_product_zone_ids();
 
     // Assume that columns do not exist until we find out otherwise.
     $address_name_column_exists = false;
@@ -1297,7 +1299,7 @@ if (!$_POST) {
 
                 // What a new product starts with where the file has no column
                 // for it; the result says how many are taxed that way.
-                $new_columns = pg_new_product_import_columns($column_names, pg_products_import_row_value($row, isset($gift_card_key) ? $gift_card_key : null) === '1');
+                $new_columns = pg_new_product_import_columns($row, $column_names);
 
                 foreach ($new_columns as $new_column => $new_value) {
                     $insert_columns .= ', ' . $new_column;
@@ -1359,6 +1361,13 @@ if (!$_POST) {
                 $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
                 
                 $product_id = mysqli_insert_id(db::$con);
+
+                // A shippable product in no zone ships nowhere and holds up
+                // the cart it is in; the file has no column for zones.
+                if ($new_zone_ids && (($new_columns['shippable'] ?? pg_products_import_row_value($row, isset($shippable_key) ? $shippable_key : null)) === '1')) {
+                    pg_pb_save_zones($product_id, $new_zone_ids);
+                    $products_given_zones ++;
+                }
 
                 if ($picture_fetch && pg_products_import_picture_after($product_id, $row_picture, $user['id'])) {
                     $picture_fetch_products[] = (int) $product_id;
@@ -1687,10 +1696,10 @@ if (!$_POST) {
         }
     }
 
-    $taxed_by_default_text = pg_new_product_import_taxed_text($products_taxed_by_default);
-
-    if ($taxed_by_default_text !== '') {
-        $liveform_view_products->add_notice(h($taxed_by_default_text));
+    foreach (array_filter(array(
+        pg_new_product_import_taxed_text($products_taxed_by_default),
+        pg_new_product_import_zones_text($products_given_zones))) as $new_products_text) {
+        $liveform_view_products->add_notice(h($new_products_text));
     }
 
     // Display notices to tell the user what has been done. Redirect them to proper page.
