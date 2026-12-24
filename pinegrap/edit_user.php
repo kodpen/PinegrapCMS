@@ -742,7 +742,7 @@ if (!$_POST) {
     // Who this account is, and the actions that act on the account rather than
     // on the form. They used to be a row of link buttons above the form with no
     // frame around them and no picture to anchor them.
-    $identity_name = trim($first_name . ' ' . $last_name);
+    $identity_name = pg_person_name($first_name, $last_name);
 
     if ($identity_name == '') {
         $identity_name = $username;

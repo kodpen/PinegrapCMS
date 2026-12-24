@@ -2781,21 +2781,16 @@ function pg_order_print_addresses(array $ship_tos, array $parcels)
     $loose = array();
 
     foreach (array_values($ship_tos) as $index => $ship_to) {
-        $name = trim(trim((string) ($ship_to['first_name'] ?? '')) . ' ' . trim((string) ($ship_to['last_name'] ?? '')));
+        $name = pg_person_name($ship_to['first_name'] ?? '', $ship_to['last_name'] ?? '', $ship_to['country'] ?? '');
         $heading = lang('Shipping Address') . ($several ? ' ' . ($index + 1) : '');
 
         $addresses[(int) $ship_to['id']] = array(
             'heading'    => $heading,
             'line_label' => $several ? $heading . (($name !== '') ? ': ' . $name : '') : '',
-            'lines'      => array_values(array_filter(array(
-                $name,
-                (string) ($ship_to['company'] ?? ''),
-                (string) ($ship_to['address_1'] ?? ''),
-                (string) ($ship_to['address_2'] ?? ''),
-                implode(' ', pg_legal_document_city_line($ship_to['zip_code'] ?? '', $ship_to['district'] ?? '', $ship_to['city'] ?? '', $ship_to['state'] ?? '')),
-                pg_order_view_country($ship_to['country'] ?? ''),
-                (string) ($ship_to['phone_number'] ?? ''),
-            ), 'strlen')),
+            'lines'      => array_merge(
+                pg_address_lines(array('name' => $name, 'country_label' => pg_order_view_country($ship_to['country'] ?? '')) + $ship_to),
+                array_filter(array((string) ($ship_to['phone_number'] ?? '')), 'strlen')
+            ),
             'parcels'    => array(),
         );
     }
