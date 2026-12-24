@@ -68,11 +68,25 @@ function ws_ai_pp_tool($tool)
  * Pure.
  *
  * @param string $text
+ * @param bool   $all_letters pg_ascii_file_name()'s
  * @return string
  */
-function ws_ai_pp_fold($text)
+function ws_ai_pp_fold($text, $all_letters = false)
 {
-    return trim(preg_replace('/[._\-\s]+/', '-', strtolower(pg_ascii_file_name(trim((string) $text)))), '-');
+    return trim(preg_replace('/[._\-\s]+/', '-', strtolower(pg_ascii_file_name(trim((string) $text), $all_letters))), '-');
+}
+
+/**
+ * The starts of file names that write a Product ID / SKU: as an upload stores
+ * its letters, and as uploads stored them while the letters of other alphabets
+ * were left out ("Ж-12" is "zh-12", and "12" on a file stored before). Pure.
+ *
+ * @param string $code
+ * @return string[]
+ */
+function ws_ai_pp_codes($code)
+{
+    return array_values(array_unique(array_filter(array(ws_ai_pp_fold($code, true), ws_ai_pp_fold($code)), 'strlen')));
 }
 
 /**
@@ -167,9 +181,7 @@ function ws_ai_pp_pair($files, $products)
     $rest = array();
 
     foreach ((array) $products as $product) {
-        $code = ws_ai_pp_fold($product['name']);
-
-        if ($code !== '') {
+        foreach (ws_ai_pp_codes($product['name']) as $code) {
             $by_code[$code][] = $product;
         }
     }
@@ -324,7 +336,7 @@ function ws_ai_pp_products($starts)
         foreach ($rows as $row) {
             $last = (int) $row['id'];
 
-            if (isset($starts[ws_ai_pp_fold($row['name'])])) {
+            if (array_intersect_key(array_fill_keys(ws_ai_pp_codes($row['name']), true), $starts)) {
                 $out[$last] = $row;
             }
         }
