@@ -85,9 +85,9 @@ function test_ws_wtable_bin_step()
 	pg_assert_contains("install_add_column('ws_wtables', \$column, \$definition);", $step);
 	pg_assert_contains("install_create_table('ws_wtable_row_bin', \"CREATE TABLE ws_wtable_row_bin (", $step);
 
-	foreach (array('row_id      INT UNSIGNED', 'cells       MEDIUMTEXT NULL,', 'links       MEDIUMTEXT NULL,', 'deleted_by  INT UNSIGNED', 'deleted_at  INT UNSIGNED',
+	foreach (array('row_id INT UNSIGNED', 'cells MEDIUMTEXT NULL,', 'links MEDIUMTEXT NULL,', 'deleted_by INT UNSIGNED', 'deleted_at INT UNSIGNED',
 		'KEY idx_table (table_id, deleted_at),', 'KEY idx_deleted (deleted_at)', ') ENGINE=InnoDB DEFAULT CHARSET=utf8mb4') as $line) {
-		pg_assert_contains($line, $step);
+		pg_assert_contains($line, preg_replace('/ +/', ' ', $step));
 	}
 
 	pg_assert_true(strpos($step, 'db(') === false, 'no raw statement');
