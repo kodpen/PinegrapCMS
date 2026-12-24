@@ -37301,7 +37301,8 @@
         // or give it to somebody else (ws_leave_kept()) sees its kind and its
         // people closed, with the reason; only the people it names are listed.
         var kept = (event && event.kept_reason) || '';
-        var people = peoplePicker(event ? event.people : (defaults.people || [BOOT.me.id]), kept ? event.people : undefined);
+        var closed = !!event && !event.can_edit;
+        var people = peoplePicker(event ? event.people : (defaults.people || [BOOT.me.id]), (kept || closed) ? event.people : undefined);
         var peopleRow = el('div', 'ws-plan-field');
         people.setAttribute('aria-label', t('scope_people'));
         peopleRow.appendChild(people);
@@ -37451,6 +37452,24 @@
                 // In a row of its own at its own width, as a field.
                 body.appendChild(el('div', 'ws-plan-field')).appendChild(noteButton);
             }
+        }
+
+        // An item the reader may not change (closed): the sentence a save would
+        // answer, and nothing to type into. Join and the meeting note stay.
+        body.classList.toggle('ws-plan-readonly', closed);
+
+        if (closed) {
+            // In the place of the line that says where a new item goes.
+            whereLine.id = nextId('ws-plan-');
+            whereLine.replaceChild(icon('bi-lock', 'me-1'), whereLine.firstChild);
+            whereText.textContent = event.closed_reason;
+            footer.classList.add('d-none');
+            Array.prototype.forEach.call(body.querySelectorAll('input, select, textarea, button'), function (control) {
+                if (control !== noteButton) {
+                    control.disabled = true;
+                    control.setAttribute('aria-describedby', whereLine.id);
+                }
+            });
         }
 
         // The footer: Delete at the left, Save at the right; the header's

@@ -1,6 +1,6 @@
 ---
 name: widget-own-boxes-once
-description: Boxes the cart and Express Order widgets add by themselves (applied and suggested offers, checkout messages): once, only where a condition, an empty list or Hide on leaves none of the design in sight
+description: Offers and checkout messages the cart and Express Order widgets add by themselves stand once, where the design shows none; a cart box bound to a section keeps its classes and conditions
 module: widgets_finish, widgets_cart, widgets_lists
 ---
 
@@ -24,6 +24,14 @@ module: widgets_finish, widgets_cart, widgets_lists
 - Cart, a box bound to the section: the offers stood twice (#19484).
 - Express Order with the offers or the suggestions as a list: twice. With the section inside a hidden container: not at all.
 - Express Order without a Messages element and without the section: a refused order came back without a word.
+
+## What does a cart box bound to a section keep?
+- `applied_offers`, `pending_offers`, `quick_add`, `payment_periods`: the box keeps its classes, attributes, "Hide on" and conditions, and the section stands in place of its content (`pg_cart_fill_section_box()`). A paragraph, heading, list or table box becomes a `div`: it cannot hold a form.
+- Symptom (#19829): the box was replaced by the section, which printed without the box's classes, at every size and whatever its condition said.
+- An empty section takes its box along (`pg-hide-if-empty`), as `pg_cf_apply_section_bindings()` drops one: no empty card or margin.
+- Applied offers hidden by their own box are added above the design by the rule at the top, for the sizes they are hidden at.
+- The campaign gifts and Quick Add are read only where they are seen: `pg_sw_late()` leaves a marker, the finish pass builds the part once the conditions are decided. A cart showing neither runs 18 queries fewer.
+- The other widgets keep the box, but the product page's `product_lines`, `group_tree` and `keywords`, which keep a "Show only when" flag alone (#19927).
 
 ## What does the canvas show?
 - The placed box, once, as the page. The box the widget adds by itself is not drawn on the canvas.

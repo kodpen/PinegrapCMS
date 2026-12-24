@@ -119,7 +119,10 @@ function test_cake_shop_the_shipping_report_counts_a_deleted_products_lines()
 
 	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/view_shipping_report.php');
 	pg_assert_true(strpos($source, 'products.id IS NOT NULL') === false, 'its lines are still to be made and sent');
-	pg_assert_true(strpos($source, 'pg_shipping_report_line_product(') !== false, 'the report names each line through it');
+	pg_assert_true(strpos($source, 'pg_shipping_report_count($order_items,') !== false, 'the report counts its lines through the shared function');
+
+	list($products) = pg_shipping_report_count(array(array('quantity' => '2', 'shipped_quantity' => '0', 'product_id' => '902', 'product_name' => 'CAKE-L', 'live_product_id' => null, 'name' => null, 'short_description' => null, 'ship_date' => '2026-12-31')), array('2026-12-31'), 'unshipped');
+	pg_assert_same(2, $products['902:CAKE-L']['total'], 'which names each line that way');
 }
 
 function test_cake_shop_the_buyers_order_view_names_the_pickup_place()

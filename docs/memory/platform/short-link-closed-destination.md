@@ -29,4 +29,4 @@ module: short_link_answer
 
 Tests: `tests/short_link_closed_destination_test.php`.
 
-Related: docs/memory/platform/short-link-redirects.md, docs/memory/platform/short-link-once-timed-hunt.md, docs/memory/ui/short-link-shared-form.md
+Related: docs/memory/platform/page-number-in-request.md, docs/memory/platform/short-link-redirects.md, docs/memory/platform/short-link-once-timed-hunt.md, docs/memory/ui/short-link-shared-form.md

@@ -35,7 +35,10 @@ function payment_paytr_earlier_test_answer($changes = array())
 	$post['hash'] = pg_payment_paytr_callback_hash($post, 'KEYkey', 'SALTsalt');
 	$settings = array('merchant_id' => '123456', 'merchant_key' => 'KEYkey', 'merchant_salt' => 'SALTsalt');
 
-	return pg_payment_answer('notify', pg_payment_paytr_notify_with(http_build_query($post), $settings));
+	$answer = pg_payment_answer('notify', pg_payment_paytr_notify_with(http_build_query($post), $settings));
+	$answer['raw']['attempt_started'] = 'yes';
+
+	return $answer;
 }
 
 // The order keeps the later attempt's merchant_oid.
@@ -64,14 +67,14 @@ function test_payment_paytr_earlier_attempt_completes_the_order()
 	pg_assert_same('OK', pg_payment_callback_reply($answer, $outcome));
 }
 
-// Anything that does not match keeps the safe answer: nothing is done.
+// Anything that does not match completes nothing; the store is told.
 function test_payment_paytr_earlier_attempt_that_does_not_match()
 {
 	$answer = payment_paytr_earlier_test_answer();
 
-	pg_assert_same('unknown_order', pg_payment_notify_outcome('paytr', $answer, payment_paytr_earlier_test_order(array('total' => '12000')), 'TRY')['status'], 'another amount');
-	pg_assert_same('unknown_order', pg_payment_notify_outcome('paytr', $answer, payment_paytr_earlier_test_order(), 'EUR')['status'], 'another currency');
+	pg_assert_same('alerted', pg_payment_notify_outcome('paytr', $answer, payment_paytr_earlier_test_order(array('total' => '12000')), 'TRY')['status'], 'another amount');
+	pg_assert_same('alerted', pg_payment_notify_outcome('paytr', $answer, payment_paytr_earlier_test_order(), 'EUR')['status'], 'another currency');
 	pg_assert_same('unknown_order', pg_payment_notify_outcome('paytr', $answer, payment_paytr_earlier_test_order(array('id' => '43')), 'TRY')['status'], 'another order');
-	pg_assert_same('unknown_order', pg_payment_notify_outcome('paytr', $answer, payment_paytr_earlier_test_order(array('status' => 'complete')), 'TRY')['status'], 'already completed');
-	pg_assert_same('unknown_order', pg_payment_notify_outcome('paytr', $answer, payment_paytr_earlier_test_order(array('status' => 'cancelled')), 'TRY')['status'], 'cancelled');
+	pg_assert_same('alerted', pg_payment_notify_outcome('paytr', $answer, payment_paytr_earlier_test_order(array('status' => 'complete')), 'TRY')['status'], 'already completed');
+	pg_assert_same('alerted', pg_payment_notify_outcome('paytr', $answer, payment_paytr_earlier_test_order(array('status' => 'cancelled')), 'TRY')['status'], 'cancelled');
 }

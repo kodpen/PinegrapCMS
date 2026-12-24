@@ -2381,6 +2381,7 @@ function get_system_status_checks()
     //   cone      → maintenance mode       rss      → product feeds
     //   bug       → PHP security fixes    link     → certificate chain
     //   globe     → CORS preflight         hdd-network → unlisted proxy
+    //   cart      → card orders without a payment
     //   credit-card → payment mode       arrow-left-right → post-quantum key exchange
     //   mailbox   → automatic e-mails      gift     → gift cards that carry tax
     //
@@ -2447,6 +2448,7 @@ function get_system_status_checks()
         'Unlisted Proxy'           => 'Proxy',
         'Payment Mode'             => 'Payments',
         'Unpaid Transfers'         => 'Transfers',
+        'Card Orders'              => 'Card orders',
         'Automatic E-mails'        => 'Auto E-mails',
         'Taxed Gift Cards'         => 'Gift cards',
     );
@@ -2492,6 +2494,7 @@ function get_system_status_checks()
         'Unlisted Proxy',
         'Payment Mode',
         'Unpaid Transfers',
+        'Card Orders',
         'Automatic E-mails',
         'Taxed Gift Cards',
     );
@@ -4382,9 +4385,9 @@ function get_system_status_checks()
     //
     // The signal worth having is not "is the dispatcher running" - the
     // scheduled-task check above already covers that - but "has a subscription
-    // stopped being delivered to". A webhook that fails six times in a row is
-    // marked failing and stops being tried, and from the outside that looks
-    // exactly like a quiet week: the marketplace stops hearing about orders and
+    // stopped being delivered to". A delivery that fails six times marks its
+    // subscription failing and new events are held, and from the outside that
+    // looks exactly like a quiet week: the marketplace stops hearing about orders and
     // nothing on the site says so.
     //
     // A site with no subscriptions gets no tile at all. It is not a check that
@@ -5190,6 +5193,27 @@ function get_system_status_checks()
             lang(array('string' => 'Until {var:1}', 'vars' => array(pg_maintenance_time_text($transfer_wait['until'])))),
             OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_transfer_cancel_orders_url($transfer_wait['oldest'], time())
         );
+    }
+
+    // 🛒 Card orders (pg_card_orders_bare() in includes/fn/card_charge.php)
+    //
+    // A tile only while a placed card order carries neither a card nor a
+    // payment. Reported, not scored: it says what is seen, and the orders are
+    // looked at one by one, so the tile opens the newest.
+    if (defined('ECOMMERCE') && (ECOMMERCE === true)) {
+
+        $card_orders_bare = pg_card_orders_bare();
+
+        if ($card_orders_bare !== null) {
+            $output .= $makeIcon(
+                'bi-cart-x',
+                'fg-warning',
+                'Card Orders',
+                pg_card_orders_bare_text($card_orders_bare),
+                pg_format_number($card_orders_bare['count'], 0),
+                OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $card_orders_bare['orders'][0]['id']
+            );
+        }
     }
 
     // Automatic e-mails nobody sends (includes/fn/automatic_mail_wait.php)

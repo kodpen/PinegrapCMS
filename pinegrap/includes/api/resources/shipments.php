@@ -37,7 +37,9 @@ function api_shipments_problems($params) {
 
 	}
 
-	list($where, $values) = pg_delivery_problem_where($filters);
+	$carrier = pg_delivery_problems_ready() ? pg_delivery_problems_carrier_sql() : "''";
+
+	list($where, $values) = pg_delivery_problem_where($filters, $carrier);
 
 	if (isset($params['order_id'])) {
 
@@ -67,7 +69,7 @@ function api_shipments_problems($params) {
 
 	// Before the update that adds the table there are no problems to list.
 	$rows = pg_delivery_problems_ready()
-		? _pg_delivery_problems_rows(_pg_delivery_problems_select() . "
+		? _pg_delivery_problems_rows(_pg_delivery_problems_select($carrier) . "
 			WHERE " . $where . "
 			ORDER BY shipment_problems.id DESC
 			LIMIT " . ($limit + 1), $values)
