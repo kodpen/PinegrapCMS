@@ -858,6 +858,9 @@ if (!$_POST) {
     $head_items = 0;
     $head_units = 0;
 
+    // The booking a deposit's line pays for, under that line.
+    $booking_lines = pg_booking_deposit_order_lines($id, $user);
+
     // The shipment cards (board O1, marks 2 and 3), one per address with
     // lines, in the order the addresses are read: their parts are gathered
     // here and drawn once the head's pills are known, each card with its
@@ -1542,6 +1545,8 @@ if (!$_POST) {
                         pg_calendar_event_date_gone_now($calendar_event_id, $recurrence_number)
                     );
                 }
+
+                $output_line_meta[] = $booking_lines[(int) $order_item_id] ?? '';
                 
                 $output_shipped_quantity_field = '';
                 
@@ -1868,6 +1873,8 @@ if (!$_POST) {
                     pg_calendar_event_date_gone_now($calendar_event_id, $recurrence_number)
                 );
             }
+
+            $output_line_meta[] = $booking_lines[(int) $order_item_id] ?? '';
             
             $output_recurring_payment_period = '';
             $output_recurring_number_of_payments = '';
