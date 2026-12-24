@@ -12,7 +12,7 @@ module: campaign_present_text
 ## What follows the profile and what does not?
 - Subject, format, body or page, and purpose follow together or not at all; the sender, reply and BCC addresses always follow.
 - The recipient and the due time never follow. An event that moves still moves its reminders (`calendar_event_changed.php`).
-- The language stays the one the mail was written in, read from the body's `<html lang>`, a `pg_lang` link, or a booking's translated service name; a language no longer served falls back to the site's own.
+- The language of one about an order is the order's (`commerce/order-campaign-mails-language.md`). Any other stays the one the mail was written in, read from the body's `<html lang>`, a `pg_lang` link, or a booking's translated service name; a language no longer served falls back to the site's own.
 - Consent, İYS, bounced addresses and the unsubscribe line are checked at sending, under the present purpose.
 
 ## Which waiting campaigns keep the text they have?

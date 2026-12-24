@@ -51,6 +51,11 @@ function api_meta_read($params) {
 			'default_tax_rate' => (pg_shop_own_rate() !== false)
 				? (float)pg_shop_own_rate()
 				: null,
+			// What the shop's own screens show and take a weight and a size in
+			// (Units of measure). A product is written and read in pounds and
+			// inches unless a unit is named.
+			'weight_unit'    => pg_site_metric_units() ? 'kg' : 'lb',
+			'dimension_unit' => pg_site_metric_units() ? 'cm' : 'in',
 			'currency' => array(
 				'code'          => $currency_code,
 				// Plain text (₺, not &#8378;), as GET /store/currencies gives it.
@@ -399,6 +404,8 @@ function api_meta_schema() {
 			'enabled'          => 'boolean',
 			'taxable'          => 'boolean',
 			'default_tax_rate' => 'number?',
+			'weight_unit'      => 'string',
+			'dimension_unit'   => 'string',
 			'currency' => array(
 				'code'         => 'string',
 				'symbol'       => 'string',

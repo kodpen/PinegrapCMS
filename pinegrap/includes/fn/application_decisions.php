@@ -271,25 +271,23 @@ function pg_application_decision_overtaken($posted, $shown, array $listed)
 }
 
 /**
- * The entries the Decisions tab lists, best first: the current round's
- * shortlist, the current round, or every round; each with its reference
- * code, the score that ranks (times 100) and its decision.
+ * The condition of the entries a filter of the Decisions tab holds: the
+ * current round's shortlist, the current round, or every round.
  *
  * @param array  $program decoded
  * @param string $filter  'shortlist', 'round' or 'all'
- * @return array entry id => row
+ * @param array  $search  pg_application_list_search_where(); empty for none
+ * @return array array('sql', 'params'); reads application_entries and, with
+ *               a search, forms
  */
-function pg_application_decision_rows(array $program, $filter)
+function pg_application_decision_where(array $program, $filter, array $search = array())
 {
-    $round = max(1, (int) $program['round']);
-    $rank_by = pg_application_round_settings($program['rounds'][$round - 1] ?? array())['rank_by'];
-    $score = ($rank_by === 'corrected') ? 'application_entries.score_adjusted' : 'application_entries.score_raw';
     $where = 'application_entries.program_id = ? AND ' . pg_application_entry_counts_sql();
     $params = array((int) $program['id']);
 
     if ($filter !== 'all') {
         $where .= ' AND application_entries.round = ?';
-        $params[] = $round;
+        $params[] = max(1, (int) $program['round']);
     }
 
     if ($filter === 'shortlist') {
@@ -297,14 +295,61 @@ function pg_application_decision_rows(array $program, $filter)
         $where .= ' AND (application_entries.shortlisted = 1 OR application_entries.decision > 0)';
     }
 
+    if (($search['sql'] ?? '') !== '') {
+        $where .= ' AND ' . $search['sql'];
+        $params = array_merge($params, $search['params']);
+    }
+
+    return array('sql' => $where, 'params' => $params);
+}
+
+/**
+ * How many entries a search finds within a filter of the Decisions tab.
+ *
+ * @param array  $program decoded
+ * @param string $filter  'shortlist', 'round' or 'all'
+ * @param array  $search  pg_application_list_search_where()
+ * @return int
+ */
+function pg_application_decision_found(array $program, $filter, array $search)
+{
+    $where = pg_application_decision_where($program, $filter, $search);
+    $rows = _pg_application_rows("SELECT COUNT(*) AS found FROM application_entries LEFT JOIN forms ON forms.id = application_entries.form_id WHERE " . $where['sql'], $where['params']);
+
+    return $rows ? (int) $rows[0]['found'] : 0;
+}
+
+/**
+ * The entries the Decisions tab lists, best first; each with its reference
+ * code, the score that ranks (times 100) and its decision.
+ *
+ * @param array  $program decoded
+ * @param string $filter  'shortlist', 'round' or 'all'
+ * @param array  $part    which of them: 'search' (pg_application_list_search_where()),
+ *                        'ids' (a list of entry ids), 'limit' with 'offset'; without it all
+ * @return array entry id => row
+ */
+function pg_application_decision_rows(array $program, $filter, array $part = array())
+{
+    $round = max(1, (int) $program['round']);
+    $rank_by = pg_application_round_settings($program['rounds'][$round - 1] ?? array())['rank_by'];
+    $score = ($rank_by === 'corrected') ? 'application_entries.score_adjusted' : 'application_entries.score_raw';
+    $where = pg_application_decision_where($program, $filter, $part['search'] ?? array());
+
+    if (isset($part['ids'])) {
+        // No entry has the number 0, so an empty list finds nothing.
+        $where['sql'] .= ' AND application_entries.id IN (' . implode(',', array_map('intval', $part['ids'] ?: array(0))) . ')';
+    }
+
+    $limit = isset($part['limit']) ? ' LIMIT ' . max(0, (int) ($part['offset'] ?? 0)) . ', ' . max(1, (int) $part['limit']) : '';
     $rows = array();
 
     foreach (_pg_application_rows("SELECT application_entries.id, application_entries.form_id, application_entries.category, application_entries.round,
             application_entries.eligible, application_entries.shortlisted, application_entries.decision, application_entries.decided_at, application_entries.mailed_at,
             application_entries.score_raw, application_entries.score_adjusted, " . $score . " AS score, forms.reference_code
         FROM application_entries LEFT JOIN forms ON forms.id = application_entries.form_id
-        WHERE " . $where . "
-        ORDER BY application_entries.round DESC, " . $score . " DESC, application_entries.id", $params) as $row) {
+        WHERE " . $where['sql'] . "
+        ORDER BY application_entries.round DESC, " . $score . " DESC, application_entries.id" . $limit, $where['params']) as $row) {
         foreach (array('id', 'form_id', 'round', 'eligible', 'shortlisted', 'decision', 'decided_at', 'mailed_at', 'score_raw', 'score_adjusted', 'score') as $column) {
             $row[$column] = (int) $row[$column];
         }
@@ -476,14 +521,15 @@ function pg_application_waitlist_call_locked(array $program, $declined_id, $user
 /**
  * The entries whose decision e-mail waits, with the address it goes to.
  *
- * @param array $program decoded
+ * @param array      $program decoded
+ * @param array|null $entries pg_application_repeat_rows() where the caller has read them
  * @return array list of array('id', 'form_id', 'decision', 'mailed_at', 'email')
  */
-function pg_application_mail_queue(array $program)
+function pg_application_mail_queue(array $program, $entries = null)
 {
     $rows = array();
 
-    foreach (pg_application_repeat_rows($program) as $row) {
+    foreach (($entries === null) ? pg_application_repeat_rows($program) : $entries as $row) {
         if (!in_array($row['decision'], array(1, 2, 3), true) || ($row['mailed_at'] > 0)) {
             continue;
         }

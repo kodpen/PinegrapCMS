@@ -208,6 +208,11 @@ function ws_assist_up_record($type, $row)
         $row['__link'] = is_array($link) ? (int) $link['id'] : 0;
     }
 
+    // A booking's start as its card names it (change_booking_move.php).
+    if ($type === 'booking') {
+        $row['__start'] = date('Y-m-d H:i:s', (int) $row['start_at']);
+    }
+
     return $row;
 }
 

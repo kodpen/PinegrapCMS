@@ -69,6 +69,7 @@ if (!$_POST) {
         $liveform->assign_field_value('payment_days', (string) (int) ($account['payment_days'] ?? 0));
         $liveform->assign_field_value('overdue_notify_days', (string) (int) ($account['overdue_notify_days'] ?? 0));
         $liveform->assign_field_value('lead_days', (string) (int) ($account['lead_days'] ?? 0));
+        $liveform->assign_field_value('language', erp_account_language_known($account['language'] ?? ''));
         // On until the column arrives, which is also what the upgrade writes.
         $liveform->assign_field_value('overdue_notify_customer', ((int) ($account['overdue_notify_customer'] ?? 1) === 1) ? '1' : '');
         $liveform->assign_field_value('invoice_email', (string) ($account['invoice_email'] ?? ''));

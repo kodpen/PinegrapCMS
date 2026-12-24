@@ -142,7 +142,8 @@ function erp_export_columns($profile)
             // exported here can be loaded back.
             return array(lang('Name'), lang('Type'), lang('Taxpayer'), erp_tax_id_label(), lang('Tax Office'), lang('E-mail Address'),
                 lang('Phone Number'), lang('Address'), lang('District'), lang('City'), lang('State / Province'), lang('Postal Code'), lang('Country'),
-                lang('Currency'), lang('Status'), lang('Notes'), lang('Payment Term (days)'), lang('Reminder threshold (days)'), lang('Remind the customer'), lang('Balance'), lang('Account ID'));
+                lang('Currency'), lang('Status'), lang('Notes'), lang('Payment Term (days)'), lang('Reminder threshold (days)'), lang('Remind the customer'), lang('Balance'), lang('Account ID'),
+                lang('Document language'));
 
         case 'csv_invoices':
             // A second tax, where the store names one, adds its columns at the
@@ -637,6 +638,7 @@ function erp_export_rows_csv_accounts($accounts, $profile)
             ((int) ($a['overdue_notify_customer'] ?? 1) === 1) ? lang('Yes') : lang('No'),
             erp_export_amount($a['balance'], $profile),
             (string) (int) $a['id'],
+            erp_account_language_known($a['language'] ?? ''),
         );
     }
 

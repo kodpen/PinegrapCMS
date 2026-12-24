@@ -61,6 +61,7 @@ function pg_cron_is_background_run() { global $background; return $background; }
 function pg_tr_request_language($code) { return ''; }
 function pg_tr_served_languages() { return array(); }
 function pg_tr_data_text($text) { return $text; }
+function pg_auto_campaign_order_language($order_id) { return ''; }
 function pg_site_lang(callable $build) { return $build(); }
 function pg_credit_mail_actions() { return array('credit_issued', 'credit_expiring'); }
 function pg_credit_mail_content($id) { global $fields; return $fields ? array('card' => array('id' => $id), 'fields' => $fields) : null; }

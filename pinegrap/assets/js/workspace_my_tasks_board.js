@@ -178,6 +178,7 @@
             picker: false,
             slots: true,
             files: true,
+            fields: true,
             rows: options.rows,
             load: function () {
                 return options.read().then(function (board) {

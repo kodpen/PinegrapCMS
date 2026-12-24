@@ -23,6 +23,7 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/templates.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flows.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_member.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_box_lists.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_runs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/steps.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/flow_conditions.php');
@@ -118,7 +119,7 @@ function test_workspace_flows_member_canvas_config_keeps_staff_extras_from_membe
 
 	pg_assert_contains('ws_flow_js_member(ws_flow_builder_kind($viewer))', $config);
 	pg_assert_contains('ws_scheduled_js_config($viewer, true)', $config);
-	pg_assert_contains("!\$member['member'] && function_exists('ws_mcp_active_servers')", $config, 'no MCP servers for a member');
+	pg_assert_same(array(), ws_flow_mcp_offered(array('id' => 4, 'role' => 3, 'member' => true)), 'no MCP servers for a member');
 
 	foreach (array('$staff_build && is_array', "'template_save' => \$staff_build", "'ai_sketch' => \$staff_build") as $gate) {
 		pg_assert_contains($gate, $config, 'templates and the AI draft stay staff-only');

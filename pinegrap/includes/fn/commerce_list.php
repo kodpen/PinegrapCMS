@@ -294,13 +294,13 @@ function pg_order_list_columns($affiliate, $member_label, $profit = false)
 {
     $specs = array(
         'order_number' => array('heading' => lang('Order Number'), 'kind' => 'link'),
-        'order_date' => array('heading' => lang('Order Date'), 'kind' => 'date'),
-        'customer' => array('heading' => lang('Customer')),
-        'status' => array('heading' => lang('Status'), 'kind' => 'badge'),
+        'order_date' => array('heading' => lang('Order Date'), 'kind' => 'date', 'card' => true),
+        'customer' => array('heading' => lang('Customer'), 'card' => true),
+        'status' => array('heading' => lang('Status'), 'kind' => 'badge', 'card' => true),
         'payment' => array('heading' => lang('Payment'), 'kind' => 'badge'),
         'shipping' => array('heading' => lang('Shipping'), 'kind' => 'badge'),
         'items' => array('heading' => lang('Products')),
-        'total' => array('heading' => lang('Total'), 'kind' => 'money'),
+        'total' => array('heading' => lang('Total'), 'kind' => 'money', 'card' => true),
         'first_name' => array('heading' => lang('First Name'), 'hidden' => true),
         'last_name' => array('heading' => lang('Last Name'), 'hidden' => true),
         'type' => array('heading' => lang('Type'), 'hidden' => true),

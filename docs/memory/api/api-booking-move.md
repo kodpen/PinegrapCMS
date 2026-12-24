@@ -30,8 +30,8 @@ description: POST /bookings/{id}/move: a booking moved in time or handed to anot
 - The Site Log line names the application's owner: `pg_booking_move()` takes the user name as its last argument, since nobody is signed in on the API. Before, the line named a user "ACTIVITY".
 
 ## What has Pinegrap AI?
-- Nothing yet: `bookings.move` is owed in `ws_ai_parity_writes()`.
+- A change card, as Claude has beside this route: `propose_change:booking` with `staff_id`, `start_at`, `notify`; the free times through `read_module` `booking_times` (`workspace/assistant-booking-move.md`).
 
 Tests: `tests/api_bookings_test.php`, `tests/booking_messages_test.php`, `tests/webhook_event_payloads_test.php`.
 
-Related: docs/memory/api/api-bookings.md, docs/memory/commerce/booking-move.md, docs/memory/commerce/booking-messages.md
+Related: docs/memory/workspace/assistant-booking-move.md, docs/memory/api/api-bookings.md, docs/memory/commerce/booking-move.md, docs/memory/commerce/booking-messages.md
