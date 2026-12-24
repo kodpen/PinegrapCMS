@@ -142,7 +142,7 @@ function ws_report_ai_tools($tool, $keys)
     return array(
         $tool('read_report', 'Read the figures of one of the site\'s reports, as the person who asked may open it in the panel: ' . implode('; ', $about) . '. Figures only, no customer or visitor rows. Nothing is changed.', array(
             'report' => array('type' => 'string', 'enum' => array_values($keys)),
-            'period' => array('type' => 'string', 'description' => 'last_7_days, last_30_days, this_month, last_month, this_year, last_year, or a month as YYYY-MM. last_30_days when left out.'),
+            'period' => array('type' => 'string', 'description' => 'last_7_days, last_30_days, this_month, last_month, this_year, last_year, or a month as YYYY-MM. last_30_days when left out. The two years are the firm\'s fiscal years in profit, cash_flow and aging, calendar years elsewhere.'),
             'by'     => array('type' => 'string', 'description' => 'Optional. visitors: referrer_host, search_engine, search_terms, channel (when left out), landing_page, utm_source, utm_campaign, country, city, device or another of the report\'s splits. lead_sources: channel, campaign or landing_page. aging: sales (what customers owe, when left out) or purchase.'),
             'page_id' => array('type' => 'integer', 'description' => 'The page\'s id, for the page report only.'),
         ), array('report')),
@@ -150,18 +150,48 @@ function ws_report_ai_tools($tool, $keys)
 }
 
 /**
+ * The fiscal years of the ERP, for the year words of its reports.
+ */
+function ws_report_ai_fiscal_year_load()
+{
+    if (!defined('PG_ERP_ENTRY')) {
+        define('PG_ERP_ENTRY', true);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/fiscal_year.php');
+}
+
+/**
+ * The day the year of a report starts on: the firm's fiscal year for the
+ * reports of its books, 1 January for the site's own and for VAT, a tax
+ * period.
+ *
+ * @param string $key a key of ws_report_ai_catalogue()
+ * @return int month times 100 plus day
+ */
+function ws_report_ai_year_start($key)
+{
+    ws_report_ai_fiscal_year_load();
+
+    return in_array($key, array('profit', 'cash_flow', 'aging'), true) ? erp_fiscal_year_start() : ERP_FISCAL_YEAR_DEFAULT;
+}
+
+/**
  * The days a period covers, the last one never after today. Pure.
  *
  * @param mixed  $period as the model wrote it
  * @param string $today  Y-m-d in the site's time zone
+ * @param int    $start  ws_report_ai_year_start(), 1 January when left out
  * @return array from, to (Y-m-d), name; error when the period is not one
  */
-function ws_report_ai_period($period, $today)
+function ws_report_ai_period($period, $today, $start = 101)
 {
+    ws_report_ai_fiscal_year_load();
+
     $name = is_scalar($period) ? strtolower(trim((string) $period)) : '';
     $name = ($name === '') ? 'last_30_days' : $name;
     $day = strtotime($today . ' 12:00:00');
-    $year = (int) date('Y', $day);
+    $year = erp_fiscal_year_of($today, $start);
     $month_start = date('Y-m-01', $day);
 
     switch ($name) {
@@ -187,13 +217,14 @@ function ws_report_ai_period($period, $today)
             break;
 
         case 'this_year':
-            $from = $year . '-01-01';
+            $from = $year['first'];
             $to = $today;
             break;
 
         case 'last_year':
-            $from = ($year - 1) . '-01-01';
-            $to = ($year - 1) . '-12-31';
+            $year = erp_fiscal_year($year['year'] - 1, $start);
+            $from = $year['first'];
+            $to = $year['last'];
             break;
 
         default:
@@ -674,7 +705,7 @@ function ws_report_ai_read($row, $asker, &$state, $args)
         return array('error' => 'Reports are not read for a channel closed to the assistant.');
     }
 
-    $period = ws_report_ai_period($args['period'] ?? '', date('Y-m-d'));
+    $period = ws_report_ai_period($args['period'] ?? '', date('Y-m-d'), ws_report_ai_year_start($key));
 
     if (!empty($period['error'])) {
         return array('error' => $period['error']);

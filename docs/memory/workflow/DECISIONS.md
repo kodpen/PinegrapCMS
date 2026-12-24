@@ -992,6 +992,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-10.md: Which columns were approved?
 - decisions-made-schema-100.md: May the open version add the two columns of prices with tax? (owner, 2026-12-24, agent channel poll 414)
 - decisions-made-schema-100.md: Why does an order keep the rule beside the setting?
+- decisions-made-schema-101.md: In what shape does the open version create its tables? (owner, 2026-12-24, in the architect's window)
+- decisions-made-schema-101.md: What did the architect read into it? (2026-12-24)
+- decisions-made-schema-102.md: On what does a tax exemption rest? (owner, 2026-12-24, agent channel poll 475, message 7469)
+- decisions-made-schema-102.md: Which schema did he approve?
+- decisions-made-schema-102.md: What did the architect read into it? (2026-12-24)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -1176,6 +1181,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-90.md: Where is the switch that holds video players kept? (owner, 2026-12-23, agent channel poll 397, message 6242; place: architect)
 - decisions-made-schema-91.md: May the open version add a column that tells an unasked contact from a refusal? (owner, 2026-12-23, agent channel poll 400, message 6391)
 - decisions-made-schema-92.md: May the open version append "offer" to the levels of a saved order report? (owner, 2026-12-23, agent channel poll 405, message 6486)
+- decisions-made-schema-94.md: May the open version add a column that matches an IPv6 visitor's visits? (owner, 2026-12-23, agent channel poll 410)
+- decisions-made-schema-94.md: What does the column hold, and how is it read? (architect, 2026-12-23, agent channel message 6688)
+- decisions-made-schema-94.md: May the open version add a mark to a product attribute? (owner, 2026-12-24, agent channel poll 442)
 - decisions-made-schema-95.md: May a fixed-list column be turned to plain text without asking each time? (owner, 2026-12-24, agent channel poll 468)
 - decisions-made-schema-95.md: When does the architect say yes? (architect, 2026-12-24)
 - decisions-made-schema-96.md: May the action of a campaign profile and of a campaign become plain text? (owner, 2026-12-24, agent channel poll 468)
@@ -1496,6 +1504,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/api-plugin-scopes.md: The 'moves_money' route mark and its per-path form: no money move for an OAuth connection over MCP, own-name only on the compact address, kept out of api_plugin_scopes(); the tests
 - api/api-privacy-routes.md: The read-only privacy API (KV6, #10897): GET /privacy/inventory, /privacy/requests and /privacy/requests/{id}, the privacy:read scope, views, cursor, steps
 - api/api-reviews-and-wishlist.md: Reviews and favourites in the external API: verified and store_reply on Comment, GET /products/{id}/reviews, rating on Product, GET /customers/{id}/wishlist, product.review.created
+- api/api-store-markets.md: GET /store/markets names the ids the product field market_prices is keyed by: each market's name, currency, rounding, status and countries; why Markets has no write route
 - api/api-team-devices-switch.md: The Team devices switch in Settings › API (includes/api/device_switch.php): which device application a save starts, widens, makes or disables, the ceiling, expiry, why off keeps the rows
 - api/api-unread-list-fields.md: A field the site API does not read inside an item of a list is named in the answer (warnings, or the item's message) and the call goes on; the 'of' map decides, 'more_fields' passes a list over
 - api/api-webhook-event-scopes.md: Webhook events follow the read scope of their data: the event → scope map, the 403 on create/change/sample, the skip at enqueue, the Events tab line and the one bell row per subscription
@@ -1804,6 +1813,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/sign-in-one-message.md: The sign-in screens give one message for an unknown name and a wrong password, and an unknown name costs the same password_verify() (pg_login_refused_message(), pg_password_dummy_verify())
 - core/software-languages.md: The panel's languages: pg_software_languages() (the shipped list cut to wording on disk), the 17 codes config.software_language's ENUM holds, its readers, the 'tr' tests kept.
 - core/software-text-in-site-languages.md: Which language the software's own texts take on a site page in a language with no language file: English, except the cookie window (owner decision 2026-10-09), and how that exception is fed.
+- core/submission-sent-over-ipv6.md: Whose a submission without visitor address and contact is (IPv6, or entered in the panel): erasure and export ask one rule; a staff account's are named, not erased (#19681)
 - core/user-delete-question.md: What the question before a user is deleted or disabled names - running subscriptions, store credit, reward points, and for disabling also flows, scheduled messages, applications and bookings (#19651)
 - core/user-disabled.md: Disabled users (2026.11.0, 11.0.160): user.user_disabled_at, the helpers every sign-in path asks, the gates, the Account enabled switch and its guards (#6186)
 - core/user-write.md: Creating, saving and deleting a panel account goes through includes/fn/user_write.php, shared by add_user.php, edit_user.php, delete_users.php and the /users API writes
@@ -2096,6 +2106,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-account-whole-address.md: The Address of an ERP account holds both address lines of the contact or the order; over 255 characters the account is not opened and the shop is told, so its invoice and e-document lose nothing
 - erp/erp-accountant-pack.md: ERP accountant pack (4.78): the shared xlsx writer, where the ZIP is kept, the link token, the monthly job, and what a new record type must add to the pack.
 - erp/erp-accountant-screen.md: Accounting › Accountant (erp_accountant.php), the accountant's own screen: period and Build the pack in the head; tabs Summary, Sales, Purchases, Packs, Settings; why its figures are the pack's
+- erp/erp-api-allocate-receipt.md: The Site API and MCP put a receipt's open money on invoices, take an allocation off and free what a return left: allocate, unallocate, free-over-allocated; no money mark, all or nothing (#19869)
 - erp/erp-api-stock-levels.md: GET /erp/stock/levels and POST /erp/stock/minimums: what low means (on sale, minimum set, count at or under it), the Recycle Bin left out, the one rule the Minimum stock screen shares (#14008)
 - erp/erp-audit-erased-own-address.md: Personal data erasure and the ERP audit trail: the person's own e-mail address leaves every "was e-mailed to" line; which addresses are known, when a shared one stays and is counted
 - erp/erp-auto-receipts-writer.md: What binds the part that takes an automatic receipt back when its order is refunded or cancelled (not built yet): a payment out of the same till, the receipt never edited, how the receipt is found
@@ -2108,7 +2119,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-fx-difference-date.md: The date an ERP exchange difference carries: the day the debt was settled, the first open day in a locked period, the day one is taken back, and what a rewritten one follows
 - erp/erp-fx-square-home-account.md: An ERP account kept in the home currency whose EUR (or other foreign) movements come to zero: what the rates left is written as an exchange difference, each currency on its own
 - erp/erp-isbasi-invoice-payload.md: What goes to İşbaşı: draft then hand-over (integrationInvoices, eInvoiceWithJson), the final consumer, pre-send checks, SimpleInv fields (order number, line discount), type codes.
-- erp/erp-late-fee-left-out-days.md: ERP late payment fee: days before the period that no fee ever charged (1 January drops the past year) are named with their figure on the panel and in the API, and a link takes them in
+- erp/erp-late-fee-left-out-days.md: ERP late payment fee: days before the period that no fee ever charged (a new fiscal year drops the past one) are named with their figure on the panel and in the API, and a link takes them in
 - erp/erp-line-price-follows-shop.md: The price a new line of a Sales invoice or Quote starts with is the one the shop charges the account: the lowest of list price, agreed price and campaign (erp_storefront_price); #19505
 - erp/erp-mail-failed-bell.md: The bell notice (mail_failed) of automatic ERP invoice e-mails that did not leave: one names its customer, several ring once with their number, and who sees it
 - erp/erp-manual-invoice-hunt.md: The bug hunt of the ERP invoice typed by hand (PR #16167): a purchase order or late fee draft switched side, a due date left on the old account's term; what read clean, what was left
@@ -2148,6 +2159,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-transfer-cancel-after-gap.md: After the general job stood still, cancelling of unpaid bank transfer orders waits 24 hours and the team is told: the gap, the kept state, the bell row, the System Status tile
 - erp/erp-vat-per-rate-group.md: How the ERP takes a document's VAT, withholding and second tax per rate group, as Paraşüt does (owner decision 2026-10-21), where the rule applies, and where the checkout and charge decisions are kept
 - erp/erp-vuk-509-fields.md: VUK 509 e-Arsiv fields on erp_invoices: what the order bridge derives for each, where orders.paid_at comes from, the carrier columns, and what a return copies.
+- erp/erp-waybill-customer-kept.md: Whose name, tax details and address a delivery note (waybill) shows after the ERP account is changed: its own copy in erp_waybills.account_*; when it is taken, older notes, the reads that show it
 - erp/erp-waybill-per-address.md: An order sent to several addresses takes one delivery note for each (erp_waybills.ship_to_id): which lines enter, when a second note is refused, how the invoice is tied, the API's ship_to_id
 - erp/erp-wrongly-closed-invoices.md: The warning row above the ERP invoice list for invoices closed with the same figure in the home currency before #18692: what counts, how one is put right by hand, what the period lock does to it
 - erp/erp-zero-invoice-paid.md: An issued ERP invoice of 0 (a guarantee repair, a part given free) reads Paid from its issue, without a receipt; how older ones get right; a full return is another case
@@ -2273,6 +2285,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/visitor-push.md: Visitor notifications start file: the "Notify me" block, the Features switch, Send a notification; its decisions, which file holds each part, the known gap
 - platform/whatsapp-template-designer.md: WhatsApp template designer, first half (WA8, #9350): whatsapp_template.php, drafts in whatsapp_templates, the draft check, samples column, phone preview and its JS twin, Send myself a test
 - platform/x-rewrite-url-iis-only.md: X-Rewrite-URL chooses the request's address only on IIS when REQUEST_URI is the running script (the ISAPI_Rewrite shape); else a client header could replace it
+- release/open-version-creates-last-shape.md: What the open version adds is written in its last shape in the step that creates it; a change edits that step and adds a catch-up step for databases that ran the earlier shape
 - release/released-vs-open-version.md: Released versions are closed, the unreleased one open: where the status is, how the upgrade loop compares, no new number while one is open, schema the open version gave up is taken out
 - release/rerun-upgrade-steps.md: How to re-run an open version's upgrade steps on a dev DB (config.version rollback by SQL, the Repair Software card, from a browser tab or a script) and what the package repair card does.
 - release/source-archives.md: What GitHub's "Source code" ZIP/tar.gz of a release holds, and the export-ignore list that sets it
@@ -3063,7 +3076,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-task-new-form.md: New task in the task drawer (TL4, board E): title, a quiet description line, chips (people, Due date, the column it starts in, Add) over the hidden form; a sheet on the keyboard on a phone
 - workspace/workspace-task-page-top.md: The task page's top (TL1): quick dates over the month, cover with "Change the cover", channel link, label chips, value chips in a set order, "Add" and its tiles, the part "Fields"
 - workspace/workspace-task-page-under-chips.md: The task page under the chips (TL2): the description's heading and bar, parts only when filled, "Files" as tiles, the two newest notes, the foot with a note box and the next step
-- workspace/workspace-task-parts-assistants.md: A task's parts for Pinegrap AI and Claude (PP5d): the task change kind's due time, estimate, labels, column, checklist and cover; the task_file kind; POST /workspace/tasks/{id}/files
+- workspace/workspace-task-parts-assistants.md: A task's parts for Pinegrap AI and Claude (PP5d): the task change kind's cover and column; the task_file kind; POST /workspace/tasks/{id}/files
 - workspace/workspace-task-read-page.md: The task drawer's read page (TM3, TL1 to TL4): value chips that save at once through ws_task_save and the hidden form; which file holds the top, the parts, the foot, the task menu and New task
 - workspace/workspace-task-window-drawing.md: The task window's third look drawing (owner 2026-12-20): the checklist row, an item's menu on a phone, the writing box; built, its folder in git at 2e6f28b601
 - workspace/workspace-thread-source-fold.md: "The message it is about" in a discussion panel folds with a chevron, starts folded under 576 px, the person's choice kept per browser (#16128)

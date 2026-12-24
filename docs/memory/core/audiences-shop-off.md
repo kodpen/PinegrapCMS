@@ -23,7 +23,7 @@ module: audiences
 - Counted by key, not by `pg_shop_choices()`, which knows one stored value while a rule set holds many.
 
 ## Where else can rules be written?
-- Only the Customers Report ("Make a group"), which does not open with the shop off. The external API, MCP and the Workspace assistant write no rules (checked 2026-12-22); a new writer asks `pg_audience_shop_refused()`.
+- Only the Customers Report ("Make a group"), which does not open with the shop off. The external API and MCP ask `pg_audience_save_refusals()`, as the screen does ([[api-contact-group-rules]]); the Workspace assistant writes no rules. A new writer asks the same function.
 
 Tests: `tests/audiences_shop_off_test.php`.
 Related: docs/memory/core/audiences-rules.md, docs/memory/ui/contact-group-rules.md, docs/memory/commerce/shop-off-classic-pages.md

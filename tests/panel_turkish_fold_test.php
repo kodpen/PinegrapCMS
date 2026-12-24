@@ -85,7 +85,7 @@ function test_panel_turkish_fold_used_by_the_filters()
 
 	pg_assert_true(strpos($api, 'this.value.toLowerCase()') === false && strpos($api, 'row.textContent.toLowerCase()') === false, 'the API applications filter does not lowercase on its own');
 	pg_assert_contains('fold(this.value).trim()', $api, 'the API applications filter folds what is typed');
-	pg_assert_contains('fold(row.textContent)', $api, 'the API applications filter folds the rows');
+	pg_assert_contains('fold(row.textContent + " " + row.dataset.find)', $api, 'the API applications filter folds the rows');
 }
 
 function test_panel_turkish_fold_combobox_search_normalizes()

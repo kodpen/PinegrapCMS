@@ -22,7 +22,7 @@ module: page_bundles
 ## How is it taken back?
 - `pg_page_bundle_take_back_plan()` (pure): a replaced page comes back while its state equals `written_state` and revision `revision_before` is still kept; a new page goes back to Drafts while it is on the site and not the home page. Reasons otherwise: `gone`, `home`, `unfinished` (a dead publish, `release-bundle-publish-errors.md`), `changed` (published since), `swept` (the revision was trimmed).
 - Nothing is kept silently: the dialog posts the kept pages as `kept[]`, and `pg_page_bundle_take_back_allowed()` refuses unless every kept page was listed.
-- A replaced page gets its revision's tree, title, description and settings as a new publish with the source `restore` (`pg_page_bundle_undo_item()`); each page comes back whole. When all came back the kept items become `kept` and the bundle `reverted`; a page that failed leaves the bundle published to try again.
+- A replaced page gets its revision's tree, title, description and settings as a new publish with the source `restore` (`pg_page_bundle_undo_item()`); each page comes back whole. When all came back the kept items become `kept`, the bundle `reverted`, and its drafts return (`release-bundle-try-again.md`); a page that failed leaves the bundle published to try again.
 
 ## Where is the bundle named?
 - Site Log: one line per page ("page (…) was published with / replaced by / taken back from the release bundle (…)") and one for the bundle.

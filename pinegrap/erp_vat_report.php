@@ -35,7 +35,9 @@ $input = array(
     'to' => is_string($_GET['to'] ?? null) ? $_GET['to'] : '',
 );
 
-$period = erp_profit_period($input);
+// A tax period: its year is the calendar year, whatever day the firm's
+// fiscal year starts on.
+$period = erp_profit_period($input, null, ERP_FISCAL_YEAR_DEFAULT);
 
 if ($period['error'] !== '') {
     $liveform->add_warning(h($period['error']));
@@ -317,7 +319,7 @@ if ((int) ($report['orders']['before_count'] ?? 0) > 0) {
 
 // The period picker.
 $range = $period['range'];
-$period_options = erp_profit_period_options($period);
+$period_options = erp_profit_period_options($period, ERP_FISCAL_YEAR_DEFAULT);
 $output_month_options = $period_options['month'];
 $output_quarter_options = $period_options['quarter'];
 $output_year_options = $period_options['year'];

@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/application_my_reviews.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/application_report.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/application_lists.php');
 
 function test_application_incomplete_record_is_no_entry()
 {
@@ -88,7 +89,8 @@ function test_application_incomplete_record_is_left_out_of_every_list()
 		'pg_application_scores_refresh'     => 1,
 		'pg_application_consensus_settle'   => 1,
 		'pg_application_round_move_rows'    => 1,
-		'pg_application_decision_rows'      => 1,
+		'pg_application_decision_where'     => 1,
+		'pg_application_decision_counts_sql' => 1,
 		'pg_application_decide'             => 1,
 		'pg_application_repeat_rows'        => 1,
 		'pg_application_reviewers'          => 2,

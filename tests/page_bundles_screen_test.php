@@ -117,7 +117,7 @@ function test_page_bundle_screen_outcome()
 {
 	pg_assert_same(array('ok' => true, 'text' => 'The bundle was published: its pages are on the site.'),
 		pg_page_bundle_screen_outcome('publish', array('ok' => true, 'error' => '')), 'published');
-	pg_assert_same(array('ok' => true, 'text' => 'The bundle was taken back.'),
+	pg_assert_same(array('ok' => true, 'text' => 'The bundle was taken back and its drafts are in Drafts again. Put the design right, then press Try again.'),
 		pg_page_bundle_screen_outcome('take_back', array('ok' => true, 'error' => '')), 'taken back');
 	pg_assert_same(array('ok' => false, 'text' => 'Busy.'),
 		pg_page_bundle_screen_outcome('publish', array('ok' => false, 'error' => 'Busy.', 'busy' => true)), 'the runner\'s own error');
