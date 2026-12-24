@@ -161,3 +161,14 @@ function test_record_rating_is_worked_out_in_one_place()
 	$reviews = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/reviews.php');
 	pg_assert_same(2, substr_count($reviews, 'pg_comment_ratings_sql(pg_review_rating_sql()'), 'both passes over the products');
 }
+
+// A classic list that orders by the stars keeps it as the list widget.
+function test_record_rating_order_is_carried_from_a_classic_list()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
+
+	foreach (array('comment_rating_average', 'number_of_views', 'submitted_date_and_time') as $name) {
+		pg_assert_same($name, pg_layout_widget_order_field(array('order_by_1_standard_field' => $name), 1, array()));
+	}
+	pg_assert_same('', pg_layout_widget_order_field(array('order_by_1_standard_field' => 'random'), 1, array()));
+}

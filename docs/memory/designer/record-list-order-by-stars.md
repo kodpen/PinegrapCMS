@@ -10,7 +10,7 @@ module: comments, widgets, place_list, designer_ai_bind
 
 ## Which query gives an average?
 - `pg_comment_ratings_sql($where, $one_each)`, for every average of the product. A test refuses a second one.
-- Records: `$one_each` true. Products (`products.rating_avg`): false, as one purchase opens one review (`commerce/product-reviews-verified.md`).
+- Records: `$one_each` true. Products (`products.rating_avg`): false, as one purchase opens one review and the next order the next: a buyer who bought twice reviewed two purchases, while a record is one thing rated again (`commerce/product-reviews-verified.md`). Counting a buyer once would change the public stars of running shops.
 - The newest is the `MAX()` of time, id and stars in one string, so a thread is read once.
 - No page, token or structured data shows a record's average.
 
@@ -21,7 +21,8 @@ module: comments, widgets, place_list, designer_ai_bind
 - Like the counters it needs the list's detail page; without one the list keeps the date order and the panel says so.
 
 ## Why does the classic Form List View not offer it?
-- Its sort columns (`order_by_1_standard_field` to `_3_`) are ENUMs, so the value would be stored as `''`. It needs a schema step; until then `get_standard_fields_for_view()` must not carry the name.
+- Its sort columns (`order_by_1_standard_field` to `_3_`) are ENUMs, so the value would be stored as `''`. It needs a schema step; until then `get_standard_fields_for_view()` must not carry the name. A classic list turned into the widget already carries it (`pg_layout_widget_order_field()`).
+- The RSS feed of a designed list goes by date, whatever the list's order.
 
 ## What is left of #19378?
 - A like of a record itself needs a table.
