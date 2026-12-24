@@ -139,6 +139,7 @@
 - assist-trial-second-hunt.md: Bug hunt of the assistant box trial and second assistants (2026-12-08, #14440): three fixes, what read clean, issues #14442 and #14443
 - assist-upkeep-hunt.md: Bug hunt of the assistant's site upkeep (assist-upkeep, comment and redirect kinds): five faults fixed, one issue opened, what read clean, what was left
 - assistant-answer-census.md: Census of what an assistant answer carries (each change card, a task, a picture, a link button) on each place it is drawn: finished there, a link on, or a dead end with its bug issue [decision: here]
+- assistant-answer-counts.md: Pinegrap AI's answer held against the proposals that are kept (AA1): which new record a call goes on, one card for a repeated one, what is left out, told once, the server's line under it
 - assistant-background-pieces.md: A talk's pieces drawn in the background (AC6): make_video, the server's frame runs and ffmpeg, else the asker's open panel tab; the progress lines, the day a piece waits [decision: here]
 - assistant-board-writes.md: Pinegrap AI proposes a board's columns, its task fields and a Trello board brought in (PP5f): kinds, who may, what a deletion takes, late cards, how an import goes on
 - assistant-canvas-photos.md: Free photos for both assistants' canvases: Pinegrap AI's find_photos, Claude's canvas-photos route, an add of type photo by source and id on the open canvas and on a talk's design, six an answer [decision: decisions-made-product-254.md]
@@ -152,6 +153,7 @@
 - assistant-job-goes-on.md: A job that goes on by itself after "Apply all" or "For this job" under a leave: when, what stops it and the sentence it says, why two tabs start one round, "Go on" without a leave
 - assistant-job-leave-kept.md: Where the leave of an assistant's job is kept (the request's work file, its keys), who writes it, how a change applied under it is marked and undone
 - assistant-job-leave.md: A talk's leave for one job: what a job is ("Go on"), the card that asks, each choice, what always asks, where it is kept, applied_by_kind assist with no job [decision: here]
+- assistant-new-records.md: Several new records in one answer (AA1): the name each has (new), a change that names one before it exists (new:a), what a refused, dismissed or later record does to it, replaces
 - assistant-note-writes.md: Pinegrap AI proposes a note kept in a group, moved, shared to change, deleted or copied; a channel note; a Word file in a channel; note groups (PP5g notes part); the lock; permissions; Claude's routes
 - assistant-own-plan-writes.md: Pinegrap AI drafts a person's own plan (kind own_plan: days, times, repeat, roadmap steps) only in their own talk with "Read my plans" on; its gate, card and Undo [decision: here]
 - assistant-own-plans.md: "Read my plans": Pinegrap AI reads a person's own plans only in their own talk while their switch is on; the switch, the request's mark, read_my_plans, what keeps a plan's words out of channels [decision: here]
@@ -841,6 +843,7 @@
 - workspace-board-ease-drawing.md: The drawing (removed, built by BE1 to BE3) of a card's "⋯" and menu, the cover box, a file dropped on a card, the first labels, phone; six boards with numbered lists [decision: decisions-made-workspace-68.md]
 - workspace-board-file-drop.md: A file dropped on a card of a channel's Board or My Tasks' Board (#15180): which drags and cards take it, the ring and cover place, the upload, the cover, "Undo"
 - workspace-board-import-api.md: The Trello import in the external API: POST /workspace/board-imports stages the export with the choices, /{id}/run writes a batch a call; no MCP, the run lock
+- workspace-board-import-fields.md: A Trello import keeps custom fields: how a board's custom fields become the new channel's task fields and their values the tasks' values, what is cut or left out and how the preview says it
 - workspace-board-import-trello.md: A Trello board's JSON export read as a new channel's board (BD6 first part): the reader, the stage, the preview's answer, limits, what maps to what, what is left out
 - workspace-board-import-write.md: A staged Trello board written as a new channel (BD6 second part): the New channel window's row and dialog, the columns over the statuses and the 12-column count, the batches, finish, the summary line
 - workspace-board-overview.md: The channel Board's deeper parts (BD1 to BD14, BE1 to BE3, BO1, BO2): columns, labels, files, cover, sub-tasks, a card's place, own fields, Timeline, share link, Trello import; which file holds what [decision: decisions-made-product-162.md, decisions-made-workspace-55.md, decisions-made-workspace-61.md, decisions-made-workspace-62.md, decisions-made-workspace-68.md]
