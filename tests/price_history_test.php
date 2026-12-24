@@ -672,8 +672,8 @@ function test_price_reference_page_items()
 		array('id' => 8),
 	), array(4 => 1799.5));
 	pg_assert_same(array(
-		4 => array('price' => 1800, 'reduced' => true),
-		5 => array('price' => 3000, 'reduced' => false),
+		4 => array('price' => 1800, 'reduced' => true, 'list' => 2000),
+		5 => array('price' => 3000, 'reduced' => false, 'list' => 3000),
 	), $items);
 	pg_assert_same(array(), pg_price_reference_page_items(null, array()), 'no rows');
 }

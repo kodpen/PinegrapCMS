@@ -29,4 +29,4 @@ Rows as in the count, `base-currency-amounts-catalogue.md`; the rule is the owne
 
 How it is done: `base-currency-move-catalogue-job.md`.
 
-Related: docs/memory/commerce/base-currency-move-rules.md, docs/memory/commerce/base-currency-move-settings.md, docs/memory/plans/base-currency-move.md
+Related: docs/memory/commerce/base-currency-move-rules.md, docs/memory/commerce/base-currency-move-settings.md

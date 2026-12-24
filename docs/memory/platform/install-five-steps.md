@@ -24,6 +24,7 @@ module: install_first_day
 - The side card "What is new in this version" is not drawn on a new installation (`get_install_changelog()` removed); the upgrade screen keeps its own card (`$output_upgrade_changelog`).
 - A server error opens its step: language and source 1, database 2, administrator 3, design 4, the reinstall question 5.
 - Unchanged: the command line installation posts its own `install_from_folder` (`install-command-line.md`), the continued run and the owed-steps result (`install-owed-steps.md`).
+- The Database step's server field is "Database server" in its label, its "Database server is required." and the READMEs; the READMEs name the five steps as the rail does (#19028).
 - Test: `tests/installer_five_steps_test.php`, `tests/install_first_day_test.php`.
 
 Related: docs/memory/platform/install-overview.md, docs/memory/platform/install-design-step.md, docs/memory/ui/installer-wizard-a11y.md

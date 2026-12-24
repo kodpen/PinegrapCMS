@@ -315,7 +315,8 @@ function ws_mail_phone_received_at($at, $now)
 }
 
 /**
- * Where a received phone message goes: the open conversation of its number
+ * Where a received phone message goes, and an e-mail (ws_mail_ingest(), the
+ * conversation it answers): the open conversation of its number
  * in that conversation's own channel, while the channel is there and not
  * archived; else a new conversation in the box's channel. A conversation
  * left in an archived channel (the card pointed the box elsewhere, then the

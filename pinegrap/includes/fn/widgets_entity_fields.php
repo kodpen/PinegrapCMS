@@ -328,6 +328,10 @@ function pg_sw_entity_value($spec, $row, $ctx = array())
             if ((int)$value <= 0) return '';
             // An order kept in another currency: its own amounts, never converted.
             if (pg_sw_entity_money_in_order($row)) return pg_order_money($row, (int)$value);
+            // A product's price in the visitor's market, in its currency already.
+            if (($column === 'product_price') && isset($row['product_price_market'])) {
+                return pg_shown_money_text((int)$row['product_price_market'], array_key_exists('currency_symbol', $ctx) ? $ctx['currency_symbol'] : null);
+            }
             $symbol = array_key_exists('currency_symbol', $ctx) ? $ctx['currency_symbol'] : null;
             $suffix = defined('VISITOR_CURRENCY_CODE_FOR_OUTPUT') ? (string)VISITOR_CURRENCY_CODE_FOR_OUTPUT : '';
             return pg_money_text(pg_visitor_price((int)$value / 100), $symbol, $suffix);
@@ -479,7 +483,9 @@ function pg_sw_entity_field_values($data_rows, $custom, $date_format = 'pg_sw_de
 }
 
 // The calendar event columns get_calendar_event() leaves out, for the
-// events $ids: id => array(last_modified_timestamp, product_price). One query.
+// events $ids: id => array(last_modified_timestamp, product_price,
+// product_price_market: null outside a market). One query, and one more for
+// the products' fixed prices in a market.
 function pg_sw_entity_event_read($ids)
 {
     $ids = array_values(array_unique(array_filter(array_map('intval', (array)$ids))));
@@ -487,14 +493,16 @@ function pg_sw_entity_event_read($ids)
 
     $out = array();
     $rows = db_items(
-        "SELECT calendar_events.id, calendar_events.last_modified_timestamp, products.price AS product_price
+        "SELECT calendar_events.id, calendar_events.last_modified_timestamp, products.id AS product_id, products.price AS product_price
          FROM calendar_events
          LEFT JOIN products ON products.id = calendar_events.product_id
          WHERE calendar_events.id IN (" . implode(',', $ids) . ")");
+    pg_market_prices_read(array_column((array)$rows, 'product_id'));
     foreach ((array)$rows as $row) {
         $out[(int)$row['id']] = array(
             'last_modified_timestamp' => (int)$row['last_modified_timestamp'],
             'product_price'           => ($row['product_price'] === null) ? 0 : (int)$row['product_price'],
+            'product_price_market'    => ($row['product_price'] === null) ? null : pg_market_visitor_list_price($row['product_id'], $row['product_price']),
         );
     }
 

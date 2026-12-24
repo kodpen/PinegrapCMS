@@ -185,19 +185,100 @@ function ws_ai_pk_record_of($row)
     $row['__end_date'] = date('Y-m-d', (int) $row['ends_at']);
     $row['__start_time'] = $all_day ? '' : date('H:i', (int) $row['starts_at']);
     $row['__end_time'] = $all_day ? '' : date('H:i', (int) $row['ends_at']);
-    $row['__people'] = array_map('intval', (array) db_values("SELECT user_id FROM ws_event_people WHERE event_id = '" . (int) $row['id'] . "'"));
+    $row['__people'] = array_map('intval', (array) db_values("SELECT user_id FROM ws_event_people WHERE event_id = '" . (int) $row['id'] . "' ORDER BY user_id"));
 
     return $row;
 }
 
 /**
- * A plan item with a change laid over it, as ws_event_save() takes it. Its
- * scope, people, customer and video call stay as they are. A start moved
+ * The fields of a plan item change that say who it is for: people, a
+ * department or the company, a visit's customer and the video call, the last
+ * two once their columns are there. An address longer than the column is
+ * refused by ws_event_save_check(), so it is not cut short here.
+ *
+ * @return array name => field of ws_change_types()
+ */
+function ws_ai_pk_who_fields()
+{
+    $fields = array(
+        'scope'         => array('enum', array('people', 'department', 'company'), lang('Who'), 'scope'),
+        'people'        => array('ids', 'person', lang('People'), '__people'),
+        'department_id' => array('int', array(0, 2147483647), lang('Department'), 'department_id'),
+    );
+
+    if (ws_event_contacts_ready()) {
+        $fields['contact_id'] = array('int', array(0, 2147483647), lang('Customer'), 'contact_id');
+    }
+
+    if (ws_meetings_ready()) {
+        $fields['meeting_url'] = array('text', 2000, lang('Meeting link'), 'meeting_url');
+    }
+
+    return $fields;
+}
+
+/**
+ * The values ws_event_save() keeps when they are not sent, so only a change
+ * that names them sends them. Pure.
+ *
+ * @param array $values
+ * @return array contact_id, meeting_url, each only when named
+ */
+function ws_ai_pk_plan_kept_apart($values)
+{
+    $sent = array();
+
+    if (array_key_exists('contact_id', (array) $values)) {
+        $sent['contact_id'] = (int) $values['contact_id'];
+    }
+
+    if (array_key_exists('meeting_url', (array) $values)) {
+        $sent['meeting_url'] = (string) $values['meeting_url'];
+    }
+
+    return $sent;
+}
+
+/**
+ * A plan item's scope, department and customer as the card, the decision and
+ * the API print them; null for a value printed as any other. The customer is
+ * named for each reader by ws_change_point_show(), so here only that there is
+ * one.
+ *
+ * @param string $type
+ * @param string $name
+ * @param mixed  $value
+ * @return string|null
+ */
+function ws_ai_pk_show($type, $name, $value)
+{
+    switch ($type . '.' . $name) {
+        case 'plan_item.scope':
+            $scopes = array('people' => lang('Chosen people'), 'department' => lang('A department'), 'company' => lang('The whole company'));
+
+            return $scopes[(string) $value] ?? lang('(empty)');
+
+        case 'plan_item.department_id':
+            $department = ((int) $value > 0) ? ws_department((int) $value) : null;
+
+            return $department ? (string) $department['name'] : (((int) $value > 0) ? '#' . (int) $value : lang('(empty)'));
+
+        case 'plan_item.contact_id':
+            return ((int) $value > 0) ? lang('A customer') : lang('(empty)');
+    }
+
+    return null;
+}
+
+/**
+ * A plan item with a change laid over it, as ws_event_save() takes it. What
+ * the change does not name stays as it is. A start moved
  * without an end keeps the item's length; a time given to a whole-day item
  * gives it times. Pure.
  *
  * @param array $record ws_ai_pk_record_of()
- * @param array $values kind, title, note, start_date, end_date, all_day, start_time, end_time
+ * @param array $values kind, title, note, start_date, end_date, all_day, start_time, end_time,
+ *                      and those of ws_ai_pk_who_fields()
  * @return array the data, or error (a field that is no time, or whole_day)
  */
 function ws_ai_pk_plan_data($record, $values)
@@ -251,12 +332,12 @@ function ws_ai_pk_plan_data($record, $values)
         }
     }
 
-    return array(
+    return ws_ai_pk_plan_kept_apart($values) + array(
         'id'            => (int) $record['id'],
         'kind'          => $kind,
-        'scope'         => (string) $record['scope'],
-        'department_id' => (int) $record['department_id'],
-        'people'        => (array) $record['__people'],
+        'scope'         => (string) ($values['scope'] ?? $record['scope']),
+        'department_id' => (int) ($values['department_id'] ?? $record['department_id']),
+        'people'        => (array) ($values['people'] ?? $record['__people']),
         'title'         => (string) (array_key_exists('title', $values) ? $values['title'] : $record['title']),
         'note'          => (string) (array_key_exists('note', $values) ? $values['note'] : $record['note']),
         'start'         => $start,
@@ -429,6 +510,74 @@ function ws_ai_pk_seen(&$state, $answer)
 }
 
 /**
+ * An applied change's items as Undo needs them: what each named field holds
+ * after the write, and every other field the write moved with it (the people
+ * of an item now for the company, the customer of a visit now a meeting).
+ * Pure.
+ *
+ * @param array      $fields the kind's fields
+ * @param array      $items  the change's {name, from, to}
+ * @param array|null $before the record before the write, null for a new item
+ * @param array      $after  the record after it
+ * @return array the items
+ */
+function ws_ai_pk_plan_kept($fields, $items, $before, $after)
+{
+    $named = array();
+
+    foreach ($items as $at => $item) {
+        $name = (string) ($item['name'] ?? '');
+
+        if (isset($fields[$name])) {
+            $named[$name] = true;
+            $items[$at]['to'] = ws_change_current_value($fields[$name], $after);
+        }
+    }
+
+    foreach (($before === null) ? array() : $fields as $name => $field) {
+        $from = ws_change_current_value($field, $before);
+        $to = ws_change_current_value($field, $after);
+
+        if (!isset($named[$name]) && ($from !== $to)) {
+            $items[] = array('name' => $name, 'from' => $from, 'to' => $to);
+        }
+    }
+
+    return $items;
+}
+
+/**
+ * Writes ws_ai_pk_plan_kept() into the proposal being applied
+ * (ws_assist_up_in_hand()). A flow, a bulk change and an Undo have none in
+ * hand.
+ *
+ * @param array|null $before the record before the write, null for a new item
+ * @param int        $id     ws_events
+ * @return void
+ */
+function ws_ai_pk_plan_keep($before, $id)
+{
+    $change = function_exists('ws_assist_up_in_hand') ? ws_assist_up_in_hand() : array();
+    $items = json_decode((string) ($change['fields'] ?? ''), true);
+
+    if (((string) ($change['record_type'] ?? '') !== 'plan_item') || !is_array($items)) {
+        return;
+    }
+
+    $after = ws_change_record('plan_item', (int) $id);
+
+    if (!is_array($after)) {
+        return;
+    }
+
+    $kept = ws_ai_pk_plan_kept(ws_change_types()['plan_item']['fields'], $items, $before, $after);
+
+    if ($kept !== $items) {
+        db("UPDATE ws_ai_changes SET fields = '" . e(json_encode($kept, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "' WHERE id = '" . (int) $change['id'] . "'");
+    }
+}
+
+/**
  * A plan item changed or deleted, as the person who applies it.
  *
  * @return array ok, error, id (the item)
@@ -445,9 +594,15 @@ function ws_ai_pk_plan_write($viewer, $action, $record, $values)
         ? ws_event_delete($viewer, (int) $record['id'])
         : ws_event_save($viewer, ws_ai_pk_plan_data($record, (array) $values));
 
-    return empty($done['ok'])
-        ? array('ok' => false, 'error' => (string) $done['error'], 'id' => 0)
-        : array('ok' => true, 'error' => '', 'id' => (int) $record['id']);
+    if (empty($done['ok'])) {
+        return array('ok' => false, 'error' => (string) $done['error'], 'id' => 0);
+    }
+
+    if ($action !== 'delete') {
+        ws_ai_pk_plan_keep($record, (int) $record['id']);
+    }
+
+    return array('ok' => true, 'error' => '', 'id' => (int) $record['id']);
 }
 
 /**
