@@ -75,8 +75,85 @@ function test_country_words_template()
 	pg_assert_same(array('text' => 'GST', 'cssClass' => 'VAT'), $tree[0]['props']);
 	pg_assert_same('Prices include VAT.', $tree[1]['props']['text'], 'a sentence stays');
 	pg_assert_same(array('text' => '+61 555 000 00 00', 'href' => 'tel:+615550000000'), $tree[2]['props']);
-	pg_assert_same($tpl['pages'][0]['tree'][3], $tree[3]);
+	// The number inside a longer line was once left alone, so a receipt kept
+	// Turkey's code under a footer with the country's own.
+	pg_assert_same(array('text' => 'Call +61 555 000 00 00', 'order' => 3), $tree[3]['props'], 'a line that holds the number');
 	pg_assert_same($tpl, pg_design_template_country_words($tpl, 'VAT', 'VAT', '90'), 'a Turkish store');
+}
+
+// Every writing the shipped templates use, and nothing a shop typed itself.
+function test_country_words_sample_phone_alone()
+{
+	$cases = array(
+		'Foundry Street 8, Riverside · +90 555 000 00 00' => 'Foundry Street 8, Riverside · +49 555 000 00 00',
+		'+90 555 000 00 00, or +90 555 000 01 53.' => '+49 555 000 00 00, or +49 555 000 01 53.',
+		'<a href="tel:+905550000040">+90 555 000 00 40</a>' => '<a href="tel:+495550000040">+49 555 000 00 40</a>',
+		'+90 212 555 01 99' => '+49 212 555 01 99',
+		'+90 555 111 11 11' => '+49 555 111 11 11',
+		'+90 532 123 45 67' => '',
+		'Call +90 212 444 01 99' => '',
+		'tel:+905321234567' => '',
+		'+90 555 000 00 001' => '',
+		'+1 555 000 00 00' => '',
+	);
+
+	foreach ($cases as $text => $expected) {
+		pg_assert_same(($expected === '') ? $text : $expected, pg_design_template_country_words($text, 'VAT', 'VAT', '49'), $text);
+		pg_assert_same($text, pg_design_template_country_words($text, 'VAT', 'VAT', ''), 'no code: ' . $text);
+	}
+
+	// A sample record keeps its number under a key of its own.
+	pg_assert_same(array('phone' => '+1 555 000 00 01', 'title' => 'VAT'), pg_design_template_country_words(array('phone' => '+90 555 000 00 01', 'title' => 'VAT'), 'VAT', 'Sales tax', '1'));
+}
+
+// A number written another way in a template or a language would keep
+// Turkey's code on every site.
+function test_country_words_shipped_numbers_are_samples()
+{
+	$root = PG_FUNCTIONS_DIR . '/includes';
+	$files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . '/design_templates', FilesystemIterator::SKIP_DOTS));
+	$found = 0;
+	$other = array();
+	$look = function ($text, $where) use (&$found, &$other) {
+		preg_match_all('/(?:\+|\b00) ?90[ .()-]*[0-9][0-9 .()-]{7,}[0-9]|\b0 ?\(?(?:555|212)\)?[ .-]?[0-9]{3}[ .-]?[0-9]{2}[ .-]?[0-9]{2}/', $text, $numbers);
+
+		foreach ($numbers[0] as $number) {
+			$found++;
+
+			if (pg_design_template_country_words($number, 'VAT', 'VAT', '1') !== '+1' . substr($number, 3)) {
+				$other[] = $where . ': ' . $number;
+			}
+		}
+	};
+
+	foreach ($files as $file) {
+		if ($file->getExtension() === 'php') {
+			$look((string) file_get_contents($file->getPathname()), $file->getFilename());
+		}
+	}
+
+	pg_assert_true($found > 100, 'the templates were read');
+
+	foreach (glob($root . '/local/*', GLOB_ONLYDIR) as $folder) {
+		foreach (pg_lang_read_folder($folder) as $english => $text) {
+			if (is_string($text) && (strpos($english, '+90') !== false)) {
+				$look($text, basename($folder));
+				pg_assert_true(strpos($text, '+90') !== false, basename($folder) . ' keeps the number of: ' . $english);
+			}
+		}
+	}
+
+	pg_assert_same(array(), $other);
+}
+
+// The receipt's foot and its thanks name the shop's number.
+function test_country_words_receipt_of_a_shipped_template()
+{
+	$tpl = pg_design_template_country_words(_pg_tpl_builtin_load(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-bakery.php'), 'VAT', 'VAT', '49');
+	$all = json_encode($tpl, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+	pg_assert_false(strpos($all, '+90') !== false, 'no text keeps the code');
+	pg_assert_true(preg_match('/[^"] \+49 555 000 00 00/', $all) === 1, 'a line that holds it');
 }
 
 // The installer reads the chosen template before a database is connected.
