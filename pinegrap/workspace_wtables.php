@@ -1763,7 +1763,7 @@ if (!$table) {
                     $kinds .= '<option value="' . h($kind) . '"' . (($kind === $of) ? ' selected' : '') . '>' . h($label) . '</option>';
                 }
 
-                $out .= '<div class="mb-3"><label class="pg-field-label" for="' . $prefix . '_of">' . h(lang('Items')) . '</label>'
+                $out .= '<div class="mb-3"><label class="pg-field-label" for="' . $prefix . '_of">' . h((lang(array('string' => 'Items (of a list)', 'if_known' => true)) ?? lang('Items'))) . '</label>'
                     . '<select class="pg-input pg-input-sm" name="options[of]" id="' . $prefix . '_of"' . ($column ? ' disabled' : '') . '>' . $kinds . '</select></div>';
                 break;
 
