@@ -1900,7 +1900,8 @@ function pg_eo_add_gift_card_box(&$tree)
 }
 
 /**
- * The gift card code box: the code with its Apply button, which sends the
+ * The gift card code box: the place of the "Use my store credit" box
+ * (pg_eo_store_credit_html()), the code with its Apply button, which sends the
  * form as an update, and the cards applied to the order, each with a link
  * that takes it off. Twin of the block in _buildExpressOrderStarterTree()
  * in style_designer.src.js.
@@ -1912,6 +1913,7 @@ function pg_eo_add_gift_card_box(&$tree)
  */
 function pg_eo_gift_card_box($as_card, $list)
 {
+    $credit = _eo_sem('div', '', null, array('bindings' => array('section' => 'eo_store_credit')));
     $kids = array(
         _eo_sem('div', 'input-group', array(
             _eo_sem('input', 'form-control', null, array(
@@ -1946,12 +1948,72 @@ function pg_eo_gift_card_box($as_card, $list)
     if (!$as_card) {
         array_unshift($kids, _eo_sem('label', 'form-label small fw-semibold', lang('Gift card code'),
             array('attrs' => array(array('name' => 'for', 'value' => 'gift_card_code')))));
+        array_unshift($kids, $credit);
         return _eo_sem('div', 'mb-3', $kids, $shown);
     }
+    array_unshift($kids, $credit);
     return _eo_sem('div', 'card mb-3', array(
         _eo_sem('div', 'card-header', array(_eo_sem('h2', 'h6 mb-0 fw-semibold', lang('Gift card code')))),
         _eo_sem('div', 'card-body', $kids),
     ), $shown);
+}
+
+/**
+ * The "Use my store credit" box of the designed page, the built-in checkout's
+ * own (pg_credit_checkout_box_html()). '' without credit, and on an order with
+ * nothing to pay today, such as a subscription that starts later, unless a
+ * shipping cost can still come.
+ *
+ * @param array $box             pg_credit_checkout_box()
+ * @param int   $due             the total before the applied cards, minor units:
+ *                               the box stays when the credit pays all of it
+ * @param bool  $needs_shipping  the order has something to ship
+ * @return string HTML
+ */
+function pg_eo_store_credit_html(array $box, $due, $needs_shipping)
+{
+    if (((int) $due <= 0) && !$needs_shipping) return '';
+    return pg_credit_checkout_box_html($box, 'btn btn-sm btn-outline-secondary', array(
+        'box'   => 'd-flex flex-wrap align-items-center justify-content-between gap-2 mb-3',
+        'label' => 'form-check mb-0',
+        'input' => 'form-check-input',
+    ));
+}
+
+/**
+ * Whether the layout lacks a place for the store credit box there is to draw.
+ * A place the design shows only at times counts as one. Pure.
+ *
+ * @param mixed  $tree  the layout, before its hidden parts are left out
+ * @param string $html  pg_eo_store_credit_html()
+ * @return bool
+ */
+function pg_eo_store_credit_wanted($tree, $html)
+{
+    return ($html !== '') && is_array($tree) && !_pg_eo_tree_any($tree, function ($node) {
+        return ($node['props']['_bindings']['section'] ?? '') === 'eo_store_credit';
+    });
+}
+
+/**
+ * Put the store credit box into the tree about to be drawn, above the gift
+ * card code and its label. A tree that got the gift card box just now has the
+ * place already; one that draws no gift card code hides it by its design, and
+ * the credit box with it. Runs after pg_eo_add_gift_card_box(). Pure.
+ *
+ * @param array $tree the copy being drawn, never the saved one
+ */
+function pg_eo_add_store_credit(&$tree)
+{
+    if (!pg_eo_store_credit_wanted($tree, '1')) return;
+    $is_code = function ($node) { return _pg_eo_control_name($node) === 'gift_card_code'; };
+    $path = _pg_eo_block_path($tree, $is_code, true);
+    if (!$path) return;
+    $at = array_pop($path);
+    $parent = &$tree;
+    foreach ($path as $i) $parent = &$parent['children'][$i];
+    if ($at > 0 && strtolower((string)($parent['children'][$at - 1]['props']['tag'] ?? '')) === 'label') $at--;
+    array_splice($parent['children'], $at, 0, array(_eo_sem('div', '', null, array('bindings' => array('section' => 'eo_store_credit')))));
 }
 
 // Whether $match holds for the node or one inside it.
@@ -1981,9 +2043,10 @@ function _pg_eo_control_name($node)
 
 // The child indexes leading to the block of the first node $match holds for:
 // the widest part around it with nothing else a visitor fills in, sends or
-// reads from the server, and never a part of a table or a list. Null when
-// there is no such node.
-function _pg_eo_block_path($tree, $match)
+// reads from the server, and never a part of a table or a list. $near: only
+// the wrapper the control shares with its button. Null when there is no such
+// node.
+function _pg_eo_block_path($tree, $match, $near = false)
 {
     $find = function ($node) use (&$find, $match) {
         foreach ((isset($node['children']) && is_array($node['children'])) ? $node['children'] : array() as $i => $child) {
@@ -2008,11 +2071,11 @@ function _pg_eo_block_path($tree, $match)
     };
     // A control keeps what stands beside it in its own wrapper, its button.
     $depth = count($nodes) - 1;
-    if ($depth > 0 && _pg_eo_control_name($nodes[$depth]) !== null) $depth--;
+    if ($depth > 0 && _pg_eo_control_name($nodes[$depth]) !== null && !($near && _pg_eo_tree_any($nodes[$depth - 1], $other))) $depth--;
     while ($depth > 0) {
         $tag = strtolower((string)($nodes[$depth]['props']['tag'] ?? ''));
         $inner = in_array($tag, array('td', 'th', 'tr', 'tbody', 'thead', 'tfoot', 'li', 'dt', 'dd'), true);
-        if (!$inner && _pg_eo_tree_any($nodes[$depth - 1], $other)) break;
+        if (!$inner && ($near || _pg_eo_tree_any($nodes[$depth - 1], $other))) break;
         $depth--;
     }
     return array_slice($path, 0, $depth + 1);
@@ -5120,6 +5183,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     $_eo_no_ship_tpl        = json_encode(_eo_no_shipping_notice_html('__PG_EO_DETAIL__'));
     $_eo_label_network_err  = json_encode((string)lang('The shipping methods cannot be read now. They will be asked for again when there is a connection.'));
     $_eo_label_free         = json_encode((string)lang('Free'));
+    $_eo_label_credit_wait  = json_encode((string)lang('There is no connection now. Your choice will be sent when the connection is back.'));
     $_eo_label_pick_date    = json_encode((string)lang('Please pick an arrival date.'));
     $_eo_label_exp_format   = json_encode((string)lang('MM/YY'));
     $_eo_label_exp_month    = json_encode((string)lang('The expiration month must be between 01 and 12.'));
@@ -5188,6 +5252,36 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
             ? (m[2] + '/' + m[3] + '/' + m[1])
             : (m[3] + '/' + m[2] + '/' + m[1]);
     }
+
+    // ── Store credit ────────────────────────────────────────────────────────
+    // The box presses its own button (pg_credit_checkout_box_html()), which
+    // sends the form. Here the button is pressed a moment after the last
+    // click, so two quick ones send the choice the box ends on. While the
+    // browser has no connection the page stays, says so, and the choice is
+    // sent when the connection is back.
+    var creditTimer = null, creditWaits = false, creditNote = null;
+    function sendCredit() {
+        creditWaits = navigator.onLine === false;
+        if (!creditWaits) {
+            form.elements['submit_store_credit'].click();
+            return;
+        }
+        if (creditNote) return;
+        creditNote = document.createElement('div');
+        creditNote.className = 'small text-danger w-100';
+        creditNote.setAttribute('role', 'status');
+        form.querySelector('.store_credit').appendChild(creditNote);
+        creditNote.textContent = {$_eo_label_credit_wait};
+    }
+    form.addEventListener('change', function (e) {
+        if (!e.target || e.target.name !== 'use_store_credit') return;
+        e.stopPropagation();
+        clearTimeout(creditTimer);
+        creditTimer = setTimeout(sendCredit, 300);
+    }, true);
+    window.addEventListener('online', function () {
+        if (creditWaits) sendCredit();
+    });
 
     // ── Form submit interceptor: gift-card email auto-fill ──────────────────
     // For gift-card products that ALSO have a custom form (CASE 3 in
