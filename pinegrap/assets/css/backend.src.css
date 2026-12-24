@@ -20958,6 +20958,19 @@ button.pg-pill:disabled {
 .ws-qs-note > :is(.pg-button, .pg-icon-button) {
   flex: none;
 }
+/* Narrow: the button that takes the words along has a line of its own. */
+@container ws-qs (max-width: 28rem) {
+  .ws-qs-note {
+    flex-wrap: wrap;
+  }
+  .ws-qs-note-text {
+    flex-basis: calc(100% - 6rem);
+  }
+  .ws-qs-note > .pg-button {
+    order: 1;
+    margin-inline-start: auto;
+  }
+}
 .ws-qs-note:last-child {
   margin-bottom: .25rem;
 }
@@ -21018,6 +21031,105 @@ button.pg-pill:disabled {
   from {
     transform: translateY(-4px);
   }
+}
+@container ws-qs (max-width: 28rem) {
+  .ws-qs-fold {
+    gap: 8px;
+    padding-inline: .625rem;
+    font-size: var(--pg-text-2);
+  }
+}
+/* What is said about a question that left stands over the folded line. */
+.ws-qs-card + .ws-qs-fold {
+  margin-top: .375rem;
+}
+.ws-qs-note:only-child {
+  margin-bottom: .125rem;
+}
+/* A phone (openQuestionSheet()): the line keeps its row over the message box
+   and the card stands in a sheet, clear of the screen's edges so its layers
+   show; the sheet itself draws nothing. --ws-qs-under lifts it onto the
+   on-screen keyboard. */
+.ws-qs-sheet.drawer-bottom {
+  bottom: calc(var(--bs-drawer-inset) + env(safe-area-inset-bottom, 0px) + var(--ws-qs-under, 0px));
+  height: auto;
+  max-height: none;
+  overflow: visible;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+/* What a finger hits. */
+.ws-qs-sheet:is(.pg-round, div) {
+  --pg-icon-button-size-sm: 44px;
+}
+.ws-qs-sheet .ws-qs {
+  padding-bottom: calc((var(--ws-qs-n, 1) - 1) * 3px);
+}
+.ws-qs-sheet .ws-qs-layer {
+  right: calc(var(--ws-qs-k) * 6px);
+  bottom: calc((var(--ws-qs-n) - 1 - var(--ws-qs-k)) * 3px);
+  left: calc(var(--ws-qs-k) * 6px);
+}
+/* The head: the amber tile and the pill say what it is, so the kind's words
+   are left to a screen reader; who asks has a line of its own. */
+.ws-qs-sheet .ws-card-head {
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+.ws-qs-sheet .ws-card-heading {
+  display: contents;
+}
+.ws-qs-sheet .ws-card-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ws-qs-sheet .ws-card-sub {
+  order: 1;
+  flex: 1 0 100%;
+}
+.ws-qs-sheet .ws-qs-pager,
+.ws-qs-sheet .ws-card-head > .pg-icon-button {
+  margin-block: -.25rem;
+}
+.ws-qs-sheet .ws-card-head > .pg-icon-button {
+  margin-inline-end: -.5rem;
+}
+.ws-qs-sheet .ws-qs-pager {
+  gap: 0;
+  margin-inline-start: auto;
+}
+/* The narrowest phones: the pager goes beside who asks. */
+@container ws-qs (max-width: 21rem) {
+  .ws-qs-sheet .ws-qs-pager {
+    order: 1;
+  }
+  .ws-qs-sheet .ws-card-sub {
+    flex: 1 1 calc(100% - 9rem);
+    min-width: 0;
+  }
+}
+.ws-qs-sheet .ws-poll-figure.ws-qs-picture {
+  width: 76px;
+  min-height: 44px;
+}
+/* A least height would let the scrolling list squeeze its rows. */
+.ws-qs-sheet .ws-qs-rows {
+  grid-auto-rows: max-content;
+}
+.ws-qs-sheet .ws-qs-row {
+  min-height: 44px;
+}
+.ws-qs-sheet .ws-qs-row > .ws-poll-thumb {
+  height: 44px;
+}
+/* 16px keeps iOS from zooming in on the field when it is tapped. */
+.ws-qs-sheet .ws-qs-send > .pg-input {
+  min-height: 44px;
+  font-size: 16px;
+}
+.ws-qs-sheet .pg-button {
+  min-height: 44px;
 }
 /* The line of an answer (answerLineNode()): the question quiet, the answer
    strong; opened in place it holds the whole of both, to be read. */
@@ -31843,6 +31955,19 @@ button.ws-cal-more {
   }
   body.ws-keyboard .ws-channel-card > .ws-ctl {
     display: none;
+  }
+  .ws-qs-host {
+    padding-bottom: .375rem;
+  }
+  .ws-qs-fold,
+  .ws-qs-host .ws-qs-note > .pg-button,
+  .ws-answered-go,
+  .ws-answered-foot > .pg-button {
+    min-height: 44px;
+  }
+  .ws-qs-host,
+  .ws-answered {
+    --pg-icon-button-size-sm: 44px;
   }
   /* The stack too, but for the one whose words are being written in it. */
   body.ws-keyboard .ws-qs-host:not(:focus-within) {

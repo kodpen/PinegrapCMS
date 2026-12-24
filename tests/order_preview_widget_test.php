@@ -79,9 +79,8 @@ function test_order_preview_widget_registered()
 	pg_assert_true(isset($labels['order_preview']), 'panel label');
 	$map = pg_sw_page_type_widgets();
 	pg_assert_same('order_preview', $map['order preview'], 'stands in for the classic type');
-	$known = new ReflectionFunction('pg_order_page_known');
-	$src = implode('', array_slice(pg_test_read_source_lines($known->getFileName()), $known->getStartLine() - 1, $known->getEndLine() - $known->getStartLine() + 1));
-	pg_assert_contains('order_preview_pages.page_id IS NOT NULL', $src, 'the handler takes a designed page with a row');
+	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
+	pg_assert_same(1, preg_match("/'order preview' +=> 'order_preview_pages'/", $src), 'the handler takes a designed page with a row');
 	$classic = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_order_preview.php');
 	pg_assert_contains("if (\$layout_data_only) {\n            return \$layout_data;", $classic, 'the classic computation hands its values to the widget');
 	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');

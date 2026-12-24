@@ -13,7 +13,7 @@ module: widgets_order_preview
 - Tokens: the cart's names (`__cart_subtotal` …) and the order view's billing names (`__billing_name` …).
 
 ## Where are the page's settings?
-- In the page's `order_preview_pages` row, made at render (`INSERT IGNORE`); `pg_order_page_known($id, 'order preview')` takes a page of the classic type or one with a row. Settings `next_page_id`, `terms_page_id`, `card_verification_number_page_id`, `offline_payment_always_allowed`, `offline_payment_label`, `order_receipt_email_page_id` are written only when the widget has the key (`pg_op_page_row_changes()`); a receipt page turns the HTML receipt e-mail on.
+- In the page's `order_preview_pages` row, made at render (`INSERT IGNORE`); `pg_page_for_visitor($id, 'order preview')` takes a page of the classic type or one with a row. Settings `next_page_id`, `terms_page_id`, `card_verification_number_page_id`, `offline_payment_always_allowed`, `offline_payment_label`, `order_receipt_email_page_id` are written only when the widget has the key (`pg_op_page_row_changes()`); a receipt page turns the HTML receipt e-mail on.
 
 ## Which controls and parts?
 - By name: `payment_method` radios (values `Credit/Debit Card`, `PayPal Express Checkout`, `Pay With Iyzico`, `Offline Payment`), `card_number` (id too: the installment script finds it by id), `expiration`, `card_verification_number`, `threedsecure`, `gift_card_code` + `submit_apply_gift_card`, `terms`, `submit_purchase_now` (legal documents' boxes before it, from `designer.php`).

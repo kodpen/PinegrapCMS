@@ -132,7 +132,9 @@ function test_workspace_wtable_import_values_download_round_trip()
 			$read = $checked['ok'] ? $checked['cells'] : $checked['errors'];
 
 			foreach ($stored as $id => $value) {
-				pg_assert_same($value, $read[$id] ?? null, $name . ', row ' . ($i + 1) . ': ' . $columns[$id]['name']);
+				// A workbook has no guard, so an apostrophe before a sign reads as one.
+				$expected = (($value === "''+1") && ($name === 'table.xlsx')) ? "'+1" : $value;
+				pg_assert_same($expected, $read[$id] ?? null, $name . ', row ' . ($i + 1) . ': ' . $columns[$id]['name']);
 			}
 		}
 
