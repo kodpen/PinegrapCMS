@@ -1161,6 +1161,40 @@ function pg_mail_phpmailer_language($code, $dir)
 }
 
 /**
+ * Reads back the mail-merge fields the editor stored percent-encoded inside a
+ * tag (href="%5E%5Ereview_url%5E%5E", the hex digits in either case) as
+ * ^^review_url^^, so they are filled like the plain form. Run on a page's
+ * body before its addresses are made whole: an encoded field reads there as a
+ * relative address. Only a whole field in a tag is read back; any other
+ * percent sign of an address, and text between tags, stay as written.
+ *
+ * @param string        $html
+ * @param string[]|null $names the fields to read back; null for any name of
+ *                             letters, digits and "_". A body that already
+ *                             holds submitted values names its own.
+ * @return string
+ */
+function pg_mail_decode_merge_fields($html, $names = null)
+{
+    $html = (string) $html;
+
+    if (($names === array()) || (stripos($html, '%5E%5E') === false)) {
+        return $html;
+    }
+
+    $name = ($names === null) ? '[A-Za-z0-9_]+' : implode('|', array_map(function ($name) {
+        return preg_quote((string) $name, '/');
+    }, $names));
+    $token = '/%5[eE]%5[eE](' . $name . ')%5[eE]%5[eE]/';
+
+    $result = preg_replace_callback('/<[^<>]*>/', function ($tag) use ($token) {
+        return preg_replace($token, '^^$1^^', $tag[0]);
+    }, $html);
+
+    return ($result === null) ? $html : $result;
+}
+
+/**
  * Takes the scheme off a link whose address is exactly a mail-merge field that
  * holds a whole address (href="http://^^review_url^^" becomes
  * href="^^review_url^^"). The editor's Link dialog puts its default protocol
@@ -1706,7 +1740,7 @@ function pg_auto_campaigns_write($properties)
         } else {
             require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
             // Get html for page.
-            $body = get_page_content($email_campaign_profile['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, $data);
+            $body = pg_mail_decode_merge_fields(get_page_content($email_campaign_profile['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true, $data));
             // A link made with the editor's Link button to a field holding a whole address (^^review_url^^, ^^tracking_url^^, ...) was stored with http:// in front of it.
             $body = pg_mail_merge_address_hrefs($body);
             $body = pg_auto_campaign_page_translated($body);

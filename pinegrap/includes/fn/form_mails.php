@@ -510,7 +510,7 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
             // with the key code that was created, or a blank value if no key code was created.
             if ($offer) {
                 $body = replace_variables(array(
-                    'content' => $body,
+                    'content' => pg_mail_decode_merge_fields($body, array('key_code')),
                     'fields' => array(array(
                         'name' => 'key_code',
                         'data' => $key_code,
@@ -600,7 +600,7 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
                 // with the key code that was created, or a blank value if no key code was created.
                 if ($offer) {
                     $body = replace_variables(array(
-                        'content' => $body,
+                        'content' => pg_mail_decode_merge_fields($body, array('key_code')),
                         'fields' => array(array(
                             'name' => 'key_code',
                             'data' => $key_code,

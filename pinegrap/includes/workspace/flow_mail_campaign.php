@@ -312,7 +312,7 @@ function ws_flow_mail_campaign_action($action, $config, $owner, $run, $values, $
  */
 function ws_flow_mail_page_html($body, $marketing, $site, $code, $hostname, $organization, $preferences)
 {
-    $body = pg_mail_page_absolute_links(pg_mail_merge_address_hrefs((string) $body), $site);
+    $body = pg_mail_page_absolute_links(pg_mail_merge_address_hrefs(pg_mail_decode_merge_fields($body)), $site);
 
     if (!$marketing) {
         return $body;

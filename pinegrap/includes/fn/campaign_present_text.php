@@ -304,7 +304,7 @@ function pg_campaign_present_page_body(array $row, array $data)
     require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
     $script_base = URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY;
-    $body = (string) get_page_content($row['profile_page_id'], '', '', 'preview', true, $data);
+    $body = pg_mail_decode_merge_fields(get_page_content($row['profile_page_id'], '', '', 'preview', true, $data));
     // Drawn in a member of staff's request it carries nothing of their session.
     $body = pg_email_campaign_without_token($body, (string) ($_SESSION['software']['token'] ?? ''));
     $body = pg_auto_campaign_page_translated(pg_mail_merge_address_hrefs($body));
