@@ -8,12 +8,12 @@ description: The channel bar: tabs left, chips right (Shared outside, catch-up, 
 - `barHolder()`, `barFacts()`, `drawBar()`, `fitBar()`, `drawBarPanel()` in `workspace.js`; classes `.ws-chbar-*` (`.ws-bar-*` is the list screens' bar, `workspace-screen-bar.md`).
 
 ## Which chips?
-- `barChips(state)` (pure): Shared outside (amber, on every tab, an earlier version too), catch-up (count, "new", "@" when mentioned; late tasks alone their count), pin, Waiting for you (all open items; amber with "wait for you" while one is the reader's own). The last three on Messages only, never over an earlier version.
+- `barChips(state)` (pure): Shared outside (amber, on every tab, an earlier version too), catch-up (count, "new", "@" when mentioned; late tasks alone their count), pin, Waiting for you (amber with "wait for you" and the count of the reader's own while there is one, else quiet with the count of all; tooltip and panel name both). The last three on Messages only, never over an earlier version.
 - The row's own width decides (`ResizeObserver`), so Channel info and a discussion count. Words leave while the tabs do not fit: "new", "wait for you", "Shared outside" last and only under 576 px. Then the tabs scroll under a fading edge. Under 576 px three chips: with four the pin's is left out, not its part.
 
 ## What does the panel hold?
 - The pressed chip's part first, then catch-up, Waiting for you, pin, Shared outside. From 768 px a popover inside the card (`.ws-chbar-panel`), under it a sheet (`.ws-chbar-sheet`, a `drawer-bottom`).
-- Catch-up: Sum up what I missed, Go, Overdue tasks, Done (the old Close). Open items: Go on each. Pin: Go to the message, its read receipt or asking for one, Hide for me (the old Close). Shared: who, who is here now, Manage for who may.
+- Late tasks alone take the title "Overdue tasks". Catch-up: Sum up what I missed, Go, Overdue tasks, Done (the old Close). Open items: Go on each. Pin: Go to the message, its read receipt or asking for one, Hide for me (the old Close). Shared: who, who is here now, Manage for who may.
 - It closes on Escape, a press outside, the same chip, Tab past its end and before every jump. The focus goes back to the chip; when that chip left, to the first one, else to the chosen tab.
 
 ## What does a look change?

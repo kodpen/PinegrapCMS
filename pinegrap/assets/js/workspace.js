@@ -8289,7 +8289,7 @@
     // The chips of the channel bar, in their order, each only while it has
     // something to say. state: { row (the row's width), shared, catchup
     // (catchupCount()), pin, open (the open items), mine (those waiting for
-    // the reader) }. A chip: { key, count, amber, at (the mention dot), word,
+    // the reader: the chip counts those alone while there are any) }. A chip: { key, count, amber, at (the mention dot), word,
     // leave }: its word leaves the row first with leave 1, last with 3, and
     // never with 0; "Shared outside" is a safety notice and stays from 576 px
     // on. Under 576 px three chips at most: with four the pin's is left out,
@@ -8311,7 +8311,7 @@
         }
 
         if (state.open) {
-            chips.push({ key: 'open', count: state.open, amber: state.mine > 0, at: false, word: state.mine ? 'wait' : '', leave: 2 });
+            chips.push({ key: 'open', count: state.mine || state.open, amber: state.mine > 0, at: false, word: state.mine ? 'wait' : '', leave: 2 });
         }
 
         return (narrow && (chips.length > 3)) ? chips.filter(function (chip) { return chip.key !== 'pin'; }) : chips;
@@ -14151,7 +14151,7 @@
             var tabs = this.tabsNode;
 
             if (tabs) {
-                tabs.classList.toggle('ws-tabs-more', (tabs.scrollWidth - tabs.clientWidth - tabs.scrollLeft) > 1);
+                tabs.classList.toggle('ws-tabs-more', (tabs.scrollWidth - tabs.clientWidth - Math.abs(tabs.scrollLeft)) > 1);
             }
         },
 
@@ -14357,9 +14357,15 @@
                 keys.unshift(bar.open);
             }
 
-            // Crossing 768 px turns the one form into the other: it closes.
+            // Crossing 768 px turns the one form into the other.
             if (bar.panel && window.matchMedia && (window.matchMedia('(max-width: 767.98px)').matches !== !!bar.sheet)) {
-                self.closeBarPanel();
+                var pressed = bar.open;
+
+                self.closeBarPanel(function () {
+                    if ((self.bar === bar) && bar.nodes[pressed]) {
+                        self.pressChip(pressed);
+                    }
+                });
                 return;
             }
 
@@ -14445,7 +14451,7 @@
             var line = facts.line;
             var shown = facts.shown;
             var recap = facts.recap;
-            var part = self.barPart('catchup', 'bi-clock', false, line.lead, facts.parts.join(' · '));
+            var part = self.barPart('catchup', 'bi-clock', false, shown.go ? line.lead : t('catchup_tasks'), facts.parts.join(' · '));
 
             if (recap && !recap.text) {
                 part.act('recap', t('brief_recap'), 'bi-stars', function () {
@@ -14546,8 +14552,8 @@
                 var words = el('div', 'ws-chbar-item-words');
                 var go = button('pg-button pg-button-quiet pg-button-sm', t('open_go'), '', t('open_go_title') + ': ' + item.text);
 
-                words.appendChild(el('b', 'me-1', t('open_kind_' + item.kind) + ':'));
-                words.appendChild(document.createTextNode(item.text));
+                words.appendChild(el('b', '', t('open_kind_' + item.kind) + ':'));
+                words.appendChild(document.createTextNode(' ' + item.text));
                 words.title = item.text;
                 text.appendChild(words);
 
@@ -14589,8 +14595,8 @@
                 part.line.appendChild(thumb);
             }
 
-            part.line.appendChild(el('b', 'me-1', (pin.sender ? pin.sender.name : '') + ':'));
-            part.line.appendChild(document.createTextNode(pin.text));
+            part.line.appendChild(el('b', '', (pin.sender ? pin.sender.name : '') + ':'));
+            part.line.appendChild(document.createTextNode(' ' + pin.text));
             part.act('pin-go', t('pin_go'), 'bi-arrow-down-circle', function () {
                 self.closeBarPanel(function () { self.jumpTo(pin.id, true); });
             });

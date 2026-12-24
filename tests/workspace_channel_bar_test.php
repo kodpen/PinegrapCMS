@@ -83,7 +83,7 @@ function test_workspace_channel_bar_draws_a_chip_only_for_what_it_has_to_say()
 
 	pg_assert_same(array(), $states[0], 'a quiet channel shows the tabs alone');
 	pg_assert_same(array('shared', 'catchup', 'pin', 'open'), array_column($states[1], 'key'), 'the order');
-	pg_assert_same(array(0, 14, 1, 2), array_column($states[1], 'count'));
+	pg_assert_same(array(0, 14, 1, 1), array_column($states[1], 'count'), 'of the open items the reader\'s own alone, while there is one');
 	pg_assert_same(array(true, false, false, true), array_column($states[1], 'amber'), 'amber: something needs the reader');
 	pg_assert_same(array(false, true, false, false), array_column($states[1], 'at'), 'the mention dot');
 	pg_assert_same(array('shared', 'new', '', 'wait'), array_column($states[1], 'word'));

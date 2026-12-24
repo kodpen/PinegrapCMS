@@ -33,5 +33,5 @@ description: A Workspace channel screen as a whole: header, tabs and the channel
 
 ## How is a part added?
 - Into the channel menu only the channel's own settings and actions (`channelMenu()`, `tests/workspace_channel_menu_test.php`); onto the hover bar only through `messageActions()`' `tool` number (`tests/workspace_message_bar_test.php`).
-- Check wide and 390 px, light and dark, against `workspace-channel-screen.md`; access through `ws_can_read_channel()` and its siblings.
+- Check wide and 390 px, light and dark, against `workspace-channel-screen.md`; access: `ws_can_read_channel()` and its siblings.
 - A new tab or panel part gets its own `workspace-channel-<name>.md`, named in the parts above.

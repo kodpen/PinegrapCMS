@@ -66,7 +66,7 @@ function test_workspace_pinned_message_reads_its_words()
 
 	pg_assert_true($at !== false, 'the bar\'s panel draws the pinned message');
 	$block = substr($js, (int) $at, 1800);
-	pg_assert_contains('document.createTextNode(pin.text)', $block, 'its words are read as they stand');
+	pg_assert_contains('document.createTextNode(' ' + pin.text)', $block, 'its words are read as they stand');
 	pg_assert_contains("part.act('pin-go', t('pin_go')", $block, 'the button says where it goes');
 	pg_assert_same(0, preg_match("/part\.line\.setAttribute\('aria-label'/", $block), 'no aria-label hides the pinned words');
 }

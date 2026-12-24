@@ -1449,13 +1449,13 @@ function pg_look_examples_channel_bar_pattern()
             . $chip('bi-eye', $shared, '<span class="ws-chbar-word">' . h(lang('Shared outside')) . '</span>', ' ws-chbar-amber')
             . $chip('bi-clock', lang('While you were away') . ': ' . $news, '<b class="ws-chbar-count">14</b><span class="ws-chbar-at">@</span>', '', true)
             . $chip('bi-pin-angle', lang('Pinned message'), '<b class="ws-chbar-count">1</b>')
-            . $chip('bi-list-check', lang('Waiting for you') . ': ' . $open, '<b class="ws-chbar-count">2</b>', ' ws-chbar-amber')
+            . $chip('bi-list-check', lang('Waiting for you') . ': ' . $open, '<b class="ws-chbar-count">1</b>', ' ws-chbar-amber')
             . '</div>'
             . '<div class="ws-chbar-panel ws-chbar-parts pg-look-chbar-panel">'
             . $part('bi-clock', 'pg-tone-gray', lang('While you were away'), h($news . ' · ' . lang('a mention')),
                 '<div class="ws-chbar-acts">' . $button('bi-stars', lang('Sum up what I missed'), 'fill') . $button('bi-at', lang('Go to where you were mentioned')) . $button('bi-check2', lang('Done')) . '</div>')
             . $part('bi-list-check', 'pg-tone-amber', lang('Waiting for you'), h($open),
-                '<ul class="ws-chbar-items"><li class="ws-chbar-item"><div class="ws-chbar-item-text"><div class="ws-chbar-item-words"><b class="me-1">' . h(lang('Poll')) . ':</b>' . h(lang('Which day do we tell the customers?')) . '</div><span class="pg-pill pg-tone-amber">' . h(lang('Waiting for you')) . '</span></div>' . $button('', lang('Go')) . '</li></ul>')
+                '<ul class="ws-chbar-items"><li class="ws-chbar-item"><div class="ws-chbar-item-text"><div class="ws-chbar-item-words"><b>' . h(lang('Poll')) . ':</b> ' . h(lang('Which day do we tell the customers?')) . '</div><span class="pg-pill pg-tone-amber">' . h(lang('Waiting for you')) . '</span></div>' . $button('', lang('Go')) . '</li></ul>')
             . $part('bi-eye', 'pg-tone-amber', lang('Shared outside'), h($shared), '<div class="ws-chbar-acts">' . $button('bi-gear', lang('Manage')) . '</div>')
             . '</div></div>'
             . '<p class="pg-text-meta">' . h(lang('From a Workspace channel: a chip only while it has something to say, amber only when something needs the reader. Every chip opens the one panel, its own part first; on a phone the panel is a sheet from the bottom.')) . '</p></div>',
