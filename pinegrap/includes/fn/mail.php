@@ -443,15 +443,12 @@ function pg_email_preferences_default_form(array $args)
     }
 
     if ($args['contact_groups']) {
-        $html .= '<fieldset class="contact_groups d-none mb-5">
+        $html .= '<fieldset class="contact_groups mb-5">
             <legend class="pg-field-label">' . h(lang('Opt me in or out of the following lists')) . '</legend>';
 
         foreach ($args['contact_groups'] as $contact_group) {
             $id = 'contact_group_' . (int) $contact_group['id'];
-            $label = h($contact_group['name'])
-                . (($contact_group['description'] != '') ? '<span class="d-block pg-text-meta">' . h($contact_group['description']) . '</span>' : '');
-
-            $html .= pg_secure_check_row($id, '<input type="checkbox" name="' . $id . '" id="' . $id . '" value="1" class="pg-checkbox">', $label);
+            $html .= pg_secure_check_row($id, '<input type="checkbox" name="' . $id . '" id="' . $id . '" value="1" class="pg-checkbox">', h($contact_group['name']));
         }
 
         $html .= '</fieldset>';

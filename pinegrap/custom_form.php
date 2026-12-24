@@ -1555,6 +1555,18 @@ if ($liveform->check_form_errors() == false) {
             pg_fs_resubscribe_write($contact_id, $form_contact_group_id);
         }
 
+        // A member's sign-up to a mailing list is their yes to marketing
+        // e-mail; with double opt-in the press on the mailed link is.
+        if (!$form_contact_group_held && ($double_opt_in !== 1)
+            && in_array($form_contact_group_id, array_map('intval', $contact_groups), true)
+            && ($form_contact_group = pg_fs_group($form_contact_group_id))
+            && pg_fs_sign_up_opts_in(
+                (int) $form_contact_group['email_subscription'] === 1,
+                USER_LOGGED_IN && !$contact_for_someone_else,
+                $contact_opt_in_asked)) {
+            pg_fs_opt_in_write($contact_id, (int) $user_id);
+        }
+
         // connect contact to submitted form
         $query =
             "UPDATE forms
