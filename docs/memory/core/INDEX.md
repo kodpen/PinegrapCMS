@@ -236,7 +236,7 @@
 - js-function-name-twins.md: A test fails when a script source declares one function name twice in a scope (tests/js_function_names_test.php): why node --check misses it, what the scanner reads, the known twin
 - json-endpoint-rules.md: Endpoints that speak JSON: rejections and CSRF failures in JSON with the right status, api.php reads a JSON body (FormData gets "Invalid action."), no pg_post_body_discarded() on a JSON body.
 - jsonld-script-escaping.md: How JSON-LD is printed inside <script type="application/ld+json"> so no value can break out of the element or swallow the page.
-- lang-compiled-cache.md: The compiled language cache data/temp/lang_<code>.php that pg_lang_map() reads through opcache: speed, the signature that rebuilds it, atomic write, no writable data/temp, the gate (PR #1933)
+- lang-compiled-cache.md: The compiled language cache data/temp/lang_<code>.php (opcache) and, without OPcache, the word index lang_<code>.idx: speed, the signature that rebuilds them, atomic write, the gate
 - lang-file-writes.md: Language file writes refuse text that is not UTF-8 instead of emptying a shard
 - lang-files.md: Turkish wording as sorted shards in includes/local/tr/: why, layout, pg_lang_map() the one reader, old tr.json on updated sites, tr_add.php (adding, removing), tr_resolve.php, check_lang.php, speed
 - lang-function-syntax.md: lang() call forms: plain, variables {var:N}, case modifiers |c |u |l, plural suffix, no text concatenated outside lang(), and the lang(['info' => true]) active-language query.
@@ -266,6 +266,7 @@
 - mail-bounces.md: The bounce record (mail_bounces, one row per address) and the send gate the mail queue and campaigns ask before a send; complaint withdraws e-mail consent; resubscribe or address change clears [decision: decisions-made-product-19.md]
 - mail-campaign-way.md: How campaign e-mail leaves: the layers email() reads, the campaigns' ways sheet and its stored way (config_text campaign_mail_way), why a site that never chose keeps today's order [decision: here]
 - mail-encoded-merge-fields.md: A link to a mail-merge field the editor stored percent-encoded (%5E%5Ereview_url%5E%5E) in the page of a campaign, order, gift card or form e-mail: which function reads it back, and in which mails
+- mail-failed-notice-link.md: Where the bell's "An e-mail could not be sent" leads (#20061): that message in Communication › Sends, several to the failed ones of 90 days; what the screen says when it is gone
 - mail-failure-reason.md: Screens that send an e-mail at once show the mail server's reason on failure through pg_mail_failure_sentence(), not a pointer at the log
 - mail-merge-values-once.md: replace_variables() and a form's e-mails (get_variable_submitted_form_data_for_content()) fill every ^^field^^ in one pass; a filled-in value is never read again as a field.
 - mail-page-addresses.md: How the links and pictures of a page sent as a mail become whole addresses on a site in a subfolder, which addresses stay as written, and why a name in angle brackets stays in the plain text part
