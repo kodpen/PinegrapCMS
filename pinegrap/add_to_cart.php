@@ -83,9 +83,7 @@ function add_to_cart($request) {
         $stock_refusal = pg_cart_add_stock_refusal($stock_row, $quantity);
 
         if ($stock_refusal === 'unavailable') {
-            $product_description = trim($stock_row['name'] . ((($stock_row['name'] !== '') && ($stock_row['short_description'] !== '')) ? ' - ' : '') . $stock_row['short_description']);
-
-            return error_response(lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => array(h($product_description)))));
+            return error_response(lang(array('string' => 'Sorry, {var:1} is not currently available.', 'vars' => array(h(pg_product_store_name($stock_row['short_description'], $stock_row['name']))))));
         }
 
         if ($stock_refusal === 'short') {

@@ -6,7 +6,7 @@ module: designer_messages
 
 ## What does a buyer read who adds a product that has just sold out?
 - "Sorry, Green Office Chair is not currently available." in the red box, with no heading above it. The name is `pg_product_store_name($short_description, $name)`: the SKU stands in only for a product without a short description.
-- `catalog_detail.php` writes it, for the classic product page, the designed one and a catalog card's button alike. A page opened after the product sold out offers no button; a stale or cached one still sends the post.
+- `catalog_detail.php` writes it, for the classic product page, the designed one and a catalog card's button alike. The quick add of the classic and the designed cart, every layout of the order form and a saved line moved back to the cart say the same (#19535, PR #19799); `add_to_cart.php` answers the sentence as JSON, which has no heading. A page opened after the product sold out offers no button; a stale or cached one still sends the post.
 - A product that was disabled has no page of its own any more: the buyer lands on that page's 410 answer, and on a classic page the refusal is read on the next product (#19538).
 - Before: "An error occurred:" and "Sorry, 20G - Green Office Chair is not currently available."; the heading read as a fault of the site, and the SKU means nothing to a buyer.
 
@@ -17,8 +17,8 @@ module: designer_messages
 - Marking the same field again without the argument gives it its heading back.
 
 ## Where is the old sentence still written?
-- The cart's quick add, the order form, the Express Order's quick add, `cart_action.php` and `add_to_cart.php` still name "SKU - Product name": issue #19535.
+- The Express Order's quick add (`express_order.php`) still names "SKU - Product name": issue #19535.
 
-Tests: `tests/sold_out_refusal_test.php`.
+Tests: `tests/sold_out_refusal_test.php`, `tests/cart_refusals_test.php`.
 
 Related: docs/memory/commerce/only-required-fields-hunt.md, docs/memory/ui/liveform-alert-markup.md, docs/memory/designer/messages-node-settings.md
