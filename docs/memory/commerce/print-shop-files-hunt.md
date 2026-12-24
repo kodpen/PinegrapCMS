@@ -23,7 +23,8 @@ module: product_form_uploads
 - Reorder brings today's price and no answer or file, as `order-history-reorder.md` says; nothing tells the customer to send the artwork again.
 - No approval of a proof on an order: the comment "Approved" is text, the order screen does not name the form record, nothing holds the order or reminds the customer.
 - The cart does not say the largest size or the types before the upload.
-- Not tried: a cancelled order, two parcels, a reprint, backups, the object store, a variant set of quantities, a real phone or slow line.
+- A cancelled order mails the customer and keeps the file; the proof record beside it says nothing of it.
+- Not tried: two parcels, a reprint, backups, the object store, a variant set of quantities, a real phone or slow line.
 
 Tests: `tests/print_shop_files_test.php`.
 
