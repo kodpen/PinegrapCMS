@@ -102,37 +102,53 @@ function test_order_view_payment_pill_left_out()
 
 function test_order_view_address_shipping_state()
 {
-	$today = '2026-11-22';
+	$state = function (array $over = array()) {
+		return pg_order_view_address_shipping(order_view_head_test_address($over));
+	};
+	$line = function ($quantity, $shipped, $show = 1) {
+		return array('quantity' => $quantity, 'shipped_quantity' => $shipped, 'show_shipped_quantity' => $show);
+	};
 
-	pg_assert_same('none', pg_order_view_address_shipping(order_view_head_test_address(), $today), 'nothing done');
+	pg_assert_same('none', $state(), 'nothing done');
 
-	pg_assert_same('delivered', pg_order_view_address_shipping(order_view_head_test_address(array('delivery_date' => '2026-11-22')), $today), 'delivered today');
-	pg_assert_same('none', pg_order_view_address_shipping(order_view_head_test_address(array('delivery_date' => '2026-11-23')), $today), 'a delivery date to come is not delivered');
-	pg_assert_same('delivered', pg_order_view_address_shipping(order_view_head_test_address(array('parcels' => array('delivered', 'delivered'))), $today), 'every parcel delivered');
+	pg_assert_same('delivered', $state(array('parcels' => array('delivered', 'delivered'), 'lines' => array($line(2, 2)))), 'every parcel delivered, nothing left to ship');
+	pg_assert_same('delivered', $state(array('parcels' => array('delivered'), 'lines' => array($line(2, 0, 0)))), 'a line with no quantity typed went with the parcel');
+	pg_assert_same('shipped', $state(array('parcels' => array('delivered'), 'lines' => array($line(2, 1)))), 'a unit is left to ship: not delivered');
+	pg_assert_same('shipped', $state(array('parcels' => array('delivered', 'in_transit'), 'lines' => array($line(2, 2)))), 'a parcel exists, one not delivered');
+	pg_assert_same('returned', $state(array('parcels' => array('returned', 'returned'), 'lines' => array($line(2, 1)))), 'every parcel came back');
 
-	pg_assert_same('shipped', pg_order_view_address_shipping(order_view_head_test_address(array('parcels' => array('delivered', 'in_transit'))), $today), 'a parcel exists, one not delivered');
-	pg_assert_same('shipped', pg_order_view_address_shipping(order_view_head_test_address(array('ship_date' => '2026-11-21')), $today), 'ship date before today');
-	pg_assert_same('none', pg_order_view_address_shipping(order_view_head_test_address(array('ship_date' => '2026-12-01')), $today), 'a ship date to come');
-	pg_assert_same('shipped', pg_order_view_address_shipping(order_view_head_test_address(array('lines' => array(
-		array('quantity' => 2, 'shipped_quantity' => 2, 'show_shipped_quantity' => 1),
-		array('quantity' => 1, 'shipped_quantity' => 1, 'show_shipped_quantity' => 1),
-	))), $today), 'every shipped quantity full');
+	pg_assert_same('shipped', $state(array('lines' => array($line(2, 2), $line(1, 1)))), 'every shipped quantity full');
+	pg_assert_same('partial', $state(array('lines' => array($line(2, 1), $line(1, 0)))), 'some shipped quantity above zero');
+	pg_assert_same('partial', $state(array('lines' => array($line(2, 2), $line(1, 0, 0)))), 'a line with nothing typed is not full');
+	pg_assert_same('none', $state(array('lines' => array($line(1, 0, 0)))), 'a line with no shipped quantity does not count as shipped');
+	pg_assert_same('none', $state(array('lines' => array())), 'no line, nothing shipped');
+}
 
-	pg_assert_same('partial', pg_order_view_address_shipping(order_view_head_test_address(array('lines' => array(
-		array('quantity' => 2, 'shipped_quantity' => 1, 'show_shipped_quantity' => 1),
-		array('quantity' => 1, 'shipped_quantity' => 0, 'show_shipped_quantity' => 1),
-	))), $today), 'some shipped quantity above zero');
+// Checkout writes its estimates into the two dates staff type into, so a
+// date alone says nothing, on whatever day it is read (#19046).
+function test_order_view_a_date_alone_ships_and_delivers_nothing()
+{
+	foreach (array('2020-01-01', date('Y-m-d'), '2099-01-01') as $day) {
+		$dates = array('ship_date' => $day, 'delivery_date' => $day);
+		pg_assert_same('none', pg_order_view_address_shipping(order_view_head_test_address($dates)), 'both dates ' . $day);
+		pg_assert_same('partial', pg_order_view_address_shipping(order_view_head_test_address($dates + array('lines' => array(array('quantity' => 2, 'shipped_quantity' => 1, 'show_shipped_quantity' => 1))))), 'partly shipped, both dates ' . $day);
+		pg_assert_same('shipped', pg_order_view_address_shipping(order_view_head_test_address(array('parcels' => array('in_transit')) + $dates)), 'a parcel on its way, both dates ' . $day);
+	}
 
-	pg_assert_same('none', pg_order_view_address_shipping(order_view_head_test_address(array('lines' => array(
-		array('quantity' => 1, 'shipped_quantity' => 0, 'show_shipped_quantity' => 0),
-	))), $today), 'a line with no shipped quantity does not count as shipped');
+	$states = pg_order_view_states(
+		order_view_head_test_order(array('payment_method' => 'Offline Payment', 'paid_at' => 0)),
+		array(7 => order_view_head_test_address(array('ship_date' => '2026-11-22', 'delivery_date' => '2026-11-22'))),
+		'2026-11-22'
+	);
+	pg_assert_same(array('Awaiting bank transfer', 'amber'), $states['payment'], 'a transfer order placed today');
+	pg_assert_same(array('Not shipped', 'gray'), $states['shipping'], 'is not delivered beside it');
 }
 
 function test_order_view_shipping_pill_of_the_order()
 {
 	$today = '2026-11-22';
 	$order = order_view_head_test_order();
-	$delivered = order_view_head_test_address(array('delivery_date' => '2026-11-20'));
+	$delivered = order_view_head_test_address(array('parcels' => array('delivered'), 'lines' => array()));
 	$shipped = order_view_head_test_address(array('parcels' => array('in_transit')));
 	$none = order_view_head_test_address();
 
@@ -164,6 +180,9 @@ function test_order_view_cancelled_order_shipping_pill_only_when_shipped()
 	pg_assert_same(null, $states['shipping'], 'nothing shipped: no pill');
 
 	$states = pg_order_view_states($order, array(7 => order_view_head_test_address(array('ship_date' => '2026-11-01'))), $today);
+	pg_assert_same(null, $states['shipping'], 'a ship date alone: no pill');
+
+	$states = pg_order_view_states($order, array(7 => order_view_head_test_address(array('parcels' => array('in_transit')))), $today);
 	pg_assert_same(array('Shipped', 'blue'), $states['shipping'], 'shipped before it was cancelled');
 }
 

@@ -787,6 +787,19 @@ if ((int) $return['decided_at'] > 0) {
                     </div>';
 }
 
+// A return cancels no subscription, whose card is charged again on its next
+// date: said while one the order started still runs.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
+$output_subscriptions = '';
+
+foreach (pg_order_subscriptions_running($return['order_id']) as $subscription) {
+    $output_subscriptions .= '
+            <div class="alert theme-info d-flex align-items-center gap-3 mb-7" role="status">
+                <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                <div class="min-w-0 text-break">' . h(lang(array('string' => 'The order\'s subscription to {var:1} is still running; the return does not cancel it.', 'vars' => array(pg_order_subscription_name($subscription))))) . ' ' . pg_order_subscription_link($subscription) . '</div>
+            </div>';
+}
+
 echo
     pg_page_shell(array(
         'title'               => lang(array('string' => 'Return request #{var:1}', 'vars' => array($return_id))),
@@ -833,6 +846,7 @@ echo
                     ' . $output_decision . '
                 </div>
             </div>
+            ' . $output_subscriptions . '
             ' . $output_forms . '
         </div>
         <div class="col-12 lg:col-4 2xl:col-3 order-2">
