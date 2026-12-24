@@ -15,6 +15,9 @@ description: An ERP account kept in the home currency whose EUR (or other foreig
 - An account kept in one foreign currency with movements in a second one: only its own currency is settled.
 
 ## What about an old balance?
-- Nothing is corrected by itself, and Edit Account has no button for it as it has for an account kept in a foreign currency. The next time the movements in that currency come to zero, all of it is written.
+- Nothing is corrected by itself. Edit Account names it in the Balance card, one line for each currency whose movements are at zero, with the amount, gain or loss, the day it would carry and "Write the exchange difference" (`erp_fx_square_lines()`, `erp_fx_square_post()` with the currency).
+- The day is the one of the currency's last movement, or the first open day; the line says which (`erp-fx-difference-date.md`). A second press finds nothing to write.
+- A currency not at zero has no line, and a sentence under the lines says why: what is left in it is still open.
+- Left alone, all of it is written the next time the movements in that currency come to zero.
 
 Tests: `tests/erp_fx_square_account_test.php`. Related: docs/memory/erp/erp-money-and-currency.md, docs/memory/erp/erp-order-invoice-currency.md

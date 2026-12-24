@@ -23,6 +23,9 @@
  *   product (a service bought on an invoice), less what went back.
  * - Expenses: the expense receipts of the period (includes/erp/expenses.php),
  *   at their net, plus the VAT that is not taken back.
+ * - The realised exchange difference: what the rates did to money that has
+ *   moved (erp_profit_exchange_by_month()). An open document or a till is not
+ *   valued again at today's rate.
  * - On request, the completed orders no invoice has been raised for yet, by
  *   their order date: the lines the invoice would carry (erp_order_lines()),
  *   the goods costed at today's average. A store that invoices elsewhere, or
@@ -39,6 +42,8 @@
 if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/fiscal_year.php');
 
 /**
  * The first and last year a report period may reach. A date outside them is
@@ -106,12 +111,17 @@ function erp_profit_mark_gift_cards($items)
  * dates; this month when nothing usable was sent, and this month with an
  * error when a date falls outside ERP_PROFIT_FIRST_YEAR - ERP_PROFIT_LAST_YEAR.
  *
+ * A year is the firm's fiscal year, named by erp_fiscal_year_key(); the
+ * running one when none is named. A year of another start, from an address
+ * older than the setting, keeps its days and comes back as two dates.
+ *
  * @param array       $input  range (month|quarter|year|dates), month (Y-m),
- *                            quarter (Y-Qn), year (Y), from, to
+ *                            quarter (Y-Qn), year (Y or its first day), from, to
  * @param string|null $today  Y-m-d, today when null
+ * @param int|null    $start  the day the year starts on, month times 100 plus day; the firm's when null
  * @return array ['from', 'to', 'range', 'error']
  */
-function erp_profit_period($input, $today = null)
+function erp_profit_period($input, $today = null, $start = null)
 {
     $range = (string) ($input['range'] ?? 'month');
     $today = (is_string($today) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $today)) ? $today : date('Y-m-d');
@@ -134,11 +144,15 @@ function erp_profit_period($input, $today = null)
             break;
 
         case 'year':
-            if (preg_match('/^\d{4}$/', (string) ($input['year'] ?? ''))) {
-                if (!$in_bounds($input['year'])) {
+            $start = ($start === null) ? erp_fiscal_year_start() : $start;
+            $key = (string) ($input['year'] ?? '');
+            $year = erp_fiscal_year_of_key(($key === '') ? erp_fiscal_year_key(erp_fiscal_year_of($today, $start)) : $key);
+
+            if ($year !== null) {
+                if (!$in_bounds($year['first']) || !$in_bounds($year['last'])) {
                     return $refused;
                 }
-                return array('from' => $input['year'] . '-01-01', 'to' => $input['year'] . '-12-31', 'range' => 'year', 'error' => '');
+                return array('from' => $year['first'], 'to' => $year['last'], 'range' => ($year['start'] === $start) ? 'year' : 'dates', 'error' => '');
             }
             break;
 
@@ -206,16 +220,18 @@ function erp_profit_months($from, $to)
 
 /**
  * The choices of the period picker's month, quarter and year lists: the
- * last 24 months, 8 quarters and 6 years, plus the period shown when it is
- * older or newer than those, so the list always shows it selected and a
- * submit keeps it.
+ * last 24 months, 8 quarters and 6 fiscal years, plus the period shown when
+ * it is older or newer than those, so the list always shows it selected and
+ * a submit keeps it.
  *
  * @param array       $period erp_profit_period()
  * @param string|null $today  Y-m-d, today when null
- * @return array ['month' => ['Y-m' => bool selected], 'quarter' => ['Y-Qn' => bool], 'year' => ['Y' => bool]]
+ * @param int|null    $start  the day the year starts on; the firm's when null
+ * @return array ['month' => ['Y-m' => bool selected], 'quarter' => ['Y-Qn' => bool], 'year' => [erp_fiscal_year_key() => bool]]
  */
-function erp_profit_period_choices($period, $today = null)
+function erp_profit_period_choices($period, $today = null, $start = null)
 {
+    $start = ($start === null) ? erp_fiscal_year_start() : $start;
     $today = (is_string($today) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $today)) ? $today : date('Y-m-d');
     $year = (int) substr($today, 0, 4);
     $month = (int) substr($today, 5, 2);
@@ -233,13 +249,19 @@ function erp_profit_period_choices($period, $today = null)
         $choices['quarter'][sprintf('%04d-Q%d', intdiv($index, 4), $index % 4 + 1)] = false;
     }
 
+    $running = erp_fiscal_year_of($today, $start);
     for ($i = 0; $i < 6; $i++) {
-        $choices['year'][(string) ($year - $i)] = false;
+        $choices['year'][erp_fiscal_year_key(erp_fiscal_year($running['year'] - $i, $start))] = false;
     }
 
-    if (preg_match('/^(\d{4})-(\d{2})-01$/', $from, $parts) && isset($choices[$range])) {
-        $shown = ($range === 'month') ? $parts[1] . '-' . $parts[2]
-            : (($range === 'quarter') ? $parts[1] . '-Q' . (intdiv((int) $parts[2] - 1, 3) + 1) : $parts[1]);
+    $shown = '';
+    if ($range === 'year') {
+        $shown = erp_fiscal_year_key(array('first' => $from));
+    } elseif (isset($choices[$range]) && preg_match('/^(\d{4})-(\d{2})-01$/', $from, $parts)) {
+        $shown = $parts[1] . (($range === 'month') ? '-' . $parts[2] : '-Q' . (intdiv((int) $parts[2] - 1, 3) + 1));
+    }
+
+    if ($shown !== '') {
         $choices[$range][$shown] = true;
         krsort($choices[$range], SORT_STRING);
     }
@@ -248,25 +270,49 @@ function erp_profit_period_choices($period, $today = null)
 }
 
 /**
+ * A calendar quarter named by its months, "Jul – Sep 2026", for a firm whose
+ * fiscal year does not start on 1 January: its third quarter is not the one
+ * the number says.
+ *
+ * @param string $quarter  Y-Qn
+ * @return string plain text, '' for a firm whose year starts on 1 January
+ */
+function erp_profit_quarter_months($quarter)
+{
+    if (erp_fiscal_year_start() === ERP_FISCAL_YEAR_DEFAULT) {
+        return '';
+    }
+
+    $names = array_values(pg_short_month_names());
+    $first = ((int) substr($quarter, 6, 1) - 1) * 3;
+
+    return $names[$first] . ' – ' . $names[$first + 2] . ' ' . substr($quarter, 0, 4);
+}
+
+/**
  * The <option> lists of the period picker, from erp_profit_period_choices().
  *
- * @param array $period erp_profit_period()
+ * @param array    $period erp_profit_period()
+ * @param int|null $start  the day the year starts on; the firm's when null
  * @return array ['month' => html, 'quarter' => html, 'year' => html]
  */
-function erp_profit_period_options($period)
+function erp_profit_period_options($period, $start = null)
 {
     $html = array('month' => '', 'quarter' => '', 'year' => '');
 
-    foreach (erp_profit_period_choices($period) as $range => $values) {
+    foreach (erp_profit_period_choices($period, null, $start) as $range => $values) {
         foreach ($values as $value => $selected) {
             $value = (string) $value;
 
             if ($range === 'month') {
                 $label = get_month_name_from_number(substr($value, 5, 2)) . ' ' . substr($value, 0, 4);
             } elseif ($range === 'quarter') {
-                $label = lang(array('string' => '{var:1} / Q{var:2}', 'vars' => array(substr($value, 0, 4), substr($value, 6, 1))));
+                $label = erp_profit_quarter_months($value);
+                if ($label === '') {
+                    $label = lang(array('string' => '{var:1} / Q{var:2}', 'vars' => array(substr($value, 0, 4), substr($value, 6, 1))));
+                }
             } else {
-                $label = $value;
+                $label = erp_fiscal_year_of_key($value)['name'];
             }
 
             $html[$range] .= '<option value="' . h($value) . '"' . ($selected ? ' selected' : '') . '>' . h($label) . '</option>';
@@ -278,25 +324,39 @@ function erp_profit_period_options($period)
 
 /**
  * A period as a person reads it, for a heading: "October 2026" for a whole
- * month, "Year 2026" for a whole year, else the two dates in the site's
+ * month, "Year 2026" for a whole calendar year, "Year 2026-27" for a whole
+ * fiscal year that spans two, "Jul – Sep 2026" for a calendar quarter where
+ * erp_profit_quarter_months() names it, else the two dates in the site's
  * format. The period picker names its choices the same way.
  * erp_accountant_period_label() is the file-name form of the same period.
  *
- * @param string $from Y-m-d
- * @param string $to   Y-m-d
+ * @param string   $from  Y-m-d
+ * @param string   $to    Y-m-d
+ * @param int|null $start the day the year starts on; the firm's when null
  * @return string plain text
  */
-function erp_profit_period_title($from, $to)
+function erp_profit_period_title($from, $to, $start = null)
 {
     $from = (string) $from;
     $to = (string) $to;
 
-    if ((substr($from, 5, 5) === '01-01') && ($to === substr($from, 0, 4) . '-12-31')) {
-        return lang(array('string' => 'Year {var:1}', 'vars' => substr($from, 0, 4)));
+    foreach (array(ERP_FISCAL_YEAR_DEFAULT, ($start === null) ? erp_fiscal_year_start() : $start) as $year_start) {
+        $year = erp_fiscal_year_of($from, $year_start);
+
+        if (($year !== null) && ($year['first'] === $from) && ($year['last'] === $to)) {
+            return lang(array('string' => 'Year {var:1}', 'vars' => $year['name']));
+        }
     }
 
     if ((substr($from, 8, 2) === '01') && ($to === date('Y-m-t', strtotime($from)))) {
         return get_month_name_from_number(substr($from, 5, 2)) . ' ' . substr($from, 0, 4);
+    }
+
+    if (preg_match('/^(\d{4})-(01|04|07|10)-01$/D', $from, $parts) && ($to === date('Y-m-t', strtotime($from . ' +2 month')))) {
+        $months = erp_profit_quarter_months($parts[1] . '-Q' . (intdiv((int) $parts[2] - 1, 3) + 1));
+        if ($months !== '') {
+            return $months;
+        }
     }
 
     return prepare_form_data_for_output($from, 'date', false) . ' – ' . prepare_form_data_for_output($to, 'date', false);
@@ -345,6 +405,7 @@ function erp_profit_blank()
         'purchase_costs' => 0,
         'expenses' => 0,
         'given_up' => 0,
+        'exchange_difference' => 0,
         'net' => 0,
     );
 }
@@ -359,9 +420,57 @@ function erp_profit_finish($figures)
 {
     $figures['revenue'] = $figures['sales'] + $figures['order_sales'] - $figures['returns'];
     $figures['gross'] = $figures['revenue'] - $figures['cogs'];
-    $figures['net'] = $figures['gross'] - $figures['purchase_costs'] - $figures['expenses'] - $figures['given_up'];
+    $figures['net'] = $figures['gross'] - $figures['purchase_costs'] - $figures['expenses'] - $figures['given_up']
+        + $figures['exchange_difference'];
 
     return $figures;
+}
+
+/**
+ * The realised exchange difference of a period by month, above 0 a gain: the
+ * one reader of both kinds.
+ *
+ * - The differences written on accounts (kind fx_diff), whatever wrote them.
+ *   A debit is a gain for a customer and a supplier alike
+ *   (erp_fx_post_difference()). The row that takes one back counts on its own
+ *   date, so a month already closed keeps its figure.
+ * - The transfers between tills of two currencies: what arrived less what
+ *   left (erp_transfer_sides()). They write no account row, so nothing is
+ *   counted twice. One without a difference is left out.
+ *
+ * @param string $from  Y-m-d
+ * @param string $to    Y-m-d
+ * @return array  'Y-m' => ['amount' => minor units, 'rows' => int]
+ */
+function erp_profit_exchange_by_month($from, $to)
+{
+    $between = "doc_date BETWEEN '" . escape($from) . "' AND '" . escape($to) . "'";
+    $months = array();
+
+    $sums = array_merge(
+        (array) db_items("SELECT DATE_FORMAT(doc_date, '%Y-%m') AS month, COUNT(*) AS movements,
+                SUM(CASE WHEN direction = 'debit' THEN amount_base ELSE -amount_base END) AS amount
+            FROM erp_account_transactions
+            WHERE kind = 'fx_diff' AND " . $between . "
+            GROUP BY DATE_FORMAT(doc_date, '%Y-%m')"),
+        (array) db_items("SELECT DATE_FORMAT(pair.doc_date, '%Y-%m') AS month, COUNT(*) AS movements, SUM(pair.amount) AS amount
+            FROM (SELECT doc_id, doc_date, SUM(CASE WHEN direction = 'in' THEN amount_base ELSE -amount_base END) AS amount
+                FROM erp_cash_transactions
+                WHERE doc_type = 'transfer' AND " . $between . "
+                GROUP BY doc_id, doc_date) pair
+            WHERE pair.amount <> 0
+            GROUP BY DATE_FORMAT(pair.doc_date, '%Y-%m')")
+    );
+
+    foreach ($sums as $sum) {
+        $month = (string) $sum['month'];
+        $months[$month] = array(
+            'amount' => ($months[$month]['amount'] ?? 0) + (int) $sum['amount'],
+            'rows' => ($months[$month]['rows'] ?? 0) + (int) $sum['movements'],
+        );
+    }
+
+    return $months;
 }
 
 /**
@@ -433,6 +542,22 @@ function erp_profit_bundle_unit($components, $unit_of)
     }
 
     return ($unit > 0) ? $unit : null;
+}
+
+/**
+ * The estimated unit cost of a line without a costed move: a bundle line by
+ * the components it was sold with (erp_invoice_item_components), so a later
+ * edit or the deletion of the bundle changes no past month; any other line,
+ * and a bundle line that kept none, by its product. Pure.
+ *
+ * @param int      $product_id
+ * @param array    $contents   the line's component rows: product_id, quantity
+ * @param callable $unit_of    product id => unit cost in minor units, or null
+ * @return int|null
+ */
+function erp_profit_line_unit($product_id, $contents, $unit_of)
+{
+    return empty($contents) ? $unit_of((int) $product_id) : erp_profit_bundle_unit($contents, $unit_of);
 }
 
 /**
@@ -616,6 +741,7 @@ function erp_profit_margin_text($margin)
  *     'expenses' => erp_expense_totals() of the period,
  *     'purchase_cost_lines' => int,
  *     'estimated_lines' => int, 'uncosted_lines' => int,
+ *     'exchange_rows' => int, how many exchange differences the period has,
  *     'orders' => ['included' => bool, 'count' => int, 'net' => int],
  * ]
  */
@@ -704,6 +830,18 @@ function erp_profit_report($from, $to, $options = array())
         }
     }
 
+    // What each bundle line was sold with, for its estimate below.
+    $contents = array();
+
+    if ($stock && function_exists('erp_stock_bundles_ready') && erp_stock_bundles_ready()) {
+        foreach (array_chunk(array_values(array_unique(array_merge($line_ids, array_values($parent_ids)))), 500) as $chunk) {
+            foreach ((array) db_items("SELECT line_id, product_id, quantity FROM erp_invoice_item_components
+                WHERE line_id IN (" . implode(',', $chunk) . ")") as $part) {
+                $contents[(int) $part['line_id']][] = $part;
+            }
+        }
+    }
+
     // A product's average cost today, for a line whose move is missing. A
     // bundle has no cost of its own: its components' costs add up to it.
     $averages = array();
@@ -778,7 +916,7 @@ function erp_profit_report($from, $to, $options = array())
                 $cost = $moves[$key];
             } elseif ($return && isset($parent) && !empty($moves['sale:' . (int) $parent['id']]) && ((float) $parent['quantity'] > 0)) {
                 $cost = (int) round($moves['sale:' . (int) $parent['id']] * $quantity / (float) $parent['quantity']);
-            } elseif (($unit = $average($product_id)) !== null) {
+            } elseif (($unit = erp_profit_line_unit($product_id, $contents[(int) $line['id']] ?? $contents[(int) $line['parent_line_id']] ?? array(), $average)) !== null) {
                 $cost = (int) round($unit * $quantity);
                 $estimated = true;
             } else {
@@ -985,6 +1123,17 @@ function erp_profit_report($from, $to, $options = array())
     // Small remainders closed on invoices (includes/erp/remainder.php).
     erp_remainder_profit($totals, $months, $from, $to);
 
+    $exchange_rows = 0;
+
+    foreach (erp_profit_exchange_by_month($from, $to) as $month => $exchange) {
+        $totals['exchange_difference'] += $exchange['amount'];
+        $exchange_rows += $exchange['rows'];
+
+        if (isset($months[$month])) {
+            $months[$month]['exchange_difference'] += $exchange['amount'];
+        }
+    }
+
     foreach ($months as $key => $figures) {
         $months[$key] = erp_profit_finish($figures);
     }
@@ -1046,6 +1195,7 @@ function erp_profit_report($from, $to, $options = array())
         'purchase_cost_lines' => $purchase_cost_lines,
         'estimated_lines' => $estimated_lines,
         'uncosted_lines' => array_sum(array_column($products, 'uncosted')),
+        'exchange_rows' => $exchange_rows,
         'orders' => $orders_info,
     );
 }
@@ -1302,8 +1452,16 @@ function erp_profit_workbook($report, $path)
         array(lang('Costs from purchase invoices'), -$totals['purchase_costs']),
         array(lang('Expenses'), -$totals['expenses']),
         array(lang('Small remainders given up'), -$totals['given_up']),
-        array(lang('Net profit'), array('t' => 'money_bold', 'v' => $totals['net'])),
     );
+
+    // A shop that keeps one currency has no such line and no such column.
+    $has_exchange = ((int) $report['exchange_rows'] > 0);
+
+    if ($has_exchange) {
+        $summary_rows[] = array(lang('Exchange difference (realised)'), $totals['exchange_difference']);
+    }
+
+    $summary_rows[] = array(lang('Net profit'), array('t' => 'money_bold', 'v' => $totals['net']));
 
     if ((int) $totals['cogs_estimated'] !== 0) {
         $summary_rows[] = array(lang('Of the cost of goods, estimated at today\'s average cost'), $totals['cogs_estimated']);
@@ -1322,10 +1480,14 @@ function erp_profit_workbook($report, $path)
 
     $month_rows = array();
     foreach ($report['months'] as $month => $figures) {
-        $month_rows[] = array($month, $figures['revenue'], $figures['cogs'], $figures['gross'], $figures['purchase_costs'], $figures['expenses'], $figures['given_up'], $figures['net']);
+        $month_rows[] = array_merge(
+            array($month, $figures['revenue'], $figures['cogs'], $figures['gross'], $figures['purchase_costs'], $figures['expenses'], $figures['given_up']),
+            $has_exchange ? array($figures['exchange_difference']) : array(),
+            array($figures['net'])
+        );
     }
 
-    $sheets['months'] = array('title' => lang('By month'), 'columns' => array(
+    $sheets['months'] = array('title' => lang('By month'), 'columns' => array_merge(array(
         array('label' => lang('Month'), 'type' => 'text', 'width' => 10),
         $money(lang('Net sales')),
         $money(lang('Cost of goods sold')),
@@ -1333,8 +1495,9 @@ function erp_profit_workbook($report, $path)
         $money(lang('Costs from purchase invoices')),
         $money(lang('Expenses')),
         $money(lang('Small remainders given up')),
+    ), $has_exchange ? array($money(lang('Exchange difference (realised)'))) : array(), array(
         $money(lang('Net profit')),
-    ), 'rows' => $month_rows);
+    )), 'rows' => $month_rows);
 
     $product_rows = array();
     foreach ($report['products'] as $product) {

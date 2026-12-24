@@ -4,7 +4,7 @@ description: What interact.php allows for reactions, ticks and poll votes, chang
 ---
 
 ## Who keeps a tick when a message with a checklist is edited?
-- The tick follows its item word for word (`ws_checks_remap_rows()`, pure) and keeps who gave it: `guest_id` and `app_id` are written back where the table has them (`ws_checks`; `ws_task_checks` has neither).
+- The tick follows its item word for word (`ws_checks_remap_rows()`, pure; of two equal items each keeps its own tick) and keeps who gave it: `guest_id` and `app_id` are written back where the table has them (`ws_checks`; `ws_task_checks` has neither).
 - Before the bug hunt of 2026-11-29 an edit dropped both, so a guest's or an application's tick read as a person's (an application's as its owner's, a guest's as nobody).
 
 ## May a tick be given in an earlier version of a cleared conversation?
@@ -19,7 +19,7 @@ description: What interact.php allows for reactions, ticks and poll votes, chang
 - A vote for an option no longer listed counts for nothing; a tie lists the options in their order.
 
 ## Does a poll of an earlier version close by its time?
-- No. `ws_polls_autoclose()` skips the polls at or below the channel's floor (`ws_channel_floor()`), as the panel's action gate and `ws_api_poll_or_404()` refuse closing them by hand. Before PR #14248 such a poll closed once its time passed and wrote "Poll result: …" into the conversation of now.
+- No: the clear itself closes it, without a result line (`channel-clear-closes-open.md`). For one an earlier clear left open, `ws_polls_autoclose()` skips the polls at or below the channel's floor (`ws_channel_floor()`), as the panel's action gate and `ws_api_poll_or_404()` refuse closing them by hand. Before PR #14248 such a poll closed once its time passed and wrote "Poll result: …" into the conversation of now.
 
 ## Does a poll of an earlier version offer its asker's actions?
 - No. `ws_poll_asker_rights()` (pure, `poll_again.php`) gives `ws_polls_map()` its `can_close`, `can_edit`, `can_withdraw` and `can_ask_again`, all false when the poll's message is in an earlier version (`ws_poll_in_past()`), as `can_vote` already was. The API's poll answer carries the same flags.

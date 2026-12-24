@@ -254,6 +254,7 @@ if (!defined('PG_INIT_LOADED')) {
 						</div>
 					</div>
 					<?php endif ?>
+					<?=$item['member_line'] ?? ''?>
 					<?php
 						// If the recurring schedule is editable
 						
@@ -696,6 +697,7 @@ if (!defined('PG_INIT_LOADED')) {
 						</div>
 					</div>
 					<?php endif ?>
+					<?=$item['in_nonrecurring'] ? '' : ($item['member_line'] ?? '')?>
 					<?php
 						// If the recurring schedule is editable
 						
@@ -889,6 +891,9 @@ if (!defined('PG_INIT_LOADED')) {
 	<?php endif ?>
 	<?php if ($tax_exempt): ?>
 	<?=h(lang('Tax-Exempt'))?><br>
+	<?php endif ?>
+	<?php if (!empty($vat_note)): ?>
+	<?=h($vat_note)?><br>
 	<?php endif ?>
 	<?php
 		// If there is a custom billing form,

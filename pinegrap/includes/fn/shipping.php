@@ -673,6 +673,37 @@ function pg_shipment_record($order_id, $ship_to_id, $number, $opts = array())
 }
 
 /**
+ * Records that parcels a bought label put on an address were reported as
+ * sent: from now on they read as numbers the reporter typed at this moment
+ * (pg_order_ship_mark_told()), so the same report made again is no news. The
+ * moment the parcel left is this one, unless the carrier has moved it: its
+ * own time stays then. A number that is no unreported label is left alone.
+ *
+ * @param  int      $ship_to_id
+ * @param  string[] $numbers as the address has them
+ * @param  string   $source  pg_shipment_sources()
+ * @return void
+ */
+function pg_shipment_label_reported($ship_to_id, $numbers, $source)
+{
+    if (!$numbers || !pg_shipment_rows_ready()) {
+        return;
+    }
+
+    $named = array_fill_keys($numbers, true);
+    $now = time();
+
+    foreach (pg_shipment_rows($ship_to_id) as $parcel) {
+        if (((string) $parcel['source'] === 'carrier') && isset($named[$parcel['number']])) {
+            db("UPDATE shipping_tracking_numbers
+                SET source = '" . e(pg_shipment_source($source)) . "', created_at = '" . $now . "',
+                    shipped_at = IF((status IN ('', 'created')) OR (shipped_at = 0), '" . $now . "', shipped_at)
+                WHERE id = '" . (int) $parcel['id'] . "'");
+        }
+    }
+}
+
+/**
  * Removes the parcels of an address that are not in a list: how the order
  * screen and the external API replace what an address has. The rows that are
  * in the list are not touched here (pg_shipment_record() updates them).
@@ -849,9 +880,11 @@ function pg_shipment_delivered($ship_to_id, $time, $opts = array())
             'order_id'      => (int) $recipient['order_id'],
             'contact_id'    => $recipient['contact_id'],
             'email_address' => $recipient['billing_email_address'],
-            'fields'        => array_merge(
-                array(array('name' => 'order_number', 'data' => $recipient['order_number'])),
-                pg_shipment_mail_fields(array($ship_to_id))),
+            'fields'        => function () use ($recipient, $ship_to_id) {
+                return array_merge(
+                    array(array('name' => 'order_number', 'data' => $recipient['order_number'])),
+                    pg_shipment_mail_fields(array($ship_to_id)));
+            },
             'data'          => array('order' => array(
                 'id'                    => (int) $recipient['order_id'],
                 'order_number'          => $recipient['order_number'],

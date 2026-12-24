@@ -22,6 +22,7 @@
 - application-entries-hunt.md: Code bug hunt of the application review desk's Entries, Decisions and Report tabs, Excel, API and events (2026-12-19): two faults fixed, what read clean, what was left open [decision: decisions-made-product-262.md]
 - application-entry-paths.md: Which paths write a completed record's entry in the form's open application programme (site form, Edit, Status, Publish, Add, API, Import), and how the entry follows an answer changed later [decision: here]
 - application-jurors-hunt.md: Code bug hunt of the application review desk's outside jurors, correction link and Reviewers tab (2026-12-19): what was fixed, what read clean, what was left
+- application-lists-paged.md: A programme's Entries and Decisions tabs draw one page of 100 entries from the server, with a search, counts of all entries and "Tick all on this page"; before, 20,000 entries were one page of 30 MB
 - application-programs-hunt.md: Code bug hunt of application programmes (2026-12-18): the list, Set-up, Open and Close, the site's period check and entry row; two faults fixed, what read clean, what was left
 - application-review-correction-link.md: A not eligible application entry's correction link (AR4, V4): sent from the submitted form's Application card, application_fix.php with the named fields, the re-check, until the programme closes
 - application-review-criterion-ids.md: How a programme round's criterion ids (c1, c2…) are given on the Set-up save, and why a removed criterion's id is never given again (cid_top)
@@ -111,7 +112,7 @@
 - contact-import-cells.md: Contact importer (import_contacts.php): cells read by pg_import_contact_value() (yes/no, dates, lengths, export guard undone), repeated headings left out, Turkish headings, the screen's hint
 - contact-import-group-joins.md: Contact, user and platform (Shopify, Squarespace, Wix) imports announce the group joins they write, once a group after the file or run slice (architect 2026-12-13) [decision: here]
 - contact-import-member-update.md: Import Contacts, "Update the contacts whose member ID matches": what a row does with no, one or several matches, what an update leaves alone, how known people join the ticked groups [decision: decisions-made-product-325.md]
-- contact-import-opt-in.md: The opt-in status on Import Contacts: the switch shown when the file has no Opt In column, a no written to every contact of the address, the consent record, the counts in the result (#17746, #17747) [decision: decisions-made-product-281.md]
+- contact-import-opt-in.md: Opt In in a contact or user import: which cell is a yes, a no or no answer, the switch of a file without the column, a clear no written to every contact of the address, the counts [decision: decisions-made-product-281.md]
 - contact-import-shortened-numbers.md: Import Contacts and a number a spreadsheet shortened to 9,05321E+11 (issue #17998): left empty and named by line, which columns, a row with nothing else, mail_status passed over, first zeros
 - contact-lead-source.md: contacts.lead_source picked from referral_sources on the add/edit contact screens (#3427, decided #3416 3(a)); old free text kept; the same check on the external API (#4043); writers left as they were [decision: decisions-made-product-11.md, decisions-made-workspace-4.md]
 - contact-merge-columns.md: merge_contacts(): the one SELECT list of both merge screens, which value wins (addresses, membership, affiliate, IYS), group opt-outs and SMS refusals, the write order and the lock
@@ -132,6 +133,8 @@
 - content-translation-html-pieces.md: Translating stored HTML (custom HTML block, product description, form message): how a block is cut into texts so images, form controls, buttons and data-* attributes stay on the translated page
 - content-translation-jobs-duplicates.md: Translation jobs (includes/translate/jobs.php): no second translate-on-save job while one is open, texts translated meanwhile skipped, one run at a time per server job
 - content-translation-link-addresses.md: Link addresses in translated texts ({path}page, a space, a non-ASCII letter): kept out of the DOM serializer; texts stored percent-encoded are found and handed over
+- content-translation-mail-fields.md: Links to a ^^field^^ on a page sent as an e-mail in another site language: which addresses the language pass leaves as written, and what a page address with a field in it becomes
+- content-translation-mail-links.md: E-mail links in translated texts: the page's protected mail link (script and noscript) is opened for the language pass and protected again after it, the translator's own address too
 - content-translation-menu-items.md: A saved menu item opens a "Translate on save" update for its menu: scope menu:<menu id>, only a menu a translatable page shows, which saves call it, which do not (#18883)
 - content-translation-named-rows.md: Bookable services, shipping methods and mailing lists in the site translation: their groups on the Translations screen, which rows enter, where they are drawn, which saves open a job [decision: decisions-made-product-284.md]
 - content-translation-overview.md: Start file of the site translation's store and updates: what it is, the decisions that bind it, which memory file holds which part, how a new kind of record text is added
@@ -208,7 +211,7 @@
 - form-double-opt-in.md: Double opt-in for custom forms that add to a contact group (11.0.27): the switch, the signed stateless link, confirm_subscription.php, consent_log pending/granted, contacts.opt_in switched on [decision: decisions-made-product-148.md]
 - form-item-view-edit-access.md: Who may edit or delete a submitted form from a site's form item view page: the page must be one the person may open, then its own settings (pg_submitted_form_item_view_edit_refusal())
 - form-item-view-hunt.md: Bug hunt of the classic form item view, its Edit Form Item View screen and the form view directory (2026-12-06): what was fixed, read clean and left
-- form-rich-answer-in-plain-text.md: How a form's rich text answer reads in a plain text e-mail, a subject line and a flow's value (tags gone, links with the site's whole address), and which other plain texts carry one
+- form-rich-answer-in-plain-text.md: How a form's rich text answer reads where only plain text fits: e-mail, subject line, a flow's value, the orders CSV, ShipWorks notes, WhatsApp, a Workspace request; which outputs keep the HTML
 - form-saved-again-after-back.md: Sent again after Back, a submitted form, invoice, quote, delivery note or comment is stored once; how a comment is recognised without a key, what counts as a change, how to drive it
 - form-single-opt-in-resubscribe.md: A signed-in visitor's sign-up through a single opt-in form: the group's opt_in row 1 again after leaving, contacts.opt_in switched on for a mailing list, consent_log [decision: decisions-made-product-330.md]
 - functions-php-split-rules.md: Why functions.php became a manifest over includes/fn/ modules (2026-09-12), what it loads, and the rules for adding a function or a module, paths, PHPMailer use and old line references.
@@ -293,7 +296,7 @@
 - names-in-order-second-round.md: Which lists of names were moved from byte order (strcmp, asort, natcasesort) to the language's order in the second round, and which byte orders were looked at and stay
 - names-in-order-third-round.md: Names in the language's order: Entries tab categories, Save to Files folders, pick lists, price rule categories, default sharing image forms; sender name of application programme e-mails
 - new-colleague-hunt.md: Bug hunt of a new colleague's first day on a running site: who lands in the panel, a right with nothing chosen, a raised member's bell, score links, what was read clean and what is left
-- new-contact-keeps-opt-out.md: Every place that adds a contact and the opt-in it starts with: 0 and the mark contacts.opt_in_unasked where nobody was asked (no refusal of the address), else the opt-out of the address kept [decision: decisions-made-product-321.md, decisions-made-product-324.md, decisions-made-product-325.md, decisions-made-schema-91.md]
+- new-contact-keeps-opt-out.md: Every place that adds a contact and the opt-in it starts with: 0 and the mark contacts.opt_in_unasked where nobody was asked (no refusal of the address), else the opt-out of the address kept [decision: decisions-made-product-136.md, decisions-made-product-321.md, decisions-made-product-324.md, decisions-made-product-325.md, decisions-made-schema-91.md]
 - newsletter-hunt.md: Bug hunt of newsletter sign-up and list subscriptions (2026-12-02): two consent faults fixed (a form's new contact, the contact import), what read clean, the screens, what was left open [decision: here]
 - opt-in-not-asked.md: What is written to contacts.opt_in where the e-mail box was not shown: an existing contact keeps its value, a new one starts at 0 with the mark opt_in_unasked (pg_contact_opt_in_columns()) [decision: decisions-made-product-281.md, decisions-made-product-321.md]
 - output-escaping.md: Escaping output: h() for every value in HTML, liveform values raw, lang() in handlers via json_encode(), raw & in query strings, lang() {var:N} values, form labels as text, _sdT(), PHP tags [decision: decisions-made-product-39.md]
@@ -394,6 +397,7 @@
 - product-attribute-form-hunt.md: Bug hunt of the product attribute screens and product_attribute_action.php, 2026-12-08: edit id gate, action text lengths and posted lists, option labels for translation
 - push-disabled-account.md: The device push queue drops a disabled or deleted account's queued rows and browsers instead of waking them (pg_push_account_wakeable())
 - qr-code-generator.md: QR code generation via includes/fn/qr.php (pg_qr_matrix, pg_qr_svg), its limits, forbidden library paths, and why secret QRs are inline SVG only.
+- qr-code-scanner.md: The camera scanner (PgQrScan) of Ticket check-in and the volunteer check-in: one call for a screen, own reader on iPhone and Firefox, when the camera is let go, what a missing camera says
 - qr-codes-hunt.md: Bug hunt of the QR codes (includes/fn/qr.php and its callers): the three faults fixed, what read clean, what was left
 - reader-language.md: The language a text somebody else reads is written in: pg_site_lang() outside the panel, pg_order_mail_lang() for an order's customer, pg_staff_lang() for staff; the 2026-12-23 hunt
 - record-gate-request-id.md: A record screen's access gate checks the id its handlers read ($_POST on a submit, $_GET on the form), never $_REQUEST [decision: decisions-made-product-232.md]
@@ -412,6 +416,7 @@
 - request-lists-screen-parameters.md: One-value GET and POST parameters sent as a list (x[]=1) are dropped or read only as text on the screens a sandbox probe found; the tests that list them
 - request-parameter-arrays.md: How screens must treat a request parameter that arrives as an array (?id[]=x), missing records, and null passed to escaping helpers
 - reset-link-revoked-on-change.md: A pending password reset or set password link (user.token) is cleared when the password or the e-mail address changes, on the site, Edit User, the users list or the Workspace.
+- right-to-left-pages.md: How a page in Arabic, Hebrew, Persian or Urdu is drawn from right to left: dir, Bootstrap's own file, direction marks before phones and signed amounts, pg_rtl_isolate(), posted Arabic digits
 - rights-changed-while-signed-in-hunt.md: A person's rights, role or account changed while signed in: what ends a Login as User session and a waiting sign-in, what a deleted account closes, who gets the mail
 - rights-new-screens-hunt.md: Bug hunt of rights by role on the 2026.11.0 screens (volunteers, queue, pick and pack, Hot Contacts, launch journey, share links, prototype settings): two faults fixed in #11374
 - role-gates-hunt.md: Bug hunt of the panel's role gates and permission columns (2026-12-17, #15950): the product form upload viewer's commerce right; what read clean in the gates, helpers and root endpoints
@@ -422,6 +427,7 @@
 - sealed-values-daily-reseal.md: The general job's daily re-seal: values still in an older sealed form are sealed again in the authenticated form with the key unchanged, a few hundred a day, its place in config_text reseal_daily
 - sealed-values-hunt.md: Bug hunt of the sealed values and cryptography (2026-12-17, PR #15879): what was fixed, what read clean
 - sealed-values-places.md: Every file that seals or opens a value with the site's encryption key, by sealed form and the table and column it keeps; checked by a test
+- secure-screen-direction.md: lang and dir of the screens output_header_secure() draws (feedback, jurors, launch summary, confirmations) and secure_rtl.css, linked on a right-to-left one only
 - security-helpers-and-secret-storage.md: CSRF helpers; secret config fields (one encrypted blob, never a constant, never shown back, the written exception); session cookie flags and sign-in renewal; the install unlock throttle. [decision: decisions-made-access.md]
 - send-to-url-safety.md: What pg_send_to_url() refuses (control characters, '//' and '/\' starts, non-paths) and why it matches pg_safe_redirect_path() (PR #3563)
 - session-row-kind.md: auth_tokens.kind (11.0.352): which code reads only website sessions (kind web), which reads every row of the person, how each works before the upgrade step, what the customer sign-in step finds
@@ -456,6 +462,7 @@
 - start-page-passed-over.md: A start page the person cannot open now (private access or membership ended, binned, deleted) is passed over at every sign-in and link: pg_user_start_page_name(), who is asked
 - stripe-classic-embedding.md: The classic Stripe library (1.17.2, includes/stripe) behind the 'Stripe' gateway, and the local patch that keeps it quiet on PHP 8.1 to 8.5
 - style-tag-css.md: CSS printed inside a <style> element goes through pg_style_tag_css(), never h(); the theme designer preview in get_page.php (edit_theme) and its theme_id key
+- submission-sent-over-ipv6.md: Whose a submission without visitor address and contact is (IPv6, or entered in the panel): erasure and export ask one rule; a staff account's are named, not erased (#19681) [decision: here]
 - submitted-form-content-helpers.md: pg_submitted_form_page() fills the page row keys of submitted billing/shipping forms; pg_form_reference_title_row() escapes the reference code title row; faults fixed.
 - submitter-email-access.md: How a member gets a submitted form's rights by e-mail address (submitter or watcher): only a proven address counts, a blank one never matches; every reader [decision: decisions-made-product-291.md, decisions-made-product-295.md]
 - trade-fair-contacts-hunt.md: Bug hunt of one story (2026-12-23, #19087): three hundred contacts from a trade fair, from the stand's form and two imports to leads, mails, a merge and the counts; what was fixed, read clean, left [decision: decisions-made-product-324.md, decisions-made-product-325.md]

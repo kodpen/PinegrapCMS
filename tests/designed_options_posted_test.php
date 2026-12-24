@@ -70,6 +70,15 @@ function designed_options_test_match(array $post, $posted_id = 70, $products = n
 	return pg_catalog_designed_options_match($products, $posted_id, isset($products[$posted_id]) ? $products[$posted_id] : array(), pg_catalog_designed_options($post), $no_value);
 }
 
+// Buttons wider than the row go on to the next one, and one long word breaks.
+function test_designed_options_button_group_wraps()
+{
+	$html = _civ_expand_variant_attr_markers('<!--pg-variant-attr:' . base64_encode(json_encode(array('renderStyle' => 'button_group'))) . '-->', array(4 => array('label' => 'Card', 'options' => array(10 => 'Fifty', 11 => 'Hundred'))), array(4 => 10));
+
+	pg_assert_contains('<div class="btn-group flex-wrap ', $html);
+	pg_assert_same(2, substr_count($html, 'btn btn-outline-primary text-break'), 'each option');
+}
+
 function test_designed_options_each_style_posts_the_choice()
 {
 	foreach (array('select', 'radio', 'button_group', 'button_list') as $style) {

@@ -29,4 +29,4 @@ module: importers
 
 ## How are customers read?
 - Key `squarespace:email:<address>` (lower case), else `squarespace:line:<n>`. Billing cells first, shipping when billing is empty; a "Name, Address, and Phone Number" cell is kept whole as the description, split columns fill the business columns. No mapping rows.
-- No consent column: `opt_in` is false, nobody comes in subscribed. Tags become contact groups. The mailing-list ZIP is not read.
+- No consent column: `opt_in` is null, the contacts start not subscribed with the mark that nobody asked, no consent log line (`import-shopify.md`). Tags become contact groups. The mailing-list ZIP is not read.

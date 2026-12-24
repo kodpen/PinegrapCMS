@@ -325,11 +325,9 @@ if (!$_POST) {
     // Rows changed or skipped, as array(line, reason).
     $problems = array();
 
-    // Without the column only the switch answers: off, nobody was asked.
-    $asked_opt_in = pg_contact_opt_in_columns($opt_in_agreed === '1', true, $opt_in_agreed);
-
-    // The insert's values for one row, its problems added to $problems.
-    $contact_values = function ($row, $line) use ($column_names, $columns, $column_lengths, $opt_in_key, $asked_opt_in, &$problems) {
+    // The insert's values for one row, its problems added to $problems, with
+    // the opt-in columns of pg_contact_import_row_opt_in() last.
+    $contact_values = function ($row, $line, $opt_in_columns) use ($column_names, $columns, $column_lengths, &$problems) {
         $data_list = '';
 
         foreach ($column_names as $key => $column) {
@@ -337,6 +335,10 @@ if (!$_POST) {
 
             if ($read['problem'] !== '') {
                 $problems[] = array($line, $read['problem']);
+            }
+
+            if ($column === 'opt_in') {
+                continue;
             }
 
             // One contact per affiliate code, as the contact form keeps it.
@@ -351,11 +353,7 @@ if (!$_POST) {
             $data_list .= "'" . escape($read['value']) . "', ";
         }
 
-        if ($opt_in_key === false) {
-            $data_list .= "'" . implode("', '", $asked_opt_in) . "', ";
-        }
-
-        return $data_list;
+        return $data_list . "'" . implode("', '", $opt_in_columns) . "', ";
     };
 
     // Without one known column every row would become an empty contact.
@@ -366,11 +364,12 @@ if (!$_POST) {
     // build list of column names for database query
     $column_list = '';
     foreach ($column_names as $key => $value) {
-        $column_list .= "$value, ";
+        if ($value !== 'opt_in') {
+            $column_list .= "$value, ";
+        }
     }
-    if ($opt_in_key === false) {
-        $column_list .= implode(', ', array_keys($asked_opt_in)) . ', ';
-    }
+    // Always named, so the database column's default never counts.
+    $column_list .= implode(', ', array_keys(pg_contact_import_row_opt_in(array(), '')['values'])) . ', ';
     $column_list .= 'user, timestamp';
     
     // get all contact groups
@@ -422,6 +421,9 @@ if (!$_POST) {
     $opted_out_on_file = 0;
     $added_ids = array();
 
+    // Rows whose Opt In cell said neither yes nor no.
+    $silent_opt_in = 0;
+
     // Contacts created and not yet in the audit trail: written in batches, so
     // a large file neither reads every new row at once nor one at a time.
     $audit_created = array();
@@ -456,7 +458,7 @@ if (!$_POST) {
         if ($line_has_value == true) {
             $rows_with_values++;
             $contact_id = 0;
-            $row_opt_in = pg_contact_import_opt_in($opt_in_key !== false, ($opt_in_key !== false) ? ($row[$opt_in_key] ?? '') : '', $opt_in_agreed);
+            $row_opt_in = pg_contact_import_row_opt_in(($opt_in_key !== false) ? array('opt_in' => $row[$opt_in_key] ?? '') : array(), $opt_in_agreed);
             $kept_before = $kept_opted_out;
 
             // The address as it is stored, for the insert and for every
@@ -482,6 +484,10 @@ if (!$_POST) {
                     ? lang(array('string' => 'The e-mail address "{var:1}" cannot be used and the row names nobody else, so it was not imported.', 'vars' => array($refused_address)))
                     : lang('The row has nothing that names a contact, so it was not imported.'), true);
                 continue;
+            }
+
+            if ($row_opt_in['silent']) {
+                $silent_opt_in++;
             }
 
             // A member's row with an unreadable end date makes no contact; a no
@@ -515,13 +521,8 @@ if (!$_POST) {
             }
 
             // The address the row stands for: a no in it reaches the contacts
-            // that have it, and its left lists are not joined again. In a row
-            // that makes no contact only a clear no in Opt In says one.
+            // that have it, and its left lists are not joined again.
             $row_address = isset($email_address_key) ? $row[$email_address_key] : '';
-
-            if (($row_action === 'update') || ($row_action === 'skip')) {
-                $row_opt_in['refused'] = ($opt_in_key !== false) && pg_contact_import_update_refuses($row[$opt_in_key] ?? '');
-            }
 
             switch (($member_end_problem === '') ? $_POST['import_mode'] : '') {
                 case 'update_member_contacts':
@@ -560,7 +561,7 @@ if (!$_POST) {
 
                     // A row without a match is imported as in the next mode.
                 case 'import_all_contacts':
-                    $data_list = $contact_values($row, $line) . "'$user[id]', UNIX_TIMESTAMP()";
+                    $data_list = $contact_values($row, $line, $row_opt_in['values']) . "'$user[id]', UNIX_TIMESTAMP()";
                     
                     // insert row of data into database
                     $query = "INSERT INTO contacts ($column_list) VALUES ($data_list)";
@@ -615,7 +616,7 @@ if (!$_POST) {
 
                     // if contact is unique
                     if ($unique == true) {
-                        $data_list = $contact_values($row, $line) . "'$user[id]', UNIX_TIMESTAMP()";
+                        $data_list = $contact_values($row, $line, $row_opt_in['values']) . "'$user[id]', UNIX_TIMESTAMP()";
                         
                         // insert row of data into database
                         $query = "INSERT INTO contacts ($column_list) VALUES ($data_list)";
@@ -643,7 +644,7 @@ if (!$_POST) {
                 }
 
                 // Opted in, unless the address opted out earlier.
-                if (($row_opt_in['value'] === '1') && ($kept_opted_out === $kept_before)) {
+                if (($row_opt_in['values']['opt_in'] === '1') && ($kept_opted_out === $kept_before)) {
                     $added_opted_in[$contact_id] = true;
 
                     if ($opt_in_key === false) {
@@ -760,7 +761,7 @@ if (!$_POST) {
         $liveform_view_contacts->add_warning(h(lang('The file has no Member ID column, so no contact could be matched and its rows became new contacts.')));
     }
 
-    $opt_in_result = pg_contact_import_opt_in_result($imported_contacts, count($added_opted_in), $opted_out_on_file, $kept_opted_out, $updates_members, $moved_opted_out);
+    $opt_in_result = pg_contact_import_opt_in_result($imported_contacts, count($added_opted_in), $opted_out_on_file, $kept_opted_out, $updates_members, $moved_opted_out, $silent_opt_in);
 
     foreach ($opt_in_result['notices'] as $notice) {
         $liveform_view_contacts->add_notice(h($notice));

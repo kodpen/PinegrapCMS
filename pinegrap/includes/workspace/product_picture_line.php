@@ -77,11 +77,14 @@ function ws_picture_line_change($type, $action, $record_id, $values)
         return null;
     }
 
-    // The rows of a new set take no pictures.
+    // A row without pictures of its own shows the set's.
     if (($type === 'variant_set') && ($action === 'create')) {
-        $count = count((array) ($values['variants'] ?? array()));
+        $rows = (array) ($values['variants'] ?? array());
+        $bare = empty($values['images']) ? array_filter($rows, function ($row) {
+            return empty($row['images']);
+        }) : array();
 
-        return ws_picture_line_many($count, $count);
+        return $bare ? ws_picture_line_many(count($bare), count($rows)) : null;
     }
 
     if ($type !== 'product') {

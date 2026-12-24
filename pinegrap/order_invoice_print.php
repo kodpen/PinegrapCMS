@@ -138,6 +138,13 @@ $line_address = function ($item) use ($shipping) {
         ? '<div class="to">' . h($address['line_label']) . '</div>' : '';
 };
 
+// What a bundle held when it was sold, under its line.
+$bundle_contents = pg_bundle_order_contents($order_id);
+$line_contents = function ($item) use ($bundle_contents) {
+    $contents = pg_bundle_contents_line($bundle_contents, $item['item_id']);
+    return ($contents !== '') ? '<div class="to">' . h($contents) . '</div>' : '';
+};
+
 // Site name from the boot-time config constants (init.php), hostname as a last resort.
 $site_name = '';
 if (defined('ORGANIZATION_NAME')) $site_name = trim((string)ORGANIZATION_NAME);
@@ -203,7 +210,7 @@ $total_labels = array(
 
 header('Content-Type: text/html; charset=utf-8');
 ?><!DOCTYPE html>
-<html lang="<?= h(lang(array('info' => true))) ?>">
+<html lang="<?= h(lang(array('info' => true))) ?>"<?= pg_tr_dir_attr(lang(array('info' => true))) ?>>
 <head>
 <meta charset="utf-8">
 <title><?= h(lang('Order summary') . ' #' . (string)$order['order_number']) ?></title>
@@ -214,7 +221,7 @@ header('Content-Type: text/html; charset=utf-8');
     .invoice{max-width:820px;margin:0 auto;background:#fff;padding:2.5rem;box-shadow:0 0 10px rgba(0,0,0,.08)}
     .hdr{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #212529;padding-bottom:1rem;margin-bottom:1.5rem}
     .hdr h1{margin:0;font-size:1.75rem}
-    .hdr .meta{text-align:right;font-size:.9rem;color:#6c757d}
+    .hdr .meta{text-align:end;font-size:.9rem;color:#6c757d}
     .hdr .meta strong{color:#212529;display:block;font-size:1.1rem}
     .addrs{display:flex;flex-wrap:wrap;gap:1.25rem 2rem;margin-bottom:1.5rem}
     .addrs .col{flex:1 1 13rem;min-width:0}
@@ -222,16 +229,16 @@ header('Content-Type: text/html; charset=utf-8');
     .addrs h3{font-size:.85rem;text-transform:uppercase;color:#6c757d;letter-spacing:.05em;margin:0 0 .5rem}
     .addrs .lines{font-size:.95rem}
     table{width:100%;border-collapse:collapse;margin-bottom:1rem}
-    th{text-align:left;font-size:.8rem;text-transform:uppercase;color:#6c757d;border-bottom:2px solid #dee2e6;padding:.5rem .25rem}
+    th{text-align:start;font-size:.8rem;text-transform:uppercase;color:#6c757d;border-bottom:2px solid #dee2e6;padding:.5rem .25rem}
     td{padding:.65rem .25rem;border-bottom:1px solid #f1f3f5;vertical-align:top;font-size:.95rem;overflow-wrap:anywhere}
     .addrs .lines{overflow-wrap:anywhere}
-    td.num,th.num{text-align:right;white-space:nowrap}
-    .totals{margin-left:auto;width:50%;max-width:320px;font-size:.95rem}
+    td.num,th.num{text-align:end;white-space:nowrap}
+    .totals{margin-inline-start:auto;width:50%;max-width:320px;font-size:.95rem}
     .totals .row{display:flex;justify-content:space-between;padding:.4rem 0}
     .totals .grand{border-top:2px solid #212529;margin-top:.25rem;padding-top:.6rem;font-weight:700;font-size:1.1rem}
     h3.later{font-size:.85rem;text-transform:uppercase;color:#6c757d;letter-spacing:.05em;margin:1.5rem 0 .5rem}
     .meta-row{font-size:.85rem;color:#6c757d;margin-top:1.5rem;border-top:1px solid #dee2e6;padding-top:1rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:.5rem 1.5rem}
-    .actions{max-width:820px;margin:0 auto 1rem;text-align:right}
+    .actions{max-width:820px;margin:0 auto 1rem;text-align:end}
     .actions button{background:#0d6efd;color:#fff;border:0;padding:.55rem 1.25rem;border-radius:.35rem;font-size:.95rem;cursor:pointer}
     .actions button:hover{background:#0b5ed7}
     /* On a phone the item name keeps room beside the figures, and the
@@ -265,10 +272,10 @@ header('Content-Type: text/html; charset=utf-8');
         <div>
             <h1><?= h(lang('Order summary')) ?></h1>
             <?php if ($site_name !== ''): ?>
-                <div style="font-size:.95rem;color:#6c757d"><?= h($site_name) ?></div>
+                <div style="font-size:.95rem;color:#6c757d"><?= pg_rtl_isolate(h($site_name)) ?></div>
             <?php endif; ?>
             <?php foreach ($seller_lines as $seller_line): ?>
-                <div class="to"><?= h($seller_line) ?></div>
+                <div class="to"><?= pg_rtl_isolate(h($seller_line)) ?></div>
             <?php endforeach; ?>
         </div>
         <div class="meta">
@@ -288,7 +295,7 @@ header('Content-Type: text/html; charset=utf-8');
             <h3><?= h(lang('Billing Address')) ?></h3>
             <div class="lines">
                 <?php foreach ($billing_lines as $ln): ?>
-                    <div><?= h($ln) ?></div>
+                    <div><?= pg_rtl_isolate(h($ln)) ?></div>
                 <?php endforeach; ?>
             </div>
         </div>
@@ -298,7 +305,7 @@ header('Content-Type: text/html; charset=utf-8');
                     <h3><?= h($address['heading']) ?></h3>
                     <div class="lines">
                         <?php foreach ($address['lines'] as $ln): ?>
-                            <div><?= h($ln) ?></div>
+                            <div><?= pg_rtl_isolate(h($ln)) ?></div>
                         <?php endforeach; ?>
                         <?php if (!empty($address['parcels'])): ?>
                             <div class="to"><?= h(lang('Tracking Numbers')) ?>: <?= h(implode(', ', $address['parcels'])) ?></div>
@@ -326,7 +333,7 @@ header('Content-Type: text/html; charset=utf-8');
                 $line = (int)$it['line_total'];
             ?>
                 <tr>
-                    <td><?= h(trim((string)($it['short_description'] ?? '')) !== '' ? pg_tr_data_text((string)$it['short_description']) : (string)$it['product_name']) ?><?= $line_address($it) ?></td>
+                    <td><?= h(trim((string)($it['short_description'] ?? '')) !== '' ? pg_tr_data_text((string)$it['short_description']) : (string)$it['product_name']) ?><?= $line_contents($it) ?><?= $line_address($it) ?></td>
                     <td><?= h((string)$it['product_name']) ?></td>
                     <td class="num"><?= h((string)$qty) ?></td>
                     <td class="num"><?= h($fmt($unit)) ?></td>
@@ -338,7 +345,7 @@ header('Content-Type: text/html; charset=utf-8');
 
     <div class="totals">
         <?php foreach (pg_order_print_totals($order) as $total_row): ?>
-            <div class="row<?= $total_row['grand'] ? ' grand' : '' ?>"><span><?= h($total_labels[$total_row['key']]) ?></span><span><?= $total_row['negative'] ? '-' : '' ?><?= h($fmt($total_row['amount'])) ?></span></div>
+            <div class="row<?= $total_row['grand'] ? ' grand' : '' ?>"><span><?= h($total_labels[$total_row['key']]) ?></span><span><bdi dir="ltr"><?= $total_row['negative'] ? '-' : '' ?><?= h($fmt($total_row['amount'])) ?></bdi></span></div>
         <?php endforeach; ?>
         <?php if ((int)$order['payment_installment'] > 1): ?>
             <div class="row" style="font-size:.85rem;color:#6c757d">
@@ -363,7 +370,7 @@ header('Content-Type: text/html; charset=utf-8');
             <tbody>
                 <?php foreach ($print_lines['later'] as $it): ?>
                     <tr>
-                        <td><?= h(trim((string)($it['short_description'] ?? '')) !== '' ? pg_tr_data_text((string)$it['short_description']) : (string)$it['product_name']) ?><?= $line_address($it) ?></td>
+                        <td><?= h(trim((string)($it['short_description'] ?? '')) !== '' ? pg_tr_data_text((string)$it['short_description']) : (string)$it['product_name']) ?><?= $line_contents($it) ?><?= $line_address($it) ?></td>
                         <td><?= h(pg_short_time_text(strtotime((string)$it['starts']), 'date')) ?></td>
                         <td class="num"><?= h((string)(int)$it['quantity']) ?></td>
                         <td class="num"><?= h($fmt((int)$it['price'])) ?></td>

@@ -102,8 +102,8 @@ function api_pick_waves_list($params) {
 // GET /pick-waves/{id}
 function api_pick_waves_get($params) {
 
-	// Orders cancelled since leave the wave first, so its status, lines and
-	// counts read what the screen reads.
+	// Addresses cancelled, sent or refunded since leave the wave first, so its
+	// status, lines and counts read what the screen reads.
 	$wave = pg_pick_waves_ready() ? pg_pick_wave_fresh((int)$params['id']) : null;
 
 	if ($wave === null) {

@@ -116,6 +116,9 @@ function api_order_present($row, $items = null, $shipments = null) {
 		// The payment money given back so far, in minor units. What gift cards
 		// or store credit paid is not part of it, as it is not of totals.total.
 		'refunded_amount'     => array_key_exists('refunded_amount', $row) ? api_money(round((float)$row['refunded_amount'])) : null,
+		// Sold without tax: the checkout's tax-exempt box, or with vat_id set
+		// the reverse charge, which is decided line by line.
+		'tax_exempt'     => array_key_exists('tax_exempt', $row) ? !empty($row['tax_exempt']) : null,
 		// An EU VAT id VIES confirmed at checkout ('' for none), the time of
 		// the check and the VIES consultation number (2026.11.0).
 		'vat_id'         => array_key_exists('vat_id', $row) ? (string)$row['vat_id'] : null,
@@ -357,7 +360,8 @@ function api_order_state_columns() {
 }
 
 // $present lists the state columns the site has; null asks the schema.
-function api_order_select($present = null) {
+// $more is a further column of the caller's own.
+function api_order_select($present = null, $more = '') {
 
 	$state = '';
 
@@ -386,10 +390,10 @@ function api_order_select($present = null) {
 			orders.billing_address_1, orders.billing_address_2,
 			orders.billing_city, orders.billing_state, orders.billing_zip_code,
 			orders.billing_country, orders.billing_phone_number,
-			orders.subtotal, orders.discount, orders.tax, orders.shipping,
+			orders.subtotal, orders.discount, orders.tax, orders.tax_exempt, orders.shipping,
 			orders.surcharge, orders.gift_card_discount, orders.installment_charges, orders.total,
 			orders.payment_method, orders.card_type, orders.payment_installment, orders.transaction_id, orders.special_offer_code,
-			contacts.member_id
+			contacts.member_id" . (($more !== '') ? ', ' . $more : '') . "
 		FROM orders
 		LEFT JOIN contacts ON orders.contact_id = contacts.id";
 
@@ -670,7 +674,7 @@ function api_order_full($id) {
 
 	$id = (int)$id;
 
-	$row = api_row(api_order_select() . " WHERE orders.id = '" . $id . "' LIMIT 1");
+	$row = api_row(api_order_select(null, pg_booking_deposit_order_column()) . " WHERE orders.id = '" . $id . "' LIMIT 1");
 
 	if ($row === null) {
 
@@ -733,6 +737,8 @@ function api_order_full($id) {
 
 	$order = api_order_present($row, $items, api_order_shipments($id)) + api_order_stock_put_back_notes($id);
 
+	$order['booking'] = api_order_booking_present(pg_booking_deposit_of_order($id, null, (int)$row['deposit_booking_id']));
+
 	// A marketplace order carries its packages' notes, as View Order shows
 	// them; an empty list when none has one. The key is absent on every
 	// other order, so a client tells a site that answers it by the key.
@@ -743,6 +749,43 @@ function api_order_full($id) {
 	}
 
 	return $order;
+
+}
+
+// The booking whose deposit the order charges, as View Order names it, from
+// pg_booking_deposit_of_order(); null for an order that is none's. Pure.
+function api_order_booking_present($facts) {
+
+	if (!is_array($facts)) {
+
+		return null;
+
+	}
+
+	return array(
+		'id'            => (int)$facts['id'],
+		'order_item_id' => (int)$facts['order_item_id'],
+		'service_name'  => ($facts['service'] !== '') ? $facts['service'] : null,
+		'staff_name'    => ($facts['staff'] !== '') ? $facts['staff'] : null,
+		'start_at'      => api_time($facts['start_at']),
+		'end_at'        => api_time($facts['end_at']),
+		'state'         => $facts['state']
+	);
+
+}
+
+// What api_order_booking_present() returns.
+function api_order_booking_schema() {
+
+	return array(
+		'id'            => 'integer',
+		'order_item_id' => 'integer',
+		'service_name'  => 'string?',
+		'staff_name'    => 'string?',
+		'start_at'      => 'datetime?',
+		'end_at'        => 'datetime?',
+		'state'         => 'string'
+	);
 
 }
 
@@ -2378,8 +2421,8 @@ function api_order_shipment_schema() {
 
 // What api_order_present() returns, declared for the OpenAPI document. items
 // and shipments are carried by the single-order endpoint only, and
-// marketplace_notes by it only on a marketplace order; stock_put_back_notes
-// by it and by the answer of a change.
+// marketplace_notes by it only on a marketplace order; booking by it;
+// stock_put_back_notes by it and by the answer of a change.
 function api_order_schema() {
 
 	return array(
@@ -2433,6 +2476,7 @@ function api_order_schema() {
 		'cancellation_reason' => 'string?',
 		'refund_status'       => 'string?',
 		'refunded_amount'     => 'integer?',
+		'tax_exempt'          => 'boolean?',
 		'vat_id'              => 'string?',
 		'vat_checked_at'      => 'datetime?',
 		'vat_request_id'      => 'string?',
@@ -2509,6 +2553,8 @@ function api_order_schema() {
 			)),
 			'text' => 'string'
 		)),
+		// GET /orders/{id}; null for an order that is no booking's deposit.
+		'booking' => 'OrderBooking?',
 		// GET /orders/{id} of a marketplace order only.
 		'marketplace_notes' => array(array(
 			'note'   => 'string',
@@ -2631,12 +2677,15 @@ function api_order_label_refusal($result) {
 		'busy'          => array(409, 'label_busy'),
 		'no_driver'     => array(409, 'no_label_service'),
 		'not_packed'    => array(409, 'pack_not_checked'),
-		'cod_not_collected' => array(409, 'cod_not_collected')
+		'cod_not_collected' => array(409, 'cod_not_collected'),
+		'refunded_before_sending' => array(409, 'refunded_before_sending')
 	);
 
 	if (isset($map[$code])) {
 
-		return array($map[$code][0], $map[$code][1], (string)$result['error']);
+		$confirm = ($code === 'refunded_before_sending') ? ' ' . lang('Send confirm_refunded true to create the label anyway.') : '';
+
+		return array($map[$code][0], $map[$code][1], (string)$result['error'] . $confirm);
 
 	}
 
@@ -2704,8 +2753,11 @@ function api_orders_label_create($params) {
 	// A cash-on-delivery order whose label service does not collect is
 	// created only with this confirmation; never for a return label.
 	$confirmed = !$return && !empty($params['confirm_no_collection']);
+	// Units refunded before sending stand in the packed box, or nothing is
+	// left to send.
+	$confirmed_refunded = !$return && !empty($params['confirm_refunded']);
 
-	$check = pg_shipment_label_create_check($ship_to_id, $return, '', $confirmed);
+	$check = pg_shipment_label_create_check($ship_to_id, $return, '', $confirmed, $confirmed_refunded);
 
 	if (!$check['ok']) {
 
@@ -2724,7 +2776,7 @@ function api_orders_label_create($params) {
 
 	$app = api_current_app();
 
-	$result = pg_shipment_label_create($ship_to_id, (int)$app['owner']['id'], $return, '', $confirmed);
+	$result = pg_shipment_label_create($ship_to_id, (int)$app['owner']['id'], $return, '', $confirmed, $confirmed_refunded);
 
 	if (!$result['ok']) {
 

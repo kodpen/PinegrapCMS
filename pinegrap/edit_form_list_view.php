@@ -271,8 +271,8 @@ if (!$_POST) {
         $maximum_number_of_results_per_page = '';
     }
 
-    // get standard fields
-    $standard_fields = get_standard_fields_for_view();
+    // the standard fields the view can sort and filter by
+    $standard_fields = pg_form_list_view_fields();
 
     // get custom fields
     $query =
@@ -367,7 +367,7 @@ if (!$_POST) {
         $output_filters_for_javascript .=
             'filters[' . $count . '] = new Array();
             filters[' . $count . ']["problem"] = "' . $problem . '";
-            filters[' . $count . ']["field"] = "' . $field . '";
+            filters[' . $count . ']["field"] = "' . escape_javascript($field) . '";
             filters[' . $count . ']["operator"] = "' . $filter['operator'] . '";
             filters[' . $count . ']["value"] = "' . escape_javascript(pg_form_list_view_filter_value_for_screen($filter['value'], $field_type)) . '";
             filters[' . $count . ']["dynamic_value"] = "' . $filter['dynamic_value'] . '";
@@ -390,6 +390,10 @@ if (!$_POST) {
     // loop through all standard fields
     foreach ($standard_fields as $standard_field) {
         $field_options[] = array('name' => $standard_field['name'], 'value' => $standard_field['value'], 'type' => $standard_field['type']);
+    }
+
+    // The advanced search's layout may name every standard field.
+    foreach (get_standard_fields_for_view() as $standard_field) {
         $output_advanced_search_available_standard_fields .= '<li class="list-group-item py-1" >{{name: \'' . h($standard_field['value']) . '\'}}</li>';
     }
 
@@ -1031,9 +1035,7 @@ if (!$_POST) {
     validate_token_field();
 
     // Every order-by and filter field is checked before anything is written:
-    // the standard field columns are ENUMs, and a value outside them was
-    // saved as '' without a word.
-    $standard_fields = get_standard_fields_for_view();
+    // the standard field columns are plain text and hold whatever is posted.
     $form_field_ids = db_values("SELECT id FROM form_fields WHERE page_id = '" . e($custom_form_page_id) . "'");
 
     if (!is_array($form_field_ids)) {
@@ -1043,7 +1045,7 @@ if (!$_POST) {
     $field_error = '';
 
     foreach (array(1, 2, 3) as $number) {
-        if (!pg_form_list_view_field_allowed($_POST['order_by_' . $number] ?? '', $standard_fields, $form_field_ids, $number == 1)) {
+        if (!pg_form_list_view_field_allowed($_POST['order_by_' . $number] ?? '', $form_field_ids, $number == 1)) {
             $field_error = lang('An order by field is not one this view can sort by. Please choose another field.');
         }
     }
@@ -1059,7 +1061,7 @@ if (!$_POST) {
 
     for ($i = 1; $i <= $last_filter_number; $i++) {
         if ((($_POST['filter_' . $i . '_operator'] ?? '') != '')
-            && !pg_form_list_view_field_allowed($_POST['filter_' . $i . '_field'] ?? '', $standard_fields, $filter_field_ids)) {
+            && !pg_form_list_view_field_allowed($_POST['filter_' . $i . '_field'] ?? '', $filter_field_ids)) {
             $field_error = lang('A filter field is not one this view can filter by. Please choose another field.');
         }
 
@@ -1167,7 +1169,7 @@ if (!$_POST) {
     $result = db_q($query, array((string) $page['id'])) or output_error('Query failed.');
 
     // get standard fields in order to determine field type
-    $standard_fields = get_standard_fields_for_view();
+    $standard_fields = pg_form_list_view_fields();
 
     // get custom fields in order to determine field type
     $query =

@@ -652,6 +652,8 @@ if (function_exists('erp_stock_ready') && erp_stock_ready() && ((string) $invoic
 // "paid" without saying which receipt paid it is the thing nobody can reconcile.
 $output_settlements = '';
 $given_up = 0;
+// Why allocations inside the locked books stay, once per date.
+$unsettle_locked = array();
 
 if (!empty($settlements)) {
     $output_settlements = '
@@ -691,12 +693,21 @@ if (!empty($settlements)) {
             : lang('Remove this allocation? The money stays on the account; the invoice will ask for it again.');
 
         if ($can_unsettle && ((string) $settlement['source_type'] !== 'gift_card')) {
+            $settlement_locked = erp_lock_refusal((string) $settlement['doc_date']);
+            $locked_id = 'erp_unsettle_locked_' . str_replace('-', '', (string) $settlement['doc_date']);
+
+            if ($settlement_locked !== '') {
+                $unsettle_locked[$locked_id] = $settlement_locked;
+            }
+
             $output_actions .= '<form method="post" action="' . $self_action . '" class="d-inline">
                                         ' . get_token_field() . '
                                         <input type="hidden" name="id" value="' . $invoice_id . '" />
                                         <input type="hidden" name="erp_action" value="unsettle" />
                                         <input type="hidden" name="settlement_id" value="' . (int) $settlement['id'] . '" />
-                                        <button type="submit" class="btn btn-sm btn-outline theme-warning" title="' . h($unsettle_label) . '" aria-label="' . h($unsettle_label) . '" data-confirm-content="' . h($unsettle_question) . '"><i class="bi bi-x-circle" aria-hidden="true"></i></button>
+                                        <button type="submit" class="btn btn-sm btn-outline theme-warning" title="' . h($unsettle_label) . '" aria-label="' . h($unsettle_label) . '"' . (($settlement_locked !== '')
+                                            ? ' disabled aria-describedby="' . h($locked_id) . '"'
+                                            : ' data-confirm-content="' . h($unsettle_question) . '"') . '><i class="bi bi-x-circle" aria-hidden="true"></i></button>
                                     </form>';
         }
 
@@ -715,6 +726,11 @@ if (!empty($settlements)) {
                             </tbody>
                         </table>
                     </div>';
+
+    foreach ($unsettle_locked as $locked_id => $settlement_locked) {
+        $output_settlements .= '
+                    <p class="small fg-secondary mt-3 mb-0" id="' . h($locked_id) . '">' . h($settlement_locked) . '</p>';
+    }
 }
 
 // Money the account already holds and no invoice has taken: asked for again

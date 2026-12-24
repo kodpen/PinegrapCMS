@@ -714,7 +714,9 @@ function pg_tr_prefix_path_rule($path, $prefix, $base, array $prefixes, array $n
 /**
  * One attribute value of a link or a form, prefixed where it points to a page
  * of this site. Addresses on other hosts, anchors, mail and phone links come
- * back as they were.
+ * back as they were, and so does one that starts with a mail-merge field or a
+ * condition (^^tracking_url^^, [[^^key_code^^||shop]]): an e-mail's fields
+ * are filled in after this pass, and the field may hold a whole address.
  *
  * @param string $value  the attribute as written (entities included)
  * @param string $prefix
@@ -729,6 +731,11 @@ function pg_tr_rewrite_url($value, $prefix, $pages = true)
     $trimmed = trim($raw);
 
     if (($trimmed === '') || ($trimmed[0] === '#') || preg_match('~^(mailto|tel|sms|javascript|data|blob):~i', $trimmed)) {
+        return $value;
+    }
+
+    // The editor may have stored the marks percent-encoded.
+    if (preg_match('~^(?:\^\^|%5E%5E|\[\[|%5B%5B)~i', $trimmed)) {
         return $value;
     }
 
@@ -819,7 +826,7 @@ function pg_tr_rewrite_url($value, $prefix, $pages = true)
         return $value;
     }
 
-    return h($host_part . pg_tr_encode_path($new) . $query);
+    return h($host_part . pg_tr_encode_path_fields($new) . $query);
 }
 
 /**
@@ -834,6 +841,28 @@ function pg_tr_encode_path($path)
     }
 
     return str_replace('%3A', ':', implode('/', $segments));
+}
+
+/**
+ * A decoded path re-encoded around its mail-merge fields: ^^name^^, with the
+ * date format that may follow it (%%d/m/Y%%), stays readable for the e-mail
+ * that fills it in. A name with a control character, a quote or an angle
+ * bracket is no field and is encoded.
+ *
+ * @param string $path
+ * @return string
+ */
+function pg_tr_encode_path_fields($path)
+{
+    $pieces = preg_split('~(\^\^[^\^\x00-\x1F\x7F"\'<>]+\^\^(?:%%[^%\x00-\x1F\x7F"\'<>]+%%)?)~', $path, -1, PREG_SPLIT_DELIM_CAPTURE);
+
+    foreach ($pieces as $i => $piece) {
+        if (($i % 2) === 0) {
+            $pieces[$i] = pg_tr_encode_path($piece);
+        }
+    }
+
+    return implode('', $pieces);
 }
 
 /**
@@ -998,7 +1027,7 @@ function pg_tr_render_finalize($content)
                 $attrs .= ' lang="' . h($source) . '"';
             }
 
-            return '<html' . $attrs . '>';
+            return '<html' . $attrs . pg_tr_dir_attr($source, $attrs) . '>';
         }, $content, 1);
     }
 
@@ -1026,32 +1055,28 @@ function pg_tr_render_finalize($content)
                 $attrs .= ' data-pg-lang="' . h($current) . '"';
             }
 
-            if ($row = pg_tr_language_row($current)) {
-                $known = pg_tr_known_languages();
-                $rtl = isset($known[$current]) && ($known[$current][5] === 1);
-
-                if ($rtl && !preg_match('~\sdir=~i', $attrs)) {
-                    $attrs .= ' dir="rtl"';
-                }
-            }
-
-            return '<html' . $attrs . '>';
+            return '<html' . $attrs . pg_tr_dir_attr($current, $attrs) . '>';
         }, $content, 1);
 
-        // The texts the widgets, the forms and the catalog printed from the
-        // database (and the custom HTML blocks), swapped for their
-        // translations before the links are rewritten.
-        $content = pg_tr_render_db_texts($content);
+        // A protected mail link is a script by now and tears its paragraph
+        // apart: these passes read the page with the links in place
+        // (mail_links.php).
+        $content = pg_tr_mail_links_pass($content, function ($content) use ($prefix, $current) {
+            // The texts the widgets, the forms and the catalog printed from
+            // the database (and the custom HTML blocks), swapped for their
+            // translations before the links are rewritten.
+            $content = pg_tr_render_db_texts($content);
 
-        $content = pg_tr_rewrite_links($content, $prefix);
+            $content = pg_tr_rewrite_links($content, $prefix);
 
-        // A link to a script of the visitor's has no language directory.
-        $content = pg_tr_script_links($content, $current, pg_tr_visitor_scripts());
+            // A link to a script of the visitor's has no language directory.
+            $content = pg_tr_script_links($content, $current, pg_tr_visitor_scripts());
 
-        // A Design Canvas picture drawn in this language in place of the
-        // source's (includes/fn/picture_translation.php); the links are
-        // root-relative by now.
-        $content = pg_picture_tr_page_pass($content, $current);
+            // A Design Canvas picture drawn in this language in place of the
+            // source's (includes/fn/picture_translation.php); the links are
+            // root-relative by now.
+            return pg_picture_tr_page_pass($content, $current);
+        });
 
         // A form that posts carries the language, so the script that handles
         // it answers in it (init.php reads pg_lang): its messages, its

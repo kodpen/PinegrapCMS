@@ -58,8 +58,9 @@ function test_export_whole_lists_rhythm_slice_that_fails_sends_no_file()
 function test_export_whole_lists_screens_hold_the_file_back()
 {
 	$screens = array(
-		'view_gift_cards.php' => array('$gift_cards = db_items(', "'gift_cards.csv'"),
-		'view_key_codes.php' => array('$key_codes = db_items(', "'key_codes.csv'"),
+		'view_contacts.php' => array('$contacts = pg_export_rows($contact_ids', "'contacts.csv'"),
+		'view_gift_cards.php' => array('$gift_cards = pg_export_rows(pg_export_ids(', "'gift_cards.csv'"),
+		'view_key_codes.php' => array('$key_codes = pg_export_rows(pg_export_ids(', "'key_codes.csv'"),
 		'view_email_campaign_profiles.php' => array('$email_campaign_profiles = db_items(', "'campaign_profiles.csv'"),
 		'view_customer_report.php' => array('pg_customer_rhythm_csv_print(', "'customer_rhythm'"),
 	);

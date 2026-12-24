@@ -5,8 +5,8 @@
  * Ticket check-in at the door. The page is drawn once, built for a phone;
  * every action after that (a scan, a typed code, a name search, a check-in
  * from the search, an undo) is a POST to this same file that answers in
- * JSON. The camera is read through the browser's own barcode reader
- * (assets/js/event_check_in.js); without one the typed code is the way.
+ * JSON. The camera is read through the scanner (assets/js/pg_qr_scan.js);
+ * without a camera the typed code is the way.
  * The work itself is in includes/fn/event_check_in.php.
  *
  * @author      Erdal Güral (Kodpen)
@@ -240,8 +240,10 @@ $texts = array(
     'scan'        => lang('Scan with camera'),
     'stop'        => lang('Stop camera'),
     'aim'         => lang('Hold the ticket\'s QR code in front of the camera.'),
-    'no_reader'   => lang('This browser cannot read QR codes with the camera. Type the code instead.'),
-    'no_camera'   => lang('The camera could not be opened. Allow it for this site, or type the code.'),
+    'camera'      => pg_qr_scan_texts(
+        lang('Type the code instead.'),
+        lang('The camera could not be opened. Allow it for this site, or type the code.'),
+        lang('This browser cannot read QR codes with the camera. Type the code instead.')),
     'failed'      => lang('No answer came. Check the connection; the ticket may already be checked in, so scan it again to see.'),
     'checking'    => lang('Checking…'),
     'several'     => lang('Several tickets in view'),
@@ -329,6 +331,7 @@ pg_page_shell(array(
         ' . $body . '
     </div>
 </main>
+' . pg_qr_scan_script() . '
 <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/event_check_in.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/event_check_in.js') . '"></script>
 ' .
 output_footer();

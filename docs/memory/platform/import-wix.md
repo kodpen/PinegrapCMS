@@ -27,4 +27,4 @@ module: importers
 ## How are contacts read?
 - No help page lists the headings, so the mapping step has one `select` row per part (`contact_<part>`, `pg_import_wix_contact_parts()`), choices `col_<n>` = the headings, each starting on the column `pg_import_wix_contact_guess()` finds; "Leave out" is allowed.
 - The item keeps its cells as `data.columns` and the parts read with the guess (dry run; key `wix:email:<address>`, else `wix:line:<n>`). The writer rereads the cells with the chosen pairs (`pg_import_contact_pairs()`, `pg_import_contact_from_columns()` in `write_contact.php`).
-- Consent: only a status `Subscribed` (or yes/true/1) is `opt_in` (`pg_import_contact_subscribed()`); unsubscribed, never subscribed, not set and pending come in refused. Labels split at `;`, else `,`, become contact groups.
+- Consent: only a status `Subscribed` (or yes/true/1) is `opt_in` (`pg_import_contact_subscribed()`); any other cell comes in refused. Left out: not asked (`import-shopify.md`). Labels (split at `;`, else `,`) become groups.

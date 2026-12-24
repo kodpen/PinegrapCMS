@@ -202,24 +202,6 @@ function pg_page_bundle_state_hash($tree_json, $title, $description)
 }
 
 /**
- * Whether a replacement's live page was changed since the copy was made: its
- * state now is not the one kept, or it is gone (''). A new page never is.
- * Pure.
- *
- * @param array  $item          live_page_id, live_state
- * @param string $current_state pg_page_bundle_live_state()
- * @return bool
- */
-function pg_page_bundle_changed_since($item, $current_state)
-{
-    if ((int) $item['live_page_id'] <= 0) {
-        return false;
-    }
-
-    return ((string) $current_state === '') || ((string) $current_state !== (string) $item['live_state']);
-}
-
-/**
  * The refusal for publishing alone, binning, deleting or making a variant of
  * a draft its bundle holds.
  *
@@ -415,7 +397,10 @@ function pg_page_bundle_live_state($page_id)
 }
 
 /**
- * Whether a bundle's replacement finds its live page changed since the copy.
+ * Whether a bundle's replacement finds its live page changed since the copy:
+ * its tree, title or description, or a setting changed on both sides. An
+ * answer "I have carried the changes over" for the page as it is now covers
+ * all of it (pg_page_bundle_facts_changed()).
  *
  * @param array $item page_bundle_item row
  * @return bool
@@ -426,7 +411,13 @@ function pg_page_bundle_item_changed($item)
         return false;
     }
 
-    return pg_page_bundle_changed_since($item, pg_page_bundle_live_state($item['live_page_id']));
+    $facts = pg_page_bundle_live_facts($item['live_page_id']);
+
+    return pg_page_bundle_facts_changed($item, $facts, function () use ($item, $facts) {
+        $settings = pg_page_bundle_draft_settings($item['draft_page_id']);
+
+        return pg_page_bundle_settings_conflict(pg_page_bundle_settings_by_key($facts['settings']), $settings['from'], $settings['to']);
+    });
 }
 
 /**
@@ -1408,7 +1399,7 @@ function pg_page_bundle_draft_settings($draft_page_id)
  * @param string $title
  * @param string $description
  * @param array  $settings from, to (by column), over: pg_page_bundle_settings_changed()
- * @return array|null style_id, fields, conflict (a setting changed on both sides)
+ * @return array|null style_id, fields
  */
 function pg_page_bundle_save_fields($page_id, $tree_json, $title, $description, $settings = array())
 {
@@ -1418,7 +1409,6 @@ function pg_page_bundle_save_fields($page_id, $tree_json, $title, $description, 
     foreach (($style_id > 0) ? pg_designer_load_pages($style_id) : array() as $row) {
         if ((int) $row['page_id'] === $page_id) {
             $settings += array('from' => array(), 'to' => array(), 'over' => true);
-            $conflict = pg_page_bundle_settings_conflict($row, $settings['from'], $settings['to']);
 
             // The page keeps its name, folder and home flag as stored.
             $row = array_merge($row, pg_page_bundle_settings_changed($row, $settings['from'], $settings['to'], $settings['over']));
@@ -1426,7 +1416,7 @@ function pg_page_bundle_save_fields($page_id, $tree_json, $title, $description, 
             $row['page_title'] = (string) $title;
             $row['page_meta_description'] = (string) $description;
 
-            return array('style_id' => $style_id, 'fields' => $row, 'conflict' => $conflict);
+            return array('style_id' => $style_id, 'fields' => $row);
         }
     }
 
@@ -1530,10 +1520,6 @@ function pg_page_bundle_check_item($item, $user)
         $out['errors'][] = lang('The page could not be read.');
 
         return $out;
-    }
-
-    if (($live_id > 0) && $save['conflict']) {
-        $out['changed'] = true;
     }
 
     $save['fields']['revision_source'] = 'bundle';
@@ -1954,7 +1940,10 @@ function pg_page_bundle_undo_item($item, $bundle, $user, $to)
     if ($to === 'waiting') {
         db_q("UPDATE page_bundle_item SET status = 'waiting', revision_before = 0, written_state = '', written_at = 0 WHERE id = ?", array($id));
     } else {
-        db_q("UPDATE page_bundle_item SET status = 'reverted' WHERE id = ?", array($id));
+        // The page as it is after the take-back: trying the bundle again
+        // counts "changed since" from it.
+        $facts = ($live_id > 0) ? pg_page_bundle_live_facts($live_id) : null;
+        db_q("UPDATE page_bundle_item SET status = 'reverted', live_state = ? WHERE id = ?", array($facts ? $facts['seen'] : (string) $item['live_state'], $id));
     }
 
     pg_page_bundle_log('page ({var:1}) was taken back from the release bundle ({var:2})', $name, $bundle, $user);
@@ -2132,16 +2121,19 @@ function pg_page_bundle_take_back_check($bundle)
  * Takes a bundle back: each page that can come back comes back whole; the
  * pages that cannot must have been shown to the person ($accepted). When
  * every page came back the bundle is taken back; a page that failed leaves
- * it as it was, to be tried again.
+ * it as it was, to be tried again. The used drafts come back from the
+ * Recycle Bin into Drafts, so the bundle can be tried again
+ * (pg_page_bundle_try_again()).
  *
  * @param array $bundle   pg_page_bundle_get()
  * @param array $user
  * @param array $accepted item ids the dialog listed as kept
- * @return array ok, error, check, run
+ * @return array ok, error, check, run, notes (sentences on the drafts that
+ *               could not come back, or came back under another name)
  */
 function pg_page_bundle_take_back($bundle, $user, $accepted = array())
 {
-    $out = array('ok' => false, 'error' => '', 'check' => null, 'run' => null);
+    $out = array('ok' => false, 'error' => '', 'check' => null, 'run' => null, 'notes' => array());
 
     if (!pg_page_bundle_user_may($user)) {
         $out['error'] = lang('Only administrators and designers can take back a release bundle.');
@@ -2214,6 +2206,10 @@ function pg_page_bundle_take_back_locked($bundle, $user, $accepted, $out)
 
     $out['ok'] = $moved['ok'];
     $out['error'] = $moved['ok'] ? '' : $moved['error'];
+
+    if ($moved['ok']) {
+        $out['notes'] = pg_page_bundle_restore_drafts($bundle, $user);
+    }
 
     return $out;
 }
@@ -2449,8 +2445,7 @@ function pg_page_bundle_finish_dead($bundle, $user, &$finished = null)
         }
 
         if ((int) $item['live_page_id'] > 0) {
-            $state = pg_page_bundle_live_state($item['live_page_id']);
-            $probes[$id] = array('as_was' => ($state !== '') && ($state === (string) $item['live_state']));
+            $probes[$id] = array('as_was' => pg_page_bundle_state_kept($item, pg_page_bundle_live_facts($item['live_page_id'])));
         } else {
             $page = pg_page_bundle_draft_row($item['draft_page_id']);
             $probes[$id] = array('as_was' => $page && pg_page_is_draft($page['page_folder']));
@@ -2763,6 +2758,7 @@ function pg_page_bundle_take_back_dialog($bundle, $check, $action_url)
         : ($check['plan']['cannot']
             ? lang('The pages that can come back are taken back; the pages below them stay as they are now.')
             : lang('Every page of the bundle comes back.'));
+    $note .= $none ? '' : ' ' . lang('The drafts go back to Drafts, so you can put the design right and try the bundle again.');
 
     return '<dialog class="dialog pg-dialog-centered" id="page_bundle_take_back_dialog" aria-labelledby="page_bundle_take_back_title">'
         . '<form method="post" action="' . h($action_url) . '" class="d-contents">'

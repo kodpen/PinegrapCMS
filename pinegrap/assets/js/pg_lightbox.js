@@ -295,7 +295,7 @@
                     var velocity = Math.abs(totalDx) / Math.max(1, elapsed);
                     if (!isZoomed() && (Math.abs(totalDx) > SWIPE_THRESHOLD || velocity > SWIPE_VELOCITY)) {
                         // Swipe → navigate
-                        navigate(totalDx < 0 ? +1 : -1);
+                        navigate((totalDx < 0 ? +1 : -1) * sideways());
                     } else if (!isZoomed() && dist > 0) {
                         // Snap back if drag at fit-zoom didn't trigger swipe
                         applyTransform();
@@ -621,6 +621,12 @@
         }
     }
 
+    // On a right-to-left page the pictures follow each other to the left, as
+    // the thumbnails under them and Bootstrap's carousel do: -1 there, else 1.
+    function sideways() {
+        return overlay && getComputedStyle(overlay).direction === 'rtl' ? -1 : 1;
+    }
+
     // A zoomed picture pans with the arrow keys (the key shows that side of
     // the picture); at the fitted size Left/Right change the picture.
     function onArrowKey(e) {
@@ -633,7 +639,7 @@
             panBy(horizontal ? step : 0, horizontal ? 0 : step);
         } else if (horizontal) {
             e.preventDefault();
-            navigate(back ? -1 : +1);
+            navigate((back ? -1 : +1) * sideways());
         }
     }
 

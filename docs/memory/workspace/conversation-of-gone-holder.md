@@ -5,7 +5,7 @@ description: A Workspace conversation still held by a disabled person or one out
 
 ## What happens when the customer writes again?
 - `ws_mail_ingest()` and `ws_mail_phone_ingest()` call `ws_gone_mail_take_back()` (`gone_work.php`) before the holder is told: a holder who is not in the team now (`ws_user_in_team_now()`: disabled, "Not in the team", role taken, deleted) is taken off, whatever the status was. Nobody gets `mail_customer`, and no away text goes in their name.
-- The mail itself is unread for the whole channel, as a new conversation's is; there is no notification of its own, as there is none for a new conversation.
+- From that message on nobody holds it: the people of the box are told as of a new conversation (`mail-unheld-told.md`).
 - Before (#18271), a conversation closed when they left (`ws_gone_mail_release()` leaves the name on closed ones) opened in their name and only they were told.
 
 ## Which line says why?

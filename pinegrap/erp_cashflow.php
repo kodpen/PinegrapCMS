@@ -260,12 +260,7 @@ if (($_GET['view'] ?? '') === 'forecast') {
 // arrives as ?range=<key> and stands for both ends of the period; it is
 // written into from/to before they are read, so everything below (and the
 // values the bucket select carries along) sees an ordinary from/to.
-$quick_ranges = array(
-    'this_month' => array(lang('This month'), date('Y-m-01'), date('Y-m-d')),
-    'last_month' => array(lang('Last month'), date('Y-m-01', strtotime('first day of last month')), date('Y-m-t', strtotime('first day of last month'))),
-    'last_90' => array(lang('Last 90 days'), date('Y-m-d', strtotime('-89 days')), date('Y-m-d')),
-    'this_year' => array(lang('This year'), date('Y-01-01'), date('Y-m-d')),
-);
+$quick_ranges = erp_cashflow_quick_ranges(date('Y-m-d'), erp_fiscal_year_start());
 $quick_key = is_string($_GET['range'] ?? null) ? $_GET['range'] : '';
 if (isset($quick_ranges[$quick_key])) {
     $_GET['from'] = $quick_ranges[$quick_key][1];

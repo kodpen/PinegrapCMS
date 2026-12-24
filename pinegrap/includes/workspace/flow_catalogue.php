@@ -297,7 +297,7 @@ function ws_flow_draft_checks($viewer, $flow, $draft)
     $builder = ((int) $flow['owner_id'] === (int) ($viewer['id'] ?? 0)) ? ws_flow_builder_kind($viewer) : '';
 
     return array(
-        'problems' => array_merge(ws_flow_problems($draft), ws_flow_workspace_problems(ws_enabled(), $draft), ws_flow_member_problems($builder, $draft),
+        'problems' => array_merge(ws_flow_list_problems(ws_flow_problems($draft), $draft, (int) $flow['owner_id']), ws_flow_workspace_problems(ws_enabled(), $draft), ws_flow_member_problems($builder, $draft),
             ws_step_post_box_draft_problems((int) $flow['owner_id'], $draft)),
         'warnings' => ws_flow_warnings($draft),
     );
@@ -367,9 +367,7 @@ function ws_flow_choice_kinds($kinds, $config)
     $count = function ($key) use ($steps) {
         return count((array) ($steps[$key] ?? array()));
     };
-    $edit_tables = array_filter((array) ($steps['tables'] ?? array()), function ($table) {
-        return !empty($table['edit']);
-    });
+    $edit_tables = array_filter((array) ($steps['tables'] ?? array()), 'ws_flow_table_writable');
     $needs = array(
         'mcp'           => $count('mcp') > 0,
         'row'           => $count('tables') > 0,
