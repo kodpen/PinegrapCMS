@@ -102,7 +102,9 @@ function pg_record_live_field_ids()
  * The stretches of stored values passed between two looks, as the filters
  * compare them (get_dynamic_value(), stored text against 'Y-m-d H:i:s' or
  * 'Y-m-d'): a value after `after` and up to `to`. None for the day while
- * both looks fall on one. Pure.
+ * both looks fall on one. The day of the last look is among the days passed:
+ * a record whose last day it was ("is greater than or equal to") comes off
+ * only when that day has ended. Pure.
  *
  * @param int $from the last look
  * @param int $now
@@ -121,7 +123,7 @@ function pg_record_live_spans($from, $now)
     $out['now'] = array(date('Y-m-d H:i:s', $from), date('Y-m-d H:i:s', $now));
 
     if (date('Y-m-d', $from) !== date('Y-m-d', $now)) {
-        $out['day'] = array(date('Y-m-d', $from), date('Y-m-d', $now));
+        $out['day'] = array(date('Y-m-d', mktime(12, 0, 0, (int) date('n', $from), (int) date('j', $from) - 1, (int) date('Y', $from))), date('Y-m-d', $now));
     }
 
     return $out;
