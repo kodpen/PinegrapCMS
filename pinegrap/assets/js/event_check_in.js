@@ -2,10 +2,10 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Ticket check-in screen (event_check_in.php): the pick, the camera read
- * through the browser's own barcode reader (BarcodeDetector), the typed
- * code, the guest list with its filter and search, and the undo. Every action is a POST to the same
- * page, answered in JSON; texts come from the page (data-texts) and are
- * written with textContent only.
+ * through the scanner (PgQrScan, pg_qr_scan.js), the typed code, the guest
+ * list with its filter and search, and the undo. Every action is a POST to
+ * the same page, answered in JSON; texts come from the page (data-texts) and
+ * are written with textContent only.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -54,13 +54,7 @@
         filters[value] = document.getElementById('check_in_show_' + value);
     });
 
-    var stream = null;
-    var detector = null;
-    var reading = false;
     var busy = false;
-    var lastCode = '';
-    var lastSeenAt = 0;
-    var readAgainAt = 0;
     var lastTicketId = 0;
     var searchTimer = 0;
     var countsDrawn = 0;
@@ -219,7 +213,7 @@
         // camera reads it after one second though it never left the view,
         // and not every frame while the connection is down.
         if (!data.text || (data.answer === 'failed')) {
-            readAgainAt = Date.now() + 1000;
+            scanner.again(1000);
         }
 
         if (undoButton) {
@@ -267,140 +261,50 @@
         });
     }
 
-    function stopCamera() {
-        reading = false;
+    // The button and the line under the camera follow the scanner.
+    function followCamera(state, reason) {
+        cameraButton.querySelector('.pg-btn-label').textContent = (state === 'off') ? texts.scan : texts.stop;
+        showHint((state === 'on') ? texts.aim : ((state === 'opening') ? texts.loading : (texts.camera || {})[reason]));
 
-        if (stream) {
-            stream.getTracks().forEach(function (track) {
-                track.stop();
-            });
-            stream = null;
+        // The typed code is the way then.
+        if (reason) {
+            focusCode();
         }
-
-        video.classList.add('d-none');
-        cameraButton.querySelector('.pg-btn-label').textContent = texts.scan;
-        showHint('');
-    }
-
-    // The different ticket codes the helper sees: the camera's picture is cut
-    // to a square on the screen, and a code outside it is not shown.
-    function codesInView(found) {
-        var width = video.videoWidth || 0;
-        var height = video.videoHeight || 0;
-        var side = Math.min(width, height);
-        var seen = [];
-
-        found.forEach(function (one) {
-            var box = one.boundingBox;
-
-            if (box && side && ((Math.abs(box.x + box.width / 2 - width / 2) > side / 2) || (Math.abs(box.y + box.height / 2 - height / 2) > side / 2))) {
-                return;
-            }
-
-            var code = codeFrom(one.rawValue);
-
-            if (seen.indexOf(code) === -1) {
-                seen.push(code);
-            }
-        });
-
-        return seen;
     }
 
     // The tickets page shows every code of an order: which of them this
     // guest came with is theirs to show. The answer of a ticket read just
     // now stays while the next one slides into view.
-    function showSeveral(codes, now) {
+    function showSeveral(codes, beside) {
+        if (!codes.length) {
+            showHint(texts.aim);
+
+            return;
+        }
+
         if (hint.textContent !== texts.several) {
             showHint(texts.several);
         }
 
-        if (busy || ((codes.indexOf(lastCode) !== -1) && (now - lastSeenAt <= 2000))) {
-            lastSeenAt = now;
-
-            return;
+        if (!busy && !beside) {
+            showNote(texts.undone, texts.several, texts.several_help, 'amber');
         }
-
-        showNote(texts.undone, texts.several, texts.several_help, 'amber');
     }
 
-    function readFrame() {
-        if (!reading) {
-            return;
-        }
-
-        detector.detect(video).then(function (found) {
-            var now = Date.now();
-            var codes = codesInView(found);
-
-            if (!codes.length) {
-                return;
+    var scanner = window.PgQrScan.on(video, {
+        code: codeFrom,
+        found: function (code) {
+            if (busy) {
+                return false;
             }
 
-            if (codes.length > 1) {
-                showSeveral(codes, now);
+            check('scan', { code: code });
 
-                return;
-            }
-
-            if (hint.textContent === texts.several) {
-                showHint(texts.aim);
-            }
-
-            var code = codes[0];
-
-            // One showing of a ticket is read once, however long it is held;
-            // out of view for two seconds, it is shown again.
-            var held = (code === lastCode) && (now - lastSeenAt <= 2000) && !(readAgainAt && (now >= readAgainAt));
-
-            if (held) {
-                lastSeenAt = now;
-            } else if (!busy) {
-                lastCode = code;
-                lastSeenAt = now;
-                readAgainAt = 0;
-                check('scan', { code: code });
-            }
-        }).catch(function () {
-            // A frame the reader cannot take yet (the video still starting) is skipped.
-        }).then(function () {
-            window.setTimeout(readFrame, 250);
-        });
-    }
-
-    function startCamera() {
-        if (!('BarcodeDetector' in window) || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            showHint(texts.no_reader);
-            codeInput.focus();
-
-            return;
-        }
-
-        Promise.resolve(window.BarcodeDetector.getSupportedFormats ? window.BarcodeDetector.getSupportedFormats() : ['qr_code']).then(function (formats) {
-            if (formats.indexOf('qr_code') === -1) {
-                throw new Error('qr');
-            }
-
-            detector = detector || new window.BarcodeDetector({ formats: ['qr_code'] });
-
-            return navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
-        }).then(function (media) {
-            stream = media;
-            video.srcObject = media;
-            video.classList.remove('d-none');
-            cameraButton.querySelector('.pg-btn-label').textContent = texts.stop;
-            showHint(texts.aim);
-            work.scrollIntoView({ block: 'start' });
-
-            return video.play();
-        }).then(function () {
-            reading = true;
-            readFrame();
-        }).catch(function (error) {
-            stopCamera();
-            showHint(error && error.message === 'qr' ? texts.no_reader : texts.no_camera);
-        });
-    }
+            return true;
+        },
+        several: showSeveral,
+        state: followCamera
+    });
 
     // Takes a check-in back; the button that asked waits for the answer.
     function undo(ticketId, button) {
@@ -665,7 +569,7 @@
         var chosen = pick.value !== '';
 
         // A ticket read under the last pick is read again under this one.
-        lastCode = '';
+        scanner.forget();
         lastTicketId = 0;
         work.classList.toggle('d-none', !chosen);
         answer.classList.add('d-none');
@@ -675,7 +579,7 @@
         counts.textContent = '';
 
         if (!chosen) {
-            stopCamera();
+            scanner.stop();
 
             return;
         }
@@ -687,10 +591,11 @@
     pick.addEventListener('change', choose);
 
     cameraButton.addEventListener('click', function () {
-        if (stream) {
-            stopCamera();
+        if (scanner.wanted()) {
+            scanner.stop();
         } else {
-            startCamera();
+            scanner.start();
+            work.scrollIntoView({ block: 'start' });
         }
     });
 
@@ -758,13 +663,7 @@
         loadList(false);
     });
 
-    document.addEventListener('visibilitychange', function () {
-        if (document.hidden && stream) {
-            stopCamera();
-        }
-
-        readCounts();
-    });
+    document.addEventListener('visibilitychange', readCounts);
 
     window.setInterval(readCounts, 15000);
 

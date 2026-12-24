@@ -75,6 +75,7 @@ function ws_ai_reads_catalogue()
         'tax_zones'             => $kind('store', 'store.tax_zones', 'store.tax_zones.get', 'orders:read', '', '', '', 'store settings: tax zones'),
         'countries'             => $kind('store', 'store.countries', 'store.countries.get', 'orders:read', 'code', '', '', 'store settings: countries and their states (search: a country code)'),
         'currencies'            => $kind('store', 'store.currencies', 'store.currencies.get', 'orders:read', '', '', '', 'store settings: currencies and rates'),
+        'markets'               => $kind('store', 'store.markets', '', 'orders:read', '', '', '', 'store settings: markets, their currency and countries (the ids a product\'s market prices take)'),
         'arrival_dates'         => $kind('store', 'store.arrival_dates.list', 'store.arrival_dates.get', 'orders:read', '', '', '', 'store settings: arrival dates offered at checkout'),
         'ship_date_adjustments' => $kind('store', 'store.ship_date_adjustments.list', 'store.ship_date_adjustments.get', 'orders:read', '', '', '', 'store settings: shipping day adjustments'),
         'referral_sources'      => $kind('store', 'store.referral_sources.list', 'store.referral_sources.get', 'orders:read', '', '', '', 'store settings: "how did you hear of us" answers'),
@@ -312,7 +313,7 @@ function ws_ai_reads_left_out_note($left)
  */
 function ws_ai_reads_unpaged()
 {
-    return array('inventory.locations', 'supplier_feeds.list', 'store.shipping_methods', 'store.zones', 'store.tax_zones', 'store.countries', 'store.currencies', 'store.arrival_dates.list', 'store.ship_date_adjustments.list', 'store.referral_sources.list');
+    return array('inventory.locations', 'supplier_feeds.list', 'store.shipping_methods', 'store.zones', 'store.tax_zones', 'store.countries', 'store.currencies', 'store.markets', 'store.arrival_dates.list', 'store.ship_date_adjustments.list', 'store.referral_sources.list');
 }
 
 /**

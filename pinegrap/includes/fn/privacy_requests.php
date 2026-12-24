@@ -872,6 +872,7 @@ function pg_privacy_request_input(array $request, array $choice = array())
  *                choose | request | link), people (pg_privacy_people(), none
  *                when the address is not shared), choice, left (records left
  *                out as they name nobody), lists (pg_privacy_request_gather_lists()),
+ *                unsure_forms (pg_privacy_unsure_forms()),
  *                requests (the other open requests, for an erasure), links
  *                (the requests whose live link holds it)
  */
@@ -886,7 +887,7 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
         $dry = pg_privacy_erase($input, $operator, false, (int) $request['id']);
 
         return array('people' => $dry['found']['people'] ?? array(), 'choice' => $choice, 'left' => (int) ($dry['left'] ?? 0), 'mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry, 1), 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array(),
-            'threads' => $dry['threads'], 'bookings' => $dry['bookings']);
+            'threads' => $dry['threads'], 'bookings' => $dry['bookings'], 'unsure_forms' => $dry['unsure_forms']);
     }
 
     $found = pg_privacy_export_find($input);
@@ -900,6 +901,7 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
         $out['status'] = 'choose';
     } else {
         $document = pg_privacy_export_document($found['person'], pg_privacy_export_collect($found), array());
+        $out['unsure_forms'] = $document['unsure_forms'] ?? array();
         $out['lists'] = pg_privacy_request_gather_lists($mode, array('counts' => pg_privacy_export_counts($document)));
         $out['status'] = $out['lists']['found'] ? 'ok' : 'not_found';
         $out['left'] = pg_privacy_address_left();
@@ -1213,6 +1215,13 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
 
     $left = pg_privacy_address_left_text(is_array($gathered) ? (int) ($gathered['left'] ?? 0) : 0);
     $left = ($left !== '') ? '<div class="alert theme-warning small py-3">' . h($left) . '</div>' : '';
+
+    // The submissions of a staff account that only the reader can place, said
+    // where the answer is written: the gather step is folded by then.
+    if (is_array($gathered) && !empty($gathered['unsure_forms'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_forms.php');
+        $left .= '<div class="alert theme-warning small py-3">' . pg_privacy_unsure_forms_html($gathered['unsure_forms'], $erase ? 'erase' : 'export', time()) . '</div>';
+    }
 
     if (!is_array($gathered)) {
         $gather = '<p class="pg-text-2 mb-0">' . h($first) . '</p>';

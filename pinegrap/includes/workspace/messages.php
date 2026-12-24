@@ -39,6 +39,12 @@ define('WS_DELETE_TRACE_DEPTH', 8);
 define('WS_MESSAGES_SINCE_MAX', 200);
 
 /**
+ * How many task cards one look of the panel (ws_sync) may ask for by name;
+ * CARDS_ASKED_MAX in assets/js/workspace.js.
+ */
+define('WS_SYNC_CARDS_MAX', 200);
+
+/**
  * How many decisions the Decisions tab reads at once.
  */
 define('WS_DECISIONS_PAGE', 300);

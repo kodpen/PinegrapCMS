@@ -433,3 +433,54 @@ JS
 			'read every fifteen seconds, not while the screen is off, at once when it is back, and never over the number of a later scan');
 	}
 }
+
+// A refused or missing camera, or one another app holds, said the same
+// sentence for each; the code is typed on, and the next press tries again.
+function test_event_door_without_a_camera_the_code_is_typed()
+{
+	$run = event_door_test_run(<<<'JS'
+door.server(function (v) { return (v.request === 'scan') ? door.valid(1) : { ok: true }; });
+door.noCamera('NotAllowedError');
+await door.camera();
+const refused = [door.el('hint').textContent, door.el('camera').querySelector('.pg-btn-label').textContent, door.el('video').classList.contains('d-none'), door.el('code').focused || 0];
+door.noCamera('NotReadableError');
+await door.camera();
+const taken = door.el('hint').textContent;
+door.el('code').value = 'https://tickets.example.ca/?t=AAAA-AAAA-AAAA';
+door.el('code_form').fire('submit');
+await door.wait(200);
+return [refused, taken, door.sent.map(function (v) { return v.code; }), door.says()];
+JS
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array(array('refused', 'scan', true, 1), 'taken', array('AAAA-AAAA-AAAA'), 'Valid ticket'), $run, 'the reason, the button given back, the typed code checked');
+	}
+}
+
+// The phone is locked between two guests: the camera came back only by the
+// button. The guest just let in is not read again by the way.
+function test_event_door_camera_comes_back_after_the_phone_was_locked()
+{
+	$run = event_door_test_run(<<<'JS'
+door.server(function (v) { return (v.request === 'scan') ? door.valid(1) : { ok: true }; });
+await door.camera();
+door.see(['AAAA-AAAA-AAAA']);
+await door.wait(500);
+door.see([]);
+door.hide(true);
+const off = door.el('video').classList.contains('d-none');
+await door.wait(60000);
+door.see(['BBBB-BBBB-BBBB']);
+await door.wait(1000);
+const locked = door.sent.length;
+door.hide(false);
+await door.wait(500);
+return [off, locked, door.el('video').classList.contains('d-none'), door.sent.map(function (v) { return v.code; })];
+JS
+	);
+
+	if ($run !== null) {
+		pg_assert_same(array(true, 1, false, array('AAAA-AAAA-AAAA', 'BBBB-BBBB-BBBB')), $run, 'let go, nothing read meanwhile, and back');
+	}
+}

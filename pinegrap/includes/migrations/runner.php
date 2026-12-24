@@ -1949,7 +1949,10 @@ function install_heavy_tables() {
 		// rows) is rebuilt once for its new primary key (11.0.341).
 		// The wider address lines (11.0.346) copy orders, ship_tos, contacts
 		// and address_book, one row per saved address, once each.
-		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book'),
+		// visitors.ip_match and its index (11.0.375), and
+		// erp_stock_moves.stock_changed (11.0.376), one row per stock move,
+		// copy their tables where the server cannot add them in place.
+		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves'),
 	);
 
 }
