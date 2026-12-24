@@ -33,6 +33,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /** Rows one pass of the general job clears at most. */
 define('PG_PREORDER_END_ROWS', 500);
 
+/** Days before its product's day an advance order may have been placed. */
+define('PG_PREORDER_ORDER_DAYS', 365);
+
 /**
  * Whether the upgrade has added both columns.
  *
@@ -523,4 +526,101 @@ function pg_preorder_line_store($order_item_id, $product_id, $today)
     db_q("UPDATE order_items SET preorder_date = ? WHERE id = ?", array($date, (string) $order_item_id));
 
     return $date;
+}
+
+/**
+ * Whether an address's advance orders can be read: both the product's
+ * pre-order and the date a line was sold with.
+ *
+ * @return bool
+ */
+function pg_preorder_address_ready()
+{
+    return pg_product_preorder_ready() && pg_order_item_preorder_ready();
+}
+
+/**
+ * A condition on an order line joined with its product: it was sold on
+ * pre-order and the product is not out yet. The product's own date decides,
+ * not the one the line was sold with: it follows a day that was moved and
+ * stock that came early (pg_preorder_active()). Never NULL, so it can be
+ * negated: a line whose product was deleted does not wait.
+ *
+ * @param  string $today YYYY-MM-DD in the site's time zone.
+ * @return string
+ */
+function pg_preorder_line_waits_sql($today)
+{
+    return "(order_items.preorder_date IS NOT NULL
+                AND IFNULL(products.preorder, 0) = 1
+                AND IFNULL(products.preorder_date, '1970-01-01') > '" . e($today) . "'
+                AND NOT (IFNULL(products.inventory, 0) = 1 AND IFNULL(products.inventory_quantity, 0) > 0))";
+}
+
+/**
+ * A condition on ship_tos: every line the address has is an advance order
+ * whose product is not out yet, so there is nothing to pick or to put a
+ * carrier label on. An address with one line that ships now does not wait.
+ *
+ * @param  string $today  YYYY-MM-DD in the site's time zone.
+ * @param  string $active pg_order_item_active_sql() or ''.
+ * @return string
+ */
+function pg_preorder_address_waits_sql($today, $active)
+{
+    $lines = "SELECT 1 FROM order_items
+            LEFT JOIN products ON products.id = order_items.product_id
+            WHERE order_items.ship_to_id = ship_tos.id" . $active;
+    $waits = pg_preorder_line_waits_sql($today);
+
+    return "(EXISTS (" . $lines . " AND " . $waits . ")
+            AND NOT EXISTS (" . $lines . " AND NOT " . $waits . "))";
+}
+
+/**
+ * The moment an address's advance orders could be sent from, as an SQL
+ * expression over ship_tos: the latest day among its lines sold on pre-order
+ * that are out by now and still have units to send, never later than $now
+ * (stock that came early, or a pre-order switched off by hand, ends the wait
+ * before its day). 0 without such a line.
+ *
+ * @param  string $today  YYYY-MM-DD in the site's time zone.
+ * @param  int    $now
+ * @param  string $active pg_order_item_active_sql() or ''.
+ * @return string
+ */
+function pg_preorder_address_from_sql($today, $now, $active)
+{
+    return "(SELECT IFNULL(MAX(LEAST(UNIX_TIMESTAMP(IFNULL(products.preorder_date, order_items.preorder_date)), " . (int) $now . ")), 0)
+            FROM order_items
+            LEFT JOIN products ON products.id = order_items.product_id
+            WHERE order_items.ship_to_id = ship_tos.id
+                AND order_items.preorder_date IS NOT NULL
+                AND order_items.shipped_quantity < order_items.quantity
+                AND NOT " . pg_preorder_line_waits_sql($today) . $active . ")";
+}
+
+/**
+ * How many days back an order that became ready to send within the last
+ * $days may have been placed: $days itself, or PG_PREORDER_ORDER_DAYS while
+ * a product's pre-order day falls in them, as an advance order is placed
+ * long before it. The readers go by the indexed order_date.
+ *
+ * @param  int $days
+ * @param  int $ready_days how long after the day an address is still looked for
+ * @param  int $now
+ * @return int
+ */
+function pg_preorder_order_days($days, $ready_days, $now)
+{
+    $days = (int) $days;
+
+    if (!pg_preorder_address_ready()) {
+        return $days;
+    }
+
+    $since = date('Y-m-d', (int) $now - ((int) $ready_days * 86400));
+
+    return db_value("SELECT 1 FROM products WHERE preorder_date >= '" . e($since) . "' LIMIT 1")
+        ? max($days, PG_PREORDER_ORDER_DAYS) : $days;
 }
