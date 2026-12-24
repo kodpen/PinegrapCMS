@@ -851,6 +851,10 @@ if ($liveform->check_form_errors() == false) {
     // Prepare to store connect to contact email address value which we will use for submitter email address.
     $connect_to_contact_email_address = '';
 
+    // The first name the form writes to the contact, which tells apart two
+    // people of one e-mail address.
+    $connect_to_contact_first_name = '';
+
     // Built up one "column = value," clause at a time in the loop below and in
     // the membership block further down, so it has to start out empty.
     $sql_update_contact = '';
@@ -1035,6 +1039,10 @@ if ($liveform->check_form_errors() == false) {
             if ($field['contact_field'] == 'email_address') {
                 $connect_to_contact_email_address = $liveform->get_field_value($field['id']);
             }
+
+            if ($field['contact_field'] == 'first_name') {
+                $connect_to_contact_first_name = $liveform->get_field_value($field['id']);
+            }
         }
         
         // If this field is a pick list (without multi-selection) or radio button, then determine if there is an upload folder
@@ -1139,8 +1147,14 @@ if ($liveform->check_form_errors() == false) {
     // person: the submission gets a contact of its own, as an anonymous one
     // does, and the signed-in person's contact is left as it was. A form with
     // no contact e-mail field cannot tell the two apart and keeps updating
-    // the signed-in person's contact.
-    $contact_for_someone_else = pg_cf_contact_is_someone_else($connect_to_contact_email_address, $contact_id, $sql_update_contact);
+    // the signed-in person's contact. A parent gives one address for two
+    // children: there the first name tells them apart, but on a form that
+    // grants a membership, which is the account's whatever name is typed.
+    $contact_for_someone_else = pg_cf_contact_is_someone_else(
+        $connect_to_contact_email_address,
+        $contact_id,
+        $sql_update_contact,
+        ($membership == 1) ? '' : $connect_to_contact_first_name);
 
     if ($contact_for_someone_else) {
         $contact_id = '';

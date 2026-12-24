@@ -317,18 +317,41 @@ function pg_cf_email_is_someone_else($typed, $known)
  * @param string     $typed       the form's contact e-mail value
  * @param int|string $contact_id  the signed-in person's contact, or ''
  * @param string     $sql_update  the contact columns the form writes
+ * @param string     $first_name  the form's contact first name, '' to go by
+ *                                the address alone
  * @return bool
  */
-function pg_cf_contact_is_someone_else($typed, $contact_id, $sql_update)
+function pg_cf_contact_is_someone_else($typed, $contact_id, $sql_update, $first_name = '')
 {
     if (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN || (string)$sql_update === '') return false;
 
     $known = array(defined('USER_EMAIL_ADDRESS') ? USER_EMAIL_ADDRESS : '');
+    $contact = null;
     if ((int)$contact_id > 0) {
-        $known[] = (string)db_value("SELECT email_address FROM contacts WHERE id = '" . (int)$contact_id . "'");
+        $contact = db_item("SELECT email_address, first_name FROM contacts WHERE id = '" . (int)$contact_id . "'");
+        $known[] = (string)($contact['email_address'] ?? '');
     }
 
-    return pg_cf_email_is_someone_else($typed, $known);
+    return pg_cf_email_is_someone_else($typed, $known)
+        || pg_cf_first_name_is_someone_else($typed, $first_name, $contact['first_name'] ?? '');
+}
+
+/**
+ * Whether the first name a form writes to a contact is another person's than
+ * the contact's (pg_person_told_apart()): two children booked with their
+ * parent's address. Only a form that also asks for the address says who it
+ * is about. Pure.
+ *
+ * @param string $typed       the form's contact e-mail value
+ * @param mixed  $first_name  the form's contact first name
+ * @param mixed  $known       the contact's first name
+ * @return bool
+ */
+function pg_cf_first_name_is_someone_else($typed, $first_name, $known)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+
+    return (trim((string)$typed) !== '') && is_scalar($first_name) && pg_person_told_apart($first_name, $known);
 }
 
 /**
