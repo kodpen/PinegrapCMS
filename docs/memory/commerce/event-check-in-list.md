@@ -29,7 +29,7 @@ module: event_check_in, event_check_in_list
 - A series ticket: in or not on the picked date. Times are the site's, with the zone named, whatever the helper's own zone.
 
 ## What does the file hold?
-- Download CSV and Export to Excel (`guests.csv`): every page of the filter and search shown, read 500 tickets at a time; no phone and no e-mail. Printing the page prints the rows loaded.
+- Download CSV and Export to Excel (`guests.csv`): every page of the filter and search shown, read 500 tickets at a time; no phone and no e-mail. Printing the page prints the rows loaded, without the camera and the buttons (`.pg-print-none`; Bootstrap 6 has no `d-print-none`).
 
 ## What was left?
 - A reservation of many places is checked in ticket by ticket; there is no "check in all".

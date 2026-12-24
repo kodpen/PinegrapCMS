@@ -469,7 +469,7 @@
         // back by whoever may undo.
         if (((row.state === 'valid') && !listClosed) || ((row.state === 'used') && undoButton)) {
             var used = row.state === 'used';
-            var button = make('button', 'pg-button flex-shrink-0 h-auto py-5 align-self-start d-print-none ' + (used ? 'pg-button-ghost' : 'pg-button-quiet'), used ? texts.undo : texts.check_in);
+            var button = make('button', 'pg-button flex-shrink-0 h-auto py-5 align-self-start pg-print-none ' + (used ? 'pg-button-ghost' : 'pg-button-quiet'), used ? texts.undo : texts.check_in);
 
             button.type = 'button';
             button.setAttribute('aria-label', button.textContent + ': ' + row.name + ', ' + row.of);

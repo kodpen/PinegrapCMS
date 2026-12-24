@@ -274,13 +274,13 @@ if (!pg_event_tickets_ready()) {
         <p class="pg-text-2 mt-3 mb-0" id="check_in_counts" aria-live="polite"></p>
     </div>
     <div id="check_in_work" class="d-none" style="scroll-margin-top:5rem;">
-        <div class="pg-card p-5 mb-4 d-none" id="check_in_answer" role="status" aria-live="assertive" style="scroll-margin-block:5rem 1rem;background-image:linear-gradient(color-mix(in srgb,var(--pg-tone) 24%,transparent),color-mix(in srgb,var(--pg-tone) 24%,transparent));">
+        <div class="pg-card p-5 mb-4 pg-print-none d-none" id="check_in_answer" role="status" aria-live="assertive" style="scroll-margin-block:5rem 1rem;background-image:linear-gradient(color-mix(in srgb,var(--pg-tone) 24%,transparent),color-mix(in srgb,var(--pg-tone) 24%,transparent));">
             <span class="pg-pill" id="check_in_answer_pill"></span>
             <h2 class="pg-title-screen mt-2 mb-1" id="check_in_answer_title"></h2>
             <p class="mb-0" id="check_in_answer_detail"></p>
             ' . (pg_check_in_may_undo($user) ? '<button type="button" class="pg-button pg-button-ghost pg-button-sm mt-3 d-none" id="check_in_undo">' . h($texts['undo']) . '</button>' : '') . '
         </div>
-        <div class="pg-card p-5 mb-4">
+        <div class="pg-card p-5 mb-4 pg-print-none">
             <video id="check_in_video" class="w-100 d-none mb-3" style="aspect-ratio:1;object-fit:cover;border-radius:var(--pg-radius-card);" muted playsinline aria-label="' . h(lang('Camera')) . '"></video>
             <div class="d-flex flex-wrap gap-2 mb-3">
                 <button type="button" class="pg-button pg-button-fill flex-grow-1" id="check_in_camera"><span class="bi bi-qr-code-scan" aria-hidden="true"></span> <span class="pg-btn-label">' . h($texts['scan']) . '</span></button>
@@ -297,7 +297,7 @@ if (!pg_event_tickets_ready()) {
         <section class="pg-card p-5 mb-4" aria-labelledby="check_in_list_title">
             <div class="d-flex align-items-center gap-2 mb-3">
                 <h2 class="pg-title-section flex-grow-1 mb-0" id="check_in_list_title">' . h(lang('Guests')) . '</h2>
-                <button type="button" class="pg-icon-button" id="check_in_reload" title="' . h(lang('Load again')) . '" aria-label="' . h(lang('Load again')) . '"><span class="bi bi-arrow-clockwise" aria-hidden="true"></span></button>
+                <button type="button" class="pg-icon-button pg-print-none" id="check_in_reload" title="' . h(lang('Load again')) . '" aria-label="' . h(lang('Load again')) . '"><span class="bi bi-arrow-clockwise" aria-hidden="true"></span></button>
             </div>
             <input type="search" class="pg-input mb-3" id="check_in_search" aria-label="' . h(lang('Search guests')) . '" placeholder="' . h(lang('Name, phone or order number')) . '" autocomplete="off">
             <div class="pg-seg pg-seg-tall pg-seg-wrap mb-3" role="group" aria-label="' . h(lang('Filter guests')) . '">' . $filters . '</div>
@@ -306,7 +306,7 @@ if (!pg_event_tickets_ready()) {
             <div id="check_in_results"></div>
             <p class="pg-text-2 mt-3 mb-0 d-none" id="check_in_list_note" role="status"></p>
             <button type="button" class="pg-button pg-button-quiet w-100 mt-3 d-none" id="check_in_more">' . h($texts['more']) . '</button>
-            <div class="d-flex flex-wrap gap-2 mt-3 d-print-none">
+            <div class="d-flex flex-wrap gap-2 mt-3 pg-print-none">
                 <a class="pg-button pg-button-ghost" id="check_in_csv" href="' . h($file_url) . '"><i class="bi bi-filetype-csv" aria-hidden="true"></i>' . h(lang('Download CSV')) . '</a>
                 <span id="check_in_excel">' . pg_list_excel_link($file_url, 'pg-button pg-button-ghost') . '</span>
             </div>
