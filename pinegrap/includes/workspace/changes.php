@@ -6187,14 +6187,11 @@ function ws_change_write_product($viewer, $action, $record, $values)
             return array('ok' => false, 'error' => lang('The product could not be created.'), 'id' => 0);
         }
 
-        // The rule of a new product's Taxable box.
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_product_tax.php');
-
         // The same starting row the external API's create writes: not on sale
-        // unless the proposal says so, taxable unless it is a gift card,
+        // unless the proposal says so, taxable (ws_ps_new_taxable()),
         // shippable, no stock tracking.
         $product = array(
-            'name' => $values['name'], 'enabled' => '0', 'price' => 0, 'taxable' => pg_new_product_taxable(true, !empty($values['gift_card'])) ? '1' : '0', 'shippable' => '1', 'free_shipping' => '0',
+            'name' => $values['name'], 'enabled' => '0', 'price' => 0, 'taxable' => ws_ps_new_taxable($values) ? '1' : '0', 'shippable' => '1', 'free_shipping' => '0',
             'title' => '', 'short_description' => '', 'meta_description' => '', 'brand' => '', 'gtin' => '', 'mpn' => '', 'keywords' => '',
             'weight' => 0, 'length' => 0, 'width' => 0, 'height' => 0, 'inventory' => '0', 'inventory_quantity' => 0,
             'user' => (int) $viewer['id'], 'full_description' => '', 'meta_keywords' => '', 'notes' => '', 'details' => '',

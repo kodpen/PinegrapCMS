@@ -54,6 +54,28 @@ function ws_ps_names()
 }
 
 /**
+ * Whether a new product starts taxable: what the change says of tax wins; a
+ * gift card it says nothing of starts without, as on Add Product, since tax
+ * is taken when the card is spent. A rate or a rate class given is said too:
+ * it would do nothing on an untaxed product. Pure.
+ *
+ * @param array $values the change's values
+ * @return bool
+ */
+function ws_ps_new_taxable($values)
+{
+    if (isset($values['taxable'])) {
+        return (bool) $values['taxable'];
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_product_tax.php');
+
+    $said = (((string) ($values['tax_rate'] ?? '')) !== '') || (((string) ($values['tax_class'] ?? '')) !== '');
+
+    return pg_new_product_taxable(true, !empty($values['gift_card']) && !$said);
+}
+
+/**
  * The product screen's settings around these that neither the change nor the
  * route writes: column of products => the reason's file, as the rows of
  * ws_ai_parity_writes() name it. Pure.

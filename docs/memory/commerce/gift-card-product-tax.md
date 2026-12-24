@@ -17,7 +17,7 @@ module: gift_card_product_tax
 ## Which other ways write a product?
 - Products sheet: a row with no `taxable` column is stored untaxed, card or not (the column's default); a value in the file is kept.
 - A duplicate copies the box of its source.
-- A new gift card product by a Workspace proposal starts untaxed unless the proposal gives `taxable`; on a saved product the box stays as it is, and the assistant's guide says to give `taxable` false.
+- A new gift card product by a Workspace proposal starts untaxed unless the proposal says something of tax: `taxable`, a tax rate or a tax class (`ws_ps_new_taxable()`); on a saved product the box stays as it is, and the assistant's guide says to give `taxable` false.
 - `PATCH /products/{id}/sale-settings` writes `gift_card` on a saved product only, so the box stays; the route's text says it. `POST /products` and the import of another shop's files have no gift card field. `tests/gift_card_product_tax_test.php` turns red when one of them gains the field without asking `pg_new_product_taxable()`.
 
 ## What does Site health say?

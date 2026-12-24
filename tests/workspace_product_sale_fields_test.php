@@ -191,16 +191,23 @@ function test_workspace_product_sale_fields_a_set_is_no_condition()
 	pg_assert_contains("'sale_values'", pg_test_function_source('ws_scheduled_record_types'));
 }
 
-// A new gift card product starts without tax, as on Add Product; a tax the
-// change names is kept, since the fields given are laid over the row.
+// A new gift card product starts without tax, as on Add Product; whatever the
+// change says of tax wins.
 function test_workspace_product_sale_fields_new_gift_card_untaxed()
 {
-	$write = pg_test_function_source('ws_change_write_product');
-	$row = strpos($write, "'taxable' => pg_new_product_taxable(true, !empty(\$values['gift_card'])) ? '1' : '0'");
+	foreach (array(
+		array(array(), true, 'an ordinary product'),
+		array(array('gift_card' => false), true, 'no gift card'),
+		array(array('gift_card' => true), false, 'a gift card, tax not said'),
+		array(array('gift_card' => true, 'tax_rate' => ''), false, 'an empty rate says nothing'),
+		array(array('gift_card' => true, 'taxable' => true), true, 'taxable said'),
+		array(array('gift_card' => true, 'taxable' => false, 'tax_rate' => '19'), false, 'not taxable said'),
+		array(array('gift_card' => true, 'tax_rate' => '19'), true, 'a rate said'),
+		array(array('gift_card' => true, 'tax_class' => 'reduced'), true, 'a rate class said'),
+		array(array('taxable' => false), false, 'an ordinary product not taxed'),
+	) as $case) {
+		pg_assert_same($case[1], ws_ps_new_taxable($case[0]), $case[2]);
+	}
 
-	$loaded = strpos($write, '/includes/fn/gift_card_product_tax.php');
-
-	pg_assert_true($row !== false, 'the starting row asks the rule');
-	pg_assert_true(($loaded !== false) && ($loaded < $row), 'and loads it first');
-	pg_assert_true($row < strpos($write, 'foreach ($values as $name => $value)'), 'before the fields given');
+	pg_assert_contains("'taxable' => ws_ps_new_taxable(\$values) ? '1' : '0'", pg_test_function_source('ws_change_write_product'));
 }
