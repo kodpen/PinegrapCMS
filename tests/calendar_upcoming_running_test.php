@@ -127,3 +127,15 @@ function test_calendar_upcoming_feed_asks_the_one_measure()
 
 	pg_assert_contains('!pg_calendar_occurrence_ended($event_start_date, $event_start_date_and_time, (string) $calendar_event[\'end_time\'], $now)', $feed);
 }
+
+// A tour sold a year ahead stood under "Thursday, June 10": nobody could
+// tell this June from the next.
+function test_calendar_upcoming_day_of_another_year_names_it()
+{
+	pg_assert_same(lang('June') . ' 10', pg_calendar_upcoming_day('2026-06-10', 'month_day', '2026'));
+	pg_assert_same('10 ' . lang('June'), pg_calendar_upcoming_day('2026-06-10', 'day_month', '2026'));
+	pg_assert_same(lang('June') . ' 10, 2027', pg_calendar_upcoming_day('2027-06-10', 'month_day', '2026'));
+	pg_assert_same('10 ' . lang('June') . ' 2027', pg_calendar_upcoming_day('2027-06-10', 'day_month', '2026'));
+	pg_assert_same('31 ' . lang('December') . ' 2025', pg_calendar_upcoming_day('2025-12-31', 'day_month', '2026'), 'one that began last year and still runs');
+	pg_assert_contains("pg_calendar_upcoming_day(\$event['event_start_date'], DATE_FORMAT, date('Y'))", calendar_upcoming_running_test_view());
+}
