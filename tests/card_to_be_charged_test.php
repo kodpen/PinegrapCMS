@@ -221,6 +221,7 @@ function test_card_to_be_charged_sql_keeps_what_the_pills_say()
 		$db = new PDO('sqlite::memory:');
 		$db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 		$db->exec('CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, type TEXT, payment_method TEXT, transaction_id TEXT, paid_at INT, total INT, refunded_amount INT, erp_on_account INT, gift_card_short INT, order_date INT, last_modified_timestamp INT)');
+		$db->exec('CREATE TABLE order_items (order_id INT, ship_to_id INT)');
 
 		foreach ($samples as $id => $sample) {
 			$values = array($id);
@@ -228,6 +229,7 @@ function test_card_to_be_charged_sql_keeps_what_the_pills_say()
 				$values[] = $sample[0][$column];
 			}
 			$db->prepare('INSERT INTO orders VALUES (?' . str_repeat(', ?', count($columns)) . ', 0)')->execute($values);
+			$db->exec('INSERT INTO order_items VALUES (' . (int) $id . ', 1)');
 		}
 
 		$ids = function ($where) use ($db) {

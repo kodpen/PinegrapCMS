@@ -193,9 +193,14 @@ function erp_template_scalar($value)
 
 /**
  * A DATE column for the page: an unset date prints nothing rather than a
- * formatted zero.
+ * formatted zero. While a language is held for an outsider the day is
+ * written that language's way.
+ *
+ * @param string $value
+ * @param string $type  'date' or 'date and time'
+ * @return string
  */
-function erp_document_date($value)
+function erp_document_date($value, $type = 'date')
 {
     $value = (string) $value;
 
@@ -203,7 +208,11 @@ function erp_document_date($value)
         return '';
     }
 
-    return (string) prepare_form_data_for_output($value, 'date', false);
+    if (pg_tr_held_language() !== '') {
+        return (string) prepare_form_data_for_output($value, $type, false, pg_sw_default_date_format($type));
+    }
+
+    return (string) prepare_form_data_for_output($value, $type, false);
 }
 
 /**
@@ -328,7 +337,7 @@ function erp_invoice_seller_kept($invoice)
 }
 
 /**
- * The captions the printed invoice carries, in the site language.
+ * The captions the printed invoice carries, in the document's language.
  *
  * The template holds no words of its own: every heading, column title and
  * footer caption is read from here as {{label.name}}, so the built-in
@@ -754,9 +763,9 @@ function erp_invoice_document_data($invoice_id, $source = null)
             'vat' => erp_line_tax_label('tax', $totals['has_tax2']),
             'vat_amount' => erp_line_tax_label('amount', $totals['has_tax2']),
         ), is_array($source) ? (array) ($source['label'] ?? array()) : array()),
-        'language' => defined('SOFTWARE_LANGUAGE') ? (string) SOFTWARE_LANGUAGE : 'en',
+        'language' => (string) lang(array('info' => '')),
         'paper' => erp_paper_size(),
-        'generated_at' => (string) prepare_form_data_for_output(date('Y-m-d H:i:s'), 'date and time', false),
+        'generated_at' => erp_document_date(date('Y-m-d H:i:s'), 'date and time'),
     );
 }
 
@@ -800,7 +809,8 @@ function erp_invoice_template()
 }
 
 /**
- * The invoice as a complete HTML document.
+ * The invoice as a complete HTML document, in the language of its order or
+ * its account (erp_mail_invoice_lang()).
  *
  * @param int         $invoice_id
  * @param string|null $template  a template to try instead of the saved one
@@ -808,17 +818,21 @@ function erp_invoice_template()
  */
 function erp_invoice_html($invoice_id, $template = null)
 {
-    $data = erp_invoice_document_data($invoice_id);
+    $invoice = erp_mail_invoice($invoice_id);
 
-    if ($data === false) {
+    if ($invoice === null) {
         return false;
     }
 
-    if (!is_string($template)) {
-        $template = erp_invoice_template();
-    }
+    return erp_mail_invoice_lang($invoice, function () use ($invoice_id, $template) {
+        $data = erp_invoice_document_data($invoice_id);
 
-    return erp_invoice_html_render($template, $data);
+        if ($data === false) {
+            return false;
+        }
+
+        return erp_invoice_html_render(is_string($template) ? $template : erp_invoice_template(), $data);
+    });
 }
 
 /**
@@ -926,7 +940,9 @@ function erp_invoice_pdf($html)
     $options->setLogOutputFile('');
 
     $dompdf = new \Dompdf\Dompdf($options);
-    $dompdf->loadHtml(erp_invoice_pdf_prepare_html((string) $html), 'UTF-8');
+    $html = erp_invoice_pdf_prepare_html((string) $html);
+    pg_pdf_rtl_prepare($dompdf, $html);
+    $dompdf->loadHtml($html, 'UTF-8');
     $dompdf->setPaper(erp_paper_size(), 'portrait');
     $dompdf->render();
 

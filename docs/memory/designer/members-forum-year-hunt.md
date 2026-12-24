@@ -11,7 +11,7 @@ description: Bug hunt of a members' forum's first year (Forum and Social templat
 
 ## What was opened?
 - #19359 a disabled member still gets the answer e-mails; #19360 a reply hidden and shown again is mailed again; #19365 the broken picture of a file in no folder; #19364 the answer e-mail does not name the topic; #19366 two untrue texts of the Social template.
-- For a decision: #19361 an erased member's topic takes other people's answers along; #19362 the topic's author cannot stop its e-mails; #19363 members cannot correct an own reply.
+- For a decision: #19361 an erased member's topic takes other people's answers along; #19362 the topic's author cannot stop its e-mails. #19363 (members could not correct an own reply) is fixed: [[comments-widget-own-edit]].
 
 ## What read clean?
 - A topic with a picture, a link, code, emoji, Turkish letters and a 200-letter word on every list, in the e-mails and the feed; the quote in the e-mail.
@@ -25,6 +25,6 @@ description: Bug hunt of a members' forum's first year (Forum and Social templat
 - 24 Forum and 19 Social pages at 390 px: no sideways scroll, no open placeholder.
 
 ## What was not tried?
-- Likes and the writer's own edit (off in both templates), the other design looks, the dark theme, real mail delivery, a MySQL server (MariaDB only), personal data erasure on the Social template.
+- Likes (off in both templates), the other design looks, the dark theme, real mail delivery, a MySQL server (MariaDB only), personal data erasure on the Social template.
 
 Related: docs/memory/designer/design-template-forum.md, docs/memory/designer/design-template-social.md

@@ -21,8 +21,8 @@ module: sms_campaigns
 - Text limit, labels, group delete: `sms-campaign-limit-and-labels.md`.
 
 ## What is not done?
-- API: `api/api-sms-campaigns.md`. No live provider run.
-- `pg_sms_marketing_permission()` scans contacts and orders per number, so a campaign of many thousand numbers queues slowly; the contact id could be passed in.
+- No live provider run. The API: `api/api-sms-campaigns.md`, `api/api-sms-campaign-write.md`.
+- Queueing asks `pg_sms_marketing_permission()` per number (a scan each), so thousands queue slowly; `pg_sms_marketing_permissions()` answers 1,000 at a time.
 
 ## Tests?
 - `tests/sms_campaign_test.php`, `tests/campaign_hold_test.php`.

@@ -5,7 +5,7 @@ module: product_parts
 ---
 
 ## Which fields, and in what shape?
-- Fields of the `product` kind in `ws_change_types()`, update only but for `images` and `zone_ids` (`ws_pr_create_names()`), which a create may carry too (AC3, `assistant-picture-card.md`); a create carrying another one is refused: "set once the product is made". A job's `product_new` answers the same (`ws_assist_rn_check()`, #17838).
+- Fields of the `product` kind in `ws_change_types()`, on an update and on a create (`new-product-options-prices-address.md`; pictures: `assistant-picture-card.md`).
 - `images` (kind images, [30, 100], `__images`): the whole list of file names, the main picture first; a site address is read as its file name; the empty list takes every picture off.
 - `options` (kind options, 20, `__options`): a list of {attribute_id, option_id} or an object attribute => option; one per attribute, written in that order.
 - `compare_at_price` (money, column `compare_at_price`): 0 takes the "was" price off (`pg_compare_at_price_value()`); offered only where `pg_compare_at_price_ready()`.
@@ -26,7 +26,7 @@ module: product_parts
 - The record drawer draws no input for pictures, options, prices by market or zones (`ws_quick_edit_fields()`); a bulk change skips them (`__` columns) but pictures (`product-pictures-card.md`); no condition reads them (`ws_scheduled_record_types()`), a flow's change box writes them whole.
 - The card shows a list as one row ("3 pictures: a.jpg, …").
 - What the assistants are told of these fields: `assistant-product-guide.md`. No tool lists the markets, so a market id is known only from the prices a product already has.
-- Bundle, stock by location, order form, subscription, gift card, customs, feed and Merchant Center switches stay the product screen's.
+- Order form, subscription, gift card, feed and Merchant Center switches stay the product screen's. The rest: `product-change-all-fields.md`.
 
 ## What guards it?
 - tests/workspace_product_reach_test.php; tests/workspace_product_reach_pictures_test.php (pictures via `pg_product_more_images()`, #16868); tests/workspace_change_limits_test.php (address against products.address_name); tests/workspace_flows_parity_test.php.

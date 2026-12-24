@@ -1766,7 +1766,7 @@ $letter_comments = array(
     'show_date'     => true,
     'login'         => true,
     'email_page'    => '{{tab:email_reply}}',
-    'email_subject' => lang('There is a new letter on a story you follow'),
+    'email_subject' => pg_comment_mail_subject(lang('There is a new letter on a story you follow'), 'title'),
     'notify_email'  => '{{site_email}}',
 );
 // The messages between an author and the editors under a sent story, and
@@ -1778,7 +1778,7 @@ $desk_comments = array(
     'show_date'     => true,
     'login'         => true,
     'email_page'    => '{{tab:email_desk_message}}',
-    'email_subject' => lang('New message about a story sent to the magazine'),
+    'email_subject' => pg_comment_mail_subject(lang('New message about a story sent to the magazine'), 'title'),
     'notify_email'  => '{{site_email}}',
 );
 $conversation_comments = array(
@@ -1788,7 +1788,7 @@ $conversation_comments = array(
     'show_date'     => true,
     'login'         => true,
     'email_page'    => '{{tab:email_reply}}',
-    'email_subject' => lang('There is a new reply to your conversation'),
+    'email_subject' => pg_comment_mail_subject(lang('There is a new reply to your conversation'), 'topic'),
     'notify_email'  => '{{site_email}}',
 );
 
@@ -3089,6 +3089,7 @@ foreach ($mail_pages as $m) {
 // inside var().
 $mail_comment_tree = $widget_root(array(
     $el('div', '', lang('Comment List'), array(
+        pg_sw_part_comment_mail_about(),
         $loop(array(
             $mail_box(array(
                 $el('p', 'mb-1', lang('Name Line'), array(
@@ -3603,11 +3604,10 @@ $widgets['author_list'] = $article_list('author', 10, 0, array($f('byline', 'is 
         $el('div', 'pm-river', lang('List'), array($loop(array($river_card('h3', 'section', $head(1)))))),
     ), $show_when('has_filter_value'))),
     array('filter_title' => lang('Stories by {value}')));
-// Under the story: the four newest live stories (the open one may be among
-// them: a list cannot leave the record of the page out). Two to a row from
-// the phone up, so four cards do not stack into a long column.
-$widgets['article_more'] = $article_list('blog_post', 4, 4, array(),
-    lang('No live stories yet.'),
+// Under the story: the four newest live stories but the one being read. Two
+// to a row from the phone up, so four cards do not stack into a long column.
+$widgets['article_more'] = $article_list('blog_post', 4, 4, array($f('reference_code', 'is not equal to', '', 'shown record', '')),
+    lang('No other stories yet.'),
     array($el('div', 'row row-cols-2 g-3 g-lg-4', lang('List'), array(
         $loop(array($el('div', 'col', lang('Column'), array($landscape_card($head(2)))))),
     ))));
@@ -4884,7 +4884,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Long-Read Magazine'),
-    'version'     => '1.6.1',
+    'version'     => '1.6.3',
     'framework'   => 'bootstrap5',
     'order'       => 80,
     'icon'        => 'bi-journal-richtext',

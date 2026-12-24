@@ -478,6 +478,135 @@ function erp_account_address_too_long($address)
 }
 
 /**
+ * A document language as the site knows it: the code of the site's own
+ * language or of one it serves, '' for blank and for any other - a language
+ * the site has since removed reads as blank, which is the site's language.
+ *
+ * @param mixed         $code
+ * @param string[]|null $served  the languages the site serves besides its
+ *                               own; null reads them
+ * @return string
+ */
+function erp_account_language_known($code, $served = null)
+{
+    $code = is_string($code) ? trim($code) : '';
+
+    if ($code === '') {
+        return '';
+    }
+
+    foreach (array_merge(array(pg_tr_source_language()), is_array($served) ? $served : pg_tr_served_languages()) as $language) {
+        if (strcasecmp((string) $language, $code) === 0) {
+            return (string) $language;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * Whether the accounts table has the document language yet: code runs
+ * before the update has added the column.
+ *
+ * @return bool
+ */
+function erp_account_language_ready()
+{
+    return function_exists('waf_table_has_column') && waf_table_has_column('erp_accounts', 'language');
+}
+
+/**
+ * The language of an account: what everything written to it is written in.
+ * The only reader of the column for a mail, a text message or a document;
+ * they pass its answer to erp_outsider_lang().
+ *
+ * @param int $account_id
+ * @return string  '' for the site's language
+ */
+function erp_account_language($account_id)
+{
+    if (((int) $account_id <= 0) || !erp_account_language_ready()) {
+        return '';
+    }
+
+    return erp_account_language_known(db_value("SELECT language FROM erp_accounts WHERE id = '" . (int) $account_id . "' LIMIT 1"));
+}
+
+/**
+ * The languages an account can be written to in, for a form and an import:
+ * the site's own first, then those it serves.
+ *
+ * @return array  code => name in that language
+ */
+function erp_account_language_options()
+{
+    pg_tr_load();
+    $options = array();
+
+    foreach (array_merge(array(pg_tr_source_language()), pg_tr_served_languages()) as $code) {
+        $options[(string) $code] = pg_tr_language_label((string) $code);
+    }
+
+    return $options;
+}
+
+/**
+ * The language a spreadsheet's cell names: a code, or the name in the
+ * language itself, in English or in the language of the panel.
+ *
+ * @param string     $value
+ * @param array|null $options  erp_account_language_options(); null reads them
+ * @return string|null  the code, '' for an empty cell, null for one that
+ *                      names no language of the site
+ */
+function erp_account_language_parse($value, $options = null)
+{
+    $value = mb_strtolower(trim((string) $value), 'UTF-8');
+
+    if ($value === '') {
+        return '';
+    }
+
+    pg_tr_load();
+    $known = pg_tr_known_languages();
+
+    foreach (is_array($options) ? $options : erp_account_language_options() as $code => $label) {
+        $names = array((string) $code, (string) $label);
+
+        if (isset($known[$code])) {
+            $names[] = $known[$code][0];
+            $names[] = $known[$code][1];
+            $names[] = lang($known[$code][0]);
+        }
+
+        foreach ($names as $name) {
+            if (mb_strtolower($name, 'UTF-8') === $value) {
+                return (string) $code;
+            }
+        }
+    }
+
+    return null;
+}
+
+/**
+ * Runs $build in the language an outsider is written to in - a customer or
+ * a supplier - and gives the request its own back. Everything of a mail and
+ * of the document attached to it is built inside: the subject, the text,
+ * the dates and the numbers. The panel's or the job's language never shows.
+ *
+ * @param string   $language  erp_account_language(); '' for the site's
+ * @param callable $build
+ * @return mixed  what $build returns
+ */
+function erp_outsider_lang($language, callable $build)
+{
+    $language = (string) $language;
+
+    return ($language === '') ? pg_site_lang($build) : pg_tr_hold_language($language, $build);
+}
+
+/**
  * Create or update an account. An address longer than the account holds is
  * refused, never cut.
  *
@@ -566,6 +695,14 @@ function erp_account_save($data)
         if (array_key_exists('invoice_mail', $data)) {
             $columns['invoice_mail'] = !empty($data['invoice_mail']) ? 1 : 0;
         }
+    }
+
+    // What the account is written to in; a language the site does not have
+    // is written as blank, the site's own. Left out of $data, the account
+    // keeps what it has.
+    if (array_key_exists('language', $data)
+        && function_exists('waf_table_has_column') && waf_table_has_column('erp_accounts', 'language')) {
+        $columns['language'] = erp_account_language_known($data['language']);
     }
 
     // Days a supplier takes from order to invoice, typed on the card; 0 is
@@ -805,7 +942,7 @@ function erp_account_for_contact($contact_id, $created_by = 0, $order = null, &$
         erp_account_keep_taxpayer_answer((int) $result['id'], $registered);
 
         if ((string) $data['title'] !== $typed_title) {
-            log_activity(lang(array(
+            log_activity(pg_log_lang(array(
                 'string' => 'erp account ({var:1}) was opened under the name GİB registers for its tax number instead of {var:2}',
                 'vars' => array((string) $data['title'], $typed_title),
             )));
@@ -846,7 +983,8 @@ function erp_account_data_for_contact($contact_id, $order = null)
  * who chose not to update it, or an order placed against a bare card, would
  * otherwise open an account called "#<contact>" with no address, and the
  * invoice would go out made out to nobody. Only empty fields are filled: a
- * card that names someone keeps its name.
+ * card that names someone keeps its name. The language the order was placed
+ * in becomes the account's document language.
  *
  * @param array $data        erp_account_data_from_contact() output
  * @param array $order       The orders row
@@ -887,6 +1025,15 @@ function erp_account_data_with_order($data, $order, $contact_id)
 
     if (trim((string) $data['phone']) === '') {
         $data['phone'] = trim((string) ($order['billing_phone_number'] ?? ''));
+    }
+
+    // The language the customer ordered in; the site's own stays blank.
+    if (trim((string) ($order['legal_acceptance'] ?? '')) !== '') {
+        $language = pg_order_legal_acceptance_read($order['legal_acceptance'], '', 0, pg_tr_served_languages())['language'];
+
+        if ($language !== '') {
+            $data['language'] = $language;
+        }
     }
 
     return $data;
@@ -1278,11 +1425,11 @@ function erp_account_contact_log($account_id, $before, $after)
     }
 
     if ((int) $before > 0) {
-        log_activity(lang(array('string' => 'contact #{var:1} was unlinked from erp account #{var:2}', 'vars' => array((int) $before, (int) $account_id))));
+        log_activity(pg_log_lang(array('string' => 'contact #{var:1} was unlinked from erp account #{var:2}', 'vars' => array((int) $before, (int) $account_id))));
     }
 
     if ((int) $after > 0) {
-        log_activity(lang(array('string' => 'contact #{var:1} was linked to erp account #{var:2}', 'vars' => array((int) $after, (int) $account_id))));
+        log_activity(pg_log_lang(array('string' => 'contact #{var:1} was linked to erp account #{var:2}', 'vars' => array((int) $after, (int) $account_id))));
     }
 }
 

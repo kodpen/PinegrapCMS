@@ -2399,7 +2399,7 @@ function pg_contact_quick_save($user_id, $first_name, $last_name, $mobile_phone 
     }
 
     if (function_exists('log_activity')) {
-        log_activity(lang(array('string' => 'user ({var:1}) completed their address book details', 'vars' => (string) $user['user_username'])), (string) $user['user_username']);
+        log_activity(pg_log_lang(array('string' => 'user ({var:1}) completed their address book details', 'vars' => (string) $user['user_username'])), (string) $user['user_username']);
     }
 
     return array('ok' => true, 'error' => '');
@@ -2978,6 +2978,76 @@ function pg_affiliate_approved_event($contact_id, $affiliate_code, $affiliate_na
         'affiliate_code' => (string) $affiliate_code,
         'affiliate_name' => ((string) $affiliate_name !== '') ? (string) $affiliate_name : null,
     );
+}
+
+/**
+ * What affiliate.applied carries: the applicant's contact, the code and the
+ * name applied with. Pure.
+ *
+ * @param int    $contact_id
+ * @param string $affiliate_code
+ * @param string $affiliate_name
+ * @return array
+ */
+function pg_affiliate_applied_event($contact_id, $affiliate_code, $affiliate_name)
+{
+    return array(
+        'id'             => (int) $contact_id,
+        'affiliate_code' => (string) $affiliate_code,
+        'affiliate_name' => ((string) $affiliate_name !== '') ? (string) $affiliate_name : null,
+    );
+}
+
+/**
+ * Which event a stored send of the affiliate sign-up form gives: one at
+ * most. Pure.
+ *
+ * @param mixed $was_approved contacts.affiliate_approved before the send, null for a new contact
+ * @param mixed $is_approved  the value stored
+ * @param bool  $unchanged    a waiting application was sent again as it stands
+ * @return string 'affiliate.approved' when the program approved by itself,
+ *                'affiliate.applied' when the applicant is left waiting,
+ *                '' for an affiliate already approved or an unchanged send
+ */
+function pg_affiliate_sign_up_event($was_approved, $is_approved, $unchanged)
+{
+    if (pg_affiliate_switch_moved($was_approved, $is_approved) === 'on') {
+        return 'affiliate.approved';
+    }
+
+    return (((int) $is_approved === 1) || $unchanged) ? '' : 'affiliate.applied';
+}
+
+/**
+ * Announces a stored send of the affiliate sign-up form. A failure on the
+ * way, a failed query included, is logged and goes no further: the
+ * application is stored, and the applicant's page must follow.
+ *
+ * @param string $event pg_affiliate_sign_up_event()
+ * @param int    $contact_id
+ * @param string $affiliate_code
+ * @param string $affiliate_name
+ */
+function pg_announce_affiliate_sign_up($event, $contact_id, $affiliate_code, $affiliate_name)
+{
+    // A failed query would end the request on the error screen.
+    $throws = pg_error_throws();
+    pg_error_throws(true);
+
+    try {
+        if ($event === 'affiliate.approved') {
+            pg_announce('affiliate.approved', pg_affiliate_approved_event($contact_id, $affiliate_code, $affiliate_name));
+        } elseif ($event === 'affiliate.applied') {
+            pg_announce('affiliate.applied', pg_affiliate_applied_event($contact_id, $affiliate_code, $affiliate_name));
+        }
+    } catch (\Throwable $exception) {
+        log_activity(pg_log_lang(array(
+            'string' => 'The affiliate application of contact {var:1} could not be announced: {var:2}',
+            'vars'   => array((int) $contact_id, $exception->getMessage()),
+        )), 'UNKNOWN');
+    } finally {
+        pg_error_throws($throws);
+    }
 }
 
 /**

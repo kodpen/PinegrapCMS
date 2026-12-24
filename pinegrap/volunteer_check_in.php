@@ -57,8 +57,11 @@ if (!isset($vc_input['c'])) {
         'scan'      => lang('Scan the poster'),
         'stop'      => lang('Stop camera'),
         'aim'       => lang('Hold the QR poster of your place in front of the camera.'),
-        'no_reader' => lang('This browser cannot read QR codes. Open your phone\'s camera and point it at the poster.'),
-        'no_camera' => lang('The camera could not be opened. Allow it for this site, or open your phone\'s camera and point it at the poster.'),
+        'loading'   => lang('Loading…'),
+        'camera'    => pg_qr_scan_texts(
+            lang('Open your phone\'s camera and point it at the poster.'),
+            lang('The camera could not be opened. Allow it for this site, or open your phone\'s camera and point it at the poster.'),
+            lang('This browser cannot read QR codes. Open your phone\'s camera and point it at the poster.')),
         'other'     => lang('This is not a volunteer poster of this site.'),
     );
 
@@ -67,11 +70,12 @@ if (!isset($vc_input['c'])) {
         . '<video id="vc_video" class="w-100 d-none mb-3" style="aspect-ratio:1;object-fit:cover;border-radius:var(--pg-radius-card);" muted playsinline aria-label="' . h(lang('Camera')) . '"></video>'
         . '<button type="button" class="pg-button pg-button-fill w-100" id="vc_camera"><span class="bi bi-qr-code-scan" aria-hidden="true"></span> <span class="pg-btn-label">' . h($vc_texts['scan']) . '</span></button>'
         . '<p class="small fg-secondary mt-3 mb-0" id="vc_hint" aria-live="polite"></p></div>'
+        . pg_qr_scan_script()
         . '<script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/volunteer_check_in.js?v=' . filemtime(PG_FUNCTIONS_DIR . '/assets/js/volunteer_check_in.js') . '"></script>');
     exit;
 }
 
-$vc_programme = pg_volunteer_poster_code_valid($vc_programme_id, $vc_place, $vc_input['c'], (string) ENCRYPTION_KEY) ? pg_volunteer_programme_get($vc_programme_id) : null;
+$vc_programme = pg_volunteer_poster_code_valid($vc_programme_id, $vc_place, $vc_input['c'], pg_encryption_key_now()) ? pg_volunteer_programme_get($vc_programme_id) : null;
 
 if ($vc_programme === null) {
     set_response_code(404);

@@ -1090,6 +1090,8 @@ function api_product_groups_variant_sets_create($params) {
 
 	$owner_id = (int)$app['owner']['id'];
 
+	$params = api_product_measures_or_fail($params);
+
 	$common = api_products_create_defaults($owner_id);
 	$common['enabled']   = !empty($params['enabled']) ? '1' : '0';
 	$common['keywords']  = isset($params['keywords']) ? (string)$params['keywords'] : '';

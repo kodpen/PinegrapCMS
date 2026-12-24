@@ -22,6 +22,6 @@ module: order_report
 - The orders' own discount (`orders.discount`), as in every grouping. What a product discount or a gift took off is inside the line's price and is not kept (`order-report-level-storage.md`); the line under the table says it.
 
 ## Which doors list the levels?
-- The report screen and its ready reports strip ("Sales by offer") only. Order Reports has no export and no scheduled sending; printing is the browser's; `GET /reports/sales` and its MCP tool group by day or month only.
+- The report screen and its ready reports strip ("Sales by offer") only. Order Reports has no export and no scheduled sending; printing is the browser's; `GET /reports/sales` and its MCP tool group by offer too (docs/memory/api/api-sales-report-group-by.md).
 
 Related: docs/memory/commerce/order-report-screen.md, docs/memory/commerce/order-report-level-storage.md, docs/memory/commerce/offer-use-at-submit.md

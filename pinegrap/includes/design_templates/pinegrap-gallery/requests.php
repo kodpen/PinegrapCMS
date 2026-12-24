@@ -208,7 +208,7 @@ $request_pages[] = array(
 
 // One enquiry: the enquiry, its status and the messages.
 $request_pages[] = $request_view('enquiry_view', lang('artwork-enquiry'), lang('Artwork Enquiry'),
-    'enquiry_detail', 'enquiry_messages', lang('There is a new message about your enquiry'));
+    'enquiry_detail', 'enquiry_messages', pg_comment_mail_subject(lang('There is a new message about your enquiry'), 'artwork'));
 
 // My Enquiries: the visitor's own enquiries (for the staff, everybody's).
 $request_pages[] = $my_list_page('my_enquiries', lang('my-enquiries'), lang('My Enquiries'),
@@ -297,7 +297,7 @@ $request_pages[] = array(
 
 // One private viewing request: the request, its status and the messages.
 $request_pages[] = $request_view('viewing_view', lang('private-viewing'), lang('Private Viewing'),
-    'viewing_detail', 'viewing_messages', lang('There is a new message about your private viewing'));
+    'viewing_detail', 'viewing_messages', pg_comment_mail_subject(lang('There is a new message about your private viewing'), 'exhibition'));
 
 $request_pages[] = $my_list_page('my_viewings', lang('my-private-viewings'), lang('My Private Viewings'),
     lang('Your private viewing requests, their status and the gallery\'s answers, newest first.'),

@@ -29,7 +29,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /**
  * Column specs finished for a list: a column the screen's sort menu
  * does not offer is not sortable, and a column with a quick edit field gets
- * that field's input.
+ * that field's input, a whole number and a decimal alike a number's.
  *
  * @param array $specs        key => spec, as pg_list_table_printed() takes them
  * @param array $sort_columns the screen's sort codes => label
@@ -44,7 +44,7 @@ function pg_commerce_list_specs(array $specs, array $sort_columns, array $quick_
         }
 
         $type = $quick_edit[$key]['type'] ?? '';
-        $type = ($type === 'integer') ? 'number' : $type;
+        $type = in_array($type, array('integer', 'decimal'), true) ? 'number' : $type;
 
         if (in_array($type, pg_list_table_edit_kinds(), true)) {
             $specs[$key]['editable'] = $type;
@@ -294,13 +294,13 @@ function pg_order_list_columns($affiliate, $member_label, $profit = false)
 {
     $specs = array(
         'order_number' => array('heading' => lang('Order Number'), 'kind' => 'link'),
-        'order_date' => array('heading' => lang('Order Date'), 'kind' => 'date'),
-        'customer' => array('heading' => lang('Customer')),
-        'status' => array('heading' => lang('Status'), 'kind' => 'badge'),
+        'order_date' => array('heading' => lang('Order Date'), 'kind' => 'date', 'card' => true),
+        'customer' => array('heading' => lang('Customer'), 'card' => true),
+        'status' => array('heading' => lang('Status'), 'kind' => 'badge', 'card' => true),
         'payment' => array('heading' => lang('Payment'), 'kind' => 'badge'),
         'shipping' => array('heading' => lang('Shipping'), 'kind' => 'badge'),
         'items' => array('heading' => lang('Products')),
-        'total' => array('heading' => lang('Total'), 'kind' => 'money'),
+        'total' => array('heading' => lang('Total'), 'kind' => 'money', 'card' => true),
         'first_name' => array('heading' => lang('First Name'), 'hidden' => true),
         'last_name' => array('heading' => lang('Last Name'), 'hidden' => true),
         'type' => array('heading' => lang('Type'), 'hidden' => true),

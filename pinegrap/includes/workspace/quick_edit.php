@@ -280,8 +280,9 @@ function ws_quick_edit_fields($viewer, $type, $id)
     foreach (ws_change_fields_for($types[$type], 'update') as $name => $field) {
         // A product's pictures, options, prices by market and zones are lists
         // the drawer has no input for: the product screen and a change set
-        // them.
-        if (in_array((string) $field[0], array('images', 'options', 'market_prices', 'zones'), true)) {
+        // them, as they set the fields of product_reach_fields.php.
+        if (in_array((string) $field[0], array('images', 'options', 'market_prices', 'zones'), true)
+            || (($type === 'product') && in_array($name, ws_pf_all_names(), true))) {
             continue;
         }
 
@@ -620,8 +621,8 @@ function ws_quick_create_missing_error($type, $label)
  * The fields of a kind's create the drawer does not draw: a group's
  * products are put in from each product (its groups) or with a proposal,
  * not picked one by one in an empty group's form; a product's pictures are
- * a list the drawer has no input for, and its options, compare-at price,
- * prices by market and catalog name are set once the product is made.
+ * a list the drawer has no input for, and so are its options and its prices
+ * by market; its compare-at price and catalog name are set on its own page.
  *
  * @param string $type
  * @return string[]
@@ -629,7 +630,7 @@ function ws_quick_create_missing_error($type, $label)
 function ws_quick_create_left_out($type)
 {
     if ($type === 'product') {
-        return ws_pr_field_names();
+        return array_merge(ws_pr_field_names(), ws_pf_all_names());
     }
 
     return ($type === 'product_group') ? array('product_ids') : array();

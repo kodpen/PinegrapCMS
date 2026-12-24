@@ -357,6 +357,33 @@ function pg_sw_name_quantity_boxes($html, $name_re, $products = null)
     return $html;
 }
 
+/**
+ * Makes a text box with the digit keyboard of every number box of $html whose
+ * name matches $name_re: a number box loses a comma typed in it ("1,5" is
+ * sent as 15). Done on the finished output, so a saved layout needs no
+ * change. min and max stay for the page's scripts; scripts and comments are
+ * not read.
+ *
+ * @param string $html
+ * @param string $name_re pattern the input's name attribute must match
+ * @return string
+ */
+function pg_sw_quantity_boxes_as_text($html, $name_re)
+{
+    $html = (string)$html;
+    if (stripos($html, 'number') === false) return $html;
+    $re = '~<!--.*?-->|<(script|style|textarea)\b.*?</\1\s*>|<input\b(?:[^>"\']++|"[^"]*"|\'[^\']*\')*+>~is';
+    $out = preg_replace_callback($re, function ($m) use ($name_re) {
+        $tag = $m[0];
+        if (strncasecmp($tag, '<input', 6) !== 0) return $tag;
+        $attrs = pg_sw_tag_attributes($tag);
+        if (strtolower($attrs['type'] ?? '') !== 'number' || !preg_match($name_re, $attrs['name'] ?? '')) return $tag;
+        $tag = preg_replace('~\s(?:type|step|inputmode|autocomplete)\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s"\'>]+)~i', '', $tag);
+        return substr($tag, 0, 6) . ' type="text" inputmode="numeric" autocomplete="off"' . substr($tag, 6);
+    }, $html);
+    return ($out === null) ? $html : $out;
+}
+
 // The names the cart shows for order lines $ids, by line id: the product's
 // short description, else its name, else the name stored with the line.
 function pg_sw_order_line_names($ids)

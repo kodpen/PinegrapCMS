@@ -49,6 +49,11 @@ function get_unique_name($properties)
         // we need to make sure there are no name space conflicts in web root.
         case 'page':
         case 'file':
+            // An address that still leads to a record's replaced file.
+            if (($type === 'file') && function_exists('pg_record_old_file_kept') && pg_record_old_file_kept($name)) {
+                break;
+            }
+
             // A file's name is claimed before it is looked up: asked the
             // other way round, another request could write its record in
             // between.
@@ -446,7 +451,7 @@ function pg_file_storage_bring_home($ids)
 
     foreach ((is_array($rows) ? $rows : array()) as $row) {
         if (pg_file_storage_comes_home($row) && (pg_file_make_local($row['name']) === '')) {
-            log_activity(lang(array('string' => 'The file {var:1} could not be brought back from the object store to the disk.', 'vars' => array($row['name']))), 'UNKNOWN');
+            log_activity(pg_log_lang(array('string' => 'The file {var:1} could not be brought back from the object store to the disk.', 'vars' => array($row['name']))), 'UNKNOWN');
         }
     }
 }
@@ -2070,7 +2075,7 @@ function pg_file_store_upload($source_path, $file_name, $file_size, $options)
                 'optimization_percent' => 0);
 
             if ($image_report['changed']) {
-                log_activity(lang(array(
+                log_activity(pg_log_lang(array(
                     'string' => 'image ({var:1}) was optimized on upload ({var:2} -> {var:3})',
                     'vars'   => array(
                         $file_name,
@@ -2095,7 +2100,7 @@ function pg_file_store_upload($source_path, $file_name, $file_size, $options)
                 'image_width'  => (int) $cap_report['width'],
                 'image_height' => (int) $cap_report['height']);
 
-            log_activity(lang(array(
+            log_activity(pg_log_lang(array(
                 'string' => 'image ({var:1}) was shrunk on upload to {var:2} x {var:3} px',
                 'vars'   => array($file_name, (int) $cap_report['width'], (int) $cap_report['height']))));
         }
@@ -2123,7 +2128,7 @@ function pg_file_store_upload($source_path, $file_name, $file_size, $options)
 
     // The agency summary's customer page stores files with no one signed in
     // (includes/fn/launch_summary.php).
-    log_activity(lang(array('string' => 'file ({var:1}) was created', 'vars' => $file_name)), (string) ($_SESSION['sessionusername'] ?? ''));
+    log_activity(pg_log_lang(array('string' => 'file ({var:1}) was created', 'vars' => $file_name)), (string) ($_SESSION['sessionusername'] ?? ''));
 
     // A file uploaded from the panel is as new to an integration as one
     // posted to the API, so it is announced the same way.

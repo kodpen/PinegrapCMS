@@ -934,7 +934,8 @@ function pg_whatsapp_message_settings_script()
  */
 function pg_whatsapp_message_queue($event, $to, $values, $reference)
 {
-    $definitions = pg_whatsapp_message_events();
+    // The names are for the Site Log here; the template carries the customer's words.
+    $definitions = pg_staff_lang('pg_whatsapp_message_events');
 
     if (!isset($definitions[$event]) || (trim((string) $to) === '')) {
         return false;
@@ -955,17 +956,19 @@ function pg_whatsapp_message_queue($event, $to, $values, $reference)
     list($name, $language) = array_pad(explode('|', $settings[$event]['template'], 2), 2, '');
     $template = pg_whatsapp_template_find($name, $language);
     $values += array('store' => defined('ORGANIZATION_NAME') ? ORGANIZATION_NAME : '');
-    $filled = pg_whatsapp_message_components($template, $settings[$event]['vars'], $values);
+    $filled = pg_staff_lang(function () use ($template, $settings, $event, $values) {
+        return pg_whatsapp_message_components($template, $settings[$event]['vars'], $values);
+    });
 
     // A service message never goes with a marketing template, whose consent
     // it does not ask for.
     if ($filled['ok'] && !empty($definitions[$event]['service']) && (strtoupper((string) $template['category']) === 'MARKETING')) {
-        $filled = array('ok' => false, 'error' => lang('A service message needs a utility template.'));
+        $filled = array('ok' => false, 'error' => pg_log_lang(array('string' => 'A service message needs a utility template.')));
     }
 
     if (!$filled['ok']) {
         if (function_exists('log_activity')) {
-            log_activity(lang(array(
+            log_activity(pg_log_lang(array(
                 'string' => 'WhatsApp message "{var:1}" was not queued: {var:2}',
                 'vars'   => array($definitions[$event]['label'], $filled['error']),
             )));

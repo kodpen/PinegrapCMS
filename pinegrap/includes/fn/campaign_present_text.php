@@ -21,6 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/access_ending_mails.php');
 
 /** Seconds a saved profile spends on its waiting campaigns; the send takes the rest. */
 define('PG_CAMPAIGN_PRESENT_SECONDS', 10);
@@ -65,7 +66,7 @@ function pg_campaign_present_fields_lost($action)
  */
 function pg_campaign_present_page_from_record($action)
 {
-    return in_array((string) $action, array('order_abandoned', 'order_review_request', 'email_campaign_sent', 'credit_issued', 'credit_expiring'), true)
+    return in_array((string) $action, array('order_abandoned', 'order_review_request', 'email_campaign_sent', 'credit_issued', 'credit_expiring', 'access_ending'), true)
         || (strncmp((string) $action, 'booking_', 8) === 0);
 }
 
@@ -148,7 +149,8 @@ function pg_campaign_present_body_language($format, $body)
 
 /**
  * The language a waiting campaign was written in, when the site still
- * serves it beside its own; '' for the site's own language. A plain booking
+ * serves it beside its own; '' for the site's own language. One about an
+ * order takes the language the customer ordered in. A plain booking
  * text may show it only by the service's translated name.
  *
  * @param array $row pg_campaign_present_rows() row
@@ -156,7 +158,18 @@ function pg_campaign_present_body_language($format, $body)
  */
 function pg_campaign_present_language(array $row)
 {
+    $code = pg_auto_campaign_order_language((int) ($row['order_id'] ?? 0));
+
+    if ($code !== '') {
+        return $code;
+    }
+
     $code = pg_tr_request_language(pg_campaign_present_body_language($row['format'], $row['body']));
+
+    // The order that sold the access names the language, whatever the body shows.
+    if ($row['action'] === 'access_ending') {
+        return pg_access_ending_language(db_value("SELECT legal_acceptance FROM orders WHERE id = '" . (int) $row['order_id'] . "'"));
+    }
 
     if (($code !== '') || ($row['format'] === 'html') || (strncmp($row['action'], 'booking_', 8) !== 0) || !($languages = pg_tr_served_languages())) {
         return $code;
@@ -256,6 +269,12 @@ function pg_campaign_present_action_data(array $row)
         return $content ? array('fields' => $content['fields'], 'data' => array('store_credit' => $content['card'])) : null;
     }
 
+    if ($action === 'access_ending') {
+        $fields = pg_access_ending_present_fields((int) $row['order_id'], (int) $row['action_item_id']);
+
+        return $fields ? array('fields' => $fields, 'data' => array()) : null;
+    }
+
     if (strncmp($action, 'booking_', 8) === 0) {
         $booking = pg_booking_message_row((int) $row['action_item_id']);
 
@@ -273,15 +292,7 @@ function pg_campaign_present_action_data(array $row)
         $order_number = db_value("SELECT order_number FROM orders WHERE id = '" . (int) $row['order_id'] . "'");
         $detail_page = (string) pg_sw_catalog_detail_page_name(0);
         $targets = ($order_number && ($detail_page !== '')) ? pg_review_request_targets((int) $row['order_id']) : array();
-        $links = array();
-
-        foreach ($targets as $target) {
-            $url = pg_review_request_url(URL_SCHEME . HOSTNAME_SETTING . PATH, $detail_page, $target['address_name']);
-
-            if ($url !== '') {
-                $links[] = array('name' => $target['name'], 'url' => $url);
-            }
-        }
+        $links = pg_review_request_links($targets, $detail_page);
 
         return $links ? array(
             'fields' => pg_review_request_fields($order_number, $links),
@@ -305,10 +316,11 @@ function pg_campaign_present_page_body(array $row, array $data)
     require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
     $script_base = URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY;
-    $body = (string) get_page_content($row['profile_page_id'], '', '', 'preview', true, $data);
+    $body = pg_mail_decode_merge_fields(get_page_content($row['profile_page_id'], '', '', 'preview', true, $data));
     // Drawn in a member of staff's request it carries nothing of their session.
     $body = pg_email_campaign_without_token($body, (string) ($_SESSION['software']['token'] ?? ''));
-    $body = pg_mail_page_absolute_links(pg_mail_merge_address_hrefs($body), URL_SCHEME . HOSTNAME_SETTING);
+    $body = pg_auto_campaign_page_translated(pg_mail_merge_address_hrefs($body));
+    $body = pg_mail_page_absolute_links($body, URL_SCHEME . HOSTNAME_SETTING);
     $commercial = '';
 
     if ($row['profile_purpose'] === 'commercial') {
@@ -363,11 +375,8 @@ function pg_campaign_present_text(array $row, array &$drawn)
 
     $language = pg_campaign_present_language($row);
 
-    if (($language !== '') && !defined('FRONTEND_LANGUAGE')) {
-        // The renderer asks whether the constant is there before it reads a
-        // translation, and pg_tr_language() for the language itself, which is
-        // held below. Empty, it changes no other text of this request.
-        define('FRONTEND_LANGUAGE', '');
+    if ($language !== '') {
+        pg_auto_campaign_renderer_language();
     }
 
     $build = function () use ($row, $html, $language, &$drawn) {

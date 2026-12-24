@@ -70,7 +70,7 @@ function _widget_lists_editor_run_js($script, $stubs = '')
 		. "\n    var SW_LIST_MAX_DEPTH = 4;\n";
 	pg_assert_true(strpos($js, "\n    var SW_LIST_MAX_DEPTH = 4;\n") !== false, 'the depth is four, as the site draws');
 	pg_assert_true(strpos($cut, 'SW_LIST_SOURCES') !== false && strpos($cut, 'SW_LIST_ORDERS') !== false, 'the list tables are found');
-	foreach (array('_sdT', '_sdListIsSourced', '_sdListSpec', '_sdKindLists', '_sdListsAbove', '_sdListRowOptions', '_sdListRowLabel',
+	foreach (array('_sdT', '_sdMetricUnits', '_sdSizeUnit', '_sdListIsSourced', '_sdListSpec', '_sdKindLists', '_sdListsAbove', '_sdListRowOptions', '_sdListRowLabel',
 		'_sdListName', '_sdListStarter', '_sdProductListStarter', '_sdListStarterDepth', '_sdCalendarListStarter', '_sdOrderListStarter', '_sdCheckoutListStarter', '_sdOrderListKeyless', '_sdOrderItemListKey', '_sdListWidgetKind', '_sdListNeedsMainLoop', '_sdInMainLoopAt', '_sdListNesting', '_sdDragIsList', '_sdListPlaceOk',
 		'_sdListWrite', '_sdListFieldOf', '_sdListFieldFits', '_sdListBand', '_sdListBandIn', '_sdWithValueSid', '_sdValueSidOf', 'isDescendantOf', '_subtreeContainsLoopArea', '_sdFirstLoopArea') as $name) {
 		$fn = _widget_lists_editor_js_function($js, $name);
@@ -85,6 +85,8 @@ function _widget_lists_editor_run_js($script, $stubs = '')
 	// A part placed outside its widget (props.partOf) stands for the widget
 	// named in PART_SID by its _id (_sdPartSidAt()).
 	$parts = "var _sdPartDrawing = 0, PART_SID = {};\nfunction _sdPartSidAt(n) { return (n && PART_SID[n._id]) || 0; }\n";
+	// The sizes' labels name the site's unit, as the server's do.
+	$parts .= 'var software_metric_units = ' . (pg_site_metric_units() ? 'true' : 'false') . ";\n";
 	file_put_contents($file, $parts . $stubs . $cut . "\n" . $script);
 	$out = array();
 	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);

@@ -263,3 +263,44 @@ function test_comment_own_a_deleted_account_leaves_no_writer_on_its_comments()
 	// again after a restart) must not become the writer of these comments.
 	pg_assert_contains('UPDATE comments SET created_user_id = 0 WHERE created_user_id = ?', pg_test_function_source('pg_user_delete'), 'the account goes from its comments');
 }
+
+// A new forum or social site ships with it: under an own comment Reply,
+// Share, Edit and Delete, under another's Reply and Share, and the mark on
+// one its writer changed; a moderator's own link has another word.
+function test_comment_own_the_forum_and_social_templates_draw_it()
+{
+	require_once(__DIR__ . '/helpers/template_threads.php');
+
+	foreach (array('pinegrap-forum' => 'topic_replies', 'pinegrap-social' => 'post_comments') as $id => $key) {
+		$widget = _tpl_threads_tpl($id)['widgets'][$key];
+		pg_assert_true(pg_comment_own_switch($widget['config']), $id . ': the switch is on');
+
+		$draw = function ($who, $own_id) use ($widget) {
+			$data = _tpl_threads_data($widget['config'], $who);
+			$data['controls']['own_on'] = true;
+			foreach ($data['rows'] as $i => $row) {
+				$own = ($row['id'] === $own_id);
+				$data['rows'][$i]['own_ok'] = $own;
+				$data['rows'][$i]['flags']['comment_is_mine'] = $own;
+				$data['rows'][$i]['flags']['comment_is_edited'] = $own;
+				$data['rows'][$i]['values'] += array('pg_comment_own_edit_url' => $own ? '/post?comment_edit=' . $row['id'] : '',
+					'pg_comment_own_delete_url' => $own ? '/post?comment_delete=' . $row['id'] : '');
+			}
+			return _tpl_threads_draw($widget['tree'], $data);
+		};
+
+		$member = $draw('member', 2);
+		pg_assert_same(1, substr_count($member, 'data-pg-comment-edit="2"'), $id . ': Edit under the own comment');
+		pg_assert_same(1, substr_count($member, 'data-pg-comment-delete="2"'), $id . ': and Delete');
+		pg_assert_same(1, substr_count($member, 'data-pg-comment-edit='), $id . ': under no other');
+		pg_assert_same(1, preg_match_all('#>\s*' . preg_quote(lang('edited'), '#') . '\s*</#', $member), $id . ': the mark once');
+		pg_assert_false(strpos($member, '^^'), $id . ': no token left');
+
+		$staff = $draw('staff', 2);
+		pg_assert_same(4, preg_match_all('#edit_comment\.php\?id=\d"[^>]*>' . preg_quote(lang('Moderate'), '#') . '<#', $staff), $id . ': a moderator\'s link on every comment');
+		pg_assert_same(1, substr_count($staff, 'data-pg-comment-edit='), $id . ': beside the own Edit');
+
+		$out = $draw('out', 0);
+		pg_assert_false(strpos($out, 'data-pg-comment-edit=') || strpos($out, 'data-pg-comment-delete='), $id . ': nothing signed out');
+	}
+}

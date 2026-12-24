@@ -193,7 +193,7 @@ $query =
     WHERE page_id = ?";
 $result = db_q($query, array((string) ($_POST['page_id'] ?? ''))) or output_error('Query failed.');
 // No row when the id names no express order page: no custom forms then.
-$row = mysqli_fetch_assoc($result) ?: array();
+$row = pg_express_order_labels(mysqli_fetch_assoc($result) ?: array());
 
 $shopping_cart_label = $row['shopping_cart_label'] ?? '';
 $custom_shipping_form = $row['shipping_form'] ?? '';

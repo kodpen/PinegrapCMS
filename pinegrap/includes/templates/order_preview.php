@@ -249,6 +249,9 @@ if (!defined('PG_INIT_LOADED')) {
                                                 <?php if ($item['show_out_of_stock_message']): ?>
                                                     <?=$item['out_of_stock_message']?>
                                                 <?php endif ?>
+                                                <?php if ($item['preorder_label']): ?>
+                                                    <div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
+                                                <?php endif ?>
 
                                                 <?php if ($item['calendar_event']): ?>
                                                     <p>
@@ -819,6 +822,9 @@ if (!defined('PG_INIT_LOADED')) {
                                                 <?php if ($item['show_out_of_stock_message']): ?>
                                                     <?=$item['out_of_stock_message']?>
                                                 <?php endif ?>
+                                                <?php if ($item['preorder_label']): ?>
+                                                    <div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
+                                                <?php endif ?>
 
                                                 <?php if ($item['calendar_event']): ?>
                                                     <p>
@@ -1245,6 +1251,10 @@ if (!defined('PG_INIT_LOADED')) {
                     // fields to be dynamically shown/hidden as necesssary.
                 ?>
                 <div class="credit_debit_card" style="display: none">
+
+                    <?php if ($card_saved_text !== ''): ?>
+                        <p class="card_saved_message"><?=h($card_saved_text)?></p>
+                    <?php endif ?>
 
                     <div class="row">
 

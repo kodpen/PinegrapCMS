@@ -202,7 +202,7 @@ function test_assistant_cards_decided_through_the_workspace_card()
 	// Only a change of the person's own talk, and only through the
 	// Workspace card's actions: no second road writes a change.
 	pg_assert_contains("(int) \$row['channel_id'] !== (int) \$talk['id']", $decide, 'a change of another channel is refused');
-	pg_assert_same(array('apply' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo', 'open' => 'ws_flow_from_draft', 'step' => 'ws_ai_bulk_step', 'take_out' => 'ws_assist_change_edit'), ws_talk_decide_actions());
+	pg_assert_same(array('apply' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo', 'open' => 'ws_flow_from_draft', 'step' => 'ws_ai_bulk_step', 'take_out' => 'ws_assist_change_edit', 'apply_row' => 'ws_assist_change_edit'), ws_talk_decide_actions());
 	pg_assert_contains('$actions = ws_talk_decide_actions();', $decide);
 	pg_assert_contains('ws_handle_action($actions[$decision]', $decide);
 	// Opened as a flow: the editor's address of the flow the Workspace's
@@ -450,7 +450,7 @@ function test_assistant_cards_flow_draft()
 function test_assistant_cards_script()
 {
 	$bundles = pg_js_bundles();
-	pg_assert_same(array('assets/js/pg_assistant_context.js', 'assets/js/pg_assistant_plans.js', 'assets/js/pg_assistant_feedback.js', 'assets/js/pg_assistant_pieces.js', 'assets/js/pg_assistant_talk.js', 'assets/js/pg_assistant_cards.js', 'assets/js/pg_assistant_watch.js', 'assets/js/pg_assistant_fill.js', 'assets/js/pg_assistant_panel.js'), $bundles['assets/js/pg_assistant.min.js'] ?? null);
+	pg_assert_same(array('assets/js/pg_assistant_context.js', 'assets/js/pg_assistant_plans.js', 'assets/js/pg_assistant_feedback.js', 'assets/js/pg_assistant_permission.js', 'assets/js/pg_assistant_pieces.js', 'assets/js/pg_assistant_talk.js', 'assets/js/pg_assistant_cards.js', 'assets/js/pg_assistant_watch.js', 'assets/js/pg_assistant_fill.js', 'assets/js/pg_assistant_panel.js'), $bundles['assets/js/pg_assistant.min.js'] ?? null);
 
 	$cards = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_assistant_cards.js');
 

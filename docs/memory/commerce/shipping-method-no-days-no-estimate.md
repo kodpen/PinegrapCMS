@@ -27,6 +27,5 @@ module: order_completion, returns
 ## What stays open?
 - Three days are short for a parcel sent abroad.
 - An address marked sent by quantity alone, or by a bought label nobody reported on, with no date, still refuses the buyer's own return; staff type the date.
-- The Shipping Report counts only addresses with a ship date (`view_shipping_report.php`), so an order without an estimate is not in it until a ship date is entered.
 
 Related: docs/memory/commerce/order-ship-date-shipping-day.md, docs/memory/commerce/order-shipped-from-facts.md, docs/memory/commerce/order-withdrawal-deadline.md

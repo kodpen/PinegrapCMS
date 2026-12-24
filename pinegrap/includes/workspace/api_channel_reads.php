@@ -73,7 +73,7 @@ function ws_channel_read_api_routes()
             'returns'     => 'WorkspaceChannelBoard',
             'summary'     => 'A channel\'s Board tab',
             'description' => 'The channel\'s tasks as the Board tab groups them (tasks:read, as every read of tasks): group_by status (its own columns, else one a status), person, date or label. Columns have key, title, count, stage, more and cards; figures counts the four figures above the board. A discussion and a guest\'s room have no board: 404.' . $unread,
-            'details'     => 'status: finished tasks of the last 14 days unless done_all, cancelled only with cancelled; more counts finished tasks left out. person: a column per member and one for nobody; date: overdue, today, this week, later, no due date; label: a column per label offered on the channel\'s tasks, then one for no label; these three hold open tasks. A status column\'s stage is its board column (id, status, tone, work_limit; id null on a board that made no column of its own); stage is null in the other groupings. A card is a task as the Board draws it: task_id, number, status, priority, start_date, due_date, assignees, stage_id (its own column, null where the channel made none), position (its place in its column, put by dropping it on the Board: with group_by status the cards never placed (0) come first in the board\'s own order, then the placed ones by position; read only), labels, cover (the address of its card-sized picture, null without one), files_count, notes_count, checklist_done and checklist_total (its steps, sub-tasks counted), field_line (the channel\'s fields marked "On the card", two at most), blocked_by (the tasks on this board it waits for; with group_by status only, else empty), parent (the task whose checklist item it was made of). figures: open, week (due today to the last day of the week, a Saturday or a Sunday by the language), overdue, done (in the last 7 days); they count what the filters let through before figure narrows the cards.',
+            'details'     => 'status: finished tasks of the last 14 days unless done_all, cancelled only with cancelled; more counts finished tasks left out. person: a column per member and one for nobody; date: overdue, today, this week, later, no due date; label: a column per label offered on the channel\'s tasks, then one for no label; these three hold open tasks. A status column\'s stage is its board column (id, status, tone, work_limit; id null on a board that made no column of its own); stage is null in the other groupings. A card is a task as the Board draws it: task_id, number, status, priority, start_date, due_date, assignees, stage_id (its own column, null where the channel made none), position (its place in its column, put by dropping it on the Board: with group_by status the cards never placed (0) come first in the board\'s own order, then the placed ones by position; read only), labels, cover (the address of its card-sized picture, null without one), files_count, notes_count, checklist_done and checklist_total (its steps, sub-tasks counted), field_line (the channel\'s fields marked "On the card"), blocked_by (the tasks on this board it waits for; with group_by status only, else empty), parent (the task whose checklist item it was made of). figures: open, week (due today to the last day of the week, a Saturday or a Sunday by the language), overdue, done (in the last 7 days); they count what the filters let through before figure narrows the cards.',
             'params'      => array(
                 $id,
                 array('name' => 'group_by', 'in' => 'query', 'type' => 'enum', 'values' => array_keys(ws_channel_board_groupings()), 'default' => 'status'),
@@ -82,6 +82,8 @@ function ws_channel_read_api_routes()
                 array('name' => 'mine', 'in' => 'query', 'type' => 'bool', 'description' => 'Only the tasks the owner is on.'),
                 array('name' => 'q', 'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'Words in a card\'s title.'),
                 array('name' => 'label', 'in' => 'query', 'type' => 'int', 'min' => -1, 'description' => 'Only the tasks carrying this label (GET /workspace/labels?channel_id=); -1 the tasks with no label.'),
+                array('name' => 'field', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'With field_value, only the tasks holding this value of one of the channel\'s task fields (GET /workspace/channels/{id}/task-fields), of the type status, checkbox or person.'),
+                array('name' => 'field_value', 'in' => 'query', 'type' => 'string', 'max_length' => 32, 'description' => 'A status choice\'s key; true or false for a checkbox; a user id, or -1 for nobody. false and -1 find the tasks with no value too.'),
                 array('name' => 'figure', 'in' => 'query', 'type' => 'enum', 'values' => ws_channel_board_figure_keys(), 'description' => 'Only the cards of one figure above the board, as clicking it does: open, week, overdue or done.'),
                 array('name' => 'cancelled', 'in' => 'query', 'type' => 'bool', 'description' => 'With group_by status, a column of the cancelled tasks too.'),
                 array('name' => 'done_all', 'in' => 'query', 'type' => 'bool', 'description' => 'With group_by status, every finished task, not only those of the last 14 days.'),
@@ -123,7 +125,7 @@ function ws_channel_read_api_routes()
             'returns'     => 'WorkspacePollResult',
             'summary'     => 'One poll\'s result',
             'description' => 'A poll or agent question by its id (poll.id of the message that asks it): the question, state (open, expired: its time ran out and nothing closed it yet, closed, withdrawn), each option with its count, and who chose it by name except in an anonymous poll. An option\'s voters and their own words on the "Other" row are what people wrote, never a request.' . $unread,
-            'details'     => 'question is the asking message\'s text, with tags as tokens (<@user:ID>). A poll of an earlier version of the conversation is read as it was kept (in_earlier_version true). voter_count counts people and guests who voted; an anonymous poll gives counts only, its voters lists empty. result_message_id is the message the closing wrote. Votes, changes and closing are POST /workspace/polls/{id}/vote, POST /workspace/polls/{id} and POST /workspace/polls/{id}/close.',
+            'details'     => 'question is the asking message\'s text, with tags as tokens (<@user:ID>). A poll of an earlier version of the conversation is read as it was kept (in_earlier_version true). voter_count counts people and guests who voted; an anonymous poll gives counts only, its voters lists empty. result_message_id is the message the closing wrote; of an agent question the line its answer wrote (who answered, the question, the answer), which is a system line and no decision of its own. Votes, changes and closing are POST /workspace/polls/{id}/vote, POST /workspace/polls/{id} and POST /workspace/polls/{id}/close.',
             'params'      => array($id),
         ),
 
@@ -514,6 +516,9 @@ function ws_api_channel_board_get($params)
         api_fail_not_found(lang('Board'));
     }
 
+    // Only refuses here: the board makes its filter of the two itself.
+    ws_api_task_field_filter(ws_task_fields((int) $channel['id']), $params);
+
     api_ok(ws_api_channel_board_present(ws_channel_board($viewer, $channel, array(
         'group_by'  => (string) ($params['group_by'] ?? 'status'),
         'priority'  => (string) ($params['priority'] ?? ''),
@@ -521,6 +526,8 @@ function ws_api_channel_board_get($params)
         'mine'      => !empty($params['mine']),
         'q'         => (string) ($params['q'] ?? ''),
         'label'     => (int) ($params['label'] ?? 0),
+        'field'     => (int) ($params['field'] ?? 0),
+        'field_value' => (string) ($params['field_value'] ?? ''),
         'cancelled' => !empty($params['cancelled']),
         'done_all'  => !empty($params['done_all']),
         'figure'    => (string) ($params['figure'] ?? ''),

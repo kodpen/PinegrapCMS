@@ -499,7 +499,8 @@ function ws_talk_change_card($change, $icon)
     foreach ($fields as $field) {
         $from = (string) ($field['from'] ?? '');
         $to = (string) ($field['to'] ?? '');
-        $rows[] = array('label' => (string) ($field['label'] ?? ''), 'from' => $from, 'to' => $to, 'html' => (string) ($field['html'] ?? ''));
+        $rows[] = array('label' => (string) ($field['label'] ?? ''), 'from' => $from, 'to' => $to, 'html' => (string) ($field['html'] ?? ''))
+            + (isset($field['steps']) ? array('steps' => $field['steps']) : array());
 
         if (($from !== '') || ($action === 'update')) {
             $compare[] = array('label' => (string) ($field['label'] ?? ''), 'from' => !empty($field['stands']) ? $to : $from, 'to' => $to);
@@ -556,6 +557,11 @@ function ws_talk_change_card($change, $icon)
     // card, those past the first ones folded; a row that was not written
     // is named with its reason.
     $pictures = $bulk && !empty($bulk['pictures']);
+    // So is every part of a task given whole (task_whole.php).
+    // And every row of a card of work, with what each came to (bulk_work.php).
+    $work = $bulk && !empty($bulk['work']);
+    $folds = $pictures || $work || (((string) ($change['type'] ?? '') === 'task') && ($action === 'create'));
+    $more = ($folds && !$pictures) ? 0 : $more;
 
     // E-mail conversations: what was left as it was and why, and how an
     // Undo went (ai_mail_kinds.php).
@@ -565,6 +571,16 @@ function ws_talk_change_card($change, $icon)
         } elseif (is_array($progress) && !empty($progress['errors'])) {
             $note .= ' · ' . implode(' ', (array) $progress['errors']);
         }
+    }
+
+    if ($work) {
+        $note = (string) $bulk['said'];
+
+        foreach ($rows as $index => $row) {
+            $rows[$index] += array_intersect_key($fields[$index], array('row' => 1, 'state' => 1, 'mark' => 1, 'why' => 1));
+        }
+
+        $more = max(0, (int) $bulk['total'] - count($rows));
     }
 
     if ($pictures) {
@@ -588,7 +604,9 @@ function ws_talk_change_card($change, $icon)
     // Apply asks first, naming how many records a bulk change reaches.
     $confirm = '';
 
-    if ($bulk) {
+    if ($work) {
+        $confirm = (string) $bulk['confirm'];
+    } elseif ($bulk) {
         $confirm = lang(array(
             'string' => !empty($bulk['delete'])
                 ? 'This deletes {var:1} records at once. Records with a Recycle Bin go there; the others are deleted for good. Go on?'
@@ -605,9 +623,10 @@ function ws_talk_change_card($change, $icon)
         'action'      => (string) ($change['action_label'] ?? ''),
         'name'        => $name,
         'record_html' => ($name === '') ? (string) ($change['record_html'] ?? '') : '',
-        'rows'        => $pictures ? $rows : array_slice($rows, 0, WS_TALK_CARD_ROWS),
-        'fold'        => $pictures ? WS_TALK_CARD_ROWS : 0,
-        'take_out'    => $pictures && !empty($bulk['take_out']),
+        'rows'        => $folds ? $rows : array_slice($rows, 0, WS_TALK_CARD_ROWS),
+        'fold'        => $folds ? WS_TALK_CARD_ROWS : 0,
+        'take_out'    => ($pictures || $work) && !empty($bulk['take_out']),
+        'each'        => $work && !empty($bulk['each']),
         'more'        => $more,
         'hidden'      => !empty($change['hidden']),
         'warning'     => (string) ($change['warning'] ?? ''),
@@ -641,7 +660,7 @@ function ws_talk_change_card($change, $icon)
         'elsewhere'   => (!$here && !$draft && ($status === 'pending')) ? lang('Decide it in the Workspace.') : '',
         'compare'     => ($here && !$bulk && !$mcp && ($action !== 'create') && !empty($compare) && empty($change['hidden'])) ? $compare : array(),
         // A card of a kind with rows: every row under "Compare".
-        'table'       => ($here && !$mcp && !$pictures && empty($change['hidden'])) ? ws_talk_change_table($change) : null,
+        'table'       => ($here && !$mcp && !$folds && empty($change['hidden'])) ? ws_talk_change_table($change) : null,
     );
 }
 
@@ -916,6 +935,8 @@ function ws_talk_extras($viewer, $rows, $changes, $lines)
         $lines[$index]['designs'] = (array) ($drawn[$id] ?? array());
         // The message to Kodpen it drafted (ai_feedback.php).
         $lines[$index]['feedback'] = function_exists('ws_ai_feedback_card_of') ? ws_ai_feedback_card_of($requests[$id] ?? 0, $files[$id]) : null;
+        // A permission its application lacked (assistant_permission_card.php).
+        $lines[$index]['permission'] = function_exists('ws_ai_permission_card_of') ? ws_ai_permission_card_of($requests[$id] ?? 0, $files[$id], $viewer) : null;
         // The operations it carries to the open canvas (assistant_talk_canvas.php).
         $lines[$index]['canvas'] = function_exists('ws_talk_canvas_line_ops') ? ws_talk_canvas_line_ops($files[$id]) : array();
         // The values it wrote into the open form (ai_screen_fill.php).
@@ -955,8 +976,9 @@ function ws_talk_work_running($open)
  * @param int    $change_id
  * @param string $decision  apply | dismiss | undo | open | step (the next
  *                          slice of a bulk change the person applied) |
- *                          take_out:<product> (its row leaves a card of
- *                          pictures for many products)
+ *                          take_out:<row> (a product's row leaves a card
+ *                          of pictures, a row a card of work) |
+ *                          apply_row:<row> (one row of a card of work)
  * @return array ok, error, card (ws_talk_change_card() as it stands after),
  *               cards (all of the answer's, where another change names this
  *               new record: change_new.php);
@@ -968,9 +990,9 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
     $actions = ws_talk_decide_actions();
     $given = array();
 
-    if (preg_match('/^take_out:([0-9]{1,10})$/', (string) $decision, $match)) {
-        $decision = 'take_out';
-        $given = array('field' => 'take_out', 'value' => $match[1]);
+    if (preg_match('/^(take_out|apply_row):([0-9]{1,10})$/', (string) $decision, $match)) {
+        $decision = $match[1];
+        $given = array('field' => $decision, 'value' => $match[2]);
     }
 
     $row = ((int) $change_id > 0) ? db_item("SELECT id, channel_id, message_id FROM ws_ai_changes WHERE id = '" . (int) $change_id . "'") : null;
@@ -1013,7 +1035,7 @@ function ws_talk_decide($viewer, $talk, $change_id, $decision)
  */
 function ws_talk_decide_actions()
 {
-    return array('apply' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo', 'open' => 'ws_flow_from_draft', 'step' => 'ws_ai_bulk_step', 'take_out' => 'ws_assist_change_edit');
+    return array('apply' => 'ws_ai_change_apply', 'dismiss' => 'ws_ai_change_dismiss', 'undo' => 'ws_agent_change_undo', 'open' => 'ws_flow_from_draft', 'step' => 'ws_ai_bulk_step', 'take_out' => 'ws_assist_change_edit', 'apply_row' => 'ws_assist_change_edit');
 }
 
 /**

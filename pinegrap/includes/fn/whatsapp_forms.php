@@ -453,7 +453,9 @@ function pg_whatsapp_form_message($page_id, $form_id)
         return false;
     }
 
-    $values = pg_whatsapp_form_values(db_items("SELECT form_field_id, data FROM form_data WHERE form_id = '" . $form_id . "' ORDER BY id"));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
+
+    $values = pg_whatsapp_form_values(pg_form_answers_as_text($form_id));
     $phone = isset($values['field:' . $setting['phone_field']]) ? $values['field:' . $setting['phone_field']] : '';
 
     if ($phone === '') {
@@ -472,11 +474,13 @@ function pg_whatsapp_form_message($page_id, $form_id)
 
     list($name, $language) = array_pad(explode('|', $setting['template'], 2), 2, '');
     $template = pg_whatsapp_template_find($name, $language);
-    $filled = pg_whatsapp_message_components($template, $setting['vars'], $values);
+    $filled = pg_staff_lang(function () use ($template, $setting, $values) {
+        return pg_whatsapp_message_components($template, $setting['vars'], $values);
+    });
 
     if (!$filled['ok']) {
         if (function_exists('log_activity')) {
-            log_activity(lang(array(
+            log_activity(pg_log_lang(array(
                 'string' => 'WhatsApp message of the form on page {var:1} was not queued: {var:2}',
                 'vars'   => array($page_id, $filled['error']),
             )));

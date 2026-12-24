@@ -52,7 +52,7 @@ function test_order_preview_no_raw_step_session_reads()
 		pg_assert_true(strpos($src, "\$_SESSION['ecommerce']['" . $key . "']") === false, $key . ' is read through pg_op_step_page_id()');
 	}
 	$tpl = file_get_contents(PG_FUNCTIONS_DIR . '/includes/templates/order_preview.php');
-	pg_assert_same(3, substr_count($tpl, "!== ''): ?>"), 'the template draws each Change link only with an address');
+	pg_assert_same(3, substr_count($tpl, "_url'] !== ''): ?>") + substr_count($tpl, "_url !== ''): ?>"), 'the template draws each Change link only with an address');
 }
 
 function test_order_preview_widget_skips_seo_render()

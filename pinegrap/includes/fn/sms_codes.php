@@ -237,11 +237,12 @@ function pg_sms_code_on($purpose)
  *                               ('On Account' already read as offline)
  * @param bool   $on_account     the order goes on the member's account
  * @param bool   $on             pg_sms_code_on('cod')
+ * @param bool   $hands_over          pg_order_hands_over()
  * @return bool
  */
-function pg_sms_cod_applies($payment_method, $on_account, $on)
+function pg_sms_cod_applies($payment_method, $on_account, $on, $hands_over)
 {
-    return $on && pg_order_is_cod($payment_method, $on_account, true);
+    return $on && pg_order_is_cod($payment_method, $on_account, true, $hands_over);
 }
 
 /**
@@ -482,11 +483,12 @@ function pg_sms_code_sentence($error, $masked = '')
  * button asks sms_code.php for a code to the billing phone number typed on
  * the form, or the one the order has.
  *
- * @return string '' while the code is not asked for
+ * @return string '' while the code is not asked for, and for a cart that
+ *                hands no goods over
  */
 function pg_sms_cod_field_html()
 {
-    if (!pg_sms_code_on('cod')) {
+    if (!pg_sms_code_on('cod') || !pg_order_hands_over((int) ($_SESSION['ecommerce']['order_id'] ?? 0))) {
         return '';
     }
 

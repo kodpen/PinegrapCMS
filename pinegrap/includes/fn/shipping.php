@@ -880,9 +880,11 @@ function pg_shipment_delivered($ship_to_id, $time, $opts = array())
             'order_id'      => (int) $recipient['order_id'],
             'contact_id'    => $recipient['contact_id'],
             'email_address' => $recipient['billing_email_address'],
-            'fields'        => array_merge(
-                array(array('name' => 'order_number', 'data' => $recipient['order_number'])),
-                pg_shipment_mail_fields(array($ship_to_id))),
+            'fields'        => function () use ($recipient, $ship_to_id) {
+                return array_merge(
+                    array(array('name' => 'order_number', 'data' => $recipient['order_number'])),
+                    pg_shipment_mail_fields(array($ship_to_id)));
+            },
             'data'          => array('order' => array(
                 'id'                    => (int) $recipient['order_id'],
                 'order_number'          => $recipient['order_number'],
@@ -1056,6 +1058,182 @@ function pg_shipment_view($row, $method, $default)
         'status'       => $status,
         'warning'      => !empty($row['format_warning']),
     );
+}
+
+/**
+ * The carrier a list or a report counts a parcel under: the one
+ * pg_shipment_view() names for it, as its key, or the name as typed when the
+ * store does not know it.
+ *
+ * What a method spells is kept for the request, so a walk over many parcels
+ * reads each method once.
+ *
+ * @param  array  $row     number, carrier, and the address's method_carrier
+ *                         (shipping_methods.carrier, by the method's id) and
+ *                         shipping_method_code
+ * @param  string $default the site's default carrier (pg_shipping_default_carrier())
+ * @return string '' when nothing names one
+ */
+function pg_shipment_carrier_shown($row, $default)
+{
+    static $spelled = array();
+
+    $typed = isset($row['carrier']) ? trim((string) $row['carrier']) : '';
+
+    if ($typed !== '') {
+        $key = pg_shipping_carrier_text($typed);
+
+        return pg_shipping_carrier_exists($key) ? $key : $typed;
+    }
+
+    $number = isset($row['number']) ? trim((string) $row['number']) : '';
+
+    if ($number === '') {
+        return '';
+    }
+
+    $method = pg_shipment_method($row['method_carrier'] ?? '', $row['shipping_method_code'] ?? '');
+
+    if (!isset($spelled[$method])) {
+        $spelled[$method] = pg_shipping_method_carrier($method);
+    }
+
+    return ($spelled[$method] !== '') ? $spelled[$method] : pg_shipping_carrier($number, '', $default);
+}
+
+/**
+ * Parcel rows with the carrier pg_shipment_carrier_shown() reads in place of
+ * the row's own.
+ *
+ * @param  array $rows
+ * @return array the rows under their own keys
+ */
+function pg_shipment_carriers_shown($rows)
+{
+    $default = pg_shipping_default_carrier();
+
+    foreach ((array) $rows as $key => $row) {
+        $rows[$key]['carrier'] = pg_shipment_carrier_shown($row, $default);
+    }
+
+    return (array) $rows;
+}
+
+/**
+ * pg_shipment_carrier_shown() as an SQL expression, so a list can filter and
+ * page by the carrier its rows print. The query holds
+ * shipping_tracking_numbers and ship_tos under their own names.
+ *
+ * The methods and the codes are read by the PHP rule and written into the
+ * expression as ids and codes; only the shape of a number is read in SQL
+ * (pg_shipping_carrier_sql_pattern()), and only on a site without a default
+ * carrier.
+ *
+ * @param  string $from the FROM part of the parcels asked about, with both
+ *                      tables: the codes their addresses kept are read there
+ * @return string
+ */
+function pg_shipment_carrier_sql($from)
+{
+    $row = "TRIM(shipping_tracking_numbers.carrier)";
+    $methods = array();
+    $codes = array();
+
+    foreach ((array) db_items("SELECT id, carrier FROM shipping_methods WHERE carrier <> '' ORDER BY id") as $method) {
+        $carrier = trim((string) $method['carrier']);
+
+        if (pg_shipping_carrier_exists($carrier)) {
+            $methods[$carrier][] = (int) $method['id'];
+        }
+    }
+
+    foreach ((array) db_values("SELECT DISTINCT ship_tos.shipping_method_code " . $from . "
+        WHERE (shipping_tracking_numbers.carrier = '') AND (ship_tos.shipping_method_code <> '')") as $code) {
+        $carrier = pg_shipping_method_carrier($code);
+
+        if ($carrier !== '') {
+            // In hexadecimal: db_q() reads a question mark as a placeholder
+            // also inside quotes.
+            $codes[$carrier][] = '_utf8mb4 0x' . bin2hex((string) $code);
+        }
+    }
+
+    return pg_shipment_carrier_sql_case($row, $methods, $codes, pg_shipping_default_carrier());
+}
+
+/**
+ * The expression of pg_shipment_carrier_sql() from what was read. Pure.
+ *
+ * @param  string $row     the row's own carrier as SQL
+ * @param  array  $methods carrier key => shipping method ids
+ * @param  array  $codes   carrier key => method codes that spell it, as SQL literals
+ * @param  string $default the site's default carrier, or ''
+ * @return string
+ */
+function pg_shipment_carrier_sql_case($row, $methods, $codes, $default)
+{
+    $number = "TRIM(shipping_tracking_numbers.number)";
+    $sql = "(CASE";
+
+    // A known carrier written another way ("DHL") is its key.
+    foreach (array_keys(pg_shipping_carriers()) as $carrier) {
+        $sql .= " WHEN " . $row . " = '" . $carrier . "' THEN '" . $carrier . "'";
+    }
+
+    $sql .= "
+        WHEN COALESCE(" . $row . ", '') <> '' THEN " . $row . "
+        WHEN COALESCE(" . $number . ", '') = '' THEN ''";
+
+    foreach ($methods as $carrier => $ids) {
+        $sql .= "
+        WHEN ship_tos.shipping_method_id IN (" . implode(', ', array_map('intval', $ids)) . ") THEN '" . $carrier . "'";
+    }
+
+    foreach ($codes as $carrier => $literals) {
+        $sql .= "
+        WHEN ship_tos.shipping_method_code IN (" . implode(', ', $literals) . ") THEN '" . $carrier . "'";
+    }
+
+    if ($default !== '') {
+        return $sql . " ELSE '" . $default . "' END)";
+    }
+
+    // The number as it was typed against every carrier, then in capitals
+    // without spaces, as pg_shipping_carrier() reads it.
+    foreach (array($number, "UPPER(REPLACE(" . $number . ", ' ', ''))") as $form) {
+        foreach (pg_shipping_carriers() as $carrier => $entry) {
+            $shapes = array();
+
+            foreach ($entry['patterns'] as $pattern) {
+                $shapes[] = "CONVERT(" . $form . " USING utf8mb4) COLLATE utf8mb4_bin REGEXP '" . pg_shipping_carrier_sql_pattern($pattern) . "'";
+            }
+
+            if ($shapes) {
+                $sql .= "
+        WHEN " . implode(' OR ', $shapes) . " THEN '" . $carrier . "'";
+            }
+        }
+    }
+
+    return $sql . " ELSE '' END)";
+}
+
+/**
+ * A carrier's number pattern (pg_shipping_carriers()) in the part of the
+ * regular expression language every MySQL and MariaDB reads: digits and word
+ * edges as classes, no backslash, and no question mark, which db_q() reads as
+ * a placeholder. Pure.
+ *
+ * @param  string $pattern with its slashes
+ * @return string
+ */
+function pg_shipping_carrier_sql_pattern($pattern)
+{
+    $pattern = str_replace('[\dT]', '[0-9T]', trim($pattern, '/'));
+    $pattern = str_replace(array('\d', '\D', '?'), array('[0-9]', '[^0-9]', '{0,1}'), $pattern);
+    $pattern = preg_replace('/(^|\()\\\\b/', '$1(^|[^0-9A-Za-z_])', $pattern);
+
+    return str_replace('\b', '([^0-9A-Za-z_]|$)', $pattern);
 }
 
 /**

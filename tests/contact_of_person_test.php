@@ -163,7 +163,9 @@ function test_contacts_going_along()
 	);
 
 	pg_assert_same(array(8, 10, 12), pg_contacts_going_along($rows, 8), 'her own contacts and the nameless one');
-	pg_assert_same(array(5, 8, 9, 10, 12), pg_contacts_going_along($rows, 10), 'a mover without a name takes all, as before');
+	pg_assert_same(array(10), pg_contacts_going_along($rows, 10), 'a mover without a name leaves the family');
+	pg_assert_same(array(10, 11), pg_contacts_going_along(array($rows[0], $rows[1], $rows[3], _contact_of_person_row(11, ' ', 'Yılmaz')), 10), 'the others without a name go along');
+	pg_assert_same(array(8, 10, 12), pg_contacts_going_along(array($rows[1], $rows[3], $rows[4]), 10), 'the others are one person: all of them, as before');
 	pg_assert_same(array(), pg_contacts_going_along(false, 8), 'a failed query');
 }
 

@@ -198,17 +198,19 @@ function ws_assist_approvals_label($count, $need, $names, $held)
 
 /**
  * Whether the deciding of this module is under way: the change routes it
- * calls are then today's, with no second turn through here.
+ * calls are then today's, with no second turn through here. 'person' while
+ * the changes a person approved are written, true while a check is asked or
+ * the end of the decision time writes them.
  *
- * @param bool|null $set
- * @return bool
+ * @param bool|string|null $set
+ * @return bool|string
  */
 function ws_assist_deciding($set = null)
 {
     static $on = false;
 
     if ($set !== null) {
-        $on = (bool) $set;
+        $on = ($set === 'person') ? 'person' : (bool) $set;
     }
 
     return $on;
@@ -397,7 +399,7 @@ function ws_assist_decide_apply($job, $ids, $by_app, $by)
         return $out;
     }
 
-    ws_assist_deciding(true);
+    ws_assist_deciding(((int) $by > 0) ? 'person' : true);
     ws_assist_applying(true);
 
     foreach ((array) $ids as $id) {

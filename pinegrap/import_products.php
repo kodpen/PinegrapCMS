@@ -46,6 +46,8 @@ validate_ecommerce_access($user);
 
 // If the form has not been submitted, output import products screen.
 if (!$_POST) {
+    require_once(dirname(__FILE__) . '/import_products_f.php');
+
     // One Summary row of the status column: a label (plain text), its value
     // (HTML) and, unless it is the last row, the line under it.
     $status_row = function ($label, $value, $last) {
@@ -87,6 +89,7 @@ if (!$_POST) {
                                     ' . $liveform->output_field(array('type'=>'file', 'id'=>'file', 'name'=>'file', 'class'=>'form-control', 'accept'=>'.csv,text/csv,' . PG_SHEET_IMPORT_ACCEPT, 'required'=>'required')) . '
                                     <div class="form-text">' . lang('A .csv, .xlsx, .ods or .xls file. The first row holds the column names.') . '</div>
                                     ' . pg_upload_limit_hint() . '
+                                    <div id="import_units" role="status"></div>
                                 </div>
                                 <div class="my-3">
                                     <div class="form-field">
@@ -146,6 +149,7 @@ if (!$_POST) {
                     refresh();
                 })();
             </script>
+            ' . pg_products_import_units_script('import_products.php') . '
         </div>
     </div>
 </main>' .
@@ -155,6 +159,13 @@ if (!$_POST) {
 
 // Else, the form has been submitted, so process submitted data.
 } else {
+    // The form asks for the units of the chosen file before the import, in
+    // JSON (pg_products_import_units_script()).
+    if (isset($_POST['read_units'])) {
+        require_once(dirname(__FILE__) . '/import_products_f.php');
+        pg_products_import_units_answer('convert_column_name');
+    }
+
     validate_token_field();
 
     // An answer to the sheet question puts the kept workbook back in the
@@ -271,6 +282,24 @@ if (!$_POST) {
     $column_names = $headings_read['column_names'];
     // Headings the import does not know, named in the result.
     $unknown_headings = $headings_read['unknown_headings'];
+
+    // The unit of each weight and size column, as its heading names it. A
+    // unit the import does not know, or two columns of one measure, refuses
+    // the file before a row is written: a figure in the wrong unit is stored
+    // without a trace.
+    $measures = pg_products_import_measures($columns, $column_names, pg_products_import_custom_labels());
+    $column_names = $measures['column_names'];
+    $measure_units = $measures['units'];
+
+    if ($measures['problem'] !== '') {
+        $liveform->mark_error('file', h($measures['problem']));
+        fclose($handle);
+
+        if ($import_temp_path != '') { unlink($import_temp_path); }
+
+        header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/import_products.php');
+        exit();
+    }
 
     // The stock:<location name> columns, by position, on a site that keeps
     // stock per location. A stock heading that names no location stays in
@@ -571,7 +600,7 @@ if (!$_POST) {
                 $row_quantity = pg_products_mass_quantity_value($quantity_cell);
             }
 
-            $decimals_problem = pg_products_import_row_decimals_problem($row, $decimal_positions);
+            $decimals_problem = pg_products_import_row_decimals_problem($row, $decimal_positions, $measure_units);
 
             if ($decimals_problem === 'too_large') {
                 $rows_decimal_too_large[] = $row_label;
@@ -962,7 +991,7 @@ if (!$_POST) {
                             } elseif ($column_name == 'compare_at_price') {
                                 // NULL for none: '' would be stored as 0.
                                 $update_values .= "compare_at_price = " . pg_compare_at_price_sql($column_value);
-                            } elseif (($decimal_cell = pg_products_import_decimal_cell($column_name, $column_value)) !== null) {
+                            } elseif (($decimal_cell = pg_products_import_decimal_cell($column_name, $column_value, $measure_units[$column_name] ?? '')) !== null) {
                                 // Weight, dimensions and the commission rate limit
                                 // with either separator, as the product screen.
                                 $update_values .= $column_name . " = '" . escape($decimal_cell) . "'";
@@ -1235,7 +1264,7 @@ if (!$_POST) {
                             if ($column_name == 'tax_rate') {
                                 $parsed_tax_rate = parse_tax_rate($column_value);
                                 $insert_values .= ($parsed_tax_rate === NULL) ? 'NULL' : "'" . escape($parsed_tax_rate) . "'";
-                            } elseif (($decimal_cell = pg_products_import_decimal_cell($column_name, $column_value)) !== null) {
+                            } elseif (($decimal_cell = pg_products_import_decimal_cell($column_name, $column_value, $measure_units[$column_name] ?? '')) !== null) {
                                 $insert_values .= "'" . escape($decimal_cell) . "'";
                             } else {
                                 $insert_values .= "'" . escape($column_value) . "'";
@@ -1278,14 +1307,20 @@ if (!$_POST) {
                 $insert_columns .= ', address_name';
                 $insert_values .= ", '" . escape(prepare_catalog_item_address_name($address_name)) . "'";
 
+                // The new product's own day; the update of a product that is
+                // already there leaves it.
+                $day_added = pg_product_day_added_insert_sql();
+
                 // Insert row into products table
                 $query = "
                     INSERT INTO products (
                         " . $insert_columns . ",
+                        " . $day_added['columns'] . "
                         user,
                         timestamp)
                     VALUES (
                         " . $insert_values . ",
+                        " . $day_added['values'] . "
                         '" . $user['id'] . "',
                         UNIX_TIMESTAMP())";
                 $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
@@ -1575,6 +1610,12 @@ if (!$_POST) {
 
     if (pg_csv_headings_text($unknown_headings) !== '') {
         $liveform_view_products->add_warning(h(lang(array('string' => 'These columns were not recognised and were left out: {var:1}', 'vars' => array(pg_csv_headings_text($unknown_headings))))));
+    }
+
+    $stock_forgotten = pg_stock_closed_forgotten_text();
+
+    if ($stock_forgotten !== '') {
+        $liveform_view_products->add_warning(h($stock_forgotten));
     }
 
     if ($rows_left_alone) {

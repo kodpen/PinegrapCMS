@@ -26,11 +26,20 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @param string $period      schedule_period: 'before' or 'after'
  * @param string $base        schedule_base: 'action' or the calendar event start time
  * @param string $time_label  the formatted send time, '' when none is set
+ * @param string $action      the profile's action: access_ending counts back
+ *                            from the last day of the access
  * @return string
  */
-function pg_email_campaign_profile_schedule_label($length, $unit, $period, $base, $time_label)
+function pg_email_campaign_profile_schedule_label($length, $unit, $period, $base, $time_label, $action = '')
 {
     $length = (int) $length;
+
+    if ($action === 'access_ending') {
+        $amount = ($unit === 'days') ? (($length === 1) ? lang('day') : lang('days')) : (($length === 1) ? lang('hour') : lang('hours'));
+        $label = ($length === 0) ? lang('on the last day') : $length . ' ' . $amount . ' ' . lang('before the last day');
+
+        return ((string) $time_label === '') ? $label : lang(array('string' => '{var:1}, at {var:2}', 'vars' => array($label, (string) $time_label)));
+    }
 
     if ($length === 0) {
         $amount = lang('immediately');

@@ -474,6 +474,9 @@ function pg_dashboard_v2_pipeline_step($key, $user, $win)
             $average = (int) round((float) db_value(pg_dashboard_v2_pipeline_average_sql($start, function ($expr) {
                 return pg_order_base_sql($expr);
             })));
+            // A worked-out mean, not a stored amount: a currency without
+            // decimals takes it in whole units.
+            $average = pg_round_to_step($average, pg_currency_minor_step(BASE_CURRENCY_CODE));
             return pg_dashboard_v2_pipeline_box($key, lang('Orders'), $points,
                 (array_sum($points) > 0) ? lang(array('string' => 'Average {var:1}', 'vars' => pg_dashboard_v2_money($average))) : lang('Placed in the period'),
                 pg_dashboard_v2_pipeline_orders_url($start, $stop),

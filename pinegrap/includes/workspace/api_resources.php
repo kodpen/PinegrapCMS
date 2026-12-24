@@ -4298,6 +4298,7 @@ function ws_api_message_read_receipts_schema()
         'listed' => 'boolean',
         'read'   => 'WorkspaceMessageReadReceipt[]',
         'unread' => 'WorkspacePerson[]',
+        'joined_later' => 'integer[]',
     );
 }
 
@@ -4342,12 +4343,12 @@ function ws_api_message_reader_agent($agent)
  *
  * @param array|null $people ws_ack_people() when it answered, null when the
  *                           owner may not list them
- * @return array listed, read, unread
+ * @return array listed, read, unread, joined_later (ids of unread)
  */
 function ws_api_message_read_receipts($people)
 {
     if (!is_array($people)) {
-        return array('listed' => false, 'read' => array(), 'unread' => array());
+        return array('listed' => false, 'read' => array(), 'unread' => array(), 'joined_later' => array());
     }
 
     $brief = function ($entry) {
@@ -4360,6 +4361,9 @@ function ws_api_message_read_receipts($people)
             return $brief($entry) + array('read_at' => api_time($entry['at'] ?? 0), 'before_change' => !empty($entry['before_change']));
         }, (array) ($people['read'] ?? array())),
         'unread' => array_map($brief, (array) ($people['unread'] ?? array())),
+        'joined_later' => array_map('intval', array_column(array_filter((array) ($people['unread'] ?? array()), function ($entry) {
+            return !empty($entry['joined_later']);
+        }), 'id')),
     );
 }
 
@@ -6159,7 +6163,7 @@ function ws_api_tasks_list($params)
 }
 
 /**
- * The filters of GET /workspace/tasks the Board has too: label, column,
+ * The filters of GET /workspace/tasks the Board has too: label, field, column,
  * search, priority, parent and the due date range, as ws_tasks_list() reads
  * them. A column the owner may not read answers as one that is not there.
  *
@@ -6194,6 +6198,8 @@ function ws_api_tasks_list_narrow($viewer, $params)
     if ((int) ($params['label'] ?? 0) !== 0) {
         $filters['label'] = (int) $params['label'];
     }
+
+    $filters['field'] = ws_api_task_field_filter(ws_api_task_fields_of($viewer, (int) ($params['field'] ?? 0), (int) ($params['channel_id'] ?? 0)), $params);
 
     if ((int) ($params['parent'] ?? 0) > 0) {
         $filters['parent'] = (int) $params['parent'];
@@ -6350,8 +6356,13 @@ function ws_api_task_input($params)
     if (array_key_exists('refs', $params)) {
         $refs = array();
 
-        foreach ((array) $params['refs'] as $ref) {
+        foreach (array_values((array) $params['refs']) as $index => $ref) {
             if (is_array($ref) && in_array(($ref['type'] ?? ''), ws_record_type_keys(), true)) {
+                // "500-BLK" is not record 500: refused before anything is written.
+                if (!in_array($ref['id'] ?? null, array(null, ''), true) && !pg_is_whole_number($ref['id'])) {
+                    api_fail_validation(lang(array('string' => '{var:1} must be a whole number.', 'vars' => 'refs[' . $index . '].id')), 'refs');
+                }
+
                 $refs[] = array('type' => $ref['type'], 'id' => (int) ($ref['id'] ?? 0));
             }
         }
@@ -6380,7 +6391,7 @@ function ws_api_task_check($viewer, $after, $people, $force)
 
     $check = ws_assignment_check($viewer, $after, $people);
 
-    if ($check['hard'] && (!$force || !ws_may_override_api($viewer, (int) ($after['department_id'] ?? 0)))) {
+    if ($check['hard'] && (!$force || !ws_may_override($viewer, (int) ($after['department_id'] ?? 0)))) {
         $messages = array();
 
         foreach ($check['items'] as $item) {
@@ -6399,17 +6410,6 @@ function ws_api_task_check($viewer, $after, $people, $force)
     }
 
     return $warnings;
-}
-
-/**
- * ws_may_override() lives with the panel's actions; the API asks the same.
- *
- * @return bool
- */
-function ws_may_override_api($viewer, $department_id)
-{
-    return $viewer['board'] || ($viewer['role'] < 3)
-        || (($department_id > 0) && in_array($department_id, ws_lead_departments($viewer['id']), true));
 }
 
 function ws_api_tasks_create($params)
@@ -6433,6 +6433,18 @@ function ws_api_tasks_create($params)
         }
 
         $data['status'] = $picked;
+    }
+
+    // Its steps, as items of its description's checklist.
+    if (!empty($params['checklist'])) {
+        $steps = ws_task_whole_value(array('task_items', array(WS_CHANGES_LIST_MAX, 500)), $params['checklist']);
+        $data['description'] = ws_task_items_added((string) ($data['description'] ?? ''), (array) $steps);
+
+        if (($steps === null) || (mb_strlen($data['description']) > 8000)) {
+            api_fail_validation(($steps === null)
+                ? lang(array('string' => 'A checklist is a list of texts: at most {var:1} items of {var:2} characters.', 'vars' => array(WS_CHANGES_LIST_MAX, 500)))
+                : lang('The description is full: the item does not fit.'), 'checklist');
+        }
     }
 
     $after = array(
@@ -6547,23 +6559,13 @@ function ws_api_tasks_create($params)
  */
 function ws_api_task_create_stage($viewer, $channel_id, $ref)
 {
-    if ($channel_id <= 0) {
-        api_fail_validation(lang('A board column needs the task\'s channel.'), 'column');
+    $found = ws_task_whole_stage($viewer, $channel_id, $ref);
+
+    if ($found['error'] !== '') {
+        api_fail_validation($found['error'], 'column');
     }
 
-    $channel = ws_channel($channel_id);
-
-    if (!ws_can_read_channel($viewer, $channel) || !ws_channel_stages_ready() || !ws_channel_board_available($channel)) {
-        api_fail_validation(lang('This task\'s channel has no board.'), 'column');
-    }
-
-    $stage = ws_channel_stage_find(ws_channel_stages_view($channel), $ref);
-
-    if ($stage === null) {
-        api_fail_validation(lang('That column is not on this board.'), 'column');
-    }
-
-    return $stage;
+    return $found['stage'];
 }
 
 /**
@@ -7681,6 +7683,17 @@ function ws_api_change_fields_present($row, $action, $entry = array())
     if (($type === 'scheduled') || ($type === 'flow')) {
         foreach ((array) ($entry['fields'] ?? array()) as $item) {
             $out[] = array('name' => (string) $item['name'], 'label' => (string) $item['label'], 'from_shown' => null, 'to_shown' => (string) $item['to']);
+        }
+
+        return $out;
+    }
+
+    // Many tasks or plan items (bulk_work.php): a row each, one that is not
+    // proposed or was not written with the reason.
+    if (ws_bulk_work_is($fields)) {
+        foreach ((array) ($entry['fields'] ?? array()) as $item) {
+            $out[] = array('name' => (string) $item['state'], 'label' => (string) $item['label'], 'from_shown' => ((string) $item['from'] !== '') ? (string) $item['from'] : null,
+                'to_shown' => (string) $item['to'] . ((((string) $item['why'] !== '') && ($item['state'] !== 'refused')) ? ' (' . $item['why'] . ')' : ''));
         }
 
         return $out;

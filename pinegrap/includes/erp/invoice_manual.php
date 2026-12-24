@@ -119,6 +119,11 @@ function erp_invoice_series($direction = 'sales', $series = null)
  * lines; withholding_total comes off the grand total, because the buyer pays
  * that part to the tax office and owes the rest.
  *
+ * In a currency without decimals every amount - a line's total, its
+ * discounts, the taxes - is rounded to the whole unit where it is worked
+ * out, so the lines still add up to the document; a unit price stays as it
+ * was typed.
+ *
  * A refused line says which field on which row is wrong ('field', in the
  * lines[n][name] shape the form posts), so the screen can mark it.
  *
@@ -127,9 +132,10 @@ function erp_invoice_series($direction = 'sales', $series = null)
  *                         discount_rate, offer_id, offer_discount_rate,
  *                         withholding_code, withholding_rate, tax2_rate,
  *                         source_line
+ * @param int   $step      pg_currency_minor_step() of the document's currency
  * @return array ['lines' => array, 'totals' => array, 'error' => string, 'field' => string]
  */
-function erp_manual_lines_build($lines_in)
+function erp_manual_lines_build($lines_in, $step = 1)
 {
     $fail = function ($message, $field = '_error') {
         return array('lines' => array(), 'totals' => array(), 'error' => $message, 'field' => $field);
@@ -225,9 +231,9 @@ function erp_manual_lines_build($lines_in)
             $offer_id = 0;
         }
 
-        $line_total = erp_line_total($unit_price, $quantity);
-        $offer_amount = ($offer_rate > 0) ? erp_apply_rate($line_total, $offer_rate) : 0;
-        $typed_amount = ($discount_rate > 0) ? erp_apply_rate($line_total - $offer_amount, $discount_rate) : 0;
+        $line_total = pg_round_to_step(erp_line_total($unit_price, $quantity), $step);
+        $offer_amount = ($offer_rate > 0) ? pg_round_to_step(erp_apply_rate($line_total, $offer_rate), $step) : 0;
+        $typed_amount = ($discount_rate > 0) ? pg_round_to_step(erp_apply_rate($line_total - $offer_amount, $discount_rate), $step) : 0;
         $discount_amount = $offer_amount + $typed_amount;
 
         // The taxes come once every line is read: they are taken per group.
@@ -275,7 +281,7 @@ function erp_manual_lines_build($lines_in)
         $discount_total += $discount_amount;
     }
 
-    $taxes = erp_rate_vat($taxed);
+    $taxes = erp_rate_vat($taxed, $step);
 
     foreach (array_keys($lines) as $index) {
         $line_taxes = $taxes['lines'][$index];
@@ -646,7 +652,7 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
         }
     }
 
-    $built = erp_manual_lines_build($data['lines'] ?? array());
+    $built = erp_manual_lines_build($data['lines'] ?? array(), pg_currency_minor_step($header['currency']));
     if ($built['error'] !== '') {
         return $fail($built['error'], $built['field']);
     }
@@ -979,7 +985,7 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
     }
 
     $rows = (array) db_items("SELECT * FROM erp_invoice_items WHERE invoice_id = '" . $invoice_id . "' ORDER BY line_no ASC, id ASC");
-    $built = erp_manual_lines_build($rows);
+    $built = erp_manual_lines_build($rows, pg_currency_minor_step((string) $invoice['currency']));
 
     if ($built['error'] !== '') {
         erp_tx_rollback();

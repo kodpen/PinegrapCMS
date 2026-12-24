@@ -319,18 +319,41 @@ function pg_cf_email_is_someone_else($typed, $known)
  * @param string     $typed       the form's contact e-mail value
  * @param int|string $contact_id  the signed-in person's contact, or ''
  * @param string     $sql_update  the contact columns the form writes
+ * @param string     $first_name  the form's contact first name, '' to go by
+ *                                the address alone
  * @return bool
  */
-function pg_cf_contact_is_someone_else($typed, $contact_id, $sql_update)
+function pg_cf_contact_is_someone_else($typed, $contact_id, $sql_update, $first_name = '')
 {
     if (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN || (string)$sql_update === '') return false;
 
     $known = array(defined('USER_EMAIL_ADDRESS') ? USER_EMAIL_ADDRESS : '');
+    $contact = null;
     if ((int)$contact_id > 0) {
-        $known[] = (string)db_value("SELECT email_address FROM contacts WHERE id = '" . (int)$contact_id . "'");
+        $contact = db_item("SELECT email_address, first_name FROM contacts WHERE id = '" . (int)$contact_id . "'");
+        $known[] = (string)($contact['email_address'] ?? '');
     }
 
-    return pg_cf_email_is_someone_else($typed, $known);
+    return pg_cf_email_is_someone_else($typed, $known)
+        || pg_cf_first_name_is_someone_else($typed, $first_name, $contact['first_name'] ?? '');
+}
+
+/**
+ * Whether the first name a form writes to a contact is another person's than
+ * the contact's (pg_person_told_apart()): two children booked with their
+ * parent's address. Only a form that also asks for the address says who it
+ * is about. Pure.
+ *
+ * @param string $typed       the form's contact e-mail value
+ * @param mixed  $first_name  the form's contact first name
+ * @param mixed  $known       the contact's first name
+ * @return bool
+ */
+function pg_cf_first_name_is_someone_else($typed, $first_name, $known)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+
+    return (trim((string)$typed) !== '') && is_scalar($first_name) && pg_person_told_apart($first_name, $known);
 }
 
 /**
@@ -2050,10 +2073,11 @@ function pg_cf_sync_page_form($page_id, $fields, $form_name, $user_id, $settings
         if ($count > 0 && !in_array((int)$id, $may_go, true)) {
             // Nobody said these answers may go. The question is on no page
             // any more, so it must not refuse the submissions either. What it
-            // is (a scale, its "Other" option) stays: its answers are read by it.
+            // is (a scale, its "Other" option, the values its options had)
+            // stays: its answers are read by it.
             $is = $has_rules ? pg_cf_rules_json(array_intersect_key(
                 pg_cf_rules_clean(isset($row['rules']) ? $row['rules'] : '', (string)$row['type']),
-                array('kind' => true, 'other' => true)), (string)$row['type']) : null;
+                array('kind' => true, 'other' => true, 'earlier' => true, 'option_keys' => true)), (string)$row['type']) : null;
             db("UPDATE form_fields SET required = 0" . ($has_rules ? ', rules = ' . ($is === null ? 'NULL' : "'" . e($is) . "'") : '') . " WHERE id = '" . (int)$id . "'");
             $result['kept'][] = (int)$id;
             continue;
@@ -2379,20 +2403,35 @@ function pg_cf_choice_mail_refused($text = null)
  * Which stored choice each choice of a list about to be written is:
  * pg_cf_same_choices(), asked for a choice the editor followed by what it was
  * when the editor read it, so a choice whose value and label both changed is
- * still itself, and never for one the editor says is new. Pure.
+ * still itself, and never for one the editor says is new. Before all that a
+ * choice is its element in the design (`key`), which a new text leaves as it
+ * is. Pure.
  *
- * @param array[] $stored
- * @param array[] $list
+ * @param array[]  $stored
+ * @param array[]  $list
+ * @param string[] $keys   the element ids of $stored, in its order
  * @return array key of $list => key of $stored
  */
-function pg_cf_kept_choices($stored, $list)
+function pg_cf_kept_choices($stored, $list, $keys = array())
 {
-    $ask = array();
+    $out  = array();
+    $ask  = array();
+    $uses = array_count_values(array_filter($keys, 'strlen'));
+    $here = array_count_values(array_filter(array_map('strval', array_column($list, 'key')), 'strlen'));
+    $at   = array_flip($keys);
     foreach ($list as $i => $option) {
-        if (!isset($option['choice'])) $ask[$i] = $option;
-        elseif ($option['choice']['from'] !== null) $ask[$i] = $option['choice']['from'];
+        $from = isset($option['choice']) ? $option['choice']['from'] : $option;
+        if ($from === null) continue;
+        $key = isset($option['key']) ? (string)$option['key'] : '';
+        if ($key !== '' && isset($uses[$key], $here[$key]) && $uses[$key] === 1 && $here[$key] === 1) {
+            $out[$i] = $at[$key];
+        } else {
+            $ask[$i] = $from;
+        }
     }
-    return pg_cf_same_choices($stored, $ask);
+    $out += pg_cf_same_choices(array_diff_key($stored, array_flip($out)), $ask);
+    ksort($out);
+    return $out;
 }
 
 /**
@@ -2433,6 +2472,29 @@ function pg_cf_copy_choice_settings($field_map, $drawn)
 }
 
 /**
+ * The choices of a list as they are stored: label and value trimmed, each
+ * standing in for the other where one is empty, a choice with neither left
+ * out. Pure.
+ *
+ * @param mixed $options
+ * @return array[]
+ */
+function pg_cf_option_list($options)
+{
+    $list = array();
+    foreach (is_array($options) ? $options : array() as $opt) {
+        if (!is_array($opt)) continue;
+        $label = mb_substr(trim((string)(isset($opt['label']) ? $opt['label'] : '')), 0, 255);
+        $value = mb_substr(trim((string)(isset($opt['value']) ? $opt['value'] : '')), 0, 255);
+        if ($label === '' && $value === '') continue;
+        $opt['value'] = ($value === '') ? $label : $value;
+        $opt['label'] = ($label === '') ? $value : $label;
+        $list[] = $opt;
+    }
+    return $list;
+}
+
+/**
  * Rewrite one field's choices.
  *
  * Wholesale, because `form_data` stores the submitted VALUE and a copy of the
@@ -2452,6 +2514,8 @@ function pg_cf_write_field_options($page_id, $field_id, $type, $options)
     if ($field_id <= 0) return;
 
     $stored = pg_cf_stored_choices($field_id);
+    $list   = pg_cf_type_has_options($type) ? pg_cf_option_list($options) : array();
+    $same   = $list ? pg_cf_save_option_names($field_id, $stored, $list) : array();
 
     // Old rows go whatever the new type is: a field that stopped being a pick
     // list must not keep choices nothing reads.
@@ -2459,19 +2523,6 @@ function pg_cf_write_field_options($page_id, $field_id, $type, $options)
         db("DELETE FROM target_options WHERE trigger_option_id = '" . (int)$old_id . "'");
     }
     db("DELETE FROM form_field_options WHERE form_field_id = '$field_id'");
-    if (!pg_cf_type_has_options($type) || !is_array($options)) return;
-
-    $list = array();
-    foreach ($options as $opt) {
-        if (!is_array($opt)) continue;
-        $label = mb_substr(trim((string)(isset($opt['label']) ? $opt['label'] : '')), 0, 255);
-        $value = mb_substr(trim((string)(isset($opt['value']) ? $opt['value'] : '')), 0, 255);
-        if ($label === '' && $value === '') continue;
-        $opt['value'] = ($value === '') ? $label : $value;
-        $opt['label'] = ($label === '') ? $value : $label;
-        $list[] = $opt;
-    }
-    $same = pg_cf_kept_choices($stored, $list);
 
     $order = 0;
     foreach ($list as $i => $opt) {
@@ -3836,6 +3887,14 @@ function pg_cf_rules_clean($rules, $type = '')
         $other = pg_cf_other_clean($rules['other'], $type, isset($out['kind']['is']) ? $out['kind']['is'] : '');
         if ($other !== null) $out['other'] = $other;
     }
+    // The values the field's options had, and the design's element of each
+    // (form_option_names.php).
+    if ($type === '' || pg_cf_type_has_options($type)) {
+        $names = array_filter(array(
+            'earlier'     => pg_cf_option_earlier_clean(isset($rules['earlier']) ? $rules['earlier'] : null),
+            'option_keys' => pg_cf_option_keys_clean(isset($rules['option_keys']) ? $rules['option_keys'] : null)));
+        $out += $names;
+    }
     return $out;
 }
 
@@ -4966,7 +5025,9 @@ function _pg_cf_node_record($node)
  * from the field's first control, like every `_cf` key, and is never written
  * to a row: the renderer reads it (pg_cf_url_prefill_values()).
  *
- * An option carries `label`, `value` and `default` only. The markup has no
+ * An option carries `label`, `value`, `default` and, as `key`, the id of its
+ * element in the design, by which a renamed option is still itself
+ * (pg_cf_save_option_names()). The markup has no
  * place for a choice's e-mail address, upload folder and pick list target, so
  * those keys are absent and the writer keeps the stored ones
  * (pg_cf_write_field_options()).
@@ -5124,7 +5185,7 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
                             $ov = isset($oa['value']) ? (string)$oa['value'] : $ot;
                             if ($ov === '') continue;               // the "Choose…" prompt is not a choice
                             $out[$key]['options'][] = array('label' => ($ot !== '' ? $ot : $ov), 'value' => $ov,
-                                'default' => array_key_exists('selected', $oa));
+                                'default' => array_key_exists('selected', $oa)) + (empty($o['_id']) ? array() : array('key' => (string)$o['_id']));
                         }
                     }
                 }
@@ -5144,7 +5205,7 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
                         if (!$dup) {
                             $ol = ($id !== '' && isset($labels[$id])) ? $labels[$id] : $ov;
                             $out[$key]['options'][] = array('label' => $ol, 'value' => $ov,
-                                'default' => array_key_exists('checked', $a));
+                                'default' => array_key_exists('checked', $a)) + (empty($n['_id']) ? array() : array('key' => (string)$n['_id']));
                         }
                     }
                 }
@@ -6686,7 +6747,8 @@ function pg_cf_checkbox_format_text($data, $format)
  * list get_standard_fields_for_view() returns. Each entry carries the token
  * (^^name^^), a label, the field type and, for check box and date fields, an
  * example of the format that goes with them ($yes / $no fill the check box
- * one). Information fields and fields without a name print nothing and are
+ * one, a date takes the site's date order and clock of today; without a
+ * format the token follows the site's settings by itself). Information fields and fields without a name print nothing and are
  * left out. 'syntax' holds one sample line per format (conditional, date,
  * checkbox), taken from the first fitting form field. 'mail' lists the links
  * only the e-mail to the person who sent the form fills in
@@ -6697,8 +6759,8 @@ function pg_cf_variables_help_build($fields, $standard_fields, $yes = 'Yes', $no
     $example = function ($name, $type) use ($yes, $no) {
         switch ($type) {
             case 'check box':     return '^^' . $name . '^^%%' . $yes . '|' . $no . '%%';
-            case 'date':          return '^^' . $name . '^^%%d.m.Y%%';
-            case 'date and time': return '^^' . $name . '^^%%d.m.Y H:i%%';
+            case 'date':          return '^^' . $name . '^^%%' . pg_short_time_pattern('date') . '%%';
+            case 'date and time': return '^^' . $name . '^^%%' . pg_short_time_pattern() . '%%';
         }
         return '';
     };
@@ -6734,7 +6796,7 @@ function pg_cf_variables_help_build($fields, $standard_fields, $yes = 'Yes', $no
     // it has a fitting one: a conditional block, a date format, a check box.
     $help['syntax'] = array(
         'conditional' => '[[example: ^^example^^ || -]]',
-        'date'        => '^^submitted_date_and_time^^%%d.m.Y H:i%%',
+        'date'        => $example('submitted_date_and_time', 'date and time'),
         'checkbox'    => $example('example', 'check box'),
     );
     if (!empty($help['fields'])) {
@@ -7028,21 +7090,7 @@ function pg_cf_fill_mail_link_tokens($content, $values, $format)
  */
 function pg_cf_mail_link_decode_tokens($html)
 {
-    $html = (string)$html;
-
-    if (stripos($html, '%5E%5E') === false) {
-        return $html;
-    }
-
-    $names = array_map(function ($name) { return preg_quote($name, '/'); }, pg_cf_mail_link_names());
-    // The hex digits in either case; the name exactly as ^^name^^ takes it.
-    $token = '/%5[eE]%5[eE](' . implode('|', $names) . ')%5[eE]%5[eE]/';
-
-    $result = preg_replace_callback('/<[^<>]*>/', function ($tag) use ($token) {
-        return preg_replace($token, '^^$1^^', $tag[0]);
-    }, $html);
-
-    return ($result === null) ? $html : $result;
+    return pg_mail_decode_merge_fields($html, pg_cf_mail_link_names());
 }
 
 /**
@@ -8451,7 +8499,7 @@ function pg_cf_quiz_takes_several($field)
 
 /**
  * What answers one line of a correct answer: the line itself and the values
- * of the choices it names by their text. Pure.
+ * of the choices it names by their text or by a value they had. Pure.
  *
  * @param array  $field   a form_fields row
  * @param string $line    a line of its correct answer
@@ -8477,6 +8525,13 @@ function pg_cf_quiz_accepted($field, $line, $options)
         }
     }
 
+    // The value an option had when the correct answer was written.
+    foreach ($named ? array() : pg_cf_option_earlier($field) as $was => $is) {
+        if (pg_cf_quiz_same($was, $answer)) {
+            $named[] = $is;
+        }
+    }
+
     return array_merge(array($answer), $named);
 }
 
@@ -8490,6 +8545,8 @@ function pg_cf_quiz_accepted($field, $line, $options)
  */
 function pg_cf_quiz_meets($field, $value, $accepted)
 {
+    // A choice given before it was renamed is the choice of today.
+    $value = pg_cf_option_today($field, $value);
     $said = array(prepare_form_data_for_input($value, $field['type']));
 
     // "Other" is stored with the text typed beside it: the option and the
@@ -8569,7 +8626,8 @@ function pg_cf_quiz_same($a, $b)
 /**
  * A submission's stored answers as the site's post gives them, by field id:
  * one row a value, several a list, a file its id. With $mark_other a
- * chosen "Other" is its mark, as the rules of other fields name it. Pure.
+ * chosen "Other" is its mark and a choice renamed since its value of today,
+ * as the rules of other fields name them. Pure.
  *
  * @param array $fields     form_fields rows
  * @param array $rows       form_data rows (form_field_id, data, file_id)
@@ -8597,6 +8655,8 @@ function pg_cf_quiz_stored_values($fields, $rows, $mark_other = false)
 
         if ($mark_other && (pg_cf_other_text($by_id[$id], $value) !== null)) {
             $value = pg_cf_other_value();
+        } elseif ($mark_other) {
+            $value = pg_cf_option_today($by_id[$id], $value);
         }
 
         $values[$id][] = $value;

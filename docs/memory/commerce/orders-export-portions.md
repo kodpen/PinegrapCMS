@@ -14,6 +14,10 @@ module: order_export, zip_stream
 - `tests/fixtures/order_export/` holds the files the export wrote before the portions; the test compares them at portions of 500, 3 and 1. A wanted change of a column changes the fixtures too.
 - Orders without a number (carts) had no fixed order among themselves; ties are now sorted by id.
 
+## Where does the file name the payment provider?
+- `payment_provider`, the last column but one (`order_note`, `order-buyer-note.md`) of an order's row in the single file, the Excel file and the zip's `orders.csv`: after the custom billing fields, so a program that reads the file by position finds every other column where it was.
+- `pg_order_export_provider()`: the provider's name (`payment-provider-of-order.md`), empty for a cart, an order with nothing to pay, one whose money has not arrived, and an order that does not say who took the payment.
+
 ## When is an order marked as exported?
 - After the last byte was sent and only if the visitor is still connected (`connection_aborted()`): a closed page or a cut download leaves every order complete, its card data in place. The marking goes on if the page is closed after that, 500 orders a transaction, so the list shows the last orders as exported some seconds after a very large file.
 - What the network holds on its way counts as sent: a file of a few MB cut in its last part can still be marked.

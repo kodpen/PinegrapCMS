@@ -154,9 +154,7 @@ function pg_order_part_payment_receipt_url(array $order, $part, $can_record = nu
 function pg_order_part_payment_question(array $order, $part, $cod_on = null)
 {
     if ($part === null) {
-        $cod_on = ($cod_on === null) ? pg_cod_event_on() : (bool) $cod_on;
-
-        if (!pg_order_is_cod($order['payment_method'] ?? '', $order['erp_on_account'] ?? 0, $cod_on)) {
+        if (!pg_order_row_is_cod($order, $cod_on)) {
             return '';
         }
 

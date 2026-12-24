@@ -234,8 +234,9 @@ function workspace_record_kinds_test_lists()
 				'erp_quote'    => 'a sales quote is added one at a time, with lines of its own',
 			),
 			// An e-mail conversation is no record kind and has no tag of its own:
-			// ws_ai_mk_kinds() adds its change kind (ai_mail_kinds.php).
-			'others' => array('?mail_state'),
+			// ws_ai_mk_kinds() adds its change kind (ai_mail_kinds.php). Nor is a
+			// task or a plan item (bulk_work.php).
+			'others' => array('?mail_state', 'task', '?plan_item'),
 		),
 		'events' => array(
 			'where'  => 'an event of ws_events_catalog() in includes/workspace/watch.php',
@@ -581,8 +582,8 @@ function test_workspace_record_kinds_source_reader_reads_the_change_catalogue()
 	foreach ($types as $kind => $type) {
 		foreach (array('fields', 'create', 'members') as $part) {
 			foreach ((array) ($type[$part] ?? array()) as $name => $field) {
-				pg_assert_true(is_array($field) && (count($field) === 4) && is_string($field[0]) && is_string($field[3]),
-					$kind . '.' . $name . ': [kind, limit, label, column]');
+				pg_assert_true(is_array($field) && ((count($field) === 4) || in_array(array_slice($field, 4), array(array('whole'), array('order_note')), true)) && is_string($field[0]) && is_string($field[3]),
+					$kind . '.' . $name . ': [kind, limit, label, column], and whole for a code never cut or order_note for the buyer\'s note');
 			}
 		}
 	}

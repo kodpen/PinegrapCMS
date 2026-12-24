@@ -25,6 +25,7 @@ if (!defined('PG_INIT_LOADED')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/sync.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_payments_bulk.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_scorecard.php');
 
 function shipment_method_test_view($carrier, $code, $row, $default = '')
 {
@@ -207,4 +208,96 @@ function test_shipment_method_carrier_is_not_reported_to_a_marketplace()
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/outbound/sync.php');
 	pg_assert_contains("mp_sync_shipment_link(pg_shipment_rows((int)\$ship_to['id']), (string)\$ship_to['shipping_method_code'], \$default)", $source, 'the job passes the code');
 	pg_assert_same(false, strpos(preg_replace('~^\s*//.*$~m', '', $source), 'pg_shipment_methods('), 'and never the method\'s carrier');
+}
+
+// What a list and a report count a parcel under is what the order screen
+// names, for every way a carrier is found.
+function test_shipment_method_a_report_counts_what_the_screens_name()
+{
+	$numbers = array('12345678901', '1z999aa10123456784', '9400 1000 0000 0000 0000 00', 'ea123456789us', 'AB-1', '');
+
+	foreach (array('', 'dhl', 'DHL', 'Corner Courier') as $own) {
+		foreach (array('dhl', '', null, 'gone-courier') as $chosen) {
+			foreach (array('STD', 'Aras Kargo', 'UPS-5DAY', '') as $code) {
+				foreach (array('', 'yurtici') as $default) {
+					foreach ($numbers as $number) {
+						$row  = array('number' => $number, 'carrier' => $own, 'method_carrier' => $chosen, 'shipping_method_code' => $code);
+						$view = pg_shipment_view($row, pg_shipment_method($chosen, $code), $default);
+						pg_assert_same(($view['carrier'] !== '') ? $view['carrier'] : $view['carrier_name'],
+							pg_shipment_carrier_shown($row, $default), json_encode($row) . ' default ' . $default);
+					}
+				}
+			}
+		}
+	}
+
+	$state = array();
+	$parcel = array('number' => 'AB-1', 'shipped_at' => 1764547200, 'delivered_at' => 0, 'status' => 'in_transit', 'shipping_method_code' => 'STD');
+	pg_delivery_scorecard_add($state, pg_shipment_carriers_shown(array(
+		$parcel + array('carrier' => 'dhl', 'method_carrier' => ''),
+		$parcel + array('carrier' => 'DHL', 'method_carrier' => ''),
+		$parcel + array('carrier' => '', 'method_carrier' => 'dhl'),
+		$parcel + array('carrier' => '', 'method_carrier' => null),
+	)), false, 'UTC');
+	pg_assert_same(array('dhl' => 3, '' => 1), array_map(function ($carrier) { return $carrier['all']['parcels']; }, $state['2025-12']), 'the scorecard\'s rows');
+}
+
+// Every walk that groups parcels by carrier reads the method with the row.
+function test_shipment_method_the_delivery_walks_read_the_method()
+{
+	foreach (array('pg_delivery_scorecard_read', 'pg_delivery_tower_summary_run', 'pg_delivery_tower_parcel_query') as $name) {
+		$source = pg_test_function_source($name);
+		pg_assert_contains('shipping_methods.carrier AS method_carrier', $source, $name);
+		pg_assert_contains('ship_tos.shipping_method_code', $source, $name);
+		pg_assert_contains('shipping_methods.id = ship_tos.shipping_method_id', $source, $name . ': by the method\'s id');
+		pg_assert_contains('shipping_tracking_numbers.number,', $source, $name . ': the shape needs the number');
+	}
+	foreach (array('pg_delivery_scorecard_read', 'pg_delivery_tower_summary_run', 'pg_delivery_tower_pass_run') as $name) {
+		pg_assert_contains('pg_shipment_carriers_shown(', pg_test_function_source($name), $name);
+	}
+}
+
+// The number patterns in SQL's own words match what the PHP ones match.
+function test_shipment_method_sql_patterns_match_the_php_ones()
+{
+	$numbers = array('12345678901', '1234 5678 901', '1Z999AA10123456784', '1Z 999 AA1 01 2345 678 4', '1z999aa10123456784', 'T1234567890', 'x12345678901', '-12345678901-',
+		'123456789012', '123456789012345', '9612345678901234567890', '98001234567', '9800 1234 5678', '9800 1234 5678 901', '9274891234567890123456', '9261291234567890123456',
+		'123456789012345678901234567890', '91123', '12345678901234567890', 'EA123456789CH', 'E1123456789CH', '9123456789012345', '9400100000000000000000', 'RR123456789US', 'RR123456789us',
+		"\xC3\xBC12345678901", '12345678901_', 'AB-1', '2');
+	$tried = 0;
+
+	foreach (pg_shipping_carriers() as $carrier => $entry) {
+		foreach ($entry['patterns'] as $pattern) {
+			$sql = pg_shipping_carrier_sql_pattern($pattern);
+			pg_assert_same(0, preg_match('/[\\\\?\']/', $sql), $sql . ': nothing SQL or db_q() reads for itself');
+			foreach ($numbers as $number) {
+				pg_assert_same(preg_match($pattern, $number), preg_match('/' . $sql . '/', $number), $carrier . ' ' . $pattern . ' on ' . $number);
+				$tried++;
+			}
+		}
+	}
+
+	pg_assert_true($tried > 200);
+}
+
+// The expression asks in the order the screens read in, and leaves nothing
+// for db_q() to fill.
+function test_shipment_method_sql_reads_in_the_same_order()
+{
+	$methods = array('dhl' => array(1, 4), 'dpd' => array(2));
+	$codes   = array('aras' => array('_utf8mb4 0x' . bin2hex('Aras ?')));
+	$sql     = pg_shipment_carrier_sql_case('own', $methods, $codes, '');
+	$order   = array("own = 'dhl' THEN 'dhl'", "COALESCE(own, '') <> '' THEN own", "shipping_method_id IN (1, 4) THEN 'dhl'", "shipping_method_id IN (2) THEN 'dpd'",
+		'shipping_method_code IN (_utf8mb4 0x' . bin2hex('Aras ?') . ") THEN 'aras'", "REGEXP", "THEN 'ups'", "THEN 'fedex'", "THEN 'usps'", "ELSE '' END");
+	$at = -1;
+	foreach ($order as $piece) {
+		$next = strpos($sql, $piece, $at + 1);
+		pg_assert_true($next !== false, $piece);
+		$at = (int) $next;
+	}
+	pg_assert_same(false, strpos($sql, '?'));
+
+	$sql = pg_shipment_carrier_sql_case('own', $methods, $codes, 'yurtici');
+	pg_assert_contains("ELSE 'yurtici' END", $sql);
+	pg_assert_same(false, strpos($sql, 'REGEXP'), 'the default comes before the shape');
 }

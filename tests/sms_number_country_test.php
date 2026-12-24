@@ -43,6 +43,12 @@ function sms_number_country_test_answer($contact_id, $status, $id = 1)
 	return array('id' => $id, 'created_at' => 1000 + $id, 'contact_id' => $contact_id, 'channel' => 'sms', 'purpose' => 'marketing', 'status' => $status);
 }
 
+// Why a marketing text may not go to the number, from rows and answers.
+function sms_number_country_test_permission($found, $rows, $number)
+{
+	return pg_sms_marketing_permissions_of($found, pg_sms_marketing_answers($rows), array($number))[$number];
+}
+
 // typed, the site's country, the number.
 function test_sms_number_country_local_forms()
 {
@@ -148,8 +154,8 @@ function test_sms_number_country_bracket_zero()
 	}
 
 	$found = array(sms_number_country_test_row(1, '+44 (0)7911 000111'));
-	pg_assert_same('', pg_sms_marketing_permission_of($found, array(sms_number_country_test_answer(1, 'granted')), '447911000111'));
-	pg_assert_same(lang('The recipient refused marketing messages by SMS.'), pg_sms_marketing_permission_of($found, array(sms_number_country_test_answer(1, 'refused')), '447911000111'));
+	pg_assert_same('', sms_number_country_test_permission($found, array(sms_number_country_test_answer(1, 'granted')), '447911000111'));
+	pg_assert_same(lang('The recipient refused marketing messages by SMS.'), sms_number_country_test_permission($found, array(sms_number_country_test_answer(1, 'refused')), '447911000111'));
 	pg_assert_true(pg_sms_number_near('+44 (0)7911 000111', '4407911000111'), 'a text queued under the number as it was read before');
 }
 
@@ -199,18 +205,45 @@ function test_sms_number_country_refusal_found_by_any_reading()
 			$found = array(sms_number_country_test_row(1, $phone, $country), sms_number_country_test_row(2, '+' . $number));
 			$yes = sms_number_country_test_answer(2, 'granted', 2);
 
-			pg_assert_same('', pg_sms_marketing_permission_of(array($found[1]), array($yes), $number), $name . ': the yes alone');
+			pg_assert_same('', sms_number_country_test_permission(array($found[1]), array($yes), $number), $name . ': the yes alone');
 			// Said as the other contact's no where the number is only near.
 			$reason = (pg_sms_number($phone, $country) === $number) ? 'The recipient refused marketing messages by SMS.' : 'Another contact whose number may be the same refused marketing messages by SMS.';
 			pg_assert_same(lang($reason),
-				pg_sms_marketing_permission_of($found, array(sms_number_country_test_answer(1, 'refused'), $yes), $number), $name);
+				sms_number_country_test_permission($found, array(sms_number_country_test_answer(1, 'refused'), $yes), $number), $name);
 		}
 
 		// What İYS holds against the contact stops it the same way.
 		pg_assert_same(lang('Another contact whose number may be the same refused marketing messages by SMS.'),
-			pg_sms_marketing_permission_of(array(sms_number_country_test_row(1, '05321112233', 'GB', 'refused'), sms_number_country_test_row(2, '+905321112233')),
+			sms_number_country_test_permission(array(sms_number_country_test_row(1, '05321112233', 'GB', 'refused'), sms_number_country_test_row(2, '+905321112233')),
 				array(sms_number_country_test_answer(2, 'granted')), '905321112233'));
 	});
+}
+
+// The read of many numbers at once keeps the same rules: a no kept the local
+// way stops its number beside another contact's yes, and the other numbers go.
+function test_sms_number_country_batch_read_finds_the_local_refusal()
+{
+	sms_number_country_test_site('GB', function () {
+		$found = array(
+			sms_number_country_test_row(1, '07911 000 111'), sms_number_country_test_row(2, '+44 7911 000111'),
+			sms_number_country_test_row(3, '0171 1234567', 'DE'), sms_number_country_test_row(4, '+90 532 111 22 33'),
+			sms_number_country_test_row(5, '0532 111 22 33'), sms_number_country_test_row(6, '+44 7700 900123', '', 'refused'),
+		);
+		$answers = pg_sms_marketing_answers(array(
+			sms_number_country_test_answer(1, 'refused', 1), sms_number_country_test_answer(2, 'granted', 2), sms_number_country_test_answer(3, 'granted', 3),
+			sms_number_country_test_answer(4, 'granted', 4), sms_number_country_test_answer(5, 'refused', 5), sms_number_country_test_answer(6, 'granted', 6),
+		));
+
+		pg_assert_same(array(
+			447911000111 => lang('The recipient refused marketing messages by SMS.'),
+			491711234567 => '',
+			905321112233 => lang('Another contact whose number may be the same refused marketing messages by SMS.'),
+			447700900123 => '',
+			33612345678  => lang('The recipient has not consented to marketing messages by SMS.'),
+		), pg_sms_marketing_permissions_of($found, $answers, array('447911000111', '491711234567', '905321112233', '447700900123', '33612345678')));
+	});
+
+	pg_assert_contains('pg_sms_marketing_permissions_of($found, $answers, $chunk)', pg_test_function_source('pg_sms_marketing_permissions'));
 }
 
 // A yes counts for the number its contact has, never for the one the same
@@ -222,12 +255,12 @@ function test_sms_number_country_yes_is_for_its_own_number()
 		$none = lang('The recipient has not consented to marketing messages by SMS.');
 		$found = array(sms_number_country_test_row(1, '5551234567', 'US'));
 
-		pg_assert_same('', pg_sms_marketing_permission_of($found, $yes, '15551234567'));
-		pg_assert_same($none, pg_sms_marketing_permission_of($found, $yes, '905551234567'), 'a Turkish mobile with the same digits');
+		pg_assert_same('', sms_number_country_test_permission($found, $yes, '15551234567'));
+		pg_assert_same($none, sms_number_country_test_permission($found, $yes, '905551234567'), 'a Turkish mobile with the same digits');
 
 		// A yes beside somebody else's number that never answered.
 		$found[] = sms_number_country_test_row(2, '+905551234567');
-		pg_assert_same($none, pg_sms_marketing_permission_of($found, $yes, '905551234567'));
+		pg_assert_same($none, sms_number_country_test_permission($found, $yes, '905551234567'));
 	});
 }
 

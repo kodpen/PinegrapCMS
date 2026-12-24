@@ -13,7 +13,8 @@
  *   one row "3 steps" that opens them.
  * - card(): a change the answer proposes (the answer's line.cards, built by
  *   ws_talk_change_card()): its title with the record kind's icon, at most six rows
- *   and "2 more", then a foot of "Apply" (filled), "Compare" (quiet) and
+ *   and "2 more" (a new task's: every row, folded past the sixth, its
+ *   steps a list of their own), then a foot of "Apply" (filled), "Compare" (quiet) and
  *   "Dismiss" (ghost, at the right). A design proposal's card (built by
  *   pg_design_ai_talk_card(), its rows plain lines) has "Open in the
  *   Studio" (quiet) in place of "Compare", and "Take back" for "Undo".
@@ -265,6 +266,45 @@
     // The cards whose folded rows the reader opened, by id.
     var unfolded = {};
 
+    // A task's steps under their row: a box each, ticked where the change
+    // ticks it, those past the sixth folded; they stay open once opened.
+    function taskSteps(row, words, key) {
+        var box = el("div", "pg-assistant-card-steps");
+        var list = el("ul", "ws-change-steps");
+        var folded = [];
+
+        row.steps.forEach(function (step, index) {
+            var item = el("li", "");
+            item.appendChild(icon(step.done ? "bi-check-square" : "bi-square"));
+            item.appendChild(el("span", "", step.text));
+            if (index >= 6) {
+                folded.push(item);
+            }
+            list.appendChild(item);
+        });
+        box.appendChild(list);
+
+        if (folded.length) {
+            var more = el("button", "pg-assistant-card-undo pg-assistant-card-fold");
+            more.type = "button";
+            var tell = function () {
+                folded.forEach(function (item) {
+                    item.hidden = !unfolded[key];
+                });
+                more.textContent = unfolded[key] ? words.rows_fewer : String(words.rows_all || "").replace("{n}", row.steps.length);
+                more.setAttribute("aria-expanded", unfolded[key] ? "true" : "false");
+            };
+            more.addEventListener("click", function () {
+                unfolded[key] = !unfolded[key];
+                tell();
+            });
+            tell();
+            box.appendChild(more);
+        }
+
+        return box;
+    }
+
     // A proposal's card. decide(id, decision) answers with the card as it
     // stands after, or rejects with the server's sentence.
     function card(data, words, decide) {
@@ -301,27 +341,35 @@
                 line.appendChild(el("s", "pg-text-meta", row.from));
                 line.appendChild(document.createTextNode(" → "));
             }
-            if (row.html) {
+            if (row.steps) {
+                line.appendChild(taskSteps(row, words, data.id + ":" + index));
+            } else if (row.html) {
                 var value = el("span", "");
                 // A list of records, as tags (ws_render_inline()).
                 value.innerHTML = row.html;
                 line.appendChild(value);
-            } else {
+            } else if (row.state !== "refused") {
                 line.appendChild(document.createTextNode(row.to || row.from));
             }
-            if (data.take_out && row.row) {
+            // What a row of a card of work came to (bulk_work.php).
+            if (row.mark) {
+                line.appendChild(el("span", "ws-bulk-mark is-" + row.state, row.mark + (row.why ? ": " + row.why : "")));
+            }
+            if (data.take_out && row.row && !row.state) {
                 var held = el("div", "pg-assistant-card-take");
-                var out = el("button", "pg-icon-button pg-icon-button-sm");
-                out.type = "button";
-                out.title = String(words.take_out || "").replace("{name}", row.label);
-                out.setAttribute("aria-label", out.title);
-                out.appendChild(icon("bi-x-lg"));
-                out.addEventListener("click", function () {
-                    act("take_out:" + row.row, takes, index);
-                });
-                takes.push(out);
                 held.appendChild(line);
-                held.appendChild(out);
+                (data.each ? ["apply_row", "take_out"] : ["take_out"]).forEach(function (what) {
+                    var one = el("button", "pg-icon-button pg-icon-button-sm");
+                    one.type = "button";
+                    one.title = String(words[what] || "").replace("{name}", row.label);
+                    one.setAttribute("aria-label", one.title);
+                    one.appendChild(icon(what === "take_out" ? "bi-x-lg" : "bi-check2"));
+                    one.addEventListener("click", function () {
+                        act(what + ":" + row.row, takes, takes.indexOf(one));
+                    });
+                    takes.push(one);
+                    held.appendChild(one);
+                });
                 line = held;
             }
             if (data.fold && index >= data.fold) {
@@ -1354,6 +1402,13 @@
 
         if (feedback) {
             out.appendChild(feedback);
+        }
+
+        // A permission the application lacks (pg_assistant_permission.js).
+        var permission = (item.permission && window.pgAssistantPermission) ? window.pgAssistantPermission.card(item.permission, job.post, job.asked) : null;
+
+        if (permission) {
+            out.appendChild(permission);
         }
 
         out.appendChild(mark("go", goOn(item, words, job.goOn)));

@@ -25,4 +25,8 @@ description: field_line, the parts of a task's fields "On the card" on every rea
 ## Where is it tested?
 - `tests/workspace_task_fields_test.php`: twelve parts, mixed channels with the reads counted, a deleted field, the shared board.
 
+## Where do a task's fields not show?
+- On the shared board page, the Timeline, the Planning Board, the calendar, Today and `/task`: no room. A value is not changed on the card itself, and a board is not sorted or grouped by a field.
+- My Tasks has no filter by a field: its tasks come from many channels. A task with no channel has no fields; its page gets the "Fields" part once it is moved to a channel.
+
 Related: docs/memory/workspace/workspace-task-fields.md, docs/memory/workspace/workspace-task-fields-screens.md, docs/memory/workspace/workspace-board-share-link.md

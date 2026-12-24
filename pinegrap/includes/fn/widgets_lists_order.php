@@ -117,6 +117,7 @@ function pg_sw_list_order_sources()
                 array('__item_url', lang('Product detail page URL')),
                 array('__item_ship_to', lang('This item\'s shipping address')),
                 array('__item_contents', lang('Contents of the bundle as it was sold')),
+                array('__item_booking', lang('The booking a deposit holds')),
                 array('__item_has_form_data', lang('Has product form answers (1 or empty)')),
                 array('__item_has_gift_card', lang('Has gift cards (1 or empty)')),
             ), pg_sw_list_order_entity_tokens('order_line'), pg_sw_list_order_entity_tokens('product')),
@@ -474,6 +475,8 @@ function _pg_sw_list_order_city_line($zip, $city, $state, $district = '')
 // binding): the twin of the editor's SW_*_ENTITY_TOKENS list.
 function pg_sw_list_order_entity_tokens($entity)
 {
+    // The bare figure's label says which unit the site is on.
+    $size = array(pg_measure_unit_label('length', pg_site_metric_units()));
     $labels = array(
         'ship_to' => array(
             '__ship_to_name'            => lang('Ship-to name'),
@@ -495,9 +498,12 @@ function pg_sw_list_order_entity_tokens($entity)
         ),
         'product' => array(
             '__keywords'            => lang('Keywords'),
-            '__length'              => lang('Length'),
-            '__width'               => lang('Width'),
-            '__height'              => lang('Height'),
+            '__length'              => lang(array('string' => 'Length (number, in {var:1})', 'vars' => $size)),
+            '__length_with_unit'    => lang('Length (with unit)'),
+            '__width'               => lang(array('string' => 'Width (number, in {var:1})', 'vars' => $size)),
+            '__width_with_unit'     => lang('Width (with unit)'),
+            '__height'              => lang(array('string' => 'Height (number, in {var:1})', 'vars' => $size)),
+            '__height_with_unit'    => lang('Height (with unit)'),
             '__minimum_quantity'    => lang('Minimum order quantity'),
             '__maximum_quantity'    => lang('Maximum order quantity'),
             '__preparation_days'    => lang('Preparation time (days)'),
@@ -603,6 +609,7 @@ function pg_sw_list_order_item_row($item)
         '__item_url'               => $g('url'),
         '__item_ship_to'           => $g('ship_to'),
         '__item_contents'          => $g('contents'),
+        '__item_booking'           => $g('booking'),
         '__item_has_form_data'     => !empty($item['has_form_data']) ? '1' : '',
         '__item_has_gift_card'     => !empty($item['has_gift_card']) ? '1' : '',
     ) + $entity;

@@ -38,17 +38,6 @@ function ws_pr_load()
 }
 
 /**
- * The product fields a new product takes too; the others of
- * ws_pr_field_names() wait until it is made. Pure.
- *
- * @return string[]
- */
-function ws_pr_create_names()
-{
-    return array('images', 'zone_ids');
-}
-
-/**
  * The product fields written here rather than as a column. Pure.
  *
  * @return string[]
@@ -60,11 +49,11 @@ function ws_pr_field_names()
 
 /**
  * What Pinegrap AI is told of a product besides its fields: which of the two
- * name fields is which, where a picture comes from, and what waits until the
- * product is made (ws_pr_check()). An assistant's job has a kind of its own
- * for a new product, which is told the names and what waits. The text depends
- * on the site's fields alone, so it is the same from one request to the next.
- * Pure.
+ * name fields is which, where a picture and the ids of options and markets
+ * come from, and what a new product filed into a variant set needs
+ * (ws_pr_check()). An assistant's job has a kind of its own for a new
+ * product, which is told the names and the options. The text depends on the
+ * site's fields alone, so it is the same from one request to the next. Pure.
  *
  * @param string $kind   product or product_new
  * @param array  $fields the kind's fields
@@ -74,17 +63,18 @@ function ws_pr_guide($kind, $fields)
 {
     $names = 'name is the Product ID / SKU, the shop\'s own short code, which no two products share; short_description is the Product Name, which customers see: a name, never a sentence (that goes into full_description)';
 
-    $later = array_values(array_intersect(array_diff(ws_pr_field_names(), ws_pr_create_names()), array_keys($fields)));
+    $ids = 'option ids are the shop\'s attributes under variant_set, market ids those read_record gives'
+        . (isset($fields['compare_at_price']) ? '; compare_at_price is the "was" price beside price, 0 takes it off' : '');
 
     if ($kind !== 'product') {
-        return $names . ($later ? '. ' . implode(', ', $later) . ' are set only on a product already made' : '');
+        return $names . (isset($fields['options']) ? '. ' . $ids : '');
     }
 
     return $names . (isset($fields['zone_ids']) ? '. zone_ids: a new product without it ships to every zone' : '') . '. Asked to rename a product, change name and short_description both where both hold the old name'
         . '. images are files already on the site, by file name (search_records, type file), a picture drawn in the person\'s talk by the name it was given, or an Artifact Canvas drawing once it is saved into Files (type file, action create); nothing is fetched from another site'
         . '. Asked for products with no picture named, offer the choice in your answer (no pictures, files already on the site, or placeholders, which only a row of propose_bulk_change takes, one row for one product too) and add none on your own'
-        . '. ' . implode(', ', $later) . ' are set only on a product already made; option ids are the shop\'s attributes under variant_set, market ids those read_record gives'
-        . (isset($fields['compare_at_price']) ? '; compare_at_price is the "was" price beside price, 0 takes it off' : '');
+        . '. ' . $ids
+        . '. A new product filed into a variant set with group_ids needs options: one option of each attribute the set varies on, and no combination a product of the set has';
 }
 
 /**
@@ -395,6 +385,32 @@ function ws_pr_record($row)
 }
 
 /**
+ * Why a product does not fit a variant set, by the set's name and, when no
+ * option of one of its attributes was given, the attribute's.
+ *
+ * @param int   $group_id
+ * @param array $fit    pg_variant_set_member_fit() answer, not empty
+ * @param array $chosen attribute id => option id
+ * @param array $shape  pg_variant_set_shape()
+ * @return string
+ */
+function ws_pr_fit_sentence($group_id, $fit, $chosen, $shape)
+{
+    $group = db_item("SELECT name, short_description FROM product_groups WHERE id = '" . (int) $group_id . "' LIMIT 1");
+    $set = is_array($group) ? trim((string) (($group['short_description'] !== '') ? $group['short_description'] : $group['name'])) : '';
+    $sentence = pg_variant_set_fit_sentence($fit);
+
+    // What is missing by name; the set says itself which attributes it has.
+    if (!empty($fit['missing'])) {
+        $missing = array_diff(array_map('intval', (array) ($shape['attributes'] ?? array())), array_keys($chosen));
+        $names = $missing ? array_column((array) db_items("SELECT id, name FROM product_attributes WHERE id IN (" . implode(', ', $missing) . ") ORDER BY id"), 'name') : array();
+        $sentence .= $names ? ' ' . lang(array('string' => 'Without an option: {var:1}.', 'vars' => implode(', ', $names))) : '';
+    }
+
+    return ($set === '') ? $sentence : lang(array('string' => '{var:1}: {var:2}', 'vars' => array($set, $sentence)));
+}
+
+/**
  * Why these fields of a change cannot be written for this person, or ''.
  * Asked when it is proposed and again when it is applied.
  *
@@ -406,19 +422,23 @@ function ws_pr_record($row)
  */
 function ws_pr_check($viewer, $action, $record, $values)
 {
+    $creates = ($action === 'create');
     $asked = array_intersect(array_keys((array) $values), ws_pr_field_names());
 
-    if (empty($asked)) {
+    // A new product filed into a variant set is held against it whether it
+    // names options or not.
+    if (empty($asked) && (!$creates || empty($values['group_ids']))) {
         return '';
     }
 
-    // A new product takes its pictures and its zones; the rest is set once
-    // it is made.
-    if ((($action !== 'update') || !is_array($record)) && (($action !== 'create') || array_diff($asked, ws_pr_create_names()))) {
-        return lang('Options, prices by market and the catalog name are set once the product is made.');
+    if (!$creates && (($action !== 'update') || !is_array($record))) {
+        return lang('Invalid request.');
     }
 
     ws_pr_load();
+
+    $id = $creates ? 0 : (int) $record['id'];
+    $address = $creates ? '' : (string) ($record['address_name'] ?? '');
 
     // Each picture a file of the file manager this person may pick, or a
     // picture drawn in their own talk with an assistant, copied to a public
@@ -439,10 +459,11 @@ function ws_pr_check($viewer, $action, $record, $values)
         }
     }
 
-    if (array_key_exists('options', $values)) {
+    if (array_key_exists('options', $values) || $creates) {
+        // One option of an attribute at most (ws_pr_options_value()).
         $chosen = array();
 
-        foreach ((array) $values['options'] as $pair) {
+        foreach ((array) ($values['options'] ?? array()) as $pair) {
             $belongs = db_value("SELECT id FROM product_attribute_options
                 WHERE id = '" . (int) $pair['option_id'] . "' AND product_attribute_id = '" . (int) $pair['attribute_id'] . "' LIMIT 1");
 
@@ -454,14 +475,18 @@ function ws_pr_check($viewer, $action, $record, $values)
         }
 
         // A variant keeps its set's hold, as the product screen and the API's
-        // update keep it.
-        $groups = (array) db_values("SELECT product_group FROM products_groups_xref WHERE product = '" . (int) $record['id'] . "'");
+        // create and update keep it. A new product is in no set yet: the sets
+        // it is filed into hold it.
+        $groups = $creates
+            ? array_map('intval', (array) ($values['group_ids'] ?? array()))
+            : (array) db_values("SELECT product_group FROM products_groups_xref WHERE product = '" . $id . "'");
 
         foreach (pg_variant_set_group_ids($groups) as $group_id) {
-            $fit = pg_variant_set_member_check((int) $record['id'], $chosen, pg_variant_set_shape($group_id));
+            $shape = pg_variant_set_shape($group_id);
+            $fit = pg_variant_set_member_check($id, $chosen, $shape);
 
             if ($fit) {
-                return pg_variant_set_fit_sentence($fit);
+                return ws_pr_fit_sentence($group_id, $fit, $chosen, $shape);
             }
         }
     }
@@ -469,8 +494,8 @@ function ws_pr_check($viewer, $action, $record, $values)
     // A name another product or a group holds would be written as
     // "name[1]" (prepare_catalog_item_address_name()), which the card did
     // not show and an Undo would read as a later change.
-    if (array_key_exists('address', $values) && ((string) $values['address'] !== (string) ($record['address_name'] ?? ''))
-        && db_value(ws_pr_address_taken_sql((string) $values['address'], (int) $record['id']))) {
+    if (array_key_exists('address', $values) && ((string) $values['address'] !== $address)
+        && db_value(ws_pr_address_taken_sql((string) $values['address'], $id))) {
         return lang(array('string' => 'The catalog name {var:1} is already used by another product or product group.', 'vars' => (string) $values['address']));
     }
 
@@ -493,6 +518,20 @@ function ws_pr_check($viewer, $action, $record, $values)
     }
 
     return '';
+}
+
+/**
+ * Whether a change makes a product that is on sale from the start, which its
+ * card says in plain words. Pure.
+ *
+ * @param string $type
+ * @param string $action
+ * @param array  $values field => value
+ * @return bool
+ */
+function ws_pr_goes_on_sale($type, $action, $values)
+{
+    return in_array((string) $type, array('product', 'product_new'), true) && ((string) $action === 'create') && !empty($values['enabled']);
 }
 
 /**
@@ -527,8 +566,15 @@ function ws_pr_show($field, $value, $limit = 300)
             $markets = pg_market_list();
 
             foreach ((array) $value as $market_id => $price) {
+                // A new product has no price there to take off.
+                if ($price === null) {
+                    continue;
+                }
+
                 $market = $markets[(int) $market_id] ?? array('name' => '#' . (int) $market_id, 'currency_code' => '');
-                $parts[] = $market['name'] . ': ' . trim(sprintf('%01.2f', (int) $price / 100) . ' ' . $market['currency_code']);
+                // A yen price has no decimals to show.
+                $decimals = ((pg_currency_minor_step($market['currency_code']) === 100) && (((int) $price % 100) === 0)) ? 0 : 2;
+                $parts[] = $market['name'] . ': ' . trim(sprintf('%.' . $decimals . 'F', (int) $price / 100) . ' ' . $market['currency_code']);
             }
             break;
 
@@ -555,9 +601,9 @@ function ws_pr_show($field, $value, $limit = 300)
 }
 
 /**
- * Writes these fields of an update, after the product's columns.
+ * Writes these fields, after the product's columns.
  *
- * @param array $record the product as it was
+ * @param array $record the product as it was; of a new one its id alone
  * @param array $values field => new value
  */
 function ws_pr_write($record, $values)

@@ -29,6 +29,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_hold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/zip_stream.php');
 
@@ -347,7 +348,7 @@ function pg_order_export_names(array $first)
 
 /**
  * The custom answers of a portion's orders, several values of one field
- * joined with a comma.
+ * joined with a comma, a rich text answer as text.
  *
  * @param array  $ids
  * @param string $form 'billing' or 'shipping'
@@ -358,15 +359,19 @@ function pg_order_export_answers(array $ids, $form)
 {
     $answers = array();
 
-    foreach (db_items("SELECT order_id, ship_to_id, data, name FROM form_data WHERE order_id IN (" . implode(',', $ids) . ") AND "
-        . (($form === 'billing') ? "ship_to_id = '0' AND order_item_id = '0'" : "ship_to_id != '0'") . " ORDER BY id") as $field) {
+    foreach (db_items("SELECT form_data.order_id, form_data.ship_to_id, form_data.data, form_data.name, " . pg_form_answer_text_sql() . "
+        FROM form_data
+        LEFT JOIN form_fields ON form_fields.id = form_data.form_field_id
+        WHERE form_data.order_id IN (" . implode(',', $ids) . ") AND "
+        . (($form === 'billing') ? "form_data.ship_to_id = '0' AND form_data.order_item_id = '0'" : "form_data.ship_to_id != '0'") . " ORDER BY form_data.id") as $field) {
         if ($form === 'billing') {
             $answer = &$answers[$field['order_id']][$field['name']];
         } else {
             $answer = &$answers[$field['order_id']][$field['ship_to_id']][$field['name']];
         }
 
-        $answer = ((string) $answer === '') ? (string) $field['data'] : $answer . ', ' . $field['data'];
+        $text = pg_form_answer_text($field);
+        $answer = ((string) $answer === '') ? $text : $answer . ', ' . $text;
         unset($answer);
     }
 
@@ -388,16 +393,23 @@ function pg_order_export_orders(array $filter, array $ids)
         'expiration_month', 'expiration_year', 'card_verification_number', 'referral_source_code', 'po_number', 'tax_exempt', 'opt_in',
         'subtotal', 'discount', 'tax', 'shipping', 'gift_card_discount', 'surcharge', 'installment_charges', 'total', 'commission', 'order_date',
         'transaction_id', 'authorization_code', 'special_offer_code', 'status', 'reference_code', 'tracking_code', 'utm_source', 'utm_medium',
-        'utm_campaign', 'utm_term', 'utm_content', 'affiliate_code', 'http_referer');
+        'utm_campaign', 'utm_term', 'utm_content', 'affiliate_code', 'http_referer', 'notes');
 
     if (pg_order_charged_ready()) {
         $columns[] = 'charged_currency';
     }
 
+    // Whether the payment arrived (pg_order_payment_not_arrived()).
+    foreach (array('type', 'paid_at') as $column) {
+        if (pg_schema_has('orders', $column)) {
+            $columns[] = $column;
+        }
+    }
+
     $orders = array_fill_keys($ids, null);
 
     foreach (db_items(pg_order_export_sql($filter, 'orders',
-        'orders.' . implode(', orders.', $columns) . ', INET_NTOA(orders.ip_address) AS ip_address, contacts.member_id', 'orders.id', $ids)) as $order) {
+        'orders.' . implode(', orders.', $columns) . pg_payment_provider_select() . ', INET_NTOA(orders.ip_address) AS ip_address, contacts.member_id', 'orders.id', $ids)) as $order) {
         $orders[$order['id']] = $order;
     }
 
@@ -548,6 +560,7 @@ function pg_order_export_product_forms(array $lines, $indent)
             form_data.form_field_id,
             " . pg_form_data_name_sql() . " AS name,
             form_data.data,
+            " . pg_form_answer_text_sql() . ",
             files.name AS file_name
         FROM form_data
         LEFT JOIN form_fields ON form_fields.id = form_data.form_field_id
@@ -619,7 +632,23 @@ function pg_order_export_custom_cells(array $names, array $answers)
 }
 
 /**
- * The headings of an order's row.
+ * The name of the provider that took an order's payment. An open cart, an
+ * order with nothing to pay and one whose money has not arrived have none,
+ * whichever way to pay was chosen.
+ *
+ * @param array $order pg_order_export_orders()
+ * @return string '' too when the order does not say who took it
+ */
+function pg_order_export_provider(array $order)
+{
+    $waits = array_key_exists('paid_at', $order) && pg_order_payment_not_arrived($order);
+
+    return ((($order['status'] ?? '') === 'incomplete') || ((int) $order['total'] <= 0) || $waits) ? '' : pg_payment_provider_name($order);
+}
+
+/**
+ * The headings of an order's row. The provider and the buyer's note stand
+ * after the custom fields, so every other column keeps its place in the file.
  *
  * @param array $look pg_order_export_look()
  * @return array
@@ -636,7 +665,8 @@ function pg_order_export_order_headings(array $look)
             'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'member_id', 'affiliate_code'),
         $look['currency'] ? array('currency_code') : array(),
         array('http_referer', 'ip_address', 'installment_charges'),
-        array_map('csv_cell', $look['billing']));
+        array_map('csv_cell', $look['billing']),
+        array('payment_provider', 'order_note'));
 }
 
 /**
@@ -715,7 +745,7 @@ function pg_order_export_order_cells(array $order, array $answers, array $look, 
         ($order['ip_address'] === '0.0.0.0') ? '' : csv_cell($order['ip_address']),
         pg_order_export_amount($order['installment_charges']));
 
-    return array_merge($cells, pg_order_export_custom_cells($look['billing'], $answers));
+    return array_merge($cells, pg_order_export_custom_cells($look['billing'], $answers), array(csv_cell(pg_order_export_provider($order)), csv_cell($order['notes'])));
 }
 
 /**

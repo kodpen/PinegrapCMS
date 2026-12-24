@@ -16,7 +16,7 @@ module: sms
 - `pg_sms_site_country()`: the organization's country; not while its address is still the sample (an old site carries "USA" nobody chose), then the base currency's (TRY → TR), then the default country of the address forms.
 
 ## Whose yes and whose no count for a number?
-- A yes: only of a contact whose number reads as exactly this number. A no (consent log or İYS): of every contact whose stored text can be this number under any country's rule (`pg_sms_number_near()`), so a refusal holds when the reading changes. Such a near no only keeps the text back, with a sentence of its own; it is never written or told as the refusal of the contact whose number it is. `pg_sms_marketing_permission_of()` (pure).
+- A yes: only of a contact whose number reads as exactly this number. A no (consent log or İYS): of every contact whose stored text can be this number under any country's rule (`pg_sms_number_near()`), so a refusal holds when the reading changes. Such a near no only keeps the text back, with a sentence of its own; it is never written or told as the refusal of the contact whose number it is. `pg_sms_marketing_permissions_of()` (pure).
 - `pg_sms_number_variants()` therefore lists the national forms of every country; a row found by them is confirmed with its country before it counts.
 - A stop word is written for the contacts the number is of; when it is nobody's, for those it can be of (one or two: a short or broken number is no form of any). A campaign's excluded group leaves out a number by any form, and a merge of contacts keeps a refusal by any form.
 - İYS: Turkish numbers only. Pushed is a number read by its own country (`pg_iys_push_row_read()`); a pulled change goes to every contact whose text is the Turkish number.

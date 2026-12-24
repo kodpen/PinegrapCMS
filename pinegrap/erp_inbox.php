@@ -154,12 +154,12 @@ foreach ($rows as $row) {
 
 $columns = array(
     'number' => array('heading' => lang('Document Number'), 'kind' => 'link'),
-    'date' => array('heading' => lang('Date'), 'kind' => 'date'),
-    'supplier' => array('heading' => lang('Supplier')),
+    'date' => array('heading' => lang('Date'), 'kind' => 'date', 'card' => true),
+    'supplier' => array('heading' => lang('Supplier'), 'card' => true),
     'type' => array('heading' => lang('Type')),
-    'total' => array('heading' => lang('Total'), 'kind' => 'money'),
+    'total' => array('heading' => lang('Total'), 'kind' => 'money', 'card' => true),
     'provider_status' => array('heading' => lang('At GİB')),
-    'status' => array('heading' => lang('Status'), 'kind' => 'badge'),
+    'status' => array('heading' => lang('Status'), 'kind' => 'badge', 'card' => true),
 );
 $sort_columns = pg_list_table_printed_sort_columns($columns);
 $sort_default = array('sort' => 'date', 'order' => 'desc');

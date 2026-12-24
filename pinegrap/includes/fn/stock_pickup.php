@@ -25,8 +25,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The location a pickup method names, or null. The checkout asks for an
- * enabled one; a placed order's documents name the place also after it was
+ * The location a pickup method names, or null. The checkout asks for one
+ * that is on and open to sale; a placed order's documents name the place also after it was
  * turned off ($enabled_only false), since the order is still collected there.
  *
  * @param int   $location_id  shipping_methods.stock_location_id
@@ -43,7 +43,7 @@ function pg_stock_pickup_location_of($location_id, array $locations, $enabled_on
     }
 
     foreach ($locations as $location) {
-        if (((int) $location['id'] === $location_id) && (!$enabled_only || !isset($location['enabled']) || ((int) $location['enabled'] === 1))) {
+        if (((int) $location['id'] === $location_id) && (!$enabled_only || pg_stock_location_sells($location))) {
             return $location;
         }
     }
@@ -635,7 +635,8 @@ function pg_stock_pickup_mail_fields($ship_to_ids)
 
 /**
  * The location options of the shipping method form: "none" first, then
- * every location (a disabled one marked), the stored one selected.
+ * every location (a disabled one marked), the stored one selected. One
+ * closed to sale is offered only where it is the stored one, and marked.
  *
  * @param array $locations pg_stock_locations()
  * @param int   $selected
@@ -648,11 +649,34 @@ function pg_stock_pickup_location_options(array $locations, $selected)
 
     foreach ($locations as $location) {
         $id = (int) $location['id'];
-        $label = (string) $location['name'] . (((int) $location['enabled'] === 1) ? '' : ' (' . lang('Off') . ')');
-        $output .= '<option value="' . $id . '"' . (($id === $selected) ? ' selected' : '') . '>' . h($label) . '</option>';
+
+        if (($id !== $selected) && pg_stock_location_is_closed($location)) {
+            continue;
+        }
+
+        $output .= '<option value="' . $id . '"' . (($id === $selected) ? ' selected' : '') . '>' . h(pg_stock_location_label($location)) . '</option>';
     }
 
     return $output;
+}
+
+/**
+ * Why a location cannot be a method's pickup place, '' when it can: it is
+ * closed to sale, so the checkout would never offer the method. Plain text.
+ *
+ * @param mixed $location_id the posted or stored location
+ * @param array $locations   pg_stock_locations()
+ * @return string
+ */
+function pg_stock_pickup_closed_text($location_id, array $locations)
+{
+    foreach ($locations as $location) {
+        if (is_scalar($location_id) && ((int) $location['id'] === (int) $location_id) && pg_stock_location_is_closed($location)) {
+            return lang(array('string' => '{var:1} is closed to sale, so customers cannot pick up orders there and the checkout does not offer this method. Choose another location.', 'vars' => array((string) $location['name'])));
+        }
+    }
+
+    return '';
 }
 
 /**

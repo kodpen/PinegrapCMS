@@ -299,7 +299,8 @@ function pg_form_summary_other_query($query, $ids, $labels)
  * @param int[] $page_ids the pages, the first page's order first
  * @param array $fields   form_fields rows with page_id, in each page's order
  * @return array the first row of each name, with `ids` (its id first, then
- *               its namesakes' ids)
+ *               its namesakes' ids) and `earlier`, the values their options
+ *               had (pg_cf_option_earlier())
  */
 function pg_form_summary_merge($page_ids, $fields)
 {
@@ -325,10 +326,12 @@ function pg_form_summary_merge($page_ids, $fields)
 
             if (($key !== '') && isset($names[$key])) {
                 $out[$names[$key]]['ids'][] = (int) $field['id'];
+                $out[$names[$key]]['earlier'] += pg_cf_option_earlier($field);
                 continue;
             }
 
             $field['ids'] = array((int) $field['id']);
+            $field['earlier'] = pg_cf_option_earlier($field);
             $out[] = $field;
 
             if ($key !== '') {
@@ -387,15 +390,17 @@ function pg_form_summary_number($kind, $rows)
  * later) is a bar of its own after the options with the same count. With
  * an "Other" option every "<label>" and "<label>: <text>" answer is one bar
  * (`other` true, value pg_cf_other_value()), an answer behind a text the
- * option had before too. Pure.
+ * option had before too. An answer given before its option was renamed
+ * counts in the option's bar. Pure.
  *
  * @param array       $options the field's form_field_options rows (label, value) in order
  * @param array       $rows    the values query's rows (answer, answers)
  * @param int         $answers the field's answer count
  * @param array|null  $other   pg_cf_field_other()'s answer, null without one
+ * @param array       $earlier pg_cf_option_earlier()'s answer
  * @return array list of array('value', 'label', 'count', 'share', 'option', 'other')
  */
-function pg_form_summary_choice($options, $rows, $answers, $other = null)
+function pg_form_summary_choice($options, $rows, $answers, $other = null, $earlier = array())
 {
     $bars = array();
 
@@ -423,6 +428,10 @@ function pg_form_summary_choice($options, $rows, $answers, $other = null)
 
         if ($value === '') {
             continue;
+        }
+
+        if (!isset($bars[$value]) && isset($earlier[$value], $bars[$earlier[$value]])) {
+            $value = (string) $earlier[$value];
         }
 
         if ($labels && !isset($bars[$value]) && (pg_cf_other_typed($labels, $value) !== null)) {
@@ -868,7 +877,7 @@ function pg_form_summary($user, $page_ids, array $deps = array())
             }
         } elseif (($shape === 'choice') || ($shape === 'table')) {
             $other = ($shape === 'choice') ? pg_cf_field_other($field) : null;
-            $entry['options'] = pg_form_summary_choice($field_options, $values, $count, $other);
+            $entry['options'] = pg_form_summary_choice($field_options, $values, $count, $other, $field['earlier']);
 
             if (isset($kinds[$id])) {
                 $entry['options'] = pg_form_summary_reference_labels($entry['options'], $kinds[$id]);

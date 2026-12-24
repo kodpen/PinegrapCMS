@@ -1271,8 +1271,10 @@ function pg_sms_opt_in_label()
 /**
  * The contacts a marketing message to a number is about, from the rows the
  * lookup found: each contact whose phone pg_sms_number() reads as the number
- * by the row's country, once, with its İYS status. Pure but for the site's
- * country.
+ * by the row's country, once, with its İYS status. İYS is Turkey's register,
+ * so a status it holds counts for a Turkish mobile number only: a contact
+ * whose number is now one of another country is judged by the answers given
+ * on the site. Pure but for the site's country.
  *
  * @param array[] $rows   id, phone, iys, country (as pg_sms_number() takes it)
  * @param string  $number E.164 digits
@@ -1285,13 +1287,14 @@ function pg_sms_marketing_contacts_pick($rows, $number, $near = false)
 {
     $exact = array();
     $others = array();
+    $iys_number = (strpos((string) $number, '905') === 0);
 
     foreach ((array) $rows as $row) {
         if (!is_array($row) || !isset($row['id'], $row['phone'])) {
             continue;
         }
 
-        $iys = isset($row['iys']) ? (string) $row['iys'] : '';
+        $iys = ($iys_number && isset($row['iys'])) ? (string) $row['iys'] : '';
 
         if (pg_sms_number((string) $row['phone'], $row['country'] ?? '') === (string) $number) {
             $exact[(int) $row['id']] = $iys;
@@ -1307,23 +1310,31 @@ function pg_sms_marketing_contacts_pick($rows, $number, $near = false)
 }
 
 /**
- * The rows pg_sms_marketing_contacts_pick() chooses from: the contacts whose
- * mobile number can be the number, and those whose answer at a checkout was
- * about it (the billing phone of their latest order, as pg_iys_push_number()
- * pushes it).
+ * The rows pg_sms_marketing_contacts_pick() chooses from, for several numbers
+ * with one read of each table: neither read can use an index, so a campaign's
+ * audience asked number by number would read both tables once for each. They
+ * are the contacts whose mobile number can be one of the numbers, and those
+ * whose answer at a checkout was about it (the billing phone of their latest
+ * order, as pg_iys_push_number() pushes it).
  *
- * @param string $number E.164 digits (pg_sms_check())
+ * @param array $numbers E.164 digits (pg_sms_check())
  * @return array[] id, phone, iys, country
  */
-function pg_sms_marketing_contacts_found($number)
+function pg_sms_marketing_contacts_found($numbers)
 {
-    $variants = pg_sms_number_variants($number);
+    $variants = array();
+
+    foreach ((array) $numbers as $number) {
+        foreach (pg_sms_number_variants($number) as $variant) {
+            $variants[$variant] = true;
+        }
+    }
 
     if (!$variants) {
         return array();
     }
 
-    $in = "('" . implode("', '", array_map('e', $variants)) . "')";
+    $in = "('" . implode("', '", array_map('e', array_map('strval', array_keys($variants)))) . "')";
     $iys_column = pg_schema_has('contacts', 'iys_sms_status') ? 'contacts.iys_sms_status' : "''";
     $found = array();
 
@@ -1367,68 +1378,106 @@ function pg_sms_marketing_contacts_found($number)
  */
 function pg_sms_marketing_contacts($number)
 {
-    $found = pg_sms_marketing_contacts_found($number);
+    $found = pg_sms_marketing_contacts_found(array($number));
     $contacts = pg_sms_marketing_contacts_pick($found, $number);
 
     return $contacts ? $contacts : pg_sms_marketing_contacts_pick($found, $number, true);
 }
 
 /**
- * Why a marketing message may not go to a number, from the contacts the
- * lookup found and their answers: a yes counts from a contact whose number it
- * is, a no from any contact whose stored number can be it. The no of such
- * another contact keeps the text back and says so in its own words: it is not
- * told, nor written, as the refusal of the contact whose number it is. Pure
- * but for the site's country.
+ * Why a marketing message may not go to each of several numbers, from the
+ * contacts the lookup found and their answers: a yes counts from a contact
+ * whose number it is, a no from any contact whose stored number can be it. The
+ * no of such another contact keeps the text back and says so in its own words:
+ * it is not told, nor written, as the refusal of the contact whose number it
+ * is. Pure but for the site's country.
  *
- * @param array[] $found pg_sms_marketing_contacts_found()
- * @param array[] $rows  the consent_log rows of those contacts
- * @param string  $number E.164 digits
- * @return string '' when it may go
+ * @param array[] $found   pg_sms_marketing_contacts_found()
+ * @param array   $answers pg_sms_marketing_answers() of those contacts
+ * @param array   $numbers E.164 digits
+ * @return array number => reason, '' when it may go
  */
-function pg_sms_marketing_permission_of($found, $rows, $number)
+function pg_sms_marketing_permissions_of($found, $answers, $numbers)
 {
-    $contacts = pg_sms_marketing_contacts_pick($found, $number);
-    $near = pg_sms_marketing_contacts_pick($found, $number, true);
-    $answers = pg_sms_marketing_answers($rows);
-    $refusal = pg_sms_marketing_refusal(array_intersect_key($answers, $contacts), $contacts);
+    $by_phone = array();
 
-    if (($refusal === '') && (in_array('refused', array_intersect_key($answers, $near), true) || in_array('refused', $near, true))) {
-        return lang('Another contact whose number may be the same refused marketing messages by SMS.');
+    // A row is a contact of every number its stored text can be, so it is
+    // looked up by the text, not by what it reads as.
+    foreach ((array) $found as $row) {
+        $by_phone[str_replace(pg_sms_number_separators(), '', trim((string) $row['phone']))][] = $row;
     }
 
-    return $refusal;
+    $refusals = array();
+
+    foreach ((array) $numbers as $number) {
+        $rows = array();
+
+        foreach (pg_sms_number_variants($number) as $variant) {
+            if (isset($by_phone[$variant])) {
+                $rows = array_merge($rows, $by_phone[$variant]);
+            }
+        }
+
+        $contacts = pg_sms_marketing_contacts_pick($rows, $number);
+        $near = pg_sms_marketing_contacts_pick($rows, $number, true);
+        $refusal = pg_sms_marketing_refusal(array_intersect_key($answers, $contacts), $contacts);
+
+        if (($refusal === '') && (in_array('refused', array_intersect_key($answers, $near), true) || in_array('refused', $near, true))) {
+            $refusal = lang('Another contact whose number may be the same refused marketing messages by SMS.');
+        }
+
+        $refusals[(string) $number] = $refusal;
+    }
+
+    return $refusals;
 }
 
 /**
- * Why a marketing message may not go to a number, read from the database:
- * the contacts pg_sms_marketing_contacts_found() finds for it, with their
- * consent rows and İYS status.
+ * Why a marketing message may not go to a number, read from the database.
  *
  * @param string $number E.164 digits (pg_sms_check())
  * @return string '' when it may go
  */
 function pg_sms_marketing_permission($number)
 {
-    if (!function_exists('pg_consent_log_ready') || !pg_consent_log_ready()) {
-        return pg_sms_marketing_refusal(array(), array());
+    $refusals = pg_sms_marketing_permissions(array($number));
+
+    return $refusals[(string) $number];
+}
+
+/**
+ * pg_sms_marketing_permission() of several numbers, read in groups.
+ *
+ * @param array $numbers E.164 digits
+ * @return array number => why a marketing message may not go to it, '' when
+ *               it may
+ */
+function pg_sms_marketing_permissions($numbers)
+{
+    $refusals = array();
+    $ready = function_exists('pg_consent_log_ready') && pg_consent_log_ready();
+
+    foreach (array_chunk((array) $numbers, 1000) as $chunk) {
+        $found = $ready ? pg_sms_marketing_contacts_found($chunk) : array();
+        $answers = array();
+
+        if ($found) {
+            $rows = db_items(
+                "SELECT id, created_at, contact_id, channel, purpose, status
+                FROM consent_log
+                WHERE
+                    (channel = 'sms')
+                    AND (purpose = 'marketing')
+                    AND (contact_id IN ('" . implode("', '", array_unique(array_map('intval', array_column($found, 'id')))) . "'))");
+
+            $answers = pg_sms_marketing_answers(is_array($rows) ? $rows : array());
+        }
+
+        // Numbers as keys are integers: added, not merged, they keep them.
+        $refusals += pg_sms_marketing_permissions_of($found, $answers, $chunk);
     }
 
-    $found = pg_sms_marketing_contacts_found($number);
-
-    if (!$found) {
-        return pg_sms_marketing_refusal(array(), array());
-    }
-
-    $rows = db_items(
-        "SELECT id, created_at, contact_id, channel, purpose, status
-        FROM consent_log
-        WHERE
-            (channel = 'sms')
-            AND (purpose = 'marketing')
-            AND (contact_id IN ('" . implode("', '", array_unique(array_map('intval', array_column($found, 'id')))) . "'))");
-
-    return pg_sms_marketing_permission_of($found, is_array($rows) ? $rows : array(), $number);
+    return $refusals;
 }
 
 /**
@@ -1848,6 +1897,24 @@ function pg_sms_queue_row($check, $kind, $options, $now)
 }
 
 /**
+ * Why the site queues no text message at all, whoever it is for.
+ *
+ * @return string '' when it does
+ */
+function pg_sms_site_refusal()
+{
+    if (function_exists('pg_demo') && pg_demo()) {
+        return lang('No text message is sent from a demonstration site.');
+    }
+
+    if (!pg_sms_queue_ready()) {
+        return lang('The SMS queue is not available yet; run the upgrade.');
+    }
+
+    return pg_sms_ready() ? '' : lang('SMS is not set up.');
+}
+
+/**
  * Puts one message in the queue for the general job (pg_sms_queue_run()).
  * This is what a request calls: it makes no network call and does not wait
  * for the provider. What pg_sms_send() would refuse is refused here, and so
@@ -1890,18 +1957,10 @@ function pg_sms_enqueue($to, $text, $kind, $options = array())
         }
     }
 
-    if (function_exists('pg_demo') && pg_demo()) {
-        $refused['error'] = lang('No text message is sent from a demonstration site.');
-        return $refused;
-    }
+    $refusal = pg_sms_site_refusal();
 
-    if (!pg_sms_queue_ready()) {
-        $refused['error'] = lang('The SMS queue is not available yet; run the upgrade.');
-        return $refused;
-    }
-
-    if (!pg_sms_ready()) {
-        $refused['error'] = lang('SMS is not set up.');
+    if ($refusal !== '') {
+        $refused['error'] = $refusal;
         return $refused;
     }
 

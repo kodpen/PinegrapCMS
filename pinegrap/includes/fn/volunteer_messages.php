@@ -229,7 +229,7 @@ function _pg_volunteer_send(array $programme, array $shift, array $person, $kind
     $channels = pg_volunteer_message_channels((string) ($person['call_channel'] ?? ''), $allowed, $phone !== '', validate_email_address($email));
     $message = pg_volunteer_message($programme['texts'], $kind, array('name' => (string) ($person['first_name'] ?? ''), 'programme' => $programme['name']));
     $when = pg_volunteer_shift_when($shift);
-    $token = pg_volunteer_live_token($person, defined('ENCRYPTION_KEY') ? ENCRYPTION_KEY : '');
+    $token = pg_volunteer_live_token($person, pg_encryption_key_own());
     $link = ($token !== '') ? pg_volunteer_link_url((int) $person['id'], $token) : '';
     $reference = 'volunteer:' . (int) $shift['id'] . ':' . (int) $person['id'] . ':' . $kind;
 

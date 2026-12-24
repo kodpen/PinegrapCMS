@@ -113,21 +113,22 @@ function get_catalog($properties) {
                 WHERE id = ?";
             $result = db_q($query, array((string) $current_product_group_id)) or output_error('Query failed.');
             
+            $row = mysqli_fetch_assoc($result);
+            $refusal = pg_catalog_group_refusal($row, $current_product_group_id, isset($product_group_address_name));
+
             // if a product group cannot be found, then output error
-            if (mysqli_num_rows($result) == 0) {
+            if ($refusal === 'missing') {
                 return error(lang('Sorry, the item could not be found.'), 404);
             }
-            
-            $row = mysqli_fetch_assoc($result);
 
             // If the product group is disabled, then output error.
-            if (!$row['enabled']) {
+            if ($refusal === 'off') {
                 return error(lang('Sorry, the item is not currently available.'), 410);
             }
 
             // A variant set opened by its address with every variant disabled is a product
             // off sale. The page's own group is not asked: the link would lead back here.
-            if (isset($product_group_address_name) && pg_catalog_set_off_sale($current_product_group_id, true)) {
+            if ($refusal === 'off sale') {
                 return error(lang('This product is not on sale at the moment.'), 410) . pg_catalog_item_gone_link_html(pg_wishlist_widget_shop_url(0));
             }
 
@@ -193,6 +194,7 @@ function get_catalog($properties) {
                     <form action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/browse_catalog_menu.php" method="get" style="margin: 0em 0em 1em 0em">
                     <input type="hidden" name="current_page_id" value="' . h($page_id) . '" />
                     <input type="hidden" name="previous_url_id" value="' . h(generate_url_id()) . '" />
+                    ' . (pg_tr_active() ? '<input type="hidden" name="pg_lang" value="' . h(pg_tr_language()) . '" />' : '') . '
                     <select name="product_group_id" class="software_select"><option value="' . $product_group_id . '">' . h($parent_product_group_name) . '</option>' .
                         get_product_group_options($current_product_group_id, $product_group_id, 0, 1, $product_groups = array(), $include_select_product_groups = FALSE, 'text', false, false) . '</select> <button type="submit" name="submit" value="Browse" class="software_input_submit_small_secondary" >' . lang('Browse') . '</button>
                     </form>
@@ -353,6 +355,10 @@ function get_catalog($properties) {
                 // featured and new items show, read for them all at once.
                 $reference_prices = pg_price_reference_catalog_items(array_merge($featured_items, $new_items), $discounted_product_prices);
 
+                // The pre-order note of every product shown.
+                $featured_items = pg_preorder_label_rows($featured_items);
+                $new_items = pg_preorder_label_rows($new_items);
+
                 // if there is at least one featured item, then prepare top item and prepare to output top item heading for a featured item
                 if (count($featured_items) > 0) {
                     $top_item_type = 'featured';
@@ -463,6 +469,8 @@ function get_catalog($properties) {
                     $output_top_item_price .= pg_price_reference_html(isset($reference_prices[$top_item['id']]) ? $reference_prices[$top_item['id']] : null);
                 }
                 
+                $output_top_item_price .= pg_preorder_note_html($top_item['preorder_label']);
+
                 $output_top_item_more_detail = '';
                 
                 // if this item is a product group and this product group is set to display its contents on a catalog page, then prepare link to catalog page
@@ -672,7 +680,7 @@ function get_catalog($properties) {
                                 $output_featured_items .=
                                             $output_image . '
                                             ' . $output_short_description . '
-                                            ' . $output_price . '
+                                            ' . $output_price . pg_preorder_note_html($featured_item['preorder_label']) . '
                                         </div>
                                         <div style="clear: both"></div>
                                     ' . $output_edit_container_end;
@@ -844,7 +852,7 @@ function get_catalog($properties) {
                                 $output_new_items .=
                                             $output_image . '
                                             ' . $output_short_description . '
-                                            ' . $output_price . '
+                                            ' . $output_price . pg_preorder_note_html($new_item['preorder_label']) . '
                                         </div>
                                         <div class="mobile_no_clear" style="clear: both"></div>
                                     ' . $output_edit_container_end;
@@ -982,6 +990,9 @@ function get_catalog($properties) {
             // The price before the discount of every product listed, read
             // for the whole list at once.
             $reference_prices = pg_price_reference_catalog_items($items, $discounted_product_prices);
+
+            // preorder_label: "Pre-order, ships from <date>", '' when none runs.
+            $items = pg_preorder_label_rows($items);
 
             // initialize variable that will store output for item rows
             $output_item_rows = '';
@@ -1172,7 +1183,7 @@ function get_catalog($properties) {
                             <div class="item mobile_left" style="'. $output_cell_height . '"' . $output_keywords . '>
                                 ' . $output_image . '
                                 ' . $output_short_description . '
-                                ' . $output_price . '
+                                ' . $output_price . pg_preorder_note_html($item['preorder_label']) . '
                             </div>
                             <div style="clear: both"></div>
                             ' . $output_edit_container_end . '
@@ -1417,21 +1428,22 @@ function get_catalog($properties) {
                 WHERE id = ?";
             $result = db_q($db_query, array((string) $current_product_group_id)) or output_error('Query failed.');
             
+            $row = mysqli_fetch_assoc($result);
+            $refusal = pg_catalog_group_refusal($row, $current_product_group_id, isset($product_group_address_name));
+
             // If a product group cannot be found, then output error.
-            if (mysqli_num_rows($result) == 0) {
+            if ($refusal === 'missing') {
                 return error(lang('Sorry, the item could not be found.'), 404);
             }
-            
-            $row = mysqli_fetch_assoc($result);
 
             // If the product group is disabled, then output error.
-            if (!$row['enabled']) {
+            if ($refusal === 'off') {
                 return error(lang('Sorry, the item is not currently available.'), 410);
             }
 
             // A variant set opened by its address with every variant disabled is a product
             // off sale. The page's own group is not asked: the link would lead back here.
-            if (isset($product_group_address_name) && pg_catalog_set_off_sale($current_product_group_id, true)) {
+            if ($refusal === 'off sale') {
                 return error(lang('This product is not on sale at the moment.'), 410) . pg_catalog_item_gone_link_html(pg_wishlist_widget_shop_url(0));
             }
 
@@ -1596,6 +1608,9 @@ function get_catalog($properties) {
             // The price before the discount of every product listed, read
             // for the whole list at once, before prices turn into amounts.
             $reference_prices = pg_price_reference_catalog_items($items, $discounted_product_prices);
+
+            // preorder_label: "Pre-order, ships from <date>", '' when none runs.
+            $items = pg_preorder_label_rows($items);
 
             // Loop through the catalog items in order to prepare more info.
             foreach ($items as $key => $item) {
