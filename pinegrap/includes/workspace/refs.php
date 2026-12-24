@@ -100,6 +100,8 @@ function ws_record_type_keys()
  */
 function ws_record_kinds()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_phone_search.php');
+
     return array(
         'order' => array(
             'prefixes'   => array('sip', 'siparis', 'sipariş', 'order', 'o'),
@@ -221,6 +223,8 @@ function ws_record_kinds()
                 'names'  => array('contacts.company'),
                 'exact'  => array('contacts.email_address'),
                 'people' => array(array('contacts.first_name', 'contacts.last_name')),
+                // Any of the contact's phone numbers, in any spelling.
+                'by'     => 'pg_contact_phone_search_sql',
                 'number' => false,
                 'sort'   => 'contacts.id DESC',
             ),
