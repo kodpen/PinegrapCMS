@@ -4039,7 +4039,7 @@ function pg_sw_route_record_address($page_id, $segment)
  * visitor may open, the view's filters), so an old name tells no more than a
  * live one. '' when no record had the name or a check fails: the page then
  * answers as for an unknown name. A record without a name today (a title in
- * Cyrillic) is sent on to its reference code.
+ * Arabic) is sent on to its reference code.
  *
  * @param int    $page_id      the page asked for
  * @param array  $cfg          its Form Item View widget's settings
