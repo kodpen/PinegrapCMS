@@ -200,7 +200,7 @@ function ws_task_due_label($task, $today = '')
 
     // The time on the due date, where the task has one (reminders.php).
     if ((string) ($task['due_time'] ?? '') !== '') {
-        $label .= ' ' . substr((string) $task['due_time'], 0, 5);
+        $label .= ' ' . ws_scheduled_clock_text(substr((string) $task['due_time'], 0, 5));
     }
 
     if (($due < $today) && ws_task_is_open($task['status'] ?? 'todo')) {

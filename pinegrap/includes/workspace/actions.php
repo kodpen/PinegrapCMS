@@ -3435,7 +3435,7 @@ function ws_handle_action($action, $request)
 
             $payload = ws_message_payloads($viewer, array(ws_message($message['id'])));
 
-            return ws_action_ok(array('message' => $payload[0], 'url' => $made['url'], 'until' => date('d.m.Y H:i', (int) $checked['expires_at'])));
+            return ws_action_ok(array('message' => $payload[0], 'url' => $made['url'], 'until' => pg_short_time_text((int) $checked['expires_at'])));
 
         // Stop sharing: the address stops working at once.
         case 'ws_share_link_revoke':
@@ -3481,7 +3481,7 @@ function ws_handle_action($action, $request)
                 return ws_action_error($made['error']);
             }
 
-            return ws_action_ok(array('url' => $made['url'], 'until' => date('d.m.Y H:i', (int) $checked['expires_at']),
+            return ws_action_ok(array('url' => $made['url'], 'until' => pg_short_time_text((int) $checked['expires_at']),
                 'share' => ws_share_link_board_menu($viewer, $channel)));
 
         // What a delete for everyone would say before it is asked: the
@@ -4943,7 +4943,7 @@ function ws_handle_action($action, $request)
             foreach ($history['entries'] as $index => $entry) {
                 $history['entries'][$index]['at_text'] = empty($entry['day_only'])
                     ? ws_time_label($entry['at'])
-                    : date((date('Y', (int) $entry['at']) === date('Y')) ? 'd.m' : 'd.m.Y', (int) $entry['at']);
+                    : pg_short_time_text((int) $entry['at'], (date('Y', (int) $entry['at']) === date('Y')) ? 'day' : 'date');
             }
 
             return ws_action_ok(array('history' => $history));

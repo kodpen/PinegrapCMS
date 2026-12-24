@@ -660,11 +660,10 @@
         return node;
     }
 
-    // "2026-10-16" as people write it: 16.10.2026.
+    // "2026-10-16" in the site's date order: 16.10.2026 or 10/16/2026. The
+    // day is read at noon UTC and written in UTC, so no time zone moves it.
     function dmy(value) {
-        var parts = String(value || '').split('-');
-
-        return (parts.length === 3) ? (parts[2] + '.' + parts[1] + '.' + parts[0]) : '';
+        return window.PGWsDates.text(Date.parse(String(value || '') + 'T12:00:00Z') / 1000, 'date', 'UTC');
     }
 
     // Server-rendered markup: escaped on the PHP side before it got here.
@@ -8513,8 +8512,10 @@
             return !!(rule && rule.frequency && rule.frequency !== 'none');
         }
 
-        function pad(number) {
-            return (number < 10 ? '0' : '') + number;
+        // The hands of a clock face in the site's date order and clock: what
+        // was typed is the site's time already, so no zone is applied.
+        function faceText(date, parts) {
+            return window.PGWsDates.text(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), date.getHours(), date.getMinutes()) / 1000, parts, 'UTC');
         }
 
         function draw() {
@@ -8562,10 +8563,10 @@
 
             note.appendChild(document.createTextNode(at.getTime() <= now
                 ? t('remind_goes_now')
-                : t('remind_goes_at', pad(at.getDate()) + '.' + pad(at.getMonth() + 1) + '.' + at.getFullYear() + ' ' + pad(at.getHours()) + ':' + pad(at.getMinutes()))));
+                : t('remind_goes_at', faceText(at))));
 
             if (!time.value) {
-                note.appendChild(el('div', 'fg-secondary', t('remind_day_time', dayTime)));
+                note.appendChild(el('div', 'fg-secondary', t('remind_day_time', faceText(due, 'time'))));
             }
         }
 
@@ -40141,7 +40142,7 @@
                         main.appendChild(el('div', 'fw-semibold text-truncate', page.title || t('notes_notion_untitled')));
 
                         if (page.when) {
-                            main.appendChild(el('div', 'ws-nb-import-path', new Date(page.when * 1000).toLocaleDateString(CFG.locale || undefined)));
+                            main.appendChild(el('div', 'ws-nb-import-path', window.PGWsDates.text(page.when, 'date', CFG.timezone)));
                         }
 
                         row.appendChild(box);
@@ -40406,7 +40407,7 @@
                         main.appendChild(el('div', 'fw-semibold text-truncate', page.title || t('notes_notion_untitled')));
 
                         if (page.when) {
-                            main.appendChild(el('div', 'ws-nb-import-path', new Date(page.when * 1000).toLocaleDateString(CFG.locale || undefined)));
+                            main.appendChild(el('div', 'ws-nb-import-path', window.PGWsDates.text(page.when, 'date', CFG.timezone)));
                         }
 
                         row.appendChild(box);
