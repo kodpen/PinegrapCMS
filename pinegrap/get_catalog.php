@@ -956,7 +956,7 @@ function get_catalog($properties) {
             
         // else mode is search so if the search query is not blank then get items that match search
         } else if ($search_query != '') {
-            $items = get_catalog_search_results($search_query, $product_group_id);
+            $items = pg_shop_search_items(get_catalog_search_results($search_query, $product_group_id), $search_query);
         }
         
         $output_search_result_message = '';
@@ -1535,7 +1535,7 @@ function get_catalog($properties) {
         } else {
             $mode = 'search';
 
-            $items = get_catalog_search_results($query, $product_group_id);
+            $items = pg_shop_search_items(get_catalog_search_results($query, $product_group_id), $query);
         }
 
         $edit = false;
