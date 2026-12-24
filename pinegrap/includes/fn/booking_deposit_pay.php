@@ -434,7 +434,7 @@ function pg_booking_pay_charge($method, $token, $now)
     }
 
     if ($method === 'Offline Payment') {
-        $outcome = pg_form_payment_finish($order, $method, '', 'paid', array());
+        $outcome = pg_form_payment_finish($order, $method, '', 'paid', array(), '');
         $booking = db_item("SELECT * FROM bookings WHERE id = '" . (int) $pending['booking_id'] . "' LIMIT 1");
         $done = is_array($booking) ? pg_booking_confirm($booking, 'requested', $now) : array('answer' => 'expired');
 
@@ -482,7 +482,7 @@ function pg_booking_pay_charge($method, $token, $now)
     $pending['state'] = $answer['state'];
     pg_booking_pay_pending_set($pending);
 
-    return pg_form_payment_answered($order, $method, $answer);
+    return pg_form_payment_answered($order, $method, $answer, $key, false);
 }
 
 /**
@@ -564,7 +564,7 @@ function pg_booking_pay_return()
     $pending['state'] = $answer['state'];
     pg_booking_pay_pending_set($pending);
 
-    pg_booking_pay_respond(pg_form_payment_answered($order, (string) $order['payment_method'], $answer));
+    pg_booking_pay_respond(pg_form_payment_answered($order, (string) $order['payment_method'], $answer, $key, true));
 }
 
 /**

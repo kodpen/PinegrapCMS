@@ -25,7 +25,7 @@ description: Anonymous page cache gate (PR #1382): PAGE_CACHE_TTL, which page an
 
 ## What is lost on a CDN hit?
 - `init_tracking()`, record views, the perf log, the WAF (bans, country rule). Stale content up to the TTL; a purge reaches no CDN.
-- Setting on, CDN or not: a new visitor's session is dropped on each cacheable page, so visitor rows use the 30-minute IP match; `INET_ATON()` is NULL (0) for IPv6, so cookieless IPv6 visitors in 30 minutes share one row. The help text does not say this yet.
+- Setting on, CDN or not: a new visitor's session is dropped on each cacheable page, so visitor rows use the 30-minute IP match, an IPv6 visitor's by its digest (`visitors/visitor-counter-dedup-key.md`).
 - Sessions personal before the switch-on lack `pg_nc` until their next origin answer: a CDN may show them the anonymous copy once; nothing leaks.
 - Fail-closed cost: `software.urls` or an empty `software.liveforms` keep the session personal for the visit; an auto dialog no longer (#9805); `/` with the language redirect never caches. Unchecked on a real session.
 

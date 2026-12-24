@@ -5,7 +5,7 @@ description: field_line, the parts of a task's fields "On the card" on every rea
 
 ## What is `field_line`?
 - One part a field its channel marks "On the card" that holds a value on the task, in the order of the window "Task fields", with no limit. An empty value and an unticked checkbox give none. Built by `ws_task_field_card_parts()` (`includes/workspace/task_fields.php`, pure).
-- A part: `name`, `text` (the value as the site writes it, whole), `tone` (a status choice's), `status`, `tick`, `type`, `user_id` (0 but for a person) and `person` (id, name, avatar, avatar_kind, `gone` when they left; null for the other types), so a badge draws the face without another read.
+- A part: `name`, `text` (the value as the site writes it, whole), `tone` (a status choice's), `status`, `tick`, `type`, `user_id` (0 but for a person) and `person` (id, name, avatar, avatar_kind, the face's `initials` and `tone`, `gone` when they left; null for the other types), so a badge draws the face without another read.
 
 ## Who carries it?
 - `ws_task_brief()`, so every list, My Tasks, both boards' cards (`ws_channel_board_task_card()` takes it from the brief), a record's tasks and the task card message (`ws_task_card_html()`).

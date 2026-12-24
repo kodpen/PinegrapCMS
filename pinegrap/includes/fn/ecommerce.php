@@ -4912,8 +4912,10 @@ function pg_import_contact_yes_no_columns()
 }
 
 /**
- * A yes/no cell as 1 or 0: 1/0, yes/no, y/n, true/false, on/off and the
- * Turkish evet/hayır, e/h, in any case; null for anything else.
+ * A yes/no cell as 1 or 0: 1/0, y/n, true/false, on/off, the Turkish e/h,
+ * yes and no in every shipped language (pg_yes_no_words()) and what a
+ * spreadsheet writes for TRUE and FALSE in them, in any case, with or without
+ * the accents; null for anything else.
  *
  * @param string $value the trimmed cell
  * @return int|null
@@ -4930,7 +4932,15 @@ function pg_import_yes_no($value)
         return 0;
     }
 
-    return null;
+    $words = pg_yes_no_words() + array(
+        'dogru' => true, 'yanlis' => false,
+        'wahr' => true, 'falsch' => false,
+        'verdadero' => true, 'falso' => false,
+        'vrai' => true, 'faux' => false,
+    );
+    $yes = $words[$word] ?? $words[pg_list_search_bare($word)] ?? null;
+
+    return ($yes === null) ? null : (int) $yes;
 }
 
 /**
@@ -14027,10 +14037,17 @@ function get_protected_shipping_method_filter()
  *                                 number (pg_order_cancel_puts_stock_back());
  *                                 TRUE / FALSE force it. A marketplace's own
  *                                 cancel passes TRUE.
+ * @param bool|null $cancel_subscriptions NULL (default) or TRUE cancels the
+ *                                 running subscriptions the order started
+ *                                 (subscriptions.order_id) with it; FALSE,
+ *                                 the cancel window's switch turned off,
+ *                                 leaves them running.
  * @return array also 'stock_put_back' => units put back (0 on every answer
- *               but 'success')
+ *               but 'success') and, on 'success', 'subscriptions' => the
+ *               order's subscriptions as 'cancelled', 'left' (could not be
+ *               cancelled) and 'kept'
  */
-function process_order_cancellation($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null)
+function process_order_cancellation($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null, $cancel_subscriptions = null)
 {
     $order_id = (int) $order_id;
 
@@ -14039,7 +14056,7 @@ function process_order_cancellation($order_id, $reason = '', $is_admin = false, 
     }
 
     try {
-        return process_order_cancellation_locked($order_id, $reason, $is_admin, $user_id, $attempt_refund, $put_stock_back);
+        return process_order_cancellation_locked($order_id, $reason, $is_admin, $user_id, $attempt_refund, $put_stock_back, $cancel_subscriptions);
     } finally {
         pg_order_cancel_unlock($order_id);
     }
@@ -14085,7 +14102,7 @@ function pg_order_cancel_busy_message()
 
 // The cancellation itself, the order's cancel lock held. Only
 // process_order_cancellation() calls it.
-function process_order_cancellation_locked($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null)
+function process_order_cancellation_locked($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null, $cancel_subscriptions = null)
 {
     $order_id = (int) $order_id;
     if ($order_id <= 0) {
@@ -14103,7 +14120,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
                 billing_first_name, billing_last_name, billing_email_address,
                 order_number, order_date,
                 " . (pg_schema_has('orders', 'type') ? 'type' : "'' AS type") . ",
-                " . (pg_schema_has('orders', 'charged_currency') ? 'charged_currency' : "'' AS charged_currency") . "
+                " . (pg_schema_has('orders', 'charged_currency') ? 'charged_currency' : "'' AS charged_currency") . pg_payment_provider_select('') . "
          FROM orders
          WHERE id = '" . e($order_id) . "'
          LIMIT 1"
@@ -14240,6 +14257,14 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
 
     log_activity($cancel_line);
 
+    // ── Cancel the subscriptions the order started ─────────────────────
+    // Before the payment is voided, so a slow payment service there cannot
+    // keep the card from being let go. One that could not be cancelled (a
+    // renewal charging it at this moment) does not undo the order's cancel:
+    // the answer and the log name it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
+    $subscriptions = pg_order_subscriptions_cancel_step($order_id, $order_log_number, $cancel_subscriptions, $is_admin, $user_id);
+
     // ── Void the affiliate commissions of this order ───────────────────
     // Only the request that cancelled the order (the guarded write above)
     // gets here, so two cancellations at once void them once.
@@ -14317,7 +14342,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     // an order refunded in full is not voided and not flagged, and one partly
     // refunded is not voided either (a void reverses the whole payment); its
     // remaining amount is flagged. The cancel window asks the same.
-    $cancel_driver = pg_payment_cancel_driver((string) $order['payment_method']);
+    $cancel_driver = pg_payment_cancel_driver($order);
     $payment_plan  = pg_order_cancel_payment_plan(
         $order['total'],
         $order['refunded_amount'],
@@ -14375,7 +14400,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
             'string' => ((string) $order['payment_method'] === 'Offline Payment')
                 ? 'REFUND ACTION REQUIRED — order #{var:1} was cancelled. Payment method: {var:2}. Amount: {var:3}. Send the amount back to the customer by bank transfer.'
                 : 'REFUND ACTION REQUIRED — order #{var:1} was cancelled. Payment method: {var:2}. Amount: {var:3}. Process refund in the gateway dashboard.',
-            'vars'   => array($order_log_number, (string) $order['payment_method'], pg_order_money($order, $payment_plan['remaining'])))));
+            'vars'   => array($order_log_number, pg_payment_provider_log_method($order), pg_order_money($order, $payment_plan['remaining'])))));
         if ($payment_plan['refunded'] > 0) {
             log_activity(pg_log_lang(array(
                 'string' => 'Order #{var:1}: {var:2} of the payment was refunded before the cancellation, so the payment was not voided; only the amount above is still to return.',
@@ -14447,6 +14472,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         'refund_status' => $refund_status_outcome,
         'order_id'      => $order_id,
         'stock_put_back' => $stock_put_back,
+        'subscriptions'  => $subscriptions,
     );
 }
 
@@ -14564,11 +14590,17 @@ function pg_order_log_number(array $order)
 
 // What the panel tells the operator to do with payment money a cancellation
 // did not return: a bank transfer goes back by another transfer, any other
-// payment is refunded in its provider's dashboard.
-function pg_order_refund_instruction($payment_method)
+// payment is refunded in its provider's dashboard. $provider is the provider's
+// name (pg_payment_provider_name()), '' when it is not known; the sentence is
+// HTML.
+function pg_order_refund_instruction($payment_method, $provider = '')
 {
-    return ((string) $payment_method === 'Offline Payment')
-        ? lang('The payment was NOT refunded automatically. Send the amount back to the customer by bank transfer.')
+    if ((string) $payment_method === 'Offline Payment') {
+        return lang('The payment was NOT refunded automatically. Send the amount back to the customer by bank transfer.');
+    }
+
+    return ((string) $provider !== '')
+        ? lang(array('string' => 'The payment was NOT refunded automatically. Refund it on the provider\'s own screen ({var:1}).', 'vars' => array(h($provider))))
         : lang('The payment was NOT refunded automatically. Process the refund in your payment provider dashboard.');
 }
 
@@ -15427,14 +15459,15 @@ function pg_order_cancellation_mails_customer($order)
 }
 
 /**
- * Hand a cancellation email to the mail queue for the order's billing address.
- * Skips silently when the order has no billing email or required globals
+ * Hand a cancellation email to the mail queue, for pg_order_mail_address().
+ * Skips silently when there is no address or required globals
  * (EMAIL_ADDRESS / ORGANIZATION_NAME) aren't configured.
  */
 function _send_order_cancellation_email($order, $reason, $refund_status)
 {
-    $to = isset($order['billing_email_address']) ? trim((string) $order['billing_email_address']) : '';
-    if ($to === '' || strpos($to, '@') === false) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
+    $to = pg_order_mail_address((int) ($order['id'] ?? 0));
+    if ($to === '') {
         return false;
     }
     if (!defined('EMAIL_ADDRESS') || EMAIL_ADDRESS === '') {

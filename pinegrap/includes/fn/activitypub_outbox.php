@@ -67,8 +67,9 @@ define('PG_AP_MAX_ATTEMPTS', 6);
 define('PG_AP_PUBLIC', 'https://www.w3.org/ns/activitystreams#Public');
 
 /**
- * The address of a published object: under the actor, by kind and id, so it
- * stays the same when the page or the record is renamed.
+ * The first address of a published object: under the actor, by kind and id,
+ * so it stays the same when the page or the record is renamed. One put back
+ * after a Delete goes out under a later one (pg_ap_live_addresses()).
  *
  * @param array  $site pg_ap_site()
  * @param string $kind 'p' page, 'r' record
@@ -181,7 +182,8 @@ function pg_ap_article($site, $item)
  * The Article of a page.
  *
  * @param array $page page_id, page_name, page_title, page_meta_description,
- *                    published (time), updated (time)
+ *                    published (time), updated (time), address (only when
+ *                    it was put back: pg_ap_put_back_row())
  * @param array $site pg_ap_site()
  * @return array
  */
@@ -192,7 +194,7 @@ function pg_ap_object_for_page($page, $site)
     $description = trim((string) $page['page_meta_description']);
 
     return pg_ap_article($site, array(
-        'id'          => pg_ap_object_id($site, 'p', $page['page_id']),
+        'id'          => isset($page['address']) ? (string) $page['address'] : pg_ap_object_id($site, 'p', $page['page_id']),
         'url'         => $site['base'] . $path,
         'name'        => ($name !== '') ? $name : (string) $page['page_name'],
         'description' => ($description !== '') ? htmlspecialchars($description, ENT_QUOTES, 'UTF-8') : '',
@@ -206,7 +208,8 @@ function pg_ap_object_for_page($page, $site)
  * The Article of a record.
  *
  * @param array $row  id, url (absolute), title, description (HTML or
- *                    text), images, published (time), updated (time)
+ *                    text), images, published (time), updated (time),
+ *                    address (only when it was put back)
  * @param array $site pg_ap_site()
  * @return array
  */
@@ -215,7 +218,7 @@ function pg_ap_object_for_record($row, $site)
     $title = trim((string) $row['title']);
 
     return pg_ap_article($site, array(
-        'id'          => pg_ap_object_id($site, 'r', $row['id']),
+        'id'          => isset($row['address']) ? (string) $row['address'] : pg_ap_object_id($site, 'r', $row['id']),
         'url'         => (string) $row['url'],
         'name'        => ($title !== '') ? $title : (string) $row['url'],
         'description' => (string) $row['description'],
@@ -241,13 +244,20 @@ function pg_ap_activity($site, $type, $object, $stamp)
 {
     $urls = pg_ap_urls($site);
     $object_id = is_array($object) ? (string) $object['id'] : (string) $object;
+    $published = pg_ap_time($stamp);
+
+    // An object is not published after its own Create: one put back, or
+    // planned ahead, carries a later time than its last change.
+    if (($type === 'Create') && is_array($object) && isset($object['published']) && (strcmp((string) $object['published'], $published) > 0)) {
+        $published = (string) $object['published'];
+    }
 
     $activity = array(
         '@context'  => 'https://www.w3.org/ns/activitystreams',
         'id'        => $object_id . '#' . strtolower($type) . '-' . (int) $stamp,
         'type'      => $type,
         'actor'     => $urls['id'],
-        'published' => pg_ap_time($stamp),
+        'published' => $published,
         'to'        => array(PG_AP_PUBLIC),
         'cc'        => array($urls['followers']),
         'object'    => ($type === 'Delete') ? array('id' => $object_id, 'type' => 'Tombstone') : $object,
@@ -265,7 +275,7 @@ function pg_ap_activity($site, $type, $object, $stamp)
  */
 function pg_ap_activity_key($activity_id)
 {
-    if (!preg_match('/^(.+\/[pr]\/\d+)#(create|update|delete)-(\d+)$/', (string) $activity_id, $match)) {
+    if (!preg_match('/^(.+\/[pr]\/\d+(?:\/\d+)?)#(create|update|delete)-(\d+)$/', (string) $activity_id, $match)) {
         return null;
     }
 
@@ -288,6 +298,43 @@ function pg_ap_logged_objects($activity_ids)
         if ($key !== null) {
             $out[$key['object']] = array('type' => $key['type'], 'stamp' => $key['stamp']);
         }
+    }
+
+    return $out;
+}
+
+/**
+ * The address each published object goes by now. A server that keeps a
+ * tombstone for a deleted address (Mastodon) refuses it for good, so an
+ * object put back after its Delete takes the next address: the first one
+ * with "/2", then "/3". One never deleted keeps the address it has. Pure.
+ *
+ * @param array $bases  first addresses (pg_ap_object_id())
+ * @param array $logged pg_ap_logged_objects()
+ * @return array first address => address
+ */
+function pg_ap_live_addresses($bases, $logged)
+{
+    $last = array();
+
+    foreach ((array) $logged as $address => $entry) {
+        $split = pg_ap_object_split($address);
+
+        if (($split !== null) && (!isset($last[$split['base']]) || ($split['number'] > $last[$split['base']]['number']))) {
+            $last[$split['base']] = array('number' => $split['number'], 'type' => $entry['type']);
+        }
+    }
+
+    $out = array();
+
+    foreach ((array) $bases as $base) {
+        $number = 1;
+
+        if (isset($last[$base])) {
+            $number = $last[$base]['number'] + (($last[$base]['type'] === 'delete') ? 1 : 0);
+        }
+
+        $out[$base] = pg_ap_object_address($base, $number);
     }
 
     return $out;
@@ -471,10 +518,11 @@ function pg_ap_open_folders($folder_ids)
  * page left out.
  *
  * @param array $folder_ids pg_ap_open_folders()
+ * @param int   $page_id    only this page, 0 for all
  * @return array page id => row (page_id, page_name, page_title,
  *               page_meta_description, stamp)
  */
-function pg_ap_published_pages($folder_ids)
+function pg_ap_published_pages($folder_ids, $page_id = 0)
 {
     if (!$folder_ids) {
         return array();
@@ -485,7 +533,7 @@ function pg_ap_published_pages($folder_ids)
          FROM page
          WHERE page_folder IN (" . implode(',', array_map('intval', $folder_ids)) . ")
            AND page_type = 'standard'
-           AND page_home != 'yes'
+           AND page_home != 'yes'" . (((int) $page_id > 0) ? " AND page_id = '" . (int) $page_id . "'" : '') . "
          ORDER BY page_id");
 
     $out = array();
@@ -675,10 +723,11 @@ function pg_ap_record_published($submitted, $value, $filters)
  *
  * @param int   $form_page_id
  * @param array $record_page pg_ap_record_page()
+ * @param int   $record_id   only this record, 0 for all
  * @return array record id => row (id, reference_code, address_name,
  *               submitted_timestamp, stamp)
  */
-function pg_ap_published_records($form_page_id, $record_page)
+function pg_ap_published_records($form_page_id, $record_page, $record_id = 0)
 {
     $filter = pg_sw_record_filter_clause((int) $form_page_id, pg_sw_record_view_filters($record_page['cfg']), $record_page['page_id'], true);
     $rows = db_items(
@@ -688,7 +737,7 @@ function pg_ap_published_records($form_page_id, $record_page)
          " . $filter['join'] . "
          WHERE forms.page_id = '" . (int) $form_page_id . "'
            AND forms.complete = 1
-           AND forms.reference_code != ''
+           AND forms.reference_code != ''" . (((int) $record_id > 0) ? " AND forms.id = '" . (int) $record_id . "'" : '') . "
            " . $filter['where'] . "
          ORDER BY forms.id");
 
@@ -702,22 +751,37 @@ function pg_ap_published_records($form_page_id, $record_page)
 }
 
 /**
- * What is published now, by object address.
+ * What is published now, by each object's first address, whatever address
+ * it goes by (pg_ap_live_addresses()).
  *
  * @param array $site     pg_ap_site()
  * @param array $settings pg_ap_settings()
+ * @param array $only     kind and id of one object to look for, empty for all
  * @return array object address => array(kind, row, stamp, record_page)
  */
-function pg_ap_published($site, $settings)
+function pg_ap_published($site, $settings, $only = array())
 {
     $publish = $settings['publish'];
+    $folders = isset($publish['folders']) ? $publish['folders'] : array();
+    $forms = array_unique(array_map('intval', isset($publish['forms']) ? (array) $publish['forms'] : array()));
+    $page_id = 0;
+    $record_id = 0;
     $out = array();
 
-    foreach (pg_ap_published_pages(pg_ap_open_folders(isset($publish['folders']) ? $publish['folders'] : array())) as $id => $row) {
+    if ($only && ($only['kind'] === 'p')) {
+        $page_id = (int) $only['id'];
+        $forms = array();
+    } elseif ($only) {
+        $record_id = (int) $only['id'];
+        $folders = array();
+        $forms = array_intersect($forms, array((int) db_value("SELECT page_id FROM forms WHERE id = '" . $record_id . "'")));
+    }
+
+    foreach (pg_ap_published_pages(pg_ap_open_folders($folders), $page_id) as $id => $row) {
         $out[pg_ap_object_id($site, 'p', $id)] = array('kind' => 'p', 'row' => $row, 'stamp' => (int) $row['stamp'], 'record_page' => null);
     }
 
-    foreach (array_unique(array_map('intval', isset($publish['forms']) ? (array) $publish['forms'] : array())) as $form_page_id) {
+    foreach ($forms as $form_page_id) {
         $record_page = pg_ap_record_page($form_page_id);
 
         if ($record_page === null) {
@@ -726,7 +790,7 @@ function pg_ap_published($site, $settings)
 
         $record_page['form_page_id'] = $form_page_id;
 
-        foreach (pg_ap_published_records($form_page_id, $record_page) as $id => $row) {
+        foreach (pg_ap_published_records($form_page_id, $record_page, $record_id) as $id => $row) {
             $out[pg_ap_object_id($site, 'r', $id)] = array('kind' => 'r', 'row' => $row, 'stamp' => (int) $row['stamp'], 'record_page' => $record_page);
         }
     }
@@ -806,28 +870,67 @@ function pg_ap_record_fields($row, $record_page)
 }
 
 /**
- * The Article of a published object.
+ * The fields of an object put back after a Delete: its new address, and the
+ * moment that address went out as its publishing time. Mastodon shows a
+ * post in home timelines only while that time is under six hours old
+ * (Status::REAL_TIME_WINDOW), so the first date would leave the article on
+ * the profile alone. A first address changes nothing. Pure.
  *
- * @param array  $site
- * @param string $object_id
- * @param array  $entry pg_ap_published() entry
+ * @param array  $row       for pg_ap_object_for_page() or _record()
+ * @param string $object_id the address it goes by
+ * @param int    $time      when that address went out
  * @return array
  */
-function pg_ap_published_article($site, $object_id, $entry)
+function pg_ap_put_back_row($row, $object_id, $time)
 {
+    $split = pg_ap_object_split($object_id);
+
+    if (($split === null) || ($split['number'] < 2)) {
+        return $row;
+    }
+
+    $row['address'] = (string) $object_id;
+    $row['published'] = (int) $time;
+
+    return $row;
+}
+
+/**
+ * When an address first went out, 0 for never. An underscore of the handle
+ * matches any letter here, which the rest of the address keeps exact.
+ *
+ * @param string $object_id
+ * @return int
+ */
+function pg_ap_first_sent($object_id)
+{
+    return (int) db_value("SELECT MIN(created_at) FROM ap_outbox WHERE inbox = '' AND activity_id LIKE '" . e($object_id) . "#create-%'");
+}
+
+/**
+ * The Article of a published object.
+ *
+ * @param array    $site
+ * @param string   $object_id the address it goes by (pg_ap_live_addresses())
+ * @param array    $entry     pg_ap_published() entry
+ * @param int|null $now       null: the current time
+ * @return array
+ */
+function pg_ap_published_article($site, $object_id, $entry, $now = null)
+{
+    $first = pg_ap_first_sent($object_id);
+    $sent = ($first > 0) ? $first : (($now === null) ? time() : (int) $now);
+
     if ($entry['kind'] === 'r') {
-        return pg_ap_object_for_record(pg_ap_record_fields($entry['row'], $entry['record_page']), $site);
+        return pg_ap_object_for_record(pg_ap_put_back_row(pg_ap_record_fields($entry['row'], $entry['record_page']), $object_id, $sent), $site);
     }
 
     // A page has no time of its own for when it went out: its first Create.
-    // An underscore of the handle matches any letter here, which the rest of
-    // the address keeps exact.
-    $first = (int) db_value("SELECT MIN(created_at) FROM ap_outbox WHERE inbox = '' AND activity_id LIKE '" . e($object_id) . "#create-%'");
     $page = $entry['row'];
     $page['published'] = ($first > 0) ? min($first, $entry['stamp']) : $entry['stamp'];
     $page['updated'] = $entry['stamp'];
 
-    return pg_ap_object_for_page($page, $site);
+    return pg_ap_object_for_page(pg_ap_put_back_row($page, $object_id, $sent), $site);
 }
 
 /**
@@ -880,16 +983,17 @@ function pg_ap_outbox_sweep($now)
 {
     $out = array('queued' => 0, 'baseline' => 0);
     $site = pg_ap_site();
-    $current = pg_ap_published($site, pg_ap_settings());
-
-    $stamps = array();
-
-    foreach ($current as $object_id => $entry) {
-        $stamps[$object_id] = $entry['stamp'];
-    }
-
+    $published = pg_ap_published($site, pg_ap_settings());
     $log = db_items("SELECT activity_id FROM ap_outbox WHERE inbox = '' ORDER BY id");
     $logged = pg_ap_logged_objects(array_column((array) $log, 'activity_id'));
+    $live = pg_ap_live_addresses(array_keys($published), $logged);
+    $current = array();
+    $stamps = array();
+
+    foreach ($published as $base => $entry) {
+        $current[$live[$base]] = $entry;
+        $stamps[$live[$base]] = $entry['stamp'];
+    }
 
     if (pg_config_text('ap_outbox_since') === '') {
         foreach ($stamps as $object_id => $stamp) {
@@ -918,7 +1022,7 @@ function pg_ap_outbox_sweep($now)
         if ($step['type'] === 'Delete') {
             $activity = pg_ap_activity($site, 'Delete', $object_id, max((int) $now, $logged[$object_id]['stamp'] + 1));
         } else {
-            $activity = pg_ap_activity($site, $step['type'], pg_ap_published_article($site, $object_id, $current[$object_id]), $current[$object_id]['stamp']);
+            $activity = pg_ap_activity($site, $step['type'], pg_ap_published_article($site, $object_id, $current[$object_id], $now), $current[$object_id]['stamp']);
         }
 
         pg_ap_queue($activity, $inboxes, $now, true);
@@ -1040,8 +1144,9 @@ function pg_ap_outbox_run($limit = 25, $now = null)
  * content as it was then; once the object is deleted (taken off the site,
  * moved to a closed folder or the recycle bin, filtered out of its record
  * page) or rewritten, that content is no longer the site's to hand out, so
- * only the Tombstone or the newest Article stays. An activity whose address
- * this outbox did not write is kept as it is.
+ * only the Tombstone or the newest Article stays, whichever of its addresses
+ * the object went by. An activity whose address this outbox did not write is
+ * kept as it is.
  *
  * @param array $activities decoded activities, newest first
  * @param int   $limit
@@ -1065,11 +1170,13 @@ function pg_ap_outbox_visible($activities, $limit)
         $key = pg_ap_activity_key(isset($activity['id']) ? (string) $activity['id'] : '');
 
         if ($key !== null) {
-            if (isset($seen[$key['object']])) {
+            $base = pg_ap_object_base($key['object']);
+
+            if (isset($seen[$base])) {
                 continue;
             }
 
-            $seen[$key['object']] = true;
+            $seen[$base] = true;
         }
 
         $out[] = $activity;
@@ -1105,4 +1212,88 @@ function pg_ap_outbox_items($limit = 20)
     }
 
     return pg_ap_outbox_visible($activities, $limit);
+}
+
+/**
+ * What an object's address answers with. The log decides first: an address
+ * whose last activity is a Delete is gone for good, also while the article
+ * is back under a later one, and an address never sent is not known. One
+ * taken off whose Delete is not sent yet is not found rather than gone: put
+ * back before that, it keeps the address. Pure.
+ *
+ * @param string $address
+ * @param array  $logged    pg_ap_logged_objects()
+ * @param bool   $published whether the page or the record is published now
+ * @return int 200, 404 or 410
+ */
+function pg_ap_object_status($address, $logged, $published)
+{
+    if (!isset($logged[$address])) {
+        return 404;
+    }
+
+    if ($logged[$address]['type'] === 'delete') {
+        return 410;
+    }
+
+    return $published ? 200 : 404;
+}
+
+/**
+ * What stands at a deleted object's address.
+ *
+ * @param string $address
+ * @param int    $time    when it was deleted
+ * @return array
+ */
+function pg_ap_tombstone($address, $time)
+{
+    return array(
+        '@context' => 'https://www.w3.org/ns/activitystreams',
+        'id'       => (string) $address,
+        'type'     => 'Tombstone',
+        'deleted'  => pg_ap_time($time),
+    );
+}
+
+/**
+ * The answer at a published object's own address.
+ *
+ * @param array  $site pg_ap_site()
+ * @param string $path the address after the actor's: p/<id> or r/<id>, with
+ *                     "/2" and on for one put back
+ * @return array status (200, 404 or 410), body (the Article with its
+ *               @context, the Tombstone, or an error)
+ */
+function pg_ap_object_answer($site, $path)
+{
+    $urls = pg_ap_urls($site);
+    $address = $urls['id'] . '/' . $path;
+    $split = pg_ap_object_split($address);
+    $missing = array('status' => 404, 'body' => array('error' => 'Not found'));
+
+    if (($split === null) || !pg_ap_outbox_ready()) {
+        return $missing;
+    }
+
+    $log = db_items("SELECT activity_id FROM ap_outbox WHERE inbox = '' AND activity_id LIKE '" . e($address) . "#%' ORDER BY id");
+    $logged = pg_ap_logged_objects(array_column((array) $log, 'activity_id'));
+    $status = pg_ap_object_status($address, $logged, true);
+
+    if ($status === 410) {
+        return array('status' => 410, 'body' => pg_ap_tombstone($address, $logged[$address]['stamp']));
+    }
+
+    if ($status === 404) {
+        return $missing;
+    }
+
+    list($kind, $id) = explode('/', substr($split['base'], strlen($urls['id']) + 1));
+    $published = pg_ap_published($site, pg_ap_settings(), array('kind' => $kind, 'id' => (int) $id));
+
+    if (pg_ap_object_status($address, $logged, isset($published[$split['base']])) !== 200) {
+        return $missing;
+    }
+
+    return array('status' => 200, 'body' => array('@context' => 'https://www.w3.org/ns/activitystreams') + pg_ap_published_article($site, $address, $published[$split['base']]));
 }

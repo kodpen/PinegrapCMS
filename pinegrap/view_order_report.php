@@ -90,8 +90,9 @@ if (!$_POST) {
 
     // The report's settings (name, summarize by, filters, Save & Run) sit in
     // a drawer from the right. A plain new report has nothing to show yet,
-    // so its drawer opens at once; a saved or ready report shows its results.
-    $open_settings_at_load = ((isset($_GET['id']) == false) && ($ready_report === null)) || $returned_with_error;
+    // so its drawer opens at once; a saved or ready report shows its results,
+    // and a change of the period leaves the drawer shut.
+    $open_settings_at_load = pg_list_period_settings_open($_GET, isset($_GET['id']) || ($ready_report !== null), $returned_with_error);
 
     // if the order report is being viewed
     if (isset($_GET['id']) == true) {
@@ -221,6 +222,9 @@ if (!$_POST) {
 
     $summarize_by_options[lang('Payment')] = '<optgroup>';
     $summarize_by_options[lang('Payment Method')] = 'payment_method';
+    if (pg_payment_provider_listed('order_reports', array('summarize_by_1', 'summarize_by_2', 'summarize_by_3'))) {
+        $summarize_by_options[lang('Payment Provider')] = 'payment_driver';
+    }
     $summarize_by_options[lang('Card Type')] = 'card_type';
     $summarize_by_options[lang('Cardholder')] = 'cardholder';
     $summarize_by_options[lang('Card Number')] = 'card_number';
@@ -420,6 +424,9 @@ if (!$_POST) {
         $payment_method_options[] = array('name' => pg_payment_method_label($payment_method_driver), 'value' => $payment_method_driver);
     }
     $field_options[] = array('name' => lang('Payment Method'), 'value' => 'payment_method', 'value_options' => $payment_method_options);
+    if (pg_payment_provider_listed('order_report_filters', array('field'))) {
+        $field_options[] = array('name' => lang('Payment Provider'), 'value' => 'payment_driver', 'value_options' => pg_payment_provider_options());
+    }
     $field_options[] = array('name' => lang('Card Type'), 'value' => 'card_type');
     $field_options[] = array('name' => lang('Cardholder'), 'value' => 'cardholder');
     $field_options[] = array('name' => lang('Card Number'), 'value' => 'card_number');
@@ -1107,7 +1114,7 @@ if (!$_POST) {
                     ' . get_token_field() . '
                     ' . $liveform->output_field(array('type'=>'hidden', 'id'=>'last_filter_number', 'name'=>'last_filter_number', 'value'=>'0')) . '
                     ' . $output_hidden_id_field . '
-                    <dialog class="drawer drawer-end" id="report_settings" aria-labelledby="report_settings_title"' . ($open_settings_at_load ? ' data-pg-open-at-load="1"' : '') . '>
+                    <dialog class="drawer drawer-end" id="report_settings" aria-labelledby="report_settings_title"' . (($open_settings_at_load !== '') ? ' data-pg-open-at-load="' . $open_settings_at_load . '"' : '') . '>
                     <div class="drawer-header">
                         <h2 class="drawer-title pg-title-section" id="report_settings_title">' . h(lang('Report settings')) . '</h2>
                         <button type="button" class="pg-icon-button ms-auto" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '" title="' . h(lang('Close')) . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
@@ -1583,6 +1590,17 @@ if (!$_POST) {
             }
         }
 
+        // A level this screen does not know is refused, never stored. It is
+        // dropped from the form, as no report can be drawn by it.
+        for ($level = 1; $level <= 3; $level++) {
+            $posted_level = $liveform->get_field_value('summarize_by_' . $level);
+
+            if (($posted_level != '') && (!is_string($posted_level) || ((string) get_summarize_by_column($posted_level) === ''))) {
+                $liveform->assign_field_value('summarize_by_' . $level, '');
+                $liveform->mark_error('summarize_by_' . $level, lang('Please select what to summarize by from the list.'));
+            }
+        }
+
         if ($liveform->check_form_errors() == true) {
             header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_order_report.php' . $query_string_id);
             exit();
@@ -1762,6 +1780,8 @@ function get_summarize_by_column($summarize_by, $from = null, $to = null)
         case 'utm_content': return 'orders.utm_content';
 
         case 'payment_method': return 'orders.payment_method';
+        case 'payment_driver':
+            return pg_payment_provider_listed('order_reports', array('summarize_by_1', 'summarize_by_2', 'summarize_by_3')) ? pg_payment_provider_sql() : '';
         case 'card_type': return 'orders.card_type';
         case 'cardholder': return 'orders.cardholder';
         case 'card_number': return 'orders.card_number';
@@ -1841,6 +1861,13 @@ function update_summarize_by_name($summarize_by_name, $summarize_by) {
                 $summarize_by_name = pg_payment_method_label($summarize_by_name);
             }
             
+            break;
+
+        // The provider that took the payment; a bank transfer and an order
+        // that does not say have none.
+        case 'payment_driver':
+            $summarize_by_name = ($summarize_by_name == '') ? lang('Not Specified') : pg_payment_provider_label($summarize_by_name);
+
             break;
             
         case 'card_number':

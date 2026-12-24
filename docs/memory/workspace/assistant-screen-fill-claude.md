@@ -1,6 +1,6 @@
 ---
 name: assistant-screen-fill-claude
-description: Claude reads and fills the open panel form from the panel's talk: the fields of GET …/screen, fill of POST …/answer, whose screen, what is refused and with which code, what the MCP step asks
+description: Claude reads and fills the open panel form from the panel's talk: the fields of GET …/screen, fill of POST …/answer, whose screen, what is refused and with which code
 module: assistant_panel
 ---
 
@@ -15,7 +15,7 @@ module: assistant_panel
 - An item with any other key (a person, a screen) or no value is a wrong shape. That, or no field left to write, is 422: nothing is posted and the request stays open.
 
 ## Whose screen, is the switch on, is the column open?
-- One function for every road: `ws_ai_screen_reach($user_id)` (`ai_screen.php`), '' or `off` or `shut`. The step over MCP asks it with the connection's person.
+- One function for every road: `ws_ai_screen_reach($user_id)` (`ai_screen.php`), '' or `off` or `shut`. The road over MCP asks it with the connection's person (`assistant-screen-mcp.md`).
 - It loads `includes/fn/assistant_panel.php` itself. Symptom before: the external API does not load that module, so Claude's look always answered "the person's Assistant column is shut".
 
 ## In which order does an answer write?

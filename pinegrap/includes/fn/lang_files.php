@@ -287,14 +287,26 @@ function pg_lang_write_file($path, $text)
     return false;
 }
 
+// Whether the compiled cache is worth reading: only OPcache holds its array
+// in shared memory. Without it PHP compiles the file's 10 MB of source in
+// every request, which takes as long as decoding the language's JSON files
+// and some 20 MB more memory while it lasts. Read from the ini values:
+// opcache_get_status() is disabled or restricted on some hosts. A host that
+// disables ini_get() goes without the cache.
+function pg_lang_cache_useful()
+{
+    return extension_loaded('Zend OPcache') && function_exists('ini_get') && (bool) ini_get('opcache.enable') && ((PHP_SAPI !== 'cli') || (bool) ini_get('opcache.enable_cli'));
+}
+
 // Where the compiled cache of language $code is kept: $temp (by default
-// data/temp) /lang_<code>.php; null when $code is not a plain name, so no
-// path is ever built from one.
+// data/temp, and only where the cache is of use) /lang_<code>.php; null for
+// no cache, and when $code is not a plain name, so no path is ever built
+// from one.
 function pg_lang_cache_path($code, $temp = null)
 {
     $code = (string) $code;
 
-    if (!preg_match('/^[A-Za-z0-9_-]{1,32}$/', $code)) {
+    if (!preg_match('/^[A-Za-z0-9_-]{1,32}$/', $code) || (($temp === null) && !pg_lang_cache_useful())) {
         return null;
     }
 

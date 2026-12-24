@@ -136,7 +136,7 @@ function pg_return_touch_sql()
  */
 function pg_return_statuses()
 {
-    return array('requested', 'approved', 'rejected', 'shipped', 'received', 'refunded', 'closed');
+    return array('requested', 'approved', 'rejected', 'shipped', 'received', 'refunded', 'closed', 'given_back');
 }
 
 /**
@@ -172,6 +172,7 @@ function pg_return_status_label($status)
         case 'received':  return lang('Goods received back');
         case 'refunded':  return lang('Money refunded');
         case 'closed':    return lang('Return closed');
+        case 'given_back': return lang('Goods went back to the customer');
     }
 
     return '';
@@ -183,7 +184,10 @@ function pg_return_status_label($status)
  * Staff may skip "shipped" (a parcel that arrived without the customer
  * saying so) and close a case at any open step. A rejected or closed return
  * goes nowhere: the customer asks again instead, while the goods are free to
- * be asked for (pg_return_holds_goods()). The customer may only withdraw a
+ * be asked for (pg_return_holds_goods()). Goods that arrived may also go back
+ * to the customer with no refund (a repaired piece): given_back, from
+ * received, or from a return closed before anybody said so, as far as its
+ * row allows it (pg_return_can_give_back()). The customer may only withdraw a
  * request nobody has answered yet and say the parcel is on its way.
  *
  * @param string $by 'customer', or anything else for staff
@@ -202,8 +206,9 @@ function pg_return_moves($by = 'staff')
         'requested' => array('approved', 'rejected', 'closed'),
         'approved'  => array('shipped', 'received', 'closed'),
         'shipped'   => array('received', 'closed'),
-        'received'  => array('refunded', 'closed'),
+        'received'  => array('refunded', 'closed', 'given_back'),
         'refunded'  => array('closed'),
+        'closed'    => array('given_back'),
     );
 }
 
@@ -232,6 +237,21 @@ function pg_return_next_statuses($from, $by = 'staff')
 function pg_return_can_move($from, $to, $by = 'staff')
 {
     return in_array($to, pg_return_next_statuses($from, $by), true);
+}
+
+/**
+ * Can the goods of a return go back to the customer: they were received and
+ * no money was given back for them. A return closed at an earlier step has no
+ * goods to give back. Pure.
+ *
+ * @param array $return a row of order_returns (status and the stamps)
+ * @return bool
+ */
+function pg_return_can_give_back($return)
+{
+    return pg_return_can_move((string) ($return['status'] ?? ''), 'given_back')
+        && ((int) ($return['received_at'] ?? 0) > 0)
+        && ((int) ($return['refunded_at'] ?? 0) === 0);
 }
 
 /**
@@ -268,6 +288,8 @@ function pg_return_stamp_column($status)
         'received'  => 'received_at',
         'refunded'  => 'refunded_at',
         'closed'    => 'closed_at',
+        // How a return ended: the stamp is the one of its end.
+        'given_back' => 'closed_at',
     );
 
     return (is_string($status) && isset($columns[$status])) ? $columns[$status] : '';
@@ -279,7 +301,8 @@ function pg_return_stamp_column($status)
  * They do from the request on, so the same goods cannot be asked for twice.
  * A rejected return frees them; so does a closed one, unless the parcel had
  * left by then (or arrived, or was paid back), because those goods are no
- * longer with the customer.
+ * longer with the customer. Goods that went back to the customer are free:
+ * the piece may break again.
  *
  * @param array $return a row of order_returns (status and the stamps)
  * @return bool
@@ -990,7 +1013,9 @@ function pg_return_counter_goods($product, $shipping_on)
  * with what is left to ask for.
  *
  * The name is the product's own (products.short_description); the order
- * line's product_name is its code.
+ * line's product_name is its code. A line is a gift card while its product
+ * is one, and for good once it issued a card (gift_cards.order_item_id): the
+ * card can still be spent after the product was deleted or changed.
  *
  * @param int $order_id
  * @param int $ship_to_id one delivery only, or 0 for all
@@ -1015,6 +1040,7 @@ function pg_return_order_lines($order_id, $ship_to_id = 0)
             order_items.shipped_quantity,
             products.short_description,
             products.gift_card,
+            EXISTS (SELECT 1 FROM gift_cards WHERE gift_cards.order_item_id = order_items.id) AS card_issued,
             products.shippable,
             products.selection_type,
             products.membership_renewal,
@@ -1044,7 +1070,7 @@ function pg_return_order_lines($order_id, $ship_to_id = 0)
         $id = (int) $row['id'];
         $name = trim((string) $row['short_description']);
         $line_held = isset($held[$id]) ? $held[$id] : 0;
-        $gift_card = ((int) $row['gift_card'] === 1);
+        $gift_card = ((int) $row['gift_card'] === 1) || ((int) $row['card_issued'] === 1);
 
         $lines[$id] = array(
             'id'               => $id,
@@ -1094,8 +1120,11 @@ function pg_return_counter_state($sold_on)
 
 /**
  * Where a delivery stands for a return: whether its goods have left, its
- * parcels and its withdrawal window. A counter sale is asked for with
- * ship_to_id 0 (pg_return_counter_state()).
+ * parcels and its withdrawal window. A parcel sent long after the goods (a
+ * repaired piece, a spare part) is listed but is not the delivery of the
+ * sale: it moves neither the day of the delivery nor the window
+ * (pg_shipment_later_sale()). A counter sale is asked for with ship_to_id 0
+ * (pg_return_counter_state()).
  *
  * @param int    $order_id
  * @param int    $ship_to_id
@@ -1141,7 +1170,7 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
     $rich = pg_schema_has('shipping_tracking_numbers', 'delivered_at');
 
     $rows = db_items(
-        "SELECT number" . ($rich ? ", carrier, delivered_at" : "") . "
+        "SELECT id, number" . ($rich ? ", carrier, delivered_at" : "") . "
         FROM shipping_tracking_numbers
         WHERE (ship_to_id = '" . $ship_to_id . "') AND (TRIM(number) != '')
         ORDER BY id");
@@ -1151,6 +1180,9 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
     $parcels = array();
     $arrivals = array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_later.php');
+    $sale = pg_shipment_later_sale((count($rows) > 1) ? pg_shipment_later_parcels($ship_to_id) : array(), (string) $ship_to['delivery_date']);
+
     foreach ($rows as $row) {
         $carrier = $rich ? strtolower(trim((string) $row['carrier'])) : '';
 
@@ -1159,7 +1191,10 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
         }
 
         $delivered = ($rich && ((int) $row['delivered_at'] > 0)) ? date('Y-m-d', (int) $row['delivered_at']) : '';
-        $arrivals[] = $delivered;
+
+        if (($sale === null) || !in_array((int) $row['id'], $sale['later'], true)) {
+            $arrivals[] = $delivered;
+        }
 
         $parcels[] = array(
             'number'    => trim((string) $row['number']),
@@ -1178,8 +1213,8 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
     $window = pg_return_window(array(
         'delivered'        => $arrived['delivered'],
         'parcel_delivered' => $arrived['latest'],
-        'ship_date'        => (string) $ship_to['ship_date'],
-        'delivery_date'    => (string) $ship_to['delivery_date'],
+        'ship_date'        => ($sale !== null) ? $sale['ship_date'] : (string) $ship_to['ship_date'],
+        'delivery_date'    => ($sale !== null) ? $sale['delivery_date'] : (string) $ship_to['delivery_date'],
     ), $today);
 
     return array(
@@ -1770,6 +1805,10 @@ function pg_return_move($return_id, $to, $options = array())
             'vars'   => array(pg_return_status_label($from), ($to !== '') ? pg_return_status_label($to) : '?'))));
     }
 
+    if (($to === 'given_back') && !pg_return_can_give_back($return)) {
+        return $refuse(lang('Only goods that were received and not refunded can go back to the customer.'));
+    }
+
     $now = isset($options['time']) ? (int) $options['time'] : time();
     $set = array(
         "status = '" . e($to) . "'",
@@ -1874,6 +1913,7 @@ function pg_return_badge_class($status)
         'received'  => 'badge text-bg-primary',
         'refunded'  => 'badge text-bg-success',
         'closed'    => 'badge text-bg-secondary',
+        'given_back' => 'badge text-bg-secondary',
     );
 
     return (is_string($status) && isset($classes[$status])) ? $classes[$status] : 'badge text-bg-secondary';
@@ -1897,6 +1937,7 @@ function pg_return_panel_badge_class($status)
         'received'  => 'primary',
         'refunded'  => 'success',
         'closed'    => 'secondary',
+        'given_back' => 'secondary',
     );
 
     return 'badge theme-' . ((is_string($status) && isset($tones[$status])) ? $tones[$status] : 'secondary');
@@ -1916,7 +1957,9 @@ function pg_return_present($return, $enabled, $format_date)
 {
     $format = is_callable($format_date) ? $format_date : function ($date) { return $date; };
     $day = function ($stamp) { return ((int) $stamp > 0) ? date('Y-m-d', (int) $stamp) : ''; };
-    $status = (string) $return['status'];
+    // To the customer, who has the goods, a return whose goods went back is a
+    // closed one; the order page's layouts know no other end either.
+    $status = ((string) $return['status'] === 'given_back') ? 'closed' : (string) $return['status'];
     $reasons = pg_return_reasons();
     $carrier = pg_return_carrier_label((string) $return['carrier']);
 
@@ -2639,9 +2682,9 @@ function pg_return_request_mail_body($data)
 }
 
 /**
- * Tells the customer their request arrived, at the order's billing address.
+ * Tells the customer their request arrived, at pg_order_mail_address().
  * Handed to the mail queue when the general job runs, so the customer does
- * not wait on the mail server; skipped when the order has no address or the
+ * not wait on the mail server; skipped when there is no address or the
  * site has no sender.
  *
  * @param int $return_id
@@ -2693,8 +2736,9 @@ function pg_return_send_request_mail($return_id)
 }
 
 /**
- * What every mail about a return needs: the return, the order's billing
- * address and name, the order number, the lines, and the sender's name.
+ * What every mail about a return needs: the return, the address the order's
+ * e-mails go to (pg_order_mail_address()) and the billing name, the order
+ * number, the lines, and the sender's name.
  *
  * @param int $return_id
  * @return array|null return, to, customer, order_number, user_id (the
@@ -2703,7 +2747,7 @@ function pg_return_send_request_mail($return_id)
  *                    language (the order's legal_acceptance, for
  *                    pg_order_mail_lang()), lines (name as the shop wrote
  *                    it, quantity), from_name; null when the return is gone,
- *                    the order has no address or the site has no sender
+ *                    there is no address or the site has no sender
  */
 function pg_return_mail_context($return_id)
 {
@@ -2714,15 +2758,16 @@ function pg_return_mail_context($return_id)
     }
 
     $order = db_item(
-        "SELECT id, order_number, user_id, billing_first_name, billing_last_name, billing_email_address"
+        "SELECT id, order_number, user_id, billing_first_name, billing_last_name"
         . (pg_order_charged_ready() ? ', charged_currency' : '')
         . (pg_schema_has('orders', 'legal_acceptance') ? ', legal_acceptance' : '') . "
         FROM orders
         WHERE id = '" . (int) $return['order_id'] . "'");
 
-    $to = is_array($order) ? trim((string) $order['billing_email_address']) : '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
+    $to = is_array($order) ? pg_order_mail_address((int) $order['id']) : '';
 
-    if (($to === '') || (strpos($to, '@') === false) || !defined('EMAIL_ADDRESS') || (EMAIL_ADDRESS === '')) {
+    if (($to === '') || !defined('EMAIL_ADDRESS') || (EMAIL_ADDRESS === '')) {
         return null;
     }
 
@@ -3155,14 +3200,23 @@ function pg_return_previous_approvals($return_id)
 /**
  * What staff may do to a return from its screen, in the order the buttons
  * come: the moves of pg_return_moves() except the refund, which has its own
- * form because it moves money first (pg_return_refund()).
+ * form because it moves money first (pg_return_refund()). Giving the goods
+ * back depends on more than the status (pg_return_can_give_back()): it is
+ * among them only when the row is given and allows it.
  *
- * @param string $status
+ * @param string     $status
+ * @param array|null $return the order_returns row, or null when it is not known
  * @return string[] target statuses
  */
-function pg_return_staff_actions($status)
+function pg_return_staff_actions($status, $return = null)
 {
-    return array_values(array_diff(pg_return_next_statuses($status, 'staff'), array('refunded')));
+    $left_out = array('refunded');
+
+    if (!is_array($return) || !pg_return_can_give_back($return)) {
+        $left_out[] = 'given_back';
+    }
+
+    return array_values(array_diff(pg_return_next_statuses($status, 'staff'), $left_out));
 }
 
 /**
@@ -3313,6 +3367,9 @@ function pg_return_staff_move($return_id, $to, $options = array(), $user_id = 0)
         case 'closed':
             log_activity(lang(array('string' => 'Return request {var:1} of order {var:2} was closed.', 'vars' => $vars)), $log_user);
             break;
+        case 'given_back':
+            log_activity(lang(array('string' => 'The goods of return request {var:1} of order {var:2} went back to the customer.', 'vars' => $vars)), $log_user);
+            break;
     }
 
     // The move stands whatever happens to the mail.
@@ -3446,12 +3503,12 @@ function pg_return_mail_can_mark_sent($enabled, $order_user_id)
 }
 
 /**
- * Tells the customer what the shop decided about a request, at the order's
- * billing address, through the mail queue when the general job runs.
+ * Tells the customer what the shop decided about a request, at
+ * pg_order_mail_address(), through the mail queue when the general job runs.
  *
  * @param int $return_id
  * @return bool sent or queued; false when the return is neither approved nor
- *              rejected, the order has no address or the site has no sender
+ *              rejected, there is no address or the site has no sender
  */
 function pg_return_send_decision_mail($return_id)
 {
@@ -3555,8 +3612,7 @@ function pg_return_label_mail_body($data)
 
 /**
  * Sends the customer the return code of a label made for their request, at
- * the order's billing address, through the mail queue when the general job
- * runs.
+ * pg_order_mail_address(), through the mail queue when the general job runs.
  *
  * @param int $return_id
  * @return bool sent or queued
@@ -4436,7 +4492,8 @@ function pg_return_refund_waiting_text($plan = array())
  *                    that is not given back yet), credit_remaining (the two
  *                    together: what store credit or a recorded refund can
  *                    give back), driver (key, '' when the money cannot be
- *                    sent back from here), driver_label, estimate,
+ *                    sent back from here), driver_label, elsewhere (the
+ *                    provider whose keys are gone, ''), estimate,
  *                    suggested, erp (invoice_id, invoice_number, quantities);
  *                    null when the order is gone
  */
@@ -4463,7 +4520,7 @@ function pg_return_refund_plan($return)
     // come back as store credit or a recorded refund, never through the
     // payment service.
     $gift_card_owed = pg_order_gift_card_owed((int) $order['id']);
-    $driver = function_exists('pg_payment_refund_driver') ? pg_payment_refund_driver((string) $order['payment_method']) : '';
+    $driver = function_exists('pg_payment_refund_driver') ? pg_payment_refund_driver($order) : '';
 
     // The same conditions the order screen offers its refund on.
     if (($driver !== '') && ((trim((string) $order['transaction_id']) === '') || in_array($status, array('cancelled', 'incomplete'), true) || ($remaining <= 0))) {
@@ -4549,6 +4606,8 @@ function pg_return_refund_plan($return)
         'credit_remaining' => $remaining + $gift_card_owed,
         'driver'           => $driver,
         'driver_label'     => is_array($definition) ? (string) $definition['label'] : '',
+        // The provider that took the payment, when the store has no keys for it.
+        'elsewhere'        => pg_payment_provider_without_keys($order),
         'estimate'         => $estimate,
         // The form opens on the driver when there is one, which can give
         // back payment money alone.

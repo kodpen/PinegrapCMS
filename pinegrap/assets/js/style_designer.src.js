@@ -19596,7 +19596,6 @@ const StyleDesigner = (function () {
         '__error_message': _sdT('Sorry, the item could not be found.'),
         '__requested_url': '/old-page',
         '__group_name': _sdT('Newsletter'),
-        '__group_description': _sdT('News and campaigns, once a month.'),
         '__opt_in_sms_label': _sdT('Yes, you may send me text messages.'),
         '__recipient_full_name': _sdT('Jane Doe'),
         '__recipient_address': _sdT('Sample Street 1, 34000 Istanbul, Türkiye'),
@@ -48122,6 +48121,8 @@ const StyleDesigner = (function () {
             // ── search_results settings ───────────────────────────────────────
             if (_isSearchResults) {
                 var _srScope   = (typeof _cfg.search_scope === 'string' && ['all','pages','products'].indexOf(_cfg.search_scope) !== -1) ? _cfg.search_scope : 'all';
+                // As pg_search_order_setting() reads it.
+                var _srOrder   = (_cfg.result_order === 'pages' || _cfg.result_order === 'relevance') ? _cfg.result_order : 'products';
                 var _srPerPage = parseInt(_cfg.results_per_page, 10);
                 if (!(_srPerPage > 0)) _srPerPage = 20;
                 var _srNoResults = (typeof _cfg.empty_message === 'string') ? _cfg.empty_message : _sdT('No results found.');
@@ -48159,6 +48160,14 @@ const StyleDesigner = (function () {
                     row(_sdT('Search only in'),
                         '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="search_folder_id" data-sw-cfg-kind="int" min="0">' + _srFolderOpts + '</select>' +
                         '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('The pages and records of this folder and its sub-folders, such as the articles of a help centre. Products and pinned results are left out.')) + '</div>'
+                    ) +
+                    row(_sdT('Order of results'),
+                        '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="result_order" data-sw-cfg-kind="choice" data-sw-cfg-choices="products,pages,relevance">' +
+                            '<option value="products"'  + (_srOrder === 'products'  ? ' selected' : '') + '>' + esc(_sdT('Products first')) + '</option>' +
+                            '<option value="pages"'     + (_srOrder === 'pages'     ? ' selected' : '') + '>' + esc(_sdT('Pages first')) + '</option>' +
+                            '<option value="relevance"' + (_srOrder === 'relevance' ? ' selected' : '') + '>' + esc(_sdT('By relevance')) + '</option>' +
+                        '</select>' +
+                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('By relevance: a result with the searched words in its title comes before one that has them only in its text. Featured results stay on top in every order.')) + '</div>'
                     ) +
                     row(_sdT('Results per page'),
                         '<input type="number" class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="results_per_page" data-sw-cfg-kind="int" min="1" max="200" value="' + _srPerPage + '">'
@@ -53233,8 +53242,7 @@ const StyleDesigner = (function () {
         ]},
         { label: _sdT('Mailing List (loop_area)'), tokens: [
             ['__group_id',          _sdT('List ID')],
-            ['__group_name',        _sdT('List name')],
-            ['__group_description', _sdT('List description')]
+            ['__group_name',        _sdT('List name')]
         ]},
         { label: _sdT('Links (href)'), tokens: [
             ['__my_account_url',    _sdT('My account page address (the link drops when there is none)')],
@@ -58518,8 +58526,7 @@ const StyleDesigner = (function () {
             ['is_signed_out',      _sdT('The visitor is signed out and has no campaign link')],
             ['has_contact_groups', _sdT('There are mailing lists to choose')],
             ['no_contact_groups',  _sdT('There are no mailing lists to choose')],
-            ['shows_opt_in_sms',   _sdT('The SMS box is offered (SMS is on and the contact has a mobile number)')],
-            ['group_has_description', _sdT('Row: the mailing list has a description')]
+            ['shows_opt_in_sms',   _sdT('The SMS box is offered (SMS is on and the contact has a mobile number)')]
         ],
         address_book: [
             ['is_signed_in',   _sdT('The visitor is signed in')],
@@ -82554,9 +82561,7 @@ const StyleDesigner = (function () {
                             _attrs: [{ name: 'type', value: 'checkbox' }, { name: 'name', value: 'contact_group' },
                                      { name: 'value', value: '1' }] }),
                         createNode('semantic', { tag: 'label', cssClass: 'form-check-label', text: _sdT('List name'), customName: _sdT('Label'),
-                            _attrs: [{ name: 'for', value: 'contact_group' }], _bindings: { text: '__group_name' } }),
-                        createNode('content', { contentType: 'paragraph', text: _sdT('List description'), cssClass: 'small text-muted mb-0',
-                            _bindings: { text: '__group_description' } })
+                            _attrs: [{ name: 'for', value: 'contact_group' }], _bindings: { text: '__group_name' } })
                     ])
                 ]);
                 return _swAcctPage(_sdT('Email Preferences Card'), '8', '6', [

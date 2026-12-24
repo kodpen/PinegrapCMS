@@ -453,6 +453,11 @@ function pg_form_summary_choice($options, $rows, $answers, $other = null)
  */
 function pg_form_summary_reference_labels($bars, $kind, $label_of = 'pg_sw_feed_reference_label')
 {
+    if ($label_of === 'pg_sw_feed_reference_label') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/reference_labels.php');
+        pg_reference_labels_prepare($kind, array_column($bars, 'value'));
+    }
+
     foreach ($bars as $i => $bar) {
         $bars[$i]['label'] = pg_submitted_form_reference_text($kind, $bar['value'], $label_of);
     }

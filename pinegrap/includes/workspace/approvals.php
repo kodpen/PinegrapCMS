@@ -1415,18 +1415,16 @@ function ws_approvals_run($limit = 20)
 /**
  * The join that leaves out the requests asked before their channel's
  * conversation was cleared: the message is in an earlier version, kept as it
- * was, and takes no answer. '' on a database without those versions.
+ * was, and takes no answer (ws_live_messages_join_sql()). '' on a database
+ * without those versions.
  *
  * @return string SQL, for a query with the requests as a
  */
 function ws_approvals_live_join_sql()
 {
-    if (!function_exists('ws_eras_ready') || !ws_eras_ready()) {
-        return '';
-    }
+    $join = function_exists('ws_live_messages_join_sql') ? ws_live_messages_join_sql('a.channel_id', 'a.message_id') : '';
 
-    return "
-        INNER JOIN ws_channels ch ON ch.id = a.channel_id AND a.message_id > ch.era_floor";
+    return ($join !== '') ? "\n        " . $join : '';
 }
 
 /**

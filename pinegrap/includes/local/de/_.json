@@ -1883,7 +1883,7 @@
     "{var:1} list item": "{var:1} Listenpunkt",
     "{var:1} list items": "{var:1} Listenpunkte",
     "{var:1} lists": "{var:1} Listen",
-    "{var:1} lists, {var:2} cards, {var:3} labels, {var:4} people": "{var:1} Listen, {var:2} Karten, {var:3} Labels, {var:4} Personen",
+    "{var:1} lists, {var:2} cards, {var:3} labels, {var:4} people, {var:5} fields": "{var:1} Listen, {var:2} Karten, {var:3} Labels, {var:4} Personen, {var:5} Felder",
     "{var:1} locations": "{var:1} Standorte",
     "{var:1} locations, {var:2} off": "{var:1} Standorte, {var:2} aus",
     "{var:1} locked notes were left out of this export. Export a locked note on its own with the lock open.": "{var:1} gesperrte Notizen wurden in diesem Export ausgelassen. Exportieren Sie eine gesperrte Notiz einzeln bei geöffneter Sperre.",
