@@ -17,5 +17,8 @@ description: The installer under the default memory_limit of 128 MB: how the Des
 - With OPcache the installation finished for a shop template, one without a shop, "standard" and "later".
 - Without it the POST with a template stopped in `includes/workspace/bootstrap.php`, which `upgrade_2026_11_0_ws_channel_owner_gone()` loads even with no channel member to look at (133 MB at 256M). The command-line installation of `english_default` peaked at 127 MB.
 
+## Why did the step stop fitting again?
+- Reading a template leaves its code behind: without OPcache PHP keeps every string of a compiled file, and on 7.1 every closure, until the request ends, however much of the array is dropped. On PHP 8.3 `functions.php` alone takes 71 MB, the list brings it to 89 MB, the peak is 97 MB (57 templates); 7.1 takes more, and each landing adds a little.
+
 ## Which test holds it?
 - `tests/install_memory_limit_test.php` reads the step's list in a process of its own with 128 MB.
