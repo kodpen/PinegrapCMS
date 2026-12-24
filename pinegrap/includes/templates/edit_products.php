@@ -120,7 +120,7 @@ $select_options = function ($options) {
                         <label for="inventory_location" class="form-label mt-5"><?=h(lang('Location'))?></label>
                         <select id="inventory_location" name="edit_inventory_location" class="form-control"<?=$owner?>>
                             <?php foreach ($stock_locations as $stock_location): ?>
-                            <option value="<?=(int) $stock_location['id']?>"><?=h($stock_location['name'])?></option>
+                            <option value="<?=(int) $stock_location['id']?>"><?=h(pg_stock_location_label($stock_location))?></option>
                             <?php endforeach; ?>
                         </select>
                         <?php endif; ?>
@@ -142,7 +142,7 @@ $select_options = function ($options) {
                         <label for="shelf_location" class="form-label mt-5"><?=h(lang('Location'))?></label>
                         <select id="shelf_location" name="edit_shelf_location" class="form-control"<?=$owner?>>
                             <?php foreach ($stock_locations as $stock_location): ?>
-                            <option value="<?=(int) $stock_location['id']?>"><?=h($stock_location['name'])?></option>
+                            <option value="<?=(int) $stock_location['id']?>"><?=h(pg_stock_location_label($stock_location))?></option>
                             <?php endforeach; ?>
                         </select>
                         <?php endif; ?>

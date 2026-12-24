@@ -6307,7 +6307,7 @@ function ws_change_write_product($viewer, $action, $record, $values)
         return array('ok' => false, 'error' => $refused, 'id' => (int) $record['id']);
     }
 
-    return array('ok' => true, 'error' => '', 'id' => (int) $record['id']);
+    return array('ok' => true, 'error' => '', 'id' => (int) $record['id'], 'notice' => pg_stock_closed_forgotten_text());
 }
 
 /**
