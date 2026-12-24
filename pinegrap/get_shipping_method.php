@@ -238,6 +238,9 @@ function get_shipping_method_content($properties) {
         $row_count = 1;
         $output_products = '';
 
+        // preorder_label: "Pre-order, ships from <date>", '' when none runs.
+        $order_items = pg_preorder_label_rows($order_items, 'product_id');
+
         foreach ($order_items as $key => $value) {
             $order_item_id = $order_items[$key]['id'];
             $product_id = $order_items[$key]['product_id'];
@@ -286,6 +289,8 @@ function get_shipping_method_content($properties) {
                 }
             }
             
+            $output_description .= pg_preorder_note_html($order_items[$key]['preorder_label']);
+
             // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to description
             if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
                 $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
@@ -1002,6 +1007,9 @@ function get_shipping_method_content($properties) {
                 (order_items.order_id = '" . e($order_id) . "')" . pg_order_item_active_sql() . "
                 AND (order_items.ship_to_id = '" . e($_GET['ship_to_id']) . "')
             ORDER BY order_items.id");
+
+        // preorder_label: "Pre-order, ships from <date>", '' when none runs.
+        $items = pg_preorder_label_rows($items, 'product_id');
 
         // we will assume that all products are valid until we find one that is invalid
         $products_are_valid = true;

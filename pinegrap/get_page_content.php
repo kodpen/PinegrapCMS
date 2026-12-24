@@ -2901,10 +2901,6 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 $jsonld['gtin'] = $item['gtin'];
                             }
 
-                            // In stock, out of stock (an oversold product
-                            // too) or on back order.
-                            $availability = pg_product_jsonld_availability($item['inventory'], $item['inventory_quantity'], $item['backorder']);
-
                             // The offer price everybody gets is the price
                             // the page shows.
                             $jsonld_offer_ends = array();
@@ -2923,8 +2919,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                     'priceCurrency'   => $jsonld_price['currency'],
                                     'price'           => sprintf('%01.2f', $jsonld_price['cents'] / 100),
                                     'itemCondition'   => 'https://schema.org/NewCondition',
-                                    'availability'    => $availability,
-                                );
+                                ) + pg_product_jsonld_stock($item, date('Y-m-d'));
 
                                 // Google's merchant listing facts (shipping, returns)
                                 // ride on the offer; site-wide values from Settings,

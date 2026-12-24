@@ -4178,7 +4178,7 @@ function pg_pb_render_switch($props)
 function pg_pb_render_head($product_id, $recycled, $has_form)
 {
     $product_id = (int) $product_id;
-    $row = db_item("SELECT name, short_description, enabled, price, inventory, inventory_quantity, backorder, image_name, address_name, timestamp
+    $row = db_item("SELECT name, short_description, enabled, price, inventory, inventory_quantity, backorder, image_name, address_name, timestamp" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . "
         FROM products WHERE id = '" . $product_id . "'");
 
     if (!is_array($row)) {

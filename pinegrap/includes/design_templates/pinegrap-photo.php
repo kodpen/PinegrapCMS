@@ -236,7 +236,7 @@ $booking_price = function (array $prices) use ($base_currency) {
 
 return array(
     'name'        => lang('Photography Studio'),
-    'version'     => '2.2.8',
+    'version'     => '2.2.9',
     // The switches of Site Settings › Features the template needs; Publish
     // switches on those that are off (pg_design_template_feature_names()).
     'features'    => array('forms', 'commerce', 'maps'),

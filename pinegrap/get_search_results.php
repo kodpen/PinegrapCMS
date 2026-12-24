@@ -117,6 +117,9 @@ function get_search_results($properties) {
             foreach ($catalog_items as $key => $item) {
                 $catalog_items[$key]['short_description'] = pg_product_store_name($item['short_description'], $item['name']);
             }
+
+            // preorder_label: "Pre-order, ships from <date>", '' when none runs.
+            $catalog_items = pg_preorder_label_rows($catalog_items);
         }
 
         // If the search type is simple, then get results in that way.
@@ -688,7 +691,7 @@ function get_search_results($properties) {
                             '<div class="item data row_' . ($row_count % 2) . '" style="display: inline-block; text-align: center; width: 120px; margin-right: 2em; vertical-align: top;">
                                 ' . $output_image . '
                                 ' . $output_short_description . '
-                                ' . $output_price . '
+                                ' . $output_price . pg_preorder_note_html($item['preorder_label']) . '
                             </div>';
                         $row_count++;
                     }
@@ -968,7 +971,7 @@ function get_search_results($properties) {
                             '<div class="item data row_' . ($row_count % 2) . '" style="display: inline-block; text-align: center; width: 120px; margin-right: 2em; vertical-align: top;">
                                 ' . $output_image . '
                                 ' . $output_short_description . '
-                                ' . $output_price . '
+                                ' . $output_price . pg_preorder_note_html($item['preorder_label']) . '
                             </div>';
                         $row_count++;
                     }

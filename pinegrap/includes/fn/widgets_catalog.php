@@ -8133,7 +8133,8 @@ function _pg_catalog_rss_product_columns()
             products.meta_description, products.price, products.image_name,
             products.timestamp, products.inventory, products.inventory_quantity,
             products.backorder, products.mpn, products.gtin, products.brand,
-            products.google_product_category, products.selection_type";
+            products.google_product_category, products.selection_type"
+            . pg_preorder_select_sql('products', pg_product_preorder_ready());
 }
 
 // The feed's ORDER BY for the listing's own sort setting: 'created_at',
@@ -8462,7 +8463,10 @@ function _pg_build_product_rss_item($product, $detail_url, $extra = array())
             URL_SCHEME . HOSTNAME_SETTING . (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/')
         );
     }
+    // A pre-order goes out with its day, as in the shopping feeds.
+    $preorder_date = pg_preorder_active_date($product, pg_preorder_today());
     $availability = _pg_product_is_out_of_stock($product) ? 'out of stock' : 'in stock';
+    if ($preorder_date !== '') $availability = 'preorder';
     $category = '';
     if (!empty($product['google_product_category'])) {
         $category = '<g:google_product_category>' . h(trim($product['google_product_category'])) . '</g:google_product_category>';
@@ -8489,6 +8493,7 @@ function _pg_build_product_rss_item($product, $detail_url, $extra = array())
             ' . $mpn . '
             ' . $product_type . '
             <g:availability>' . $availability . '</g:availability>
+            ' . (($preorder_date !== '') ? '<g:availability_date>' . h(pg_preorder_moment($preorder_date)) . '</g:availability_date>' : '') . '
         </item>';
 }
 
@@ -8746,12 +8751,7 @@ function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = fals
             'priceCurrency'   => $price['currency'],
             'price'           => sprintf('%01.2f', $price['cents'] / 100),
             'itemCondition'   => 'https://schema.org/NewCondition',
-            'availability'    => pg_product_jsonld_availability(
-                isset($product['inventory']) ? $product['inventory'] : 0,
-                isset($product['inventory_quantity']) ? $product['inventory_quantity'] : 0,
-                isset($product['backorder']) ? $product['backorder'] : 0
-            ),
-        );
+        ) + pg_product_jsonld_stock($product, date('Y-m-d'));
 
         // Google's merchant listing facts ride on the offer (shipping cost and
         // time, return policy). Site-wide values from Settings; nothing is added
