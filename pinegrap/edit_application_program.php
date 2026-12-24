@@ -751,6 +751,7 @@ if ($ap_view === 'entries') {
     $ap_per_entry = (int) ($ap_program['rounds'][$ap_round - 1]['reviewers'] ?? $ap_program['reviewers_per_entry']);
     $ap_cut_line = ($ap_settings['cut_mode'] !== '') ? count($ap_group['shortlist']) : -1;
     $ap_stale = false;
+    $ap_repeats = pg_application_repeats(pg_application_repeat_rows($ap_program));
     $ap_rows = '';
 
     foreach (array_merge($ap_group['ranked'], $ap_rest) as $ap_i => $ap_eid) {
@@ -771,7 +772,7 @@ if ($ap_view === 'entries') {
         }
 
         $ap_rows .= '<tr><td class="pg-tabular">' . ($ap_ranked ? ($ap_i + 1) : '<span class="pg-text-meta">—</span>') . '</td>'
-            . '<td><a href="edit_submitted_form.php?id=' . (int) $ap_entry['form_id'] . '">' . h($ap_ref) . '</a></td>'
+            . '<td><a href="edit_submitted_form.php?id=' . (int) $ap_entry['form_id'] . '">' . h($ap_ref) . '</a>' . pg_application_repeat_html($ap_repeats[$ap_eid] ?? null) . '</td>'
             . '<td class="pg-tabular text-nowrap">' . h(lang(array('string' => '{var:1} of {var:2}', 'vars' => array($ap_entry['done'], $ap_per_entry)))) . '</td>'
             . '<td class="pg-tabular text-end">' . $ap_score($ap_entry['raw']) . '</td>'
             . '<td class="pg-tabular text-end">' . $ap_score($ap_entry['corrected']) . '</td>'
@@ -877,6 +878,8 @@ if ($ap_view === 'decisions') {
         }
     }
 
+    $ap_entry_rows = pg_application_repeat_rows($ap_program);
+    $ap_repeats = pg_application_repeats($ap_entry_rows);
     $ap_rows = '';
 
     foreach ($ap_drows as $ap_eid => $ap_drow) {
@@ -908,7 +911,7 @@ if ($ap_view === 'decisions') {
             : '';
         $ap_rows .= '<tr><td><input type="checkbox" class="pg-checkbox" form="aprog_decisions_form" name="entries[]" value="' . $ap_eid . '" aria-label="' . h($ap_ref) . '" data-pg-ap-tick></td>'
             . '<td><a href="edit_submitted_form.php?id=' . $ap_drow['form_id'] . '">' . h($ap_ref) . '</a>'
-            . (($ap_drow['shortlisted'] === 1) ? ' <span class="pg-pill pg-tone-teal">' . h(lang('Shortlisted')) . '</span>' : '') . '</td>'
+            . (($ap_drow['shortlisted'] === 1) ? ' <span class="pg-pill pg-tone-teal">' . h(lang('Shortlisted')) . '</span>' : '') . pg_application_repeat_html($ap_repeats[$ap_eid] ?? null) . '</td>'
             . '<td>' . h(($ap_category_name !== '') ? $ap_category_name : '—') . '</td>'
             . '<td class="pg-tabular text-end">' . (($ap_drow['score'] > 0) ? h(number_format($ap_drow['score'] / 100, 2)) : '<span class="pg-text-meta">—</span>')
             . (($ap_filter === 'all') ? ' <span class="pg-text-meta">' . h(lang(array('string' => 'Round {var:1}', 'vars' => array($ap_drow['round'])))) . '</span>' : '') . '</td>'
@@ -980,6 +983,7 @@ if ($ap_view === 'decisions') {
             <div class="drawer-body flex-grow-1 overflow-auto">
                 <h6 class="pg-title-section mb-3">1. ' . h(lang('Who gets which e-mail')) . '</h6>
                 <div class="pg-gather mb-6">' . $ap_count_lines . '</div>
+                ' . pg_application_mail_conflict_html($ap_entry_rows, pg_application_mail_sendable_rows($ap_queue, $ap_program['texts'])) . '
                 <h6 class="pg-title-section mb-3">2. ' . h(lang('Preview')) . '</h6>
                 ' . (($ap_previews !== '') ? $ap_previews : '<p class="pg-text-meta mb-6">' . h(lang('Nothing to preview: no e-mail waits, or its text is not written.')) . '</p>') . '
                 <h6 class="pg-title-section mb-3">3. ' . h(lang('Send')) . '</h6>
