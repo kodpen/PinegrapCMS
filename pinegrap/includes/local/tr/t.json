@@ -9004,6 +9004,7 @@
     "The site cannot use it": "Site kullanamaz",
     "The site cleared, the foundations and drains laid.": "Arsa temizlendi, temeller ve drenaj atıldı.",
     "The site could not be added to Search Console: {var:1}": "Site Search Console'a eklenemedi: {var:1}",
+    "The site could not be closed to search engines. Check it in Site Settings.": "Site arama motorlarına kapatılamadı. Site Ayarları’ndan kontrol ediniz.",
     "The site could not be reached at its public address. A Fediverse server cannot find it either.": "Siteye herkese açık adresinden ulaşılamadı. Bir Fediverse sunucusu da onu bulamaz.",
     "The site could not be reached, so nothing was saved. What you wrote stays on this page. Check your connection and save again.": "Siteye ulaşılamadığı için hiçbir şey kaydedilmedi. Yazdıklarınız bu sayfada duruyor. Bağlantınızı kontrol edip yeniden kaydedin.",
     "The site did not answer, so this was not done. Check the connection and try again.": "Site yanıt vermedi, bu yüzden işlem yapılmadı. Bağlantıyı denetleyip yeniden deneyin.",

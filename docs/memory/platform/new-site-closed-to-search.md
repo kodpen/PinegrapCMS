@@ -15,10 +15,12 @@ module: install_first_day
 ## What is never closed?
 - A restored backup, an upgrade, a site copy and an address move: the step is a new site's only and each keeps its own robots text.
 - A site that went live, or whose robots text is already written, before the step ran (an installation cut and continued later).
+- A running site updated while the state of an installation begun with an older package still waits: only a state that carries `search_closed` owes the step.
 - A site whose owner opens robots.txt by hand in Site Settings › SEO: the step runs once and nothing writes the rule again.
 
 ## What does the owner of the site see?
-- The installer's step list says it in one line. "Set up your site" shows the search engines step as to do, and "Go live" names "Search engines may index the site" among what it changes.
+- The installer's last screen says `Closed to search engines until "Go live"`: the step runs after the sample pictures because that list shows its last six lines without scrolling.
+- The "Search engines open" row of "Set up your site" is a blocker ("Must be fixed") with the same words before the go-live time, and `robots.txt closes the whole site` after it (`pg_launch_journey_step_line()`). "Go live" names "Search engines may index the site" among what it changes.
 - Site Settings › SEO says "Closed to every search engine", as for any closed site. System Status has no line on robots.txt.
 
 Tests: `tests/install_search_closed_test.php`.
