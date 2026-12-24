@@ -409,8 +409,11 @@ function pg_submitted_form_import_map($page_id, $columns, $rows_kinds)
             $mapped_field_ids[$field_id] = true;
             
             // A check box group's or multiple pick list's option values
-            // keep an option holding a comma one item.
-            $options = (($row['type'] == 'check box') || ($row['type'] == 'pick list')) ? pg_submitted_form_option_values($field_id) : array();
+            // keep an option holding a comma one item, one an earlier export
+            // holds under a value it had too.
+            $options = (($row['type'] == 'check box') || ($row['type'] == 'pick list'))
+                ? array_merge(pg_submitted_form_option_values($field_id), array_map('strval', array_keys(pg_cf_option_earlier(
+                    pg_schema_has('form_fields', 'rules') ? db_item("SELECT type, rules FROM form_fields WHERE id = '" . (int) $field_id . "'") : array())))) : array();
 
             $fields[] =
                 array(

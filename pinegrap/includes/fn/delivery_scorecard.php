@@ -352,7 +352,8 @@ function pg_delivery_scorecard_carrier_name($carrier)
 /**
  * Reads the parcels shipped from $from up to $to into a scorecard state, by
  * id a page at a time. Parcels of incomplete or cancelled orders are left
- * out, as in the problem pass.
+ * out, as in the problem pass. A parcel counts under the carrier its order
+ * names (pg_shipment_carrier_shown()).
  *
  * @param int  $from
  * @param int  $to
@@ -370,7 +371,10 @@ function pg_delivery_scorecard_read($from, $to, $provinces)
         $rows = db_items(
             "SELECT
                 shipping_tracking_numbers.id,
+                shipping_tracking_numbers.number,
                 shipping_tracking_numbers.carrier,
+                ship_tos.shipping_method_code,
+                shipping_methods.carrier AS method_carrier,
                 shipping_tracking_numbers.status,
                 shipping_tracking_numbers.shipped_at,
                 shipping_tracking_numbers.delivered_at,
@@ -381,6 +385,7 @@ function pg_delivery_scorecard_read($from, $to, $provinces)
             FROM shipping_tracking_numbers
             INNER JOIN orders ON orders.id = shipping_tracking_numbers.order_id
             LEFT JOIN ship_tos ON ship_tos.id = shipping_tracking_numbers.ship_to_id
+            LEFT JOIN shipping_methods ON shipping_methods.id = ship_tos.shipping_method_id
             WHERE
                 (shipping_tracking_numbers.id > '" . (int) $after . "')
                 AND (shipping_tracking_numbers.shipped_at >= '" . (int) $from . "')
@@ -391,7 +396,7 @@ function pg_delivery_scorecard_read($from, $to, $provinces)
         if (!is_array($rows) || !$rows) {
             break;
         }
-        pg_delivery_scorecard_add($state, $rows, $provinces);
+        pg_delivery_scorecard_add($state, pg_shipment_carriers_shown($rows), $provinces);
         $after = (int) $rows[count($rows) - 1]['id'];
         if (count($rows) < PG_DELIVERY_SCORECARD_PAGE) {
             break;
