@@ -858,3 +858,42 @@ function test_sheet_read_a_workbook_by_its_content()
 
 	rmdir($dir);
 }
+
+// A race's results are times without a day. Written out for the importers
+// they stood on 30 December 1899, and a text field took that date with them;
+// an elapsed time over a day became a day in 1900.
+function test_sheet_read_a_time_alone_for_the_importers()
+{
+	if (!class_exists('ZipArchive') || !class_exists('XMLReader')) {
+		return;
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_cell.php');
+
+	$second = 1 / 86400;
+	$cell = function ($column, $style, $seconds) use ($second) {
+		return '<c r="' . $column . '1" s="' . $style . '"><v>' . pg_sheet_float_text($seconds * $second) . '</v></c>';
+	};
+	$path = sheet_read_test_xlsx_styled('<row r="1">' . $cell('A', 1, 7147) . $cell('B', 2, 3547) . $cell('C', 3, 94203) . $cell('D', 1, 94203) . $cell('E', 4, 0) . '<c r="F1" s="5"><v>46343.4375</v></c><c r="G1" s="5"><v>46343</v></c></row>',
+		array(164 => '[h]:mm:ss', 165 => 'yyyy-mm-dd hh:mm'), array(0, 46, 45, 164, 21, 165));
+	list($rows, $error) = sheet_read_test_all($path, 'xlsx');
+	unlink($path);
+
+	pg_assert_same('', $error);
+	pg_assert_same(array('01:59:07', '00:59:07', '26:10:03', '26:10:03', '00:00:00', '2026-11-17 10:30:00', '2026-11-17'),
+		array_map('pg_sheet_import_cell_text', $rows[1]), 'half marathon, 10 km, over a day, midnight, a real date');
+	pg_assert_same('1899-12-30 01:59:07', pg_sheet_cell_text($rows[1][0]), 'the product import keeps its own text');
+	pg_assert_same('23:59:59', pg_sheet_import_cell_text(array('t' => 'd', 'v' => '0.999999')), 'no hour 24');
+	pg_assert_same('', pg_sheet_import_cell_text(null));
+	pg_assert_same('5', pg_sheet_import_cell_text(array('t' => 'n', 'v' => '5')));
+	pg_assert_same('01:59', pg_import_cell_time('01:59:07'), 'a form\'s time field reads it');
+}
+
+// An elapsed time is not moved by the days-from-1904 count.
+function test_sheet_read_an_elapsed_time_is_no_day()
+{
+	$parts = array('v' => '1.0903125');
+
+	pg_assert_same('26:10:03', pg_sheet_import_cell_text(pg_sheet_xlsx_cell('', $parts, array(), 'hours_s', true)), 'counted from 1904');
+	pg_assert_same('1904-01-02 02:10:03', pg_sheet_import_cell_text(pg_sheet_xlsx_cell('', $parts, array(), 'date', true)), 'a date is still one');
+}

@@ -8,6 +8,7 @@ module: widgets_list_search
 - `search_fields` of a form data list names the form's own fields and, beside them, columns of the record: `reference_code`, `submitted_form_id`, `submitter_name`, `submitter`, `order_number` (`pg_sw_list_search_columns()`, `includes/fn/widgets_list_search.php`, loaded by the list's renderer with `require_once`). Before #19740 such a name was skipped, and staff could not find a request by the code the sender read out.
 - A form's own field of that name wins, so a list saved earlier reads what it read before. A list that names none of them runs the same query as before.
 - The condition is the search part of the query, so the viewer filter and the list's filters stay in front of it: a visitor finds no record the list would not show.
+- In the form's own fields I, İ, ı and i are one letter, as in the shop's search: `ışık` finds `Işık` (`pg_list_search_text_sql()`).
 - The fields and the columns are one `UNION` of record ids: an `OR` beside the fields' `EXISTS` made the server read the fields again for every record (50,000 records: 1.1 to 1.8 s a query instead of 0.4 s).
 
 ## How is a typed reference code matched?
