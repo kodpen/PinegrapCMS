@@ -18,11 +18,16 @@
 
 include ('init.php');
 
+// A short link that sends its visitors on came here to ask whether this one may
+// open the page (router.php). When every visitor may, the visit, the host name
+// and the language are left to the address they are sent to.
+$pg_link_passes = pg_short_link_answer_passes();
+
 // A page asked for on another host name of the site (www or the bare name)
 // goes to the same address on the site's own host, when the site says so
 // (pg_main_host_redirect_url()). Only page renders reach this file; the panel,
 // the API, cron and file downloads keep answering on any host.
-if (MAIN_HOST_REDIRECT && !headers_sent()) {
+if (MAIN_HOST_REDIRECT && !$pg_link_passes && !headers_sent()) {
 	$pg_main_host_url = pg_main_host_redirect_url(true, $_SERVER['REQUEST_METHOD'] ?? '', $_SERVER['HTTP_HOST'] ?? '', HOSTNAME_SETTING, REQUEST_URL, URL_SCHEME);
 
 	if ($pg_main_host_url !== '') {
@@ -79,7 +84,11 @@ if (!$pg_panel_preview)
 // if visitor tracking is on, initialize tracking
 if (defined('VISITOR_TRACKING') && VISITOR_TRACKING && !$pg_panel_preview && !$pg_popup_frame)
 {
-	init_tracking();
+	// A visitor a short link sends on is seen at the page itself.
+	if (!$pg_link_passes && !(pg_short_link_answer_waits() && pg_session_signed_in()))
+	{
+		init_tracking();
+	}
 }
 
 // If user is logged into software, then initialize user and view page mode.
@@ -355,7 +364,7 @@ if (($folder_archived == '1') && ($edit_access == false))
 // page of a visit, in the source language, is sent on to the visitor's
 // language; a move between languages is remembered. Before the page types
 // below, which may answer with a redirect of their own.
-if (function_exists('pg_lang_redirect_page'))
+if (function_exists('pg_lang_redirect_page') && !$pg_link_passes)
 {
 	pg_lang_redirect_page($page_id, !(isset($_GET['page']) && $_GET['page']));
 }
@@ -569,6 +578,24 @@ case 'membership':
 // course's classroom page with a notice (includes/fn/courses.php).
 if (function_exists('pg_course_gate')) {
 	pg_course_gate($page_id, $folder_id, $access_control_type);
+}
+// The visitor may open the page: a short link that led here counts the visit,
+// and one that sends visitors on does so now (router.php). Whether a product
+// or a record is there is known only once the page is drawn, never from its
+// feed or its PDF.
+if (pg_short_link_answer_item() && pg_short_link_answer_waits())
+{
+	unset($_GET['pdf'], $_GET['rss'], $_GET['icalendar']);
+}
+// Shown at the address of a link that closes, the page is kept by no shared
+// cache, which would go on answering that address.
+if (defined('PG_SHORT_LINK_CLOSES') && function_exists('pg_page_cache_personal'))
+{
+	pg_page_cache_personal('short_link');
+}
+if (!pg_short_link_answer_item() || isset($_GET['pdf']) || isset($_GET['rss']) || isset($_GET['icalendar']))
+{
+	pg_short_link_answer_open();
 }
 // Only the normal render branch below decides whether to draw the toolbar; the
 // PDF, RSS and iCalendar branches never touch it and all four fall through to
@@ -2644,8 +2671,25 @@ else
 	// variant (includes/fn/experiments.php) and counts the view; the page
 	// cache keeps that copy under the variant.
 	$pg_experiment = function_exists('pg_experiment_serve') ? pg_experiment_serve($page_id, $view_page_mode, $email_mode) : null;
+	$pg_link_session = pg_short_link_answer_waits() ? $_SESSION : null;
 	$content = get_page_content($page_id, '', '', $view_page_mode, $email_mode, array() , $toolbar, $device_type);
 	$rendered_html_page = true;
+	// The product or record a short link leads to is there. What drawing the
+	// page took from the session (a notice shown once) is given back: this
+	// visitor sees the page at its own address.
+	if (pg_short_link_answer_item() && ((int) http_response_code() < 400))
+	{
+		if ($pg_link_session !== null)
+		{
+			$_SESSION = $pg_link_session;
+		}
+		pg_short_link_answer_open();
+	}
+	// Answered here after all, so this is the visit.
+	if ($pg_link_passes && (VISITOR_TRACKING == true) && !$pg_panel_preview && !$pg_popup_frame)
+	{
+		init_tracking();
+	}
 	// A page another page's experiment names as its goal counts for the
 	// visitor's variant of that experiment; staff, the designer and Preview
 	// never count.
