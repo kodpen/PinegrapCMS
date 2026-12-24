@@ -15,7 +15,7 @@ module: files, widgets_folder_view
 - The visitors' list of 2,675 files: 0.15 s, 630 KB; no file of a private or member folder.
 
 ## What was left?
-- Issues, their files held by other PRs on the day: words inside Office documents the site search does not find (#19222); a document linked with "#page=4" or listed for members only, in no search (#19223); a document's search row and the file's name and folder (#19224); "Where is it used?" on a phone (#19225).
+- Issues, their files held by other PRs on the day: "Where is it used?" on a phone (#19225). What the site search finds of a document (#19222, #19223, #19224) is a fix of its own.
 - A renamed document's old address answers 404 with no redirect offered: #19200, needs a decision.
 - The product has no end date for a file, no "replace this file" button for a document, and no size, date, search or paging in the folder list.
 
