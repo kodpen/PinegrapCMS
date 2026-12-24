@@ -14,7 +14,7 @@ module: store_credit_points
 - `pg_return_refund()` → `pg_credit_points_lines_refunded()` with the return's quantities; `view_order.php`'s refund by lines (ERP) maps the ERP lines back to order lines (`pg_credit_points_erp_quantities()`, `pg_return_erp_line_map()`) and notes `Reward points taken back: N` on its `order_refunds` row (only with the `notes` column), then its lines (below).
 
 ## How is a double take-back avoided?
-- Cancellation: takes the order's points less the lines of its refunded returns (`refunded_at > 0`) and less the points in those notes (`pg_credit_points_order_refunded()`); a line refund of a cancelled order takes nothing. The cancel count did not change with #10671.
+- Cancellation: only the units no refund counted yet (`order-cancel-points.md`); a line refund of a cancelled order takes nothing.
 - Line refunds (architect 2026-11-20, #10671, PR #10694): each unit's points are taken once. `pg_credit_points_units_taken()` counts a line's taken units as min(quantity, paid + max(screen, recorded)): `screen` the order screen's refunds by lines (their notes, `pg_credit_points_screen_noted()`), `paid` returns refunded with money, `recorded` returns recorded as refunded with 0, which match the screen's units first.
 - A new refund takes only the units above that count (`pg_credit_points_units_to_take()`), in either order.
 - Symptom fixed: screen by lines A x 2, then A's return recorded with 0 took A's points again.
@@ -26,7 +26,7 @@ module: store_credit_points
 
 ## What is not covered?
 - Invoiced refunds by lines written before #10694 carry no `points-lines:` marker and count no units: a 0 recorded return of those lines still takes the points again. No retroactive fix.
-- Returns refunded before this release are still subtracted on a later cancel.
+- Returns refunded before this release count as taken on a later cancel.
 
 ## Tests?
 - `tests/store_credit_points_take_back_test.php`, `tests/erp_order_refund_test.php`.

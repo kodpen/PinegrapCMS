@@ -45,12 +45,14 @@ foreach (pg_pick_wave_lines($wave['id']) as $line) {
 
 $orders = '';
 
-foreach (pg_pick_wave_addresses($wave['id']) as $address) {
-    if ((int) $address['removed_at'] > 0 || (string) $address['order_number'] === '') {
-        continue;
+foreach (pg_pick_wave_order_codes(pg_pick_wave_addresses($wave['id'])) as $code) {
+    $recipients = '';
+
+    foreach ($code['recipients'] as $recipient) {
+        $recipients .= '<div class="options">' . h($recipient) . '</div>';
     }
 
-    $orders .= '<div class="order"><svg class="order-code" data-pg-order-code="' . h((string) $address['order_number']) . '" role="img" aria-label="' . h((string) $address['order_number']) . '"></svg></div>';
+    $orders .= '<div class="order"><svg class="order-code" data-pg-order-code="' . h($code['order_number']) . '" role="img" aria-label="' . h($code['order_number']) . '"></svg>' . $recipients . '</div>';
 }
 
 echo

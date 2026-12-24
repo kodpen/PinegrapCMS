@@ -177,7 +177,7 @@ function test_assistant_screen_fill_is_wired()
 	pg_assert_true(in_array('fill_screen', ws_ai_screen_tool_names(), true));
 	pg_assert_contains('ws_ai_fill_tool($tool)', pg_test_function_source('ws_ai_screen_tools'));
 	pg_assert_contains("ws_ai_fill_look_keep(\$ask['request']", pg_test_function_source('ws_ai_screen_sync'));
-	pg_assert_contains('$claude ? array() : ws_ai_fill_told($row)', pg_test_function_source('ws_ai_screen_told'));
+	pg_assert_contains('$claude ? ws_claude_fill_told($row) : ws_ai_fill_told($row)', pg_test_function_source('ws_ai_screen_told'));
 	pg_assert_contains('ws_ai_screen_offered($row, $asker)', pg_test_function_source('ws_ai_fill_tool_run'));
 	pg_assert_contains('ws_ai_fill_tool_run($row, $asker, (array) $args, $state)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php'));
 	pg_assert_contains('assets/js/pg_assistant_fill.js', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/asset_lists/js/pg_assistant.txt'));

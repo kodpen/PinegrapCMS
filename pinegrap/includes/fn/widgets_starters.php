@@ -605,7 +605,7 @@ function _pg_st_cart_head()
 function _pg_st_cart_offers()
 {
     return array(
-        _pg_st_keep('content:applied_offers'),
+        _pg_st_keep('show_if:__applied_offers_count'),
         _pg_st_keep('section:pending_offers'),
         _pg_st_keep('section:quick_add'),
         _pg_st_el('div', 'card card-body mb-3', lang('Offer Code'), array(

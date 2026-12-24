@@ -319,7 +319,7 @@ function erp_drawer_invoice($invoice_id)
     ));
 
     // The lines as they were written; a draft's are whatever the editor saved.
-    $lines = (array) db_items("SELECT description, quantity, unit_price, tax_rate, line_total, tax_total"
+    $lines = (array) db_items("SELECT description, quantity, unit_code, unit_price, tax_rate, line_total, tax_total"
         . (erp_invoice_lines_have_tax2() ? ", tax2_rate" : "") . "
         FROM erp_invoice_items WHERE invoice_id = '" . $invoice_id . "' ORDER BY line_no ASC, id ASC");
     $output_lines = '';
@@ -334,7 +334,7 @@ function erp_drawer_invoice($invoice_id)
         $output_lines .= '
             <tr>
                 <td class="text-break">' . h((string) $line['description']) . '</td>
-                <td class="text-end text-nowrap">' . h(erp_quantity_text($line['quantity'])) . '</td>
+                <td class="text-end text-nowrap">' . erp_quantity_unit_html($line['quantity'], (string) $line['unit_code']) . '</td>
                 <td class="text-end text-nowrap fg-secondary">' . h(erp_percent_text($line['tax_rate']) . (($tax2_rate > 0) ? (' + ' . erp_percent_text($tax2_rate)) : '')) . '</td>
                 <td class="text-end text-nowrap">' . h(erp_money_out_currency((int) $line['line_total'], $currency)) . '</td>
             </tr>';
@@ -432,7 +432,7 @@ function erp_drawer_waybill($waybill_id)
         $output_lines .= '
             <tr>
                 <td class="text-break">' . h((string) $line['description']) . '</td>
-                <td class="text-end text-nowrap">' . h(erp_quantity_text($line['quantity'])) . ' <span class="fg-secondary">' . h(erp_waybill_unit_label((string) $line['unit_code'])) . '</span></td>
+                <td class="text-end text-nowrap">' . erp_quantity_unit_html($line['quantity'], (string) $line['unit_code']) . '</td>
             </tr>';
     }
 

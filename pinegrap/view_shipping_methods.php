@@ -48,8 +48,8 @@ if (pg_list_edit_requested()) {
 $user = validate_user();
 validate_ecommerce_access($user);
 
-// The create and edit screens leave a warning here for a method saved with
-// no zone.
+// The create and edit screens leave here what was done, and a warning for a
+// method saved with no zone.
 $liveform = new liveform('view_shipping_methods');
 
 // Service and Real-Time Rate are drawn only while a method has a service.
@@ -146,6 +146,7 @@ pg_page_shell([
                 'search'  => array(pg_list_table_search_box('view_shipping_methods'), pg_list_sort_menu('view_shipping_methods.php', $sort_columns, $sort_levels, $sort_default)),
             )) . '
             ' . $liveform->get_warnings() . '
+            ' . $liveform->output_notices() . '
             ' . pg_list_table_html($list['source'], $list['page'], lang('All Shipping Methods')) . '
         </div>
     </div>

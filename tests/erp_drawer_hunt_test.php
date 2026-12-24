@@ -57,6 +57,7 @@ function erp_tax_label($kind) { return 'VAT'; }
 function erp_tax2_name() { return ''; }
 function erp_invoice_lines_have_tax2() { return false; }
 function erp_quantity_text($quantity) { return (string) $quantity; }
+function erp_quantity_unit_html($quantity, $unit_code) { return (string) $quantity . ' ' . $unit_code; }
 function erp_percent_text($rate) { return '%' . (float) $rate; }
 function erp_line_tax_label($kind, $both) { return 'VAT'; }
 function erp_edoc_installed() { return false; }
@@ -91,7 +92,7 @@ function db_item($sql)
 function db_items($sql)
 {
 	if (strpos($sql, 'FROM erp_invoice_items') !== false) {
-		return array(array('description' => 'Cleaning', 'quantity' => 1, 'unit_price' => 100000, 'tax_rate' => 20,
+		return array(array('description' => 'Cleaning', 'quantity' => 1, 'unit_code' => 'HUR', 'unit_price' => 100000, 'tax_rate' => 20,
 			'line_total' => 100000, 'tax_total' => 20000));
 	}
 	if (strpos($sql, 'FROM erp_account_transactions') !== false) {

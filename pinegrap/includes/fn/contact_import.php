@@ -336,7 +336,7 @@ function pg_contact_import_opt_in($has_column, $cell, $agreed)
 
 /**
  * The contact columns of an imported row with its opt-in status: always
- * among them, so the database column's default never counts. Pure.
+ * among them, so the database column's default never counts.
  *
  * @param array $values contacts column => value, 'opt_in' among them when the
  *                      file has the column (pg_user_import_contact_row())
@@ -346,8 +346,14 @@ function pg_contact_import_opt_in($has_column, $cell, $agreed)
  */
 function pg_contact_import_row_opt_in(array $values, $agreed)
 {
-    $opt_in = pg_contact_import_opt_in(array_key_exists('opt_in', $values), $values['opt_in'] ?? '', $agreed);
+    $has_column = array_key_exists('opt_in', $values);
+    $opt_in = pg_contact_import_opt_in($has_column, $values['opt_in'] ?? '', $agreed);
     $values['opt_in'] = $opt_in['value'];
+
+    // Without the column only the switch answers: off, nobody was asked.
+    if (!$has_column) {
+        $values = array_merge($values, pg_contact_opt_in_columns($agreed === '1', true, $agreed));
+    }
 
     return array('values' => $values, 'refused' => $opt_in['refused']);
 }
@@ -505,6 +511,9 @@ function pg_contact_import_refuse_address($address, $contact_id, array $unaudite
         return array();
     }
 
+    // The contacts of the address that are off already have their answer now.
+    pg_contact_answered('email_address = ?', array((string) $address));
+
     $where = "(email_address = ?) AND (id != ?) AND (opt_in != 0)";
     $params = array((string) $address, (string) (int) $contact_id);
     $result = db_q("SELECT id FROM contacts WHERE " . $where, $params) or output_error('Query failed.');
@@ -520,7 +529,7 @@ function pg_contact_import_refuse_address($address, $contact_id, array $unaudite
 
     $before = pg_audit_fetch_many('contacts', array_values(array_diff($ids, array_map('intval', $unaudited))));
 
-    db_q("UPDATE contacts SET opt_in = 0 WHERE " . $where, $params) or output_error('Query failed.');
+    db_q("UPDATE contacts SET opt_in = 0" . pg_contact_answered_sql() . " WHERE " . $where, $params) or output_error('Query failed.');
 
     pg_audit_record_many('update', 'contacts', $before);
 

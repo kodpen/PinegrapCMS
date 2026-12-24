@@ -243,3 +243,25 @@ function test_social_account_turkish_words()
 		pg_assert_true(isset($map[$key]) && $map[$key] !== '', "account.php: Turkish for '$key'");
 	}
 }
+
+// What the staff page says about a report's notes: they are the
+// moderators' own (the report page has no comment e-mail), and the member
+// reads the report's status on My Reports.
+function test_social_staff_page_says_who_reads_the_notes()
+{
+	$d = _test_sca_load();
+	$json = json_encode(_test_sca_page('staff')['tree']);
+	foreach (array('by e-mail', 'answer the member') as $promise) {
+		pg_assert_false(strpos($json, $promise) !== false, "the staff page does not promise: $promise");
+	}
+	pg_assert_contains('are for the moderators only', $json, 'who reads the notes');
+	pg_assert_contains('My Reports', $json, 'where the member reads the status');
+	pg_assert_contains('then set the report', $json, 'the All Reports shortcut names what the member sees');
+	$found = 0;
+	foreach ($d['others']['reports']['pages'] as $p) {
+		if ($p['key'] !== 'staff_report') continue;
+		$found++;
+		pg_assert_true(empty($p['comments']['email_page']), 'a note is e-mailed to nobody');
+	}
+	pg_assert_same(1, $found, 'the report page of the staff');
+}

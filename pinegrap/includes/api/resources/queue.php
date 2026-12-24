@@ -160,15 +160,16 @@ function api_queue_ticket_joined_schema() {
 
 }
 
-// A day of GET /queue/tickets: Y-m-d to YYYYMMDD, today when empty, null
-// when it cannot be read. Pure.
-function api_queue_day($value, $now) {
+// A day of GET /queue/tickets: Y-m-d to YYYYMMDD, the place's day now when
+// empty (pg_waiting_day(): a place open past midnight stays on that evening
+// until its next opening), null when it cannot be read. Pure but for the zone.
+function api_queue_day($value, $place, $now) {
 
 	$value = trim((string)$value);
 
 	if ($value === '') {
 
-		return pg_waiting_today($now);
+		return pg_waiting_place_day($place, $now);
 
 	}
 
@@ -300,7 +301,7 @@ function api_queue_tickets($params) {
 
 	$place = api_queue_place_or_fail($params['place_id'], $scope);
 
-	$day = api_queue_day(isset($params['day']) ? $params['day'] : '', time());
+	$day = api_queue_day(isset($params['day']) ? $params['day'] : '', $place, time());
 
 	if ($day === null) {
 

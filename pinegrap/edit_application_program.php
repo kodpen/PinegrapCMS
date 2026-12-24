@@ -737,7 +737,7 @@ if ($ap_view === 'entries') {
         return $entry['shortlisted'] === 1;
     }));
     $ap_score = function ($value) {
-        return ($value === null) ? '<span class="pg-text-meta">—</span>' : h(number_format((float) $value, 2));
+        return ($value === null) ? '<span class="pg-text-meta">—</span>' : h(pg_format_number($value, 2));
     };
     $ap_group = $ap_ranking[$ap_category] ?? array('ranked' => array(), 'shortlist' => array());
     $ap_rest = array();
@@ -910,7 +910,7 @@ if ($ap_view === 'decisions') {
             . '<td><a href="edit_submitted_form.php?id=' . $ap_drow['form_id'] . '">' . h($ap_ref) . '</a>'
             . (($ap_drow['shortlisted'] === 1) ? ' <span class="pg-pill pg-tone-teal">' . h(lang('Shortlisted')) . '</span>' : '') . '</td>'
             . '<td>' . h(($ap_category_name !== '') ? $ap_category_name : '—') . '</td>'
-            . '<td class="pg-tabular text-end">' . (($ap_drow['score'] > 0) ? h(number_format($ap_drow['score'] / 100, 2)) : '<span class="pg-text-meta">—</span>')
+            . '<td class="pg-tabular text-end">' . (($ap_drow['score'] > 0) ? h(pg_format_number($ap_drow['score'] / 100, 2)) : '<span class="pg-text-meta">—</span>')
             . (($ap_filter === 'all') ? ' <span class="pg-text-meta">' . h(lang(array('string' => 'Round {var:1}', 'vars' => array($ap_drow['round'])))) . '</span>' : '') . '</td>'
             . '<td><select class="pg-input w-auto" form="aprog_decisions_form" name="decision[' . $ap_eid . ']" aria-label="' . h(lang('Decision')) . ' ' . h($ap_ref) . '"' . (($ap_drow['decision'] === 4) ? ' disabled' : '') . '>' . $ap_options . '</select>'
                 . '<input type="hidden" form="aprog_decisions_form" name="shown[' . $ap_eid . ']" value="' . $ap_drow['decision'] . '"></td>'
@@ -1001,7 +1001,7 @@ $ap_report_html = '';
 if ($ap_view === 'report') {
     $ap_report = pg_application_report($ap_program, $ap_report_round);
     $ap_figure = function ($value) {
-        return ($value === null) ? '<span class="pg-text-meta">—</span>' : h(number_format((float) $value, 2));
+        return ($value === null) ? '<span class="pg-text-meta">—</span>' : h(pg_format_number($value, 2));
     };
     $ap_table = function ($label, array $head, $rows, $empty) {
         // With no rows the words stand under the card's title: in a cell
