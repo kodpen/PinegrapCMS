@@ -268,6 +268,22 @@ $search_index_save = function () use (&$search_index_state, &$linked_item_names,
     pg_search_index_state_write($search_index_state);
 };
 
+// The records only tree lists lead to, as hosts of the record stage. A read
+// that fails is named, and the pass goes on without them.
+$search_index_tree_hosts = function () use (&$index_failures, &$index_failure_notes) {
+    $saved_error_throws = pg_error_throws();
+    pg_error_throws(true);
+
+    try {
+        return pg_search_index_tree_hosts(pg_search_open_lists());
+    } catch (Throwable $throwable) {
+        pg_search_index_failed($index_failures, $index_failure_notes, pg_search_index_failure_note('', '', $throwable->getMessage(), 200, lang('Record list')));
+        return array();
+    } finally {
+        pg_error_throws($saved_error_throws);
+    }
+};
+
 // Called at the top of each item of the current stage: marks the item before
 // it finished, then says whether to read this one ('run'), pass it ('skip':
 // a run ended inside it) or stop here ('stop': the time is up).
@@ -1340,13 +1356,22 @@ foreach ($pages as $page) {
 // record at its address on the list's detail page, as the sitemap lists
 // them (get_sitemap_info.php): the list's filters and the record view's
 // (which fail closed), complete records only, both widgets public and
-// neither filtering by the viewer. The detail page must be a standard page
+// neither filtering by the viewer; then the records only a tree list leads
+// to (pg_sw_tree_reach()). The detail page must be a standard page
 // in site search itself. Each record is drawn with ?r= for its widget and
 // form_id for its head; one that fails to draw, or that the page would not
 // show, is left out (and its old item goes with the sweep below) instead of
 // ending the run. Records come before files so the files they link are
 // indexed.
 if ($search_index_state['stage'] === 'pages') {
+    // After the lists, the records only a list inside a record leads to (a
+    // sub-category in its category's row): kept with the hosts, so a pass
+    // that goes on in a later run reads the same ones.
+    if (!$search_index_stopped && ($search_index_delta === null)) {
+        $search_index_run['item'] = '';
+        $designer_hosts = array_merge($designer_hosts, $search_index_tree_hosts());
+    }
+
     $search_index_stage_end();
 }
 
@@ -1387,6 +1412,8 @@ if (($search_index_delta !== null) && $search_index_delta['records']) {
             $designer_hosts[] = array('page' => $page, 'lists' => $designer_lists);
         }
     }
+
+    $designer_hosts = array_merge($designer_hosts, $search_index_tree_hosts());
 } elseif ($search_index_delta !== null) {
     $designer_hosts = array();
 }
@@ -1495,7 +1522,7 @@ foreach ((($search_index_state['stage'] === 'designer') && !$search_index_stoppe
                     (forms.page_id = '" . (int) $form_page_id . "')
                     AND (forms.complete = 1)
                     AND (forms.reference_code != '')
-                    " . $filter_sql['where'] . "
+                    " . $filter_sql['where'] . (isset($list_cfg['record_ids']) ? pg_search_record_ids_sql($list_cfg['record_ids']) : '') . "
                 ORDER BY forms.id ASC");
         } catch (Throwable $throwable) {
             $records = array();

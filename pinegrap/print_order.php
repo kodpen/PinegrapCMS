@@ -1604,18 +1604,6 @@ if (($gift_card_discount > 0)  && (count($applied_gift_cards) > 0)) {
                 </div>
             </div>';
 }
-// Get Payment Gateway for button bar output
-$output_gateway_buttons = '';
-$output_payment_mode = '';
-if(ECOMMERCE_PAYMENT_GATEWAY == 'Iyzipay'){
-    // if test or live mode for iyzipay gateway. 
-	if (ECOMMERCE_PAYMENT_GATEWAY_MODE == 'test') {
-		$output_payment_mode = 'sandbox-merchant';
-	}else {
-        $output_payment_mode = 'merchant';
-	}
-}
-
 // -- Display preparation --
 $billing_name_full = trim(
     ($billing_salutation ? h($billing_salutation) . ' ' : '') .

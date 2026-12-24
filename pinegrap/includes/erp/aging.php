@@ -213,7 +213,7 @@ function erp_aging_invoices($direction, $as_of, $filters = array())
     $where = erp_aging_where_sql($direction, $as_of, $account_id);
 
     $rows = (array) db_items("SELECT i.id, i.direction, i.full_number, i.account_id, i.account_title, i.order_id,
-            i.issue_date, i.due_date, i.currency, i.grand_total, i.grand_total_base, i.status,
+            i.issue_date, i.due_date, i.currency, i.exchange_rate, i.grand_total, i.grand_total_base, i.status,
             " . erp_aging_due_sql('i') . " AS effective_due,
             a.title AS live_account_title,
             (SELECT COALESCE(SUM(s.amount), 0) FROM erp_settlements s
@@ -274,17 +274,201 @@ function erp_aging_invoices($direction, $as_of, $filters = array())
 }
 
 /**
+ * The money that stands on accounts and explains no document, one figure per
+ * account and currency: what customers have paid beyond their invoices on the
+ * sales side, what the firm has paid suppliers beyond theirs on the purchase
+ * side.
+ *
+ * The amount is erp_open_deposit_credit(), as on the invoice screen
+ * (erp_account_open_deposits()), read here for many accounts in one query and
+ * for any day. The account's balance does not say
+ * it: a customer who owes 4,260 and has left 1,000 has a balance of 3,260.
+ * It is what the open documents ask for, less where the ledger stands, so
+ * money that covers a debt written without a document (an opening balance)
+ * is not free, and neither is money that went back or a cheque that bounced.
+ *
+ * Currencies are kept apart, as a receipt closes only a document in its own
+ * currency (erp_settlement_allocate()).
+ *
+ * It is the figure of the day asked for: a receipt counts from its own date,
+ * so a post-dated cheque is no money before the day it carries.
+ *
+ * @param array  $open_rows  erp_aging_invoices() of the same day, of BOTH
+ *                           directions and not filtered by due date: a sale and
+ *                           a purchase of one account stand in one ledger
+ * @param string $direction  'sales' or 'purchase'
+ * @param string $as_of      Y-m-d
+ * @return array  account id => currency => ['amount' => kurus in it,
+ *                'amount_base' => kurus at booked rates]; only accounts with an
+ *                open document of the direction, and only amounts above zero
+ */
+function erp_aging_unallocated($open_rows, $direction, $as_of)
+{
+    $ids = array();
+
+    foreach ($open_rows as $row) {
+        if (((string) $row['direction'] === (string) $direction) && ((int) $row['account_id'] > 0)) {
+            $ids[(int) $row['account_id']] = true;
+        }
+    }
+
+    if (!$ids) {
+        return array();
+    }
+
+    return erp_aging_unallocated_fold(
+        $open_rows,
+        $direction,
+        (array) db_items(erp_aging_unallocated_sql(array_keys($ids), $direction, erp_aging_as_of($as_of))),
+        erp_base_currency(),
+        erp_fx_enabled()
+    );
+}
+
+/**
+ * The ledger of these accounts as it stood on the day, one row per account,
+ * currency and "booked one to one" (erp_fx_money_currency() reads both).
+ *
+ * position is debit less credit. money and money_base are the entries of the
+ * side the money comes from, for the rate it was booked at. An exchange
+ * difference is nobody's money. An entry whose document or receipt was
+ * cancelled counts with its reversal; an invoice cancelled after the day is
+ * left out, as erp_aging_where_sql() leaves the invoice out. Pure.
+ *
+ * @param int[]  $account_ids
+ * @param string $direction  'sales' or 'purchase'
+ * @param string $as_of      Y-m-d, already checked
+ * @return string
+ */
+function erp_aging_unallocated_sql($account_ids, $direction, $as_of)
+{
+    $day = escape($as_of);
+    $side = ((string) $direction === 'purchase') ? 'debit' : 'credit';
+    $received = "t.direction = '" . $side . "' AND t.kind IN ('collection', 'payment', 'opening')";
+
+    return "SELECT t.account_id, t.currency, (t.exchange_rate = 1) AS at_par,
+            SUM(IF(t.direction = 'debit', t.amount, -t.amount)) AS position,
+            SUM(IF(" . $received . ", t.amount, 0)) AS money,
+            SUM(IF(" . $received . ", t.amount_base, 0)) AS money_base,
+            SUM(IF(t.direction = '" . $side . "', t.amount, 0)) AS side,
+            SUM(IF(t.direction = '" . $side . "', t.amount_base, 0)) AS side_base
+        FROM erp_account_transactions t
+        WHERE t.account_id IN (" . implode(',', array_map('intval', $account_ids)) . ")
+          AND t.doc_date <= '" . $day . "'
+          AND t.kind <> 'fx_diff'
+          AND NOT (t.kind IN ('invoice', 'return')
+              AND EXISTS (SELECT 1 FROM erp_invoices v WHERE v.id = t.doc_id AND v.status = 'cancelled')
+              AND EXISTS (SELECT 1 FROM erp_account_transactions c
+                  WHERE c.account_id = t.account_id AND c.doc_type = 'cancel' AND c.doc_id = t.doc_id
+                    AND c.direction <> t.direction AND c.amount = t.amount AND c.doc_date > '" . $day . "'))
+        GROUP BY t.account_id, t.currency, at_par";
+}
+
+/**
+ * erp_aging_unallocated() without the database. Pure.
+ *
+ * @param array  $open_rows
+ * @param string $direction
+ * @param array  $moves  rows of erp_aging_unallocated_sql()
+ * @param string $base   erp_base_currency()
+ * @param bool   $fx_on  erp_fx_enabled()
+ * @return array
+ */
+function erp_aging_unallocated_fold($open_rows, $direction, $moves, $base, $fx_on)
+{
+    $sums = array();
+    $money = array();
+
+    foreach ($moves as $move) {
+        $account_id = (int) $move['account_id'];
+        $code = erp_fx_money_currency(array('currency' => $move['currency'], 'exchange_rate' => ((int) $move['at_par'] === 1) ? 1 : 0), $fx_on);
+        $code = ($code === '') ? $base : $code;
+
+        if (!isset($sums[$account_id][$code])) {
+            $sums[$account_id][$code] = array('position' => 0, 'sales' => 0, 'purchase' => 0);
+        }
+        $sums[$account_id][$code]['position'] += (int) $move['position'];
+
+        foreach (array('money', 'money_base', 'side', 'side_base') as $key) {
+            $money[$account_id][$code][$key] = ($money[$account_id][$code][$key] ?? 0) + (int) $move[$key];
+        }
+    }
+
+    foreach ($open_rows as $row) {
+        $account_id = (int) $row['account_id'];
+        $code = erp_fx_money_currency($row, $fx_on);
+        $code = ($code === '') ? $base : $code;
+
+        if (isset($sums[$account_id][$code])) {
+            $sums[$account_id][$code][((string) $row['direction'] === 'purchase') ? 'purchase' : 'sales'] += (int) $row['open'];
+        }
+    }
+
+    $result = array();
+
+    foreach ($sums as $account_id => $currencies) {
+        foreach ($currencies as $code => $sum) {
+            $amount = erp_open_deposit_credit($sum['position'], $sum['sales'], $sum['purchase'], (string) $direction !== 'purchase');
+
+            if ($amount <= 0) {
+                continue;
+            }
+
+            // The average rate the money was booked at. A credit that is no
+            // receipt (a return of a paid invoice) takes the side's own.
+            $rates = $money[$account_id][$code];
+            $of = ($rates['money'] > 0) ? array($rates['money'], $rates['money_base']) : array($rates['side'], $rates['side_base']);
+
+            $result[$account_id][$code] = array(
+                'amount' => $amount,
+                'amount_base' => (($code === $base) || ($of[0] <= 0)) ? $amount : (int) round($amount * $of[1] / $of[0]),
+            );
+        }
+    }
+
+    return $result;
+}
+
+/**
+ * The aging report of one side: its open documents folded per account, with
+ * the money each of those accounts holds unallocated.
+ *
+ * @param string $direction   'sales' or 'purchase'
+ * @param string $as_of       Y-m-d
+ * @param int    $account_id  0 = every account
+ * @return array  erp_aging_by_account()
+ */
+function erp_aging_report($direction, $as_of, $account_id = 0)
+{
+    $all = erp_aging_invoices('', $as_of, array('account_id' => (int) $account_id));
+    $rows = array();
+
+    foreach ($all as $row) {
+        if ((string) $row['direction'] === (string) $direction) {
+            $rows[] = $row;
+        }
+    }
+
+    return erp_aging_by_account($rows, erp_aging_unallocated($all, $direction, $as_of));
+}
+
+/**
  * Aged rows folded into one line per account.
  *
- * @param array $rows  From erp_aging_invoices()
+ * The unallocated money stands beside the total and is never taken off it.
+ *
+ * @param array $rows         From erp_aging_invoices()
+ * @param array $unallocated  From erp_aging_unallocated()
  * @return array  ['accounts' => [account_id => [id, title, count, oldest_days,
- *                buckets => [key => kurus], total]], 'totals' => [buckets, total, count]]
+ *                buckets => [key => kurus], total, unallocated (base currency),
+ *                unallocated_in (currency => kurus)]],
+ *                'totals' => [buckets, total, count, unallocated]]
  */
-function erp_aging_by_account($rows)
+function erp_aging_by_account($rows, $unallocated = array())
 {
     $empty = array_fill_keys(array_keys(erp_aging_buckets()), 0);
     $accounts = array();
-    $totals = array('buckets' => $empty, 'total' => 0, 'count' => 0);
+    $totals = array('buckets' => $empty, 'total' => 0, 'count' => 0, 'unallocated' => 0);
 
     foreach ($rows as $row) {
         $account_id = (int) $row['account_id'];
@@ -297,7 +481,15 @@ function erp_aging_by_account($rows)
                 'oldest_days' => 0,
                 'buckets' => $empty,
                 'total' => 0,
+                'unallocated' => 0,
+                'unallocated_in' => array(),
             );
+
+            foreach (($unallocated[$account_id] ?? array()) as $code => $money) {
+                $accounts[$account_id]['unallocated'] += (int) $money['amount_base'];
+                $accounts[$account_id]['unallocated_in'][$code] = (int) $money['amount'];
+                $totals['unallocated'] += (int) $money['amount_base'];
+            }
         }
 
         $base = (int) $row['open_base'];
@@ -451,7 +643,7 @@ function erp_aging_csv($folded)
     $profile = erp_export_profile('csv_invoices');
     $buckets = erp_aging_buckets();
 
-    $columns = array_merge(array(lang('Account'), lang('Documents')), array_values($buckets), array(lang('Total')));
+    $columns = array_merge(array(lang('Account'), lang('Documents')), array_values($buckets), array(lang('Total'), lang('Unallocated')));
     $rows = array();
 
     foreach ($folded['accounts'] as $account) {
@@ -462,6 +654,7 @@ function erp_aging_csv($folded)
             $row[] = erp_export_amount($account['buckets'][$key], $profile);
         }
         $row[] = erp_export_amount($account['total'], $profile);
+        $row[] = erp_export_amount($account['unallocated'], $profile);
         $rows[] = $row;
     }
 
@@ -470,6 +663,7 @@ function erp_aging_csv($folded)
         $row[] = erp_export_amount($folded['totals']['buckets'][$key], $profile);
     }
     $row[] = erp_export_amount($folded['totals']['total'], $profile);
+    $row[] = erp_export_amount($folded['totals']['unallocated'], $profile);
     $rows[] = $row;
 
     return array('columns' => $columns, 'rows' => $rows);

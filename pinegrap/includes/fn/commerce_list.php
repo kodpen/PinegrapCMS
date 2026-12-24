@@ -156,7 +156,8 @@ function pg_key_code_list_columns()
 
 /**
  * The shipping method list's columns. Service and Real-Time Rate only while
- * a method has a service.
+ * a method has a service, after the rates: most methods have neither, and a
+ * phone's card shows the first four columns after the name.
  *
  * @param bool $has_service pg_shipping_method_list_has_service()
  * @return array key => spec
@@ -167,12 +168,12 @@ function pg_shipping_method_list_columns($has_service)
         'name' => array('heading' => lang('Name'), 'kind' => 'link'),
         'message' => array('heading' => lang('Message')),
         'code' => array('heading' => lang('Code'), 'kind' => 'badge'),
-        'service' => array('heading' => lang('Service')),
-        'realtime_rate' => array('heading' => lang('Real-Time Rate'), 'kind' => 'check'),
         'base_rate' => array('heading' => lang('Base Rate'), 'kind' => 'money'),
         'primary_weight_rate' => array('heading' => lang('Primary Weight Rate'), 'kind' => 'money'),
         'secondary_weight_rate' => array('heading' => lang('Secondary Weight Rate'), 'kind' => 'money'),
         'item_rate' => array('heading' => lang('Item Rate'), 'kind' => 'money'),
+        'service' => array('heading' => lang('Service')),
+        'realtime_rate' => array('heading' => lang('Real-Time Rate'), 'kind' => 'check'),
         'handling' => array('heading' => lang('Handling'), 'kind' => 'number'),
         'transit' => array('heading' => lang('Transit'), 'kind' => 'number'),
         'street' => array('heading' => lang('Street'), 'kind' => 'check'),

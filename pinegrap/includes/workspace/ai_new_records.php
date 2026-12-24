@@ -1,0 +1,666 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - Pinegrap AI: the new records of one answer, and the words of
+ * an answer against the proposals that are kept under it.
+ *
+ * propose_change sets one field a call, so a call has to say which new record
+ * it goes on: `new`, a name the model gives it (change_new.php) or the number
+ * the tool answered. propose_task proposes a whole task, under a name of the
+ * same list. Before an answer is written every proposal is checked on its own
+ * (ws_ai_new_settle()): one that cannot be kept is left out and never takes
+ * the others with it, and the same new record proposed twice is one card. The
+ * model is told once what is not kept; what its words still leave open the
+ * server says under them (ws_ai_new_line()). No part of it reads the answer's
+ * words: they come in the language of the request.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * The parameters propose_change and propose_task share about a new record.
+ *
+ * @param bool $talk asked in the person's own talk, whose cards have handles
+ * @return array name => JSON schema
+ */
+function ws_ai_new_params($talk)
+{
+    $out = array(
+        'new'   => array('type' => 'string', 'description' => 'For a new record: a short name you give it in this answer, such as a, b or c. Every call for the same new record carries the same name, and each new record its own. A later change names it as new:a in a field that takes record ids (a note on a new task: task_id new:a).'),
+        'again' => array('type' => 'boolean', 'description' => 'True only when the request itself asks for one more new record equal to another one you propose; without it two equal ones are one card.'),
+    );
+
+    if ($talk) {
+        $out['replaces'] = array('type' => 'string', 'description' => 'Only when this corrects a card of an earlier answer that still waits: its handle, such as c12 or t5. That card is set aside, and so is what named it: propose that again too.');
+    }
+
+    return $out;
+}
+
+/**
+ * The new record a call names: `new`, or an id written as "new:a". Pure.
+ *
+ * @param array $args the call's arguments
+ * @return string
+ */
+function ws_ai_new_asked($args)
+{
+    $name = ws_change_new_name($args['new'] ?? '');
+
+    return ($name !== '') ? $name : ws_change_new_ref($args['id'] ?? '');
+}
+
+/**
+ * The new records an answer proposes so far, in the order they are stored:
+ * the proposed tasks, then the changes. Pure.
+ *
+ * @param array       $proposals tasks, changes
+ * @param string|null $before    a change's key: only what stands before it
+ * @return array name => kind
+ */
+function ws_ai_new_names($proposals, $before = null)
+{
+    $out = array();
+
+    foreach ((array) ($proposals['tasks'] ?? array()) as $task) {
+        if (is_array($task) && (string) ($task['new'] ?? '') !== '') {
+            $out[(string) $task['new']] = 'task';
+        }
+    }
+
+    foreach ((array) ($proposals['changes'] ?? array()) as $key => $change) {
+        if (($before !== null) && ((string) $key === (string) $before)) {
+            break;
+        }
+
+        if ((string) ($change['new'] ?? '') !== '') {
+            $out[(string) $change['new']] = (string) $change['type'];
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * A number no new record of the answer has as its name. Pure.
+ *
+ * @param array $names ws_ai_new_names()
+ * @return string
+ */
+function ws_ai_new_free($names)
+{
+    $number = 1;
+
+    while (isset($names[(string) $number])) {
+        $number++;
+    }
+
+    return (string) $number;
+}
+
+/**
+ * Which new record a call that sets one field goes on. The name decides; a
+ * call without one goes on the only record it can mean, begins another one
+ * when it gives a record's own name (its title) anew, and is sent back when
+ * two records could be meant: a guess would write one record's value into
+ * another. Pure.
+ *
+ * @param array    $proposals tasks, changes
+ * @param string   $type
+ * @param string   $field
+ * @param mixed    $value
+ * @param string   $name     ws_ai_new_asked()
+ * @param string[] $required the kind's required fields
+ * @param string   $last     the new record of the kind the last call went on
+ * @return array name, error
+ */
+function ws_ai_new_pick($proposals, $type, $field, $value, $name, $required, $last = '')
+{
+    $names = ws_ai_new_names($proposals);
+    $said = function ($name, $error = '') {
+        return array('name' => (string) $name, 'error' => $error);
+    };
+    $own = array();
+    $drafted = array();
+
+    foreach ((array) ($proposals['tasks'] ?? array()) as $task) {
+        $drafted[(string) ($task['new'] ?? '')] = true;
+    }
+
+    foreach ((array) ($proposals['changes'] ?? array()) as $change) {
+        if (($change['action'] === 'create') && ($change['type'] === $type) && ((string) ($change['new'] ?? '') !== '')) {
+            $own[(string) $change['new']] = (array) $change['fields'];
+        }
+    }
+
+    if ($name !== '') {
+        if (isset($drafted[$name])) {
+            return $said('', 'new:' . $name . ' is a task proposed with propose_task: call propose_task with new ' . $name . ' again, with the whole task, to change it.');
+        }
+
+        return (isset($names[$name]) && !isset($own[$name]))
+            ? $said('', 'new:' . $name . ' is the name of a new ' . $names[$name] . ' of this answer: give this new ' . $type . ' another name.')
+            : $said($name);
+    }
+
+    if (empty($own)) {
+        return $said(ws_ai_new_free($names));
+    }
+
+    $open = array();
+    $same = array();
+
+    foreach ($own as $key => $fields) {
+        if (!array_key_exists($field, $fields)) {
+            $open[] = (string) $key;
+        } elseif ($fields[$field] === $value) {
+            $same[] = (string) $key;
+        }
+    }
+
+    // The same call made again, or the one record that still lacks the field.
+    if (in_array((string) $last, $same, true)) {
+        return $said($last);
+    }
+
+    if ($open === array((string) $last) || ((count($own) === 1) && $open)) {
+        return $said($open[0]);
+    }
+
+    if (!$open && (count($same) === 1)) {
+        return $said($same[0]);
+    }
+
+    if (!$open && !$same && (in_array($field, (array) $required, true) || empty($required))) {
+        return $said(ws_ai_new_free($names));
+    }
+
+    return $said('', 'This answer has more than one new ' . $type . ' this could go on: say which one in new ('
+        . implode(', ', array_map('strval', array_keys($own))) . '), or give new another name for one more new ' . $type . '.');
+}
+
+/**
+ * A proposed task as it is compared with another: what the card holds, read
+ * the way a person reads it. Pure.
+ *
+ * @param array $task propose_task's arguments
+ * @return string
+ */
+function ws_ai_new_task_mark($task)
+{
+    $people = array_unique(array_map(function ($person) {
+        return (int) preg_replace('/[^0-9]/', '', (string) $person);
+    }, array_filter((array) ($task['assignees'] ?? array()), 'is_scalar')));
+    sort($people);
+    $text = function ($name) use ($task) {
+        return is_scalar($task[$name] ?? '') ? trim(preg_replace('/\s+/u', ' ', (string) ($task[$name] ?? ''))) : '';
+    };
+
+    return (string) json_encode(array($text('title'), $text('description'), $people, $text('due_date'), ($text('priority') !== '') ? $text('priority') : 'normal'));
+}
+
+/**
+ * Where a proposed task goes among the ones of the answer: in the place of
+ * the one with its name, with no name in the place of the very same one (a
+ * model that repeats itself), else as one more, ten at most. Pure.
+ *
+ * @param array $proposals tasks, changes
+ * @param array $args      propose_task's arguments
+ * @return array at (int|null), name, error, over (refused for the limit)
+ */
+function ws_ai_new_task_place($proposals, $args)
+{
+    $tasks = (array) ($proposals['tasks'] ?? array());
+    $names = ws_ai_new_names($proposals);
+    $name = ws_ai_new_asked($args);
+    $out = array('at' => null, 'name' => $name, 'error' => '', 'over' => false);
+
+    foreach ($tasks as $index => $task) {
+        if (($name !== '') ? ((string) ($task['new'] ?? '') === $name)
+            : (empty($args['again']) && (ws_ai_new_task_mark($task) === ws_ai_new_task_mark($args)))) {
+            return array('at' => $index, 'name' => (string) ($task['new'] ?? '')) + $out;
+        }
+    }
+
+    if (($name !== '') && isset($names[$name])) {
+        return array('error' => 'new:' . $name . ' is the name of a new ' . $names[$name] . ' of this answer already: give this task another name.') + $out;
+    }
+
+    if (count($tasks) >= 10) {
+        return array('error' => 'An answer takes at most 10 tasks.', 'over' => true) + $out;
+    }
+
+    return array('name' => ($name !== '') ? $name : ws_ai_new_free($names)) + $out;
+}
+
+/**
+ * Takes a new record out of the answer being put together: the model proposed
+ * one it gives up. Changes that name it are left out with it when the answer
+ * is written.
+ *
+ * @param array  $state by reference
+ * @param string $name
+ * @return array what the model is told
+ */
+function ws_ai_new_take_out(&$state, $name)
+{
+    foreach (array('tasks', 'changes') as $list) {
+        foreach ((array) ($state['proposals'][$list] ?? array()) as $key => $one) {
+            if ((string) ($one['new'] ?? '') === (string) $name) {
+                unset($state['proposals'][$list][$key]);
+
+                return array('ok' => true, 'note' => 'new:' . $name . ' is taken out of the answer: no card is drawn for it.');
+            }
+        }
+    }
+
+    return array('error' => 'No new record of this answer is named new:' . $name . '.');
+}
+
+/**
+ * What the model is told of a new record a call went on. Pure.
+ *
+ * @param string $name
+ * @return string
+ */
+function ws_ai_new_told_name($name)
+{
+    return ' Its name in this answer is new:' . $name . ': give new ' . $name . ' on every further call for it, and another name for each other new record.';
+}
+
+/**
+ * The names of a change's fields replaced: a reference to a record that is
+ * one card with another becomes a reference to that one. Pure.
+ *
+ * @param array $change
+ * @param array $alias name => the name it stands as
+ * @return array
+ */
+function ws_ai_new_aliased($change, $alias)
+{
+    $swap = function ($value) use ($alias) {
+        $name = ws_change_new_ref($value);
+
+        return (($name !== '') && isset($alias[$name])) ? 'new:' . $alias[$name] : $value;
+    };
+
+    foreach (array('fields', 'product_ids') as $list) {
+        foreach ((array) ($change[$list] ?? array()) as $key => $value) {
+            if (is_string($value) && (strpos($value, ',') !== false) && (stripos($value, 'new:') !== false)) {
+                $value = preg_split('/[\s,;]+/', $value, -1, PREG_SPLIT_NO_EMPTY);
+            }
+
+            $change[$list][$key] = is_array($value) ? array_map($swap, $value) : $swap($value);
+        }
+    }
+
+    return $change;
+}
+
+/**
+ * Each new record once: one proposed twice is one, unless the request asked
+ * for two equal ones (again). A task proposed both with propose_task and as a
+ * new record of propose_change is the latter, which holds more of it. Pure.
+ *
+ * @param array $proposals tasks, changes
+ * @return array proposals, twins (int, how many were left out)
+ */
+function ws_ai_new_once($proposals)
+{
+    $fold = function ($text) {
+        return mb_strtolower(trim(preg_replace('/\s+/u', ' ', (string) $text)));
+    };
+    $people = function ($value) {
+        $value = is_array($value) ? $value : preg_split('/[^0-9]+/', (string) $value, -1, PREG_SPLIT_NO_EMPTY);
+        $value = array_values(array_unique(array_map('intval', $value)));
+        sort($value);
+
+        return $value;
+    };
+    $alias = array();
+    $twins = 0;
+    $tasks = array();
+    $changes = array();
+    $kept = array();
+    $front = array();
+
+    foreach ((array) ($proposals['tasks'] ?? array()) as $task) {
+        $made = 'proposed ' . ws_ai_new_task_mark((array) $task);
+        $as = null;
+
+        if (empty($task['again'])) {
+            $as = $kept[$made] ?? null;
+
+            foreach (($as === null) ? (array) ($proposals['changes'] ?? array()) : array() as $change) {
+                $to = $people($change['fields']['assignees'] ?? array());
+                $of = $people($task['assignees'] ?? array());
+
+                if (($change['type'] === 'task') && ($change['action'] === 'create') && empty($change['again']) && ((string) ($change['new'] ?? '') !== '')
+                    && ($fold($change['fields']['title'] ?? '') === $fold($task['title'] ?? '')) && (!$to || !$of || ($to === $of))) {
+                    $as = (string) $change['new'];
+                    // It stands where the task stood: before what names it.
+                    $front[$as] = true;
+                    break;
+                }
+            }
+        }
+
+        if ($as !== null) {
+            $alias[(string) ($task['new'] ?? '')] = $as;
+            $twins++;
+            continue;
+        }
+
+        $kept[$made] = (string) ($task['new'] ?? '');
+        $tasks[] = $task;
+    }
+
+    foreach ((array) ($proposals['changes'] ?? array()) as $key => $change) {
+        $change = ws_ai_new_aliased($change, $alias);
+
+        if (($change['action'] === 'create') && ((string) ($change['new'] ?? '') !== '')) {
+            $fields = (array) $change['fields'];
+            ksort($fields);
+            $made = $change['type'] . ' ' . json_encode($fields);
+
+            if (isset($kept[$made]) && empty($change['again'])) {
+                $alias[(string) $change['new']] = $kept[$made];
+                $twins++;
+                continue;
+            }
+
+            $kept[$made] = (string) $change['new'];
+        }
+
+        $changes[$key] = $change;
+    }
+
+    foreach (array_reverse($changes, true) as $key => $change) {
+        if (isset($front[(string) ($change['new'] ?? '')])) {
+            $changes = array($key => $change) + $changes;
+        }
+    }
+
+    $proposals['tasks'] = $tasks;
+    $proposals['changes'] = $changes;
+
+    return array('proposals' => $proposals, 'twins' => $twins);
+}
+
+/**
+ * Whether an answer's proposals are settled here: not a flow's job, which
+ * keeps its own limits and card, nor a request that proposes nothing here (a
+ * note, the daily digest, an MCP server's alias, a page's design).
+ *
+ * @param array $row the request
+ * @return bool
+ */
+function ws_ai_new_settles($row)
+{
+    return ((int) ($row['assist_job_id'] ?? 0) === 0) && ((int) ($row['note_id'] ?? 0) === 0) && ((int) ($row['mcp_server_id'] ?? 0) === 0)
+        && ((int) ($row['page_id'] ?? 0) === 0) && !ws_digest_ai_is_request($row);
+}
+
+/**
+ * The proposals of an answer as they will be stored: each new record once,
+ * and each proposal checked on its own the way the answer checks it, so one
+ * that cannot be kept (a plan item without its end, a note on a record that
+ * was left out) does not refuse the others.
+ *
+ * @param array $row   the request
+ * @param array $state
+ * @return array proposals, left (name, why, said: why as the person reads
+ *               it), twins, cards (how many proposals stand under the answer)
+ */
+function ws_ai_new_settle($row, $state)
+{
+    $proposals = (array) ($state['proposals'] ?? array());
+    $left = array();
+    $twins = 0;
+
+    if (ws_ai_new_settles($row)) {
+        $once = ws_ai_new_once($proposals);
+        $proposals = $once['proposals'];
+        $twins = $once['twins'];
+        $names = array();
+        $kept = array();
+
+        foreach ($proposals['tasks'] as $task) {
+            if ((string) ($task['new'] ?? '') !== '') {
+                $names[(string) $task['new']] = 'task';
+            }
+        }
+
+        foreach ($proposals['changes'] as $key => $change) {
+            $checked = ws_changes_input(array(ws_ai_change_out($change)), (int) $row['requested_by'], ((int) ($row['task_id'] ?? 0) > 0) ? 0 : (int) $row['channel_id'], (int) ($row['task_id'] ?? 0), false, false, $names);
+
+            if (!$checked['ok']) {
+                $why = preg_replace('/^changes\[0\]: /', '', (string) $checked['error']);
+                $left[] = array('name' => ws_ai_new_called($change), 'why' => $why, 'said' => ws_ai_new_labelled($why, ws_change_types()[(string) $change['type']] ?? array()));
+                continue;
+            }
+
+            $kept[$key] = $change;
+
+            if ((string) ($change['new'] ?? '') !== '') {
+                $names[(string) $change['new']] = (string) $change['type'];
+            }
+        }
+
+        $proposals['changes'] = $kept;
+    }
+
+    return array('proposals' => $proposals, 'left' => $left, 'twins' => $twins, 'cards' => ws_ai_new_cards($proposals));
+}
+
+/**
+ * How many proposals stand under an answer. Pure.
+ *
+ * @param array $proposals
+ * @return int
+ */
+function ws_ai_new_cards($proposals)
+{
+    $count = 0;
+
+    foreach (array('tasks', 'changes', 'pages', 'scheduled', 'flows', 'mcp_calls') as $list) {
+        $count += count((array) ($proposals[$list] ?? array()));
+    }
+
+    return $count;
+}
+
+/**
+ * What a proposal is called to the person: its kind and the name it gives the
+ * record. Pure but for ws_change_types().
+ *
+ * @param array $change
+ * @return string
+ */
+function ws_ai_new_called($change)
+{
+    $kind = ws_change_types()[(string) $change['type']] ?? array();
+    $names = array();
+
+    foreach ((array) ($change['fields'] ?? array()) as $name => $value) {
+        $field = $kind ? ws_change_field($kind, (string) $name) : null;
+
+        if ($field && is_scalar($value) && in_array($field[3], $kind['names'] ?? array(), true)) {
+            $names[$field[3]] = $value;
+        }
+    }
+
+    $label = (string) ($kind['label'] ?? $change['type']);
+    $name = $names ? ws_change_record_name((string) $change['type'], $names) : '';
+
+    return ($name !== '') ? $label . ' “' . mb_substr($name, 0, 80) . '”' : $label;
+}
+
+/**
+ * A refusal with the fields it names by the words of their screen: the model
+ * needs a field's key ("start_date is required"), the person its label. Pure.
+ *
+ * @param string $why
+ * @param array  $kind a kind of ws_change_types()
+ * @return string
+ */
+function ws_ai_new_labelled($why, $kind)
+{
+    foreach ((array) ($kind['fields'] ?? array()) + (array) ($kind['create'] ?? array()) as $name => $field) {
+        if ((strpos((string) $name, '_') !== false) || in_array($name, (array) ($kind['required'] ?? array()), true)) {
+            $why = preg_replace('/(?<![\w.])' . preg_quote((string) $name, '/') . '(?![\w.:])/u', str_replace(array('\\', '$'), array('\\\\', '\\$'), (string) $field[2]), $why);
+        }
+    }
+
+    return $why;
+}
+
+/**
+ * What the model is told once before its answer is written, when its words
+ * and the proposals that are kept do not agree. Read from counts alone. Pure.
+ *
+ * @param int|null $said    how many proposals the answer says stand under it,
+ *                          null when it did not say
+ * @param array    $settled ws_ai_new_settle()
+ * @param bool     $refused a proposal of this answer was refused as it was made
+ * @return string '' when they agree
+ */
+function ws_ai_new_told($said, $settled, $refused)
+{
+    $cards = (int) $settled['cards'];
+    $lines = array();
+
+    foreach ($settled['left'] as $one) {
+        $lines[] = '- ' . $one['name'] . ' is not kept: ' . $one['why'];
+    }
+
+    if (!$lines && !(($said !== null) && ((int) $said > $cards)) && !(($said === null) && $refused && ($cards === 0))) {
+        return '';
+    }
+
+    return (($cards === 0) ? 'Nothing you proposed is kept: no card stands under this answer.' : 'Only ' . $cards . ' of your proposals stand under this answer.')
+        . ($lines ? "\n" . implode("\n", $lines) : '')
+        . (($settled['twins'] > 0) ? "\n- " . $settled['twins'] . ' equal another new record of this answer and are one card with it. When the request asks for equal ones, propose them with again true.' : '')
+        . "\nPropose again what the request asks for and can be mended, then call answer with words that name only what is kept, and proposals as their number.";
+}
+
+/**
+ * The line the server writes under an answer for what the model was told and
+ * did not settle: what could not be proposed, that no proposal stands there,
+ * and that an answer holds no more. Pure but for lang().
+ *
+ * @param int|null $said    as ws_ai_new_told()
+ * @param array    $settled ws_ai_new_settle()
+ * @param bool     $refused as ws_ai_new_told()
+ * @param int      $over    the most changes an answer takes, 0 when none was
+ *                          refused for it
+ * @return string '' for none
+ */
+function ws_ai_new_line($said, $settled, $refused, $over)
+{
+    $cards = (int) $settled['cards'];
+    $lines = array();
+
+    foreach ($settled['left'] as $one) {
+        $lines[] = lang(array('string' => 'Not proposed: {var:1}. {var:2}', 'vars' => array($one['name'], $one['said'] ?? $one['why'])));
+    }
+
+    if (($cards === 0) && ($lines || (($said !== null) ? ((int) $said > 0) : $refused))) {
+        array_unshift($lines, lang('No proposal stands under this answer.'));
+    } elseif (($cards > 0) && ($said !== null) && ((int) $said > $cards)) {
+        array_unshift($lines, lang(array('string' => 'Proposals under this answer: {var:1}', 'vars' => $cards)));
+    }
+
+    if ((int) $over > 0) {
+        $lines[] = lang(array('string' => 'An answer takes at most {var:1} changes, so the rest is not proposed yet. Ask for the rest in your next message.', 'vars' => (int) $over));
+    }
+
+    return implode("\n", $lines);
+}
+
+/**
+ * An answer with the server's line under it, the words cut where both would
+ * not fit into a message. Pure.
+ *
+ * @param string $text
+ * @param string $line ws_ai_new_line()
+ * @return string
+ */
+function ws_ai_new_worded($text, $line)
+{
+    $text = rtrim((string) $text);
+
+    if ($line === '') {
+        return $text;
+    }
+
+    $line = (mb_strlen($line) > 1200) ? rtrim(mb_substr($line, 0, 1199)) . '…' : $line;
+    $room = 3600 - mb_strlen($line);
+
+    if (mb_strlen($text) > $room) {
+        $text = rtrim(mb_substr($text, 0, $room - 1)) . '…';
+    }
+
+    return ($text !== '') ? $text . "\n\n" . $line : $line;
+}
+
+/**
+ * An answer's words and proposals made to agree, for an answer the model is
+ * not asked about again (its last turn, the allowance used up).
+ *
+ * @param array    $row
+ * @param array    $state
+ * @param string   $text
+ * @param int|null $said
+ * @param array|null $settled ws_ai_new_settle() when it was read already
+ * @return array text, proposals
+ */
+function ws_ai_new_agreed($row, $state, $text, $said = null, $settled = null)
+{
+    if (!ws_ai_new_settles($row)) {
+        return array('text' => (string) $text, 'proposals' => (array) ($state['proposals'] ?? array()));
+    }
+
+    $settled = $settled ?: ws_ai_new_settle($row, $state);
+
+    return array(
+        'text'      => ws_ai_new_worded($text, ws_ai_new_line($said, $settled, !empty($state['propose_refused']), (int) ($state['changes_over'] ?? 0))),
+        'proposals' => $settled['proposals'],
+    );
+}
+
+/**
+ * The proposals of an answer in words, for the turn that asks the model for
+ * its final words: what is kept, or that nothing is.
+ *
+ * @param array $settled ws_ai_new_settle()
+ * @param bool  $refused
+ * @return string '' when nothing was proposed
+ */
+function ws_ai_new_final_told($settled, $refused)
+{
+    if ((int) $settled['cards'] > 0) {
+        $names = array();
+
+        foreach ((array) ($settled['proposals']['tasks'] ?? array()) as $task) {
+            $names[] = ws_ai_new_called(array('type' => 'task', 'fields' => array('title' => (string) ($task['title'] ?? ''))));
+        }
+
+        foreach ((array) ($settled['proposals']['changes'] ?? array()) as $change) {
+            $names[] = ws_ai_new_called($change);
+        }
+
+        return ' ' . (int) $settled['cards'] . ' proposals are shown under your answer and nothing else' . ($names ? ': ' . implode(', ', $names) : '')
+            . '. Say that you propose them, never that they are done, and name no other card.';
+    }
+
+    return ($settled['left'] || $refused) ? ' No proposal of yours is kept and none is shown under your answer: never say that one is.' : '';
+}

@@ -210,17 +210,20 @@ function _pg_sw_list_tree_own_field($form_page_id)
 
 // Records of form $form_page_id its public record page shows, with their
 // value of field $field_id as 'ref' and their Title: $where narrows them
-// (SQL on forms and the joined value fd). Each gets 'page'.
-function _pg_sw_list_tree_records($form_page_id, $field_id, $where)
+// (SQL on forms and the joined value fd). Each gets 'page'. $max: the most
+// rows, 0 for all of them; $titles false leaves the Title out, a look-up a
+// record (both for widgets_lists_tree_reach.php, which reads a whole form).
+function _pg_sw_list_tree_records($form_page_id, $field_id, $where, $max = null, $titles = true)
 {
+    if ($max === null) $max = pg_sw_list_tree_max_rows();
     $page = _pg_sw_list_tree_page($form_page_id);
     if ($page === null) return array();
     $filter = pg_sw_record_filter_clause((int)$form_page_id, pg_sw_record_view_filters($page['cfg']), $page['page_id'], true);
     if ($filter['closed']) return array();
     $rows = db_items(
-        "SELECT forms.id, forms.reference_code, forms.address_name, fd.data AS ref,
-                (SELECT t.data FROM form_data t JOIN form_fields tf ON t.form_field_id = tf.id
-                  WHERE t.form_id = forms.id AND tf.rss_field = 'title' AND tf.office_use_only = 0 LIMIT 1) AS title
+        "SELECT forms.id, forms.reference_code, forms.address_name, forms.last_modified_timestamp, fd.data AS ref,
+                " . ($titles ? "(SELECT t.data FROM form_data t JOIN form_fields tf ON t.form_field_id = tf.id
+                  WHERE t.form_id = forms.id AND tf.rss_field = 'title' AND tf.office_use_only = 0 LIMIT 1)" : "''") . " AS title
          FROM forms
          LEFT JOIN form_data fd ON fd.form_id = forms.id AND fd.form_field_id = '" . (int)$field_id . "'
          " . $filter['join'] . "
@@ -229,8 +232,8 @@ function _pg_sw_list_tree_records($form_page_id, $field_id, $where)
            AND forms.reference_code != ''
            AND ($where)
            " . $filter['where'] . "
-         ORDER BY forms.id
-         LIMIT " . pg_sw_list_tree_max_rows());
+         ORDER BY forms.id" . (($max > 0) ? "
+         LIMIT " . (int)$max : ''));
     $out = array();
     foreach ((array)$rows as $row) {
         $row['page'] = $page;

@@ -32,7 +32,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 
 - `auto-dialog-*`: 6 files.
 - `content-review-*`: 6 files; start at `content-review.md`.
-- `cookie-consent-*`: 6 files.
+- `cookie-consent-*`: 7 files.
 - `get-file-*`: 6 files.
 - `image-server-*`: 6 files.
 - `install-baseline-*`: 9 files.

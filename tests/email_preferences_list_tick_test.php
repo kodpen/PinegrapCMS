@@ -1,0 +1,139 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the answer a save of the E-mail Preferences page gives
+ * (includes/fn/email_preference_lists.php): a tick on a mailing list is
+ * consent to marketing e-mail, the first box cleared stops everything, and
+ * what the page did not draw is no answer. The newsletter form and the
+ * confirmation link take the same decision (includes/fn/form_subscription.php).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once PG_FUNCTIONS_DIR . '/includes/fn/email_preference_lists.php';
+
+function _eplt_box($drawn, $shown, $ticked)
+{
+	return array('drawn' => $drawn, 'shown' => $shown, 'ticked' => $ticked);
+}
+
+function _eplt_list($shown, $ticked)
+{
+	return array('shown' => $shown, 'ticked' => $ticked);
+}
+
+function test_list_tick_with_the_first_box_empty_is_consent()
+{
+	$answer = pg_email_preferences_answer(_eplt_box(true, false, false), array(3 => _eplt_list(false, true), 4 => _eplt_list(false, false)));
+
+	pg_assert_same('1', $answer['opt_in']);
+	pg_assert_same(array(3 => true, 4 => false), $answer['lists']);
+	pg_assert_same(array(3), $answer['ticked_now'], 'what was turned on');
+}
+
+function test_first_box_cleared_stops_everything()
+{
+	$answer = pg_email_preferences_answer(_eplt_box(true, true, false), array(3 => _eplt_list(true, true), 4 => _eplt_list(false, true)));
+
+	pg_assert_same('0', $answer['opt_in']);
+	pg_assert_same(array(3 => false, 4 => false), $answer['lists'], 'the lists shown go with it, ticked or not');
+	pg_assert_same(array(), $answer['ticked_now']);
+}
+
+function test_first_box_left_empty_stays_no()
+{
+	pg_assert_same('0', pg_email_preferences_answer(_eplt_box(true, false, false), array(3 => _eplt_list(false, false)))['opt_in']);
+
+	// A page drawn before the boxes were tied shows a list ticked beside an
+	// empty first box: a box that stood ticked is nobody's new answer.
+	pg_assert_same('0', pg_email_preferences_answer(_eplt_box(true, false, false), array(3 => _eplt_list(true, true)))['opt_in']);
+}
+
+function test_first_box_alone_brings_back_no_list()
+{
+	$answer = pg_email_preferences_answer(_eplt_box(true, false, true), array(3 => _eplt_list(false, false)));
+
+	pg_assert_same('1', $answer['opt_in']);
+	pg_assert_same(array(3 => false), $answer['lists']);
+}
+
+function test_a_first_box_not_drawn_is_no_answer()
+{
+	pg_assert_same(null, pg_email_preferences_answer(_eplt_box(false, true, false), array(3 => _eplt_list(true, true)))['opt_in'], 'nothing posted is not a no');
+	pg_assert_same(null, pg_email_preferences_answer(_eplt_box(false, true, false), array(3 => _eplt_list(true, false)))['opt_in'], 'leaving one list is not leaving all');
+	pg_assert_same(array(3 => true), pg_email_preferences_answer(_eplt_box(false, true, false), array(3 => _eplt_list(true, true)))['lists']);
+	pg_assert_same('1', pg_email_preferences_answer(_eplt_box(false, false, false), array(3 => _eplt_list(false, true)))['opt_in'], 'a tick is a yes there too');
+}
+
+function test_drawn_field_round_trip()
+{
+	$field = pg_email_preferences_drawn_field(array('opt_in' => false, 'contact_group_3' => true));
+
+	pg_assert_same('<input type="hidden" name="preferences_drawn" value="opt_in:0,contact_group_3:1">', $field);
+	pg_assert_same(array('opt_in' => false, 'contact_group_3' => true), pg_email_preferences_drawn_read('opt_in:0,contact_group_3:1'));
+	pg_assert_same(array(), pg_email_preferences_drawn_read(''), 'a page that drew none of them');
+	pg_assert_same(null, pg_email_preferences_drawn_read(null), 'a page drawn before the field');
+	pg_assert_same(null, pg_email_preferences_drawn_read(array('opt_in:1')));
+	pg_assert_same(array(), pg_email_preferences_drawn_read('user_role:1,opt_in:2,contact_group_:1,contact_group_x:1'));
+}
+
+function test_drawn_states_follow_the_layout()
+{
+	$html = '<form><input type="checkbox" name="contact_group_3" value="1"><!-- <input type="checkbox" name="opt_in"> --></form>';
+
+	pg_assert_same(array('contact_group_3' => false), pg_email_preferences_drawn_in($html, false, array(3 => false, 4 => true)), 'opt_in and list 4 are not in the layout');
+	pg_assert_same(
+		array('opt_in' => true, 'contact_group_3' => true),
+		pg_email_preferences_drawn_in("<input name='opt_in' type='checkbox'>" . $html, true, array(3 => true)));
+}
+
+// A list is drawn ticked only while its mail reaches the person.
+function test_lists_are_drawn_unticked_while_all_mail_is_off()
+{
+	pg_assert_same(array(3 => false, 4 => false), pg_email_lists_drawn(array(3 => true, 4 => false), false));
+	pg_assert_same(array(3 => true, 4 => false), pg_email_lists_drawn(array(3 => true, 4 => false), true));
+}
+
+function test_the_newsletter_form_follows_the_rule()
+{
+	pg_assert_true(pg_fs_sign_up_opts_in(true, true, false), 'a member signs up to a mailing list');
+	pg_assert_false(pg_fs_sign_up_opts_in(false, true, false), 'the group is no mailing list');
+	pg_assert_false(pg_fs_sign_up_opts_in(true, false, false), 'not the person\'s own contact');
+	pg_assert_false(pg_fs_sign_up_opts_in(true, true, true), 'the form asked the question itself: that answer stands');
+}
+
+// Who is subscribed to a list takes its mail: a person with all mail off
+// gets the confirmation link again.
+function test_subscribed_needs_the_general_opt_in()
+{
+	pg_assert_true(pg_fs_subscribed(true, null, false));
+	pg_assert_false(pg_fs_subscribed(true, '1', true), 'all e-mail off');
+	pg_assert_false(pg_fs_subscribed(true, '0', false));
+	pg_assert_false(pg_fs_subscribed(false, '1', false));
+}
+
+function test_every_door_takes_the_decision()
+{
+	$read = function ($file) {
+		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	};
+
+	pg_assert_contains('pg_email_preferences_answer(', $read('email_preferences.php'));
+	pg_assert_contains('pg_email_preferences_answer(', $read('includes/fn/form_subscription.php'));
+	pg_assert_contains('pg_fs_sign_up_opts_in(', $read('custom_form.php'));
+	pg_assert_contains('pg_fs_opt_in_write($contact_id', substr($read('includes/fn/form_subscription.php'), strpos($read('includes/fn/form_subscription.php'), 'function pg_fs_confirm(')), 'the confirmation');
+
+	foreach (array('get_email_preferences.php', 'includes/fn/widgets_account.php') as $file) {
+		pg_assert_contains('pg_email_preferences_drawn_field(', $read($file), $file);
+		pg_assert_contains('pg_email_lists_drawn(', $read($file), $file);
+		pg_assert_contains('pg_email_preferences_script(', $read($file), $file);
+	}
+}

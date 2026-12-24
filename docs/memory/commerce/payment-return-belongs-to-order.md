@@ -11,7 +11,7 @@ module: payments
 - The mode's own driver keeps a state in the session (`ecommerce.payment_state.<key>`) whose `order_id` is the session's order. `pg_payment_return_state()` adds `order_id` to a redirect's state when the driver names none, so an add-on driver needs nothing for it.
 - Pay With Iyzico: the session keys of releases before 2026.11.0 count too.
 - iyzico's 3-D Secure: the `iyzipay_3ds_state` row of the posted `conversationId` belongs to the session's order; the session state is not asked, so the second of two bank pages opened for one order still returns after the first ended the wait.
-- The service, the amount and whether it was paid stay the driver's `complete()` to check.
+- The service, the amount and whether it was paid stay the driver's `complete()` to check. The driver is the one the mode names, whatever gateway the store has now (`payment-provider-of-order.md`).
 
 ## Where is it asked?
 - `pg_payment_return_receipt()`, which `express_order.php` and `order_preview.php` call before they open an order, and the top of `submit_order()`. A new screen that finishes an order's return calls the gate before it reads or writes the order.
