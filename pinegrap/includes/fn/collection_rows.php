@@ -1085,6 +1085,20 @@ function pg_coll_rows_keeps_stored($posted, $opened, $stored)
 }
 
 /**
+ * Whether a save replaces rows a colleague changed since the screen opened
+ * (pure): changed by both, and not the same way.
+ *
+ * @param array $posted pg_coll_rows_posted()
+ * @param array $opened the posted "rows_<id>_was"
+ * @param array $stored pg_coll_rows_stored_list()
+ * @return bool
+ */
+function pg_coll_rows_replaces_stored($posted, $opened, $stored)
+{
+    return !pg_coll_rows_same_lists($opened, $stored) && !pg_coll_rows_same_lists($posted, $opened) && !pg_coll_rows_same_lists($posted, $stored);
+}
+
+/**
  * Whether two posted lists hold the same rows in the same order with the
  * same values (pure). A field missing from a row is an empty one.
  *
@@ -1117,15 +1131,19 @@ function pg_coll_rows_same_lists($one, $other)
 /**
  * Before the rows of a saved record are checked: a rows field nobody touched
  * on the screen takes the rows a colleague left meanwhile
- * (pg_coll_rows_keeps_stored()).
+ * (pg_coll_rows_keeps_stored()). Says which lists both of them changed: the
+ * posted one is written, and the save tells about it.
  *
  * @param object $liveform
  * @param int    $page_id
  * @param int    $form_id
  * @param bool   $office_use_only_access
+ * @return int[] ids of the rows fields whose stored list this save replaces
  */
 function pg_coll_rows_screen_keep($liveform, $page_id, $form_id, $office_use_only_access)
 {
+    $replaced = array();
+
     foreach (pg_coll_rows_fields($page_id) as $field_id => $item) {
         $name = 'rows_' . $field_id;
         $posted = pg_coll_rows_posted($liveform->get_field_value($name));
@@ -1134,12 +1152,17 @@ function pg_coll_rows_screen_keep($liveform, $page_id, $form_id, $office_use_onl
         if ($posted === null || $opened === null || !$spec['ok']) continue;
 
         $stored = pg_coll_rows_stored_list($spec, $form_id, $field_id);
-        if (!pg_coll_rows_keeps_stored($posted, $opened, $stored)) continue;
+        if (!pg_coll_rows_keeps_stored($posted, $opened, $stored)) {
+            if (pg_coll_rows_replaces_stored($posted, $opened, $stored)) $replaced[] = (int)$field_id;
+            continue;
+        }
 
         $json = (string)json_encode($stored);
         $liveform->assign_field_value($name, $json);
         $liveform->assign_field_value($name . '_was', $json);
     }
+
+    return $replaced;
 }
 
 /**

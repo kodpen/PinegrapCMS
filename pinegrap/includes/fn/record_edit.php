@@ -806,7 +806,7 @@ function pg_rec_edit_liveform($fields, $write)
  * @param mixed $changes  list of array('field_id', 'value', 'base')
  * @return array status: saved, unchanged, conflict, invalid, approval,
  *               denied, missing, refused; message; record and fields after
- *               a save; conflicts (field_id, label, mine, theirs); errors
+ *               a save; conflicts (field_id, label, by, mine, theirs); errors
  *               (field_id, message)
  */
 function pg_rec_edit_save($user, $form_id, $changes)
@@ -903,8 +903,10 @@ function pg_rec_edit_save_locked($user, $form_id, $changes)
     if ($plan['conflicts']) {
         $conflicts = array();
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_meanwhile.php');
+
         foreach ($plan['conflicts'] as $id => $conflict) {
-            $conflicts[] = array('field_id' => $id, 'label' => (string) $fields[$id]['label']) + $conflict;
+            $conflicts[] = array('field_id' => $id, 'label' => (string) $fields[$id]['label'], 'by' => pg_submitted_form_changed_by($record['id'], $id, (int) $user['id'])) + $conflict;
         }
 
         return array(

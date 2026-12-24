@@ -425,7 +425,11 @@ function get_form_item_view($properties) {
                         $liveform->assign_field_value($field['id'] . '_was', pg_submitted_form_was_value($shown_answer));
                     }
 
-                    if (!in_array($field['type'], array('file upload', 'signature', 'information'), true)) {
+                    if (($populate_fields == TRUE) && ($field['type'] == 'file upload')) {
+                        $liveform->assign_field_value($field['id'] . '_opened', pg_submitted_form_opened_mark(pg_submitted_form_stored_file($submitted_form['id'], $field['id'])['file_id']));
+                    }
+
+                    if (!in_array($field['type'], array('signature', 'information'), true)) {
                         $was_names[] = $field['id'];
                     }
                     
@@ -1305,6 +1309,7 @@ function get_form_item_view($properties) {
                 
                 $output = 
                     $liveform->output_errors() . '
+                    ' . $liveform->get_warnings() . '
                     ' . $liveform->output_notices() . '
                     ' . $output_application_result . '
                     ' . $output . '

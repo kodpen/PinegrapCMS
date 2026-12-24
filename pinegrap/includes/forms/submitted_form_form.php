@@ -24,6 +24,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // dropped when the form was sent back (a browser never refills a file box).
 const PG_SUBMITTED_FORM_CHOOSE_AGAIN = '__choose_file_again';
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_meanwhile.php');
+
 /**
  * The state of a file upload field's attachment, from its form_data row
  * joined to files: 'none' (no file), 'deleted' (form_data still names a
@@ -345,6 +347,7 @@ function pg_submitted_form_keep_stored($liveform, $field, $shown)
 
     $liveform->assign_field_value($field['id'], $shown);
     $liveform->assign_field_value($was, pg_submitted_form_was_value($shown));
+    $liveform->assign_field_value($field['id'] . '_opened', pg_submitted_form_opened_mark($shown));
 
     return true;
 }
@@ -373,8 +376,10 @@ function pg_submitted_form_untouched_by_hook($liveform, $ids, $values)
 
 /**
  * The hidden "<field>_was" fields of Edit Submitted Form and of a form item
- * view page's edit form. A form drawn again after a refused save carries the
- * ones it posted.
+ * view page's edit form, and beside each "<field>_opened", the mark of the
+ * same answer that the rich text editor does not respell
+ * (pg_submitted_form_opened_mark()); a file upload field has the mark alone.
+ * A form drawn again after a refused save carries the ones it posted.
  *
  * @param liveform $liveform
  * @param array $names  field ids and names drawn on the screen
@@ -389,6 +394,16 @@ function pg_submitted_form_was_fields($liveform, $names)
 
         if (is_string($was) && ($was !== '')) {
             $output .= '<input type="hidden" name="' . h($name) . '_was" value="' . h($was) . '" />';
+        }
+
+        $opened = $liveform->get_field_value($name . '_opened');
+
+        if ((!is_string($opened) || ($opened === '')) && is_string($was) && ($was !== '')) {
+            $opened = pg_submitted_form_opened_mark(json_decode($was, true));
+        }
+
+        if (is_string($opened) && ($opened !== '')) {
+            $output .= '<input type="hidden" name="' . h($name) . '_opened" value="' . h($opened) . '" />';
         }
     }
 
