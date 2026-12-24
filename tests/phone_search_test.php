@@ -33,6 +33,33 @@ function test_phone_search_digits_are_one_for_every_spelling()
 	pg_assert_same('', pg_phone_search_digits(''));
 }
 
+// A search looks a number up by its national part, whatever the country: the
+// code and the leading 0 are written or left out, in the card and in the box.
+function test_phone_search_national_part_of_any_country()
+{
+	$spellings = array(
+		'5320000001' => array('0532 000 00 01', '+90 532 000 00 01', '0090 (532) 000 00 01', '905320000001'),
+		'5551234567' => array('(555) 123-4567', '+1 555 123 4567', '1-555-123-4567', '001 555 123 4567'),
+		'1711234567' => array('0171 1234567', '+49 171 1234567', '+49 (0)171 1234567', '0049 171 1234567'),
+		'30123456' => array('030 123456', '+49 30 123456'),
+		'7700900123' => array('07700 900123', '+44 7700 900123'),
+		'22123456' => array('+47 22 12 34 56', '22 12 34 56'),
+	);
+
+	foreach ($spellings as $part => $typed) {
+		foreach ($typed as $number) {
+			pg_assert_same((string) $part, pg_phone_search_national($number), $number);
+		}
+	}
+
+	pg_assert_same('0000001', pg_phone_search_national('000 00 01'), 'the end of a number');
+	pg_assert_same('', pg_phone_search_national('0532'));
+	pg_assert_same('', pg_phone_search_national('Miller'));
+	pg_assert_same(array('Miller', '+1 (555) 123-4567'), pg_list_search_terms('Miller +1 (555) 123-4567', true));
+	pg_assert_contains("LIKE '%5551234567%'", pg_phone_search_or_sql(array('phone'), '+1 555 123 4567'));
+	pg_assert_same('(555) 123-4567', pg_phone_search_shown(array('a' => '020 7946 0000', 'b' => '(555) 123-4567'), array('a', 'b'), '+1 555 123 4567'));
+}
+
 function phone_search_test_source($columns)
 {
 	return pg_list_table_source(array('list' => 'x', 'columns' => array(), 'search' => array('columns' => $columns)));

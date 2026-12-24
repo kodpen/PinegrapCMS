@@ -780,15 +780,65 @@ function pg_phone_search_digits($text)
 }
 
 /**
+ * The part of a typed phone number a search looks for: its digits without the
+ * calling code of any country and without the leading 0, so (555) 123-4567
+ * and +1 555 123 4567, or 0171 1234567 and +49 171 1234567, find one another
+ * whichever of them is stored. The code is known by the + or 00 before it;
+ * without one only Turkey's 90 and North America's 1 are, by the length of
+ * the number. '' as pg_phone_search_digits() answers it.
+ *
+ * @param mixed $text
+ * @return string
+ */
+function pg_phone_search_national($text)
+{
+    $digits = pg_phone_search_digits($text);
+
+    if ($digits === '') {
+        return '';
+    }
+
+    $national = $digits;
+    $typed = str_replace(pg_sms_number_separators(), '', trim((string) $text));
+
+    if (preg_match('/^(?:\+|00)([1-9]\d+)$/D', $typed, $match)) {
+        static $codes = array();
+
+        if (!$codes) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/ad_conversions.php');
+
+            foreach (pg_ad_conversion_calling_codes() as $entry) {
+                $codes[explode('/', $entry, 2)[0]] = true;
+            }
+        }
+
+        // No calling code begins with another, so the first that fits is it.
+        for ($length = 1; $length <= 3; $length++) {
+            if (isset($codes[substr($match[1], 0, $length)])) {
+                $national = substr($match[1], $length);
+                break;
+            }
+        }
+    } elseif (preg_match('/^1([2-9]\d{9})$/D', $digits, $match)) {
+        $national = $match[1];
+    }
+
+    // The 0 dialled inside the country. "000 00 01" is the end of a number.
+    $national = (string) preg_replace('/^0(?=[1-9]\d{6})/', '', $national);
+
+    return (strlen($national) >= 7) ? $national : $digits;
+}
+
+/**
  * A phone column for pg_list_search_where(), compared by digits
- * (pg_phone_search_digits()); a word that is no phone number skips it.
+ * (pg_phone_search_national()); a word that is no phone number skips it.
  *
  * @param string $column a trusted column name
  * @return array
  */
 function pg_phone_search_column($column)
 {
-    return array('expr' => pg_sms_number_sql($column), 'term' => 'pg_phone_search_digits');
+    return array('expr' => pg_sms_number_sql($column), 'term' => 'pg_phone_search_national');
 }
 
 /**
@@ -806,7 +856,7 @@ function pg_phone_search_where($column, $value)
 
 /**
  * The conditions a picker's LIKE search adds to find a person by phone
- * number, however either is written (pg_phone_search_digits()): " OR ..."
+ * number, however either is written (pg_phone_search_national()): " OR ..."
  * for each column, or '' when the text is no phone number.
  *
  * @param string[] $columns trusted column names
@@ -815,7 +865,7 @@ function pg_phone_search_where($column, $value)
  */
 function pg_phone_search_or_sql(array $columns, $text)
 {
-    $digits = pg_phone_search_digits($text);
+    $digits = pg_phone_search_national($text);
     $sql = '';
 
     if ($digits !== '') {
@@ -838,7 +888,7 @@ function pg_phone_search_or_sql(array $columns, $text)
  */
 function pg_phone_search_shown($row, array $keys, $text = '')
 {
-    $digits = pg_phone_search_digits($text);
+    $digits = pg_phone_search_national($text);
     $first = '';
 
     foreach ($keys as $key) {
