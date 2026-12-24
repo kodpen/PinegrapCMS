@@ -2942,6 +2942,7 @@
     "A product named \"{var:1}\" already exists and was left as it is, because Update Existing Products is off.": "\"{var:1}\" adlı ürün zaten var ve olduğu gibi bırakıldı, çünkü Mevcut Ürünleri Güncelle kapalı.",
     "A product of this article has no product code.": "Bu ürün grubunun bir ürününün ürün kodu yok.",
     "A product of this order has no cost in the ERP yet, so the profit is overstated.": "Bu siparişteki bir ürünün ERP'de henüz maliyeti yok; kâr olduğundan yüksek görünür.",
+    "A product on pre-order takes back orders. End the pre-order first.": "Ön siparişteki bir ürün stoksuz sipariş alır. Önce ön siparişi bitirin.",
     "A product out of stock by purchased.": "Bir ürün satın alınarak stokta tükendi.",
     "A product picture with small figure badges floating over it, beside a heading, three points and two buttons.": "Üzerinde küçük rakam rozetleri yüzen ürün görseli; yanında başlık, üç madde ve iki düğme.",
     "A product question is waiting for an answer.": "Bir ürün sorusu yanıt bekliyor.",
