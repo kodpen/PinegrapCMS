@@ -1005,7 +1005,10 @@ function ws_change_value($field, $value)
                 return null;
             }
 
-            return trim(mb_substr(preg_replace('/\s+/u', ' ', (string) $value), 0, (int) $field[1]));
+            // An address is measured and kept in its one spelling.
+            $value = (($field[0] === 'email') || (is_string($field[3] ?? null) && (strpos($field[3], 'email_address') !== false))) ? pg_email_address_pasted(trim((string) $value)) : (string) $value;
+
+            return trim(mb_substr(preg_replace('/\s+/u', ' ', $value), 0, (int) $field[1]));
 
         case 'long':
             if (is_array($value) || is_object($value)) {
@@ -2974,7 +2977,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                     return lang('A user needs an e-mail address.');
                 }
 
-                if ((int) db_value("SELECT COUNT(*) FROM user WHERE ((user_email = '" . e($values['email']) . "') OR (user_username = '" . e($values['email']) . "')) AND user_id <> '" . (int) $record['id'] . "'") > 0) {
+                if ((int) db_value("SELECT COUNT(*) FROM user WHERE ((" . pg_email_address_sql('user_email', $values['email']) . ") OR (" . pg_email_address_sql('user_username', $values['email']) . ")) AND user_id <> '" . (int) $record['id'] . "'") > 0) {
                     return lang('Another user already has this e-mail address.');
                 }
             }
@@ -2991,7 +2994,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
             foreach ((array) ($values['answers'] ?? array()) as $name => $answer) {
                 $kind = $record['__answer_kinds'][$name]['type'] ?? '';
 
-                if (($kind === 'email address') && ($answer !== '') && function_exists('validate_email_address') && !validate_email_address($answer)) {
+                if (($kind === 'email address') && ($answer !== '') && function_exists('validate_email_address') && !validate_email_address(pg_email_one_spelling($answer))) {
                     return lang(array('string' => '{var:1} takes an e-mail address.', 'vars' => $name));
                 }
 
@@ -7527,6 +7530,7 @@ function ws_change_write_form($viewer, $action, $record, $values)
 
     foreach ((array) ($values['answers'] ?? array()) as $name => $answer) {
         $field = $record['__answer_kinds'][$name] ?? null;
+        $answer = (($field['type'] ?? '') === 'email address') ? pg_email_one_spelling($answer) : $answer;
 
         if (!$field || ((string) ($record['__answers'][$name] ?? '') === (string) $answer)) {
             continue;

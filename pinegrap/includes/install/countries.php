@@ -32,6 +32,12 @@
  * Antarctica takes USD, Palestine ILS and South Georgia GBP, the money used
  * there.
  *
+ * "month_first" names the countries whose dates write the month before the day
+ * in English: the United States with its territories, Canada and the
+ * Philippines, after CLDR 49.1 (npm cldr-dates-full, main/en-*, the long date
+ * "MMMM d, y"). An English site in any other country starts day first
+ * (pg_install_region_config()).
+ *
  * "decimals" is the list's own number. Amounts are stored in hundredths, so
  * a currency with three (BHD, IQD, JOD, KWD, LYD, OMR, TND) is kept to two.
  *
@@ -46,6 +52,7 @@ if (!defined('PG_FUNCTIONS_DIR') && !defined('INSTALL_OR_UPDATE')) {
 }
 
 return array(
+    'month_first' => array('US', 'AS', 'GU', 'MP', 'PR', 'UM', 'VI', 'CA', 'PH'),
     // Country => its currency and its first time zone, in the order of the
     // baseline's countries rows.
     'countries' => array(

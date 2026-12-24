@@ -113,7 +113,7 @@ function ws_approval_guests_clean($given, $max = WS_APPROVAL_MAX_GUESTS)
 
         $name = preg_replace('/[\x00-\x1F\x7F]/u', ' ', (string) ($item['name'] ?? ''));
         $name = trim(preg_replace('/\s+/u', ' ', str_replace(array('<', '>', '*', '"'), '', (string) $name)));
-        $email = strtolower(trim((string) ($item['email'] ?? '')));
+        $email = strtolower(pg_email_address_pasted(trim((string) ($item['email'] ?? ''))));
 
         if (($name === '') && ($email === '')) {
             continue;
