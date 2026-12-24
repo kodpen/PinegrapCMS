@@ -90,8 +90,9 @@ if (!$_POST) {
 
     // The report's settings (name, summarize by, filters, Save & Run) sit in
     // a drawer from the right. A plain new report has nothing to show yet,
-    // so its drawer opens at once; a saved or ready report shows its results.
-    $open_settings_at_load = ((isset($_GET['id']) == false) && ($ready_report === null)) || $returned_with_error;
+    // so its drawer opens at once; a saved or ready report shows its results,
+    // and a change of the period leaves the drawer shut.
+    $open_settings_at_load = pg_list_period_settings_open($_GET, isset($_GET['id']) || ($ready_report !== null), $returned_with_error);
 
     // if the order report is being viewed
     if (isset($_GET['id']) == true) {
@@ -1148,7 +1149,7 @@ if (!$_POST) {
                     ' . get_token_field() . '
                     ' . $liveform->output_field(array('type'=>'hidden', 'id'=>'last_filter_number', 'name'=>'last_filter_number', 'value'=>'0')) . '
                     ' . $output_hidden_id_field . '
-                    <dialog class="drawer drawer-end" id="report_settings" aria-labelledby="report_settings_title"' . ($open_settings_at_load ? ' data-pg-open-at-load="1"' : '') . '>
+                    <dialog class="drawer drawer-end" id="report_settings" aria-labelledby="report_settings_title"' . (($open_settings_at_load !== '') ? ' data-pg-open-at-load="' . $open_settings_at_load . '"' : '') . '>
                     <div class="drawer-header">
                         <h2 class="drawer-title pg-title-section" id="report_settings_title">' . h(lang('Report settings')) . '</h2>
                         <button type="button" class="pg-icon-button ms-auto" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '" title="' . h(lang('Close')) . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button>

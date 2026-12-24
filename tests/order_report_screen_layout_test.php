@@ -62,8 +62,8 @@ function test_order_report_settings_button_and_open_state()
 	$source = order_report_screen_layout_source();
 
 	pg_assert_contains('id="report_settings_button" data-bs-toggle="drawer" data-bs-target="#report_settings"', $source);
-	pg_assert_contains("\$open_settings_at_load = ((isset(\$_GET['id']) == false) && (\$ready_report === null)) || \$returned_with_error;", $source);
-	pg_assert_contains("(\$open_settings_at_load ? ' data-pg-open-at-load=\"1\"' : '')", $source);
+	pg_assert_contains("\$open_settings_at_load = pg_list_period_settings_open(\$_GET, isset(\$_GET['id']) || (\$ready_report !== null), \$returned_with_error);", $source);
+	pg_assert_contains("((\$open_settings_at_load !== '') ? ' data-pg-open-at-load=\"' . \$open_settings_at_load . '\"' : '')", $source);
 
 	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/pg_report_view.js');
 
