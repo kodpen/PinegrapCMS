@@ -2277,6 +2277,8 @@
     "Free with in-app purchases": "Ücretsiz, uygulama içi satın almalı",
     "Free with your card": "Kartınızla ücretsiz",
     "Free workshop": "Ücretsiz atölye",
+    "Free {var:1} from this invoice": "{var:1} serbest bırak",
+    "Free {var:1} on invoice {var:2}? It becomes unallocated on {var:3} and can be allocated to an open invoice.": "{var:2} faturasındaki {var:1} serbest bırakılsın mı? Tutar şurada tahsis edilmemiş olur: {var:3}. Oradan açık bir faturaya tahsis edebilirsiniz.",
     "Free, and you can leave at any time": "Ücretsiz, istediğiniz zaman ayrılabilirsiniz",
     "Free, booking advised": "Ücretsiz, yer ayırtmanız önerilir",
     "Free, booking needed": "Ücretsiz, kayıt gerekli",

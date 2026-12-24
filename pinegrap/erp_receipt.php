@@ -64,7 +64,7 @@ if ($_POST) {
     // posted as an array counts as not given: (int) read an array allocation
     // as allocation 1 and took that one off, (string) wrote "Array" into
     // the reason.
-    pg_request_single_values(array('erp_action', 'reason', 'settlement_id'));
+    pg_request_single_values(array('erp_action', 'reason', 'settlement_id', 'invoice_id', 'over_allocated'));
 
     $action = (string) ($_POST['erp_action'] ?? '');
 
@@ -117,6 +117,27 @@ if ($_POST) {
         } else {
             // Escaped as the cancel's and the allocation's refusals are: a
             // failed write returns the database's error text.
+            $liveform->mark_error('_error', h($result['error']));
+        }
+
+        go($self_url);
+    }
+
+    // What a return left on an invoice, taken off this receipt's allocation;
+    // the amount the question named comes with the press.
+    if ($action === 'free') {
+        if (!erp_can_record_receipt()) {
+            $liveform->mark_error('_error', lang('Access denied'));
+            go($self_url);
+        }
+
+        $result = ($ledger_id > 0)
+            ? erp_over_allocated_free((int) ($_POST['invoice_id'] ?? 0), (int) ($_POST['over_allocated'] ?? 0), (int) $user['id'], $ledger_id)
+            : array('success' => false, 'error' => lang('The receipt could not be found.'));
+
+        if ($result['success']) {
+            $liveform->add_notice(h(erp_over_allocated_done($result, (string) $receipt['currency'])));
+        } else {
             $liveform->mark_error('_error', h($result['error']));
         }
 
@@ -277,6 +298,20 @@ if ($output_allocation_rows === '') {
     $output_allocation_rows = '<tr data-pg-sort-fixed><td colspan="5" class="text-center fg-secondary py-5">' . ($is_collection ? lang('This receipt has not been allocated to any invoice.') : lang('This payment has not been allocated to any invoice.')) . '</td></tr>';
 }
 
+// What a return left on one of the invoices, more than it asks for.
+$output_over = '';
+
+foreach ($no_allocation ? array() : (erp_over_allocated_receipts(array($ledger_id))[$ledger_id] ?? array()) as $over_invoice_id => $over) {
+    $output_over .= erp_over_allocated_html($over['own'], $over['invoice'],
+        '<div class="mt-3"><a href="edit_erp_invoice.php?id=' . (int) $over_invoice_id . '" class="pg-link-body-emphasis">' . h($over['invoice']['full_number']) . '</a></div>',
+        erp_can_record_receipt() ? '<form method="post" action="erp_receipt.php" class="mt-3">
+                                ' . get_token_field() . '
+                                <input type="hidden" name="id" value="' . $cash_id . '" />
+                                ' . $send_to_field . '
+                                <input type="hidden" name="erp_action" value="free" />
+                                <input type="hidden" name="invoice_id" value="' . (int) $over_invoice_id . '" />' : '');
+}
+
 $output_allocations = '
             <div class="card my-7">
                 <div class="card-header bg-reset border-0 d-flex flex-wrap justify-content-between align-items-center gap-3">
@@ -298,7 +333,7 @@ $output_allocations = '
                             <tbody>' . $output_allocation_rows . '
                             </tbody>
                         </table>
-                    </div>
+                    </div>' . $output_over . '
                 </div>
             </div>';
 
