@@ -23,6 +23,10 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
 /**
  * Whether a language is written from right to left. A region ("ar-AE") is
  * read as its language.
