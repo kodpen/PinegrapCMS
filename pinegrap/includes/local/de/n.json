@@ -1497,6 +1497,7 @@
     "No assistant has worked on this task yet. A note that writes @ai, @Claude or an MCP server's alias such as {var:1} asks one too.": "An dieser Aufgabe hat noch kein Assistent gearbeitet. Eine Notiz mit @ai, @Claude oder dem Alias eines MCP-Servers wie {var:1} fragt ebenfalls einen.",
     "No assistant is asked in a locked note.": "In einer gesperrten Notiz wird kein Assistent gefragt.",
     "No assistant is ready on this site.": "Auf dieser Website ist kein Assistent bereit.",
+    "No assistant is set up on this site yet. An administrator can set one up under Site Settings › Assistants and agents.": "Auf dieser Website ist noch kein Assistent eingerichtet. Ein Administrator kann einen unter Website-Einstellungen › Assistenten und Agenten einrichten.",
     "No assistant is switched on.": "Es ist kein Assistent eingeschaltet.",
     "No assistant job changes these records, whatever its box allows; they are still read.": "Kein Assistentenauftrag ändert diese Datensätze, egal was sein Baustein erlaubt; gelesen werden sie weiterhin.",
     "No assistant job was working.": "Es lief kein Assistentenauftrag.",
