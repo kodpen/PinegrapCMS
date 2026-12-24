@@ -612,6 +612,7 @@
 - sms-incoming.md: A customer's SMS into a channel (WA16a #9412, WA16b): Twilio's webhook sms_webhook.php, Netgsm and İleti Merkezi asked by the general job, the Channel field, stop words to the consent log [decision: decisions-made-workspace-23.md]
 - sms-marketing-kind.md: The marketing SMS kind (PR #3820, #3570): sender identity and type label settings, appended to marketing texts only, the consent rule pg_sms_send() and pg_sms_enqueue() apply [decision: decisions-made-customers.md, decisions-made-product-8.md]
 - sms-netgsm-driver.md: Netgsm SMS driver (includes/sms/netgsm.php, PR #600): REST v2 send and msgheader calls, answer codes, when a send may be retried or is uncertain, refused vs could-not-ask, own cURL call
+- sms-number-country.md: A phone number typed without a country code (#19967): read by the contact's country, else the site's; Turkey's rule; whose yes and no count; unreadable numbers in a campaign
 - sms-order-messages.md: Order SMS (received, shipped, delivered) and back in stock: templates in connect_apps sms_templates, events off by default, where each is queued, references, what is not texted
 - sms-outbox-queue.md: SMS queue (sms_outbox, step 11.0.10, PR #610): pg_sms_enqueue() options, the general job's pass, retry only when nothing reached the provider, uncertain sends, expiry, dedupe, SMS tab
 - sms-provider-layer.md: SMS layer (PR #600): pg_sms_send() rules and kinds, account in connect_apps sms_<key> (no schema), demo sites, the account check on save, test message
