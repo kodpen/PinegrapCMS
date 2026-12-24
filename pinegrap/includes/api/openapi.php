@@ -398,7 +398,7 @@ function api_openapi_build() {
 			'title'       => (defined('TITLE') ? TITLE : 'Pinegrap') . ' API',
 			'version'     => (string)api_version(),
 			'description' => 'Read and write products, stock, orders and customers. '
-				. 'Money is always a whole number of minor units - 1999 is 19.99. '
+				. 'Money is in minor units: hundredths, also in yen. 1999 is 19.99, and 500000 is 5000 yen. '
 				. 'Times in answers are ISO-8601 in UTC; a time sent without a Z or an offset is read in the site\'s own time zone. '
 				. 'Listings are cursor paged: follow page.next_cursor until it is null. '
 				. 'Every read answers with an ETag and takes If-None-Match (304 when unchanged) and fields= (only the fields named). '
@@ -820,7 +820,7 @@ function api_openapi_type($param) {
 
 		case 'money':
 
-			$schema = array('type' => 'integer', 'description' => 'Whole number of minor units. 1999 is 19.99.');
+			$schema = array('type' => 'integer', 'description' => 'Hundredths in every currency: 1999 is 19.99.');
 
 			if (isset($param['min'])) {
 

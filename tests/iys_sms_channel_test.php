@@ -193,7 +193,7 @@ function test_iys_sms_change_reaches_checkout_contacts()
 	pg_assert_contains('pg_iys_sms_contacts_by_number($found)', $apply);
 
 	// The same contacts the permission check reads before sending.
-	$permission = iys_sms_test_function_source('includes/fn/sms.php', 'pg_sms_marketing_contacts');
+	$permission = iys_sms_test_function_source('includes/fn/sms.php', 'pg_sms_marketing_contacts_of');
 	pg_assert_contains("pg_sms_number_sql('orders.billing_phone_number')", $permission);
 	pg_assert_contains("(consent_log.source = 'checkout')", $permission);
 }
@@ -210,7 +210,7 @@ function test_iys_sms_checkout_order_skips_open_basket()
 	pg_assert_contains('(other.id = (SELECT MAX(latest.id) FROM orders AS latest WHERE (latest.contact_id = other.contact_id)', pg_sms_checkout_order_sql('other'), 'the alias is used');
 
 	$functions = array(
-		array('includes/fn/sms.php', 'pg_sms_marketing_contacts'),
+		array('includes/fn/sms.php', 'pg_sms_marketing_contacts_of'),
 		array('includes/iys/client.php', 'pg_iys_apply_sms_changes'),
 		array('includes/iys/client.php', 'pg_iys_push_rows'),
 	);

@@ -1121,7 +1121,7 @@ function erp_invoice_cancel($invoice_id, $created_by = 0)
         'amount_base' => (int) $invoice['grand_total_base'],
         'doc_type' => 'cancel',
         'doc_id' => $invoice_id,
-        'description' => lang(array(
+        'description' => pg_log_lang(array(
             'string' => '{var:1} cancelled',
             'vars' => $invoice['full_number'],
         )),

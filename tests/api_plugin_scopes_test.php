@@ -122,6 +122,8 @@ function test_api_plugin_scopes_hold_no_money_route()
 	}
 
 	pg_assert_same(array(), $inside, 'money routes under a plugin scope');
+	pg_assert_false(in_array('campaigns:sms', $scopes, true), 'the release of an SMS campaign is not the plugin\'s');
+	pg_assert_true(in_array('campaigns:write', $scopes, true), 'its drafts are');
 	pg_assert_true($marked > 0, 'some route is marked');
 }
 
@@ -130,7 +132,7 @@ function test_api_plugin_scopes_hold_no_money_route()
 function test_api_plugin_scopes_known_money_routes_are_marked()
 {
 	$known = array(
-		'commissions.update', 'customers.credit.issue', 'customers.credit.void',
+		'campaigns.sms.schedule', 'commissions.update', 'customers.credit.issue', 'customers.credit.void',
 		'customers.subscriptions.resume', 'erp.cash_transfers.create', 'erp.cheques.create',
 		'erp.cheques.step', 'erp.expenses.pay', 'erp.invoices.close_remainder', 'erp.invoices.reopen_remainder', 'erp.receipts.cancel', 'erp.receipts.create',
 		'gift_cards.create', 'gift_cards.delete', 'gift_cards.delete_post', 'gift_cards.update', 'orders.create',

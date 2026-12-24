@@ -12,6 +12,7 @@
 - erp-account-fc-position-side.md: An ERP account kept in another currency writes its own-currency position with its own side when it runs against the base balance, on the panel screens and in the reconciliation letter.
 - erp-account-lead-days.md: erp_accounts.lead_days (11.0.251, #10654): the supplier's typed lead time, saved on every account save, clamped 0 to 365; the account card's Lead time field
 - erp-account-overview.md: Start file of the ERP account card notes: the card's rules by country, its link to a contact, saving part of a card, the accounts CSV out and in, prices and currency, which note holds what
+- erp-account-prices-api.md: An ERP account's own prices over the Site API and MCP (#19871): discount_rate on the account, its price rows read in pages, set and removed up to 500 a call, all or none
 - erp-account-prices.md: ERP account prices (4.94) in the line editor and, with erp_storefront_account_prices (10.59), in the store: the two layers, the campaign rule (erp_storefront_price), where the shop applies them. [decision: decisions-made-product-255.md]
 - erp-account-save-partial-writes.md: Which columns erp_account_save() writes only when given and which it always writes, the full-row rule for every partial update (API PATCH, account sync), the CSV optional-column rule.
 - erp-account-vat-check.md: The ERP account card's tax number checked against VIES on save: when it runs, what each answer does, why an unknown id only warns [decision: decisions-made-product-26.md]
@@ -44,7 +45,7 @@
 - erp-auto-invoice-marketplace.md: Marketplace orders (Trendyol, n11) in the automatic invoice: config.erp_auto_invoice_marketplace (11.0.62, default off), where import and tracking fire it, what stays manual (#3670) [decision: decisions-made-product-10.md, decisions-made-product-9.md]
 - erp-auto-invoice.md: An order's invoice issued on its own once it is paid or shipped (config.erp_auto_invoice_on): setting, two filters, triggers, decision, writer, invoicing lock, after-response run, refusal notice
 - erp-auto-receipt-on-payment.md: The receipt a paid order writes by itself: when it runs, one receipt for one payment, its amount, account, till and rate, and what the order's ERP card says when none was written
-- erp-auto-receipts-writer.md: What binds the part that takes an automatic receipt back when its order is refunded or cancelled (not built yet): a payment out of the same till, the receipt never edited, how the receipt is found [decision: here]
+- erp-auto-receipt-taken-back.md: "How a refunded or cancelled order takes its automatic receipt back out of the till: a payment out for the money that really went back, once, and the note on the ERP card" [decision: here]
 - erp-auto-receipts.md: Automatic receipts by payment method, off by default: the switch and the till for each payment method and currency, their config_text rows, reader and writer, what is left out and why [decision: here]
 - erp-awaiting-transfer-orders.md: Awaiting-payment (bank transfer) orders: derived state, pg_order_mark_paid, ERP settlement hook, auto-cancel sweep [decision: decisions-made-product-278.md]
 - erp-back-targets.md: ERP detail screens go back to the filtered list they were opened from through send_to (row link, drawer Open in full, reloads, forms); which screens, which are left
@@ -184,6 +185,7 @@
 - erp-order-invoice-currency.md: An order's ERP invoice in the currency the order was charged in, at the order's own rate (PR #12291): the header, the ledger, the gift card credit, the refusal when the rate is not known [decision: decisions-made-product-296.md]
 - erp-order-invoice-header.md: An order's invoice header: header-only order amounts, charge lines and gift card, subtotal and grand_total, and the status and total checks that refuse before a number is spent.
 - erp-order-overview.md: Start file for the erp-order-* files: an order's ERP documents (invoice, cancel, refund), its charges and VAT, and its cost rows and net profit, which file holds each part [decision: here]
+- erp-order-paid-invoice-open.md: What My Invoices, the overdue figures, the late fee and the invoice's payment method say of an order that is paid while its invoice waits for the receipt, and of an order paid at the door [decision: here]
 - erp-order-part-payment.md: An order whose bank transfer came only in part: what View Order, My Account and Print Order say, and what Payment Received asks
 - erp-order-profit-break-even-bell.md: Break-even price per product and channel and the "Sold at a loss" bell (#10736): the formula, the 90 and 30 days, once per product and channel, the state in config_text, where each is shown [decision: here]
 - erp-order-profit-cost-came-later.md: An order sold before its product had a cost, or its feed price an exchange rate: the order profit job finds it once either comes and works its Profit card out again

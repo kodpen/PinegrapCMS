@@ -92,18 +92,17 @@ if ($_POST && !$readonly) {
     validate_token_field();
 
     if (isset($_POST['submit_cancel']) && $id && ($campaign['status'] === 'ready')) {
-        $cancelled = db_q("UPDATE sms_campaigns SET status = 'cancelled', updated_at = ?, updated_by = ? WHERE id = ? AND status = 'ready'",
-            array((string) time(), (string) $user['id'], (string) $id));
+        $cancelled = pg_sms_campaign_cancel($id, $user['id']);
 
-        if ($cancelled === false) {
+        if ($cancelled === -1) {
             output_error('Query failed.');
         }
 
-        // No row changed when the job claimed the campaign after it was read:
-        // it is no longer ready, so nothing was cancelled to log.
+        // Nothing was cancelled when the job claimed the campaign after it was
+        // read: it is no longer ready, so there is nothing to log.
         $liveform = new liveform('view_email_campaigns');
 
-        if (mysqli_affected_rows(db::$con) === 1) {
+        if ($cancelled === 1) {
             log_activity(lang(array('string' => 'SMS campaign cancelled: {var:1}', 'vars' => array($campaign['name']))), $_SESSION['sessionusername']);
             $liveform->add_notice(lang('The SMS campaign was cancelled.'));
         } else {

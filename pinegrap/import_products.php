@@ -1638,6 +1638,12 @@ if (!$_POST) {
         $liveform_view_products->add_warning(h(lang(array('string' => 'These columns were not recognised and were left out: {var:1}', 'vars' => array(pg_csv_headings_text($unknown_headings))))));
     }
 
+    $stock_forgotten = pg_stock_closed_forgotten_text();
+
+    if ($stock_forgotten !== '') {
+        $liveform_view_products->add_warning(h($stock_forgotten));
+    }
+
     if ($rows_left_alone) {
         $liveform_view_products->add_warning(implode('<br>', array_map('h', pg_csv_problem_list($rows_left_alone))));
     }

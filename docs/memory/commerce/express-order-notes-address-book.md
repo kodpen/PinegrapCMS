@@ -5,8 +5,7 @@ description: Express order (EO) widget bindings for order note (eo_field notes) 
 
 ## How does the EO order note binding work? (2026.1.28)
 - `eo_field` binding `notes`: set `_bindings.eo_field='notes'` on an input/textarea inside the EO widget.
-- `submit_order.php` saves it to `orders.notes` (TEXT NULL, 2026.11.0) behind `pg_schema_has()`: before the upgrade the note is dropped without a word. It is stored as typed, tags and line breaks included; every reader escapes it.
-- A text over the column's 65,535 bytes is cut at a whole letter, not refused.
+- `submit_order.php` keeps it in `orders.notes`; what is stored, its limit and where it is read: `order-buyer-note.md`.
 
 ## How does the address book section work? (2026.1.28)
 - Section binding `address_book` (`_bindings.section='address_book'` on a semantic div). Rendered only for logged-in members: DISTINCT billing addresses from the member's past `complete`/`exported` orders as a `<select>` (max 10).

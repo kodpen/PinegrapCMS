@@ -317,18 +317,41 @@ function pg_cf_email_is_someone_else($typed, $known)
  * @param string     $typed       the form's contact e-mail value
  * @param int|string $contact_id  the signed-in person's contact, or ''
  * @param string     $sql_update  the contact columns the form writes
+ * @param string     $first_name  the form's contact first name, '' to go by
+ *                                the address alone
  * @return bool
  */
-function pg_cf_contact_is_someone_else($typed, $contact_id, $sql_update)
+function pg_cf_contact_is_someone_else($typed, $contact_id, $sql_update, $first_name = '')
 {
     if (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN || (string)$sql_update === '') return false;
 
     $known = array(defined('USER_EMAIL_ADDRESS') ? USER_EMAIL_ADDRESS : '');
+    $contact = null;
     if ((int)$contact_id > 0) {
-        $known[] = (string)db_value("SELECT email_address FROM contacts WHERE id = '" . (int)$contact_id . "'");
+        $contact = db_item("SELECT email_address, first_name FROM contacts WHERE id = '" . (int)$contact_id . "'");
+        $known[] = (string)($contact['email_address'] ?? '');
     }
 
-    return pg_cf_email_is_someone_else($typed, $known);
+    return pg_cf_email_is_someone_else($typed, $known)
+        || pg_cf_first_name_is_someone_else($typed, $first_name, $contact['first_name'] ?? '');
+}
+
+/**
+ * Whether the first name a form writes to a contact is another person's than
+ * the contact's (pg_person_told_apart()): two children booked with their
+ * parent's address. Only a form that also asks for the address says who it
+ * is about. Pure.
+ *
+ * @param string $typed       the form's contact e-mail value
+ * @param mixed  $first_name  the form's contact first name
+ * @param mixed  $known       the contact's first name
+ * @return bool
+ */
+function pg_cf_first_name_is_someone_else($typed, $first_name, $known)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+
+    return (trim((string)$typed) !== '') && is_scalar($first_name) && pg_person_told_apart($first_name, $known);
 }
 
 /**
@@ -6722,7 +6745,8 @@ function pg_cf_checkbox_format_text($data, $format)
  * list get_standard_fields_for_view() returns. Each entry carries the token
  * (^^name^^), a label, the field type and, for check box and date fields, an
  * example of the format that goes with them ($yes / $no fill the check box
- * one). Information fields and fields without a name print nothing and are
+ * one, a date takes the site's date order and clock of today; without a
+ * format the token follows the site's settings by itself). Information fields and fields without a name print nothing and are
  * left out. 'syntax' holds one sample line per format (conditional, date,
  * checkbox), taken from the first fitting form field. 'mail' lists the links
  * only the e-mail to the person who sent the form fills in
@@ -6733,8 +6757,8 @@ function pg_cf_variables_help_build($fields, $standard_fields, $yes = 'Yes', $no
     $example = function ($name, $type) use ($yes, $no) {
         switch ($type) {
             case 'check box':     return '^^' . $name . '^^%%' . $yes . '|' . $no . '%%';
-            case 'date':          return '^^' . $name . '^^%%d.m.Y%%';
-            case 'date and time': return '^^' . $name . '^^%%d.m.Y H:i%%';
+            case 'date':          return '^^' . $name . '^^%%' . pg_short_time_pattern('date') . '%%';
+            case 'date and time': return '^^' . $name . '^^%%' . pg_short_time_pattern() . '%%';
         }
         return '';
     };
@@ -6770,7 +6794,7 @@ function pg_cf_variables_help_build($fields, $standard_fields, $yes = 'Yes', $no
     // it has a fitting one: a conditional block, a date format, a check box.
     $help['syntax'] = array(
         'conditional' => '[[example: ^^example^^ || -]]',
-        'date'        => '^^submitted_date_and_time^^%%d.m.Y H:i%%',
+        'date'        => $example('submitted_date_and_time', 'date and time'),
         'checkbox'    => $example('example', 'check box'),
     );
     if (!empty($help['fields'])) {
@@ -7064,21 +7088,7 @@ function pg_cf_fill_mail_link_tokens($content, $values, $format)
  */
 function pg_cf_mail_link_decode_tokens($html)
 {
-    $html = (string)$html;
-
-    if (stripos($html, '%5E%5E') === false) {
-        return $html;
-    }
-
-    $names = array_map(function ($name) { return preg_quote($name, '/'); }, pg_cf_mail_link_names());
-    // The hex digits in either case; the name exactly as ^^name^^ takes it.
-    $token = '/%5[eE]%5[eE](' . implode('|', $names) . ')%5[eE]%5[eE]/';
-
-    $result = preg_replace_callback('/<[^<>]*>/', function ($tag) use ($token) {
-        return preg_replace($token, '^^$1^^', $tag[0]);
-    }, $html);
-
-    return ($result === null) ? $html : $result;
+    return pg_mail_decode_merge_fields($html, pg_cf_mail_link_names());
 }
 
 /**

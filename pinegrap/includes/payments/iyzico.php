@@ -813,7 +813,8 @@ function pg_payment_iyzico_authorize_with($order, $amount, $payment, $settings, 
                                 isset($payment['charged_lines']) ? $payment['charged_lines'] : array(),
                                 $discount,
                                 isset($payment['charges']) ? $payment['charges'] : array(),
-                                $installment_charge);
+                                $installment_charge,
+                                pg_currency_minor_step($settings['currency']));
                         }
 
                         $total = $total + $installment_charge;

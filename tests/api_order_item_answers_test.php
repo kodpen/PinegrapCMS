@@ -88,3 +88,19 @@ function test_api_order_item_answers_are_declared()
 	pg_assert_same('OrderItemFile?', $schema['items'][0]['answers'][0]['file'], 'the answer\'s file is not a nullable object');
 	pg_assert_same(array('id', 'name', 'size', 'type', 'url'), array_keys(api_order_item_file_schema()), 'the file object is not id, name, size, type and url');
 }
+
+// A rich text answer keeps its markup; its links and pictures point at the site.
+function test_api_order_item_answers_rich_text_addresses()
+{
+	$row = array('order_item_id' => '1', 'quantity_number' => '1', 'form_field_id' => '2', 'name' => 'f', 'label' => 'F', 'data' => '<p>See <a href="{path}terms">this</a> <img src="{path}a.png"></p>', 'file_id' => '0', 'file_name' => null, 'file_size' => null, 'file_type' => null);
+	$shown = '<p>See <a href="https://shop.example/sub/terms">this</a> <img src="https://shop.example/sub/a.png"></p>';
+
+	$answers = api_order_item_answers_present(array($row), 'https://shop.example/sub/');
+	pg_assert_same($shown, $answers[1][0]['value']);
+
+	$answers = api_order_item_answers_present(array($row, $row), 'https://shop.example/sub/');
+	pg_assert_same($shown . ', ' . $shown, $answers[1][0]['value'], 'a second value of the field too');
+
+	$answers = api_order_shipment_answers_present(array(array('form_field_id' => '2', 'name' => 'f', 'label' => 'F', 'data' => $row['data'])), 'https://shop.example/sub/');
+	pg_assert_same($shown, $answers[0]['value'], 'the shipping form\'s answer');
+}

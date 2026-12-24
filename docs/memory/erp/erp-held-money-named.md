@@ -10,6 +10,8 @@ description: Money an ERP account holds that no invoice has taken, named to the 
 - What counts is `erp_aging_unallocated()` alone (`erp-money-on-account.md`), so a deposit for an order not invoiced yet counts too, and a refund given as store credit does not.
 - Code: `includes/erp/held_money.php`: `erp_held_money()` the figures, `erp_held_money_texts()` the words (a supplier's letter: "We have paid you ...").
 
+- The open invoice of an order that is paid is left out of it on My Invoices and in the late fee: money on the account may be that order's own receipt, so it is no money for another invoice (`erp_held_money_paid_credits()`, `erp-order-paid-invoice-open.md`). The letter keeps the ledger's figures.
+
 ## How does it reach a widget or a letter template saved before?
 - My Invoices: token `__held_money`, flag `has_held_money`. A tree without the token gets the sentence as a note above its documents (`_pg_acct_invoices_held_note()`).
 - The letter: part of `letter.sentence`, so a template the shop saved says it too, and the customer's own statement as well.

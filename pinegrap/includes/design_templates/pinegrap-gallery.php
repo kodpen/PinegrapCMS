@@ -226,7 +226,7 @@ $gallery_css = implode("\n", array(
 
 return array(
     'name'        => lang('Art Gallery'),
-    'version'     => '1.4.7',
+    'version'     => '1.4.8',
     // The private viewings and the opening hours a first Publish makes for
     // the booking page while Settings › Bookings has no service.
     'booking'     => array(

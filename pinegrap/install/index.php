@@ -6202,6 +6202,7 @@ else {
 		if (!pg_write_config_file($config_data)) {
 
 			$liveform->mark_error('', lang('The configuration (data/config.php) could not be written. Check that the web server can write to the data/ folder and that the disk is not full, then try again: the database is in place, and the installation goes on from here.'));
+			$liveform->mark_error('', pg_encryption_key_install_help());
 
 			return_to_form();
 

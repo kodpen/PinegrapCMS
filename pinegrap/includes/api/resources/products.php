@@ -90,11 +90,13 @@ function api_product_present($row, $extras = array(), $with_issues = false, $met
 		// Each unit ordered gives an event ticket with a QR code once the
 		// order is completed and Tickets is on (includes/fn/event_tickets.php).
 		'gives_tickets'     => !empty($row['gives_tickets']),
-		// In pounds as it is kept, or in the site's unit where the caller asked
-		// for it (units=site). dimension_unit is the one of the product's
-		// length, width and height, which a write takes.
+		// In pounds and inches as they are kept, or in the site's units where
+		// the caller asked for them (units=site). Null where none is set.
 		'weight'            => api_product_measure_weight($row['weight'], $metric),
 		'weight_unit'       => api_product_measure_unit_names($metric)['weight_unit'],
+		'length'            => api_product_measure_size($row['length'], $metric),
+		'width'             => api_product_measure_size($row['width'], $metric),
+		'height'            => api_product_measure_size($row['height'], $metric),
 		'dimension_unit'    => api_product_measure_unit_names($metric)['dimension_unit'],
 		// Customs data declared on labels of parcels sent abroad; null means
 		// none, and the label service's shop default is used.
@@ -355,6 +357,7 @@ function api_product_select() {
 			products.title, products.short_description, products.brand,
 			products.gtin, products.mpn, products.image_name, products.taxable,
 			products.shippable, products.free_shipping, products.weight,
+			products.length, products.width, products.height,
 			products.inventory, products.inventory_quantity, products.out_of_stock,
 			products.tax_rate,
 			" . api_product_fields_select() . "
@@ -1917,6 +1920,9 @@ function api_products_update($params) {
 
 	pg_audit_record('update', 'products', $id, $audit_before);
 
+	// Pre-order switched off or stock put in: the files sold on it open now.
+	pg_preorder_files_open($id);
+
 	log_activity(lang(array(
 		'string' => 'Product ({var:1}) was changed through the API by the application {var:2} (key {var:3}).',
 		'vars'   => array($existing['name'], $app['name'], $app['api_key'])
@@ -1937,7 +1943,11 @@ function api_products_update($params) {
 
 	}
 
-	api_ok(api_product_present($row, api_product_extras(array($id)), true));
+	// What a location closed to sale held, when tracking was switched off.
+	$forgotten = pg_stock_closed_forgotten_text();
+
+	api_ok(api_product_present($row, api_product_extras(array($id)), true)
+		+ (($forgotten !== '') ? array('warnings' => array($forgotten)) : array()));
 
 }
 
@@ -2976,6 +2986,9 @@ function api_product_schema() {
 		'gives_tickets'     => 'boolean',
 		'weight'            => 'number?',
 		'weight_unit'       => 'string',
+		'length'            => 'number?',
+		'width'             => 'number?',
+		'height'            => 'number?',
 		'dimension_unit'    => 'string',
 		// '' in the column (the shop default) answers null.
 		'hs_code'           => 'string?',

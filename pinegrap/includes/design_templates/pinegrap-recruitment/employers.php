@@ -120,7 +120,7 @@ $enquiry_pages[] = array(
     'title'    => lang('Staff Request'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $rc_messages_settings(lang('There is a new message about your staff request')),
+    'comments' => $rc_messages_settings(pg_comment_mail_subject(lang('There is a new message about your staff request'), 'role')),
     'tree'     => $page(array(
         $widget('enquiry_detail'),
         $comments_section(lang('Messages'), 'enquiry_messages'),

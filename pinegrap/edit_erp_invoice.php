@@ -937,6 +937,9 @@ if (($reminder['phase'] !== 'off') || ($reminder['notified_at'] > 0) || ($remind
         case 'not_due':
             $reminder_lines[] = lang('Not yet due.');
             break;
+        case 'on_road':
+            $reminder_lines[] = lang('The order is paid on delivery and is not delivered yet, so this invoice is not overdue and no reminder goes out.');
+            break;
         case 'below':
             $reminder_lines[] = lang(array('string' => '{var:1} day(s) overdue; the reminder threshold for this account is {var:2} days. It will be announced once it passes.', 'vars' => array($reminder['days'], $reminder['threshold'])));
             break;

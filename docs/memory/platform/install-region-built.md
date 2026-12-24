@@ -24,7 +24,7 @@ module: install_region
 
 ## Which currencies does the shop not hold fully?
 - Amounts are hundredths. BHD, IQD, JOD, KWD, LYD, OMR, TND have three decimals: 1.255 cannot be stored.
-- A base currency without decimals (JPY, KRW, CLP) is right in value but printed with two ("¥1,200.00"), and tax and percentages are not rounded to whole units: that is done for a market cart only (`commerce/market-currency-whole-units.md`).
+- A base currency without decimals (JPY, KRW, CLP) prints whole amounts ("¥1,200", `commerce/whole-unit-currency-printing.md`), but tax and percentages are not rounded to whole units: that is done for a market cart only (`commerce/market-currency-whole-units.md`).
 - `pg_currency_decimals()` agrees with the list for every other code; `tests/install_region_country_test.php` holds the two together.
 
 Related: docs/memory/platform/install-region-files.md, docs/memory/platform/install-region-currencies.md, docs/memory/plans/install-asks-country.md

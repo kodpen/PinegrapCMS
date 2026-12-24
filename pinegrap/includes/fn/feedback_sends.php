@@ -546,6 +546,11 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
                 FROM event_tickets
                 JOIN orders ON orders.id = event_tickets.order_id
                 WHERE event_tickets.id = '" . $id . "'");
+
+            if (is_array($row)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
+                $row['email'] = pg_order_mail_address((int) db_value("SELECT order_id FROM event_tickets WHERE id = '" . $id . "'"));
+            }
             break;
 
         case 'course':
@@ -578,6 +583,8 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
             $row = db_item("SELECT billing_email_address AS email, billing_phone_number AS phone, contact_id, 0 AS subject_id, status AS state" . $order_type . " FROM orders WHERE id = '" . $id . "'");
 
             if (is_array($row)) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
+                $row['email'] = pg_order_mail_address($id);
                 $row['review_requested'] = (bool) db_value(
                     "SELECT id FROM email_campaigns
                     WHERE (action = 'order_review_request') AND (order_id = '" . $id . "') AND (status <> 'cancelled')

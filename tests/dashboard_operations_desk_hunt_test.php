@@ -167,7 +167,8 @@ function test_dashboard_ops_shipping_leaves_out_an_unpaid_bank_transfer()
  * The ids the lane's payment condition keeps with the COD rule in it: the
  * sample orders carry erp_on_account.
  *
- * @param array $orders           id => array(payment_method, paid_at, erp_on_account)
+ * @param array $orders           id => array(payment_method, paid_at, erp_on_account),
+ *                                each with a line to ship
  * @param bool  $cod_on           pg_cod_event_on()
  * @param bool  $on_account_known orders.erp_on_account exists
  * @return array|null
@@ -180,9 +181,11 @@ function dashboard_operations_desk_hunt_test_cod_kept(array $orders, $cod_on, $o
 
 	$db = new PDO('sqlite::memory:');
 	$db->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, payment_method TEXT NOT NULL DEFAULT '', paid_at INT NOT NULL DEFAULT 0, erp_on_account INT NOT NULL DEFAULT 0, total INT NOT NULL DEFAULT 1000)");
+	$db->exec('CREATE TABLE order_items (order_id INT, ship_to_id INT)');
 
 	foreach ($orders as $id => $order) {
 		$db->prepare('INSERT INTO orders (id, payment_method, paid_at, erp_on_account) VALUES (?, ?, ?, ?)')->execute(array($id, $order[0], $order[1], $order[2]));
+		$db->exec('INSERT INTO order_items VALUES (' . (int) $id . ', 1)');
 	}
 
 	$st = $db->query('SELECT orders.id FROM orders WHERE (1 = 1)' . pg_dashboard_ops_shipping_paid_sql(true, $cod_on, $on_account_known) . ' ORDER BY orders.id');

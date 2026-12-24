@@ -117,7 +117,8 @@ function pg_privacy_export_subscriptions_sql(array $user_ids, array $order_ids)
     }
 
     return "SELECT id, user_id, product_id, order_id, order_item_id, driver, status, period, amount, currency,
-            next_charge_at, retry_count, card_last4, created_at, updated_at, cancelled_at, ended_at
+            next_charge_at, retry_count, card_last4, created_at, updated_at, cancelled_at, ended_at"
+            . (pg_schema_has('subscriptions', 'address_book_id') ? ', address_book_id' : '') . "
         FROM subscriptions WHERE " . $where . " ORDER BY id";
 }
 
@@ -805,6 +806,7 @@ function pg_privacy_export_pdf($html, $paper = 'A4')
     $options->setLogOutputFile('');
 
     $dompdf = new \Dompdf\Dompdf($options);
+    pg_pdf_rtl_prepare($dompdf, $html);
     $dompdf->loadHtml(pg_pdf_drawable_text($html), 'UTF-8');
     $dompdf->setPaper($paper, 'portrait');
     $dompdf->render();
@@ -1336,6 +1338,7 @@ function pg_privacy_export_collect(array $found)
         $booking_where = _pg_privacy_export_any(array(
             _pg_privacy_export_in('bookings.user_id', $user_ids),
             pg_privacy_address_where('bookings', 'email', $emails, $meant, 'bookings.'),
+            _pg_privacy_export_in('bookings.id', $erase_scope['booking_ids']),
         ));
 
         $sections['bookings'] = _pg_privacy_export_select(
@@ -1513,7 +1516,7 @@ function pg_privacy_export_collect(array $found)
     }
 
     if (pg_schema_has('sms_outbox', 'recipient')) {
-        $sms_where = pg_privacy_address_where('sms_outbox', 'recipient', $phones, $meant);
+        $sms_where = _pg_privacy_export_any(array(pg_privacy_address_where('sms_outbox', 'recipient', $phones, $meant), _pg_privacy_export_in('id', $erase_scope['booking_sms_ids'])));
         $sections['sms'] = _pg_privacy_export_select("SELECT id, created_at, send_after, status, attempts, sent_at, kind, recipient, body, reference FROM sms_outbox WHERE " . $sms_where . " ORDER BY id", ($sms_where !== '') ? array(1) : array());
     }
 

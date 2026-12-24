@@ -1257,7 +1257,10 @@ function ws_call_end_row($call, $declined_by = 0, $ended_at = 0)
     ws_calls_stamp_clear_if_idle();
 
     if ($ended_here) {
-        ws_call_line_post_ended($call, $now, $declined_by);
+        // A guest who hangs up last ends it from their own page.
+        pg_staff_lang(function () use ($call, $now, $declined_by) {
+            return ws_call_line_post_ended($call, $now, $declined_by);
+        });
     }
 }
 

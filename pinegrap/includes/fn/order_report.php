@@ -308,6 +308,67 @@ function pg_order_report_group_keys(array &$index, array $names)
 }
 
 /**
+ * The orders column of a summarize-by level that names no person and no card:
+ * the levels GET /reports/sales groups by too. '' for any other level, which
+ * only the screen reads (get_summarize_by_column()). Pure.
+ *
+ * @param string $level a summarize-by value
+ * @return string SQL
+ */
+function pg_order_report_level_column($level)
+{
+    $columns = array(
+        'order_status'         => 'status',
+        'special_offer_code'   => 'special_offer_code',
+        'referral_source_code' => 'referral_source_code',
+        'payment_method'       => 'payment_method',
+        'billing_state'        => 'billing_state',
+        'billing_country'      => 'billing_country',
+        'currency_code'        => 'currency_code',
+        'utm_source'           => 'utm_source',
+        'utm_medium'           => 'utm_medium',
+        'utm_campaign'         => 'utm_campaign',
+        'utm_term'             => 'utm_term',
+        'utm_content'          => 'utm_content',
+    );
+
+    return isset($columns[$level]) ? 'orders.' . $columns[$level] : '';
+}
+
+/**
+ * What a group of one of those levels is called: the status, the payment
+ * method and the currency by their names, any other value as stored, and
+ * "[Not Specified]" for the orders without one ("None" for the payment
+ * method). A country's name is added by pg_report_view_country_name().
+ *
+ * @param string $value the stored value
+ * @param string $level a summarize-by value
+ * @return string
+ */
+function pg_order_report_level_name($value, $level)
+{
+    $value = (string) $value;
+
+    if ($level === 'payment_method') {
+        return ($value === '') ? lang('None') : pg_payment_method_label($value);
+    }
+
+    if ($value === '') {
+        return '[' . lang('Not Specified') . ']';
+    }
+
+    if ($level === 'order_status') {
+        return pg_order_log_status($value);
+    }
+
+    if ($level === 'currency_code') {
+        return pg_currency_name_and_code(get_currency_name_from_code($value), $value);
+    }
+
+    return $value;
+}
+
+/**
  * The filters a new report starts with: carts and cancelled orders left
  * out, so the report sums only placed sales. Pure.
  *
@@ -489,6 +550,23 @@ function pg_order_report_filter_sql($column, $operator, $operand_2)
     }
 
     return pg_order_report_compare_sql($operator, $column, $operand_2);
+}
+
+/**
+ * The report's WHERE with the incomplete orders nobody put anything in left
+ * out (pg_order_cart_lines_sql()), so the report counts the carts the Orders
+ * list shows, whatever its own filters ask. Pure.
+ *
+ * @param string $where the WHERE of the filters and the period, '' for none
+ * @return string
+ */
+function pg_order_report_where_carts($where)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cart.php');
+
+    $where = rtrim((string) $where);
+
+    return (($where === '') ? 'WHERE ' : $where . ' AND ') . pg_order_cart_lines_sql();
 }
 
 /**

@@ -337,7 +337,7 @@ function pg_coll_ref_product_fields($row, $detail_prefix, $base_path)
     return array(
         'name'  => ($title !== '') ? $title : (string)(isset($row['name']) ? $row['name'] : ''),
         'url'   => ($detail_prefix !== '' && $address !== '') ? $detail_prefix . encode_url_path($address) : '',
-        'price' => ($market !== null) ? pg_shown_money_text($market) : pg_money_text(pg_visitor_price($price / 100), null,
+        'price' => ($market !== null) ? pg_shown_money_text($market) : pg_money_text(pg_money_converted(pg_visitor_price($price / 100)), null,
             defined('VISITOR_CURRENCY_CODE_FOR_OUTPUT') ? VISITOR_CURRENCY_CODE_FOR_OUTPUT : ''),
         'image' => pg_product_picture_url($image, $base_path),
     );

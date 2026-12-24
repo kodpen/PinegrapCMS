@@ -347,6 +347,7 @@
 - decisions-made-product-331.md: Decisions made, product part 331 (2026-12-24): how the sales figures show a gift card's sale apart (poll 437): Gift cards sold and Net sales, goals, best sellers, what customers paid
 - decisions-made-product-332.md: Decisions made, product part 332 (2026-12-23 and 24), owner: a shop may state its prices with the tax inside; who pays what, a running shop, where a new installation starts with it (polls 408 to 474)
 - decisions-made-product-333.md: Decisions made, product part 333 (2026-12-24, poll 476): the owner left the tax inside a shipping charge to the architect; a buyer who pays no tax pays the charge without it, as net-base systems do
+- decisions-made-product-334.md: Decisions made, product part 334 (2026-12-24): a new gift card product starts without tax (poll 471), the sentence beside its Taxable box, the Site health hint, a saved product keeps its box
 - decisions-made-product-34.md: Decisions list, product part 34 (2026-11-05 night on): a review hides while its order is cancelled or its item refunded; folder access taken back on cancel; no private access in a bundle
 - decisions-made-product-35.md: Decisions list, product part 35 (2026-11-05 on): live pictures of templates and designs, the installer's design step and 1440 px width, the ACP Bearer credential, a shopper's MCP consent
 - decisions-made-product-36.md: Decisions list, product part 36 (2026-11-06 on): one card per submitter in a form list (the Social template's People list)
@@ -514,6 +515,7 @@
 - decisions-made-schema-90.md: Decisions made, schema part 90 (2026-12-23): the switch that holds known video players until the visitor answers is the config_text row cookie_consent_players, no column
 - decisions-made-schema-91.md: Decisions made, schema part 91 (2026-12-23): contacts gains opt_in_unasked, the mark of a contact that starts not subscribed because nobody was asked
 - decisions-made-schema-92.md: Decisions made, schema part 92 (2026-12-23): a saved order report holds the grouping by offer; the form of its columns is part 99
+- decisions-made-schema-93.md: Decisions made, schema part 93 (2026-12-24): order_items gains access_from, the day the access of a line sold on pre-order opened
 - decisions-made-schema-94.md: Decisions made, schema part 94: visitors.ip_match with an index (poll 410), so the visits of two IPv6 visitors are told apart; product_attributes.several (poll 442)
 - decisions-made-schema-95.md: Decisions made, schema part 95 (2026-12-24): owner poll 468, a fixed-list (ENUM) column whose kinds the code checks is turned to plain text on the architect's word; two e-mail columns first
 - decisions-made-schema-96.md: Decisions made, schema part 96 (2026-12-24): the action of campaign profiles and campaigns becomes plain text (poll 468); what was built, and what else reads the type of such a column

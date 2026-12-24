@@ -24,6 +24,7 @@ function paid_at_the_door_order(array $over = array())
 		'status' => 'complete',
 		'payment_method' => 'Offline Payment',
 		'erp_on_account' => 0,
+		'hands_over' => 1,
 		'paid_at' => 0,
 		'total' => 41338,
 		'refunded_amount' => 0,
@@ -144,6 +145,7 @@ function test_paid_at_the_door_the_question_names_the_money_collected()
 	pg_assert_contains('delivery', $question);
 	pg_assert_same('', pg_order_part_payment_question($order, null, false), 'a bank transfer keeps its own question');
 	pg_assert_same('', pg_order_part_payment_question(array('erp_on_account' => 1) + $order, null, true), 'on the account');
+	pg_assert_same('', pg_order_part_payment_question(array('hands_over' => 0) + $order, null, true), 'no goods');
 	pg_assert_same('', pg_order_part_payment_question(array('payment_method' => 'PayPal Checkout') + $order, null, true));
 	pg_assert_contains(pg_order_money($order, 24029), pg_order_part_payment_question(array('returned' => 17309) + $order, null, true), 'less what went back');
 

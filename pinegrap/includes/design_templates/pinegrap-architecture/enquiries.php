@@ -187,7 +187,7 @@ $enquiry_pages[] = array(
     'title'    => lang('Project Enquiry'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $record_page_comments(lang('There is a new message about your project enquiry')),
+    'comments' => $record_page_comments(pg_comment_mail_subject(lang('There is a new message about your project enquiry'), 'project_type')),
     'tree'     => $page(array(
         $widget('enquiry_detail'),
         $comments_section(lang('Messages'), 'enquiry_messages'),
@@ -313,7 +313,7 @@ $enquiry_pages[] = array(
     'title'    => lang('Consultation Request'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $record_page_comments(lang('There is a new message about your consultation request')),
+    'comments' => $record_page_comments(pg_comment_mail_subject(lang('There is a new message about your consultation request'), 'service')),
     'tree'     => $page(array(
         $widget('consultation_detail'),
         $comments_section(lang('Messages'), 'consultation_messages'),

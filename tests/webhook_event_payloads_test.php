@@ -124,6 +124,9 @@ function webhook_payloads_test_builders()
 		'pg_store_currency_event' => function () {
 			return pg_store_currency_event('EUR', 2, '0.0281', 0);
 		},
+		'pg_affiliate_applied_event' => function () {
+			return pg_affiliate_applied_event(5, 'ada01', 'Ada');
+		},
 		'pg_affiliate_approved_event' => function () {
 			return pg_affiliate_approved_event(5, 'ayse10', 'Ayşe');
 		},

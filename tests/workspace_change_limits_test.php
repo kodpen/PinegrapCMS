@@ -161,7 +161,7 @@ function workspace_change_limits_test_columns_elsewhere()
 		'products.hs_code'            => 'added by an upgrade step (2026.11.0, VARCHAR(16)); ws_change_types() offers the field only where the column is',
 		'contacts.tax_number'         => 'added by an upgrade step (2026.1.17)',
 		'contacts.tax_office'         => 'added by an upgrade step (2026.1.17)',
-		'orders.notes'                => 'added by an upgrade step (2026.11.0, TEXT); ws_change_types() offers the field only where the column is',
+		'orders.notes'                => 'added by an upgrade step (2026.11.0, TEXT); 1,000 letters, as the checkout keeps it',
 		'files.content'               => 'not a column: the file on disk, read by ws_change_record() and written by the file writer',
 		'page.canonical_url'          => 'added by an upgrade step (2026.11.0); ws_change_types() offers the field only where the column is',
 		'config.chat_widget_title'    => 'added by an upgrade step (2026.4.2, VARCHAR(100)); ws_change_types() offers the field only where the column is',

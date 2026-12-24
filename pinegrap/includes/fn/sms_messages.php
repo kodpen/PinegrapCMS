@@ -84,8 +84,8 @@ function pg_sms_message_events()
             'label'  => lang('Cash-on-delivery confirmation code'),
             'text'   => lang('^^store^^: Your code to confirm your cash-on-delivery order is ^^code^^. Do not share it with anyone.'),
             'fields' => array('store', 'code'),
-            'note'   => lang('While this is on, an order paid by offline payment (not one put on account) is placed only with the code texted to its billing phone number, which must be a mobile number.')
-                . ' ' . lang('While it is on, unpaid offline payment orders count as cash on delivery: they stay in "To ship" and Geliver collects them on delivery.'),
+            'note'   => lang('While this is on, an order with goods paid by offline payment (not one put on account) is placed only with the code texted to its billing phone number, which must be a mobile number.')
+                . ' ' . lang('While it is on, unpaid offline payment orders with goods count as cash on delivery: they stay in "To ship" and Geliver collects them on delivery. An order without goods (a download, a membership, an event ticket) waits for a bank transfer.'),
         ),
         // A member's sign-in code, asked for at the second step in place of
         // the authenticator app's code.
@@ -552,9 +552,12 @@ function pg_sms_message_text($event, $fields, $settings = null)
  * @param string $to     the phone number as the customer typed it
  * @param array  $fields name => value
  * @param string $reference
+ * @param int    $until  the time after which the message says nothing any
+ *                       more, such as the start of the booking it reminds of;
+ *                       0 for none
  * @return bool whether a message is queued (or already was)
  */
-function pg_sms_message_queue($event, $to, $fields, $reference)
+function pg_sms_message_queue($event, $to, $fields, $reference, $until = 0)
 {
     $definitions = pg_sms_message_events();
 
@@ -572,7 +575,7 @@ function pg_sms_message_queue($event, $to, $fields, $reference)
     // held up that long (the general job stopped) drops it instead.
     $queued = pg_sms_enqueue($to, pg_sms_message_text($event, $fields, $settings), $definitions[$event]['kind'], array(
         'reference'  => $reference,
-        'expires_at' => time() + 2 * 86400,
+        'expires_at' => ((int) $until > 0) ? min((int) $until, time() + 2 * 86400) : time() + 2 * 86400,
     ));
 
     return $queued['ok'];
@@ -641,7 +644,7 @@ function pg_sms_message_order($order_id, $ship_to_id = 0, $numbers = array())
  * the base symbol.
  *
  * @param array $order  order_number, billing_first_name, total
- * @param array $money  symbol, suffix from pg_order_money_parts()
+ * @param array $money  symbol, suffix, code from pg_order_money_parts()
  * @return array order_number, name, total
  */
 function pg_sms_order_fields($order, $money)
@@ -649,7 +652,7 @@ function pg_sms_order_fields($order, $money)
     return array(
         'order_number' => (string) $order['order_number'],
         'name'         => (string) $order['billing_first_name'],
-        'total'        => pg_money_text(((int) $order['total']) / 100, (string) $money['symbol'], (string) $money['suffix']),
+        'total'        => pg_money_text(((int) $order['total']) / 100, (string) $money['symbol'], (string) $money['suffix'], $money['code'] ?? null),
     );
 }
 

@@ -274,6 +274,7 @@ $stock_card_default = pg_stock_pick_default($stock_card_locations);
 // asked again under the table.
 $stock_card_held = pg_stock_locations_held_on($stock_card_locations);
 $stock_card_left = '';
+$stock_card_closed_ready = pg_stock_closed_ready();
 $pg_settings_scripts[] = pg_stock_location_left_script();
 
 foreach ($stock_card_locations as $stock_card_location) {
@@ -285,7 +286,8 @@ foreach ($stock_card_locations as $stock_card_location) {
                             <td class="pg-embedded-table-text"><input type="text" class="form-control form-control-sm" name="stock_location_name[' . $stock_card_id . ']" maxlength="' . PG_STOCK_NAME_LENGTH . '" value="' . h($stock_card_location['name']) . '" aria-label="' . h(lang('Name')) . '" required /></td>
                             <td class="pg-embedded-table-text"><input type="text" class="form-control form-control-sm" name="stock_location_address[' . $stock_card_id . ']" maxlength="' . PG_STOCK_ADDRESS_LENGTH . '" value="' . h((string) $stock_card_location['address']) . '" aria-label="' . h(lang(array('string' => 'Address of {var:1}', 'vars' => array($stock_card_location['name'])))) . '" /></td>
                             <td><input type="number" min="0" max="65535" step="1" class="form-control form-control-sm pg-embedded-table-number" name="stock_location_order[' . $stock_card_id . ']" value="' . (int) $stock_card_location['sort_order'] . '" aria-label="' . h(lang(array('string' => 'Order of {var:1}', 'vars' => array($stock_card_location['name'])))) . '" /></td>
-                            <td class="pg-embedded-table-tight text-center"><input type="checkbox" class="pg-switch" value="1" name="stock_location_enabled[' . $stock_card_id . ']"' . (((int) $stock_card_location['enabled'] === 1) ? ' checked' : '') . ($stock_card_asks ? ' data-pg-stock-left="stock_location_left_' . $stock_card_id . '"' : '') . ' aria-label="' . h(lang(array('string' => '{var:1} is on', 'vars' => array($stock_card_location['name'])))) . '" /></td>
+                            <td class="pg-embedded-table-tight text-center"><input type="checkbox" class="pg-switch" value="1" name="stock_location_enabled[' . $stock_card_id . ']"' . (((int) $stock_card_location['enabled'] === 1) ? ' checked' : '') . ($stock_card_asks ? ' data-pg-stock-left="stock_location_left_' . $stock_card_id . '"' : '') . ' aria-label="' . h(lang(array('string' => '{var:1} is on', 'vars' => array($stock_card_location['name'])))) . '" data-pg-feedback-in="stock_location_refused" /></td>' . ($stock_card_closed_ready ? '
+                            <td class="pg-embedded-table-tight text-center"><input type="checkbox" class="pg-switch" value="1" name="stock_location_closed[' . $stock_card_id . ']"' . (pg_stock_location_is_closed($stock_card_location) ? ' checked' : '') . ' aria-label="' . h(lang(array('string' => '{var:1} is closed to sale', 'vars' => array($stock_card_location['name'])))) . '" data-pg-feedback-in="stock_location_refused" /></td>' : '') . '
                         </tr>';
     $stock_card_options .= '<option value="' . $stock_card_id . '"' . (($stock_card_id === $stock_card_default) ? ' selected="selected"' : '') . '>' . h($stock_card_location['name']) . '</option>';
 }
@@ -307,8 +309,11 @@ $commerce_parts['stock-locations'] = array('html' => '
             <div class="card-body">
                 <div class="row gy-5">
                     <div class="col-12">' . ($stock_card_ready ? '
-                        <input type="hidden" name="stock_location_card" value="1" />' : '') . '
-                        <p class="pg-field-help pg-text-meta fg-secondary mb-0">' . lang('A product\'s stock is the sum of its locations; the first location added becomes the default and holds the current stock.') . '</p>' . (!$stock_card_ready ? '
+                        <input type="hidden" name="stock_location_card" value="1" />' : '') . ($stock_card_closed_ready ? '
+                        <input type="hidden" name="stock_location_closed_card" value="1" />' : '') . '
+                        <p class="pg-field-help pg-text-meta fg-secondary mb-0">' . ($stock_card_closed_ready
+                            ? lang('A product\'s stock is the sum of its locations open to sale; the first location added becomes the default and holds the current stock.')
+                            : lang('A product\'s stock is the sum of its locations; the first location added becomes the default and holds the current stock.')) . '</p>' . (!$stock_card_ready ? '
                         <p class="pg-field-help pg-text-meta fg-warning mb-0">' . lang('Stock locations become available once the database upgrade has run.') . '</p>' : '') . '
                     </div>' . ($stock_card_ready ? (($stock_card_rows !== '') ? '
                     <div class="col-12">
@@ -320,14 +325,17 @@ $commerce_parts['stock-locations'] = array('html' => '
                                         <th scope="col">' . lang('Name') . '</th>
                                         <th scope="col">' . lang('Address') . '</th>
                                         <th scope="col">' . lang('List order') . '</th>
-                                        <th scope="col" class="pg-embedded-table-tight text-center">' . lang('On') . '</th>
+                                        <th scope="col" class="pg-embedded-table-tight text-center">' . lang('On') . '</th>' . ($stock_card_closed_ready ? '
+                                        <th scope="col" class="pg-embedded-table-tight text-center">' . lang('Closed to sale') . '</th>' : '') . '
                                     </tr>
                                 </thead>
                                 <tbody>' . $stock_card_rows . '
                                 </tbody>
                             </table>
                         </div>
-                        <div class="form-text">' . lang('A location that is turned off takes no transfers; the units it holds still count in the product\'s stock.') . '</div>
+                        <div class="text-break" id="stock_location_refused"></div>
+                        <div class="form-text">' . lang('A location that is turned off takes no transfers; the units it holds still count in the product\'s stock.') . '</div>' . ($stock_card_closed_ready ? '
+                        <div class="form-text">' . lang('Closed to sale: goods kept here, such as damaged ones or repairs, are left out of the product\'s stock and nobody can buy them until you transfer them to an open location.') . '</div>' : '') . '
                     </div>' . $stock_card_left . '
                     <div class="pg-f-md">
                         <label for="stock_location_default" class="form-label">' . lang('Default location') . '</label>
@@ -349,7 +357,7 @@ $commerce_parts['stock-locations'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_commerce_fold_stock($commerce_on, $stock_card_ready, count($stock_card_locations), $commerce_stock_off);
+    </div>') + pg_commerce_fold_stock($commerce_on, $stock_card_ready, count($stock_card_locations), $commerce_stock_off, count(pg_stock_closed_ids($stock_card_locations)));
 
 // ── Address Autocomplete ──
 // The switch and the provider; each provider's key or server is typed on
@@ -620,7 +628,7 @@ $commerce_parts['payments'] = array('html' => '
                             <span class="form-adorn-text" aria-hidden="true">' . lang('day(s)') . '</span>
                             <input type="number" min="0" max="255" step="1" class="form-ghost text-end" id="ecommerce_offline_payment_cancel_days" name="ecommerce_offline_payment_cancel_days" value="' . (int) $ecommerce_offline_payment_cancel_days . '" aria-describedby="ecommerce_offline_payment_cancel_days_help"/>
                         </label>
-                        <div class="form-text" id="ecommerce_offline_payment_cancel_days_help">' . lang('0 keeps them open until you cancel by hand. Cancelled orders keep the reason on the order screen.') . ' ' . lang('While the cash-on-delivery code is on, this period does not apply: those orders count as cash on delivery and are never cancelled for a missing transfer.') . '</div>
+                        <div class="form-text" id="ecommerce_offline_payment_cancel_days_help">' . lang('0 keeps them open until you cancel by hand. Cancelled orders keep the reason on the order screen.') . ' ' . lang('While the cash-on-delivery code is on, this period applies only to orders without goods (a download, a membership, an event ticket): an order with goods counts as cash on delivery and is never cancelled for a missing transfer.') . '</div>
                     </div>' . pg_commerce_settings_group(lang('After the order')) . '
                     <div class="pg-f-lg">
                         <label class="form-label" for="ecommerce_private_folder_id">' . lang('Grant private access') . '</label>
