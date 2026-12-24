@@ -52,7 +52,7 @@ $has_copy = true;
 $note = null;
 $insert = '';
 
-function lang($text) { return is_array($text) ? (string) $text['string'] : (string) $text; }
+function lang($text) { return is_array($text) ? (string) ($text['string'] ?? '') : (string) $text; }
 function escape($value) { return addslashes((string) $value); }
 function log_activity($text, $user = '') {}
 function prepare_form_data_for_output($value) { return $value; }
