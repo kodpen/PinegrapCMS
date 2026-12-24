@@ -9777,6 +9777,7 @@
     "a record": "un enregistrement",
     "a reserved address": "une adresse réservée",
     "a sales quote": "un devis",
+    "a sample shipping method": "un mode de livraison d’exemple",
     "a scheduled action that is gone": "une action planifiée qui n’existe plus",
     "a scheduled message was changed in #{var:1}": "un message planifié a été modifié dans #{var:1}",
     "a scheduled message was deleted in #{var:1}": "un message planifié a été supprimé dans #{var:1}",
