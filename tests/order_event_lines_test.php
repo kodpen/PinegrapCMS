@@ -109,3 +109,40 @@ function test_order_event_lines_stand_in_every_template_that_lists_an_order()
 	pg_assert_true($pages >= 36, 'the order pages were read');
 	pg_assert_same($pages, $mails, 'each has its receipt');
 }
+
+// A layout saved before the lines were there: the block above the order names
+// every reserved event, and is silent once the layout places one of the two.
+function test_order_event_lines_told_above_a_saved_layout()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_order_told.php');
+
+	$told = array('account_email' => '', 'account_url' => '', 'account_mine' => false, 'waiting' => '', 'no_renewal' => '', 'members' => array(), 'bookings' => array(), 'return_url' => '');
+	pg_assert_same('', pg_order_view_told_html($told, '{}'), 'an order without an event');
+
+	$row = function ($product, $event, $date) {
+		return array('product' => $product, 'event_name' => $event, 'event_date' => $date);
+	};
+	$told['events'] = pg_order_view_told_event_lines(array(
+		$row('Trial Class', 'Yoga & <Breath>', 'Monday, January 4, 2027 10:00 AM - 11:30 AM'),
+		$row('Trial Class', 'Yoga & <Breath>', 'Monday, January 11, 2027 10:00 AM - 11:30 AM'),
+		$row('Trial Class', 'Yoga & <Breath>', 'Monday, January 11, 2027 10:00 AM - 11:30 AM'),
+		$row('Mug', '', ''),
+		$row('Open Day', 'Open Day', 'Samstag, 6. Februar 2027'),
+		$row('', 'Evening', ''),
+	));
+
+	pg_assert_same(array(
+		'Trial Class: Yoga &amp; &lt;Breath&gt;<br>Monday, January 4, 2027 10:00 AM - 11:30 AM',
+		'Trial Class: Yoga &amp; &lt;Breath&gt;<br>Monday, January 11, 2027 10:00 AM - 11:30 AM',
+		'Open Day<br>Samstag, 6. Februar 2027',
+		'Evening',
+	), $told['events'], 'each event once, in the order of the lines');
+
+	$html = pg_order_view_told_html($told, '{"text":"__item_short_description"}');
+	pg_assert_same(4, substr_count($html, '<p '), 'a paragraph each');
+	pg_assert_contains('January 11, 2027', $html);
+
+	foreach (array('__item_event_name', '__item_event_date') as $token) {
+		pg_assert_same('', pg_order_view_told_html($told, '{"text":"^^' . $token . '^^"}'), $token . ': not said twice');
+	}
+}

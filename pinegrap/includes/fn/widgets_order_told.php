@@ -33,7 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
  * @return array account_email, account_url, account_mine (bool), waiting,
  *               no_renewal, members (order item id => HTML), contents
  *               (pg_bundle_order_contents()), bookings (order item id => plain
- *               text), return_url
+ *               text), return_url, events (pg_order_view_told_event_lines())
  */
 function pg_order_view_told(array $order, $just_completed, $is_mail)
 {
@@ -75,11 +75,74 @@ function pg_order_view_told(array $order, $just_completed, $is_mail)
         $told['bookings'][$order_item_id] = pg_order_receipt_booking_words($notes, $order_item_id);
     }
 
+    $told['events'] = pg_order_view_told_event_lines(pg_order_view_told_event_rows($order_id));
+
     if ($just_completed && !$is_mail) {
         $told['return_url'] = pg_order_access_way_back($order_id);
     }
 
     return $told;
+}
+
+/**
+ * The order's lines that reserved an event, with the product's name and the
+ * event's name and date as the item's own tokens read them.
+ *
+ * @param int $order_id
+ * @return array list of product, event_name, event_date
+ */
+function pg_order_view_told_event_rows($order_id)
+{
+    if (!(defined('CALENDARS') && CALENDARS)) {
+        return array();
+    }
+
+    $lines = db_items(
+        "SELECT order_items.calendar_event_id, order_items.recurrence_number, order_items.product_name, products.short_description
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE order_items.order_id = '" . (int) $order_id . "' AND order_items.calendar_event_id > 0
+        ORDER BY order_items.id"
+    );
+    $rows = array();
+
+    foreach ((is_array($lines) ? $lines : array()) as $line) {
+        $event = pg_sw_entity_order_line_event($line);
+        $rows[] = array(
+            'product' => pg_product_store_name($line['short_description'], $line['product_name']),
+            'event_name' => $event['event_name'],
+            'event_date' => $event['event_date'],
+        );
+    }
+
+    return $rows;
+}
+
+/**
+ * The reserved events in words, each once: "Product: Event" and its date
+ * under it. Pure but for h().
+ *
+ * @param array $rows pg_order_view_told_event_rows()
+ * @return array list of HTML
+ */
+function pg_order_view_told_event_lines(array $rows)
+{
+    $lines = array();
+
+    foreach ($rows as $row) {
+        $event = trim((string) $row['event_name']);
+        $date = trim((string) $row['event_date']);
+
+        if ($event === '') {
+            continue;
+        }
+
+        $product = trim((string) $row['product']);
+        $lines[] = ((($product !== '') && ($product !== $event)) ? h($product) . ': ' : '') . h($event)
+            . (($date !== '') ? '<br>' . h($date) : '');
+    }
+
+    return array_values(array_unique($lines));
 }
 
 /**
@@ -161,6 +224,10 @@ function pg_order_view_told_html(array $told, $tree_json)
 
     if (($told['bookings'] !== array()) && !$placed(array('__item_booking'))) {
         $lines[] = h(reset($told['bookings']));
+    }
+
+    if (!empty($told['events']) && !$placed(array('__item_event_name', '__item_event_date'))) {
+        $lines = array_merge($lines, $told['events']);
     }
 
     if (($told['no_renewal'] !== '') && !$placed(array('__no_renewal_text', 'has_no_renewal'))) {
