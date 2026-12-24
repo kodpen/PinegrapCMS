@@ -2514,6 +2514,20 @@ if ($selected) {
 
 	}
 
+	// Prices sent without tax until now go out with the shop's own rate.
+	$tax_note = mp_pricing_tax_notes()[(int) $selected['id']] ?? null;
+
+	if ($tax_note !== null) {
+
+		$mp_status .= '
+				<div class="alert theme-info mt-5 mb-0" id="mp-tax-note">
+					<i class="bi bi-info-circle me-1" aria-hidden="true"></i>' . h($tax_note['text'])
+					. (($tax_note['marked'] > 0) ? ' <a href="marketplace_settings.php?account=' . (int) $selected['id'] . '&amp;settings=pricing">' . h(lang('Pricing')) . '</a>' : '')
+					. (($tax_note['own'] > 0) ? ' <a href="marketplace_products.php?account=' . (int) $selected['id'] . '&amp;mode=repricing">' . h(lang('Repricing')) . '</a>' : '') . '
+				</div>';
+
+	}
+
 	if ($selected['last_error'] !== '') {
 
 		$mp_status .= '

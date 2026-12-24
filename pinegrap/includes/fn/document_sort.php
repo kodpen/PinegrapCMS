@@ -65,9 +65,7 @@ function pg_document_sort_on()
  */
 function pg_document_sort_words($text)
 {
-    $words = preg_split('/\s+/u', trim((string) $text), -1, PREG_SPLIT_NO_EMPTY);
-
-    return is_array($words) ? count($words) : 0;
+    return pg_text_word_count($text);
 }
 
 /**

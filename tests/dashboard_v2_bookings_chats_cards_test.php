@@ -266,3 +266,17 @@ function test_dashboard_v2_bookings_rows_keep_whole_text()
 	pg_assert_true(preg_match('/renderers\.bookings = function.*?name\.title = rows\[i\]\.text;/s', $source) === 1, 'name keeps its text');
 	pg_assert_true(preg_match('/renderers\.bookings = function.*?if \(meta\) \{\s*meta\.title = rows\[i\]\.meta;/s', $source) === 1, 'meta keeps its text');
 }
+
+// A booking that began yesterday and is still on stands in today's card and
+// says the day it began; one of today keeps its hour alone.
+function test_dashboard_v2_bookings_view_over_midnight()
+{
+	$day = strtotime('2026-11-03 00:00:00');
+	$night = _dashboard_v2_bc_booking(1, $day - 7200, 'confirmed');
+	$night['end_at'] = $day + 7200;
+	$view = pg_dashboard_v2_bookings_view(array($night, _dashboard_v2_bc_booking(2, $day + 32400, 'confirmed')), array(), 1, 0, $day + 600, '/p/', $day);
+
+	pg_assert_same(pg_booking_agenda_time($day - 7200, true) . ' · Haircut', $view['rows'][0]['text']);
+	pg_assert_false($view['rows'][0]['over'], 'still on');
+	pg_assert_same(pg_booking_agenda_time($day + 32400) . ' · Haircut', $view['rows'][1]['text']);
+}

@@ -626,6 +626,9 @@ switch ($_REQUEST['action'] ?? '') {
             exit();
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_correction.php');
+        $invoice_ship_date = pg_shipment_correction_invoice_date($order_id);
+
         // Update shipped quantity for all order items for this recipient
         // to match the quantity ordered, less what was refunded before it
         // was sent.
@@ -677,6 +680,9 @@ switch ($_REQUEST['action'] ?? '') {
                 ) + pg_shipment_event_values(pg_shipment_mail_fields(array((int) $ship_to_id))), array('listeners' => false));
             }
         }
+
+        // An invoice written before the goods left takes the day they went.
+        pg_shipment_correction_invoice_follow($order_id, $invoice_ship_date);
 
         // Tell ShipWorks that request was a success.
         echo

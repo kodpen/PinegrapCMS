@@ -87,14 +87,14 @@ function test_dashboard_v2_ops_ship_lane_offers_more_when_an_order_is_left_out()
 	pg_assert_same('', $lane['more']);
 }
 
-// The widget's "All Orders" opens the unshipped orders over the lane's window,
+// The widget's "All Orders" opens the orders to ship over the lane's window,
 // the link the card gives.
 function test_dashboard_ops_shipping_link_opens_the_unshipped_orders()
 {
 	$now = mktime(12, 0, 0, 3, 10, 2026);
 	$url = pg_dashboard_ops_shipping_list_url(30, $now);
 
-	pg_assert_contains('view_orders.php?reset=true&advanced_filters=true&shipping_status=unshipped', $url);
+	pg_assert_contains('view_orders.php?reset=true&type=any&quick=to_ship', $url);
 	pg_assert_contains('stop_month=03&stop_day=10&stop_year=2026', $url);
 
 	$widget = dashboard_operations_desk_hunt_test_source('includes/dashboard/widgets/widget_9.php');
@@ -103,167 +103,32 @@ function test_dashboard_ops_shipping_link_opens_the_unshipped_orders()
 	pg_assert_contains("pg_dashboard_ops_shipping_list_url(\$shipping['window_days'], \$now)", dashboard_operations_desk_hunt_test_source('includes/dashboard/v2/cards/ops.php'));
 }
 
-/**
- * The ids of the sample orders the shipping lane's payment condition keeps,
- * run on an in-memory SQLite copy of the columns it reads. Null without
- * pdo_sqlite.
- *
- * @param array $orders id => array(payment_method, paid_at)
- * @return array|null
- */
-function dashboard_operations_desk_hunt_test_paid_kept(array $orders)
-{
-	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
-		return null;
-	}
-
-	$db = new PDO('sqlite::memory:');
-	$db->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, payment_method TEXT NOT NULL DEFAULT '', paid_at INT NOT NULL DEFAULT 0, total INT NOT NULL DEFAULT 1000)");
-
-	foreach ($orders as $id => $order) {
-		$db->prepare('INSERT INTO orders (id, payment_method, paid_at) VALUES (?, ?, ?)')->execute(array($id, $order[0], $order[1]));
-	}
-
-	$st = $db->query('SELECT orders.id FROM orders WHERE (1 = 1)' . pg_dashboard_ops_shipping_paid_sql(true) . ' ORDER BY orders.id');
-	pg_assert_true($st !== false, 'the condition runs');
-
-	return $st ? array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN)) : array();
-}
-
-function dashboard_operations_desk_hunt_test_paid_samples()
-{
-	return array(
-		1 => array('Offline Payment', 0),
-		2 => array('Offline Payment', 1765000000),
-		3 => array('PayTR', 0),
-		4 => array('Credit/Debit Card', 1765000000),
-		5 => array('PayPal Checkout', 0),
-		6 => array('', 0),
-	);
-}
-
-// An unpaid bank transfer is not waiting to ship; the same order paid is.
-// A card (PayTR, Credit/Debit Card), a PayPal payment still pending and an
-// order with no payment method count as before. With the cod_code event off
-// (the default here) every unpaid Offline Payment order waits for its money.
-function test_dashboard_ops_shipping_leaves_out_an_unpaid_bank_transfer()
-{
-	$kept = dashboard_operations_desk_hunt_test_paid_kept(dashboard_operations_desk_hunt_test_paid_samples());
-
-	if ($kept === null) {
-		pg_assert_true(true, 'no pdo_sqlite on this runner');
-		return;
-	}
-
-	pg_assert_false(in_array(1, $kept, true), 'an unpaid bank transfer is not counted');
-	pg_assert_true(in_array(2, $kept, true), 'the bank transfer is counted once paid');
-	pg_assert_same(array(2, 3, 4, 5, 6), $kept, 'every other payment method as before');
-
-	// Without the paid_at column nothing is known to be unpaid.
-	pg_assert_same('', pg_dashboard_ops_shipping_paid_sql(false));
-}
-
-/**
- * The ids the lane's payment condition keeps with the COD rule in it: the
- * sample orders carry erp_on_account.
- *
- * @param array $orders           id => array(payment_method, paid_at, erp_on_account)
- * @param bool  $cod_on           pg_cod_event_on()
- * @param bool  $on_account_known orders.erp_on_account exists
- * @return array|null
- */
-function dashboard_operations_desk_hunt_test_cod_kept(array $orders, $cod_on, $on_account_known)
-{
-	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
-		return null;
-	}
-
-	$db = new PDO('sqlite::memory:');
-	$db->exec("CREATE TABLE orders (id INTEGER PRIMARY KEY, payment_method TEXT NOT NULL DEFAULT '', paid_at INT NOT NULL DEFAULT 0, erp_on_account INT NOT NULL DEFAULT 0, total INT NOT NULL DEFAULT 1000)");
-
-	foreach ($orders as $id => $order) {
-		$db->prepare('INSERT INTO orders (id, payment_method, paid_at, erp_on_account) VALUES (?, ?, ?, ?)')->execute(array($id, $order[0], $order[1], $order[2]));
-	}
-
-	$st = $db->query('SELECT orders.id FROM orders WHERE (1 = 1)' . pg_dashboard_ops_shipping_paid_sql(true, $cod_on, $on_account_known) . ' ORDER BY orders.id');
-	pg_assert_true($st !== false, 'the condition runs');
-
-	return $st ? array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN)) : array();
-}
-
-// While the cod_code event is on, an unpaid Offline Payment order is cash on
-// delivery and waits to ship; one put on the ERP account still waits for its
-// money. With the event off the bank-transfer rule holds exactly.
-function test_dashboard_ops_shipping_keeps_an_unpaid_cod_order()
-{
-	$orders = array(
-		1 => array('Offline Payment', 0, 0),
-		2 => array('Offline Payment', 0, 1),
-		3 => array('Offline Payment', 1765000000, 0),
-		4 => array('Offline Payment', 1765000000, 1),
-		5 => array('PayTR', 0, 0),
-	);
-
-	$on = dashboard_operations_desk_hunt_test_cod_kept($orders, true, true);
-
-	if ($on === null) {
-		pg_assert_true(true, 'no pdo_sqlite on this runner');
-		return;
-	}
-
-	pg_assert_same(array(1, 3, 4, 5), $on, 'event on: the unpaid COD order ships, the unpaid account order waits');
-	pg_assert_same(array(3, 4, 5), dashboard_operations_desk_hunt_test_cod_kept($orders, false, true), 'event off: every unpaid offline order waits');
-	pg_assert_same(array(1, 2, 3, 4, 5), dashboard_operations_desk_hunt_test_cod_kept($orders, true, false), 'no erp_on_account column: every offline order is COD');
-	pg_assert_same(pg_dashboard_ops_shipping_paid_sql(true), pg_dashboard_ops_shipping_paid_sql(true, false, true), 'event off is the bank-transfer rule');
-	pg_assert_same('', pg_dashboard_ops_shipping_paid_sql(false, true, true));
-}
-
-// The condition sits in the lane's scope, which the count, the rows and the
-// Next up card all read, so they cannot drift.
-function test_dashboard_ops_shipping_paid_condition_is_in_the_shared_scope()
+// The lane, the Next up card, the greeting and the pipeline count with the
+// orders list's To ship, and open that list: no condition of their own.
+function test_dashboard_counts_the_orders_to_ship_as_the_list()
 {
 	$widget = dashboard_operations_desk_hunt_test_source('includes/dashboard/widgets/widget_9.php');
-	pg_assert_contains("pg_dashboard_ops_shipping_paid_sql(pg_schema_has('orders', 'paid_at'), pg_cod_event_on(), pg_schema_has('orders', 'erp_on_account'))", $widget);
-	pg_assert_same(1, substr_count($widget, 'pg_dashboard_ops_shipping_paid_sql(pg_schema_has('), 'read in one place');
+	pg_assert_contains("pg_order_quick_to_ship_sql()", $widget);
 
 	foreach (array('pg_dashboard_ops_shipping_summary', 'pg_dashboard_ops_shipments') as $function) {
 		$body = substr($widget, strpos($widget, 'function ' . $function . '('));
 		$body = substr($body, 0, strpos($body, "\n}\n"));
 		pg_assert_contains('$scope = pg_dashboard_ops_shipping_scope();', $body, $function);
-		pg_assert_contains('$sql_scope', $body, $function);
+		pg_assert_contains("\$scope['sql']", $body, $function);
 	}
 
-	pg_assert_contains('pg_dashboard_ops_shipping_summary()', dashboard_operations_desk_hunt_test_source('includes/dashboard/v2/cards/queue.php'));
+	pg_assert_contains('pg_order_line_units_to_send_sql()', $widget, 'the packages');
+	pg_assert_contains('pg_dashboard_ops_units_to_send($orders)', $widget, 'the units of a row');
+
+	foreach (array('includes/dashboard/brief.php', 'includes/dashboard/v2/cards/pipeline.php') as $file) {
+		$source = dashboard_operations_desk_hunt_test_source($file);
+		pg_assert_contains('pg_order_to_ship_since(', $source, $file);
+		pg_assert_false(strpos($source, 'shipped_quantity') !== false, $file . ' reads no quantity of its own');
+	}
+
+	pg_assert_contains('pg_order_to_ship_list_url(', dashboard_operations_desk_hunt_test_source('includes/dashboard/brief.php'));
+	$queue = dashboard_operations_desk_hunt_test_source('includes/dashboard/v2/cards/queue.php');
+	pg_assert_contains('pg_dashboard_ops_shipping_summary()', $queue);
+	pg_assert_contains("pg_dashboard_ops_shipping_list_url(\$shipping['window_days'], \$now)", $queue);
 	pg_assert_contains('pg_dashboard_ops_shipping_summary()', dashboard_operations_desk_hunt_test_source('includes/dashboard/v2/cards/ops.php'));
-}
-
-// The lane's "All Orders" link is worked out from the same set: four orders
-// waiting, the oldest an unpaid bank transfer. Left out of the count and the
-// rows alike, the three that remain fill the three rows and no link shows;
-// counted, it pushed the third out of the rows and the link showed.
-function test_dashboard_ops_shipping_more_link_follows_the_paid_set()
-{
-	$orders = array(
-		1 => array('Offline Payment', 0),
-		2 => array('Offline Payment', 1765000000),
-		3 => array('PayTR', 0),
-		4 => array('Credit/Debit Card', 1765000000),
-	);
-	$kept = dashboard_operations_desk_hunt_test_paid_kept($orders);
-
-	if ($kept === null) {
-		pg_assert_true(true, 'no pdo_sqlite on this runner');
-		return;
-	}
-
-	$shipments = array();
-	foreach ($kept as $id) {
-		$shipments[] = array('order_id' => $id, 'order_number' => (string) (1040 + $id), 'ship_to_name' => '', 'order_date' => $id, 'pending_quantity' => 1);
-	}
-
-	$rows_shown = array_slice($shipments, 0, PG_DASHBOARD_V2_OPS_ROWS);
-	$lane = pg_dashboard_v2_ops_lane('ship', 'To ship', count($kept), pg_dashboard_v2_ops_ship_rows($rows_shown, 10), '', 'warn', 'All Orders', 'view_orders.php', 'Nothing', pg_dashboard_v2_ops_ship_orders_shown($shipments));
-	pg_assert_same(3, count($kept));
-	pg_assert_same('', $lane['more'], 'every paid order is in a row');
-	pg_assert_same(2, $shipments[0]['order_id'], 'the unpaid transfer is not the first row');
 }

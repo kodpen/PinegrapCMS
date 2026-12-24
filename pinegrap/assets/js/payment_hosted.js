@@ -58,44 +58,50 @@
             }
 
             var stripe = window.Stripe(client.publishable_key, { locale: client.locale || 'auto' });
-            // captureMethod and allowedPaymentMethodTypes mirror the
-            // capture_method and payment_method_types the server creates the
-            // intent with; Stripe refuses a confirmation when they differ.
-            var options = {
-                mode: 'payment',
-                amount: client.amount,
-                currency: client.currency,
-                captureMethod: client.capture_method || 'automatic',
-                allowedPaymentMethodTypes: client.payment_method_types
-            };
-
-            // Nothing is charged today and the card is only saved: the server
-            // makes a SetupIntent, which has no amount and no capture.
-            if (client.mode === 'setup') {
-                options = {
-                    mode: 'setup',
-                    currency: client.currency,
-                    allowedPaymentMethodTypes: client.payment_method_types
-                };
-            }
-
-            // An order with a recurring line keeps the card for its renewals:
-            // the intent is created with the same setup_future_usage.
-            if (client.setup_future_usage) {
-                options.setupFutureUsage = client.setup_future_usage;
-            }
-
+            var elements, payment;
             // Stripe draws its labels in a frame of its own, dark on nothing:
             // on a dark page they take Stripe's dark theme.
             var dark = onDark(mount);
 
-            if (dark) {
-                options.appearance = { theme: 'night' };
-            }
+            // Draws the fields for a client configuration of the server's.
+            var draw = function (client) {
+                // captureMethod and allowedPaymentMethodTypes mirror the
+                // capture_method and payment_method_types the server creates the
+                // intent with; Stripe refuses a confirmation when they differ.
+                var options = {
+                    mode: 'payment',
+                    amount: client.amount,
+                    currency: client.currency,
+                    captureMethod: client.capture_method || 'automatic',
+                    allowedPaymentMethodTypes: client.payment_method_types
+                };
 
-            var elements = stripe.elements(options);
+                // Nothing is charged today and the card is only saved: the server
+                // makes a SetupIntent, which has no amount and no capture.
+                if (client.mode === 'setup') {
+                    options = {
+                        mode: 'setup',
+                        currency: client.currency,
+                        allowedPaymentMethodTypes: client.payment_method_types
+                    };
+                }
 
-            elements.create('payment').mount(mount);
+                // An order with a recurring line keeps the card for its renewals:
+                // the intent is created with the same setup_future_usage.
+                if (client.setup_future_usage) {
+                    options.setupFutureUsage = client.setup_future_usage;
+                }
+
+                if (dark) {
+                    options.appearance = { theme: 'night' };
+                }
+
+                elements = stripe.elements(options);
+                payment = elements.create('payment');
+                payment.mount(mount);
+            };
+
+            draw(client);
 
             // The visitor's theme switch, or their device's own change.
             whenModeChanges(function () {
@@ -106,6 +112,29 @@
             });
 
             return {
+                // The page's total changed (hundredths). A form that takes a
+                // payment cannot save a card alone, nor the other way round:
+                // when the total reaches 0 or leaves it, the fields are drawn
+                // again with the server's other configuration; per_hundred is
+                // what 100.00 is in the service's own units.
+                total: function (cents) {
+                    var other = client.other;
+
+                    if (!other || ((client.mode === 'setup') === (cents <= 0))) {
+                        return;
+                    }
+
+                    delete client.other;
+                    other.other = client;
+
+                    if (other.per_hundred) {
+                        other.amount = Math.max(1, Math.round(other.per_hundred * cents / 10000));
+                    }
+
+                    client = other;
+                    payment.destroy();
+                    draw(client);
+                },
                 token: function (billing) {
                     return elements.submit().then(function (result) {
                         if (result && result.error) {
@@ -335,6 +364,11 @@
         var code = box.querySelector('input[name="payment_blik_code"]');
         var state = { instance: instance, token: token, error: error, messages: messages, ready: false, busy: false, submitter: null, code: null };
         form.pgHosted = state;
+        state.total = function (cents) {
+            if (instance.total) {
+                instance.total(cents);
+            }
+        };
 
         // BLIK beside the service's fields: its code field replaces them
         // while it is chosen, and only then is the code posted.

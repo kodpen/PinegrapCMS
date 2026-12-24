@@ -1,9 +1,10 @@
 # assets/js/workspace.min.js
 # The scripts of every Workspace screen and of a record's Workspace drawer:
 # one file, fetched and compiled once for all of them. workspace.js runs last.
+# They write dates with window.PGWsDates (workspace_dates.js), which the
+# panel's own script (backend.txt) brings to every screen.
 
 assets/js/workspace_editor.js
-assets/js/workspace_dates.js
 assets/js/workspace_send_key.js
 assets/js/workspace_recurrence.js
 assets/js/workspace_events.js

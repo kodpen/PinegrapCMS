@@ -176,6 +176,11 @@ function _tpl_threads_check_thread($id, $key, $t)
 	foreach (array('comment_reply', 'comment_share', 'comment_reply_cancel') as $a) {
 		pg_assert_same($t['reply'], in_array($a, $actions, true), $at . $a . ($t['reply'] ? '' : ' left out'));
 	}
+	// The switch and the two links go together: one without the other draws
+	// nothing.
+	foreach (array('comment_edit_own', 'comment_delete_own') as $a) {
+		pg_assert_same($t['options']['own_edit'], in_array($a, $actions, true), $at . $a . ' goes with the switch');
+	}
 	foreach (array('comment_watch_form', 'comment_watch', 'comment_unwatch') as $a) {
 		pg_assert_same($t['watch'], in_array($a, $actions, true), $at . $a . ($t['watch'] ? '' : ' left out'));
 	}

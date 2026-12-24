@@ -231,6 +231,7 @@ function test_calendar_event_notice_counter_sale_is_told_to_the_buyer()
 	$lines = file($function->getFileName());
 	$source = implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
 
+	pg_assert_contains('pg_order_mail_addresses(array_column($rows, \'order_id\'))', $source, 'the address the order\'s other mails go to');
 	pg_assert_contains("IF(orders.type <=> 'local', contacts.email_address, user.user_email)", $source, 'the contact\'s address for a counter sale');
 	pg_assert_contains('LEFT JOIN contacts ON (orders.contact_id > 0) AND (contacts.id = orders.contact_id)', $source, 'the order\'s contact');
 	pg_assert_contains("\$counter = pg_schema_has('orders', 'type');", $source, 'only where the column is');

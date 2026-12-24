@@ -660,7 +660,9 @@ function pg_cf_option_in_graph($graph, $page_id, $field_id, $value)
 /**
  * The condition of a query over form_data and form_field_options that the
  * answer was given for the option, under its value of today or one it had:
- * who is written to for a choice goes on hearing of its earlier answers. It
+ * who is written to for a choice goes on hearing of its earlier answers. To
+ * the columns' collation "Istanbul" and "İstanbul" are one text, so an
+ * answer that is exactly another option's is left out. It
  * holds no question mark, so db_q() may carry it.
  *
  * @param int $page_id the form's page
@@ -668,7 +670,9 @@ function pg_cf_option_in_graph($graph, $page_id, $field_id, $value)
  */
 function pg_cf_option_answer_sql($page_id)
 {
-    $sql = array('(form_data.data = form_field_options.value)');
+    $exact = 'CAST(form_data.data AS BINARY)';
+    $sql = array();
+    $others = '';
     $text = function ($text) {
         return (strpos($text, '?') === false) ? "'" . e($text) . "'" : "CONVERT(X'" . bin2hex($text) . "' USING utf8mb4)";
     };
@@ -676,10 +680,15 @@ function pg_cf_option_answer_sql($page_id)
     if (pg_schema_has('form_fields', 'rules')) {
         foreach ((array) db_items("SELECT id, type, rules FROM form_fields WHERE page_id = '" . (int) $page_id . "' AND rules LIKE '%\"earlier\"%'") as $field) {
             foreach (pg_cf_option_earlier($field) as $was => $is) {
-                $sql[] = "(form_field_options.form_field_id = '" . (int) $field['id'] . "' AND form_field_options.value = " . $text((string) $is) . " AND form_data.data = " . $text((string) $was) . ")";
+                $sql[] = "(form_field_options.form_field_id = '" . (int) $field['id'] . "' AND CAST(form_field_options.value AS BINARY) = CAST(" . $text((string) $is) . " AS BINARY) AND " . $exact . " = CAST(" . $text((string) $was) . " AS BINARY))";
+                $others .= " AND NOT (form_field_options.form_field_id = '" . (int) $field['id'] . "' AND " . $exact . " = CAST(" . $text((string) $was) . " AS BINARY))";
             }
         }
     }
 
-    return (count($sql) > 1) ? '(' . implode(' OR ', $sql) . ')' : $sql[0];
+    array_unshift($sql, '(form_data.data = form_field_options.value AND (' . $exact . ' = CAST(form_field_options.value AS BINARY) OR (NOT EXISTS (
+        SELECT 1 FROM form_field_options AS other_option
+        WHERE other_option.form_field_id = form_field_options.form_field_id AND CAST(other_option.value AS BINARY) = ' . $exact . ')' . $others . ')))');
+
+    return '(' . implode(' OR ', $sql) . ')';
 }

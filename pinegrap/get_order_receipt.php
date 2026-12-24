@@ -113,11 +113,14 @@ function get_order_receipt_content($properties) {
         return pg_order_receipt_none_html();
     }
 
+    // The pre-order notes of the lines, by line: the day each was sold with.
+    $preorder_labels = pg_preorder_order_labels($order_id);
+
     // What the receipt adds: the member number under a membership's line and
-    // a subscription that will not renew.
+    // what an order that charged nothing says of its renewals.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
     $receipt_notes = pg_order_receipt_notes($order_id);
-    $no_renewal_text = pg_order_receipt_no_renewal_text($receipt_notes);
+    $renewal_text = pg_order_receipt_renewal_text($receipt_notes);
 
     // The e-mail's recurring charges name the frequency under the description:
     // six columns are wider than a phone, and no mail client loads the
@@ -387,6 +390,8 @@ function get_order_receipt_content($properties) {
                         $output_description = h($short_description);
                     }
                     
+                    $output_description .= pg_preorder_note_html($preorder_labels[$order_item_id] ?? '');
+
                     // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to the description
                     if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
                         $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
@@ -1081,9 +1086,9 @@ function get_order_receipt_content($properties) {
                 '<fieldset style="margin-bottom: 15px" class="software_fieldset"><p>' . $way_back . '</p></fieldset>';
         }
 
-        if ($no_renewal_text !== '') {
+        if ($renewal_text !== '') {
             $output_order_receipt_messages .=
-                '<fieldset style="margin-bottom: 15px" class="software_fieldset"><p>' . h($no_renewal_text) . '</p></fieldset>';
+                '<fieldset style="margin-bottom: 15px" class="software_fieldset"><p>' . h($renewal_text) . '</p></fieldset>';
         }
 
         foreach (array_filter($access_messages) as $access_message) {
@@ -1943,6 +1948,9 @@ function get_order_receipt_content($properties) {
                 ) {
                     $order_receipt_messages[$item['product_id']] = $item['order_receipt_message'];
                 }
+
+                // The pre-order note the line was sold with, '' without one.
+                $item['preorder_label'] = $preorder_labels[$item['id']] ?? '';
 
                 // What stands under a membership or a booking's deposit, HTML.
                 $item['member_line'] = pg_order_receipt_line_html($receipt_notes, $item['id']);

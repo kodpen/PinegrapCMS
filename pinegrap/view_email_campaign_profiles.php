@@ -294,7 +294,7 @@ if (isset($_GET['export'])) {
             $output_schedule_time = date(pg_time_format_code(), strtotime($email_campaign_profile['schedule_time']));
         }
 
-        $output_schedule = h(pg_email_campaign_profile_schedule_label($email_campaign_profile['schedule_length'], $email_campaign_profile['schedule_unit'], $email_campaign_profile['schedule_period'], $email_campaign_profile['schedule_base'], $output_schedule_time));
+        $output_schedule = h(pg_email_campaign_profile_schedule_label($email_campaign_profile['schedule_length'], $email_campaign_profile['schedule_unit'], $email_campaign_profile['schedule_period'], $email_campaign_profile['schedule_base'], $output_schedule_time, $email_campaign_profile['action']));
 
         // A disabled profile's name is shown in the danger colour.
         $name_class = ($email_campaign_profile['enabled'] == 1) ? '' : ' class="fg-danger"';

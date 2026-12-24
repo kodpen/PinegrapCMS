@@ -227,3 +227,17 @@ function test_subscriptions_screen_names_deleted_accounts()
 	pg_assert_contains("!empty(\$row['account_deleted'])", $screen);
 	pg_assert_contains('pg_subscription_operator_deleted_accounts()', $screen);
 }
+
+// Create Contact saves the form too and leads to the contact: what the save
+// says, the switched-off account among it, goes to that screen.
+function test_user_save_notices_go_with_create_contact()
+{
+	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php');
+	$branch = strpos($edit, "if ((\$_POST['submit_create_contact'] ?? '') == 'Create Contact')");
+	$leaves = strpos($edit, "'/edit_contact.php?id=' . \$contact_id", $branch);
+
+	pg_assert_true(($branch !== false) && ($leaves !== false));
+	pg_assert_contains("\$say_saved(new liveform('edit_contact'));", substr($edit, $branch, $leaves - $branch), 'said before it leaves');
+	pg_assert_true(strpos($edit, '$disabled_text = pg_user_disabled_text(') < $branch, 'read before the branch');
+	pg_assert_same(1, substr_count($edit, '$say_saved($liveform_view_users);'), 'the ordinary Save says the same');
+}

@@ -4298,6 +4298,7 @@ function ws_api_message_read_receipts_schema()
         'listed' => 'boolean',
         'read'   => 'WorkspaceMessageReadReceipt[]',
         'unread' => 'WorkspacePerson[]',
+        'joined_later' => 'integer[]',
     );
 }
 
@@ -4342,12 +4343,12 @@ function ws_api_message_reader_agent($agent)
  *
  * @param array|null $people ws_ack_people() when it answered, null when the
  *                           owner may not list them
- * @return array listed, read, unread
+ * @return array listed, read, unread, joined_later (ids of unread)
  */
 function ws_api_message_read_receipts($people)
 {
     if (!is_array($people)) {
-        return array('listed' => false, 'read' => array(), 'unread' => array());
+        return array('listed' => false, 'read' => array(), 'unread' => array(), 'joined_later' => array());
     }
 
     $brief = function ($entry) {
@@ -4360,6 +4361,9 @@ function ws_api_message_read_receipts($people)
             return $brief($entry) + array('read_at' => api_time($entry['at'] ?? 0), 'before_change' => !empty($entry['before_change']));
         }, (array) ($people['read'] ?? array())),
         'unread' => array_map($brief, (array) ($people['unread'] ?? array())),
+        'joined_later' => array_map('intval', array_column(array_filter((array) ($people['unread'] ?? array()), function ($entry) {
+            return !empty($entry['joined_later']);
+        }), 'id')),
     );
 }
 
@@ -7684,6 +7688,17 @@ function ws_api_change_fields_present($row, $action, $entry = array())
         return $out;
     }
 
+    // Many tasks or plan items (bulk_work.php): a row each, one that is not
+    // proposed or was not written with the reason.
+    if (ws_bulk_work_is($fields)) {
+        foreach ((array) ($entry['fields'] ?? array()) as $item) {
+            $out[] = array('name' => (string) $item['state'], 'label' => (string) $item['label'], 'from_shown' => ((string) $item['from'] !== '') ? (string) $item['from'] : null,
+                'to_shown' => (string) $item['to'] . ((((string) $item['why'] !== '') && ($item['state'] !== 'refused')) ? ' (' . $item['why'] . ')' : ''));
+        }
+
+        return $out;
+    }
+
     foreach ($fields as $item) {
         if (!is_array($item)) {
             continue;
@@ -7835,6 +7850,13 @@ function ws_api_change_schema()
         'can_dismiss'         => 'boolean',
         'created_at'          => 'datetime?',
     );
+}
+
+// What POST /workspace/changes/{id}/apply answers with: the change, and what
+// its write has to say beside it.
+function ws_api_change_applied_schema()
+{
+    return ws_api_change_schema() + array('warnings' => 'string[]');
 }
 
 /**
@@ -8122,8 +8144,9 @@ function ws_api_change_or_404($viewer, $id)
  *
  * @param array $viewer
  * @param int   $id
+ * @param array $beside fields of this answer alone
  */
-function ws_api_change_answer($viewer, $id)
+function ws_api_change_answer($viewer, $id, $beside = array())
 {
     $out = ws_api_changes_present($viewer, ws_api_changes_rows(array("c.id = '" . (int) $id . "'"), 1));
 
@@ -8131,7 +8154,7 @@ function ws_api_change_answer($viewer, $id)
         api_fail_not_found(lang('Proposal'));
     }
 
-    api_ok($out[0]);
+    api_ok($out[0] + $beside);
 }
 
 /**
@@ -8244,7 +8267,7 @@ function ws_api_changes_apply($params)
         ws_api_change_refused($result, $change);
     }
 
-    ws_api_change_answer($viewer, $change['id']);
+    ws_api_change_answer($viewer, $change['id'], array('warnings' => $result['warnings'] ?? array()));
 }
 
 // Undo on a change's card (ws_agent_change_undo()): the person puts a

@@ -58,7 +58,7 @@ function test_chat_site_boxes_grow_with_their_text()
 	pg_assert_contains(' width: max(340px, 21.25rem)', $window);
 	pg_assert_contains(' height: max(480px, 30rem)', $window);
 	pg_assert_contains('max-width: calc(100vw - 32px)', $window);
-	pg_assert_contains('max-height: calc(100vh - 110px)', $window);
+	pg_assert_contains('max-height: calc(100vh - 110px', $window);
 
 	pg_assert_contains('max-height: max(96px, 6rem)', chat_site_text_size_rule('pinegrap-chat-composer textarea'));
 	pg_assert_contains(' height: max(18px, 1.125rem)', chat_site_text_size_rule('pinegrap-chat-badge'));

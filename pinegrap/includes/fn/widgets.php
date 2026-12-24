@@ -2562,11 +2562,11 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
         if ($search_field_ids) {
             $sf_in  = implode(',', $search_field_ids);
             // A typed backslash, % or _ is a plain character, not a LIKE escape.
-            $q_like = e(pg_list_like_pattern($search_query));
+            $q_found = pg_list_search_text_sql('fd_q.data', $search_query);
             $search_or[] = "EXISTS (SELECT 1 FROM form_data fd_q
                           WHERE fd_q.form_id = forms.id
                             AND fd_q.form_field_id IN ($sf_in)
-                            AND fd_q.data LIKE '$q_like')";
+                            AND $q_found)";
             // On a page in another language, a list that includes its records in
             // the translation also finds a record by its translated text; the
             // count and the rows read this one condition.
@@ -2584,7 +2584,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
                 "forms.id IN (SELECT found_q.id FROM (
                      SELECT fd_q.form_id AS id FROM form_data fd_q
                       WHERE fd_q.form_field_id IN ($sf_in)
-                        AND fd_q.data LIKE '$q_like'
+                        AND $q_found
                      UNION
                      SELECT forms.id FROM forms
                       WHERE forms.page_id = '$custom_form_page_id'
@@ -4002,7 +4002,9 @@ function pg_sw_record_by_address($form_page_id, $address_name)
  *   $_GET['r'], where the widget, its comments and the page's canonical
  *   address read it. A name that matches no record, or one the widget's
  *   filters keep out, leaves an empty reference and the widget shows its
- *   not-found state.
+ *   not-found state, unless another live page shows the record
+ *   (pg_record_moved_target()): then its code stays, and the page sends the
+ *   visitor there.
  *
  *   /<list page>/<name>, the classic shape: a list widget whose detail page
  *   shows the same form sends the visitor on to the record's own address,
@@ -4055,6 +4057,10 @@ function pg_sw_route_record_address($page_id, $segment)
                 // today, never drawn here.
                 $address = pg_sw_route_old_record_address($page_id, $item_view['cfg'], $form_page_id, $segment);
                 if ($address !== '') return $address;
+                // A record another page shows now keeps its code: get_page.php
+                // sends the visitor on (pg_record_moved_redirect()).
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_moved_address.php');
+                $record = pg_record_moved_by_name($page_id, $form_page_id, $segment);
             }
             $_GET['r'] = $record ? (string)$record['reference_code'] : '';
         }
@@ -7322,6 +7328,10 @@ function pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_des
     // Items that open a page a signed-out visitor may not read are teasers,
     // whoever asks: no description and no media.
     $teaser = pg_sw_feed_teaser_access(pg_sw_feed_page_access($pick['detail_page_id']));
+    // The page cache keeps no such feed, nor one whose filters (the detail
+    // page's among them) compare a field with the viewer.
+    if ($teaser) pg_page_cache_personal('teaser');
+    if (pg_sw_filters_compare_viewer($pick['filters'])) pg_page_cache_personal('viewer');
 
     // The category and media fields, read once; title and description per
     // record through pg_sw_submitted_form_rss_text().
@@ -8453,12 +8463,9 @@ function _pg_sw_search_collect_one($query, $cfg, $advanced = null)
             if (!$folders) return $out;
             $sql_folders = "(search_items.folder_id IN (" . implode(',', array_map('intval', $folders)) . ")) AND ";
         }
-        // Boolean operators a word does not carry are dropped
-        // (pg_search_boolean_terms()); nothing searchable left finds nothing.
-        $filter = pg_search_boolean_terms($query);
+        // Nothing searchable left (null) finds nothing.
+        $match = pg_search_index_match($query);
         $featured = $results = array();
-        $score   = pg_search_score_terms($filter);
-        $mode    = pg_search_needs_boolean_mode($filter) ? ' IN BOOLEAN MODE' : '';
         // Pages since binned, archived or removed stay out until the index
         // is rebuilt.
         $sql_live = pg_search_items_live_sql(pg_recycle_bin_folder_ids());
@@ -8469,27 +8476,25 @@ function _pg_sw_search_collect_one($query, $cfg, $advanced = null)
                 $tr_pages[] = $page_row($item['title'], $item['url'], $item['description'], true, $item);
             }
         }
-        if ($filter !== '') $featured = pg_search_fulltext_items(
+        if ($match !== null) $featured = pg_search_fulltext_items(
             "SELECT search_items.id, url, title, description, search_items.page_id,
                     sp.page_name, sp.page_title,
-                    MATCH(keywords) AGAINST (?) AS score
+                    {$match['featured_score']} AS score
              FROM search_items LEFT JOIN page AS sp ON sp.page_id = search_items.page_id
-             WHERE $sql_folders (MATCH(keywords) AGAINST(?$mode))$sql_live
-             ORDER BY score DESC LIMIT 100", array($score, $filter));
+             WHERE $sql_folders ({$match['featured_where']})$sql_live
+             ORDER BY score DESC LIMIT 100", $match['featured_params']);
         $not_featured = '';
         foreach ($featured as $item) {
             $out['featured'][] = $page_row($item['title'], $item['url'], $item['description'], true, $item);
             $not_featured .= "(search_items.id != '" . (int)$item['id'] . "') AND ";
         }
-        if ($filter !== '') $results = pg_search_fulltext_items(
+        if ($match !== null) $results = pg_search_fulltext_items(
             "SELECT url, title, description, search_items.page_id,
                     sp.page_name, sp.page_title,
-                    ((3 * (MATCH(title) AGAINST (?)))
-                   + (2 * (MATCH(description) AGAINST (?)))
-                   + (1 * (MATCH(content) AGAINST (?)))) AS score
+                    {$match['score']} AS score
              FROM search_items LEFT JOIN page AS sp ON sp.page_id = search_items.page_id
-             WHERE $sql_folders $not_featured (MATCH(content) AGAINST(?$mode))$sql_live
-             ORDER BY score DESC LIMIT 100", array($score, $score, $score, $filter));
+             WHERE $sql_folders $not_featured ({$match['where']})$sql_live
+             ORDER BY score DESC LIMIT 100", $match['params']);
         foreach ($results as $item) {
             $out['pages'][] = $page_row($item['title'], $item['url'], $item['description'], true, $item);
         }
@@ -9482,7 +9487,7 @@ function pg_ov_stamp_payment_card(&$node)
 
 // The order view's flags a classic view order layout reads once it is
 // converted (layout_convert.php): the billing address's optional lines,
-// the PO number, tax exemption, gift card discount and custom fields of
+// the PO number, tax exemption and its note, gift card discount and custom fields of
 // $order (the orders row with the columns of pg_sw_entity_order_read()
 // merged in), and whether a line shows its shipped quantity ($shipped).
 // Pure.
@@ -9497,6 +9502,7 @@ function pg_ov_layout_flags(array $order, $shipped)
         'billing_has_fax'        => $text('billing_fax_number') !== '',
         'has_po_number'          => $text('po_number') !== '',
         'is_tax_exempt'          => !empty($order['tax_exempt']),
+        'has_vat_note'           => $text('vat_note') !== '',
         'has_gift_card_discount' => (int)$text('gift_card_discount') > 0,
         'shows_custom_field_1'   => $text('custom_field_1_label') !== '' && $text('custom_field_1') !== '',
         'shows_custom_field_2'   => $text('custom_field_2_label') !== '' && $text('custom_field_2') !== '',
@@ -10139,7 +10145,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // (ECOMMERCE_DEFAULT_TRACKING_PROVIDER), and failing that from the number's
     // own shape (pg_sw_order_parcels(), pg_shipment_view()).
     $tracking_columns = pg_shipment_rows_ready()
-        ? ', shipping_tracking_numbers.carrier, shipping_tracking_numbers.tracking_url, shipping_tracking_numbers.status, shipping_tracking_numbers.shipped_at, shipping_tracking_numbers.delivered_at'
+        ? ', shipping_tracking_numbers.carrier, shipping_tracking_numbers.tracking_url, shipping_tracking_numbers.status, shipping_tracking_numbers.status_at, shipping_tracking_numbers.shipped_at, shipping_tracking_numbers.delivered_at'
         : '';
 
     $tracking_rows = db_items("SELECT shipping_tracking_numbers.number,
@@ -10195,7 +10201,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // A multi-recipient order is shipped when the first address goes out and
     // delivered when the last parcel arrives with nothing left to ship.
     $st_dates = db_items(
-        "SELECT id, ship_date, delivery_date FROM ship_tos
+        "SELECT id, first_name, last_name, ship_date, delivery_date FROM ship_tos
          WHERE order_id = '$oid_esc'
            AND complete = 1
          ORDER BY id ASC"
@@ -10214,12 +10220,15 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         $st_parcels[(int)$_tr['ship_to_id']][] = array(
             'shipped_at'   => isset($_tr['shipped_at']) ? (int)$_tr['shipped_at'] : 0,
             'delivered_at' => isset($_tr['delivered_at']) ? (int)$_tr['delivered_at'] : 0,
+            'status'       => isset($_tr['status']) ? (string)$_tr['status'] : '',
+            'status_at'    => isset($_tr['status_at']) ? (int)$_tr['status_at'] : 0,
         );
     }
     $st_addresses = array();
     foreach ((is_array($st_dates) ? $st_dates : array()) as $_d) {
         $_st_id = (int)$_d['id'];
-        $st_addresses[] = array(
+        $st_addresses[$_st_id] = array(
+            'name'             => trim($_d['first_name'] . ' ' . $_d['last_name']),
             'ship_date'        => (string)$_d['ship_date'],
             'delivery_date'    => (string)$_d['delivery_date'],
             'shipped_quantity' => isset($st_lines[$_st_id]) ? array_sum(array_column($st_lines[$_st_id], 'shipped_quantity')) : 0,
@@ -10228,6 +10237,12 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         );
     }
     $shipment_steps = pg_shipment_timeline_steps($st_addresses);
+    // The first recipient's own dates; $ship_to is the first of $st_addresses.
+    $_st_first = reset($st_addresses);
+    if (is_array($_st_first) && pg_shipment_parcels_returned($_st_first['parcels'])) {
+        $ship_to = pg_sw_order_returned_recipient($ship_to);
+        $arrival_date_str = '';
+    }
     // Format helper — same date logic as $order_date above, plus HH:MM
     // for events that have a real time component (cancellation, order
     // creation). Pure-date columns (ship_date, delivery_date) skip the
@@ -10278,8 +10293,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             'estimate' => $shipment_steps['shipped']['estimate'],
         );
     }
+    $_ov_arrivals = array();
     if ($shipment_steps['delivered']['ts'] > 0) {
-        $timeline_events[] = array(
+        $_ov_arrivals[] = array(
             'label'    => $shipment_steps['delivered']['estimate'] ? lang('Estimated delivery') : lang('Delivered'),
             'ts'       => $_fmt_ts($shipment_steps['delivered']['ts'], false),
             'kind'     => 'delivered',
@@ -10287,6 +10303,14 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             'note'     => pg_shipment_delivered_note($shipment_steps['delivered']),
         );
     }
+    $_ov_returns = array();
+    foreach ($shipment_steps['returned'] as $_returned) {
+        $_ov_returns[] = pg_sw_order_returned_step($_returned['name'], $_fmt_ts($_returned['ts'], false));
+    }
+    // What has come back stands before a day still to come.
+    $timeline_events = $shipment_steps['delivered']['estimate']
+        ? array_merge($timeline_events, $_ov_returns, $_ov_arrivals)
+        : array_merge($timeline_events, $_ov_arrivals, $_ov_returns);
     if ($cancelled_at_ts > 0) {
         // The reason is part of the event: a customer whose transfer order
         // was cancelled by the timer should read why without asking.
@@ -10480,6 +10504,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         'billing_has_fax'        => false,
         'has_po_number'          => false,
         'is_tax_exempt'          => false,
+        'has_vat_note'           => false,
         'has_gift_card_discount' => false,
         'shows_custom_field_1'   => false,
         'shows_custom_field_2'   => false,
@@ -10577,6 +10602,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             );
             foreach ((array)$_ov_st_rows as $_ov_st) {
                 $_ov_st['country_label'] = pg_geo_country_label_site($_ov_st['country']);
+                if (pg_shipment_parcels_returned($st_parcels[(int)$_ov_st['id']] ?? array())) $_ov_st = pg_sw_order_returned_recipient($_ov_st);
                 $_ov_shipments[] = pg_sw_list_order_shipment_row($_ov_st, $fmt_gc_date);
             }
         }

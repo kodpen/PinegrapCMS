@@ -19,7 +19,7 @@ module: maintenance_tools
 
 ## What is left, with its figure?
 - Sandbox, PHP 8.3 built-in server with OPcache, a fresh install: every pane 40-150 ms warm; `?search=1` 0.35-0.42 s (17 panes); the save path was not measured.
-- Without OPcache (the built-in server's default, `opcache.enable_cli` off) compiling dominates: a pane 0.1-0.35 s, `?search=1` 1.0 s. Languages costs 0.33 s of it: `pg_tr_engine_options()` → `pg_ai_state()` → `pg_ai_boot()` loads the Workspace bootstrap (0.8 s under Xdebug). A host without OPcache gets a slow hit on each first search.
+- Without OPcache (the built-in server's default, `opcache.enable_cli` off) compiling dominates: a pane 0.1-0.35 s, `?search=1` 1.0 s. Languages loads a part of the Workspace for its engines (`pg_tr_engines()`, `workspace/workspace-parts.md`); the Workspace's own panes load all of it. A host without OPcache gets a slow hit on each first search.
 - The first open after an OPcache reset: general 1.4 s, languages 0.8 s (compile once).
 - Assistants and agents on a site with agents and servers (182 → 75 queries): `settings-pane-later-parts.md`.
 - Not done: caching the search index; it reads every pane for this reader's role and must follow a card's change.

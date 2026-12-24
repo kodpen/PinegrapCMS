@@ -28,6 +28,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/fiscal_year.php');
+
 /**
  * The longest invoice series the settings take. The other series are built
  * on it with up to two letters more (a purchase return: PGF + A + I), and
@@ -142,7 +144,8 @@ function erp_series_held($direction, $doc_type, $series)
  *   gib         PGF2026000000001  series, year, nine digits; restarts yearly.
  *                                 The shape GİB gives e-invoice numbers.
  *   year        PGF-2026-0001     series, year, four digits or more; restarts
- *                                 yearly.
+ *                                 with the firm's fiscal year and prints the
+ *                                 calendar year that one began in.
  *   continuous  PGF-000001        series and six digits or more; never
  *                                 restarts.
  *
@@ -152,11 +155,10 @@ function erp_series_held($direction, $doc_type, $series)
 function erp_number_styles($series = 'PGF')
 {
     $series = (trim((string) $series) !== '') ? trim((string) $series) : 'PGF';
-    $year = date('Y');
 
     return array(
-        'gib' => $series . $year . '000000001',
-        'year' => $series . '-' . $year . '-0001',
+        'gib' => $series . erp_number_years('gib')['shown'] . '000000001',
+        'year' => $series . '-' . erp_number_years('year')['shown'] . '-0001',
         'continuous' => $series . '-000001',
     );
 }
@@ -220,16 +222,54 @@ function erp_number_error()
  * year 0. The yearly shapes share their year's row, so a store that moves
  * between them carries on counting and never repeats a number.
  *
- * @param string $style       erp_number_style()
- * @param int    $issue_year  the document's year; 0 for the year the
- *                            numbering now runs in
+ * The 'year' shape counts by the firm's fiscal year and is known by the
+ * calendar year that one began in; the GİB shape carries the calendar year of
+ * the date. The year shown is always the row's: whatever start a number was
+ * taken under, no other number of its row reads the same, so a start changed
+ * in the middle of a year goes on with a row's count and repeats nothing.
+ *
+ * @param string   $style  erp_number_style()
+ * @param string   $date   the document's date, Y-m-d; '' for today
+ * @param int|null $start  the start of the fiscal year, month times 100 plus
+ *                         day; the firm's when null
  * @return array ['shown' => int, 'row' => int]
  */
-function erp_number_years($style, $issue_year = 0)
+function erp_number_years($style, $date = '', $start = null)
 {
-    $shown = ((int) $issue_year > 0) ? (int) $issue_year : (int) date('Y');
+    $date = ((int) $date > 0) ? (string) $date : date('Y-m-d');
+    $shown = (int) substr($date, 0, 4);
+
+    if ($style === 'year') {
+        $fiscal = erp_fiscal_year_of($date, ($start === null) ? erp_fiscal_year_start() : $start);
+        $shown = ($fiscal !== null) ? $fiscal['year'] : $shown;
+    }
 
     return array('shown' => $shown, 'row' => ($style === 'continuous') ? 0 : $shown);
+}
+
+/**
+ * Whether a document keeps its number when it is moved to a date: the date is
+ * in the year the number was counted in, the fiscal year for a number of the
+ * 'year' shape and the calendar year for a GİB one. A continuous number
+ * belongs to no year.
+ *
+ * @param array    $document  series, number, issue_year, full_number
+ * @param string   $date      Y-m-d
+ * @param int|null $start     erp_number_years()
+ * @return bool
+ */
+function erp_number_year_holds($document, $date, $start = null)
+{
+    $year = (int) $document['issue_year'];
+
+    if ($year === 0) {
+        return true;
+    }
+
+    $own = erp_number_text('year', (string) $document['series'], $year, (int) $document['number']);
+    $style = ((string) $document['full_number'] === $own) ? 'year' : 'gib';
+
+    return erp_number_years($style, $date, $start)['row'] === $year;
 }
 
 /**
@@ -267,16 +307,18 @@ function erp_number_text($style, $series, $year, $number, $prefix = null, $paddi
  *
  * @param string $series
  * @param string $doc_kind   sales_invoice | proforma | waybill | collection | payment
- * @param int    $issue_year Numbering restarts each year, unless the numbers
- *                           are continuous (erp_number_style())
+ * @param string $issue_date The document's date, Y-m-d; '' for today. It says
+ *                           which year the number is counted in
+ *                           (erp_number_years()); a year alone would not,
+ *                           where the fiscal year starts inside it
  * @return array ['success' => bool, 'number' => int, 'full' => string, 'error' => string,
  *               'year' => int]  year: what the document stores as issue_year
  */
-function erp_next_number($series, $doc_kind, $issue_year = 0)
+function erp_next_number($series, $doc_kind, $issue_date = '')
 {
     $series = trim((string) $series);
     $style = erp_number_style();
-    $years = erp_number_years($style, $issue_year);
+    $years = erp_number_years($style, $issue_date);
     $number_year = $years['shown'];
 
     // The document stores the counter's year as its issue_year: a continuous

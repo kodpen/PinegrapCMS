@@ -125,14 +125,14 @@ function test_order_state_mails_say_only_what_is_still_true()
 
 function test_order_state_mails_restore_writes_to_whom_the_cancellation_wrote()
 {
-	$order = array('id' => 9, 'status' => 'complete', 'type' => '', 'billing_email_address' => 'ada@example.com');
+	$order = array('id' => 9, 'status' => 'complete', 'type' => '');
 
-	pg_assert_true(pg_order_state_restored_mail_due($order, true));
-	pg_assert_true(pg_order_state_restored_mail_due(array('status' => 'exported') + $order, true), 'restored to exported');
-	pg_assert_false(pg_order_state_restored_mail_due($order, false), 'the shop mails no cancellation');
-	pg_assert_false(pg_order_state_restored_mail_due(array('type' => 'marketplace') + $order, true), 'the marketplace tells its buyer');
-	pg_assert_false(pg_order_state_restored_mail_due(array('billing_email_address' => ' ') + $order, true), 'nobody to write to');
-	pg_assert_false(pg_order_state_restored_mail_due(array('status' => 'cancelled') + $order, true), 'cancelled again');
+	pg_assert_true(pg_order_state_restored_mail_due($order, true, 'ada@example.com'));
+	pg_assert_true(pg_order_state_restored_mail_due(array('status' => 'exported') + $order, true, 'ada@example.com'), 'restored to exported');
+	pg_assert_false(pg_order_state_restored_mail_due($order, false, 'ada@example.com'), 'the shop mails no cancellation');
+	pg_assert_false(pg_order_state_restored_mail_due(array('type' => 'marketplace') + $order, true, 'ada@example.com'), 'the marketplace tells its buyer');
+	pg_assert_false(pg_order_state_restored_mail_due($order, true, ''), 'nobody to write to');
+	pg_assert_false(pg_order_state_restored_mail_due(array('status' => 'cancelled') + $order, true, 'ada@example.com'), 'cancelled again');
 }
 
 function test_order_state_mails_know_a_cancellation_mail_that_did_not_go()

@@ -926,7 +926,10 @@ function erp_edoc_inbox_proposal($row)
         $warnings[] = lang(array('string' => 'Line(s) {var:1} are priced below a kuruş; each is kept as one unit of its amount, with the quantity and price in its description.', 'vars' => implode(', ', $mapped['folded'])));
     }
 
-    $built = erp_manual_lines_build($mapped['lines']);
+    // As the draft will be built: in whole units of a currency without
+    // decimals, the supplier's hundredths then a rounding.
+    $step = pg_currency_minor_step($currency);
+    $built = erp_manual_lines_build($mapped['lines'], $step);
 
     if ($built['error'] !== '') {
         $refusals[] = $built['error'];
@@ -967,7 +970,7 @@ function erp_edoc_inbox_proposal($row)
 
         if (!empty($refusals)) {
             // Already refused; the gap is a consequence, not a second reason.
-        } elseif ($gap > max(1, count($mapped['lines']))) {
+        } elseif ($gap > max(1, count($mapped['lines'])) * $step) {
             $refusals[] = lang(array(
                 'string' => 'The lines do not add up to the invoice (a difference of {var:1}). Enter it by hand from the PDF.',
                 'vars' => erp_money_out_currency($gap, $currency),

@@ -1830,7 +1830,7 @@ body.pg-proto { display: flex; flex-direction: column; margin: 0; overflow: hidd
 ' . $note . '
 ' . $notice . '
 ' . $main . '
-' . (($comments !== null) ? '<script type="application/json" id="pg-proto-comment-data">' . json_encode($comments, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . '</script>' . pg_js_bundle_tags('assets/js/pg_proto_comments.min.js') : '') . '
+' . (($comments !== null) ? '<script type="application/json" id="pg-proto-comment-data">' . json_encode($comments, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . '</script><script>' . pg_site_dates_js() . '</script>' . pg_js_bundle_tags('assets/js/pg_proto_comments.min.js') : '') . '
 <script>
 (function () {
     var frame = document.getElementById("pg-proto-frame");

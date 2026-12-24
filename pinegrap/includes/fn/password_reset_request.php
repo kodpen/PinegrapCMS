@@ -39,7 +39,8 @@ function pg_password_reset_request($email, $send_to, $set_password_url, $reset_e
         "SELECT
             user_id AS id,
             user_username AS username,
-            user_email AS email
+            user_email AS email,
+            user_role AS role
         FROM user
         WHERE user_email = '" . e($email) . "'" . pg_user_enabled_sql());
 
@@ -93,17 +94,24 @@ function pg_password_reset_request($email, $send_to, $set_password_url, $reset_e
         $kept_to_panel
         || !pg_account_email_send_reset($user['id'], $user['email'], $reset_link, $token['token'], $reset_email)
     ) {
-        email(array(
-            'to' => $user['email'],
-            'from_name' => ORGANIZATION_NAME,
-            'from_email_address' => EMAIL_ADDRESS,
-            'subject' => lang('Reset Password'),
-            'body' =>
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/outside_mail_language.php');
+
+        list($subject, $body) = pg_outside_mail_account_lang($kept_to_panel ? 0 : $user['role'], function () use ($reset_link) {
+            return array(
+                lang('Reset Password'),
                 lang('We received a request to reset your password. You can reset your password by clicking the link below.') . "\n" .
                 "\n" .
                 $reset_link . "\n" .
                 "\n" .
-                lang('If you did not make this request, then you may safely ignore this email, and your password will remain the same.'),
+                lang('If you did not make this request, then you may safely ignore this email, and your password will remain the same.'));
+        });
+
+        email(array(
+            'to' => $user['email'],
+            'from_name' => ORGANIZATION_NAME,
+            'from_email_address' => EMAIL_ADDRESS,
+            'subject' => $subject,
+            'body' => $body,
             'source' => 'account',
             'queue' => true,
             'secret' => true));

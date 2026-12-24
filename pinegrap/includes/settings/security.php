@@ -360,9 +360,9 @@ $security_parts['encryption'] = array('html' => $security_card('pgset-encryption
                             <input type="checkbox" class="pg-switch" value="1"' . $ecommerce_reset_encryption_key_disabled . ' id="ecommerce_reset_encryption_key" name="ecommerce_reset_encryption_key" aria-describedby="ecommerce_reset_encryption_key_help"/>
                             <label class="pg-text-2" for="ecommerce_reset_encryption_key">' . lang('Reset the encryption key') . '</label>
                         </div>
-                        <div class="form-text" id="ecommerce_reset_encryption_key_help">' . lang('Makes a new key in config.php and seals the stored secrets listed below again with it in the same save. Signed-in devices have to pair again.') . $ecommerce_reset_encryption_key_disabled_message . '</div>' . $encryption_key_reset_losses . '
+                        <div class="form-text" id="ecommerce_reset_encryption_key_help">' . lang('Makes a new key in config.php and seals the stored secrets listed below again with it in the same save. Signed-in devices have to pair again.') . ' ' . lang('Links already sent and codes already printed stop working, the codes of certificates among them.') . $ecommerce_reset_encryption_key_disabled_message . '</div>' . $encryption_key_reset_losses . '
                     </div>'))
-    + pg_security_fold_encryption(defined('ENCRYPTION_KEY') && (ENCRYPTION_KEY !== ''), extension_loaded('openssl'));
+    + pg_security_fold_encryption(pg_encryption_key_own() !== '', extension_loaded('openssl'));
 
 // ── The rows ──
 $security_rows = array();

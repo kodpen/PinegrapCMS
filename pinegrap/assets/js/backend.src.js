@@ -7402,6 +7402,8 @@ function change_email_campaign_profile_action() {
     $('#subscription_fields_row').removeClass('show');
     $('#booking_fields_row').removeClass('show');
     $('#credit_fields_row').removeClass('show');
+    $('#access_fields_row').removeClass('show');
+    $('#access_schedule_period_and_base').removeClass('show');
 
     var action = document.getElementById('action').options[document.getElementById('action').selectedIndex].value;
 
@@ -7471,6 +7473,11 @@ function change_email_campaign_profile_action() {
         case 'credit_expiring':
             $('#credit_fields_row').addClass('show');
             $('#standard_schedule_period_and_base').addClass('show');
+            break;
+
+        case 'access_ending':
+            $('#access_fields_row').addClass('show');
+            $('#access_schedule_period_and_base').addClass('show');
             break;
 
         default:
@@ -8090,6 +8097,30 @@ function pg_page_row(id, shown) {
     if (row) {
         row.classList.toggle('d-none', !shown);
     }
+}
+
+// Edit Page: the line under the submitter e-mail page is shown while the page
+// mails its comments past its access, as pg_comment_mails_past_access()
+// (comments.php) decides it: a folder that is not public and an e-mail page.
+function bindPageCommentReaders() {
+    var line = document.getElementById('comments_submitter_email_reads');
+    var folder = document.getElementById('folder');
+    var emailPage = document.querySelector('input[name="comments_submitter_email_page_id"]');
+
+    if (!line || !folder || !emailPage) {
+        return;
+    }
+
+    var draw = function () {
+        var option = folder.options[folder.selectedIndex];
+        var access = (option && option.getAttribute('data-access')) || 'public';
+
+        line.classList.toggle('d-none', (access === 'public') || !(parseInt(emailPage.value, 10) > 0));
+    };
+
+    folder.addEventListener('change', draw);
+    emailPage.addEventListener('change', draw);
+    draw();
 }
 
 // The page type picker and Edit Page's comments switch. Called once by the

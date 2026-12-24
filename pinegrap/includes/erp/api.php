@@ -46,6 +46,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // The module's own helpers: the API entry does not load them for us.
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_resources.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_account_prices.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_documents.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_stock.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_stock_plan.php');
@@ -224,6 +225,7 @@ function erp_openapi_objects()
 {
     return array(
         'ErpAccount' => 'erp_api_account_schema',
+        'ErpAccountPrice' => 'erp_api_account_price_schema',
         'ErpAccountTransaction' => 'erp_api_account_transaction_schema',
         'ErpInvoice' => 'erp_api_invoice_schema',
         'ErpInvoiceRecurrence' => 'erp_api_invoice_recurrence_schema',
@@ -358,6 +360,57 @@ function erp_api_routes()
         ),
 
         array(
+            'id' => 'erp.accounts.prices.list',
+            'method' => 'GET',
+            'path' => '/erp/accounts/{id}/prices',
+            'scope' => 'erp:read',
+            'handler' => 'erp_api_account_prices_list',
+            'returns' => array('list' => 'ErpAccountPrice'),
+            'summary' => 'An account\'s own prices',
+            'description' => 'The products an account buys at a price or a discount of its own, by product id. price (null for none) wins over discount_rate; net_price is what the account pays. All are in minor units of the store currency, never the account\'s, and on the same tax basis as the catalogue price. Every other product is sold to it at the account\'s discount_rate off (GET /erp/accounts/{id}). While that account has a price_account_id, these rows are kept but not used: read the other account\'s.',
+            'params' => array_merge(array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'product_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only this product\'s row, if it has one.'),
+            ), $paging),
+        ),
+
+        array(
+            'id' => 'erp.accounts.prices.set',
+            'method' => 'POST',
+            'path' => '/erp/accounts/{id}/prices',
+            'scope' => 'erp:write',
+            'handler' => 'erp_api_account_prices_set',
+            'dry_run' => true,
+            'returns' => array('changed' => 'integer', 'prices' => 'ErpAccountPrice[]'),
+            'summary' => 'Set an account\'s own prices',
+            'description' => 'Puts products on the account\'s price list or changes their terms, all of them or none; products not named stay as they are. An item is the product\'s whole terms: a price or discount left out is cleared. Refused with 422: a supplier-only account, one that uses another account\'s prices, a product that is gone or in the Recycle Bin. changed counts the products whose terms moved; prices is each product named, as it stands now.',
+            'params' => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'prices', 'in' => 'body', 'type' => 'list', 'max_items' => 500, 'required' => true, 'of' => array(
+                    'product_id' => 'integer',
+                    'price' => 'integer',
+                    'discount_rate' => 'number',
+                ), 'description' => 'One or more of {product_id, price, discount_rate}; each product once, with a price, a discount or both (the price wins). price is in minor units of the store currency, 1 to 2147483647; discount_rate is a percentage off the list price, up to 100, kept to three decimal places.'),
+            ),
+        ),
+
+        array(
+            'id' => 'erp.accounts.prices.remove',
+            'method' => 'POST',
+            'path' => '/erp/accounts/{id}/prices/remove',
+            'scope' => 'erp:write',
+            'handler' => 'erp_api_account_prices_remove',
+            'dry_run' => true,
+            'returns' => array('removed' => 'integer', 'not_listed' => 'integer[]'),
+            'summary' => 'Take products off an account\'s prices',
+            'description' => 'Takes the products named off the account\'s price list, all of them or none; it then buys them at its discount_rate off the list price. The products themselves are not touched. not_listed names those that had no row, so a repeated call is safe. A supplier-only account and one that uses another account\'s prices are refused with 422.',
+            'params' => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'product_ids', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 500, 'required' => true, 'description' => 'The products to take off.'),
+            ),
+        ),
+
+        array(
             'id' => 'erp.accounts.create',
             'method' => 'POST',
             'path' => '/erp/accounts',
@@ -388,6 +441,7 @@ function erp_api_routes()
                 array('name' => 'payment_days', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 3650, 'description' => 'Days from an invoice date to its due date. 0 leaves it to the store default.'),
                 array('name' => 'notes', 'in' => 'body', 'type' => 'string', 'max_length' => 2000),
                 array('name' => 'credit_limit', 'in' => 'body', 'type' => 'money', 'min' => 0, 'description' => 'The most the account may owe, in minor units of the store currency. 0 or left out is no limit.'),
+                array('name' => 'discount_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 100, 'description' => 'The account\'s discount, as a percentage, on every product without a price or a discount agreed for it. Sales only.'),
                 array('name' => 'invoice_email', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Where invoices are e-mailed when that is not the main address.'),
                 array('name' => 'language', 'in' => 'body', 'type' => 'string', 'max_length' => 16, 'description' => 'The language quotes, invoices without an order, purchase orders, payment reminders and reconciliation letters are written in, as one of the language codes the site is served in (its own included), such as en or pt-BR. Any other code is refused. Empty or left out is the site\'s own language.'),
                 array('name' => 'opening_balance', 'in' => 'body', 'type' => 'money', 'description' => 'Minor units, in the card currency. Positive: the account owes the store. Negative: the store owes the account.'),
@@ -430,6 +484,7 @@ function erp_api_routes()
                 array('name' => 'invoice_email', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Where invoices are e-mailed when that is not the main address. Empty clears it.'),
                 array('name' => 'language', 'in' => 'body', 'type' => 'string', 'max_length' => 16, 'description' => 'The language quotes, invoices without an order, purchase orders, payment reminders and reconciliation letters are written in, as one of the language codes the site is served in (its own included), such as en or pt-BR. Any other code is refused. Empty goes back to the site\'s own language.'),
                 array('name' => 'price_account_id', 'in' => 'body', 'type' => 'int', 'min' => 0, 'nullable' => true, 'description' => 'Uses the prices of: the account whose agreed prices and account discount this account buys at instead of its own; null or 0 uses its own. One hop only: refused when the chosen account uses another account\'s prices itself, or while other accounts use this account\'s prices.'),
+                array('name' => 'discount_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'max' => 100, 'description' => 'The account\'s discount, as a percentage, on every product without a price or a discount agreed for it; 0 for none. Sales only.'),
             ),
         ),
 

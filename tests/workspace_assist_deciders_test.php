@@ -101,7 +101,7 @@ function test_workspace_assist_deciders_one_and_all_approvals()
 	$apply = workspace_assist_deciders_test_source('ws_assist_decide_apply');
 	pg_assert_contains("ws_ai_viewer((int) \$job['actor_id'])", $apply);
 	pg_assert_contains('ws_change_apply($actor, (int) $id, $by_app)', $apply);
-	pg_assert_contains('ws_assist_deciding(true)', $apply);
+	pg_assert_contains("ws_assist_deciding(((int) \$by > 0) ? 'person' : true)", $apply, 'an approval is a person\'s, the end of the time is not');
 }
 
 function test_workspace_assist_deciders_one_refusal()

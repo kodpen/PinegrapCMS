@@ -314,7 +314,7 @@ $event_pages[] = array(
     'search'   => false,
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your registration'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your registration'), 'event'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('registration_detail'),

@@ -88,6 +88,9 @@ function get_order_form($properties) {
     // form, before prices turn into amounts.
     $reference_prices = (count($products) > 0) ? pg_price_reference_page(pg_price_reference_page_items($products, $discounted_product_prices)) : array();
 
+    // preorder_label: "Pre-order, ships from <date>", '' when none runs.
+    $products = pg_preorder_label_rows($products);
+
     if ($layout_type == 'system') {
         
         // set $shippable_products to false until we determine that there is at least one shippable product
@@ -195,7 +198,7 @@ function get_order_form($properties) {
                             // if the product is available then prepare various info
                             if ($available == TRUE) {
                                 $quantity_selections_exist = true;
-                                $output_order_field = $form->output_field(array('type'=>'text', 'name'=>'product_' . $product['id'], 'value'=>$product['default_quantity'], 'size'=>'2', 'maxlength'=>'9', 'class'=>'software_input_text', 'aria-label'=>pg_sw_quantity_label(($product['short_description'] != '') ? $product['short_description'] : $product['name'])));
+                                $output_order_field = $form->output_field(array('type'=>'text', 'inputmode'=>'numeric', 'autocomplete'=>'off', 'name'=>'product_' . $product['id'], 'value'=>$product['default_quantity'], 'size'=>'2', 'maxlength'=>'9', 'class'=>'software_input_text', 'aria-label'=>pg_sw_quantity_label(($product['short_description'] != '') ? $product['short_description'] : $product['name'])));
                                 $non_donations_exist = true;
                             }
                             
@@ -337,7 +340,7 @@ function get_order_form($properties) {
                     $output_products .= 
                         '<tr class="products data row_' . ($row_count % 2) . '">
                             <td class="mobile_left" style="vertical-align: top">' . $edit_button . h($product['name']) . '</td>
-                            <td class="mobile_right mobile_width" style="vertical-align: top">' . $product['full_description'] . '</td> 
+                            <td class="mobile_right mobile_width" style="vertical-align: top">' . $product['full_description'] . pg_preorder_note_html($product['preorder_label']) . '</td> 
                             <td class="mobile_left" style="vertical-align: top; text-align: right; white-space: nowrap">' . $output_price . '</td>';
 
                     if ($device_type == 'mobile') {
@@ -483,6 +486,8 @@ function get_order_form($properties) {
                         $label .= ' - ' . h($message);
                     }
 
+                    $label .= h(pg_preorder_list_text($product['preorder_label']));
+
                     $product_labels[$product['id']] = $label;
                     $product_skus[$product['id']] = h($product['name']);
                 }
@@ -541,7 +546,7 @@ function get_order_form($properties) {
                     $output_quantity_row =
                         '<tr id="quantity_row">
                             <td><strong><label for="quantity_' . $page_id . '">' . lang('Qty') . ':</label></strong></td>
-                            <td>' . $form->output_field(array('type'=>'number', 'name'=>'quantity', 'id'=>'quantity_' . $page_id, 'size'=>'3', 'maxlength'=>'9', 'min'=>'1', 'max'=>'999999999', 'value'=>'1', 'class'=>'software_input_text')) . '</td>
+                            <td>' . $form->output_field(array('type'=>'text', 'inputmode'=>'numeric', 'autocomplete'=>'off', 'name'=>'quantity', 'id'=>'quantity_' . $page_id, 'size'=>'3', 'maxlength'=>'9', 'value'=>'1', 'class'=>'software_input_text')) . '</td>
                         </tr>';
                 }
 
@@ -933,6 +938,8 @@ function get_order_form($properties) {
                     
                     $label .= ' - ' . h($message);
                 }
+
+                $label .= h(pg_preorder_list_text($product['preorder_label']));
 
                 $product_labels[$product['id']] = $label;
                 $product_skus[$product['id']] = h($product['name']);

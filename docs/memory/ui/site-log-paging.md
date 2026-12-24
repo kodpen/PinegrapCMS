@@ -25,7 +25,7 @@ module: site_log_list
 - `get_file.php` writes with `pg_log_lang()` (#3661) and loads `lang()` itself (`core/lang-loader.md`).
 - A writer with no user passes the literal `'UNKNOWN'` (or `''`), never `lang('UNKNOWN')`: the translated word is not what `pg_log_actor()` recognises (#3661). `view_waf_log.php` still matches both for older rows.
 - Lines name the record, not an id (`tests/site_log_named_lines_test.php`).
-- `tests/site_log_language_test.php` lists the writers (moved over or checked), scans `includes/api` and fails on a bare literal or on `log_activity(lang(` in a visitor file.
+- `tests/site_log_language_test.php` lists the writers (moved over or checked), scans `includes/api` and fails on a bare literal or on `log_activity(lang(` in a visitor file. `tests/visitor_log_language_test.php` reads every file a visitor's request reaches ([[log-line-language]]).
 
 ## What is left of #2054?
 - The main menu panels' markup (about 170 KB per panel screen).

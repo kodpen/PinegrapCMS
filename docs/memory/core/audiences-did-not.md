@@ -6,7 +6,7 @@ module: audiences
 
 ## Who does "did not" leave out?
 - Every contact with the e-mail address of a contact who did it, not only that contact: `pg_audience_sql_did()` (`includes/fn/audiences.php`), as a campaign's excluded group works by address. A contact without an address is judged alone.
-- Rules: "Sent a form" no, "Has bought" no, "Bought a product" and "Bought from a product group" no, "Last order" not within the days.
+- Rules: "Sent a form" no, "Has bought" no, "Bought a product" and "Bought from a product group" no, "Last order" not within the days, and the "no" side of the rules about bookings (`commerce/booking-group-rules.md`).
 
 ## Why?
 - A visitor who is not signed in gets a contact of their own with each form and each order. The group "in the fair's group, did not send the form" kept the imported contact of somebody who had answered, so the follow-up asked them again (#19087).
