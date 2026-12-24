@@ -171,7 +171,7 @@ function test_sms_number_variants()
 		pg_assert_same('905321234567', pg_sms_number($variant), $variant);
 	}
 
-	pg_assert_same(array('+4915112345678', '004915112345678'), pg_sms_number_variants('4915112345678'));
+	pg_assert_same(array('+4915112345678', '004915112345678', '4915112345678', '49015112345678', '+49015112345678', '0049015112345678', '15112345678', '015112345678'), pg_sms_number_variants('4915112345678'));
 	pg_assert_same(array(), pg_sms_number_variants('abc'));
 	pg_assert_same(pg_sms_number_variants('905321234567'), pg_iys_number_variants('905321234567'));
 	pg_assert_same(array(), pg_iys_number_variants('4915112345678'));

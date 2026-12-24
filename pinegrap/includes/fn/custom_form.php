@@ -214,11 +214,12 @@ function pg_cf_fields_ask_mobile($fields, $query = array())
  * @param bool       $asks_mobile    pg_cf_fields_ask_mobile()
  * @param mixed      $contact_number the visitor's contacts.mobile_phone, or ''
  * @param bool|null  $sms_ready      pg_sms_ready(), read when null
+ * @param string|array $country      the contact's, as pg_sms_number() takes it
  * @return bool
  */
-function pg_cf_sms_question_drawn($asks_mobile, $contact_number, $sms_ready = null)
+function pg_cf_sms_question_drawn($asks_mobile, $contact_number, $sms_ready = null, $country = '')
 {
-    return pg_consent_sms_offered($asks_mobile || pg_consent_sms_number_known($contact_number), $sms_ready);
+    return pg_consent_sms_offered($asks_mobile || pg_consent_sms_number_known($contact_number, $country), $sms_ready);
 }
 
 /**
@@ -238,7 +239,7 @@ function pg_cf_drop_sms_question($fields, $contact, $query = array())
     foreach ($fields as $key => $field) {
         if (!is_array($field) || !isset($field['contact_field']) || pg_cf_contact_column($field['contact_field'])
             || (string)$field['contact_field'] === '') continue;
-        if ($drawn === null) $drawn = pg_cf_sms_question_drawn(pg_cf_fields_ask_mobile($fields, $query), $number);
+        if ($drawn === null) $drawn = pg_cf_sms_question_drawn(pg_cf_fields_ask_mobile($fields, $query), $number, null, pg_sms_contact_countries($contact));
         if (!$drawn) unset($fields[$key]);
     }
     return $fields;
@@ -272,15 +273,16 @@ function pg_cf_sms_start_value($contact)
  * @param bool  $asked  a visible choice field bound to opt_in_sms
  * @param mixed $number the contact's mobile_phone after the save
  * @param mixed $posted the field's posted value
+ * @param string|array $country the contact's, as pg_sms_number() takes it
  * @return array
  */
-function pg_cf_sms_answers($asked, $number, $posted)
+function pg_cf_sms_answers($asked, $number, $posted, $country = '')
 {
     if (is_array($posted)) {
         $posted = in_array('1', array_map('strval', array_filter($posted, 'is_scalar')), true) ? '1' : '0';
     }
     $ticked = is_scalar($posted) && ((int)$posted === 1);
-    return pg_consent_sms_answers($asked, pg_consent_sms_number_known($number), $ticked ? '1' : '0');
+    return pg_consent_sms_answers($asked, pg_consent_sms_number_known($number, $country), $ticked ? '1' : '0');
 }
 
 /**

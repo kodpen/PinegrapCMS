@@ -3859,7 +3859,7 @@ function connections_contact_page($page, $id, $may_manage) {
 			$test_to = '';
 
 			if (defined('USER_CONTACT_ID') && USER_CONTACT_ID) {
-				$digits = pg_sms_number((string) db_value("SELECT mobile_phone FROM contacts WHERE id = '" . (int) USER_CONTACT_ID . "'"));
+				$digits = pg_sms_contact_number((int) USER_CONTACT_ID);
 				$test_to = ($digits !== '') ? '+' . $digits : '';
 			}
 

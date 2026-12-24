@@ -1107,20 +1107,24 @@ function pg_contact_merge_set(array $keep, array $merged, array $columns, $weak)
  * What IYS last said, for the contact that stays: a refusal of any of the
  * contacts wins over an approval. The e-mail answer is about the address,
  * which the contacts share; the SMS answer is about a mobile number, so only
- * the contacts with the number that stays are asked. Pure.
+ * the contacts with the number that stays are asked, each number read by its
+ * contact's own country; a refusal also counts where the number can be the
+ * same by another country's rule (pg_sms_number_near()). Pure.
  *
  * @param array  $keep
  * @param array  $merged newest first
  * @param string $mobile the mobile number the contact has after the merge
+ * @param string|array $country the country it is then read by
  * @return array column => value, only the columns that change
  */
-function pg_contact_merge_iys(array $keep, array $merged, $mobile)
+function pg_contact_merge_iys(array $keep, array $merged, $mobile, $country = '')
 {
-    $number = function ($value) {
-        $plain = pg_sms_number($value);
+    $number = function ($value, $country) {
+        $plain = pg_sms_number($value, $country);
 
         return ($plain !== '') ? $plain : trim((string) $value);
     };
+    $stays = $number($mobile, $country);
     $changed = array();
 
     foreach (array('iys_email_status', 'iys_sms_status') as $column) {
@@ -1133,7 +1137,8 @@ function pg_contact_merge_iys(array $keep, array $merged, $mobile)
         foreach (array_merge(array($keep), $merged) as $row) {
             $said = (string) ($row[$column] ?? '');
 
-            if (($column === 'iys_sms_status') && ($number($row['mobile_phone'] ?? '') !== $number($mobile))) {
+            if (($column === 'iys_sms_status') && ($number($row['mobile_phone'] ?? '', pg_sms_contact_countries($row)) !== $stays)
+                && (($said !== 'refused') || !pg_sms_number_near($row['mobile_phone'] ?? '', $stays))) {
                 continue;
             }
 
@@ -1200,7 +1205,7 @@ function pg_contact_merge_columns(array $keep, array $merged, array $exclude)
         }
     }
 
-    return $changed + pg_contact_merge_iys($keep, $merged, $changed['mobile_phone'] ?? ($keep['mobile_phone'] ?? ''));
+    return $changed + pg_contact_merge_iys($keep, $merged, $changed['mobile_phone'] ?? ($keep['mobile_phone'] ?? ''), pg_sms_contact_countries($changed + $keep));
 }
 
 /**

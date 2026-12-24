@@ -541,7 +541,7 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
 
         case 'ticket':
             $row = db_item(
-                "SELECT orders.billing_email_address AS email, orders.billing_phone_number AS phone, orders.contact_id,
+                "SELECT orders.billing_email_address AS email, orders.billing_phone_number AS phone, orders.billing_country AS country, orders.contact_id,
                     event_tickets.calendar_event_id AS subject_id, event_tickets.state" . $order_type . "
                 FROM event_tickets
                 JOIN orders ON orders.id = event_tickets.order_id
@@ -558,7 +558,7 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
             // recipient and contact. The number is the member's contact's.
             $member = pg_feedback_course_member($data);
             $row = ($member === null) ? null : db_item(
-                "SELECT user.user_email AS email, contacts.mobile_phone AS phone, user.user_contact AS contact_id, '" . $id . "' AS subject_id
+                "SELECT user.user_email AS email, contacts.mobile_phone AS phone, contacts.home_country, contacts.business_country, user.user_contact AS contact_id, '" . $id . "' AS subject_id
                 FROM user
                 LEFT JOIN contacts ON contacts.id = user.user_contact
                 WHERE (" . $member[0] . " = '" . e((string) $member[1]) . "')" . (($member[0] === 'user.user_email') ? " AND (user.user_email <> '')" : '') . "
@@ -567,7 +567,7 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
 
         case 'form':
             $row = db_item(
-                "SELECT contacts.email_address AS email, contacts.mobile_phone AS phone, forms.contact_id, forms.page_id AS subject_id, user.user_email
+                "SELECT contacts.email_address AS email, contacts.mobile_phone AS phone, contacts.home_country, contacts.business_country, forms.contact_id, forms.page_id AS subject_id, user.user_email
                 FROM forms
                 LEFT JOIN contacts ON contacts.id = forms.contact_id
                 LEFT JOIN user ON user.user_id = forms.user_id
@@ -580,7 +580,7 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
             break;
 
         case 'order':
-            $row = db_item("SELECT billing_email_address AS email, billing_phone_number AS phone, contact_id, 0 AS subject_id, status AS state" . $order_type . " FROM orders WHERE id = '" . $id . "'");
+            $row = db_item("SELECT billing_email_address AS email, billing_phone_number AS phone, billing_country AS country, contact_id, 0 AS subject_id, status AS state" . $order_type . " FROM orders WHERE id = '" . $id . "'");
 
             if (is_array($row)) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
@@ -595,7 +595,7 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
 
         case 'conversation':
             $row = pg_schema_has('ws_mail_conversations') ? db_item(
-                "SELECT ws_mail_conversations.customer_email AS email, contacts.mobile_phone AS phone, ws_mail_conversations.contact_id,
+                "SELECT ws_mail_conversations.customer_email AS email, contacts.mobile_phone AS phone, contacts.home_country, contacts.business_country, ws_mail_conversations.contact_id,
                     ws_mail_conversations.box_id AS subject_id, ws_mail_conversations.status AS state
                 FROM ws_mail_conversations
                 LEFT JOIN contacts ON contacts.id = ws_mail_conversations.contact_id
@@ -607,10 +607,15 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
                 "SELECT email, phone, name, contact_id, place_id AS subject_id, staff_user_id, state, cleared_at
                 FROM waiting_tickets
                 WHERE id = '" . $id . "'") : null;
+
+            // Kept as E.164 digits when the number was taken.
+            if (is_array($row)) {
+                $row['phone'] = pg_sms_dial((string) $row['phone']);
+            }
             break;
 
         case 'periodic':
-            $row = db_item("SELECT email_address AS email, mobile_phone AS phone, id AS contact_id, 0 AS subject_id FROM contacts WHERE id = '" . (int) ($data['contact_id'] ?? 0) . "'");
+            $row = db_item("SELECT email_address AS email, mobile_phone AS phone, home_country, business_country, id AS contact_id, 0 AS subject_id FROM contacts WHERE id = '" . (int) ($data['contact_id'] ?? 0) . "'");
             break;
     }
 
@@ -618,8 +623,10 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
         return array();
     }
 
-    // A counter sale's buyer gave the phone at the till, for the sale.
-    $row['phone'] = pg_order_is_counter_sale($row) ? '' : pg_sms_number((string) ($row['phone'] ?? ''));
+    // A counter sale's buyer gave the phone at the till, for the sale. Any
+    // other number is read by the order's billing country or the contact's.
+    $row['phone'] = pg_order_is_counter_sale($row) ? '' : pg_sms_number((string) ($row['phone'] ?? ''), array_merge(array((string) ($row['country'] ?? '')), pg_sms_contact_countries($row)));
+    unset($row['country'], $row['home_country'], $row['business_country']);
 
     if (empty($row['contact_id']) && ((string) ($row['email'] ?? '') !== '')) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');

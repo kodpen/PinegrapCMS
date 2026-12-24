@@ -1051,7 +1051,7 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
     // contact has a mobile number; it starts from the person's last SMS
     // answer in the consent log, ticked when there is none.
     $sms_offered = ($mode === 'edit')
-        || pg_consent_sms_offered(pg_consent_sms_number_known(pg_consent_sms_contact_number($contact_id)));
+        || pg_consent_sms_offered(pg_consent_sms_contact_known($contact_id));
 
     $lf = new liveform('email_preferences');
     $submitted = $lf->field_in_session('token');

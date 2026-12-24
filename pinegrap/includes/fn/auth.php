@@ -490,7 +490,7 @@ function pg_member_consent_answers($form, array $opts, $opt_in, $contact_id)
 
     if (!empty($opts['sms_opt_in_asked'])) {
         $answers += pg_consent_sms_answers(true,
-            pg_consent_sms_number_known(pg_consent_sms_contact_number($contact_id)),
+            pg_consent_sms_contact_known($contact_id),
             $form->get_field_value('opt_in_sms'));
     }
 

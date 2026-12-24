@@ -649,15 +649,16 @@ function pg_consent_checkout_person($email, $user_id, $contact_id)
  * @param mixed $ghost   $_SESSION['software']['ghost']
  * @param mixed $phone   the billing phone number written to the order
  * @param mixed $posted  the posted opt_in_sms, '1' when ticked
+ * @param mixed $country the billing country written to the order
  * @return array  "channel:purpose" => bool, for pg_consent_log_checkout()
  */
-function pg_consent_checkout_sms_answers($shown, $ghost, $phone, $posted)
+function pg_consent_checkout_sms_answers($shown, $ghost, $phone, $posted, $country = '')
 {
     if ($ghost || !is_scalar($shown) || ((string) $shown !== '1')) {
         return array();
     }
 
-    return pg_consent_sms_answers(true, pg_consent_sms_number_known($phone), $posted);
+    return pg_consent_sms_answers(true, pg_consent_sms_number_known($phone, $country), $posted);
 }
 
 /**
@@ -714,12 +715,13 @@ function pg_consent_sms_offered($has_number, $sms_ready = null)
  * Whether a stored or posted number is one an SMS can go to
  * (pg_sms_number()). Pure.
  *
- * @param mixed $number  contacts.mobile_phone, or the posted value
+ * @param mixed        $number  contacts.mobile_phone, or the posted value
+ * @param string|array $country the person's, as pg_sms_number() takes it
  * @return bool
  */
-function pg_consent_sms_number_known($number)
+function pg_consent_sms_number_known($number, $country = '')
 {
-    return function_exists('pg_sms_number') && is_scalar($number) && (pg_sms_number((string) $number) !== '');
+    return function_exists('pg_sms_number') && is_scalar($number) && (pg_sms_number((string) $number, $country) !== '');
 }
 
 /**
@@ -817,20 +819,15 @@ function pg_consent_sms_checkout_row($form)
 }
 
 /**
- * The mobile number a contact holds, '' for none.
+ * Whether a contact holds a mobile number an SMS can go to, read by the
+ * contact's own country (pg_sms_contact_number()).
  *
  * @param int $contact_id
- * @return string
+ * @return bool
  */
-function pg_consent_sms_contact_number($contact_id)
+function pg_consent_sms_contact_known($contact_id)
 {
-    $contact_id = (int) $contact_id;
-
-    if ($contact_id <= 0) {
-        return '';
-    }
-
-    return (string) db_value("SELECT mobile_phone FROM contacts WHERE id = '" . $contact_id . "'");
+    return function_exists('pg_sms_contact_number') && (pg_sms_contact_number((int) $contact_id) !== '');
 }
 
 
@@ -1794,7 +1791,7 @@ function pg_privacy_erase_scope(array $found)
     $rows = array_values($found['contacts']);
 
     if ($scope['order_ids']) {
-        $rows = array_merge($rows, db_items("SELECT billing_phone_number FROM orders WHERE " . _pg_privacy_export_in('id', $scope['order_ids'])));
+        $rows = array_merge($rows, db_items("SELECT billing_phone_number, billing_country FROM orders WHERE " . _pg_privacy_export_in('id', $scope['order_ids'])));
     }
 
     $scope['phones'] = pg_privacy_export_phones($rows);
