@@ -14,7 +14,7 @@ module: shipping, delivery_problems, delivery_scorecard, delivery_tower_passes
 
 ## Which lists keep another carrier?
 - The pickup request groups labels by service and the carrier on the parcel's row: a guess from the number's shape would book a second pickup.
-- The tracking job and the carrier webhook read the row's own carrier because they fill it in when it is empty; the marketplace link reads the code alone (`shipment-method-carrier.md`).
+- The tracking job and the carrier webhook read the row's own carrier: they compare the service's answer with it to decide what to write; the marketplace link reads the code alone (`shipment-method-carrier.md`).
 - Nothing measured is kept under "Carrier not known": the scorecard is read on every view, and the nightly summary, which left such parcels out, is rebuilt whole the next night.
 - Pick waves group addresses not sent yet by the carrier chosen on the method, and their choices are read from the same column.
 
