@@ -127,6 +127,7 @@
     "Waiting: {var:1} of {var:2} approved": "En attente : {var:1} sur {var:2} approuvés",
     "Waitlist": "Mettre sur liste d’attente",
     "Waitlisted": "Sur liste d’attente",
+    "Waits for \"Send Campaign\"": "Attend « Envoyer la campagne »",
     "Waits for a reply": "Attend une réponse",
     "Waits for the database upgrade": "Attend la mise à niveau de la base de données",
     "Waits for the database upgrade.": "Attend la mise à niveau de la base de données.",

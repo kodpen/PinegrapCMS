@@ -128,6 +128,7 @@
     "Waiting: {var:1} of {var:2} approved": "En espera: {var:1} de {var:2} aprobados",
     "Waitlist": "Poner en lista de espera",
     "Waitlisted": "En lista de espera",
+    "Waits for \"Send Campaign\"": "Espera a \"Enviar campaña\"",
     "Waits for a reply": "Espera una respuesta",
     "Waits for the database upgrade": "Espera la actualización de la base de datos",
     "Waits for the database upgrade.": "Espera la actualización de la base de datos.",
