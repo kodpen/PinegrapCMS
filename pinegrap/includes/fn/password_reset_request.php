@@ -92,7 +92,7 @@ function pg_password_reset_request($email, $send_to, $set_password_url, $reset_e
 
     if (
         $kept_to_panel
-        || !pg_account_email_send_reset($user['id'], $user['email'], $reset_link, $token['token'], $reset_email)
+        || !pg_account_email_send_reset($user['id'], $user['email'], $reset_link, $token['token'], $reset_email, $user['role'])
     ) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/outside_mail_language.php');
 

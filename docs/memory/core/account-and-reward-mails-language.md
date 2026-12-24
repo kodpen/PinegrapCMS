@@ -14,5 +14,6 @@ module: referral, widgets_account, form_subscription
 
 ## And the affiliate sign-up mails and "Confirm your subscription"?
 - "Affiliate Sign Up Confirmation", the automatic "Welcome to the Affiliate Program" and `pg_fs_send_confirmation()` go through `pg_outside_mail_lang()` with the page's language first; the confirmation link opens in the language of the e-mail.
+- A confirmation page that is not translated still carries the `lang` and `dir` of the language it is mailed in (`pg_tr_mail_html_lang()`).
 
 Related: [[outside-mails-language]], [[reader-language]]
