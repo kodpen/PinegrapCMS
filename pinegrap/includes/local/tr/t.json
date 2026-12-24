@@ -8392,6 +8392,7 @@
     "The quote was e-mailed.": "Teklif e-postayla gönderildi.",
     "The quote was signed and is accepted.": "Teklif imzalandı ve kabul edildi.",
     "The quote was turned into an invoice; changes are made on the invoice.": "Teklif faturaya dönüştü; değişiklikler faturada yapılır.",
+    "The quote we send you says how and when to pay, before you confirm the order.": "Size gönderdiğimiz teklifte, siparişi onaylamanızdan önce nasıl ve ne zaman ödeyeceğiniz yazar.",
     "The quote's lines could not be read.": "Teklifin satırları okunamadı.",
     "The range is not one in A1 notation, such as B2:D40.": "Aralık A1 biçiminde değil; örneğin B2:D40 yazın.",
     "The rate limit is a whole number of requests a minute, from 1 to 6000.": "Hız sınırı, dakikada 1 ile 6000 arası tam bir istek sayısıdır.",

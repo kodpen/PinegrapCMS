@@ -7836,6 +7836,7 @@
     "The quote was e-mailed.": "Le devis a été envoyé par e-mail.",
     "The quote was signed and is accepted.": "Le devis a été signé et est accepté.",
     "The quote was turned into an invoice; changes are made on the invoice.": "Le devis a été transformé en facture ; les changements se font sur la facture.",
+    "The quote we send you says how and when to pay, before you confirm the order.": "Le devis que nous vous envoyons indique comment et quand payer, avant que vous confirmiez la commande.",
     "The quote's lines could not be read.": "Impossible de lire les lignes du devis.",
     "The range is not one in A1 notation, such as B2:D40.": "La plage n’est pas en notation A1, comme B2:D40.",
     "The rate limit is a whole number of requests a minute, from 1 to 6000.": "La limite de requêtes est un nombre entier de requêtes par minute, de 1 à 6000.",

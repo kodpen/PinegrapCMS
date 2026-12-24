@@ -7849,6 +7849,7 @@
     "The quote was e-mailed.": "La cotización se envió por correo.",
     "The quote was signed and is accepted.": "La cotización se firmó y está aceptada.",
     "The quote was turned into an invoice; changes are made on the invoice.": "La cotización se convirtió en factura; los cambios se hacen en la factura.",
+    "The quote we send you says how and when to pay, before you confirm the order.": "La cotización que le enviamos indica cómo y cuándo pagar, antes de que confirme el pedido.",
     "The quote's lines could not be read.": "No se pudieron leer las líneas de la cotización.",
     "The range is not one in A1 notation, such as B2:D40.": "El rango no está en notación A1, como B2:D40.",
     "The rate limit is a whole number of requests a minute, from 1 to 6000.": "El límite de frecuencia es un número entero de peticiones por minuto, de 1 a 6000.",
