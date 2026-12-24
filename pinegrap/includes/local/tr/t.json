@@ -4702,6 +4702,7 @@
     "The e-mail from the kind's text; change it as needed.": "Başvuru türünün metninden hazırlanan e-posta; gerektiği gibi değiştirin.",
     "The e-mail goes first, then the data is erased.": "Önce e-posta gider, ardından veriler silinir.",
     "The e-mail goes first; the person's data is erased right after it.": "Önce e-posta gider; kişinin verileri hemen ardından silinir.",
+    "The e-mail goes out in this language: {var:1}. Write your changes in it.": "E-posta şu dilde gidecek: {var:1}. Değişikliklerinizi bu dilde yazın.",
     "The e-mail goes to the address of the request.": "E-posta başvurunun adresine gider.",
     "The e-mail goes to the people on the task on {var:1}.": "E-posta {var:1} tarihinde görevdeki kişilere gider.",
     "The e-mail goes to the people on the task within a few minutes.": "E-posta birkaç dakika içinde görevdeki kişilere gider.",

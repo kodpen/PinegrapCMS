@@ -835,14 +835,15 @@ function pg_passkey_email_code_send($account, $purpose = 'add')
 
     $site = (defined('HOSTNAME_SETTING') && (HOSTNAME_SETTING !== '')) ? (string) HOSTNAME_SETTING : (string) ORGANIZATION_NAME;
 
-    // Sent now, not queued: the person waits for it on the page. Marked
-    // secret, so the code stays out of the failure log and notice.
-    $sent = email(array(
-        'to'                 => $email,
-        'from_name'          => ORGANIZATION_NAME,
-        'from_email_address' => EMAIL_ADDRESS,
-        'subject'            => ($purpose === 'recovery') ? lang('Your code for new recovery codes') : lang('Your code for adding a passkey'),
-        'body'               =>
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/outside_mail_language.php');
+
+    // Staff read it as their screen is, a customer in their page's or the
+    // site's language.
+    $role = (int) db_value("SELECT user_role FROM user WHERE user_id = '" . (int) $account['id'] . "'");
+
+    list($subject, $body) = pg_outside_mail_account_lang($role, function () use ($purpose, $site, $code) {
+        return array(
+            ($purpose === 'recovery') ? lang('Your code for new recovery codes') : lang('Your code for adding a passkey'),
             (($purpose === 'recovery')
                 ? lang(array('string' => 'Your code for new recovery codes for your account at {var:1}:', 'vars' => $site))
                 : lang(array('string' => 'Your code for adding a passkey to your account at {var:1}:', 'vars' => $site))) . "\n"
@@ -851,7 +852,17 @@ function pg_passkey_email_code_send($account, $purpose = 'add')
             . "\n"
             . lang('It works for 10 minutes.') . "\n"
             . "\n"
-            . lang('If you did not ask for it, change your password now: whoever asked for it knows your password and is signed in to your account.'),
+            . lang('If you did not ask for it, change your password now: whoever asked for it knows your password and is signed in to your account.'));
+    });
+
+    // Sent now, not queued: the person waits for it on the page. Marked
+    // secret, so the code stays out of the failure log and notice.
+    $sent = email(array(
+        'to'                 => $email,
+        'from_name'          => ORGANIZATION_NAME,
+        'from_email_address' => EMAIL_ADDRESS,
+        'subject'            => $subject,
+        'body'               => $body,
         'secret'             => true));
 
     if (!$sent) {

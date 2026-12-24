@@ -3208,14 +3208,22 @@ function pg_affiliate_approve($contact_id, $user_id)
     // form's own welcome does.
     $_SESSION['software']['affiliate_welcome']['affiliate_code'] = $affiliate_code;
 
+    // The affiliate reads it, not whoever approves.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/outside_mail_language.php');
+    pg_auto_campaign_renderer_language();
+
+    list($subject, $body) = pg_outside_mail_lang(array('contact_id' => $contact_id, 'email' => $contact['email_address']), function () {
+        return array(lang('Welcome to the Affiliate Program'), pg_tr_email(get_affiliate_welcome_screen()));
+    });
+
     email(array(
         'to' => $contact['email_address'],
         'bcc' => AFFILIATE_EMAIL_ADDRESS,
         'from_name' => ORGANIZATION_NAME,
         'from_email_address' => EMAIL_ADDRESS,
-        'subject' => lang('Welcome to the Affiliate Program'),
+        'subject' => $subject,
         'format' => 'html',
-        'body' => get_affiliate_welcome_screen()));
+        'body' => $body));
 
     pg_announce('affiliate.approved', pg_affiliate_approved_event($contact_id, $affiliate_code, (string) $contact['affiliate_name']));
 
