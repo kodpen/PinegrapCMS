@@ -6,9 +6,9 @@
  * (includes/fn/comment_announce.php): once, at the first publishing, whatever
  * path publishes it. The claim, the stamps written without a mail, who is
  * written to, the messages kept while they are built, the general job's read
- * of what a cut run left, the paths, and the upgrade step 11.0.356. What
- * needs a database (two saves at once, a run cut in between, the step run
- * twice) is run in a sandbox instead.
+ * of what a cut run left, and the paths, before the column is there too. What
+ * needs a database (two saves at once, a run cut in between) is run in a
+ * sandbox instead.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -167,4 +167,18 @@ function test_comment_announce_api_dry_run_asks_the_stamp()
 
 	pg_assert_contains("'emails'  => \$publishing && pg_comment_announce_would_mail(\$id)", $source);
 	pg_assert_contains("(int) \$row['announced_timestamp'] === 0", pg_test_function_source('pg_comment_announce_would_mail'));
+}
+
+// Files land before the upgrade adds the column: until then the e-mails go
+// out as they did, and no statement names it.
+function test_comment_announce_without_the_column()
+{
+	$announce = pg_test_function_source('pg_comment_announce');
+	$ready = strpos($announce, 'if (!pg_comment_announce_ready()) {');
+	$claim = strpos($announce, 'pg_comment_announce_claim(');
+
+	pg_assert_true(($ready !== false) && ($claim !== false) && ($ready < $claim), 'the stamp is asked only once the column is there');
+	pg_assert_contains("(pg_comment_announce_ready() ? 'comments.announced_timestamp' : '0 AS announced_timestamp')", pg_test_function_source('pg_comment_announce_row'));
+	pg_assert_contains('if (!pg_comment_announce_ready() ||', pg_test_function_source('pg_comment_announce_missed'), 'the general job waits for it');
+	pg_assert_contains('if (pg_comment_announce_ready()) {', comment_announce_test_source('includes/import/write_comment.php'));
 }

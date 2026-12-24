@@ -842,7 +842,6 @@ CREATE TABLE `comments` (
   `remote_actor` varchar(255) NOT NULL DEFAULT '',
   `remote_id` varchar(255) NOT NULL DEFAULT '',
   `like_count` int(10) unsigned NOT NULL DEFAULT 0,
-  `announced_timestamp` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `page_id` (`page_id`),
   KEY `item_id` (`item_id`),

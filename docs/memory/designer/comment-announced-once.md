@@ -28,6 +28,9 @@ module: comment_announce
 - A reply to a form submission has no page: never announced, its stamp stays 0.
 - The Recycle Bin holds pages, not comments, so a restored page's comments keep their stamps.
 
+## What about a site before the upgrade?
+- Files land first: without the column (`pg_comment_announce_ready()`) a publish mails as it did before, each time, and nothing stamps or sweeps.
+
 ## What does the upgrade step do?
 - Every published comment takes its writing time (1 when it has none), in slices of 5,000 rows, only where the stamp is 0, so a rerun changes nothing and a cut run goes on.
 - A comment hidden before the update cannot be told from one that waits: shown again, it is announced once more.
