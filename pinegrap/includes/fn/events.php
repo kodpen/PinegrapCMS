@@ -368,6 +368,8 @@ function pg_event_workspace_events()
         'customer.reorder_due',
         'customer.hot',
         'customer.returned',
+        'affiliate.applied',
+        'affiliate.approved',
         'subscription.failed',
         'subscription.renewed',
         'subscription.cancelled',

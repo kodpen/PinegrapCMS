@@ -549,6 +549,28 @@ function erp_invoice_form_keep_currency($currency_options, $stored)
 }
 
 /**
+ * The smallest unit of each currency a document can be in that has none
+ * smaller than a whole one, for a form's script to round as the save does.
+ *
+ * @param array $codes currency codes, empty ones passed over
+ * @return array code => step in hundredths
+ */
+function erp_invoice_form_currency_steps($codes)
+{
+    $steps = array();
+
+    foreach ($codes as $code) {
+        $code = strtoupper(trim((string) $code));
+
+        if (($code !== '') && (pg_currency_minor_step($code) > 1)) {
+            $steps[$code] = pg_currency_minor_step($code);
+        }
+    }
+
+    return $steps;
+}
+
+/**
  * The currency a saved form names.
  *
  * With foreign currencies switched on it is the Currency box. With them off
@@ -695,15 +717,7 @@ function erp_invoice_form_cards($liveform, $options = array())
 
     $columns = !empty($options['columns']);
 
-    // The smallest unit of each currency the document can be in, for the
-    // editor to round as the save does (erp_manual_lines_build()).
-    $currency_steps = array();
-    foreach (array_merge(array($base, (string) ($options['stored']['currency'] ?? '')), array_values(erp_fx_currency_options())) as $code) {
-        $code = strtoupper(trim((string) $code));
-        if (($code !== '') && (pg_currency_minor_step($code) > 1)) {
-            $currency_steps[$code] = pg_currency_minor_step($code);
-        }
-    }
+    $currency_steps = erp_invoice_form_currency_steps(array_merge(array($base, $options['stored']['currency'] ?? ''), array_values(erp_fx_currency_options())));
 
     return '
     <div id="erp_invoice_editor"' . ($columns ? ' class="row"' : '') . '

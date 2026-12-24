@@ -22,7 +22,10 @@ function test_phone_customer_hunt_search_sql()
 {
 	$sql = pg_phone_search_or_sql(array('mobile_phone', 'home_phone'), '+90 532 111 22 33');
 
-	pg_assert_same(' OR ' . pg_sms_number_sql('mobile_phone') . " LIKE '%5321112233%' OR " . pg_sms_number_sql('home_phone') . " LIKE '%5321112233%'", $sql);
+	// The digits in their order stand before the dear comparison without
+	// the separators.
+	$loose = " LIKE '%5%3%2%1%1%1%2%2%3%3%' AND ";
+	pg_assert_same(' OR (mobile_phone' . $loose . pg_sms_number_sql('mobile_phone') . " LIKE '%5321112233%') OR (home_phone" . $loose . pg_sms_number_sql('home_phone') . " LIKE '%5321112233%')", $sql);
 	pg_assert_same($sql, pg_phone_search_or_sql(array('mobile_phone', 'home_phone'), '0532-111-2233'), 'one number, however it is written');
 	pg_assert_same('', pg_phone_search_or_sql(array('mobile_phone'), 'Ayşe'), 'a name adds nothing');
 	pg_assert_same('', pg_phone_search_or_sql(array('mobile_phone'), '532'), 'too short to tell');

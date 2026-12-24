@@ -718,11 +718,14 @@ function pg_audience_sql_condition(array $c, $now, array &$params)
             return '(' . implode(($op === 'yes') ? ' OR ' : ' AND ', $bought) . ')';
 
         case 'left_cart':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale.php');
             $params[] = $since;
 
+            // A cart left open on the till carries the cashier's own contact.
             return pg_audience_sql_in("SELECT orders.contact_id FROM orders"
                 . " INNER JOIN order_items ON order_items.order_id = orders.id"
-                . " WHERE orders.status = 'incomplete' AND orders.contact_id <> 0 AND orders.last_modified_timestamp >= ?", true);
+                . " WHERE orders.status = 'incomplete' AND orders.contact_id <> 0 AND orders.last_modified_timestamp >= ?"
+                . pg_counter_sale_left_out_sql('orders'), true);
 
         case 'returned':
             $params[] = $since;

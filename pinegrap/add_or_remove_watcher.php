@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
 validate_token_field();
 
@@ -59,10 +60,17 @@ $query =
     FROM page
     WHERE page_id = ?";
 $result = db_q($query, array((string) $page_id)) or output_error('Query failed.');
-// A page that does not exist (or none given) has no comments to watch: it
-// stops at the check below, as a page with comments turned off does.
-$row = mysqli_fetch_assoc($result) ?: array('page_name' => '', 'page_type' => '', 'folder_id' => 0, 'comments' => 0,
-    'comments_label' => '', 'comments_watcher_email_page_id' => 0);
+$row = mysqli_fetch_assoc($result);
+
+// A page the visitor may not open is answered as one that does not exist. One
+// that opens to whoever signs in, or goes on as a guest, is asked for below.
+if (!$row || (pg_page_for_visitor($page_id, '', true) === null)) {
+    if ($row) {
+        log_activity(pg_log_lang(array('string' => 'access denied to add or remove watcher for page ({var:1}) because user does not have access to view page', 'vars' => $row['page_name'])), $_SESSION['sessionusername'] ?? '');
+    }
+
+    pg_page_not_found();
+}
 
 $page_name = $row['page_name'];
 $page_type = $row['page_type'];
