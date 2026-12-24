@@ -286,9 +286,9 @@ function ws_flow_run_waiting_for($step)
     } elseif (ws_flow_delay_key_until($key) > 0) {
         $out['for'] = 'delay';
         $out['until'] = ws_flow_time(ws_flow_delay_key_until($key));
-    } elseif (ws_flow_retry_key_until($key) > 0) {
+    } elseif ((ws_flow_retry_key_until($key) > 0) || (ws_flow_again_key_until($key) > 0)) {
         $out['for'] = 'retry';
-        $out['until'] = ws_flow_time(ws_flow_retry_key_until($key));
+        $out['until'] = ws_flow_time(max(ws_flow_retry_key_until($key), ws_flow_again_key_until($key)));
     } elseif (ws_flow_hours_key_until($key) > 0) {
         $out['for'] = 'hours';
         $out['until'] = ws_flow_time(ws_flow_hours_key_until($key));

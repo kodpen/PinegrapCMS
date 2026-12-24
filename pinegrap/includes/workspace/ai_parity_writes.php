@@ -246,6 +246,7 @@ function ws_ai_parity_writes()
             'workspace.flow_runs.cancel'        => 'owed:a run of a flow cancelled',
             'workspace.flow_runs.step_retry'    => 'owed:a failed box of a run tried again or skipped',
             'workspace.flow_runs.step_skip'     => 'owed:a failed box of a run tried again or skipped',
+            'workspace.flow_runs.retry_failed'  => 'owed:the failed runs of a box tried again together',
         ),
         'mail' => array(
             'workspace.mail_conversations.update'        => 'propose_change:mail_state',

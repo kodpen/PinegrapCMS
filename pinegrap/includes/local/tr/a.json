@@ -3554,6 +3554,7 @@
     "A rule cannot use this group itself, directly or through another group filled by rules.": "Bir kural bu grubun kendisini, doğrudan ya da kurallarla dolan başka bir grup üzerinden kullanamaz.",
     "A run can be about one record of this kind, such as an order or a customer.": "Bir çalışma bu türden tek bir kayıtla ilgili olabilir; örneğin bir sipariş ya da bir müşteri.",
     "A run ended while reading it": "Bir çalışma bunu okurken sona erdi",
+    "A run is kept {var:1} days after it ended.": "Bir çalıştırma, bittikten sonra {var:1} gün saklanır.",
     "A run is started only in a public or private channel you read and the owner of the flow may write in.": "Bir çalıştırma yalnız okuyabildiğiniz ve akışın sahibinin yazabildiği genel ya da özel bir kanalda başlatılır.",
     "A run of a flow failed": "Bir akış çalıştırması başarısız oldu",
     "A run of a workspace flow ended done: the run (as GET /workspace/flow-runs/{id} gives it, without its boxes, access or can_cancel) and result, the box that finished last (an end box passed over). Names, sentences and values only for a run of a public channel; a cancelled run is announced as workspace.flow.run.cancelled": "Bir çalışma alanı akışının çalıştırması tamamlanarak bitti: çalıştırma (GET /workspace/flow-runs/{id} ile verildiği haliyle, kutuları, erişimi ya da can_cancel olmadan) ve sonuç, en son biten kutu (atlanan bir bitiş kutusu). Adlar, cümleler ve değerler yalnızca herkese açık bir kanalın çalıştırması için; iptal edilen çalıştırma workspace.flow.run.cancelled olarak bildirilir",
