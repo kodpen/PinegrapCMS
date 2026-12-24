@@ -9516,6 +9516,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         return $render_not_found();
     }
 
+    // A counter sale belongs to its buyer: its user_id is the cashier.
+    $order['user_id'] = pg_order_rights_user_id($order);
+
     // Order ids are sequential, so an arbitrary visitor must never see an order.
     // Only the logged-in owner, or the visitor whose session just completed
     // this order (guest checkout stores user_id = 0 and submit_order.php

@@ -1,7 +1,7 @@
 ---
 name: counter-sale-order-history
-description: My Account's Order History lists an account's site orders and the counter sales made to its contact, not the sales a cashier rang up; who a channel takes as the customer of a counter sale
-module: widgets_account
+description: A counter sale belongs to its buyer - My Account's Order History, the order's page, summary and files, and the customer a Workspace channel names; a till's open cart is no saved cart
+module: widgets_account, widgets, product_form_uploads
 ---
 
 ## Whose Order History does a counter sale stand in?
@@ -16,7 +16,9 @@ module: widgets_account
 ## Who is the customer of a counter sale in a Workspace channel?
 - `ws_watch_order_customer()`: the order's contact and that contact's account (`pg_order_rights_user_id()`); neither for a walk-in sale, no account for a contact without one.
 
-## Who may print the order summary?
-- `order_invoice_print.php`: the account the same function names, or an administrator.
+## Whose are the order's page, summary and files?
+- The buyer's, as the list: the Order View widget, the classic view order page, `order_invoice_print.php` and the files of the product form answers (`pg_pfu_file_lines()`) take the account from `pg_order_rights_user_id()`. A new page of an order does the same.
+- `get_file.php` has no `pg_schema_has()`, so `pg_pfu_file_lines()` looks for `orders.type` itself and gives the function whole rows.
+- The page needs nothing of its own for a counter sale: without a recipient no shipping card is drawn.
 
 Related: docs/memory/commerce/order-access-contact.md, docs/memory/core/staff-who-is-customer-hunt.md, docs/memory/commerce/counter-sale-overview.md

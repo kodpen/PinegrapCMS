@@ -192,7 +192,8 @@ function get_view_order_screen_body($properties)
     // A payment the service has not settled yet (a bank debit still
     // processing, a PayPal payment under review).
     $payment_confirming_note = pg_order_payment_confirming_note($row);
-    $order_user_id = $row['user_id'];
+    // A counter sale belongs to its buyer: its user_id is the cashier.
+    $order_user_id = pg_order_rights_user_id(array('id' => $order_id, 'user_id' => $row['user_id']));
     $reference_code = $row['reference_code'];
 
     // The discount, tax and total the order was charged, or the visitor's

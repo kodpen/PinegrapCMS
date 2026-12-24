@@ -3,9 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * A counter sale (orders.type 'local') keeps the cashier in user_id and its
- * buyer in contact_id: My Account's Order History lists it for the buyer, the
- * pages that open from the list let the buyer in, and a channel takes the
- * buyer, not the cashier, as its customer.
+ * buyer in contact_id. It belongs to its buyer: My Account's Order History, the
+ * order's page, its summary and its files, and the customer a channel names.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -50,6 +49,8 @@ function _csoh_run($script)
 	return pg_test_php_run(<<<'PHP'
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$pdo->exec("CREATE TABLE form_data (order_id INTEGER, order_item_id INTEGER, file_id INTEGER, form_id INTEGER)");
+$pdo->exec("INSERT INTO form_data VALUES (101, 1, 501, 0), (102, 2, 502, 0), (103, 3, 503, 0), (105, 4, 505, 0), (888, 5, 508, 0), (102, 0, 509, 0)");
 $pdo->exec("CREATE TABLE user (user_id INTEGER, user_contact INTEGER)");
 $pdo->exec("CREATE TABLE orders (id INTEGER, user_id INTEGER, contact_id INTEGER, type TEXT, status TEXT, erp_account_id INTEGER)");
 $pdo->exec("INSERT INTO user VALUES (1, 10), (2, 20), (3, 0)");
@@ -63,8 +64,10 @@ $pdo->exec("INSERT INTO orders VALUES
 	(109, 3, 0, NULL, 'complete', 0)");
 function csoh_rows($sql) {
 	global $pdo;
+	if (strpos($sql, 'SHOW COLUMNS') === 0) { return array(array('Field' => 'type')); }
 	return $pdo->query(str_replace('<=>', 'IS', $sql))->fetchAll(PDO::FETCH_ASSOC);
 }
+function db_items($sql) { return csoh_rows($sql); }
 function db_item($sql) { $rows = csoh_rows($sql); return $rows ? $rows[0] : null; }
 function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; }
 function pg_schema_has($table, $column = '') { return true; }
@@ -74,6 +77,7 @@ function csoh_ids($user_id) {
 PHP
 		. _csoh_function('includes/fn/order_completion.php', 'pg_order_rights_user_id')
 		. _csoh_function('includes/fn/order_completion.php', 'pg_order_rights_orders_sql')
+		. str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');", '', _csoh_function('includes/fn/product_form_uploads.php', 'pg_pfu_file_lines'))
 		. _csoh_function('includes/workspace/watch.php', 'ws_watch_order_customer')
 		. "\n" . $script);
 }
@@ -149,4 +153,44 @@ function test_counter_sale_printed_summary_asks_the_buyer()
 
 	pg_assert_contains("\$order['user_id'] = pg_order_rights_user_id(\$order);", $source, 'the account the rights belong to');
 	pg_assert_true(strpos($source, 'pg_order_rights_user_id($order)') < strpos($source, '$order_lookup_refused ='), 'before the check');
+}
+
+function test_counter_sale_files_belong_to_the_buyer()
+{
+	$lines = _csoh_run(<<<'PHP'
+$out = array();
+foreach (array(501, 502, 503, 505, 508, 509) as $id) {
+	$out[] = array_map(function ($line) { return array((int) $line['order_id'], (int) $line['order_user_id'], (string) $line['order_status']); }, pg_pfu_file_lines($id));
+}
+echo json_encode($out);
+PHP
+	);
+
+	if ($lines === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		array(array(101, 1, 'complete')),
+		array(array(102, 2, 'complete')),
+		array(array(103, 0, 'complete')),
+		array(array(105, 2, 'complete')),
+		array(array(888, 0, '')),
+		array(),
+	), $lines, 'a site order, a counter sale, a walk-in sale, a second site order, an order that is gone, no cart line');
+}
+
+function test_counter_sale_order_pages_belong_to_the_buyer()
+{
+	$designed = _csoh_function('includes/fn/widgets.php', '_render_system_widget_order_view');
+	$read = "\$order['user_id'] = pg_order_rights_user_id(\$order);";
+
+	pg_assert_contains($read, $designed, 'the Order View widget');
+	pg_assert_true(strpos($designed, $read) < strpos($designed, '$is_owner = '), 'before the check');
+
+	$classic = _csoh_source('get_view_order_screen_content.php');
+	$read = "\$order_user_id = pg_order_rights_user_id(array('id' => \$order_id, 'user_id' => \$row['user_id']));";
+
+	pg_assert_contains($read, $classic, 'the classic page');
+	pg_assert_true(strpos($classic, $read) < strpos($classic, 'pg_order_view_owner_matches('), 'before the check');
 }
