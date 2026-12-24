@@ -170,3 +170,17 @@ function test_product_form_pieces_cart_checks_required_fields_at_checkout()
 {
 	pg_assert_contains('pg_product_form_cart_missing($oid)', pfp_test_cart_save(), 'a cup is sold without its required text');
 }
+
+// A placed order shows what was answered: the pages ask the saved answers,
+// never whether today's product has a form.
+function test_product_form_order_pages_ask_the_answers()
+{
+	foreach (array('get_view_order_screen_content.php' => 2, 'get_order_receipt.php' => 2, 'get_order_receipt_in_plain_text.php' => 1) as $file => $times) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+
+		pg_assert_same($times, substr_count($source, 'pg_product_form_order_pieces('), $file);
+		pg_assert_same(0, preg_match('/if \(\$form == 1\)/', $source), $file);
+	}
+
+	pg_assert_same(0, pg_product_form_order_pieces(0, 'One Form per Quantity', 3), 'no line');
+}

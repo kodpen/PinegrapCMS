@@ -1801,6 +1801,7 @@ function ws_claude_draft_accept($viewer, $draft_id)
     }
 
     ws_message_touch($draft['message_id']);
+    ws_change_new_decided('draft:' . (int) $draft['id'], (int) $draft['message_id']);
 
     return array('ok' => true, 'error' => '', 'task_id' => (int) $result['task_id']);
 }
@@ -1851,6 +1852,7 @@ function ws_claude_draft_dismiss($viewer, $draft_id)
     }
 
     ws_message_touch($draft['message_id']);
+    ws_change_new_decided('draft:' . (int) $draft['id'], (int) $draft['message_id']);
 
     return array('ok' => true, 'error' => '');
 }

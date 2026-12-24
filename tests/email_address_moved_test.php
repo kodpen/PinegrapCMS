@@ -95,8 +95,8 @@ function test_member_address_change_keeps_an_unsubscribe()
 	$source = _email_moved_source('email_preferences.php');
 
 	pg_assert_contains("\$stored_opt_in = (int) db_value(\"SELECT opt_in FROM contacts WHERE id = '\" . (int) \$contact_id . \"'\");", $source, 'the opt-in before the save');
-	pg_assert_contains("if ( (\$user_id > 0) && pg_email_given(\$current_email_address, \$liveform->get_field_value('email_address')) && !((\$opt_in_saved === '1') && pg_email_opt_in_answered(\$stored_opt_in, \$opt_in_saved)) ) { \$address_opted_out = pg_email_keep_opt_out((int) \$contact_id, \$liveform->get_field_value('email_address'), true, !\$contact_unasked); }", $source, 'the address keeps its opt-out');
-	pg_assert_contains("if (pg_sw_posted_control(\$pg_controls, 'opt_in') && !(\$address_opted_out && (\$opt_in_saved === '1'))) {", $source, 'no yes is recorded for it');
+	pg_assert_contains("if ( (\$user_id > 0) && pg_email_given(\$current_email_address, \$liveform->get_field_value('email_address')) && !((\$opt_in_saved === '1') && (\$answer['ticked_now'] || pg_email_opt_in_answered(\$stored_opt_in, \$opt_in_saved))) ) { \$address_opted_out = pg_email_keep_opt_out((int) \$contact_id, \$liveform->get_field_value('email_address'), true, !\$contact_unasked); }", $source, 'the address keeps its opt-out');
+	pg_assert_contains("if ((\$opt_in_saved !== null) && !(\$address_opted_out && (\$opt_in_saved === '1'))) {", $source, 'no yes is recorded for it');
 }
 
 // A contact that started at 0 because nobody was asked has refused nothing:
@@ -387,7 +387,7 @@ function test_affiliate_sign_up_address_change_keeps_an_unsubscribe()
 
 	pg_assert_contains($keep, $source, 'the opt-out holds');
 	pg_assert_contains("pg_email_move_waiting_mail(\$current_contact_email, \$liveform->get_field_value('email_address')); pg_audit_site_record('update', 'contacts', (int) \$contact_id, \$audit_before);", $source, 'the waiting e-mails, then the audit line');
-	pg_assert_contains("\$contact_id = mysqli_insert_id(db::\$con); // The form asks for no opt-in, so an opt-out of the address stays. pg_email_keep_opt_out((int) \$contact_id, \$liveform->get_field_value('email_address'), true);", $source, 'a contact made here');
+	pg_assert_contains("\$contact_id = mysqli_insert_id(db::\$con); // An opt-out of the address holds for the new contact as well; its // own 0 is none. pg_email_keep_opt_out((int) \$contact_id, \$liveform->get_field_value('email_address'), true, false);", $source, 'a contact made here');
 	pg_assert_contains("pg_email_move_bookings((int) \$user_id, \$current_user_email, \$liveform->get_field_value('email_address'));", $source, 'the account\'s coming bookings');
 	pg_assert_contains('contacts.email_address AS contact_email,', $source, 'the contact\'s own address, not the account\'s');
 }

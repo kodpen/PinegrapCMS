@@ -18,7 +18,7 @@ module: whatsapp_webhook
 - `whatsapp_inbox` (step 11.0.198, approved in #9085): one row per wamid (`INSERT IGNORE` on the UNIQUE key, so Meta's second delivery is neither kept nor announced again). Kept only while the card's switch is on.
 - Text: the text, a caption, a document's name, a button's or list item's title, a reaction's emoji, a place's name; cut at 4096. Media keeps Meta's media id and type only (not downloaded).
 - Contact: the newest contact whose mobile phone is the number however typed (`pg_sms_number_variants()`, `pg_sms_number_sql()`), else the contact of the same WhatsApp user id's last message (a username without a number).
-- Bell: action `whatsapp_message` (title the text, order_total the sender, form_id the row), role below 3; the user role needs the contacts right and the row's contact in one of its contact groups (`pg_notification_whatsapp_visible()`, `pg_contact_owner_sql()`), so an unmatched number is staff only; module Shop (`pg_notification_module()`); it opens the contact, else Contacts. No device banner.
+- Bell: action `whatsapp_message` (title the text, order_total the sender, form_id the row), role below 3; the user role needs the contacts right and the row's contact in one of its contact groups (`pg_notification_whatsapp_visible()`, `pg_contact_owner_sql()`), so an unmatched number is staff only; module Shop (`pg_notification_module()`); it opens the contact, else Contacts. Devices: `workspace/customer-message-wakes-device.md`.
 - History: source `whatsapp` of the Workspace customer history (`workspace-customer-history.md`), contacts right and a contact the reader may open (`ws_customer_history_whatsapp_contact()`; `customers:read` over the API), detail sender and text.
 - A new text, tapped button or list item (`text`, `button`, `interactive`) that is a stop word alone (`pg_whatsapp_inbox_stops()`, `pg_sms_is_stop_word()`) from a number writes the SMS marketing refusal (`pg_sms_stop_refusal()`, owner #9286); a second delivery writes none.
 - With the Workspace on and a channel named on the card it also becomes a conversation there (`workspace/mail-phone-conversations.md`).
@@ -27,6 +27,6 @@ module: whatsapp_webhook
 - A new wamid's message is announced as `whatsapp.received` after the bell notice (WA7, #9372): flows start on "A WhatsApp message arrived" and the API's webhooks get it (`workspace/workspace-flows-whatsapp-box.md`).
 
 ## How was it verified?
-- `tests/whatsapp_webhook_test.php` (events, states, template changes, notice, bell, history, wiring), `privacy_erase_test.php`, `contact_holders_test.php`. No database or Meta account: the step, the writes and a real post were not run.
+- `tests/whatsapp_webhook_test.php` (events, states, template changes, notice, bell, history, wiring), `privacy_erase_test.php`, `contact_holders_test.php`. Sandbox posts ran (#19705); no Meta account.
 
 Related: docs/memory/platform/whatsapp-connection.md, docs/memory/platform/whatsapp-outbox-queue.md, docs/memory/platform/whatsapp-cloud-api-webhooks.md

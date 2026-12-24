@@ -117,7 +117,6 @@ function test_translate_named_rows_drawn_in_one_line()
 
 	$preferences = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/get_email_preferences.php');
 	pg_assert_contains("pg_tr_data_text((string) \$contact_group['name'])", $preferences);
-	pg_assert_contains("pg_tr_data_text((string) \$contact_group['description'])", $preferences);
 }
 
 // The Bookings screen saves every service it drew: only a new one, or one

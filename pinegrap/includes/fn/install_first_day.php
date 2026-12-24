@@ -356,6 +356,14 @@ function pg_install_mark_new_site($now)
     return pg_config_text_claim(pg_session_new_installation_name(), '', (string) (int) $now);
 }
 
+// Known video players wait for the visitor's answer to the cookie notice on
+// a new site (includes/fn/consent_players.php). A running site and a restored
+// backup keep what they have.
+function pg_install_players_wait_write()
+{
+    return pg_config_text_claim(pg_consent_players_setting_name(), '', '1');
+}
+
 // A purpose posted by the Design step's chips: one of the launch journey's
 // purposes, '' for none or anything else. Pure.
 function pg_install_site_purpose($value)

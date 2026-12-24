@@ -809,7 +809,7 @@ function pg_privacy_request_gather_mode($kind)
  * @param string $mode  export | erase
  * @param array  $raw   counts (section => rows) | tables (pg_privacy_erase_run())
  * @param int    $own   rows of privacy_requests that are the request answered
- * @return array  found | deleted, kept: name => rows
+ * @return array  found | deleted, kept, answered: name => rows
  */
 function pg_privacy_request_gather_lists($mode, array $raw, $own = 0)
 {
@@ -819,13 +819,16 @@ function pg_privacy_request_gather_lists($mode, array $raw, $own = 0)
 
     if ($mode === 'erase') {
         $labels = pg_privacy_erase_labels();
-        $lists = array('deleted' => array(), 'kept' => array());
+        $lists = array('deleted' => array(), 'kept' => array(), 'answered' => array());
 
         foreach ((isset($raw['tables']) && is_array($raw['tables'])) ? $raw['tables'] : array() as $key => $table) {
             $rows = (int) ($table['rows'] ?? 0) - (($key === 'privacy_requests') ? max(0, (int) $own) : 0);
 
             if ($rows > 0) {
-                $add($lists[(($table['action'] ?? '') === 'delete') ? 'deleted' : 'kept'], (string) ($labels[$key] ?? $key), $rows);
+                // A submission other people answered stays for them, not
+                // because a law keeps it.
+                $list = ($key === 'kept_forms') ? 'answered' : ((($table['action'] ?? '') === 'delete') ? 'deleted' : 'kept');
+                $add($lists[$list], (string) ($labels[$key] ?? $key), $rows);
             }
         }
 
@@ -882,7 +885,8 @@ function pg_privacy_request_gather(array $request, array $operator, array $choic
     if ($mode === 'erase') {
         $dry = pg_privacy_erase($input, $operator, false, (int) $request['id']);
 
-        return array('people' => $dry['found']['people'] ?? array(), 'choice' => $choice, 'left' => (int) ($dry['left'] ?? 0), 'mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry, 1), 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array());
+        return array('people' => $dry['found']['people'] ?? array(), 'choice' => $choice, 'left' => (int) ($dry['left'] ?? 0), 'mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry, 1), 'requests' => isset($dry['requests']) ? $dry['requests'] : array(), 'links' => isset($dry['links']) ? $dry['links'] : array(),
+            'threads' => $dry['threads'], 'bookings' => $dry['bookings']);
     }
 
     $found = pg_privacy_export_find($input);
@@ -921,7 +925,7 @@ function pg_privacy_request_gather_line($gathered)
     $records = 0;
     $sections = 0;
 
-    foreach (array('found', 'deleted', 'kept') as $list) {
+    foreach (array('found', 'deleted', 'kept', 'answered') as $list) {
         foreach ((array) ($gathered['lists'][$list] ?? array()) as $rows) {
             $records += (int) $rows;
             $sections++;
@@ -1022,6 +1026,7 @@ function pg_privacy_request_answer_text($kind, $name, $site, array $lists)
     $found = (array) ($lists['found'] ?? array());
     $deleted = (array) ($lists['deleted'] ?? array());
     $kept = (array) ($lists['kept'] ?? array());
+    $answered = (array) ($lists['answered'] ?? array());
     $parts = array(($name !== '') ? lang(array('string' => 'Hello {var:1},', 'vars' => array($name))) : lang('Hello,'));
 
     switch ($kind) {
@@ -1036,7 +1041,7 @@ function pg_privacy_request_answer_text($kind, $name, $site, array $lists)
             break;
 
         case 'erasure':
-            if (!$deleted && !$kept) {
+            if (!$deleted && !$kept && !$answered) {
                 $parts[] = lang('You asked us to erase your personal data. We keep no personal data about you, so there was nothing to erase.');
                 break;
             }
@@ -1046,6 +1051,10 @@ function pg_privacy_request_answer_text($kind, $name, $site, array $lists)
             if ($kept) {
                 $parts[] = lang('The law obliges us to keep these records; your name and contact details in them have been replaced:');
                 $parts[] = $lines($kept);
+            }
+
+            if ($answered) {
+                $parts[] = lang('What you wrote on a public page and other people answered keeps its place with their answers; your name, texts and files in it have been removed.');
             }
             break;
 
@@ -1096,6 +1105,26 @@ function pg_privacy_request_answer_stepper(array $steps, $open, array $items)
     }
 
     return $html . '</ol>';
+}
+
+/**
+ * What the gather step of an erasure says under its lists: the answers of
+ * other people that stay or go, and the bookings still to come it cancels.
+ *
+ * @param array $gathered pg_privacy_request_gather()
+ * @return string markup, '' for none
+ */
+function _pg_privacy_request_gather_notes(array $gathered)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_kept_threads.php');
+
+    $lines = array_values(array_filter(pg_privacy_thread_notes((array) ($gathered['threads'] ?? array())), 'strlen'));
+
+    foreach ((array) ($gathered['bookings'] ?? array()) as $booking) {
+        $lines[] = lang(array('string' => 'A coming booking will be cancelled: {var:1}', 'vars' => array(implode(' · ', array_filter(array(pg_booking_agenda_time($booking['start_at'], true), $booking['service'], $booking['staff']), 'strlen')))));
+    }
+
+    return $lines ? '<p class="pg-text-meta mt-3 mb-0">' . implode('<br>', array_map('h', $lines)) . '</p>' : '';
 }
 
 /**
@@ -1205,7 +1234,9 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
     } elseif ($erase) {
         $gather = (!empty($lists['deleted']) ? '<h6 class="pg-title-status">' . h(lang('What is erased')) . '</h6>' . _pg_privacy_request_gather_kv($lists['deleted']) : '')
             . (!empty($lists['kept']) ? '<h6 class="pg-title-status">' . h(lang('What the law keeps, with the personal fields replaced')) . '</h6>' . _pg_privacy_request_gather_kv($lists['kept']) : '')
-            . ((empty($lists['deleted']) && empty($lists['kept'])) ? '<p class="pg-text-2 mb-0">' . h(lang('Nothing of this person was found.')) . '</p>' : '');
+            . (!empty($lists['answered']) ? '<h6 class="pg-title-status">' . h(lang('What stays with other people\'s answers, without the person\'s name, texts and files')) . '</h6>' . _pg_privacy_request_gather_kv($lists['answered']) : '')
+            . _pg_privacy_request_gather_notes($gathered)
+            . ((empty($lists['deleted']) && empty($lists['kept']) && empty($lists['answered'])) ? '<p class="pg-text-2 mb-0">' . h(lang('Nothing of this person was found.')) . '</p>' : '');
     } else {
         $ids = ((int) $request['contact_id'] > 0) ? 'contact_id=' . (int) $request['contact_id'] : (((int) $request['user_id'] > 0) ? 'user_id=' . (int) $request['user_id'] : '');
         $gather = (!empty($lists['found']) ? _pg_privacy_request_gather_kv($lists['found']) : '<p class="pg-text-2">' . h(lang('Nothing of this person was found.')) . '</p>')

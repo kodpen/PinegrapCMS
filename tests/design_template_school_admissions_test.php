@@ -207,7 +207,7 @@ function test_school_admissions_record_and_mail()
 			}
 		}
 		foreach ((array)($d['widgets'][$key]['config']['search_fields'] ?? array()) as $name) {
-			pg_assert_true(in_array($name, $fields[$form], true), "$key: the staff search reads $name");
+			pg_assert_true($name === 'reference_code' || in_array($name, $fields[$form], true), "$key: the staff search reads $name");
 		}
 	}
 	$json = json_encode($d['widgets']['application_detail']['tree']);

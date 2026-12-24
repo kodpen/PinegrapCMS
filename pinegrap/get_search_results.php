@@ -609,15 +609,22 @@ function get_search_results($properties) {
                         
                         // if there is an image name then prepare and output image
                         if ($item['image_name'] != '') {
-                            // The size the picture is shown at: a phone photo is
-                            // stored on its side and turned by the browser.
-                            list($image_width, $image_height) = pg_image_display_size(FILE_DIRECTORY_PATH . '/' . $item['image_name']);
+                            // The size of a picture on another site is not known:
+                            // the width alone, the browser works out the height.
+                            if (pg_product_picture_outside($item['image_name']) !== '') {
+                                $thumbnail_size = ' width="100"';
+                            } else {
+                                // The size the picture is shown at: a phone photo is
+                                // stored on its side and turned by the browser.
+                                list($image_width, $image_height) = pg_image_display_size(FILE_DIRECTORY_PATH . '/' . $item['image_name']);
 
-                            // get scaled dimensions of the image
-                            $thumbnail_dimensions = get_thumbnail_dimensions($image_width, $image_height, 100);
-                            
+                                // get scaled dimensions of the image
+                                $thumbnail_dimensions = get_thumbnail_dimensions($image_width, $image_height, 100);
+                                $thumbnail_size = ' width="' . $thumbnail_dimensions['width'] . '" height="' . $thumbnail_dimensions['height'] . '"';
+                            }
+
                             // output image
-                            $output_image = '<div class="image">' . $output_link_start . '<img class="image-primary" src="' . OUTPUT_PATH . h(encode_url_path($item['image_name'])) . '" width="' . $thumbnail_dimensions['width'] . '" height="' . $thumbnail_dimensions['height'] . '" alt="" border="0" />' . $output_link_end . '</div>';
+                            $output_image = '<div class="image">' . $output_link_start . '<img class="image-primary" src="' . h(pg_product_picture_url($item['image_name'], PATH)) . '"' . $thumbnail_size . ' alt="" border="0" />' . $output_link_end . '</div>';
                             
                             // if edit mode is on then add the edit button to images in content
                             if ($editable == TRUE) {
@@ -882,15 +889,22 @@ function get_search_results($properties) {
                         
                         // if there is an image name then prepare and output image
                         if ($item['image_name'] != '') {
-                            // The size the picture is shown at: a phone photo is
-                            // stored on its side and turned by the browser.
-                            list($image_width, $image_height) = pg_image_display_size(FILE_DIRECTORY_PATH . '/' . $item['image_name']);
+                            // The size of a picture on another site is not known:
+                            // the width alone, the browser works out the height.
+                            if (pg_product_picture_outside($item['image_name']) !== '') {
+                                $thumbnail_size = ' width="100"';
+                            } else {
+                                // The size the picture is shown at: a phone photo is
+                                // stored on its side and turned by the browser.
+                                list($image_width, $image_height) = pg_image_display_size(FILE_DIRECTORY_PATH . '/' . $item['image_name']);
 
-                            // get scaled dimensions of the image
-                            $thumbnail_dimensions = get_thumbnail_dimensions($image_width, $image_height, 100);
-                            
+                                // get scaled dimensions of the image
+                                $thumbnail_dimensions = get_thumbnail_dimensions($image_width, $image_height, 100);
+                                $thumbnail_size = ' width="' . $thumbnail_dimensions['width'] . '" height="' . $thumbnail_dimensions['height'] . '"';
+                            }
+
                             // output image
-                            $output_image = '<div class="image">' . $output_link_start . '<img class="image-primary" src="' . OUTPUT_PATH . h(encode_url_path($item['image_name'])) . '" width="' . $thumbnail_dimensions['width'] . '" height="' . $thumbnail_dimensions['height'] . '" alt="" border="0" />' . $output_link_end . '</div>';
+                            $output_image = '<div class="image">' . $output_link_start . '<img class="image-primary" src="' . h(pg_product_picture_url($item['image_name'], PATH)) . '"' . $thumbnail_size . ' alt="" border="0" />' . $output_link_end . '</div>';
                             
                             // if edit mode is on then add the edit button to images in content
                             if ($editable == TRUE) {
@@ -1076,7 +1090,7 @@ function get_search_results($properties) {
                     $item['image_url'] = '';
 
                     if ($item['image_name'] != '') {
-                        $item['image_url'] = PATH . encode_url_path($item['image_name']);
+                        $item['image_url'] = pg_product_picture_url($item['image_name'], PATH);
                     }
 
                     $output_price = '';

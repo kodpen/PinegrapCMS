@@ -862,12 +862,14 @@ function pg_tiktok_shop_description($items)
 /**
  * The pictures of an article in the order they are uploaded: the first
  * product's, then each other product's not yet named, at most 9, the most
- * a product shows. Pure.
+ * a product shows. TikTok Shop is sent the file itself, so a picture on
+ * another site is left out while the article has one here. Pure.
  *
- * @param array $items
+ * @param array  $items
+ * @param string $base  the site's address, '' for every picture
  * @return array urls
  */
-function pg_tiktok_shop_listing_images($items)
+function pg_tiktok_shop_listing_images($items, $base = '')
 {
     $urls = array();
 
@@ -878,14 +880,14 @@ function pg_tiktok_shop_listing_images($items)
             if (($url !== '') && !in_array($url, $urls, true)) {
                 $urls[] = $url;
             }
-
-            if (count($urls) >= 9) {
-                return $urls;
-            }
         }
     }
 
-    return $urls;
+    $here = array_values(array_filter($urls, function ($url) use ($base) {
+        return ($base === '') || (strpos($url, $base) === 0);
+    }));
+
+    return array_slice($here ? $here : $urls, 0, 9);
 }
 
 /**

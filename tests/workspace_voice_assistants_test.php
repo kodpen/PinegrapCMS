@@ -99,8 +99,9 @@ function test_ws_voice_push_and_search_are_wired()
 	};
 
 	pg_assert_same(3, substr_count($read('includes/workspace/notify.php'), 'ws_voice_excerpt($viewer, $message, 140)'), 'the mention, the read-receipt reminder and an application\'s question');
-	pg_assert_contains("(\" . ws_palette_text_sql('body', \$query) . ws_voice_search_or(\$like) . \")\"", $read('includes/workspace/messages.php'), 'the message search');
-	pg_assert_contains("ws_palette_text_sql('body', \$query) . ws_voice_search_or(\$like) . ')'", $read('includes/workspace/palette.php'), 'the files group');
+	pg_assert_contains('ws_search_message_fields()', $read('includes/workspace/messages.php'), 'the message search');
+	pg_assert_contains("'sql' => WS_VOICE_TRANSCRIPT_SQL", $read('includes/workspace/search_words.php'), 'reads the transcript as the text');
+	pg_assert_contains("'file_id > 0', ws_search_message_fields(true)", $read('includes/workspace/palette.php'), 'the files group');
 	pg_assert_contains('ws_voice_found_in_transcript($text, $heard[(int) $row[\'file_id\']], $query)', $read('includes/workspace/palette.php'), 'the answer shows the transcript');
 }
 

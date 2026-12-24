@@ -4318,7 +4318,7 @@ $widgets['staff_all'] = $desk_list('staff', 20, 0, 'submitted_date_and_time', 'D
     $desk_rows(true),
     array(
         'search_enabled' => true,
-        'search_fields'  => array('title', 'byline', 'section', 'status', 'issue', 'tags'),
+        'search_fields'  => array('title', 'byline', 'section', 'status', 'issue', 'tags', 'reference_code'),
         'search_width'   => 'full',
         'search_label'   => lang('Search by title, writer, section, issue or status…'),
     ));
@@ -4884,7 +4884,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Long-Read Magazine'),
-    'version'     => '1.6.0',
+    'version'     => '1.6.1',
     'framework'   => 'bootstrap5',
     'order'       => 80,
     'icon'        => 'bi-journal-richtext',

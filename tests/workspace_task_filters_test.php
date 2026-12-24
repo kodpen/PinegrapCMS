@@ -226,5 +226,6 @@ function test_workspace_task_filters_count_announced()
 
 	pg_assert_contains("var countLine = el('div', 'visually-hidden');", $body);
 	pg_assert_contains("countLine.setAttribute('role', 'status');", $body);
-	pg_assert_contains("countLine.textContent = tasks.length ? t('task_count', total) : t('nothing_found');", $body);
+	pg_assert_contains("var said = count ? t('task_count', count) : t('nothing_found');", $body);
+	pg_assert_contains("sayCount(tasks.length ? total : 0, data.finished);", $body);
 }

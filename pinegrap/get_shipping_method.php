@@ -1047,7 +1047,7 @@ function get_shipping_method_content($properties) {
             $item['image_url'] = '';
 
             if ($item['image_name'] != '') {
-                $item['image_url'] = PATH . encode_url_path($item['image_name']);
+                $item['image_url'] = pg_product_picture_url($item['image_name'], PATH);
             }
 
             $item['show_out_of_stock_message'] = false;

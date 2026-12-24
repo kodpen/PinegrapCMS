@@ -211,7 +211,7 @@ function ws_board_import_warning_lines($warnings)
 {
     $lines = array();
 
-    foreach (array('archived_lists', 'cards_in_archived_lists', 'cards_without_title', 'labels_over', 'card_labels_over', 'covers', 'custom_fields', 'stickers', 'votes') as $code) {
+    foreach (array('archived_lists', 'cards_in_archived_lists', 'cards_without_title', 'labels_over', 'card_labels_over', 'fields_over', 'fields_unusable', 'field_choices_over', 'field_values_left', 'field_values_cut', 'covers', 'stickers', 'votes') as $code) {
         $count = (int) ($warnings[$code] ?? 0);
 
         if ($count > 0) {
@@ -244,8 +244,16 @@ function ws_board_import_warning_text($code, $count)
             return lang(array('string' => 'Cards with more labels than a task takes keep the first ones: {var:1}.', 'vars' => (int) $count));
         case 'covers':
             return lang(array('string' => 'Card covers are left out: {var:1}.', 'vars' => (int) $count));
-        case 'custom_fields':
-            return lang(array('string' => 'Custom fields are left out: {var:1}.', 'vars' => (int) $count));
+        case 'fields_over':
+            return lang(array('string' => 'Custom fields past the channel\'s limit are left out: {var:1}.', 'vars' => (int) $count));
+        case 'fields_unusable':
+            return lang(array('string' => 'Custom fields of an unknown type or without choices are left out: {var:1}.', 'vars' => (int) $count));
+        case 'field_choices_over':
+            return lang(array('string' => 'Choices past a field\'s limit are left out: {var:1}.', 'vars' => (int) $count));
+        case 'field_values_left':
+            return lang(array('string' => 'Custom field values left out: {var:1}.', 'vars' => (int) $count));
+        case 'field_values_cut':
+            return lang(array('string' => 'Custom field values shortened to fit: {var:1}.', 'vars' => (int) $count));
         case 'stickers':
             return lang(array('string' => 'Stickers are left out: {var:1}.', 'vars' => (int) $count));
         default:
@@ -466,12 +474,13 @@ function ws_board_import_preview($viewer, $stage, $token)
         'name'     => (string) $board['name'],
         'topic'    => (string) $board['topic'],
         'counts'   => $counts,
-        'summary'  => lang(array('string' => '{var:1} lists, {var:2} cards, {var:3} labels, {var:4} people', 'vars' => array((int) $counts['lists'], (int) $counts['cards'], (int) $counts['labels'], (int) $counts['members']))),
+        'summary'  => lang(array('string' => '{var:1} lists, {var:2} cards, {var:3} labels, {var:4} people, {var:5} fields', 'vars' => array((int) $counts['lists'], (int) $counts['cards'], (int) $counts['labels'], (int) $counts['members'], (int) ($counts['fields'] ?? 0)))),
         'lists'    => $rows['lists'],
         'members'  => $rows['members'],
         'statuses' => $rows['statuses'],
         'people'   => $rows['people'],
         'labels'   => array_values((array) $board['labels']),
+        'fields'   => array_values((array) ($board['fields'] ?? array())),
         'archived' => (int) $counts['archived'],
         'warnings' => ws_board_import_warning_lines((array) $board['warnings']),
     );

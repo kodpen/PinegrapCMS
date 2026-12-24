@@ -35,6 +35,8 @@
  *   erp_edoc_<code>_account($external_id)     one of those cards, whole
  *   erp_edoc_<code>_account_save($card, $external_id) create ('' id) or change one card
  *                                             (all three: includes/erp/edoc/account_sync.php)
+ *   erp_edoc_<code>_send_note($invoice)       what the operator should know before this invoice
+ *                                             is sent, one text, '' for nothing
  *   erp_edoc_<code>_connected()               is a connection kept, for a driver that keeps
  *                                             its own; else every required field is stored
  *
@@ -594,6 +596,38 @@ function erp_edoc_call($operation, $arguments = array(), $code = '')
     }
 
     return $result + array('success' => false, 'error' => '');
+}
+
+/**
+ * The code a product goes under at a provider whose records are named by a
+ * code of ours: PG-<product id>. The id is the product's own and never
+ * changes, so a renamed SKU does not open a second record there. Never
+ * products.code: that column is the product's image block, HTML.
+ *
+ * @param int $product_id  0 for a line without a product
+ * @return string  '' for a line without a product
+ */
+function erp_edoc_product_code($product_id)
+{
+    return ((int) $product_id > 0) ? 'PG-' . (int) $product_id : '';
+}
+
+/**
+ * What the operator should know before an invoice is sent, in the words of
+ * the provider that would take it (erp_edoc_<code>_send_note()).
+ *
+ * @param array $invoice  An erp_invoices row that may be sent
+ * @return string  '' when there is nothing to say
+ */
+function erp_edoc_invoice_send_note($invoice)
+{
+    $code = erp_edoc_active();
+
+    if (!erp_edoc_supports('send_note', $code)) {
+        return '';
+    }
+
+    return trim((string) call_user_func('erp_edoc_' . $code . '_send_note', $invoice));
 }
 
 /**

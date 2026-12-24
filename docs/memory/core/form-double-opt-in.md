@@ -1,11 +1,11 @@
 ---
 name: form-double-opt-in
-description: Double opt-in for custom forms that add to a contact group (11.0.27): the switch, the signed stateless link, confirm_subscription.php, consent_log pending/granted, the global opt-out
+description: Double opt-in for custom forms that add to a contact group (11.0.27): the switch, the signed stateless link, confirm_subscription.php, consent_log pending/granted, contacts.opt_in switched on
 ---
 
 ## What does the switch do?
 - `custom_form_pages.double_opt_in` (`upgrade_2026_11_0_form_double_opt_in()`, 11.0.27, default 0; PR #1387). On: a submission keeps the contact but not the form's group; the contact's own address gets a link; the group is joined only after the button on `confirm_subscription.php`. Off: unchanged.
-- Not held when the contact is subscribed already, the group is gone, or the registration/membership group is the same group. Subscribed = in the group and not opted out of it (`pg_fs_subscribed()`): someone who left the group on the e-mail preferences screen may confirm again.
+- Not held when the contact is subscribed already, the group is gone, or the registration/membership group is the same group. Subscribed = in the group, not opted out of it, and `contacts.opt_in` 1 (`pg_fs_subscribed()`): someone who left the group or turned all e-mail off gets the link again.
 - Legacy page form (inside "Add to Contact Group") and designer form settings (`data-s="double_opt_in"`). Every read and write waits for `pg_fs_ready()`; the designer shows the switch only with `formMeta.doubleOptIn`.
 - The form's own confirmation message does not mention the mail; the switch's help text tells the editor to say it there.
 
@@ -20,7 +20,7 @@ description: Double opt-in for custom forms that add to a contact group (11.0.27
 
 ## What does confirming write?
 - `pg_fs_confirm()`: the xref row and `opt_in` row = 1, each one `INSERT … SELECT … WHERE NOT EXISTS` (two presses at once leave one row; the xref table has no unique key), `consent_log` granted, `log_activity()`. Writes use `mysqli_query`, not `db()`: a failure shows "could not be saved".
-- `contacts.opt_in` is never set: a contact with every e-mail turned off keeps that, because a yes to one group must not restart the other groups' mail (non-subscription groups read only `contacts.opt_in`). The page then says to turn e-mail back on in the e-mail preferences. Open for the owner: should it offer that switch?
+- `contacts.opt_in` 1 when it was 0 (`pg_fs_opt_in_write()`), with a `marketing` granted row: Owner (2026-12-24), a yes to a list is consent (`workflow/decisions-made-product-330.md`). The page then says that campaign e-mails are on.
 
 ## What goes into consent_log?
 - channel `email`, purpose `group:<id>`, source `form`, ip and user agent. `pending` is written before each confirmation mail; no row, no mail. At most one mail a day per address and group (`pg_fs_resend_allowed()`, newest pending row by person token). A mail that never left: `mail-refused-kept.md`.

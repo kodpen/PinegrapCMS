@@ -316,6 +316,7 @@
 
             var answer = {
                 query: data.query || '',
+                marks: data.marks || [],
                 groups: (data.groups || []).map(function (group) {
                     return Object.assign({}, group, { more: moreOf(group, question) });
                 }),

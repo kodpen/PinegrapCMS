@@ -620,7 +620,7 @@ function ws_change_write_form_new($viewer, $action, $record, $values)
     }
 
     // The design's own header and footer go round the form.
-    $page_tree = pg_design_frame_around(pg_design_frame($style_id), pg_coll_pages_page_tree('collection', $sid, $sname, ''));
+    $page_tree = pg_coll_pages_framed_tree(pg_design_frame($style_id), 'collection', $sid, $sname, '', $tree);
     $saved = pg_designer_save_page($style_id, pg_coll_pages_page_fields($address, $name, 0, $page_tree, true), $viewer);
 
     if (empty($saved['ok']) || ((int) $saved['page_id'] <= 0)) {
