@@ -429,6 +429,14 @@ function api_products_list($params) {
 
 	}
 
+	// The products that ship nowhere, by the products list's own condition.
+	if (isset($params['without_zone'])) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
+		$where[] = ($params['without_zone'] ? '' : 'NOT ') . '(' . pg_product_no_zone_where() . ')';
+
+	}
+
 	// The cursor is kept apart from the filters because the count, when it is
 	// asked for, answers "how many rows match" and not "how many are left after
 	// the point you have reached".
