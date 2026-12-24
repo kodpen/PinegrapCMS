@@ -1190,6 +1190,8 @@
     "Relief warehouse": "Yardım deposu",
     "Religion": "Din",
     "Reload": "Yenile",
+    "Remainder of {var:1} closed": "{var:1} kalan tutarı kapatıldı",
+    "Remainder of {var:1} open again": "{var:1} kalan tutarı yeniden açıldı",
     "Remaining Balance": "Kalan Bakiye",
     "Remaining Balance: {var:1}": "Kalan Bakiye: {var:1}",
     "Remaining Spots": "Kalan Kontenjan",

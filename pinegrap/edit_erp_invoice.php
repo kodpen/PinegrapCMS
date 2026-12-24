@@ -65,7 +65,7 @@ if ($_POST) {
     // not given: (int) read an array allocation or repeat as record 1 and
     // took that one off or stopped it, (string) wrote "Array" into the note,
     // the buyer's card and the e-mail.
-    pg_request_single_values(array('erp_action', 'notes', 'snooze_until', 'settlement_id', 'fix_title', 'fix_tax_number', 'fix_tax_office', 'fix_address', 'fix_postcode',
+    pg_request_single_values(array('erp_action', 'notes', 'snooze_until', 'settlement_id', 'remainder', 'fix_title', 'fix_tax_number', 'fix_tax_office', 'fix_address', 'fix_postcode',
         'fix_city', 'fix_district', 'fix_carrier_title', 'fix_carrier_vkn', 'recur_every', 'recur_first', 'recur_end', 'recur_mode', 'recurrence_id',
         'mail_to', 'mail_subject', 'mail_message'));
 
@@ -142,11 +142,34 @@ if ($_POST) {
 
         $result = erp_settlement_remove((int) ($_POST['settlement_id'] ?? 0), (int) $user['id'], array('invoice_id' => $invoice_id));
 
-        if ($result['success']) {
+        if ($result['success'] && !empty($result['remainder'])) {
+            $liveform->add_notice(lang('The remainder is open again.'));
+        } elseif ($result['success']) {
             log_activity(lang(array('string' => 'erp allocation was removed from invoice ({var:1})', 'vars' => $invoice['full_number'])), $_SESSION['sessionusername']);
             $liveform->add_notice(lang('The allocation has been removed.'));
         } else {
             $liveform->mark_error('_error', ($result['error'] !== '') ? $result['error'] : lang('The allocation could not be found.'));
+        }
+
+        go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query);
+    }
+
+    // A small remainder nobody will collect, given up: an entry on the
+    // account, so the cash right, as for a receipt. The amount the question
+    // named comes with the press (includes/erp/remainder.php).
+    if (($_POST['erp_action'] ?? '') === 'remainder_close') {
+
+        if (!erp_can_record_receipt()) {
+            $liveform->mark_error('_error', lang('Access denied'));
+            go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query);
+        }
+
+        $result = erp_remainder_close($invoice_id, (int) $user['id'], (int) ($_POST['remainder'] ?? 0));
+
+        if ($result['success']) {
+            $liveform->add_notice(h(lang(array('string' => 'The remainder of {var:1} has been closed. It can be taken back in the Settlement table.', 'vars' => erp_money_out_currency($result['amount'], (string) $invoice['currency'])))));
+        } else {
+            $liveform->mark_error('_error', h($result['error']));
         }
 
         go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query);
@@ -607,6 +630,7 @@ if (function_exists('erp_stock_ready') && erp_stock_ready() && ((string) $invoic
 // The money behind the paid figure. Shown even when it is one line, because
 // "paid" without saying which receipt paid it is the thing nobody can reconcile.
 $output_settlements = '';
+$given_up = 0;
 
 if (!empty($settlements)) {
     $output_settlements = '
@@ -638,13 +662,20 @@ if (!empty($settlements)) {
         if ($can_open_receipt && $is_receipt && ((int) $settlement['cash_id'] > 0)) {
             $output_actions .= '<a class="btn btn-sm btn-outline theme-secondary" href="erp_receipt.php?id=' . (int) $settlement['cash_id'] . '" title="' . (((string) $settlement['source_type'] === 'payment') ? lang('Payment') : lang('Receipt')) . '"><i class="bi bi-receipt"></i></a> ';
         }
+        $is_remainder = ((string) $settlement['source_type'] === 'remainder');
+        $given_up += $is_remainder ? (int) $settlement['amount'] : 0;
+        $unsettle_label = $is_remainder ? lang('Take the closed remainder back') : lang('Remove allocation');
+        $unsettle_question = $is_remainder
+            ? lang('Take the closed remainder back? The invoice asks for it again and the account carries it again from today.')
+            : lang('Remove this allocation? The money stays on the account; the invoice will ask for it again.');
+
         if ($can_unsettle && ((string) $settlement['source_type'] !== 'gift_card')) {
             $output_actions .= '<form method="post" action="' . $self_action . '" class="d-inline">
                                         ' . get_token_field() . '
                                         <input type="hidden" name="id" value="' . $invoice_id . '" />
                                         <input type="hidden" name="erp_action" value="unsettle" />
                                         <input type="hidden" name="settlement_id" value="' . (int) $settlement['id'] . '" />
-                                        <button type="submit" class="btn btn-sm btn-outline theme-warning" title="' . lang('Remove allocation') . '" onclick="return confirm(\'' . h(lang('Remove this allocation? The money stays on the account; the invoice will ask for it again.')) . '\');"><i class="bi bi-x-circle"></i></button>
+                                        <button type="submit" class="btn btn-sm btn-outline theme-warning" title="' . h($unsettle_label) . '" aria-label="' . h($unsettle_label) . '" data-confirm-content="' . h($unsettle_question) . '"><i class="bi bi-x-circle" aria-hidden="true"></i></button>
                                     </form>';
         }
 
@@ -695,6 +726,22 @@ if (!empty($returns)) {
                             </tbody>
                         </table>
                     </div>';
+}
+
+// A small remainder can be given up, up to the limit the store set, by
+// whoever may record money on the account.
+$output_remainder = '';
+
+if ($can_record_receipt && (erp_remainder_refusal($invoice, $open_amount, erp_remainder_limit()) === '')) {
+    $remainder_account = (trim((string) ($invoice['account_title'] ?? '')) !== '') ? (string) $invoice['account_title'] : (string) $invoice['live_account_title'];
+    $output_remainder = '
+                            <form method="post" action="' . $self_action . '" class="mt-3">
+                                ' . get_token_field() . '
+                                <input type="hidden" name="id" value="' . $invoice_id . '" />
+                                <input type="hidden" name="erp_action" value="remainder_close" />
+                                <input type="hidden" name="remainder" value="' . $open_amount . '" />
+                                <button type="submit" class="pg-button pg-button-quiet pg-button-sm" data-confirm-content="' . h(erp_remainder_question($invoice, $open_amount, $remainder_account)) . '"><i class="bi bi-check2-square" aria-hidden="true"></i>' . lang('Close the remainder') . '</button>
+                            </form>';
 }
 
 $output_order = ((int) $invoice['order_id'] > 0)
@@ -1713,7 +1760,8 @@ pg_page_shell([
                         </div>
                         <div class="col-12 sm:col-3 my-3">
                             <div class="pg-figure-label">' . lang('Paid') . '</div>
-                            <div class="pg-figure-value fg-success">' . $money((int) $invoice['paid_total']) . '</div>
+                            <div class="pg-figure-value fg-success">' . $money((int) $invoice['paid_total'] - $given_up) . '</div>
+                            ' . (($given_up > 0) ? '<div class="pg-figure-note">' . lang(array('string' => 'and a remainder of {var:1} closed', 'vars' => $money($given_up))) . '</div>' : '') . '
                         </div>
                         <div class="col-12 sm:col-3 my-3">
                             <div class="pg-figure-label">' . lang('Returned') . '</div>
@@ -1721,7 +1769,7 @@ pg_page_shell([
                         </div>
                         <div class="col-12 sm:col-3 my-3">
                             <div class="pg-figure-label">' . lang('Outstanding') . '</div>
-                            <div class="pg-figure-value ' . (($open_amount > 0) ? 'fg-danger' : 'fg-secondary') . '">' . $money($open_amount) . '</div>
+                            <div class="pg-figure-value ' . (($open_amount > 0) ? 'fg-danger' : 'fg-secondary') . '">' . $money($open_amount) . '</div>' . $output_remainder . '
                         </div>
                     </div>
                     ' . $output_settlements . '

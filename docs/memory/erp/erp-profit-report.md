@@ -12,7 +12,8 @@ description: ERP profit and loss (includes/erp/profit.php): what counts as reven
 - Sales: the line base (line total less discount) of issued sales invoices of the period, less the returns issued in it; `draft` and `cancelled` are left out. Foreign documents: [[erp-profit-report-returns-rest]].
 - Cost of goods: from the stock moves of each line sold or taken back (`includes/erp/stock.php`). A line with a product but no move (invoiced before stock was kept), or a move of cost 0 (`erp_stock_record()` writes 0 when the product had no `erp_product_costs` row yet), is costed at today's average cost and counted as estimated; with no average either it counts in `uncosted_lines` ("no cost known", the overstated-profit note, the workbook row) like an order line (#5702). A line without a product (service, shipping) has none.
 - Purchase invoice lines without a product are costs (a service bought on an invoice), less what went back.
-- Expenses at their cost: net plus the VAT that is not reclaimed (`total_base - tax_base` when `tax_deductible`).
+- Expenses at cost: net plus the VAT not reclaimed (`total_base - tax_base` when `tax_deductible`).
+- Small remainders closed: `given_up` ([[erp-close-remainder]]).
 - A new cost or revenue source goes into `erp_profit_report()` AND its workbook `erp_profit_workbook()`, or the screen and the Excel disagree.
 - An order's fees, deductions and shipping costs (`erp_order_costs`) are not in it: they are seen per order and in Profitability (order-profit.md).
 
@@ -28,7 +29,7 @@ description: ERP profit and loss (includes/erp/profit.php): what counts as reven
 - With `erp_profit_margin_text()`: "-%12,5". `erp_percent_text()` puts the percent sign first in Turkish, so a negative number passed to it reads "%-12,5". No revenue, or a revenue below zero, gives a dash (`erp-profit-report-rows.md`, with the By account row of an order and a bundle's cost).
 
 ## Why do the top cards stack up to 1536 px?
-- "Income statement" and "By month" sit side by side only from `2xl` (`2xl:col-5` / `2xl:col-7`, like the row below them). (#4529).
+- "Income statement" and "By month" sit side by side only from `2xl` (`2xl:col-5` / `2xl:col-7`; #4529).
 
 ## How are the months and the picker built?
 - `erp_profit_months($from, $to)` counts year × 12 + month; never compare `Y-m` strings: after `9999-12` `date()` gives `10000-01`, which sorts first, and the loop ran until the 300 s fatal (#5700).
