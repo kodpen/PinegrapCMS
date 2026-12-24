@@ -463,19 +463,28 @@ function pg_application_review_file_type($name)
 }
 
 /**
- * Sends a reviewer a file of the entry they were given, and ends the
- * request. get_file.php opens an upload to those who may read the record on
- * the site or in the panel, which a reviewer need not be: an entry not
- * published yet, a private upload folder, an outside juror with no account.
+ * The name of the file a review opens; '' when the review is not the
+ * asker's (null) or its screen does not show the file.
  *
- * @param array $mr      pg_application_my_review() or pg_application_juror_review(),
- *                       checked by the page
- * @param int   $file_id
+ * @param array|null $mr      pg_application_my_review() or pg_application_juror_review()
+ * @param int        $file_id
+ * @return string
  */
-function pg_application_review_file_send(array $mr, $file_id)
+function pg_application_review_file($mr, $file_id)
 {
-    $fields = pg_application_entry_fields($mr['program'], $mr['entry']['form_id'], 'strval');
-    $name = pg_application_entry_file_name($fields, $file_id);
+    return ($mr === null) ? '' : pg_application_entry_file_name(pg_application_entry_fields($mr['program'], $mr['entry']['form_id'], 'strval'), $file_id);
+}
+
+/**
+ * Sends a file of an entry and ends the request. A review's file is opened
+ * through the review, for the reviewer it is given to.
+ *
+ * @param array|null $mr      pg_application_my_review() or pg_application_juror_review()
+ * @param int        $file_id
+ */
+function pg_application_review_file_send($mr, $file_id)
+{
+    $name = pg_application_review_file($mr, $file_id);
     $path = ($name !== '') ? pg_file_reader_path($name) : '';
 
     if ($path === '') {

@@ -107,3 +107,62 @@ function test_photo_contest_feed_item_without_a_description_has_none()
 		pg_assert_false(strpos((string) pg_test_read_source(PG_FUNCTIONS_DIR . $file), 'There is not an RSS description specified in the form.') !== false, $file . ' prints no note for the site\'s owner');
 	}
 }
+
+/** What tests/helpers/application_review_file_run.php answers, null without pdo_sqlite. */
+function _photo_contest_review_files()
+{
+	static $got = false;
+
+	if ($got === false) {
+		$got = null;
+
+		if (class_exists('PDO') && in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+			$lines = array();
+			exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/application_review_file_run.php') . ' 2>&1', $lines);
+			$got = json_decode(implode("\n", $lines), true);
+			pg_assert_true(is_array($got), 'the run answers: ' . implode(' ', $lines));
+		}
+	}
+
+	return is_array($got) ? $got : null;
+}
+
+function test_photo_contest_review_file_refusals()
+{
+	$got = _photo_contest_review_files();
+
+	if ($got === null) {
+		pg_assert_true(true, 'no pdo_sqlite on this runner');
+		return;
+	}
+
+	$none = array('', '');
+	pg_assert_same(array('photo-1.jpg', 'photo-1.jpg'), $got['own'], 'the reviewer it is given to');
+	pg_assert_same($none, $got['hidden_field'], 'a field the review hides');
+	pg_assert_same($none, $got['office_field'], 'a field for office use');
+	pg_assert_same($none, $got['other_entry_file'], 'a file of another entry');
+	pg_assert_same(array('', '', '', ''), $got['other_reviewers_review'], 'a review given to another reviewer');
+	pg_assert_same(array('', '', ''), $got['nobody'], 'no reviewer');
+	pg_assert_same($none, $got['passed_on'], 'a review passed on');
+	pg_assert_same($none, $got['removed'], 'a removed reviewer');
+	pg_assert_same($none, $got['draft'], 'a programme back in draft');
+	pg_assert_same($none, $got['taken_back'], 'a review taken back');
+}
+
+function test_photo_contest_ended_juror_link_sends_no_file()
+{
+	$juror = array('user_id' => 0, 'revoked_at' => 0);
+	pg_assert_same('expired', pg_application_juror_link_state($juror, 2, 1000, 1000), 'closed and the round over');
+	pg_assert_same('withdrawn', pg_application_juror_link_state(array('user_id' => 0, 'revoked_at' => 5), 1, 0, 1000), 'removed');
+
+	// Every state but open ends the page before the file is asked for.
+	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/application_juror.php');
+	$gate = strpos($page, "if (\$aj_state !== 'open') {\n    \$aj_words");
+	$send = strpos($page, 'pg_application_review_file_send(');
+	pg_assert_true(($gate !== false) && ($gate < $send) && (strpos(substr($page, $gate, $send - $gate), "\n    exit;\n}") !== false), 'the page ends');
+}
+
+function test_photo_contest_review_file_is_kept_by_no_cache()
+{
+	pg_assert_contains("header('Cache-Control: private, no-store')", pg_test_function_source('pg_application_review_file_send'));
+}
