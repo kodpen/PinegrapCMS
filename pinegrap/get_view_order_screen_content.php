@@ -19,6 +19,7 @@
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
 
 function get_view_order_screen_content($properties)
 {
@@ -231,6 +232,9 @@ function get_view_order_screen_body($properties)
     if (!pg_order_view_owner_matches($order_user_id, $user_id)) {
         output_error(lang('You do not have access to this order.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
     }
+
+    // The buyer's own note, read once the order is known to be the visitor's.
+    $order_note = pg_order_note($order_id);
 
     // The booking a deposit's line holds, in the words of the receipt.
     $line_notes['booking'] = pg_booking_deposit_of_order($order_id, null, $deposit_booking_id);
@@ -1696,6 +1700,8 @@ function get_view_order_screen_body($properties)
                 '. $output_billing_information . '
                 ' . get_submitted_form_content_with_form_fields(array('type' => 'custom_billing_form', 'order_id' => $order_id)) . '
             </div>
+            ' . (($order_note !== '') ? '<div class="billing heading">' . h(lang('Your note')) . '</div>
+            <div class="billing data order_note" dir="auto" style="margin-bottom: 15px; overflow-wrap: anywhere">' . pg_order_note_html($order_note) . '</div>' : '') . '
             ' . $output_applied_gift_cards . '
             ' . $output_payment_information;
 
@@ -2612,6 +2618,11 @@ function get_view_order_screen_body($properties)
         // A layout of the page's own that has no place under the line gets the
         // lines above the order.
         $output_order_state .= implode('', pg_order_receipt_page_messages($line_notes, $page_id));
+        $own_layout = ($order_note !== '') ? pg_order_receipt_page_layout($page_id) : null;
+
+        if ($own_layout !== null) {
+            $output_order_state .= pg_order_note_mail_html($order_note, $own_layout, 'order_note', lang('Your note'));
+        }
 
         $content = render_layout(array(
             'page_id' => $page_id,
@@ -2676,6 +2687,7 @@ function get_view_order_screen_body($properties)
             'billing_fax_number' => $billing_fax_number,
             'billing_email_address' => $billing_email_address,
             'po_number' => $po_number,
+            'order_note' => $order_note,
             'tax_exempt' => $tax_exempt,
             'vat_note' => $vat_note,
             'discount_offer_id' => $discount_offer_id,

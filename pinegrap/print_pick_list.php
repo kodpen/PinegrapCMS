@@ -6,7 +6,8 @@
  * location in shelf order with a box to tick, its shelf address, code, name,
  * variant options, units and how many addresses want it; then the wave's
  * orders, each with its order code (Code 128 of the order number), the code
- * the Pack screen scans. Light paper whatever the panel theme, printed when
+ * the Pack screen scans, and a mark where the buyer wrote a note; the notes
+ * follow the codes, each once. Light paper whatever the panel theme, printed when
  * it opens. Manager and up, the orders right or the "Packing only" right.
  *
  * @author      Erdal Güral (Kodpen)
@@ -17,6 +18,8 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
 
 $user = validate_user();
 pg_pick_validate_access($user);
@@ -45,9 +48,19 @@ foreach (pg_pick_wave_lines($wave['id'], $refunded) as $line) {
 
 $refunded_text = pg_pick_refunded_text($refunded);
 $orders = '';
+$addresses = pg_pick_wave_addresses($wave['id']);
+$notes = '';
+$noted = array();
 
-foreach (pg_pick_wave_order_codes(pg_pick_wave_addresses($wave['id'])) as $code) {
-    $recipients = '';
+// The notes come after the codes: one of a thousand letters beside its code
+// would push the other codes apart.
+foreach (pg_pack_wave_notes($addresses, pg_order_notes(array_column($addresses, 'order_id')), pg_pick_user_sees_orders($user)) as $order_note) {
+    $noted[$order_note['order_number']] = true;
+    $notes .= pg_order_note_print_html($order_note['note'], '<strong>' . h(lang(array('string' => 'Order {var:1}', 'vars' => array($order_note['order_number'])))) . '</strong>', 'order-note');
+}
+
+foreach (pg_pick_wave_order_codes($addresses) as $code) {
+    $recipients = isset($noted[$code['order_number']]) ? '<div class="note-mark">' . h(lang('Buyer\'s note')) . '</div>' : '';
 
     foreach ($code['recipients'] as $recipient) {
         $recipients .= '<div class="options">' . h($recipient) . '</div>';
@@ -85,6 +98,8 @@ echo
         .options { color: #333333; font-size: .9em; }
         .orders { display: flex; flex-wrap: wrap; gap: 1em 2em; }
         .order-code { height: 60px; }
+        .note-mark { display: inline-block; border: black 2px solid; padding: 0 .4em; font-weight: bold; }
+        .order-note { border: #aaaaaa 1px solid; margin-bottom: .5em; padding: .4em; overflow-wrap: anywhere; }
         tr { page-break-inside: avoid; }
     }</style>
     <div id="content">
@@ -107,6 +122,7 @@ echo
         </table>
         ' . (($refunded_text !== '') ? '<p>' . h($refunded_text) . '</p>' : '') . '
         ' . (($orders !== '') ? '<h2>' . h(lang('Orders')) . '</h2><div class="orders">' . $orders . '</div>' : '') . '
+        ' . (($notes !== '') ? '<h2>' . h(lang('Buyers\' notes')) . '</h2>' . $notes : '') . '
     </div>
     <script src="assets/lib/JsBarcode/JsBarcode.all.min.js"></script>
     <script>
