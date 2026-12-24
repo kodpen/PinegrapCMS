@@ -116,6 +116,9 @@ function api_order_present($row, $items = null, $shipments = null) {
 		// The payment money given back so far, in minor units. What gift cards
 		// or store credit paid is not part of it, as it is not of totals.total.
 		'refunded_amount'     => array_key_exists('refunded_amount', $row) ? api_money(round((float)$row['refunded_amount'])) : null,
+		// Sold without tax: the checkout's tax-exempt box, or with vat_id set
+		// the reverse charge, which is decided line by line.
+		'tax_exempt'     => array_key_exists('tax_exempt', $row) ? !empty($row['tax_exempt']) : null,
 		// An EU VAT id VIES confirmed at checkout ('' for none), the time of
 		// the check and the VIES consultation number (2026.11.0).
 		'vat_id'         => array_key_exists('vat_id', $row) ? (string)$row['vat_id'] : null,
@@ -384,7 +387,7 @@ function api_order_select($present = null) {
 			orders.billing_address_1, orders.billing_address_2,
 			orders.billing_city, orders.billing_state, orders.billing_zip_code,
 			orders.billing_country, orders.billing_phone_number,
-			orders.subtotal, orders.discount, orders.tax, orders.shipping,
+			orders.subtotal, orders.discount, orders.tax, orders.tax_exempt, orders.shipping,
 			orders.surcharge, orders.gift_card_discount, orders.installment_charges, orders.total,
 			orders.payment_method, orders.card_type, orders.payment_installment, orders.transaction_id, orders.special_offer_code,
 			contacts.member_id
@@ -2431,6 +2434,7 @@ function api_order_schema() {
 		'cancellation_reason' => 'string?',
 		'refund_status'       => 'string?',
 		'refunded_amount'     => 'integer?',
+		'tax_exempt'          => 'boolean?',
 		'vat_id'              => 'string?',
 		'vat_checked_at'      => 'datetime?',
 		'vat_request_id'      => 'string?',

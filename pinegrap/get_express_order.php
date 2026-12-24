@@ -3814,7 +3814,7 @@ function get_express_order_content($properties) {
                                 </td>
                             </tr>
                             <tr>
-                                <td><label for="tax_number">' . h(lang('VKN / TCKN')) . '</label></td>
+                                <td><label for="tax_number">' . h(pg_vat_tax_number_label()) . '</label></td>
                                 <td>' .
                                     $form->output_field(array(
                                         'type' => 'text',

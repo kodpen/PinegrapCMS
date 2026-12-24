@@ -1834,6 +1834,7 @@
     "The EU VAT service (VIES) could not confirm the VAT id right now, so VAT is charged on this order.": "AB KDV hizmeti (VIES) KDV numarasını şu anda doğrulayamadı; bu siparişe KDV uygulanır.",
     "The EU VAT service (VIES) does not know this VAT id. Correct it, or clear the box to order with VAT.": "AB KDV hizmeti (VIES) bu KDV numarasını tanımıyor. Düzeltin ya da KDV'li sipariş vermek için alanı boşaltın.",
     "The EU VAT service (VIES) does not know this tax number.": "AB KDV servisi (VIES) bu vergi numarasını tanımıyor.",
+    "The EU VAT service (VIES) no longer confirms the VAT id, so VAT is charged on this order.": "AB KDV servisi (VIES) KDV numarasını artık doğrulamıyor, bu nedenle bu siparişe KDV uygulanır.",
     "The End box {var:1} gathers one value of a box inside its loop, not {var:2}.": "{var:1} Son kutusu döngüsünün içindeki bir kutunun tek bir değerini toplar, {var:2} değerini değil.",
     "The Etsy account has no shop yet. Open a shop on Etsy, then test again.": "Etsy hesabının henüz bir mağazası yok. Etsy'de bir mağaza açın, sonra yeniden test edin.",
     "The Etsy shop has no processing profile yet. Create one in Shop Manager under Settings › Delivery settings, then test again.": "Etsy mağazasının henüz bir hazırlık profili yok. Shop Manager'da Settings › Delivery settings altında bir tane oluşturun, sonra yeniden test edin.",

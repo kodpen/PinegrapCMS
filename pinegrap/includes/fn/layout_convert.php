@@ -1323,6 +1323,7 @@ function _pg_lc_express_order_map($none)
         'h($custom_field_2_label)' => 'state:custom_field_2_label',
         'h($opt_in_label)' => 'token:__opt_in_label',
         'h($tax_exempt_label)' => 'token:__tax_exempt_label',
+        'h(pg_vat_tax_number_label())' => 'text:Tax number',
         "h(\$gift_card['protected_code'])" => 'token:__gift_card_code',
         "\$gift_card['remaining_balance_info']" => 'token:__gift_card_balance',
         "h(\$gift_card['remove_url'])" => 'token:__gift_card_remove_url',
@@ -1372,6 +1373,8 @@ function _pg_lc_express_order_map($none)
         '$referral_source' => $flag('has_referral_sources'),
         '$update_contact' => $flag('can_update_contact'),
         '$tax_exempt' => $flag('tax_exempt_allowed'),
+        // The starter site's tax boxes: the widget keeps the designer's own.
+        'pg_vat_tax_boxes_offered()' => $keep,
         // The page's own billing form: the widget has none.
         '$custom_billing_form' => array('becomes' => 'widget', 'drop_when' => array('billing_form' => 'billing_form')),
         '$applied_gift_cards' => $flag('has_gift_card'),
@@ -1420,6 +1423,7 @@ function _pg_lc_billing_map($none)
             'h($custom_field_2_label)' => 'token:__custom_field_2_label',
             'h($opt_in_label)' => 'token:__opt_in_label',
             'h($tax_exempt_label)' => 'token:__tax_exempt_label',
+            'h(pg_vat_tax_number_label())' => 'text:Tax number',
             'h($submit_button_label)' => 'state:submit_button_label',
         ),
         'if' => array(
@@ -1435,6 +1439,7 @@ function _pg_lc_billing_map($none)
             '$po_number' => $flag('has_po_number'),
             '$referral_source' => $flag('has_referral_sources'),
             '$tax_exempt' => $flag('has_tax_exempt'),
+            'pg_vat_tax_boxes_offered()' => array('becomes' => 'keep'),
             '$custom_billing_form' => array('becomes' => 'section', 'section' => 'custom_billing_form', 'flag' => array('has_custom_form'),
                 'inner' => '<h2>^^__custom_form_title^^</h2>%s'),
         ),
@@ -2476,7 +2481,8 @@ function pg_layout_convert($type, $code, $ctx = array())
         }
         // Any other code: a block it opens is skipped whole. A switch's
         // later "case …:" opens none: endswitch closes the switch once.
-        if ($open_kept) $drop($src, $at, 'code');
+        // The widget fits and fills its tax boxes itself.
+        if ($open_kept && ($src !== 'pg_vat_tax_boxes_prepare($form)')) $drop($src, $at, 'code');
         if (_pg_lc_opens_block($src)) $stack[] = array('mode' => 'skip');
     }
     // A flagged branch the layout never closed: what it holds, flagged.

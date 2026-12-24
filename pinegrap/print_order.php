@@ -1754,7 +1754,7 @@ legend { font-size: .9em; font-weight: bold; }
                 ' . ($po_number ? '<div style="margin-top:3px">' . lang('PO Number') . ': ' . h($po_number) . '</div>' : '') . '
                 ' . ($custom_field_1 ? '<div>' . lang('Custom Field') . ' #1: ' . h($custom_field_1) . '</div>' : '') . '
                 ' . ($custom_field_2 ? '<div>' . lang('Custom Field') . ' #2: ' . h($custom_field_2) . '</div>' : '') . '
-                ' . ($contact_tax_number !== '' ? '<div style="margin-top:3px">VKN / TCKN: ' . h($contact_tax_number) . '</div>' : '') . '
+                ' . ($contact_tax_number !== '' ? '<div style="margin-top:3px">' . h(pg_vat_tax_number_label()) . ': ' . h($contact_tax_number) . '</div>' : '') . '
                 ' . ($contact_tax_office !== '' ? '<div>' . lang('Tax Office') . ': ' . h($contact_tax_office) . '</div>' : '') . '
                 ' . ($order_vat_note !== '' ? '<div style="margin-top:3px">' . h($order_vat_note) . '</div>' : '') . '
             </td>

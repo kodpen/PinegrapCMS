@@ -850,6 +850,7 @@ function erp_invoice_return($data)
             carrier_title = '" . escape($parent['carrier_title'] ?? '') . "',
             carrier_vkn = '" . escape($parent['carrier_vkn'] ?? '') . "',
             web_address = '" . escape($parent['web_address']) . "',
+            notes = '" . escape(($parent['direction'] === 'sales') ? erp_order_return_notes((int) $parent['order_id'], $built['lines']) : '') . "',
             created_by = '" . $created_by . "',
             created_at = '" . time() . "',
             updated_at = '" . time() . "'");
