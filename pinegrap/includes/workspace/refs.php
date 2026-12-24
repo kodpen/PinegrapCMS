@@ -1967,7 +1967,7 @@ function ws_refs_resolve($viewer, $tokens)
     $date_out = function ($value) {
         $time = is_numeric($value) ? (int) $value : strtotime((string) $value);
 
-        return ($time > 0) ? date('d.m.Y', $time) : '';
+        return ($time > 0) ? pg_short_time_text($time, 'date') : '';
     };
 
     if (!empty($ids['user'])) {
@@ -2399,7 +2399,7 @@ function ws_refs_resolve($viewer, $tokens)
 
             if ($open) {
                 $time = strtotime((string) $row['start_time']);
-                $when = ($time > 0) ? date(((int) $row['all_day'] === 1) ? 'd.m.Y' : 'd.m.Y H:i', $time) : '';
+                $when = ($time > 0) ? pg_short_time_text($time, ((int) $row['all_day'] === 1) ? 'date' : 'date_and_time') : '';
 
                 $put('calendar_event', $row['id'], $row['name'], $base . 'edit_calendar_event.php?id=' . (int) $row['id'],
                     trim($when . ' · ' . (string) $row['location'], ' ·'), ((int) $row['published'] === 1) ? '' : lang('Unpublished'), true, 'bi-calendar-event');
@@ -2458,8 +2458,8 @@ function ws_refs_resolve($viewer, $tokens)
                 || !empty(array_intersect($row['people'], (array) $scope)));
 
             if ($open) {
-                $from = date('d.m.Y', (int) $row['starts_at']);
-                $to = date('d.m.Y', (int) $row['ends_at']);
+                $from = pg_short_time_text((int) $row['starts_at'], 'date');
+                $to = pg_short_time_text((int) $row['ends_at'], 'date');
 
                 $put('plan', $row['id'], $row['title'], $base . 'workspace_board.php?from=' . date('Y-m-d', (int) $row['starts_at']),
                     trim(($kinds[$row['kind']] ?? '') . ' · ' . $from . (($to !== $from) ? ' – ' . $to : ''), ' ·'), '', true, 'bi-calendar-week');
