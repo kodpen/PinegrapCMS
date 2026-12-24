@@ -10,7 +10,7 @@ module: pack_units
 - An open wave shows the change when it is opened again, with the reason on the row: "2 refunded before sending".
 
 ## What does Pack ask for?
-- The units still to send. An address that is all sent (a label bought before the box was packed) still opens and asks for its lines less what was refunded.
+- The units still to send. An address that is all sent (a tracking number typed before the box was packed) still opens and asks for its lines less what was refunded.
 - A pack closed short and sent stays at what is missing: its other units left.
 - A bundle is read by its order line: each unit of it given back takes its members along.
 

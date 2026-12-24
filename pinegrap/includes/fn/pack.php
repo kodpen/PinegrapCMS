@@ -804,8 +804,8 @@ function pg_pack_close_short(array $address, $user_id)
  * while its product tracked no stock records 0 and holds nothing: its
  * units never left the count. Only tracked products are counted here
  * (pg_pack_count_fixes()). Orders as pg_pick_waiting_addresses()
- * reads them; an address with a parcel number or a unit shipped holds
- * nothing, as its units are off the shelf.
+ * reads them; an address with a parcel that left (pg_shipment_left_shop())
+ * or a unit shipped holds nothing, as its units are off the shelf.
  *
  * @param int $product_id
  * @return array rows: 'ship_to_id', 'location_id' (pg_pick_location_of()),
@@ -813,12 +813,14 @@ function pg_pack_close_short(array $address, $user_id)
  */
 function pg_pack_held_rows($product_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
     $product_id = (int) $product_id;
     $line_taken = pg_schema_has('order_items', 'stock_taken') ? 'COALESCE(order_items.stock_taken, order_items.quantity)' : 'order_items.quantity';
     $waiting = "orders.status IN ('complete', 'exported')
             AND " . pg_pick_payment_ready_sql() . "
             AND orders.order_date >= '" . (time() - PG_PICK_WAITING_DAYS * 86400) . "'
-            AND NOT EXISTS (SELECT 1 FROM shipping_tracking_numbers AS tracking WHERE tracking.ship_to_id = ship_tos.id)
+            AND NOT EXISTS (SELECT 1 FROM shipping_tracking_numbers AS tracking WHERE tracking.ship_to_id = ship_tos.id AND " . pg_shipment_left_shop_sql('tracking') . ")
             AND NOT EXISTS (SELECT 1 FROM order_items AS sent WHERE sent.ship_to_id = ship_tos.id AND sent.shipped_quantity > 0)" . pg_order_item_active_sql();
     $sql = "SELECT ship_tos.id AS ship_to_id, orders.stock_location_id, " . $line_taken . " AS units
         FROM order_items

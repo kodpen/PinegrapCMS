@@ -1090,8 +1090,8 @@ function pg_order_print_lines(array $items, $order_date, $clearcommerce = false)
  * How far one address of an order has gone, by its parcels and shipped
  * quantities: 'returned' when the carrier is bringing back, or brought back,
  * every parcel of it; 'delivered' when every parcel is delivered and no
- * quantity is left to ship; 'shipped' when it has a parcel or every line's
- * shipped quantity is full; 'partial' when some shipped quantity is above
+ * quantity is left to ship; 'shipped' when it has a parcel that left the shop
+ * or every line's shipped quantity is full; 'partial' when some shipped quantity is above
  * zero; else 'none'.
  *
  * The ship and delivery date are not read: checkout writes its estimates
@@ -1104,7 +1104,8 @@ function pg_order_print_lines(array $items, $order_date, $clearcommerce = false)
  *
  * @param array $address lines (quantity, shipped_quantity,
  *                       show_shipped_quantity; refunded and returned units
- *                       when there are: pg_order_addresses_refunded()), parcels (status strings)
+ *                       when there are: pg_order_addresses_refunded()), parcels
+ *                       (pg_shipment_pill_word() of each)
  * @return string
  */
 function pg_order_view_address_shipping(array $address)
@@ -1112,6 +1113,8 @@ function pg_order_view_address_shipping(array $address)
     $parcels = isset($address['parcels']) && is_array($address['parcels']) ? array_values($address['parcels']) : array();
     $all_delivered = ($parcels !== array());
     $all_returned = $all_delivered;
+    // A bought label nothing has moved on is no parcel yet.
+    $gone = (array_diff($parcels, array('label')) !== array());
     foreach ($parcels as $parcel) {
         if ((string) $parcel !== 'delivered') {
             $all_delivered = false;
@@ -1130,7 +1133,7 @@ function pg_order_view_address_shipping(array $address)
     $begun = false;
     $rows = array();
     foreach (array_values($lines) as $index => $line) {
-        $rows[] = array('id' => $index, 'tracked' => ($parcels !== array())) + $line;
+        $rows[] = array('id' => $index, 'tracked' => $gone) + $line;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
@@ -1147,7 +1150,7 @@ function pg_order_view_address_shipping(array $address)
         return 'delivered';
     }
 
-    if (($parcels !== array()) || ($begun && !$left_to_ship)) {
+    if ($gone || ($begun && !$left_to_ship)) {
         return 'shipped';
     }
 

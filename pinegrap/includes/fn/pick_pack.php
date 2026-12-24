@@ -216,7 +216,7 @@ function pg_pick_ship_by($ship_date, $paid_at, $handling_days)
  *
  * @param array $address 'status' (orders.status), 'paid' (bool,
  *                       true for cash on delivery too), 'shipped'
- *                       (bool, a tracking number or a shipped unit), 'packed'
+ *                       (bool, nothing of it is still to send), 'packed'
  *                       (bool, a packed pack), 'in_wave' (bool, in an open
  *                       wave), 'carrier', 'marketplace', 'location_id',
  *                       'ship_by' (pg_pick_ship_by()), 'units' (units on

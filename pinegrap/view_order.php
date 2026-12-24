@@ -1092,7 +1092,8 @@ if (!$_POST) {
                             continue;
                         }
 
-                        $head_addresses[$ship_to_id]['parcels'][] = (string) $shipment['status'];
+                        require_once(dirname(__FILE__) . '/includes/fn/units_to_send.php');
+                        $head_addresses[$ship_to_id]['parcels'][] = pg_shipment_pill_word($shipment_row);
 
                         $shipment_automatic = pg_shipment_view(array('number' => $shipment['number']), $shipment_method, $shipment_default);
 

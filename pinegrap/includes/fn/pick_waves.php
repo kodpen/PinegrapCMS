@@ -220,6 +220,8 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
     $rows = db_items(
         "SELECT
             ship_tos.id AS ship_to_id,
@@ -238,7 +240,8 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
                 WHERE order_items.ship_to_id = ship_tos.id" . pg_order_item_active_sql() . ") AS units,
             (SELECT COALESCE(SUM(order_items.shipped_quantity), 0) FROM order_items
                 WHERE order_items.ship_to_id = ship_tos.id" . pg_order_item_active_sql() . ") AS shipped_units,
-            EXISTS (SELECT 1 FROM shipping_tracking_numbers AS tracking WHERE tracking.ship_to_id = ship_tos.id) AS tracked,
+            EXISTS (SELECT 1 FROM shipping_tracking_numbers AS tracking WHERE tracking.ship_to_id = ship_tos.id) AS numbered,
+            EXISTS (SELECT 1 FROM shipping_tracking_numbers AS tracking WHERE tracking.ship_to_id = ship_tos.id AND " . pg_shipment_left_shop_sql('tracking') . ") AS tracked,
             EXISTS (SELECT 1 FROM order_packs WHERE order_packs.ship_to_id = ship_tos.id AND order_packs.status = '" . PG_PACK_PACKED . "') AS packed,
             EXISTS (SELECT 1 FROM pick_wave_orders AS wave_row
                 INNER JOIN pick_waves ON pick_waves.id = wave_row.wave_id
@@ -252,7 +255,7 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
             AND " . pg_pick_payment_ready_sql($cod_on, $on_account_known) . $where . "
         ORDER BY ship_tos.id");
 
-    // A packed address, and one whose number stands for all of its lines, is
+    // A packed address, and one whose parcel stands for all of its lines, is
     // left out by who asks for them all: its units are not read.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
     $asked = array();
@@ -271,8 +274,11 @@ function pg_pick_waiting_addresses($ship_to_ids = null)
             continue;
         }
 
-        $parcel = !empty($row['tracked']) || (int) $row['shipped_units'] > 0;
-        $to_send = $address_units[(int) $row['ship_to_id']] ?? array('want' => (int) $row['units'], 'done' => $parcel);
+        // A label nothing has moved on holds the address back from nothing
+        // but a second label.
+        $sent = !empty($row['tracked']) || (int) $row['shipped_units'] > 0;
+        $parcel = $sent || !empty($row['numbered']);
+        $to_send = $address_units[(int) $row['ship_to_id']] ?? array('want' => (int) $row['units'], 'done' => $sent);
 
         if ($ship_to_ids === null && $to_send['want'] <= 0) {
             continue;
