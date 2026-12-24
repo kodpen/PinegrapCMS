@@ -22,7 +22,7 @@ module: subscription_renewal
 - Never sent, or the first order gone: the row waits; a charge that may have gone out is asked about first (`subscriptions-renewal-not-sent.md`).
 
 ## What is the renewal order?
-- `pg_subscription_renewal_order_write()`: an `incomplete` online order with the first order's customer, billing and currency and the account's current e-mail; the recipient, method and answers: `subscriptions-delivery-address.md`, `monthly-box-year-hunt.md`.
+- `pg_subscription_renewal_order_write()`: an `incomplete` online order with the first order's customer, billing and currency and the account's current e-mail. It goes to the address chosen for it, else the first order's: `subscriptions-delivery-address.md` (method, answers), `monthly-box-year-hunt.md`.
 - One line with its payment schedule, its tax making up the amount (`subscriptions-renewal-tax-rate.md`); then `pg_order_complete()` with the checkout page's receipt and `pg_erp_auto_invoice()`.
 - All else as for any order; no shipping cost or discount; commission: `subscriptions-affiliate-commission.md`. Marked only through `subscription_events.order_id`.
 - `charge_renewal` gets the first order as `order` (iyzico's buyer and address).
@@ -34,4 +34,4 @@ module: subscription_renewal
 - `tests/subscriptions_renewal_test.php` (pure rules; stand-in io: lock, one charge), `tests/subscription_series_dst_test.php`.
 - `tests/payment_stripe_webhook_test.php`: Stripe's paid report.
 
-Related: commerce/subscriptions-held-renewal.md, commerce/subscriptions.md, commerce/subscriptions-stripe.md, commerce/subscriptions-decisions.md
+Related: commerce/subscriptions-held-renewal.md, commerce/subscriptions.md, commerce/subscriptions-stripe.md
