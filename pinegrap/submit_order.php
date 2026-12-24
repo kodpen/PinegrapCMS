@@ -1537,6 +1537,16 @@ function submit_order($type) {
         check_inventory($liveform);
         check_reservations($liveform);
     }
+
+    if (!$payment_returned) {
+        // A cart filled before the limit of one product form a piece: the order waits until the
+        // buyer lowers the quantity, so what was typed for each piece stays. Asked last, as a
+        // smaller maximum or stock has lowered the line above.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+        foreach (pg_product_form_lines_over_limit($_SESSION['ecommerce']['order_id'] ?? '') as $over_line_id => $over_line_error) {
+            $liveform->mark_error('quantity[' . $over_line_id . ']', h($over_line_error));
+        }
+    }
     
     // loop through all order items in order to determine if all required products are in order;
     // a line the checks above took off requires nothing

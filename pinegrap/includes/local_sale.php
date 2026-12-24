@@ -781,7 +781,15 @@ function local_sale_add_item($code, $product_id, $quantity)
     $in_cart = local_sale_cart_qty($order_id, $product['id']);
     $stock_error = local_sale_add_qty_error($in_cart, $quantity);
 
-    if ($stock_error === '') {
+    // More pieces than a line has product forms for; a smaller stock speaks.
+    // The sentence names the product itself.
+    $form_error = ($stock_error === '')
+        ? (pg_product_form_quantity_refusals(array(array('product_id' => $product['id'], 'quantity' => $in_cart + $quantity)), 'staff')[0] ?? '')
+        : '';
+
+    if ($form_error !== '') {
+        $stock_error = $form_error;
+    } elseif ($stock_error === '') {
         $stock_error = local_sale_stock_error($product, $in_cart + $quantity);
     }
 
@@ -790,7 +798,7 @@ function local_sale_add_item($code, $product_id, $quantity)
 
         return ($line_id > 0)
             ? local_sale_fail($stock_error, array('line_errors' => array($line_id => $stock_error), 'line_id' => $line_id))
-            : local_sale_fail(local_sale_product_label($product) . ': ' . $stock_error, array('field' => 'product'));
+            : local_sale_fail(($form_error !== '') ? $form_error : local_sale_product_label($product) . ': ' . $stock_error, array('field' => 'product'));
     }
 
     $added = local_sale_with_cart(function () use ($product, $quantity) {
@@ -898,12 +906,13 @@ function local_sale_set_qty($item_id, $quantity)
         return local_sale_ok(lang(array('string' => '{var:1} removed from the cart.', 'vars' => array(local_sale_product_label($item)))), array('level' => 'info'));
     }
 
-    // A gift card line issues one card per unit, up to a limit. The counter
-    // adds none (local_sale_product_refusal()); a line a cart held before
-    // that is still held to the limit while it is lowered or removed.
-    if (!pg_order_item_quantity_allowed($item['id'], $quantity)) {
-        $error = pg_gift_card_line_quantity_error();
+    // A gift card line issues one card per unit and a product form asked per
+    // piece is asked up to a limit. The counter adds no gift card
+    // (local_sale_product_refusal()); a line a cart held before that is still
+    // held to the limit while it is lowered or removed.
+    $error = pg_order_item_quantity_refusal($item['id'], $quantity, 'staff');
 
+    if ($error !== '') {
         return local_sale_fail($error, array('line_errors' => array((int) $item['id'] => $error), 'line_id' => (int) $item['id']));
     }
 

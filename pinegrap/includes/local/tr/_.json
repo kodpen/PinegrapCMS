@@ -3387,6 +3387,8 @@
     "{var:1}: choose a tax code from the list.": "{var:1}: listeden bir vergi kodu seçin.",
     "{var:1}: choose a tax rate from the list.": "{var:1}: listeden bir vergi oranı seçin.",
     "{var:1}: choose an account from the list.": "{var:1}: listeden bir hesap seçin.",
+    "{var:1}: each piece has its own details to fill in, so one line holds at most {var:2} pieces. Lower the quantity and put the rest on a second order, or write to the shop.": "{var:1}: her adedin kendi bilgileri doldurulur, bu yüzden bir satırda en çok {var:2} adet olabilir. Adedi azaltıp kalanı ikinci bir siparişle verin ya da mağazaya yazın.",
+    "{var:1}: each piece has its own details to fill in, so one line holds at most {var:2} pieces. Lower the quantity and put the rest on a second order.": "{var:1}: her adedin kendi bilgileri doldurulur, bu yüzden bir satırda en çok {var:2} adet olabilir. Adedi azaltıp kalanı ikinci bir siparişe yazın.",
     "{var:1}: enter the hours as a number from 0 to {var:2}.": "{var:1}: saati 0 ile {var:2} arasında bir sayı olarak girin.",
     "{var:1}: invoice {var:2} did not reach the customer.": "{var:1}: {var:2} numaralı fatura müşteriye ulaşmadı.",
     "{var:1}: its fixed value no longer fits the column, the site does not set it; Save clears it": "{var:1}: sabit değeri artık sütuna uymuyor, site bunu yazmıyor; Kaydet onu temizler",
