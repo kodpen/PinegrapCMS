@@ -235,17 +235,13 @@ if (!$_POST) {
 
         // if a contact was not found, create contact (we will update later)
         if (mysqli_num_rows($result) == 0) {
-            $query = "INSERT INTO contacts (
-                        email_address,
-                        opt_in,
-                        user,
-                        timestamp)
-                     VALUES (
-                        ?,
-                        ?,
-                        ?,
-                        UNIX_TIMESTAMP())";
-            $result = db_q($query, array((string) $current_email_address, pg_consent_contact_opt_in(false, true, 0), (string) $user_id)) or output_error('Query failed.');
+            $query = "INSERT INTO contacts
+                     SET
+                        email_address = ?,
+                        " . pg_contact_opt_in_sql(false, true, 0) . ",
+                        user = ?,
+                        timestamp = UNIX_TIMESTAMP()";
+            $result = db_q($query, array((string) $current_email_address, (string) $user_id)) or output_error('Query failed.');
 
             // get contact id so we can connect user to contact
             $contact_id = mysqli_insert_id(db::$con);
@@ -425,7 +421,7 @@ if (!$_POST) {
             "UPDATE contacts
             SET
                 email_address = ?,
-                " . ($opt_in_posted ? "opt_in = ?," : '') . "
+                " . ($opt_in_posted ? "opt_in = ?" . pg_contact_answered_sql() . "," : '') . "
                 $sql_update_user
                 timestamp = UNIX_TIMESTAMP()
             WHERE id = ?";

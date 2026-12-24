@@ -483,7 +483,7 @@ function pg_contact_quick_update($user, $contact_id, $field, $value, $filter, ar
 
         // The column comes from pg_contact_quick_change(), never from the request.
         $updated = db_q(
-            "UPDATE contacts SET " . $change['column'] . " = ?, user = ?, timestamp = UNIX_TIMESTAMP() WHERE id = ?",
+            "UPDATE contacts SET " . $change['column'] . " = ?" . (($field === 'opt_in') ? pg_contact_answered_sql() : '') . ", user = ?, timestamp = UNIX_TIMESTAMP() WHERE id = ?",
             array($change['value'], (string) (int) $user['id'], (string) $contact_id));
 
         if ($updated === false) {

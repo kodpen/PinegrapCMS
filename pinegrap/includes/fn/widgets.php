@@ -6827,7 +6827,8 @@ function pg_sw_feed_page_access($page_id)
 // One <item> of a form feed. $item holds title, link and description as
 // text, guid, categories and enclosure as XML, pubDate as RFC 2822, and
 // optionally creator as text (the record's author). A teaser leaves out the
-// description, the enclosure and the author. Pure.
+// description, the enclosure and the author; an empty description leaves its
+// element out, which RSS allows beside a title. Pure.
 function pg_sw_feed_item_xml($item, $teaser)
 {
     return '
@@ -6835,7 +6836,7 @@ function pg_sw_feed_item_xml($item, $teaser)
             <title>' . h((string)$item['title']) . '</title>
             <link>' . h((string)$item['link']) . '</link>
             ' . $item['guid'] . '
-            ' . ($teaser ? '' : '<description>' . h((string)$item['description']) . '</description>') . '
+            ' . (($teaser || trim((string)$item['description']) === '') ? '' : '<description>' . h((string)$item['description']) . '</description>') . '
             <pubDate>' . $item['pubDate'] . '</pubDate>
             ' . $item['categories'] . ($teaser ? '' : $item['enclosure'] . pg_sw_feed_creator_xml(isset($item['creator']) ? $item['creator'] : '') . (isset($item['content']) ? (string)$item['content'] : '')) . '
         </item>';
@@ -7177,7 +7178,7 @@ function pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_des
             'title'       => $text['title'] !== '' ? $text['title'] : lang('There is not an RSS title specified in the form.'),
             'link'        => $link,
             'guid'        => $guid,
-            'description' => $text['description'] !== '' ? $text['description'] : lang('There is not an RSS description specified in the form.'),
+            'description' => $text['description'],
             'pubDate'     => date('r', (int)$record['feed_timestamp']),
             'categories'  => $categories,
             'enclosure'   => $enclosure,

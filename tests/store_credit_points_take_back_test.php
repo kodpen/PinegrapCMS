@@ -160,6 +160,47 @@ function test_store_credit_points_units_to_take_the_issue_case()
 	pg_assert_same(array(), pg_credit_points_units_to_take($lines, array(), array(99 => array('paid' => 1))), 'a line not on the order');
 }
 
+function test_store_credit_points_cancel_takes_each_unit_once()
+{
+	// A x 1 of 100 points, B x 1 of 250.
+	$lines = array(
+		array('order_item_id' => 11, 'reward_points' => '100', 'quantity' => '1'),
+		array('order_item_id' => 12, 'reward_points' => '250', 'quantity' => '1'),
+	);
+	$note = 'Reward points taken back: 100 lines:11=1';
+
+	pg_assert_same(350, pg_credit_points_of_cancel($lines, array(), array(), true), 'nothing refunded: the whole order');
+	pg_assert_same(250, pg_credit_points_of_cancel($lines, array(11 => array('screen' => 1)), array($note), true), 'A by the order screen');
+	pg_assert_same(250, pg_credit_points_of_cancel($lines, array(11 => array('paid' => 1)), array(), true), 'A by a return refunded with money');
+	pg_assert_same(250, pg_credit_points_of_cancel($lines, array(11 => array('screen' => 1, 'recorded' => 1)), array($note), true), 'A by the order screen, its return recorded with 0');
+	pg_assert_same(0, pg_credit_points_of_cancel($lines, array(11 => array('screen' => 1), 12 => array('paid' => 1)), array($note), true), 'every unit left before');
+	pg_assert_same(0, pg_credit_points_of_cancel($lines, array(), array(), false), 'the program is off');
+
+	// A's points changed after its refund: B's figure is not touched by it.
+	$lines[0]['reward_points'] = '150';
+	pg_assert_same(250, pg_credit_points_of_cancel($lines, array(11 => array('screen' => 1)), array($note), true), 'A gives more now');
+	$lines[0]['reward_points'] = '30';
+	pg_assert_same(250, pg_credit_points_of_cancel($lines, array(11 => array('screen' => 1)), array($note), true), 'A gives less now');
+}
+
+function test_store_credit_points_cancel_counts_some_units_of_a_line()
+{
+	$lines = array(array('order_item_id' => 11, 'reward_points' => '100', 'quantity' => '3'));
+
+	pg_assert_same(200, pg_credit_points_of_cancel($lines, array(11 => array('screen' => 1, 'recorded' => 1)), array('Reward points taken back: 100 lines:11=1'), true), 'one unit, two records');
+	pg_assert_same(100, pg_credit_points_of_cancel($lines, array(11 => array('screen' => 1, 'paid' => 1)), array('Reward points taken back: 100 lines:11=1'), true), 'two units');
+	pg_assert_same(0, pg_credit_points_of_cancel($lines, array(11 => array('paid' => 4)), array(), true), 'never below none');
+}
+
+function test_store_credit_points_cancel_reads_an_older_note_without_lines()
+{
+	$lines = array(array('order_item_id' => 11, 'reward_points' => '100', 'quantity' => '3'));
+
+	pg_assert_same(200, pg_credit_points_of_cancel($lines, array(), array('Reward points taken back: 100'), true), 'its figure is all it tells');
+	pg_assert_same(100, pg_credit_points_of_cancel($lines, array(11 => array('screen' => 1)), array('Reward points taken back: 100', 'Reward points taken back: 100 points-lines:11=1'), true), 'beside a note with lines');
+	pg_assert_contains('pg_credit_points_of_cancel(', pg_test_function_source('pg_credit_points_order_cancelled'), 'the cancellation counts with it');
+}
+
 function test_store_credit_points_screen_noted_reads_order_lines()
 {
 	pg_assert_same(array(), pg_credit_points_screen_noted(array('Reward points taken back: 40', '', null)), 'no lines noted');

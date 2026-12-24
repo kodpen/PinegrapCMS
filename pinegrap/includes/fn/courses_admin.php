@@ -657,6 +657,91 @@ function pg_course_learner_done_sql(array $lesson_ids)
 }
 
 /**
+ * Where the accounts' first orders are read from: their site orders by
+ * user_id, and the counter sales made to their contacts, as
+ * pg_order_rights_orders_sql() matches one account's. Pure.
+ *
+ * @param string $in       account ids, comma separated integers
+ * @param bool   $has_type whether orders.type exists
+ * @return array rows: account (the column naming the account), join, where
+ */
+function pg_course_first_orders_sources($in, $has_type)
+{
+    $site = '(orders.user_id IN (' . $in . '))';
+
+    if (!$has_type) {
+        return array(array('account' => 'orders.user_id', 'join' => '', 'where' => $site));
+    }
+
+    return array(
+        array('account' => 'orders.user_id', 'join' => '', 'where' => $site . " AND NOT (orders.type <=> 'local')"),
+        array(
+            'account' => 'user.user_id',
+            'join'    => 'INNER JOIN user ON user.user_contact = orders.contact_id',
+            'where'   => "(orders.type = 'local') AND (orders.contact_id > 0) AND (user.user_id IN (" . $in . '))',
+        ),
+    );
+}
+
+/**
+ * The earliest first order of each account. Pure.
+ *
+ * @param array $rows user_id, first_at
+ * @return array account id => unix time
+ */
+function pg_course_first_orders_earliest(array $rows)
+{
+    $first_orders = array();
+
+    foreach ($rows as $row) {
+        $user_id = (int) $row['user_id'];
+        $first_at = (int) $row['first_at'];
+
+        if (!isset($first_orders[$user_id]) || ($first_at < $first_orders[$user_id])) {
+            $first_orders[$user_id] = $first_at;
+        }
+    }
+
+    return $first_orders;
+}
+
+/**
+ * The first counting order of each account that opens a folder, directly or
+ * through a parent.
+ *
+ * @param array $ids       account ids
+ * @param int   $folder_id
+ * @return array account id => unix time
+ */
+function pg_course_first_orders(array $ids, $folder_id)
+{
+    if (!$ids || ((int) $folder_id <= 0)) {
+        return array();
+    }
+
+    $rows = array();
+
+    foreach (pg_course_first_orders_sources(implode(',', array_map('intval', $ids)), pg_schema_has('orders', 'type')) as $source) {
+        $found = db_items(
+            "SELECT " . $source['account'] . " AS user_id, MIN(orders.order_date) AS first_at
+            FROM orders
+            " . $source['join'] . "
+            INNER JOIN order_items ON order_items.order_id = orders.id
+            INNER JOIN products ON products.id = order_items.product_id
+            WHERE
+                " . $source['where'] . "
+                AND (orders.status IN ('complete', 'exported'))
+                AND (products.grant_private_access = '1')
+                AND " . pg_course_grant_folder_sql(pg_course_folder_ids($folder_id)) . pg_order_item_active_sql() . "
+            GROUP BY " . $source['account']);
+
+        $rows = array_merge($rows, is_array($found) ? $found : array());
+    }
+
+    return pg_course_first_orders_earliest($rows);
+}
+
+/**
  * A course's learners.
  *
  * @param array $course a course row
@@ -694,23 +779,7 @@ function pg_course_learners(array $course)
     // The first counting order of each member that opens the folder,
     // directly or through a parent: the enrolment day, read the way
     // pg_course_member_orders() reads it.
-    $first_orders = array();
-
-    if ($folder_id > 0) {
-        foreach ((array) db_items(
-            "SELECT orders.user_id, MIN(orders.order_date) AS first_at
-            FROM orders
-            INNER JOIN order_items ON order_items.order_id = orders.id
-            INNER JOIN products ON products.id = order_items.product_id
-            WHERE
-                (orders.user_id IN (" . $in . "))
-                AND (orders.status IN ('complete', 'exported'))
-                AND (products.grant_private_access = '1')
-                AND " . pg_course_grant_folder_sql(pg_course_folder_ids($folder_id)) . pg_order_item_active_sql() . "
-            GROUP BY orders.user_id") as $row) {
-            $first_orders[(int) $row['user_id']] = (int) $row['first_at'];
-        }
-    }
+    $first_orders = pg_course_first_orders($ids, $folder_id);
 
     $lesson_count = count($lesson_ids);
     $out = array();

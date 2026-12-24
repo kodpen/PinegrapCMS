@@ -81,7 +81,7 @@ function test_erp_bank_statement_steps_send_once()
 function test_erp_bank_statement_steps_locked_line()
 {
 	$source = erp_bank_statement_steps_source('erp_bank_statement.php');
-	$rows = substr($source, strpos($source, "if ((string) \$line['status'] === 'new' && !\$readonly) {"), 1400);
+	$rows = substr($source, strpos($source, "if ((string) \$line['status'] === 'new' && !\$readonly) {"), 2200);
 
 	// A line dated inside the locked books shows why in place of the Record
 	// steps, keeps Set aside and is not counted as a suggestion.
