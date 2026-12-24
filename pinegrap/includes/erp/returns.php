@@ -1168,7 +1168,7 @@ function erp_invoice_cancel($invoice_id, $created_by = 0)
         // return was drawn in the parent's currency. Left in place, the
         // difference made the next closing post nothing.
         if (!erp_invoice_refresh_paid((int) $invoice['parent_invoice_id'])
-            || !erp_settlement_after_reopen((int) $invoice['parent_invoice_id'], (string) $invoice['currency'], (int) $created_by)) {
+            || !erp_settlement_after_reopen((int) $invoice['parent_invoice_id'], (string) $invoice['currency'], (int) $created_by, date('Y-m-d'))) {
             $error = erp_db_error();
             erp_tx_rollback();
             return $fail($error);

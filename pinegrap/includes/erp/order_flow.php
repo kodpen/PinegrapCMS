@@ -826,68 +826,19 @@ function erp_order_flow_money($order, $invoice)
 {
     $invoice_id = (int) $invoice['id'];
     $order_id = (int) $order['id'];
-    $linked = erp_overdue_column_exists('erp_cash_transactions', 'order_id');
-    $not_reversed = "NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = c.id)";
     $currency = erp_order_flow_money_currency($invoice);
 
-    $receipts = (array) db_items("SELECT s.doc_date, s.amount, s.amount_base,
-            COALESCE(t.currency, '" . escape((string) $invoice['currency']) . "') AS currency,
-            COALESCE(t.exchange_rate, '" . escape((string) $invoice['exchange_rate']) . "') AS exchange_rate
-        FROM erp_settlements s
-        LEFT JOIN erp_account_transactions t ON s.account_txn_id = t.id
-        WHERE s.invoice_id = '" . $invoice_id . "' AND (t.id IS NULL OR t.doc_type <> 'gift_card')");
-
-    $refunds = array();
-
-    if ($linked) {
-        // Less what of them has gone to other invoices: money a return left
-        // here and somebody put on a later invoice is not owed back again.
-        $receipts = array_merge($receipts, (array) db_items("SELECT c.doc_date, c.currency, c.exchange_rate,
-                c.amount - COALESCE(a.amount, 0) AS amount, c.amount_base - COALESCE(a.amount_base, 0) AS amount_base
-            FROM erp_cash_transactions c
-            LEFT JOIN (SELECT t.doc_id, SUM(s.amount) AS amount, SUM(s.amount_base) AS amount_base
-                FROM erp_cash_transactions o
-                INNER JOIN erp_account_transactions t ON t.doc_type = 'collection' AND t.doc_id = o.id
-                INNER JOIN erp_settlements s ON s.account_txn_id = t.id
-                WHERE o.order_id = '" . $order_id . "'
-                GROUP BY t.doc_id) a ON a.doc_id = c.id
-            WHERE c.order_id = '" . $order_id . "' AND c.direction = 'in' AND c.doc_type = 'collection' AND " . $not_reversed . "
-              AND NOT EXISTS (SELECT 1 FROM erp_settlements s
-                  INNER JOIN erp_account_transactions t ON s.account_txn_id = t.id
-                  WHERE s.invoice_id = '" . $invoice_id . "' AND t.doc_type = 'collection' AND t.doc_id = c.id)"));
-
-        $refunds = (array) db_items("SELECT c.id, c.doc_date, c.amount, c.amount_base, c.currency, c.exchange_rate FROM erp_cash_transactions c
-            WHERE c.order_id = '" . $order_id . "' AND c.direction = 'out' AND c.doc_type = 'payment' AND " . $not_reversed . "
-            ORDER BY c.doc_date ASC, c.id ASC");
-    }
-
-    foreach ($receipts as $key => $receipt) {
-        $receipts[$key]['currency'] = erp_order_flow_money_currency($receipt);
-    }
-    foreach ($refunds as $key => $refund) {
-        $refunds[$key]['currency'] = erp_order_flow_money_currency($refund);
-    }
-
+    $rows = erp_order_money_rows($invoice, $order_id);
+    $receipts = $rows['receipts'];
+    $refunds = $rows['refunds'];
     $store_credit = erp_store_credit_posted($order_id);
     $cancelled = ((string) $invoice['status'] === 'cancelled');
     $worth = $cancelled ? 0 : max(0, (int) $invoice['grand_total'] - erp_invoice_returned_total($invoice_id));
     $base = erp_base_currency();
     $rate = (float) $invoice['exchange_rate'];
 
-    // A document booked one to one is not read at a rate of the history: old
-    // versions wrote one fixed code on every row.
-    $fixed = ($rate <= 0) || erp_rate_same($rate, 1);
-    $money = erp_order_flow_money_count($receipts, $refunds, $worth, $store_credit['amount'], $currency, function ($code, $date) use ($base, $currency, $rate, $fixed) {
-        if ($code === $base) {
-            return 1.0;
-        }
-        if (($code === $currency) && $fixed) {
-            return 1.0;
-        }
-
-        $known = erp_fx_rate_for($code, $date);
-
-        return is_array($known) ? (float) $known['rate'] : (($code === $currency) ? $rate : 0.0);
+    $money = erp_order_flow_money_count($receipts, $refunds, $worth, $store_credit['amount'], $currency, function ($code, $date) use ($currency, $rate) {
+        return erp_fx_day_rate($code, $date, $currency, $rate);
     });
     $money += array('refunds' => $refunds, 'guessed' => false);
 
@@ -931,21 +882,6 @@ function erp_order_flow_money($order, $invoice)
 }
 
 /**
- * The currency an invoice's or a till movement's money is in for the refund
- * step: its code, or the home currency for a row booked one to one under a
- * code the ERP does not use (erp_fx_money_currency()).
- *
- * @param array $row  currency, exchange_rate
- * @return string
- */
-function erp_order_flow_money_currency($row)
-{
-    $currency = erp_fx_money_currency($row);
-
-    return erp_fx_currency_allowed($currency) ? $currency : erp_fx_money_currency($row, false);
-}
-
-/**
  * What of an order's money is still owed back, in the currency it came in.
  *
  * That is the invoice's, except when all of it came in one other currency
@@ -966,27 +902,10 @@ function erp_order_flow_money_count(array $receipts, array $refunds, $worth, $st
     $slack = 0;
     $received_rate = 0.0;
     $sum = function (array $rows, $code) use ($rate_of, &$slack, &$received_rate) {
-        $total = 0;
+        $counted = erp_fx_money_sum($rows, $code, $rate_of, $received_rate);
+        $slack += $counted['slack'];
 
-        foreach ($rows as $row) {
-            if ((string) $row['currency'] === $code) {
-                $total += (int) $row['amount'];
-                continue;
-            }
-
-            // Without a known rate, the one the receipts were booked at.
-            $rate = (float) call_user_func($rate_of, $code, (string) $row['doc_date']);
-            $rate = ($rate > 0) ? $rate : (($received_rate > 0) ? $received_rate : 1.0);
-            $total += (int) round((int) $row['amount_base'] / $rate);
-
-            // A home cent is worth more than one unit of a small currency:
-            // what its rounding hides is not owed.
-            if ($rate < 1) {
-                $slack += (int) ceil(0.5 / $rate);
-            }
-        }
-
-        return $total;
+        return $counted['amount'];
     };
 
     $in = $sum($receipts, $currency);
