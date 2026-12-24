@@ -2920,6 +2920,8 @@
     "fill is an object of at most {var:1} layer names, each with its words or its picture.": "fill, her biri yazısı ya da resmiyle en çok {var:1} katman adından oluşan bir nesnedir.",
     "filled for each recipient": "her alıcı için ayrı dolar",
     "film": "film",
+    "filter names no value for {var:1}.": "filter içinde {var:1} için değer yok.",
+    "filter takes no {var:1}. It takes: {var:2}.": "filter şunu almaz: {var:1}. Aldıkları: {var:2}.",
     "finance": "finansman",
     "finance, loan, monthly, credit": "finansman, kredi, aylık, borç",
     "finance-and-accounting-jobs": "finans-ve-muhasebe-is-ilanlari",

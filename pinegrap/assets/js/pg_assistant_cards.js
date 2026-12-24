@@ -348,22 +348,28 @@
                 // A list of records, as tags (ws_render_inline()).
                 value.innerHTML = row.html;
                 line.appendChild(value);
-            } else {
+            } else if (row.state !== "refused") {
                 line.appendChild(document.createTextNode(row.to || row.from));
             }
-            if (data.take_out && row.row) {
+            // What a row of a card of work came to (bulk_work.php).
+            if (row.mark) {
+                line.appendChild(el("span", "ws-bulk-mark is-" + row.state, row.mark + (row.why ? ": " + row.why : "")));
+            }
+            if (data.take_out && row.row && !row.state) {
                 var held = el("div", "pg-assistant-card-take");
-                var out = el("button", "pg-icon-button pg-icon-button-sm");
-                out.type = "button";
-                out.title = String(words.take_out || "").replace("{name}", row.label);
-                out.setAttribute("aria-label", out.title);
-                out.appendChild(icon("bi-x-lg"));
-                out.addEventListener("click", function () {
-                    act("take_out:" + row.row, takes, index);
-                });
-                takes.push(out);
                 held.appendChild(line);
-                held.appendChild(out);
+                (data.each ? ["apply_row", "take_out"] : ["take_out"]).forEach(function (what) {
+                    var one = el("button", "pg-icon-button pg-icon-button-sm");
+                    one.type = "button";
+                    one.title = String(words[what] || "").replace("{name}", row.label);
+                    one.setAttribute("aria-label", one.title);
+                    one.appendChild(icon(what === "take_out" ? "bi-x-lg" : "bi-check2"));
+                    one.addEventListener("click", function () {
+                        act(what + ":" + row.row, takes, takes.indexOf(one));
+                    });
+                    takes.push(one);
+                    held.appendChild(one);
+                });
                 line = held;
             }
             if (data.fold && index >= data.fold) {

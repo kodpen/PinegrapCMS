@@ -4,7 +4,7 @@ description: Bulk product drafts (bulk.php action create, PR #2266): one 'bulk' 
 ---
 
 ## What is it?
-- A `ws_ai_changes` row with action `bulk` whose spec has `action` `create` and `rows`: one object of field => value per new product. Products only (`ws_bulk_create_types()`). Proposed in the `bulk` object of the answer routes and `workspace.changes.propose`: `{type: "product", action: "bulk", bulk: {action: "create", rows: [...]}}`. No route of its own.
+- A `ws_ai_changes` row with action `bulk` whose spec has `action` `create` and `rows`: one object of field => value per new product. Tasks and plan items go the same way with a card of their own (`assistant-bulk-work.md`). Proposed in the `bulk` object of the answer routes and `workspace.changes.propose`: `{type: "product", action: "bulk", bulk: {action: "create", rows: [...]}}`. No route of its own.
 
 ## How many rows?
 - At most 200 (`WS_BULK_CREATE_MAX`); more is refused with a pointer to `import_products.php`. Owner decision 2026-10-27 (`workflow/decisions-made-workspace.md`). Rows together under 4 MB (`WS_BULK_CREATE_BYTES`).

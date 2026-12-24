@@ -3971,8 +3971,10 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
         // names one not made yet meets it when it is applied.
         $check = $waits ? '' : ws_change_check($asker, $type, $action, $record, $proposed);
 
+        // Said as a refusal of the person's, not of how it was sent: a card of
+        // many rows keeps the others (bulk_work.php).
         if ($check !== '') {
-            return $refuse($check);
+            return $refuse($check) + array('held' => true);
         }
 
         if (($type === 'order') && ($action === 'update')) {
@@ -4604,11 +4606,21 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 $sees = !empty($bulk['sample']);
             }
 
+            // Tasks and plan items: those the reader could read on a card of
+            // their own (bulk_work.php).
+            $work = ws_bulk_work_is($spec);
+
+            if ($work) {
+                $bulk['sample'] = $bulk['rows'] = ws_bulk_work_rows_for($viewer, $row, $spec, $bulk, $asker);
+                $sees = !empty($bulk['sample']);
+            }
+
             $may = $asker && $sees && ws_change_allowed($viewer, $type, 0);
             $items = array();
 
             foreach ($sees ? $bulk['sample'] : array() as $sample) {
-                $items[] = array('label' => (string) $sample['label'], 'from' => (string) $sample['from'], 'to' => (string) $sample['to'], 'html' => '');
+                $items[] = array('label' => (string) $sample['label'], 'from' => (string) $sample['from'], 'to' => (string) $sample['to'], 'html' => '')
+                    + ($work ? array_intersect_key($sample, array('row' => 1, 'state' => 1, 'mark' => 1, 'why' => 1)) : array());
             }
 
             $out[(int) $row[$by]][] = array(
@@ -4634,7 +4646,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                     // The rows "Compare" shows its asker (ws_talk_change_table()).
                     'rows'     => ($sees && $asker) ? $bulk['rows'] : array(),
                     'undone'   => $bulk['undone'],
-                ),
+                ) + ($work ? ws_bulk_work_entry($bulk, $pending && $may && !empty($can_post[$place]), (int) ($row['assist_job_id'] ?? 0) > 0) : array()),
                 'status'       => (string) $row['status'],
                 'error'        => (string) $row['error'],
                 'asker'        => (string) ($people[(int) $row['requested_by']]['name'] ?? ''),
@@ -4645,7 +4657,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 'no_right'     => $pending && $asker && !$may,
                 'can_dismiss'  => $pending && !empty($can_post[$place]) && ($asker || ((int) $viewer['role'] < 3)),
                 'proposer'     => $proposer,
-                'can_undo'     => !empty($can_post[$place]) && $sees && ws_agent_undo_open($row, time()) && ws_ai_mk_undo_allowed($viewer, $row),
+                'can_undo'     => !empty($can_post[$place]) && $sees && ws_agent_undo_open($row, time()) && ($work ? ws_bulk_work_undo_allowed($viewer, $row) : ws_ai_mk_undo_allowed($viewer, $row)),
                 'undone_by'    => (string) ($people[(int) ($row['undone_by'] ?? 0)]['name'] ?? ''),
                 'undone'       => ((int) ($row['undone_at'] ?? 0) > 0) ? ws_time_label($row['undone_at']) : '',
             );
@@ -5935,6 +5947,12 @@ function ws_change_dismiss($viewer, $change_id)
     }
 
     $change = $check['change'];
+
+    // Some rows of a card of work were applied: the others are left out, and
+    // the card says what was done (bulk_work.php).
+    if (ws_bulk_work_close($viewer, $change)) {
+        return array('ok' => true, 'error' => '');
+    }
 
     db("UPDATE ws_ai_changes SET status = 'dismissed', decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'
         WHERE id = '" . (int) $change['id'] . "' AND status = 'pending'");
