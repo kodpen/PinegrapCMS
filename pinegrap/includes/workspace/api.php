@@ -1956,7 +1956,7 @@ function ws_api_routes()
             'returns'     => array('list' => 'WorkspaceApproval'),
             'summary'     => 'List the approval requests of a channel',
             'description' => 'The approval requests of a channel the owner of the application may read, newest first: the people asked and each one\'s answer, the rule, the deadline and, once settled, the outcome and the decision it wrote. answer says what an approval must bring while the request is open: none, or text or number when a flow\'s approval box asks for one, which POST /workspace/approvals/{id}/decide takes in note; answer_label is the box\'s question, or null. A closed request\'s answer is none.',
-            'details'     => 'When answer_label is null the box set no question, so a client shows a field of its own wording. A closed request asks for nothing. task_id is the task a request is about (record of type task), null otherwise; GET /workspace/tasks/{id} names the newest one still waiting in waiting_approval.',
+            'details'     => 'When answer_label is null the box set no question, so a client shows a field of its own wording. A closed request asks for nothing. task_id is the task a request is about (record of type task), null otherwise; GET /workspace/tasks/{id} names the newest one still waiting in waiting_approval. A request asked for before the conversation was cleared takes no answer any more: state open and waiting_approval leave it out, state all lists it.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'state', 'in' => 'query', 'type' => 'enum', 'values' => array('open', 'closed', 'all'), 'default' => 'all'),

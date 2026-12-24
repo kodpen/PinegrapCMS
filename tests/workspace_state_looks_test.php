@@ -59,13 +59,14 @@ function test_workspace_notes_unread_dot_is_named()
 // pinned, who wrote it and its words; "Go to the message" and who pinned it
 // stay its tooltip. An aria-label would replace the words for a screen
 // reader.
-function test_workspace_pin_strip_reads_its_words()
+function test_workspace_pinned_message_reads_its_words()
 {
 	$js = workspace_state_looks_source('assets/js/workspace.js');
-	$at = strpos($js, "var text = el('button', 'ws-pin-text');");
+	$at = strpos($js, 'barPin: function (facts) {');
 
-	pg_assert_true($at !== false, 'the pin strip draws its button');
-	$block = substr($js, (int) $at, 700);
-	pg_assert_contains("text.title = t('pin_go')", $block, 'the tooltip says where it goes');
-	pg_assert_same(0, preg_match("/text\.setAttribute\('aria-label'/", $block), 'no aria-label hides the pinned words');
+	pg_assert_true($at !== false, 'the bar\'s panel draws the pinned message');
+	$block = substr($js, (int) $at, 1800);
+	pg_assert_contains("document.createTextNode(' ' + pin.text)", $block, 'its words are read as they stand');
+	pg_assert_contains("part.act('pin-go', t('pin_go')", $block, 'the button says where it goes');
+	pg_assert_same(0, preg_match("/part\.line\.setAttribute\('aria-label'/", $block), 'no aria-label hides the pinned words');
 }

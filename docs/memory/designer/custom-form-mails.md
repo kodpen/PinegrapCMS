@@ -15,6 +15,9 @@ module: form_mails
 - Not kept: a watcher named through the add watcher field gets no copy when paid later; the new account's set password link is given only when the paying request still holds the session that opened the account (the card paid at submit, the 3-D Secure return). A webhook or staff path draws the sender's HTML copy without the visitor's language.
 - The option administrators at submit go through `pg_cf_option_admin_addresses()` too, so both paths read an option's comma list alike; an empty piece (`a@example.com,`) is skipped. Before the form submissions bug hunt it was added as a blank To, and an option holding only commas sent the administrator e-mail with no recipient.
 
+## In which language is the sender's copy?
+- The one the form was sent in, subject, plain-text body and HTML page alike; the administrator's stays in the site's (`core/translation-plain-text-mails.md`).
+
 ## Tested?
 - `tests/form_mails_test.php`: the plan (no fee, fee owed, Bcc alone, nobody), the option addresses, the sender's address, the wiring. `form_mail_links_test.php` and `auto_registration_set_password_test.php` read the module for the sender copy's order and secrecy. No mail sent in a browser run.
 

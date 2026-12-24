@@ -26,7 +26,6 @@ module: cart_sign_in
 
 ## What was left?
 - #18946: a designed cart's Total holds the chosen shipping with no line for it.
-- #18947: `express_order.php` adds a second own address after a language change.
 - `get_view_order_screen_content.php` writes a PHP warning ("subtotal", "tax") for an order with a recurring line; the figures are right.
 - Not walked: an ERP invoice link, a real reset e-mail (no mail server), a card payment, the language's own address prefix.
 
