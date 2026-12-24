@@ -11,6 +11,7 @@ module: pasted_address
 - Symptom: a copied address was refused as not valid with nothing wrong to see.
 
 ## Which numbers does `pg_sms_number()` read?
+- Which country a number without a code is of: `platform/sms-number-country.md`.
 - Also ones with long dashes, direction marks and zero-width characters, and `90 0532…`. `pg_sms_number_sql()` strips the same list (`pg_sms_number_separators()`) from a column.
 
 ## How does a panel search find a phone?

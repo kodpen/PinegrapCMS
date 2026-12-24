@@ -193,8 +193,8 @@ function test_order_cancel_subscriptions_step_of_the_cancel()
 	pg_assert_true($step > strpos($cancel, 'mysqli_affected_rows(db::$con) < 1'), 'once, after the guarded write');
 	pg_assert_true($step < strpos($cancel, 'pg_payment_refund_lock_name('), 'not inside the refund lock');
 	pg_assert_contains("'subscriptions'  => \$subscriptions", $cancel, 'the answer names them');
-	pg_assert_contains('$cancel_subscriptions = null)', $cancel, 'seventh parameter, default null');
-	pg_assert_contains('$put_stock_back, $cancel_subscriptions)', pg_test_function_source('process_order_cancellation'), 'handed on');
+	pg_assert_contains('$cancel_subscriptions = null, $money_elsewhere = null,', $cancel, 'seventh parameter, default null');
+	pg_assert_contains('$put_stock_back, $cancel_subscriptions, $money_elsewhere,', pg_test_function_source('process_order_cancellation'), 'handed on');
 	pg_assert_contains('$cancel_subscriptions !== false', pg_test_function_source('pg_order_subscriptions_cancel_step'), 'only false keeps them');
 }
 
@@ -255,7 +255,7 @@ function test_order_cancel_subscriptions_callers()
 	pg_assert_contains("pg_order_subscriptions_cancel_notices(\$res['subscriptions'] ?? array())", pg_test_read_source($root . 'edit_orders.php'));
 
 	$api = pg_test_read_source($root . 'includes/api/resources/orders.php');
-	pg_assert_contains('$put_stock_back, $cancel_subscriptions)', $api);
+	pg_assert_contains('$put_stock_back, $cancel_subscriptions, ', $api);
 	pg_assert_true(strpos($api, 'api_orders_cancel_subscriptions($id, $cancel_subscriptions)') < strpos($api, 'process_order_cancellation($id'), 'the dry run names them');
 	pg_assert_contains("array('name' => 'cancel_subscriptions', 'in' => 'body', 'type' => 'bool'", pg_test_read_source($root . 'includes/api/schema.php'));
 }

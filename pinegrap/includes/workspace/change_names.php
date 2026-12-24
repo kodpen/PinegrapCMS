@@ -43,7 +43,7 @@ function ws_change_decision_private($type)
  */
 function ws_change_decision_open($type)
 {
-    return ((string) $type === 'booking') ? array('status') : array();
+    return ((string) $type === 'booking') ? array('status', 'staff_id', 'start_at', 'notify') : array();
 }
 
 /**
@@ -153,7 +153,7 @@ function ws_change_reader_shown($type, $items)
  */
 function ws_change_record_gated()
 {
-    return array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'message_file', 'task_restore',
+    return array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'message_file', 'message_mark', 'message_task', 'task_restore',
         'menu_item', 'short_link', 'folder', 'glossary_term');
 }
 
@@ -168,7 +168,7 @@ function ws_change_place_gated()
 {
     return array(
         'mail_reply', 'channel', 'channel_file', 'channel_note', 'memory', 'note_word',
-        'task', 'task_note', 'task_file', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_timer',
+        'task', 'task_note', 'task_file', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_timer', 'approval',
         'page', 'page_text', 'page_publish', 'page_new', 'form_new', 'file', 'translation', 'comment', 'plan_item',
     );
 }
@@ -226,6 +226,7 @@ function ws_change_place_reached($viewer, $type, $row)
         case 'task_note':
         case 'task_file':
         case 'task_copy':
+        case 'approval':
             return $task($named('task_id'));
 
         case 'task_item':
@@ -399,6 +400,10 @@ function ws_change_decision_named($viewer, $type, $record, $channel)
 {
     if (in_array((string) $type, array('board_column', 'board_field', 'board_statuses'), true)) {
         return ws_ai_bk_named($viewer, $type, $record, $channel);
+    }
+
+    if (isset(ws_ai_tw_scopes()[(string) $type])) {
+        return ws_ai_tw_named($type, $record, $channel) || ws_ai_pk_own_talk($channel, (int) $viewer['id']);
     }
 
     if (!in_array((string) $type, array('note', 'note_keep', 'note_group', 'table_row', 'flow_state', 'message_file', 'mail_state', 'own_plan'), true)) {
@@ -609,6 +614,8 @@ function ws_change_reader_record($viewer, $type, $id)
             break;
 
         case 'message_file':
+        case 'message_mark':
+        case 'message_task':
             $message = ws_message($id);
             $channel = (is_array($message) && ((int) $message['deleted_at'] === 0)) ? ws_channel((int) $message['channel_id']) : null;
             $record = ($channel && ws_can_read_channel($viewer, $channel)) ? $message : null;

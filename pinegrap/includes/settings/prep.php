@@ -488,14 +488,15 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     $erp_default_due_days = (int) ($row['erp_default_due_days'] ?? 0);
     // How document numbers are shaped and what the tax is called (4.72). The
     // examples are built on the series, the way the numbers will read.
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     $erp_number_style = (string) ($row['erp_number_style'] ?? 'gib');
     $erp_tax_name = (string) ($row['erp_tax_name'] ?? '');
     // A second tax on invoice lines (4.75), named by the store; empty is none.
     $erp_tax2_name = (string) ($row['erp_tax2_name'] ?? '');
     $erp_series_example = (trim((string) $erp_default_series) !== '') ? trim((string) $erp_default_series) : 'PGF';
     $erp_number_examples = array(
-        'gib' => lang(array('string' => '{var:1} - series, year and nine digits; restarts every year (the GİB shape)', 'vars' => $erp_series_example . date('Y') . '000000001')),
-        'year' => lang(array('string' => '{var:1} - series, year and number; restarts every year', 'vars' => $erp_series_example . '-' . date('Y') . '-0001')),
+        'gib' => lang(array('string' => '{var:1} - series, year and nine digits; restarts every year (the GİB shape)', 'vars' => $erp_series_example . erp_number_years('gib')['shown'] . '000000001')),
+        'year' => lang(array('string' => '{var:1} - series, year and number; restarts every year', 'vars' => $erp_series_example . '-' . erp_number_years('year')['shown'] . '-0001')),
         'continuous' => lang(array('string' => '{var:1} - series and number; never restarts', 'vars' => $erp_series_example . '-000001')),
     );
     if (!isset($erp_number_examples[$erp_number_style])) {
@@ -1540,8 +1541,9 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // What a reset does to the values sealed with the key, counted per area
     // under the switch: those the re-seal registry carries over are sealed
     // again in the same save; the rest (signed-in devices, and any area the
-    // registry does not list) are lost, and the save asks for the
-    // confirmation box only when that list is not empty.
+    // registry does not list) are lost, and the links already sent stop
+    // working. The save asks for the confirmation box only when there is one
+    // of these.
     $encryption_key_reset_losses = '';
     $encryption_key_reset_split = pg_encryption_key_reset_split(
         pg_encryption_key_reset_counts(pg_encryption_key_reset_source()),
@@ -1567,14 +1569,19 @@ if (!defined('PG_SETTINGS_ENTRY')) {
                                                 </div>';
     }
 
-    if ($encryption_key_reset_split['lost']) {
+    $encryption_key_reset_links = pg_encryption_key_link_text(pg_encryption_key_link_counts(time()));
+
+    if ($encryption_key_reset_split['lost'] || ($encryption_key_reset_links !== '')) {
         $encryption_key_reset_losses .= '
-                                                <div id="ecommerce_reset_encryption_key_losses" class="mt-3">
+                                                <div id="ecommerce_reset_encryption_key_losses" class="mt-3">'
+                                                    . ($encryption_key_reset_split['lost'] ? '
                                                     <div class="form-text">' . lang('These cannot be carried over to the new key and will have to be set up again after a reset:') . '</div>
-                                                    ' . $encryption_key_reset_list($encryption_key_reset_split['lost']) . '
+                                                    ' . $encryption_key_reset_list($encryption_key_reset_split['lost']) : '')
+                                                    . (($encryption_key_reset_links !== '') ? '
+                                                    <div class="form-text mb-2" id="ecommerce_reset_encryption_key_links">' . h($encryption_key_reset_links) . '</div>' : '') . '
                                                     <div class="form-field mb-0">
                                                         <input value="1"' . $ecommerce_reset_encryption_key_disabled . ' class="check" type="checkbox" id="ecommerce_reset_encryption_key_confirm" name="ecommerce_reset_encryption_key_confirm"/>
-                                                        <label class="fg-danger" for="ecommerce_reset_encryption_key_confirm">' . lang('I understand these will have to be set up again') . '</label>
+                                                        <label class="fg-danger" for="ecommerce_reset_encryption_key_confirm">' . (($encryption_key_reset_links !== '') ? lang('I understand these will stop working') : lang('I understand these will have to be set up again')) . '</label>
                                                     </div>
                                                 </div>';
     }
@@ -1848,6 +1855,16 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             'perplexity-user'     => 'Perplexity',
         );
 
+        // The agents known by the signature of their requests, where this
+        // server can check one.
+        $waf_ai_signatures = function_exists('waf_signature_supported') && waf_signature_supported();
+
+        if ($waf_ai_signatures) {
+            foreach (waf_signature_agents() as $waf_ai_agent_id => $waf_ai_agent) {
+                $waf_ai_provider_labels[waf_signature_provider($waf_ai_agent_id)] = $waf_ai_agent['name'] . ' (' . lang('by signature') . ')';
+            }
+        }
+
         $waf_ai_fetched = array();
         $waf_ai_rows = db_items("SELECT provider, fetched_at FROM waf_bot_ranges");
 
@@ -1875,7 +1892,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         // Drawn on SEO › AI crawlers under its Firewall group.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_settings_open.php');
 
-        $output_waf_ai_block = pg_seo_settings_switch('waf_allow_ai_fetchers', $waf_allow_ai_fetchers == 1, lang('Allow AI Assistant Fetchers (IP Verified)'), lang('Lets your pages appear as sources when a person asks ChatGPT, Claude or Perplexity about the site. Training crawlers stay blocked.'))
+        $output_waf_ai_block = pg_seo_settings_switch('waf_allow_ai_fetchers', $waf_allow_ai_fetchers == 1, $waf_ai_signatures ? lang('Allow AI Assistant Fetchers (Verified by IP or Signature)') : lang('Allow AI Assistant Fetchers (IP Verified)'), lang('Lets your pages appear as sources when a person asks ChatGPT, Claude or Perplexity about the site. Training crawlers stay blocked.'))
             . pg_seo_settings_switch('waf_allow_ai_search', $waf_allow_ai_search == 1, lang('Allow AI Search Indexers (IP Verified)'), lang('Lets the site rank in ChatGPT and Claude search.')) . '
                                                         <div class="col-12">
                                                             <button type="submit" name="waf_refresh_ranges" value="1" class="pg-button pg-button-quiet pg-button-sm" aria-describedby="waf_refresh_ranges_help"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>' . lang('Update Bot IP Lists') . '</button>

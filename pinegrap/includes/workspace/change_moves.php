@@ -20,6 +20,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_booking_move.php');
+
 /**
  * The fields without a column that change the record on their own, by kind.
  * A field without a column that is not listed is a remark (the reason of a
@@ -38,6 +40,7 @@ function ws_change_moves()
         'group_members' => array('add', 'remove'),
         'task_restore'  => array('restore'),
         'task_item'     => array('item'),
+        'message_task'  => array('item'),
         'task_repeat'   => array('end'),
         'task_handover' => array('agent', 'stop'),
         'task_timer'    => array('timer'),
@@ -103,6 +106,10 @@ function ws_change_waits_for($type, $names)
         'task_handover' => array(
             'instruction' => array(array('agent')),
         ),
+        // Whether the customer is told of a booking's move.
+        'booking' => array(
+            'notify' => array(array('staff_id', 'start_at')),
+        ),
     );
     $waits = array();
 
@@ -118,7 +125,8 @@ function ws_change_waits_for($type, $names)
 }
 
 /**
- * Whether a field names an item of a task's checklist by its number. Pure.
+ * Whether a field names an item of a task's or a message's checklist by its
+ * number. Pure.
  *
  * @param string $type
  * @param string $name
@@ -127,7 +135,7 @@ function ws_change_waits_for($type, $names)
 function ws_change_is_item($type, $name)
 {
     return (((string) $type === 'task') && in_array((string) $name, array('item_checked', 'item_cleared'), true))
-        || (((string) $type === 'task_item') && ((string) $name === 'item'));
+        || (in_array((string) $type, array('task_item', 'message_task'), true) && ((string) $name === 'item'));
 }
 
 /**
@@ -158,7 +166,18 @@ function ws_change_item_words($record, $number)
 function ws_change_item_kept($type, $item, $record)
 {
     if (ws_change_is_item($type, $item['name'])) {
-        $item['from'] = ws_change_item_words($record, $item['to']);
+        $words = array_map(function ($number) use ($record) {
+            return ws_change_item_words($record, $number);
+        }, (array) $item['to']);
+        $item['from'] = is_array($item['to']) ? $words : $words[0];
+
+        // Beside an item that reads the same, the words do not tell which
+        // one was meant once the list changes: the whole list does.
+        $all = array_column(ws_checklist_items((string) ($record['description'] ?? '')), 'text');
+
+        if (is_array($item['to']) && (count(array_intersect($all, $words)) > count($words))) {
+            $item['from_items'] = $all;
+        }
     }
 
     if (((string) $type === 'task') && ($item['name'] === 'column')) {
@@ -174,6 +193,11 @@ function ws_change_item_kept($type, $item, $record)
     // writer (ws_change_write_return()) compares it, in the refund's words.
     if (((string) $type === 'return') && ($item['name'] === 'amount') && isset($record['__order_refunded'])) {
         $item['from_refunded'] = (int) $record['__order_refunded'];
+    }
+
+    // Where a booking stood when its move was proposed.
+    if (((string) $type === 'booking') && ws_booking_move_asked(array((string) $item['name'] => true))) {
+        $item['from_booking'] = ws_booking_move_state($record);
     }
 
     // A task's repeat, whom it is with, when it was deleted.
@@ -197,12 +221,23 @@ function ws_change_item_kept($type, $item, $record)
  */
 function ws_change_item_moved($type, $item, $record)
 {
-    if (ws_change_is_item($type, $item['name'] ?? '') && is_string($item['from'] ?? null)) {
-        return ws_change_item_words($record, $item['to'] ?? 0) !== $item['from'];
+    if (ws_change_is_item($type, $item['name'] ?? '') && (is_string($item['from'] ?? null) || is_array($item['from'] ?? null))) {
+        foreach (array_values((array) $item['to']) as $at => $number) {
+            if (ws_change_item_words($record, $number) !== (((array) $item['from'])[$at] ?? null)) {
+                return true;
+            }
+        }
+
+        return isset($item['from_items'])
+            && (array_column(ws_checklist_items((string) ($record['description'] ?? '')), 'text') !== $item['from_items']);
     }
 
     if (isset($item['from_pages'])) {
         return (string) ($record['__pages'] ?? '') !== (string) $item['from_pages'];
+    }
+
+    if (isset($item['from_booking'])) {
+        return ws_booking_move_state($record) !== (string) $item['from_booking'];
     }
 
     if (isset($item['from_state'])) {
@@ -226,7 +261,7 @@ function ws_change_item_show($type, $item, $limit = 300, $record_id = 0)
 {
     $name = (string) ($item['name'] ?? '');
 
-    if (ws_change_is_item($type, $name) && is_string($item['from'] ?? null) && ($item['from'] !== '')) {
+    if (ws_change_is_item($type, $name) && !in_array($item['from'] ?? null, array(null, '', array()), true)) {
         return ws_change_show('task', 'checklist_add', $item['from'], $limit);
     }
 

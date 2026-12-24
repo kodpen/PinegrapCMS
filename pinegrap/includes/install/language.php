@@ -2,10 +2,12 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The installer's Language step: the languages as choice tiles (the one the
- * screen starts with first and chosen), the server's checks as one green
+ * The installer's first step: the languages as choice tiles (the one the
+ * screen starts with first and chosen), the country a new site starts in
+ * with one line that says what it brings, the server's checks as one green
  * line or the failing checks open, and the quiet way to restore a backup
- * instead. The tiles set the posted default_software_language.
+ * instead, which asks no country. The tiles set the posted
+ * default_software_language.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -89,7 +91,40 @@ function pg_install_ui_checks($checks)
         . '</div>';
 }
 
-// $sources is the restore way as the page builds it (the unfinished restore
+// The country of a new site: a select named and ordered in the chosen
+// language, the quiet line under it, its fault line, the browser's time zone
+// (filled by the script) and what the script needs to follow the select.
+// $page is pg_install_country_page(); $shown is false for a backup, $error a
+// fault the server found. Without a script the line cannot follow the select,
+// so it says which country it is about.
+function pg_install_ui_country_field($page, $shown, $error = '')
+{
+    $options = '';
+
+    foreach ($page['names'][$page['language']] as $pair) {
+        list($code, $name) = $pair;
+        $selected = ($code === $page['country']);
+
+        if ($selected) {
+            $about = $name;
+        }
+
+        $options .= '<option value="' . h($code) . '"' . ($selected ? ' selected' : '') . '>' . h($name) . '</option>';
+    }
+
+    $error = (string) $error;
+
+    return '<div class="pg-install-field' . ($shown ? '' : ' d-none') . '" id="pg_country_row">'
+        . '<label class="pg-field-label" for="install_country">' . h(lang('Country')) . '</label>'
+        . '<select class="pg-input" name="install_country" id="install_country" autocomplete="off" aria-describedby="install_country_help install_country_error"' . (($error !== '') ? ' aria-invalid="true"' : '') . '>' . $options . '</select>'
+        . '<div class="pg-field-help" id="install_country_help" role="status"><noscript>' . h($about) . ': </noscript><span id="pg_country_line">' . h(pg_install_country_line($page, $page['places'], $page['country'])) . '</span></div>'
+        . '<div class="pg-field-help pg-field-error" id="install_country_error"' . (($error !== '') ? '' : ' hidden') . '>' . h($error) . '</div>'
+        . '<input type="hidden" name="install_timezone" id="install_timezone" value="">'
+        . '<script type="application/json" id="pg_country_data">' . json_encode($page, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . '</script>'
+        . '</div>';
+}
+
+// $country is pg_install_ui_country_field(). $sources is the restore way as the page builds it (the unfinished restore
 // notice, the backup rows, the upload area); $restore_open shows it at once
 // (a backup chosen, an unfinished restore, or no new site to install).
 function pg_install_ui_language_step($args)
@@ -123,11 +158,12 @@ function pg_install_ui_language_step($args)
         . '</fieldset>'
         . $args['hidden']
         . '<div class="pg-install-field-error-line pg-field-help pg-field-error" id="default_software_language_error" hidden></div>'
+        . $args['country']
         . pg_install_ui_checks($args['checks'])
         . $output_restore_toggle
         . '<div class="pg-install-restore' . ($args['restore_open'] ? '' : ' d-none') . '" id="pg_restore_way">'
         . $args['sources']
         . '</div>';
 
-    return pg_install_ui_panel(1, lang('Language'), lang('The control panel is in this language, and so are the texts of a new site.'), $body, pg_install_ui_foot(false, true));
+    return pg_install_ui_panel(1, lang('Language and country'), lang('The control panel is in this language, and so are the texts of a new site. The country sets its currency and time zone.'), $body, pg_install_ui_foot(false, true));
 }

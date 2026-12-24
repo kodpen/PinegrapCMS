@@ -25,7 +25,7 @@
 // workbook and a CSV of the same products can never disagree about what a
 // product is.
 //
-// Two things about the column list are worth knowing before changing it.
+// Three things about the column list are worth knowing before changing it.
 //
 // The heading is not always the database column. Nine of them differ --
 // required_product_id for required_product, recurring_days_before_start for
@@ -38,6 +38,11 @@
 // unless the label reads as a fixed heading (Brand, Notes, ...): then it is
 // custom_field_<n>, which the importer always reads as the custom field
 // (pg_products_export_custom_heading()).
+//
+// The weight and the sizes are written in the site's Units choice, and their
+// headings name the unit ("Weight (kg)", "Length (in)"), which the importer
+// reads the figures by: a file goes out of a metric site and into any other
+// without a figure moving.
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_hold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_rows.php');
@@ -73,12 +78,12 @@ function pg_products_export_columns()
         array('heading' => 'form_label_column_width', 'column' => 'form_label_column_width', 'kind' => 'text'),
         array('heading' => 'form_quantity_type', 'column' => 'form_quantity_type', 'kind' => 'raw'),
         array('heading' => 'shippable', 'column' => 'shippable', 'kind' => 'raw'),
-        array('heading' => 'weight', 'column' => 'weight', 'kind' => 'raw'),
+        array('heading' => 'weight', 'column' => 'weight', 'kind' => 'measure'),
         array('heading' => 'primary_weight_points', 'column' => 'primary_weight_points', 'kind' => 'raw'),
         array('heading' => 'secondary_weight_points', 'column' => 'secondary_weight_points', 'kind' => 'raw'),
-        array('heading' => 'length', 'column' => 'length', 'kind' => 'raw'),
-        array('heading' => 'width', 'column' => 'width', 'kind' => 'raw'),
-        array('heading' => 'height', 'column' => 'height', 'kind' => 'raw'),
+        array('heading' => 'length', 'column' => 'length', 'kind' => 'measure'),
+        array('heading' => 'width', 'column' => 'width', 'kind' => 'measure'),
+        array('heading' => 'height', 'column' => 'height', 'kind' => 'measure'),
         array('heading' => 'container_required', 'column' => 'container_required', 'kind' => 'raw'),
         array('heading' => 'preparation_time', 'column' => 'preparation_time', 'kind' => 'raw'),
         array('heading' => 'free_shipping', 'column' => 'free_shipping', 'kind' => 'raw'),
@@ -156,6 +161,12 @@ function pg_products_export_columns()
     $columns[] = array('heading' => 'minimum_quantity', 'column' => 'minimum_quantity', 'kind' => 'raw');
     $columns[] = array('heading' => 'maximum_quantity', 'column' => 'maximum_quantity', 'kind' => 'raw');
 
+    // Whether the access a product sells opens when the order is paid, after
+    // the others for the same reason; only where the table has the column.
+    if (pg_schema_has('products', 'access_when_paid')) {
+        $columns[] = array('heading' => 'access_when_paid', 'column' => 'access_when_paid', 'kind' => 'raw');
+    }
+
     $labels = array(
         1 => ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL,
         2 => ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL,
@@ -163,8 +174,14 @@ function pg_products_export_columns()
         4 => ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL);
 
     $out = array();
+    $metric = pg_site_metric_units();
 
     foreach ($columns as $column) {
+
+        if ($column['kind'] == 'measure') {
+            $column['heading'] = pg_products_export_measure_heading($column['column'], $metric);
+            $column['metric'] = $metric;
+        }
 
         // A custom field with no label is switched off for this site, and has
         // never been written into the file.
@@ -182,6 +199,13 @@ function pg_products_export_columns()
     }
 
     return $out;
+}
+
+// The heading of a weight or size column with the unit its figures are in,
+// the same in every panel language. Pure.
+function pg_products_export_measure_heading($field, $metric)
+{
+    return ucfirst($field) . ' (' . pg_measure_unit_code($field, $metric) . ')';
 }
 
 // The heading of custom product field $slot labelled $label. The importer
@@ -229,6 +253,12 @@ function pg_products_export_value($product, $column)
     // Prices are stored in the smallest unit and written as a decimal.
     if ($column['kind'] == 'money') {
         return sprintf('%01.2lf', $value / 100);
+    }
+
+    // Pounds and inches as stored, or the kilograms and centimetres that
+    // come back as the same stored figure.
+    if ($column['kind'] == 'measure') {
+        return pg_measure_for_sheet($value, $column['column'], !empty($column['metric']));
     }
 
     // A price that may be absent: none is an empty cell, which the importer

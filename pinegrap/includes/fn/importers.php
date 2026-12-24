@@ -523,29 +523,53 @@ function pg_import_tree_choices($rows, $left_out)
 }
 
 /**
- * A weight in the unit an export names, in pounds: products.weight holds
- * pounds (the product screen converts typed kilograms the same way), so a
- * shop's kilograms or grams stored as written ship as less than half their
- * weight. Four places, the column's precision; '' for none, zero or less.
- * An unknown unit is taken as kilograms. Pure.
+ * A weight or size in the unit an export names, as products keeps it: in
+ * pounds or inches (the product screen converts typed kilograms and
+ * centimetres the same way), so a shop's kilograms stored as written would
+ * ship as less than half their weight. Four places, the column's precision;
+ * '' for none, zero or less, a figure its column cannot hold, and a unit
+ * pg_measure_units() does not know, which is never guessed.
  *
- * @param float|int $figure
- * @param string    $unit kg, g, lb, lbs or oz
+ * @param float|int|string $figure
+ * @param string           $unit   kg, g, lb, lbs, oz; cm, mm, m, in, ft, yd
+ * @param string           $field  'weight', 'length', 'width' or 'height'
  * @return string
  */
-function pg_import_weight_pounds($figure, $unit)
+function pg_import_measure($figure, $unit, $field)
 {
-    $figure = (float) $figure;
-
-    if (!($figure > 0)) {
+    if (!is_numeric($figure) || !((float) $figure > 0)) {
         return '';
     }
 
-    $per_pound = array('g' => 453.59237, 'kg' => 0.45359237, 'lb' => 1, 'lbs' => 1, 'oz' => 16);
-    $unit = strtolower(trim((string) $unit));
-    $pounds = round($figure / (isset($per_pound[$unit]) ? $per_pound[$unit] : $per_pound['kg']), 4);
+    $stored = pg_measure_with_unit(number_format((float) $figure, 10, '.', '') . ' ' . trim((string) $unit), $field);
 
-    return ($pounds > 0) ? rtrim(rtrim(number_format($pounds, 4, '.', ''), '0'), '.') : '';
+    return (($stored !== null) && ($stored > 0) && ($stored <= 99999999.9999)) ? rtrim(rtrim(number_format($stored, 4, '.', ''), '0'), '.') : '';
+}
+
+/**
+ * The mapping row that asks the unit of a file's Weight column, or of its
+ * Length, Width and Height columns. 'none' leaves the figures out.
+ *
+ * @param string $name    'weight_unit' or 'dimension_unit'
+ * @param string $default the unit it starts on, '' for none
+ * @param string $help    a line under the row
+ * @return array
+ */
+function pg_import_measure_unit_row($name, $default, $help = '')
+{
+    $weight = ($name === 'weight_unit');
+
+    return array(
+        'label'    => $weight ? lang('Unit of the Weight column') : lang('Unit of the Length, Width and Height columns'),
+        'type'     => 'select',
+        'required' => true,
+        'default'  => $default,
+        'help'     => $help,
+        'choices'  => ($weight
+            ? array('kg' => lang('Kilograms (kg)'), 'g' => lang('Grams (g)'), 'lb' => lang('Pounds (lb)'), 'oz' => lang('Ounces (oz)'))
+            : array('cm' => lang('Centimetres (cm)'), 'mm' => lang('Millimetres (mm)'), 'm' => lang('Metres (m)'), 'in' => lang('Inches (in)'), 'ft' => lang('Feet (ft)'), 'yd' => lang('Yards (yd)')))
+            + array('none' => lang('Leave out')),
+    );
 }
 
 /**
@@ -1239,7 +1263,8 @@ function pg_import_sweep_sql($import_id)
 
 /**
  * The general job's part: a running import is worked for the tick's budget,
- * and the source file and swept rows (pg_import_swept_kinds()) of imports
+ * waiting product pictures (includes/fn/product_picture_fetch.php) are
+ * fetched, and the source file and swept rows (pg_import_swept_kinds()) of imports
  * finished more than 30 days ago go. A site with no import reads one small
  * table.
  *
@@ -1254,12 +1279,19 @@ function pg_import_job_tick($budget)
         return $answer;
     }
 
+    $started = microtime(true);
+
     $running = (int) db_value("SELECT id FROM imports WHERE status = 'running' ORDER BY id LIMIT 1");
 
     if ($running > 0) {
         pg_import_run($running, $budget);
         $answer['worked'] = $running;
     }
+
+    // Product pictures given as an address on another site, in the time the
+    // import left, five seconds at least while one runs for hours.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_picture_fetch.php');
+    pg_product_pictures_fetch_run(($budget > 0) ? max(min(5, $budget), $budget - (int) (microtime(true) - $started)) : 0);
 
     $cutoff = time() - (PG_IMPORT_UNDO_DAYS * 86400);
 

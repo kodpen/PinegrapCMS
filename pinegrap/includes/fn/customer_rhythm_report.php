@@ -784,6 +784,26 @@ function pg_customer_rhythm_settings_html($settings)
 }
 
 /**
+ * The buttons that pick a stage above the customers' list. They wrap inside
+ * the page, so on a phone every stage and the chosen one are in view, and
+ * are 44 px high under a finger. Pure but for the words.
+ *
+ * @param string $stage   the chosen stage's name, '' for all
+ * @param array  $labels  name => label
+ * @return string HTML
+ */
+function pg_customer_rhythm_stage_strip($stage, array $labels)
+{
+    $items = '';
+
+    foreach (array('' => lang('All')) + $labels as $key => $label) {
+        $items .= '<a class="pg-seg-item' . (($stage === $key) ? ' is-active" aria-current="true"' : '"') . ' href="' . h('view_customer_report.php?part=rhythm' . (($key !== '') ? '&stage=' . $key : '')) . '#pg_rhythm_list_title">' . h($label) . '</a>';
+    }
+
+    return '<div class="pg-seg pg-seg-wrap mb-3" role="group" aria-label="' . h(lang('Stage')) . '">' . $items . '</div>';
+}
+
+/**
  * The Rhythm part of the Customers Report: before the first pass, how far
  * it is; then the stages, who came back after a reminder, the list of the
  * chosen stage, the products with their rhythm and, for a Manager, the
@@ -887,16 +907,11 @@ function pg_customer_rhythm_report_html($user, $stage, $names)
 
     if ($source !== null) {
         $page = pg_list_table_page($source, array(), null);
-        $filter = '<a class="pg-seg-item' . (($stage === '') ? ' is-active" aria-current="true"' : '"') . ' href="view_customer_report.php?part=rhythm#pg_rhythm_list_title">' . h(lang('All')) . '</a>';
-
-        foreach ($labels as $key => $label) {
-            $filter .= '<a class="pg-seg-item' . (($stage === $key) ? ' is-active" aria-current="true"' : '"') . ' href="' . h('view_customer_report.php?part=rhythm&stage=' . $key) . '#pg_rhythm_list_title">' . h($label) . '</a>';
-        }
 
         $output .= '
         <section aria-labelledby="pg_rhythm_list_title">
             <h3 class="pg-title-section mt-7 mb-3" id="pg_rhythm_list_title">' . h(($stage === '') ? lang('Customers') : $labels[$stage]) . '</h3>
-            <div class="pg-seg mb-3" role="group" aria-label="' . h(lang('Stage')) . '">' . $filter . '</div>
+            ' . pg_customer_rhythm_stage_strip($stage, $labels) . '
             ' . (!$names ? '<p class="fg-secondary small">' . h(lang('Names are shown to users who may manage contacts.')) . '</p>' : '') . '
             ' . (is_array($page) ? pg_list_table_html($source, $page, lang('Customers')) . pg_js_bundle_tags('assets/js/pg_list_table.min.js') : '') . '
         </section>';
@@ -1246,6 +1261,25 @@ function pg_customer_rhythm_card_view($row, $now)
 }
 
 /**
+ * A stage as the contact card's figure. The figure is half a phone wide and
+ * cuts what does not fit on one line, so the pill's words wrap inside it.
+ * Pure but for the words.
+ *
+ * @param string $stage  a stage's name, '' for none
+ * @return string HTML
+ */
+function pg_customer_rhythm_stage_pill($stage)
+{
+    $labels = pg_customer_rhythm_stage_labels();
+
+    if (!isset($labels[$stage])) {
+        return h(lang('Not yet known'));
+    }
+
+    return '<span class="pg-pill pg-tone-' . pg_customer_rhythm_stage_tone($stage) . ' h-auto max-w-100 py-1 lh-sm text-start text-wrap text-break">' . h($labels[$stage]) . '</span>';
+}
+
+/**
  * The contact screen's "Order rhythm" card, or its grey line when the
  * contact has no counted order; '' with commerce off, before the first
  * pass, or for a user without a commerce right.
@@ -1277,7 +1311,6 @@ function pg_customer_rhythm_contact_card($contact_id, $email, array $user)
 
     $now = time();
     $view = pg_customer_rhythm_card_view($row, $now);
-    $labels = pg_customer_rhythm_stage_labels();
     $symbol = defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : '';
     $date = function ($time) {
         return h(get_absolute_time(array('timestamp' => (int) $time, 'type' => 'date', 'format' => 'plain_text')));
@@ -1286,8 +1319,7 @@ function pg_customer_rhythm_contact_card($contact_id, $email, array $user)
         return '<div class="pg-card pg-figure"><div class="pg-figure-label">' . h($label) . '</div><div class="pg-figure-value">' . $value . '</div>' . (($note !== '') ? '<div class="pg-figure-note">' . h($note) . '</div>' : '') . '</div>';
     };
 
-    $stage = ($view['stage'] !== '') ? '<span class="pg-pill pg-tone-' . pg_customer_rhythm_stage_tone($view['stage']) . '">' . h($labels[$view['stage']]) . '</span>' : h(lang('Not yet known'));
-    $figures = $figure(lang('Stage'), $stage, lang(array('string' => '{var:1} days since the last order', 'vars' => array($view['days_since']))))
+    $figures = $figure(lang('Stage'), pg_customer_rhythm_stage_pill($view['stage']), lang(array('string' => '{var:1} days since the last order', 'vars' => array($view['days_since']))))
         . $figure(lang('Own interval'), ($view['interval'] > 0) ? h(lang(array('string' => '{var:1} days', 'vars' => array($view['interval'])))) : '—', $view['own'] ? '' : lang('The store\'s median until a second order'))
         . $figure(lang('Next due day'), ($view['next_due'] > 0) ? $date($view['next_due']) : '—')
         . $figure(lang('Chance still a customer'), h(lang(array('string' => '{var:1}%', 'vars' => array($view['chance'])))))

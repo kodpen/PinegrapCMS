@@ -37,6 +37,222 @@ function pg_product_form_pieces($form_quantity_type, $quantity, $answered)
 }
 
 /**
+ * Whether a line may hold this quantity: no more pieces than
+ * pg_product_form_pieces() asks forms for when the form is asked once a
+ * piece, so no piece is charged whose details nobody was asked for. Pure.
+ *
+ * @param int|string|null $form               products.form
+ * @param string|null     $form_quantity_type products.form_quantity_type
+ * @param int             $quantity           the quantity the line would hold
+ * @return bool
+ */
+function pg_product_form_line_quantity_allowed($form, $form_quantity_type, $quantity)
+{
+    return ((int) $form !== 1) || ((string) $form_quantity_type !== 'One Form per Quantity')
+        || ((int) $quantity <= pg_product_form_pieces($form_quantity_type, $quantity, 0));
+}
+
+/**
+ * The one sentence every door shows for a line over that limit: the product,
+ * the limit and what is done with the rest. A second order, not a second
+ * line: add_order_item() joins the same product for the same recipient to
+ * the line that is there. Plain text.
+ *
+ * @param array  $product name, short_description
+ * @param string $reader  'staff' and 'quote' are the shop's own people: no
+ *                        writing to the shop
+ * @return string
+ */
+function pg_product_form_line_quantity_error(array $product, $reader = '')
+{
+    $vars = array(
+        pg_product_store_name($product['short_description'] ?? '', $product['name'] ?? ''),
+        pg_product_form_pieces('One Form per Quantity', PHP_INT_MAX, 0),
+    );
+
+    return in_array($reader, array('staff', 'quote'), true)
+        ? lang(array('string' => '{var:1}: each piece has its own details to fill in, so one line holds at most {var:2} pieces. Lower the quantity and put the rest on a second order.', 'vars' => $vars))
+        : lang(array('string' => '{var:1}: each piece has its own details to fill in, so one line holds at most {var:2} pieces. Lower the quantity and put the rest on a second order, or write to the shop.', 'vars' => $vars));
+}
+
+/**
+ * Whether the product has a smaller limit of its own that is checked next,
+ * so that limit speaks: in the cart, and in the cart a quote fills, its
+ * maximum quantity or the stock it is sold from (check_quantity(),
+ * check_inventory()), at the counter the stock alone, which has no maximum.
+ * Pure.
+ *
+ * @param array  $product maximum_quantity, inventory, inventory_quantity, backorder
+ * @param string $reader  'cart', 'quote', 'staff', or '' where nothing
+ *                        is checked next
+ * @return bool
+ */
+function pg_product_form_smaller_limit(array $product, $reader)
+{
+    if ($reader === '') {
+        return false;
+    }
+
+    $forms = pg_product_form_pieces('One Form per Quantity', PHP_INT_MAX, 0);
+    $maximum = ($reader === 'staff') ? 0 : (int) ($product['maximum_quantity'] ?? 0);
+
+    return (($maximum > 0) && ($maximum < $forms))
+        || (((int) ($product['inventory'] ?? 0) === 1) && ((int) ($product['backorder'] ?? 0) !== 1)
+            && ((int) ($product['inventory_quantity'] ?? 0) < $forms));
+}
+
+/**
+ * Those of these lines or additions that ask for more pieces than one line
+ * has forms for, as the sentence to show. Reads the products of the lines
+ * over the limit only, so an ordinary quantity costs no query.
+ *
+ * @param array  $lines  key => product_id, quantity
+ * @param string $reader see pg_product_form_smaller_limit()
+ * @return array key => sentence
+ */
+function pg_product_form_quantity_refusals(array $lines, $reader = '')
+{
+    $over = array();
+
+    foreach ($lines as $key => $line) {
+        if (!pg_product_form_line_quantity_allowed(1, 'One Form per Quantity', $line['quantity'])) {
+            $over[$key] = (int) $line['product_id'];
+        }
+    }
+
+    if (!$over) {
+        return array();
+    }
+
+    $products = array_column((array) db_items(
+        "SELECT id, name, short_description, form, form_quantity_type, selection_type, maximum_quantity, inventory, inventory_quantity, backorder
+        FROM products
+        WHERE (id IN (" . implode(',', array_unique($over)) . ")) AND (selection_type != 'donation')"), null, 'id');
+    $refusals = array();
+
+    foreach ($over as $key => $product_id) {
+        $product = $products[$product_id] ?? null;
+
+        if ($product && !pg_product_form_line_quantity_allowed($product['form'], $product['form_quantity_type'], $lines[$key]['quantity'])
+            && !pg_product_form_smaller_limit($product, $reader)) {
+            $refusals[$key] = pg_product_form_line_quantity_error($product, $reader);
+        }
+    }
+
+    return $refusals;
+}
+
+/**
+ * Why a page may not add this many pieces of a product, '' when it may. Asked
+ * before the page's stock check: a stock of 110 would send the buyer back
+ * with a figure that is refused as well.
+ *
+ * @param int|string $product_id
+ * @param int|string $quantity
+ * @return string
+ */
+function pg_product_form_add_refusal($product_id, $quantity)
+{
+    $refusals = pg_product_form_quantity_refusals(array(array('product_id' => $product_id, 'quantity' => $quantity)), 'cart');
+
+    return (string) reset($refusals);
+}
+
+/**
+ * The lines of a cart that hold more pieces than one line has forms for: a
+ * cart filled before the limit, refused at checkout until the quantity is
+ * lowered. A gift line is left out, as the buyer can not change its quantity.
+ *
+ * @param int|string $order_id
+ * @return array line id => sentence
+ */
+function pg_product_form_lines_over_limit($order_id)
+{
+    return pg_product_form_quantity_refusals(array_column((array) db_items(
+        "SELECT order_items.id, order_items.product_id, order_items.quantity
+        FROM order_items
+        WHERE (order_items.order_id = '" . (int) $order_id . "')
+            AND (order_items.added_by_offer = '0')
+            AND (order_items.quantity > " . pg_product_form_pieces('One Form per Quantity', PHP_INT_MAX, 0) . ")"
+            . pg_order_item_active_sql()), null, 'id'));
+}
+
+/**
+ * How many pieces of a placed line have no form of their own: those of an
+ * order from before the limit that nobody was asked about. None when one
+ * form speaks for the line or the order was asked nothing. Pure.
+ *
+ * @param string|null $form_quantity_type products.form_quantity_type today
+ * @param int         $quantity the line's quantity
+ * @param int         $forms    the forms the page shows for it
+ * @return int
+ */
+function pg_product_form_pieces_without($form_quantity_type, $quantity, $forms)
+{
+    if (((string) $form_quantity_type !== 'One Form per Quantity') || ((int) $forms < 1)) {
+        return 0;
+    }
+
+    return max(0, (int) $quantity - (int) $forms);
+}
+
+/**
+ * The line a page or a print shows under the last form of such a line, ''
+ * when every piece has its form. The three arguments are those of
+ * pg_product_form_pieces_without(). Plain text.
+ *
+ * @param string|null $form_quantity_type
+ * @param int         $quantity
+ * @param int         $forms
+ * @return string
+ */
+function pg_product_form_pieces_without_text($form_quantity_type, $quantity, $forms)
+{
+    $without = pg_product_form_pieces_without($form_quantity_type, $quantity, $forms);
+
+    return ($without > 0)
+        ? lang(array('string' => 'Pieces without their own details: {var:1} of {var:2}', 'vars' => array($without, (int) $quantity)))
+        : '';
+}
+
+/**
+ * pg_product_form_pieces_without_text() as the paragraph a page puts after
+ * the line's last form, '' when every piece has its form.
+ *
+ * @param string|null $form_quantity_type
+ * @param int         $quantity
+ * @param int         $forms
+ * @return string escaped HTML
+ */
+function pg_product_form_pieces_without_html($form_quantity_type, $quantity, $forms)
+{
+    $text = pg_product_form_pieces_without_text($form_quantity_type, $quantity, $forms);
+
+    return ($text !== '') ? '<p class="product_form_pieces_without mt-3"><strong>' . h($text) . '</strong></p>' : '';
+}
+
+/**
+ * The forms of a line for a custom layout, the same sentence added to the
+ * last of them as an information field, which every layout already prints.
+ *
+ * @param array       $forms get_form_review_info() of each piece
+ * @param string|null $form_quantity_type
+ * @param int         $quantity
+ * @param int         $number_of_forms
+ * @return array
+ */
+function pg_product_form_reviews_with_pieces_without(array $forms, $form_quantity_type, $quantity, $number_of_forms)
+{
+    $html = pg_product_form_pieces_without_html($form_quantity_type, $quantity, $number_of_forms);
+
+    if ($forms && ($html !== '')) {
+        $forms[count($forms) - 1]['fields'][] = array('type' => 'information', 'information' => $html);
+    }
+
+    return $forms;
+}
+
+/**
  * How many forms a placed order shows for a line: none unless something was
  * answered on it, whatever became of the product since. Its form may be
  * switched off or the product deleted, and the buyer's answers are still the
@@ -62,17 +278,20 @@ function pg_product_form_order_pieces($order_item_id, $form_quantity_type, $quan
  * The product form answers of an order line for the orders CSV: a heading
  * with every field answered on any of its pieces, then one row a piece, each
  * answer under its own field. Several values of one field are joined with a
- * comma, a File Upload answer shows its file's name. A piece without an
- * answer keeps its (empty) row, so the third row is the third piece. Pure.
+ * comma, a File Upload answer shows its file's name, a rich text answer its
+ * text. A piece without an answer keeps its (empty) row, so the third row is
+ * the third piece. Reads nothing.
  *
  * @param array  $rows   form_data rows by piece, in the order to print:
- *                       quantity_number, form_field_id, name, data, file_name
+ *                       quantity_number, form_field_id, name, data,
+ *                       file_name, and those of pg_form_answer_text_sql()
  * @param string $indent the empty cells before the answers, with their comma
  * @return string '' for a line without answers
  */
 function pg_product_form_pieces_csv(array $rows, $indent)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
 
     $columns = array();
     $pieces = array();
@@ -80,7 +299,7 @@ function pg_product_form_pieces_csv(array $rows, $indent)
     foreach ($rows as $row) {
         $piece = max(1, (int) $row['quantity_number']);
         $field_id = (int) $row['form_field_id'];
-        $data = pg_pfu_answer_text($row['data'], $row['file_name'] ?? null);
+        $data = pg_pfu_answer_text(pg_form_answer_text($row), $row['file_name'] ?? null);
 
         if (!isset($columns[$field_id])) {
             $columns[$field_id] = (string) $row['name'];

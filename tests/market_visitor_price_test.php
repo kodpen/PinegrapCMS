@@ -73,20 +73,18 @@ function test_market_visitor_quantity_offers()
 		pg_offer_quantity_break_rows(pg_market_offers_for($yen, array(array('quantity' => 10, 'percentage' => '33.333')), 1995000), 1995000, 1995000), 'whole yen');
 }
 
-// A fixed price has no history in its market: the reference line names it
-// as the current price. The lowest price of a converted one stays a base
-// figure, and its current price is the one the page shows.
+// A product sold at its converted price keeps the base figures of its lowest
+// and its compare-at price; its current price is the one the page shows. A
+// fixed price has a history of its own (tests/market_price_history_test.php).
 function test_market_visitor_reference()
 {
 	$lowest = array('price' => 8000, 'kind' => 'lowest', 'days' => 30);
 	$current = array('price' => 8008, 'kind' => 'current', 'days' => 30);
 	$manual = array('price' => 13000, 'kind' => 'manual', 'days' => 0);
 
-	pg_assert_same(array('price' => 9600, 'kind' => 'current', 'days' => 30, 'market' => true), pg_market_reference_for($lowest, 9600, true));
-	pg_assert_same($lowest, pg_market_reference_for($lowest, 7279, false));
-	pg_assert_same(array('price' => 7279, 'kind' => 'current', 'days' => 30, 'market' => true), pg_market_reference_for($current, 7279, false));
-	pg_assert_same(null, pg_market_reference_for($manual, 9600, true), 'a compare-at price is a base figure');
-	pg_assert_same($manual, pg_market_reference_for($manual, 7279, false));
+	pg_assert_same($lowest, pg_market_reference_for($lowest, 7279));
+	pg_assert_same(array('price' => 7279, 'kind' => 'current', 'days' => 30, 'market' => true), pg_market_reference_for($current, 7279));
+	pg_assert_same($manual, pg_market_reference_for($manual, 7279));
 }
 
 // The rows a page's script reads are the visitor's: base figures outside a
@@ -129,10 +127,10 @@ function test_market_visitor_jsonld_price()
 function test_market_visitor_site_search_prints_market_figures()
 {
 	$widgets = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
-	$start = strpos($widgets, 'function _pg_sw_search_collect_one(');
+	$start = strpos($widgets, 'function _pg_sw_search_catalog_details(');
 	$codes = array(
 		'classic' => file_get_contents(PG_FUNCTIONS_DIR . '/get_search_results.php'),
-		'designed' => substr($widgets, $start, strpos($widgets, "\nfunction ", $start + 10) - $start),
+		'designed' => substr($widgets, $start, strpos($widgets, "\nfunction _pg_sw_search_collect_one(", $start) - $start),
 	);
 
 	foreach ($codes as $name => $code) {

@@ -9,6 +9,7 @@ description: pg_curl_run() for fixed vendor hosts: what it sets, its answer, the
 
 ## What does it answer?
 - Like `api_http_request()`: `ok` (2xx), `status`, `body`, `errno`, `error`, plus `content_type` (the answer's Content-Type as sent, '' without one; the Kodpen API client tells a problem object by it, #3255), `connect` (a proxy's answer to the tunnel) and `request_size` (request header bytes written), which tell SMS whether a failed send can have reached the provider. `errno` is not 0 when cURL failed; the caller appends `pg_curl_tls_hint($errno)` to its own message. Without cURL it answers `ok` false with an error and errno 0.
+- `redirect` is the full address a 3xx answer sends to when it was not followed: `import-media.md` asks it as a new address, so it is checked like the first.
 - With `response_headers` (`CURLOPT_HEADER`) it also answers `headers`, the raw header block, and `body` is only the body: the raw answer is cut at `CURLINFO_HEADER_SIZE` by the pure `pg_curl_run_split()`. The option is not called `headers`, which already names the request's header lines (#2100).
 
 ## What are cap and sink for?

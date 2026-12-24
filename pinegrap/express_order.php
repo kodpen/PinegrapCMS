@@ -193,7 +193,7 @@ $query =
     WHERE page_id = ?";
 $result = db_q($query, array((string) ($_POST['page_id'] ?? ''))) or output_error('Query failed.');
 // No row when the id names no express order page: no custom forms then.
-$row = mysqli_fetch_assoc($result) ?: array();
+$row = pg_express_order_labels(mysqli_fetch_assoc($result) ?: array());
 
 $shopping_cart_label = $row['shopping_cart_label'] ?? '';
 $custom_shipping_form = $row['shipping_form'] ?? '';
@@ -310,10 +310,11 @@ if (!empty($_POST['quick_add'])) {
                             break;
                     }
 
-                    // A gift card line over its unit limit was refused by add_order_item().
-                    if (pg_gift_card_quantity_refusal_take()) {
+                    // A line over its quantity limit was refused by add_order_item().
+                    $quantity_refusal = pg_line_quantity_refusal_take();
+                    if ($quantity_refusal !== '') {
                         $order_item_added = false;
-                        $liveform->mark_error('quick_add_quantity', pg_gift_card_line_quantity_error());
+                        $liveform->mark_error('quick_add_quantity', h($quantity_refusal));
                     }
 
                     // If a quick add order item was added, then offers for this order need to be refreshed,
@@ -518,10 +519,11 @@ if ($order_submitted == false) {
                 remove_order_item($order_item['id']);
                 unset($order_items[$key]);
 
-            // A gift card line over its unit limit keeps its quantity: the line
-            // would be charged for cards it never issues.
-            } elseif (($order_item['gift_card'] == 1) && !pg_gift_card_line_quantity_allowed($posted_quantity)) {
-                $liveform->mark_error('quantity[' . $order_item['id'] . ']', pg_gift_card_line_quantity_error());
+            // A gift card line, or one with a product form for each piece, over its
+            // limit keeps its quantity: the line would be charged for cards it never
+            // issues or pieces nobody is asked about.
+            } elseif (($quantity_refusal = pg_order_item_quantity_refusal($order_item['id'], $posted_quantity, 'cart')) !== '') {
+                $liveform->mark_error('quantity[' . $order_item['id'] . ']', h($quantity_refusal));
 
             // else if new quantity is different from old quantity, then update quantity
             } elseif ($posted_quantity != $order_item['quantity']) {
@@ -1174,7 +1176,7 @@ if ($order_submitted == false) {
             // holds it, here where the contact takes it: the order may never
             // be submitted, and the contact keeps the answer then too.
             pg_consent_log_checkout($liveform->get_field_value('billing_email_address'), $user_id, $contact_id, $liveform->get_field_value('opt_in_displayed'), $ghost, $opt_in,
-                pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms')));
+                pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms'), $liveform->get_field_value('billing_country')));
         } else {
             if ($liveform->field_in_session('tax_number')) {
                 // The card is not updated from the billing block, but a card with no
@@ -1476,7 +1478,11 @@ foreach ($order_items as $order_item) {
             }
         }
 
-        pg_pfu_cart_reset($order_item['id'], $pg_file_field_ids, $number_of_forms);
+        // A cart filled before the limit of one line keeps what was typed
+        // for the pieces above it until the quantity is lowered.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+        pg_pfu_cart_reset($order_item['id'], $pg_file_field_ids, $number_of_forms,
+            pg_product_form_pieces_without($order_item['form_quantity_type'], $order_item['quantity'], $number_of_forms) > 0);
         
         // create loop in order to loop through all forms for order item
         for ($quantity_number = 1; $quantity_number <= $number_of_forms; $quantity_number++) {

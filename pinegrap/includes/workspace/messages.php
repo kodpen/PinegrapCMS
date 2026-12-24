@@ -39,6 +39,12 @@ define('WS_DELETE_TRACE_DEPTH', 8);
 define('WS_MESSAGES_SINCE_MAX', 200);
 
 /**
+ * How many task cards one look of the panel (ws_sync) may ask for by name;
+ * CARDS_ASKED_MAX in assets/js/workspace.js.
+ */
+define('WS_SYNC_CARDS_MAX', 200);
+
+/**
  * How many decisions the Decisions tab reads at once.
  */
 define('WS_DECISIONS_PAGE', 300);
@@ -284,6 +290,8 @@ function ws_message_payloads($viewer, $rows, $options = array())
         // Status updates and check-ins (status.php).
         'status'     => function_exists('ws_status_cards_map') ? ws_status_cards_map($viewer, $ids) : array(),
         'list_tasks' => ws_checklist_tasks_map($viewer, $ids),
+        // The tasks that name the message as their source (talk_work.php).
+        'made_tasks' => function_exists('ws_message_made_tasks_map') ? ws_message_made_tasks_map($viewer, $ids) : array(),
         'item_tasks' => $item_tasks,
         'can_post'   => $can_post,
         // Requests to Claude, and the tasks and record changes its answers
@@ -296,6 +304,9 @@ function ws_message_payloads($viewer, $rows, $options = array())
         'changes'    => function_exists('ws_changes_map') ? ws_bulk_pictures_entries(ws_changes_map($viewer, $ids)) : array(),
         // Page changes the answers propose (includes/designer_ai.php).
         'design'     => (function_exists('ws_design_ai') && ws_design_ai()) ? pg_design_ai_proposals_map($viewer, $ids) : array(),
+        // A permission an answer's application lacked
+        // (assistant_permission_card.php).
+        'permission' => function_exists('ws_ai_permission_map') ? ws_ai_permission_map($viewer, $ids) : array(),
         // How many earlier versions of an edited file the viewer may list
         // (file_edits.php).
         // The open share link of a file or a channel's note in an agent
@@ -549,6 +560,10 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
             && ($mine || ($viewer['role'] < 3)),
         // The tasks this message's checklist became, with their progress.
         'list_tasks'  => $deleted ? array() : ($extra['list_tasks'][$id] ?? array()),
+        // The tasks made from the message, each once.
+        'made_tasks'  => $deleted ? array() : array_values(array_filter($extra['made_tasks'][$id] ?? array(), function ($task) use ($extra, $id) {
+            return !in_array($task['id'], array_column($extra['list_tasks'][$id] ?? array(), 'id'), true);
+        })),
         'has_list'    => !$deleted && ws_task_work_ready() && (strpos((string) $row['body'], '[') !== false) && !empty(ws_checklist_items($row['body'])),
         // Every agent the message woke, in the order they were asked; each
         // its newest request's state. null when none.
@@ -563,6 +578,7 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
         'changes'     => ($deleted || isset($extra['assist'][$id])) ? array() : ($extra['changes'][$id] ?? array()),
         'assist'      => $deleted ? null : ($extra['assist'][$id] ?? null),
         'design'      => $deleted ? array() : ($extra['design'][$id] ?? array()),
+        'permission'  => $deleted ? null : ($extra['permission'][$id] ?? null),
         // Mentioned, but not in the channel (see ws_message_mention_invite()).
         'invite'      => $deleted ? array() : ($extra['outside'][$id] ?? array()),
         'note_card'   => ($deleted || !isset($extra['note_cards'][$id])) ? null : $extra['note_cards'][$id] + array(
@@ -2891,6 +2907,12 @@ function ws_message_delete($viewer, $message, $as_app = 0)
         ws_wtable_card_message_deleted((int) $message['id']);
     }
 
+    // The notes a line from the Artifact Canvas carried
+    // (assistant_talk_canvas_notes.php).
+    if (function_exists('ws_talk_canvas_notes_forget')) {
+        ws_talk_canvas_notes_forget((int) $message['id']);
+    }
+
     if (function_exists('ws_link_preview_message_deleted')) {
         ws_link_preview_message_deleted($message['id']);
     }
@@ -3675,7 +3697,7 @@ function ws_message_search($viewer, $query, $channel_id = 0)
 {
     $query = trim((string) $query);
 
-    if (mb_strlen($query) < 2) {
+    if (pg_search_text_length($query) < 2) {
         return array();
     }
 

@@ -360,7 +360,7 @@ function erp_overdue_notify_candidates($now = 0, $account_id = 0)
     $accounts = array();
 
     if ($account_ids && erp_overdue_column_exists('erp_accounts', 'overdue_notify_days')) {
-        $account_columns = "a.id, a.email, a.phone, c.mobile_phone AS contact_mobile, a.overdue_notify_days" . ($followups ? ", a.overdue_notify_customer" : "");
+        $account_columns = "a.id, a.email, a.phone, a.country_code, c.mobile_phone AS contact_mobile, c.home_country, c.business_country, a.overdue_notify_days" . ($followups ? ", a.overdue_notify_customer" : "");
 
         foreach ((array) db_items("SELECT " . $account_columns . "
             FROM erp_accounts AS a
@@ -397,6 +397,10 @@ function erp_overdue_notify_candidates($now = 0, $account_id = 0)
         $row['account_email'] = trim((string) (isset($account['email']) ? $account['email'] : ''));
         $row['account_phone'] = trim((string) (isset($account['phone']) ? $account['phone'] : ''));
         $row['contact_mobile'] = trim((string) (isset($account['contact_mobile']) ? $account['contact_mobile'] : ''));
+        $row['phone_countries'] = array(
+            'account_phone'  => (string) ($account['country_code'] ?? ''),
+            'contact_mobile' => pg_sms_contact_countries($account),
+        );
         $row['customer_wanted'] = !isset($account['overdue_notify_customer']) || ((int) $account['overdue_notify_customer'] === 1);
 
         if ($row['snoozed_until'] > $now) {
@@ -631,8 +635,8 @@ function erp_overdue_notify_table_html($rows, $with_account, $with_link)
         $lines = array();
 
         foreach (array(
-            array(lang('Date'), prepare_form_data_for_output($row['issue_date'], 'date')),
-            array(lang('Due Date'), prepare_form_data_for_output($row['effective_due'], 'date')),
+            array(lang('Date'), erp_document_date($row['issue_date'])),
+            array(lang('Due Date'), erp_document_date($row['effective_due'])),
             array(lang('Days overdue'), (int) $row['days']),
         ) as $line) {
             $lines[] = h($line[0]) . ': ' . h($line[1]);
@@ -827,7 +831,8 @@ function erp_overdue_customer_mail_html($account_title, $rows, $has_second)
 /**
  * Writes to the customers whose documents are in this digest.
  *
- * One mail per account, listing that account's documents from both lists.
+ * One mail per account, listing that account's documents from both lists,
+ * in the account's language (erp_account_language()).
  * An account without a usable address, or one that asked not to be written
  * to, is passed over without complaint: the panel's own digest says how many
  * customers were reached. A mail that went out stamps its documents with
@@ -896,14 +901,21 @@ function erp_overdue_notify_customers($rows, $now)
             $ids[] = (int) $row['id'];
         }
 
+        $mail = erp_outsider_lang(erp_account_language($account_id), function () use ($first, $documents, $has_second) {
+            return array(
+                'subject' => lang(array('string' => '{var:1} - payment reminder', 'vars' => ORGANIZATION_NAME)),
+                'body'    => erp_overdue_customer_mail_html((string) $first['title'], $documents, $has_second),
+            );
+        });
+
         $sent = email(array(
             'to'                 => $address,
             'from_name'          => ORGANIZATION_NAME,
             'from_email_address' => $sender,
             'reply_to'           => $sender,
-            'subject'            => lang(array('string' => '{var:1} - payment reminder', 'vars' => ORGANIZATION_NAME)),
+            'subject'            => $mail['subject'],
             'format'             => 'html',
-            'body'               => erp_overdue_customer_mail_html((string) $first['title'], $documents, $has_second),
+            'body'               => $mail['body'],
             'type'               => 'system',
             'queue'              => true,
             // Stamped as mailed: the next digest would mail the customer again
@@ -1008,7 +1020,9 @@ function erp_overdue_customer_mail_owed($row)
  * part: an account without one is still texted.
  *
  * @param array $account  account_phone, contact_mobile, customer_wanted (the
- *                        account's overdue_notify_customer switch)
+ *                        account's overdue_notify_customer switch),
+ *                        phone_countries (account_phone, contact_mobile =>
+ *                        the country each is read by)
  * @param bool  $erp_on   ERP_ENABLED
  * @param bool  $event_on the SMS Messages card's erp_overdue switch
  * @return array  ['number' => E.164 digits or '', 'reason' => '' or one of
@@ -1042,7 +1056,7 @@ function erp_overdue_sms_decide($account, $erp_on, $event_on)
         }
 
         $typed = true;
-        $number = pg_sms_number($phone);
+        $number = pg_sms_number($phone, $account['phone_countries'][$key] ?? '');
 
         if ($number !== '') {
             return array('number' => $number, 'reason' => '');
@@ -1112,7 +1126,8 @@ function erp_overdue_sms_references($account_id, $notified_at, $second_notified_
 }
 
 /**
- * Queues the overdue reminder's text message, one per account.
+ * Queues the overdue reminder's text message, one per account, in the
+ * account's language.
  *
  * @param array $by_account account id => that account's rows in this run
  * @param int   $now
@@ -1140,14 +1155,16 @@ function erp_overdue_sms_queue($by_account, $now)
             continue;
         }
 
-        $stage = erp_overdue_sms_stage($documents);
-        $fields = array(
-            'account' => (string) $first['title'],
-            'count'   => (string) count($documents),
-            'total'   => erp_money_out(erp_overdue_notify_total($documents), false),
-        );
+        $reference = erp_overdue_sms_reference($account_id, erp_overdue_sms_stage($documents), $now);
+        $queued = erp_outsider_lang(erp_account_language($account_id), function () use ($first, $documents, $decision, $reference) {
+            return pg_sms_message_queue('erp_overdue', pg_sms_dial($decision['number']), array(
+                'account' => (string) $first['title'],
+                'count'   => (string) count($documents),
+                'total'   => erp_money_out(erp_overdue_notify_total($documents), false),
+            ), $reference);
+        });
 
-        if (pg_sms_message_queue('erp_overdue', pg_sms_dial($decision['number']), $fields, erp_overdue_sms_reference($account_id, $stage, $now))) {
+        if ($queued) {
             $texted++;
         }
     }
@@ -1253,7 +1270,8 @@ function erp_overdue_phase_with_money($phase, $invoice_id, $candidates)
  * @return array  phase: 'off' (reminders off, or not a claim that can be late),
  *                'not_due', 'below' (late, under the threshold), 'snoozed',
  *                'pending' (in the next digest), 'pending_second', 'covered'
- *                (would be, but the money on the account covers it),
+ *                (would be, but the money on the account covers it), 'on_road'
+ *                (its order is paid at the door and still on its way),
  *                'announced' (nothing more will be said); plus threshold, days, the four
  *                stamps and the account's customer-mail choice
  */
@@ -1302,6 +1320,8 @@ function erp_overdue_invoice_state($invoice, $now = 0)
 
     if ($state['days'] <= 0) {
         $state['phase'] = 'not_due';
+    } elseif (erp_invoices_on_road(array((int) $invoice['id']), date('Y-m-d', $now))) {
+        $state['phase'] = 'on_road';
     } elseif ($state['snoozed_until'] > $now) {
         $state['phase'] = 'snoozed';
     } elseif ($state['days'] < $state['threshold']) {

@@ -107,7 +107,7 @@ function test_order_access_bell_row_once()
 	pg_assert_true(($lock !== false) && ($notice !== false) && ($notice > $lock), 'after the lock');
 	pg_assert_same(1, substr_count($completion, 'pg_order_access_notify('), 'one place');
 	pg_assert_same(false, strpos(order_access_account_test_source('submit_order.php'), 'pg_order_access_notify('), 'not in the checkout itself');
-	pg_assert_contains("if (empty(\$context['renewal']) && pg_order_access_waits(\$user_id, \$context['lines'])) {", $completion, 'a renewal tells nothing');
+	pg_assert_contains("if (empty(\$context['renewal']) && pg_order_access_waits(\$user_id, \$opened_lines)) {", $completion, 'a renewal tells nothing');
 	pg_assert_same(1, preg_match("/'renewal'\\s*=> true,/", order_access_account_test_source('includes/fn/subscription_renewal.php')), 'the renewal says it is one');
 }
 
@@ -138,7 +138,7 @@ function test_order_access_checkout_line_is_drawn()
 
 	foreach (array('express' => $express, 'preview' => $preview) as $name => $source) {
 		pg_assert_contains("' . \$access_account_line . '", $source, $name . ': the system layout');
-		pg_assert_contains("'messages' => \$form->get_messages() . \$access_account_line,", $source, $name . ': a custom layout');
+		pg_assert_contains("'messages' => \$form->get_messages() . \$access_account_line", $source, $name . ': a custom layout');
 	}
 
 	pg_assert_same(2, substr_count($widget, ". \$_eo_access_line\n"), 'the widget, designed and plain');

@@ -259,6 +259,28 @@ function pg_container_form_validate($liveform, $container_id = 0, $metric = null
         }
     }
 
+    // The site's Units choice was changed while the screen was open: the form
+    // comes back in the new units, the boxes nobody changed with their stored
+    // figure and the typed ones as typed, to be looked at and saved again.
+    if ($metric === null) {
+        $post = pg_container_measures_posted($liveform);
+
+        if (pg_measure_units_changed($post, pg_site_metric_units())) {
+            foreach (array('length', 'width', 'height', 'weight') as $field) {
+                if (!pg_measure_posted_unchanged($post + array($field . '_was' => '0'), $field)) {
+                    $liveform->mark_error($field);
+                } elseif (isset($post[$field . '_was'])) {
+                    $liveform->assign_field_value($field, pg_container_box_value($post[$field . '_was'], $field, pg_site_metric_units()));
+                }
+            }
+
+            $liveform->assign_field_value('measures_metric_was', pg_site_metric_units() ? '1' : '0');
+            $liveform->mark_error('measures_metric_was', lang('The site\'s units of measure were changed while this screen was open, so nothing was saved. Check the marked figures: they are read in the units now shown beside them.'));
+
+            return;
+        }
+    }
+
     // The largest figure as the box takes it, with its unit.
     $top = function ($field) use ($metric) {
         $typed_metric = pg_container_typed_metric($metric, $field);
@@ -275,6 +297,12 @@ function pg_container_form_validate($liveform, $container_id = 0, $metric = null
 
     foreach ($checks as $field => $check) {
         if ($liveform->check_field_error($field)) {
+            continue;
+        }
+
+        // A figure left as it opened is not written
+        // (pg_container_form_figures()), so there is nothing to check.
+        if (($field !== 'cost') && pg_container_measure_unchanged($liveform, $field)) {
             continue;
         }
 
@@ -298,6 +326,20 @@ function pg_container_form_validate($liveform, $container_id = 0, $metric = null
             $liveform->mark_error($field, $check[2]);
         } elseif ($problem === 'max') {
             $liveform->mark_error($field, $check[3]);
+        }
+    }
+
+    // A new cost with a fraction in a currency without decimals.
+    if (!$liveform->check_field_error('cost') && (pg_currency_decimals(pg_shop_currency_code()) === 0)) {
+        $refusal = pg_money_fraction_refusal(
+            lang('Cost'),
+            (int) round(pg_parse_amount($liveform->get_field_value('cost')) * 100),
+            pg_shop_currency_code(),
+            $container_id ? db_value("SELECT cost FROM containers WHERE id = '" . (int) $container_id . "'") : null
+        );
+
+        if ($refusal !== '') {
+            $liveform->mark_error('cost', h($refusal));
         }
     }
 }
@@ -481,9 +523,88 @@ function pg_container_figure($value, $field = 'length', $metric = false)
 }
 
 /**
+ * A container's stored size or weight as its box opens: in the site's
+ * units, without extra zeros and with the panel's decimal mark; a zero
+ * weight is left blank.
+ *
+ * @param mixed  $stored
+ * @param string $field   'weight', 'length', 'width' or 'height'
+ * @param bool   $metric
+ * @return string
+ */
+function pg_container_box_value($stored, $field, $metric)
+{
+    if (($field === 'weight') && !((float) $stored > 0)) {
+        return '';
+    }
+
+    return str_replace('.', pg_number_separators()['decimal'], pg_pb_measure_for_screen((float) $stored, $field, $metric));
+}
+
+/**
+ * The sizes and the weight on the container screen with what their boxes
+ * opened with, as pg_measure_posted_unchanged() reads them; a new container
+ * has no opened figures.
+ *
+ * @param liveform $liveform
+ * @return array
+ */
+function pg_container_measures_posted($liveform)
+{
+    $post = array();
+
+    foreach (array('length', 'width', 'height', 'weight') as $field) {
+        $post[$field] = $liveform->get_field_value($field);
+
+        if ((string) $liveform->get_field_value($field . '_was') !== '') {
+            $post[$field . '_was'] = $liveform->get_field_value($field . '_was');
+        }
+    }
+
+    $post['measures_metric_was'] = $liveform->get_field_value('measures_metric_was');
+
+    return $post;
+}
+
+/**
+ * Whether a size or the weight on the container screen was left as its box
+ * opened (pg_measure_posted_unchanged()); false on a form that carries no
+ * opened figures: a new container, the list's quick edit.
+ *
+ * @param liveform $liveform
+ * @param string   $field   'weight', 'length', 'width' or 'height'
+ * @return bool
+ */
+function pg_container_measure_unchanged($liveform, $field)
+{
+    return pg_measure_posted_unchanged(pg_container_measures_posted($liveform), $field);
+}
+
+/**
+ * The sizes and the weight a save writes, column => figure to store. One
+ * left as it opened is not among them: it keeps what is stored.
+ *
+ * @param liveform        $liveform
+ * @param bool|array|null $metric  pg_container_typed_metric()
+ * @return array
+ */
+function pg_container_form_figures($liveform, $metric = null)
+{
+    $figures = array();
+
+    foreach (array('length', 'width', 'height', 'weight') as $field) {
+        if (!pg_container_measure_unchanged($liveform, $field)) {
+            $figures[$field] = pg_container_figure($liveform->get_field_value($field), $field, pg_container_typed_metric($metric, $field));
+        }
+    }
+
+    return $figures;
+}
+
+/**
  * Write a checked container (pg_container_form_validate()) over the stored
- * one: the figures at the columns' four places, the cost in minor units,
- * and who changed it when. Used by the edit screen and the list's quick
+ * one: the changed figures at the columns' four places, the cost in minor
+ * units, and who changed it when. Used by the edit screen and the list's quick
  * edit (includes/fn/container_list_edit.php).
  *
  * @param liveform        $liveform
@@ -496,29 +617,29 @@ function pg_container_figure($value, $field = 'length', $metric = false)
 function pg_container_form_save($liveform, $container_id, $user_id, $metric = null)
 {
     $cost = (int) round(pg_parse_amount($liveform->get_field_value('cost')) * 100);
+    $figures = pg_container_form_figures($liveform, $metric);
+    $figure_columns = '';
+
+    foreach (array_keys($figures) as $column) {
+        $figure_columns .= $column . " = ?,
+            ";
+    }
 
     return (bool) db_q(
         "UPDATE containers
         SET
             name = ?,
             enabled = ?,
-            length = ?,
-            width = ?,
-            height = ?,
-            weight = ?,
-            cost = ?,
+            " . $figure_columns . "cost = ?,
             last_modified_user_id = ?,
             last_modified_timestamp = UNIX_TIMESTAMP()
         WHERE id = ?",
-        array(
+        array_merge(array(
             (string) $liveform->get_field_value('name'),
             $liveform->get_field_value('enabled') ? '1' : '0',
-            pg_container_figure($liveform->get_field_value('length'), 'length', pg_container_typed_metric($metric, 'length')),
-            pg_container_figure($liveform->get_field_value('width'), 'width', pg_container_typed_metric($metric, 'width')),
-            pg_container_figure($liveform->get_field_value('height'), 'height', pg_container_typed_metric($metric, 'height')),
-            pg_container_figure($liveform->get_field_value('weight'), 'weight', pg_container_typed_metric($metric, 'weight')),
+        ), array_values($figures), array(
             (string) $cost,
             (string) (int) $user_id,
             (string) (int) $container_id,
-        ));
+        )));
 }

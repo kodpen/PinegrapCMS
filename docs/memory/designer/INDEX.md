@@ -116,6 +116,7 @@
 - checkout-step-next-page.md: A classic checkout step with Next page 0, deleted or binned finds the next step's page; none found: shopper error, staff warning (#12882, PR #12916). [decision: here]
 - chosen-picture-shape.md: A picture chosen for an Image element, or a photo "Describe it" puts in, keeps its shape (#19006, #19007): no size written, the last file's size goes, img-fluid for an unsized one
 - classic-form-list-filters-closed.md: A classic Form List View whose filter cannot be applied shows no record (page, directory, feed, sitemap, search index); its edit screen names the row and keeps the stored filter [decision: here]
+- classic-form-list-search-fields.md: Which fields the search of a classic Form List View reads for a visitor, a member and somebody who may edit the form's records; browse and advanced search follow it, stored filters and order do not
 - classic-regions-in-designer.md: Where each classic region type goes in the visual designer (common, designer, dynamic, page, data-driven regions), the owner's decisions behind it, and what is still open [decision: decisions-made-product-3.md]
 - classic-style-design-files.md: A classic style converted to a visual design: its own linked CSS/JS files become managed file entries, editable in the designer (P7, #2484, #2532)
 - classic-style-design-save.md: Save of a classic style opened in the visual designer: what the converting save writes, the legacy framework, the Head code cleared, the refusal before the database update (#13900)
@@ -126,10 +127,10 @@
 - code-view-empty-page-typing.md: Typing into the designer's code view on an empty page: the empty body line, the end of the <body> line as page content, and the Edit switch that never drops unapplied text (issue #11944)
 - code-view-tab-search.md: Search in all tabs of the designer's code view (page and file tabs): the bar, PgCodeEditor.findAll(), why the bar does not replace and where file tabs are replaced
 - collection-dead-reference.md: A deleted or incomplete record that others still name in a Reference field: what the feed, the head and an address filter print, the count in the delete question and its cost
-- collection-fields.md: Collection forms and field kinds: columns, where the kind is written and read, kinds per field type, template collections (C6a), the slug kind (C5b)
+- collection-fields.md: Collection forms and field kinds: columns, where the kind is written and read, kinds per field type, template collections (C6a), the slug kind (C5b) [decision: decisions-made-product-337.md]
 - collection-history.md: History section of a collection item (C7b, #3099): list, compare with the current values, Load, the save with source restore, what happens to files and signatures
 - collection-inputs.md: Inputs of a collection's fields by kind (C3, C3b, C3c): number, image, reference, product and page controls on the site form and the panel, radios and boxes, image preview, server checks
-- collection-lists.md: Collection fields in lists and feeds (C4a, C4b2, C5a): numeric sort, reference filters printing the label, records referencing the shown record, feed categories by label, images
+- collection-lists.md: Collection fields in lists and feeds (C4a, C4b2, C5a): numeric sort, reference filters printing the label, records referencing the shown record, feed categories by label, images [decision: decisions-made-product-337.md]
 - collection-number-as-typed.md: Data table number field (site form, Add / Edit Submitted Form, New record window): a text box, how a typed comma, point or thousands mark is read, drawn min and max held by pg_form_rules.js [decision: here]
 - collection-pages-hunt.md: Bug hunt of "New collection with pages" (designer, DO23), 2026-12-18: what was fixed, what read clean, what was left
 - collection-pages-made.md: What "Create" of "New collection with pages" (DO23) makes: one call per thing, the collections' folder closed to visitors, drafts, upload folder, tabs, a stop half way, the closing line
@@ -155,11 +156,14 @@
 - comment-author-follows.md: The author of a public thread is an ordinary follower and can stop its e-mails; the submitter e-mail is for private conversations; how older topics were moved over, one mail for one answer (#19362) [decision: here]
 - comment-counters-recount.md: Upgrade step 11.0.33 (data only) counts the comments of form records on designed pages again: two walks, a time pause, a per-database data/temp progress file with a done marker
 - comment-email-pages-system-region.md: Comment e-mail pages: what their System region prints, the canvas note saying so on a page that keeps it, why the design templates keep it, the fixed markup kept [decision: here]
+- comment-email-subject-names-record.md: The e-mail about a new answer or comment names its record in the subject and the text, in every shipped design template; what a member's title may hold and where it is cut (#19364)
 - comment-label-stored-and-mail-line.md: Empty or old default 'Comment' comment label shows the site's word; admin e-mail line starts with a capital; member's pending line in Turkish (#4791, #4872, #4877)
 - comment-likes-own-hunt.md: Bug hunt of comment likes and the writer's own edit and delete (2026-12-17, #16112): a deleted account's comments, the bell line after an edit, what read clean, what was left
 - comment-likes.md: A signed-in member's like of a comment on the server (2026.11.0, 11.0.330, PR #15834): who may like, the comment_like.php door, the widget's likes switch, like_count, deletes, export, erasure, API
 - comment-mail-disabled-account.md: Why does a disabled account get no e-mail about a new comment: the followers' and the record submitter's mail go to enabled accounts only, an address without an account keeps its mail
+- comment-mail-says-who-reads.md: A page that is not public and mails its comments to the form's sender says so, beside the setting and in the comment box; who counts as answering their own form [decision: here]
 - comment-notice-enabled-accounts.md: The moderators' e-mail about a new comment goes to a record's form editor only while the editor's account is enabled; where the condition sits and what tests it
+- comment-one-mail-per-address.md: One comment puts one e-mail to an address, whatever roles it has: administrator before asker, submitter and follower; what approval and a scheduled publish still send, and to whom (#19483)
 - comment-own-edit.md: The comment writer's own Edit and Delete on the server (CTL5, #15903): who may, the comment_own.php door, what an edit writes, what a delete takes, held edits
 - comment-replies.md: Which comment a reply may answer (pg_comment_parent_ok()): same thread, visible to the writer, else refused with the text kept; ?reply_to=, staff mails, API parent_id, deleted parents, page copies
 - comment-thread-rules.md: Comment rules the classic comments block shares with the widget (pg_comments_settings, _allow_new, _viewer, _rows, _thread_order); its HTML stays byte for byte, its quirks kept [decision: here]
@@ -250,9 +254,9 @@
 - custom-form-model.md: custom_form widget model: controls are the fields (no field list), column sources, props._cf record, form_source page vs existing. [decision: decisions-made-product-283.md]
 - custom-form-open-slots.md: Custom form slots opened (CB4, #9806): the step buttons a designer builds (form_step_nav), the steps and CAPTCHA drawn on the canvas as the site prints them
 - custom-form-options-and-rules.md: custom_form options live on the element, page_type is not the form marker (pg_form_page_sql), validation, confirmation, email body, CAPTCHA, migration, legacy field screens read-only.
-- custom-form-other-reworded.md: The "Other" option of a designed form given another text: its earlier answers stay its own (rules.other.earlier), who reads them, a site reworded before that, a renamed ordinary option
+- custom-form-other-reworded.md: The "Other" option of a designed form given another text: its earlier answers stay its own (rules.other.earlier), who reads them, a site reworded before that, where an ordinary option is told
 - custom-form-other.md: The "Other" option of a designed form field (rules.other, board N6): the markup's marks, the Options panel switch, the site's draw and check, the answer stored as "Other: text"
-- custom-form-overview.md: Start of the custom-form-* files: what a designed form is, the decisions that bind it, its parts by the panel label, which file holds what, how a new control or field setting is added [decision: decisions-made-product-161.md, decisions-made-product-19.md]
+- custom-form-overview.md: Start of the custom-form-* files: what a designed form is, the decisions that bind it, its parts by label, which file holds what, how a control or setting is added [decision: decisions-made-product-161.md, decisions-made-product-19.md]
 - custom-form-page-copy.md: What Duplicate Page copies of a form: every column of the fields, choices and pick list targets, a field once, a designed form's settings and its field-id settings moved to the copy (#11453, #16276)
 - custom-form-payment-staff.md: Paid state of a designed form's record for staff and integrations: the badge, the order link, Record an offline payment, the API fields, form.paid
 - custom-form-payment-step.md: The payment step of a designed form on the site (FL5, #6368): choices, pg_payment_box(), submit, the fee order's completion, 3-D Secure return, the payment alone on retry
@@ -363,7 +367,7 @@
 - design-template-campsite-pages.md: Campsite template 2.0.0: home, places to stay and the tent pitches page on the Campsite blocks: the builders, each page's composition, motion, the test
 - design-template-campsite-theme.md: Campsite template 2.1.2: its fonts only under its own look (elegant) and with no look, no pill buttons or badges; what keeps a fixed colour
 - design-template-campsite.md: Campsite template (pinegrap-campsite): kinds of stay, Pitches and Cabins collection, prices as words, stay requests and group enquiries, no shop, pcp- look, tests.
-- design-template-card-payment-words.md: What a shop template's page may say about paying by card: the checkout lists the ways to pay, never where card details are kept or who processes them; the shared "Ways to pay" sentence, its test
+- design-template-card-payment-words.md: What a design template's page may say about paying: no method by name or icon (footer, FAQ, product texts), the checkout lists them; nothing about where card details are kept; tests
 - design-template-carrental-desks-map.md: Car Rental template 2.1.0 (TR25): the Map of places block over the Rental Desks list on the locations page, the Add a Desk form seeded with the three desks, its links, the features forms and maps
 - design-template-carrental-pages.md: Car Rental template 2.0.0: home and extras on the Car Rental blocks, motion on the other public pages: the builders, each page's composition, the cover data, what could not be done, the test
 - design-template-carrental-theme.md: Car Rental template 2.1.2: fonts and title weights only under its own look (modern-soft), corners, card lines and shadows from the look, the header on one row; what keeps a fixed colour
@@ -521,6 +525,7 @@
 - design-template-news-theme.md: News Portal template 1.4.1: its fonts only under modern-sharp and no look, no pill buttons, badges or chips, section colours turned from the palette, what was opened
 - design-template-news.md: News Portal template (pinegrap-news): what it ships, the Articles form contract, the look, ?r= addresses, sample dates, preview, platform limits.
 - design-template-newsroom-comments.md: News and magazine templates (1.1.0) on the Comments widget: post_comments, conversation_replies, desk_messages, the e-mail card on both comment e-mails, why explicit trees, older sites [decision: here]
+- design-template-other-records-list.md: A shipped template's list of other records under a record ("More from the magazine", "Other Cars") leaves out the record shown; which lists may hold it, the test, installed sites
 - design-template-over-events.md: A record that is over is not offered on its own page - the record view carries the list's date filter, or, where a past list links it, only the ticket button goes
 - design-template-overview.md: Start file for the design-template(s)-* files: the Choose a Template catalog, Use This Template, a template file, its own look rule, rows and standard pages, and each template's file [decision: here]
 - design-template-own-look.md: Rule (owner, 2026-11-07): sector sections first as palette blocks, reused not duplicated, general ones in general groups; own composition and motion on home and signature pages [decision: decisions-made-product-264.md, decisions-made-product-37.md]
@@ -1202,6 +1207,7 @@
 - form-list-viewer-filter.md: A form list's viewer filter (submitter, editor, watcher, ORed): who counts as which; watchers of the detail page, classic or designed with a record view of the list's form
 - form-mail-absolute-dates.md: Which date an e-mail prints for ^^field^^%%relative%%: the absolute date and time in the site's zone; only a page being drawn prints "2 minutes ago"
 - form-new-fields-drawing.md: Drawing of the six new form fields in words, boards N1 to N6: star rating, scale, table question, ranking, picture choice and the "Other" option, with what each stores [decision: decisions-made-product-161.md]
+- form-option-renamed.md: An option of a form field given another value keeps its earlier answers (rules.earlier): the writers, a rename told from a new option, a swap, the readers, what the save says
 - form-payment-step-hunt.md: Bug hunt of a form's payment step (2026-12-18): designer fee bounds, fee order billing address, held mail confirmation link; what read clean, what was left
 - form-payments-hunt.md: Bug hunt of a designed form's fee (includes/fn/form_payments.php, 2026-12-06): the over-large typed amount fixed, what was read clean, what was left
 - form-steps-hunt.md: Bug hunt of a designed form split into steps (custom_form_steps.php, #16423): what was fixed, what read clean, what was left
@@ -1227,6 +1233,7 @@
 - inline-drop-links-buttons.md: Designer drops: links and buttons go back into headings and paragraphs, never into a link or button; a label holds one control; a palette block is judged by what it holds.
 - kb-votes-helpful.md: "Was this helpful?" on a collection record's page (help centre HC8): the kb_votes table, the Yes and No button actions, kb_vote.php, the cookie, the two counts on the record list [decision: decisions-made-schema-54.md]
 - kb-votes-hunt.md: Bug hunts of "Was this helpful?" on a help article (#16101 2026-12-17, #16420 2026-12-18, #16458): what was fixed in the buttons' script, what read clean, what was left
+- kindergarten-enrolment-hunt.md: Bug hunt of a kindergarten's enrolment season (#20109): a form in steps with uploads, one with a signature, staff's reading, print, export, erasure; fixed, clean, left
 - language-switcher-component.md: The Language Switcher Button component (COMPONENTS.language_switcher, 2026.4.7): a placeholder in the saved body, drawn per request after the language pass; the pattern for request-bound output.
 - language-switcher-hunt.md: Bug hunt of 2026-12-10 over the Language Switcher widget (after PR #14743): what was read, the one fault fixed (button rows under Smart active state), what was left and why
 - language-switcher-widget.md: Language Switcher system widget on a translated page: the served language's row is current under Smart active state; language names carry translate="no" (#14737)
@@ -1236,6 +1243,7 @@
 - layout-drawn-reader.md: Which layout a classic page draws (pg_layout_drawn(), pg_layout_drawn_pages()): the design style's layout type override, the own file, and the places that ask it (#13790) [decision: decisions-made-product-171.md]
 - layout-editor-classic.md: The layout editor screen edit_page_layout.php (L5a, #3084) for a page not on a visual design: who reaches it, the layout_code action, hosted sites, where Edit Layout goes [decision: decisions-made-product-2.md]
 - layout-field-labels-escaped.md: A field's label in page layouts (View Order, custom form, generated rows, starter layouts) goes through h(); how the layout converter reads both ways, what an older site layout does
+- layout-form-choices.md: What the choices of a classic form keep when it becomes design elements: e-mail address, upload folder, shortened pick list, starting choice; what is named before the first save (#19137)
 - layout-form-converter-editor.md: W22b "Convert to design elements" on a custom form page's system region: the button, the layout_code convert action, the widget placed after the region, toasts, rows the sync keeps
 - layout-form-converter.md: W22 classic custom form layout -> custom_form widget tree (pg_layout_form_convert): what each PHP piece becomes, choice fieldsets, CAPTCHA, ids, what is dropped or reported missing [decision: here]
 - layout-own-file.md: Which file draws a page's custom layout (pg_layout_own_file()): the page's own file or the generated layout, a modified page without its file, and a page type change (#13788)
@@ -1360,6 +1368,7 @@
 - order-view-forms-hunt.md: Bug hunt of the order view's cancel and return request forms (2026-12-18): a deleted quantity box, the stale cancel notice, a failed cancel left silent; what read clean, what was left
 - order-view-not-found.md: Order view widget with no, unknown or foreign order id: message with a My Account link and a 404 with noindex; account order links skip order receipt e-mail pages
 - order-view-return-kept.md: A refused return request on the order view (widget and classic) comes back with the quantities, reason and note the customer sent; how the values travel and where they are read (PR #16475)
+- order-view-reverse-charge-note.md: The designed Order View names the reverse charge: the __order_vat_note value, the has_vat_note flag, the starter's two lines, and what converting a classic view order page does with the note
 - order-view-status-badge.md: The order view widget's status badge shows the status in the site's language (pg_order_log_status()), not the stored key; awaiting payment stays its own text (PR #16475, issue #16483)
 - overview-chains-hints.md: Designer Overview (#10235): a chain of single-child wrappers folded into one line, opened by a click or by a selection in it; a hint after a name the page repeats; the pure functions
 - overview-drop-targets.md: Designer Overview drop targets (#10263): the gap between rows as one 14 px target, the middle 14 px as "inside", the level picked by the pointer among legal parents, the label and the refused row
@@ -1510,7 +1519,9 @@
 - record-edit-in-place-spots.md: Which bound elements of a page the Preview lets a person correct in place for one collection item, and with which control (RE2, #11583): PGRecordEditSpots, scopes, tokens, properties
 - record-file-ownership.md: Which files a collection item or submitted form owns (its uploads, never a chosen library picture), what a door that lets a file go must do, and the uploads only its History names [decision: here]
 - record-files-designed-hunt.md: Bug hunt of record uploads on designed pages (includes/record_files.php, 2026-12-05, PR #13648): the four faults fixed, what read clean, what was left and why
+- record-list-order-by-stars.md: A record list ordered by the average of its records' star ratings (#19378): one rating a member, the newest; ties, unrated records, the one query behind every average, the classic list
 - record-media-field-share-image.md: A form's RSS media upload opens with the record; og:image comes from the form's share image field, then the media field, and skips an upload an anonymous visitor cannot open (#2191, #2174, #2891)
+- record-old-file-address.md: A replaced upload's old address leads to the file the record's field has now: form_old_file, who is sent on, the plain 404, kept names, when the rows go (#19358) [decision: here]
 - record-page-lookup-cost.md: pg_ap_record_page() finds a record page without reading every page tree (record view ids, binary LIKE, decoded tree confirms); Submitted Form screen cost before and after
 - record-page-own-field-and-file-name.md: A form's own order_number or paid field wins over the payment column on record pages, lists and e-mails; the <field>__file_name token of a file upload field, and old links reading it
 - record-tree-lists.md: Help centre HC9: list sources "Records that point at the record" (a category tree in one widget) and "Path to the record" (breadcrumbs), what they read and show
@@ -1520,6 +1531,7 @@
 - record-view-complete-only.md: A public record view shows Complete records: which views it holds, the one helper every reader of the state passes, what staff and the Preview still draw
 - record-view-counts.md: Views on record pages (form counters, people only, counted after sending) and form lists ordered by views, comments, recent views or newest activity; why not visitor_content_hourly
 - record-view-filters.md: form_item_view filters (opt-in record visibility, e.g. Status = Published): where they apply, fail-closed cases, the e-mail bypass, viewer_filter lists without feed or sitemap (#1194) [decision: decisions-made-product-132.md]
+- record-view-moved-record.md: The old address of an article moved to another section's page: a record page that no longer shows a record sends the visitor (302) to the live page that does; which pages count, for whom (#19424)
 - record-view-staff-preview.md: Staff see a record that is not live (draft, future date) on its record page: who, the "not live" strip, noindex, no cache, "View on the page" (#12788) [decision: here]
 - record-write-content-tab.md: The Pages window's "Content" tab (RW1 of record-write-on-page): the read content_records, its groups, rights, search and "N more", a row opening the record in the Preview with "Edit content here" on
 - record-write-field-kinds.md: Which collection fields record edit in place writes, with which control kind (text to reference, RW3), how a field of several values travels as one string, and what refuses a choice
@@ -1532,6 +1544,7 @@
 - record-write-warnings.md: The Preview side panel's "Warnings for this post" (RW5 of record-write-on-page): what is checked, on which values, the words, when it rechecks, what a click marks
 - reference-label-by-id.md: How the name of a stored product or page answer is read (Submitted Forms, a form's Summary, feed categories, articleSection): by its id, so also beyond the newest 500; what stays an id
 - region-node-to-widget.md: "Make designable" on a classic menu, menu sequence, ad or tag cloud region node: the widget kind and setting per type, where the widget goes, what stays the same.
+- release-bundle-carried-over.md: "I have carried the changes over" on a "Changed since" page of a release bundle: who changed what since the copy, the state the answer is for, its history line, a planned time held back
 - release-bundle-dialogs.md: The publish and take-back dialogs of a release bundle: where the Bundles screen shows them, what they post and the screen does with it, the "changed since" choice, focus on Cancel, their words [decision: here]
 - release-bundle-hunt.md: Bug hunt of release bundles (Bundles screen, page_bundles.php, #15089): what was fixed, what read clean, what was left
 - release-bundle-preview.md: A release bundle's preview (prototype.php?bundle=<id>): its waiting drafts, a link to a replaced page opening the replacement, the frame signed for the bundle, who opens it
@@ -1541,6 +1554,7 @@
 - release-bundle-share-link.md: A release bundle's preview shared by a prototype link (prototype_links.bundle_id, RB6 #10518): who makes it, what it opens, when it stops, the frame signed for the bundle [decision: decisions-made-schema-29.md]
 - release-bundle-tables.md: Release bundles' two tables, statuses and moves, the hold on a bundled draft, the copy of a live page and "changed since" (includes/fn/page_bundles.php) [decision: decisions-made-schema-26.md]
 - release-bundle-time.md: A release bundle's publish time: the general job's pass, publishing once in the name of who set the time, a bundle held back to open with its reason, the bell line
+- release-bundle-try-again.md: A release bundle taken back can be tried again: the used drafts come back from the Recycle Bin, "Try again" makes one new bundle with the same replacements, what is said and left behind
 - release-bundle.md: Start file of release bundles (Bundles screen, page_bundles.php): decisions, parts, which file holds what, B1-B18 as built, the gaps [decision: decisions-made-product-67.md]
 - responsive-images-hunt.md: Bug hunt of responsive images on published pages (2026-12-13, PR #15343): four faults fixed, the replaced-file issue, what read clean on the sandbox
 - responsive-images-replaced-file.md: A replaced file in a stored srcset: the version stamp, and a narrower file's widths fitted at output by pg_img_fit_tags() (#15347); why output time and not a page rebuild
@@ -1556,6 +1570,7 @@
 - search-index-run-failures.md: How update_search_index.php survives a bad page, event, record or file (isolated render, old row kept) and reports failures and an early stop in the Site Log
 - search-results-catalog-detail-page.md: Search Results widget: a product is a result only when a page opens it (chosen, else a Catalog Detail page the visitor can open); the editor names a site without one (#2062, #4453)
 - search-results-folder-and-article-suggest.md: The Search Results widget's "Search only in" folder (search_folder_id) and the public article_suggest.php that a form field set to "Offer articles from" calls as the visitor types (help centre HC2)
+- search-results-one-page.md: Search Results widget in a large shop: price and address are read for the drawn page only, how a found product is told apart without its address, what a promoted product address does
 - search-results-order.md: The Search Results widget's "Order of results" (result_order): products first, pages first or by relevance; how a title matches in any language, which templates list pages first [decision: here]
 - search-synonyms-promoted.md: Site search synonyms and promoted results: the two config_text rows, the box formats, pg_search_expand(), how the search widget merges and pins results. [decision: decisions-made-product-19.md]
 - semantic-own-text-order.md: A semantic element's own text goes before its children in the page, canvas and generateHTML(); a link or button with its label last after them (_sdOwnTextFirst(); #16814)
@@ -1571,8 +1586,10 @@
 - shared-component-opened-alone.md: A shared component opened on its own in the designer (edit_system_style.php ?component=): who may, which design draws it, the one synthetic tab, Save writing only the component, the edit links [decision: here]
 - shared-components-panel.md: Deleting shared components and system widgets without opening a design (designs home panel), how usage is counted, and why deleting a design leaves those rows alone (pg_designer_delete_design()).
 - shipping-address-verified-box.md: Verified shipping addresses help box of the Shipping Address widget (#3177): has_verified_addresses, the verified_addresses section, the fill script by name
+- shipping-address-verified-open.md: Shipping Address's verified_addresses opened into elements: labels, pick lists, message, picked address and Use This Address, each found by its data-pg-sa-v
 - shipping-address-widget.md: The Shipping Address and Arrival widget (first step of the classic multi-step checkout): handler, page row, recipient gate, controls by name, state switch, arrival date rows, what is left out.
-- shipping-method-widget.md: The Shipping Method widget (second step of the classic multi-step checkout): handler, next page, methods from get_shipping_methods(), the chosen method, items section, what is left out.
+- shipping-method-items-open.md: Shipping Method's recipient_items opened into elements: the list shipping.items, the restriction line and its Remove link, whose address the server prints
+- shipping-method-widget.md: The Shipping Method widget (second step of the classic multi-step checkout): handler, next page, methods from get_shipping_methods(), the chosen method, the recipient's items, what is left out.
 - shop-starters-narrow-widths.md: Shop starters at tablet width: catalog card buttons wrap, Add to Cart no longer sticks out (#9089); the cart link count badge sits inside the bag button (#9101)
 - signature-document-readings.md: Document hash of a signed form and a signed sales quote: what is bound, what stays out, and the readings that keep signatures made with an older hash unchanged. [decision: here]
 - signature-field-delete-lock.md: A signed Signature field, and an Information field of the signed document, is not deleted from a classic custom form (#14099): the count, both delete paths, the message [decision: here]
@@ -1670,6 +1687,7 @@
 - system-widget-type-and-name.md: Designer system widget rules: SW_TYPES, auto names, empty widget, gated type change (fork/all/cancel), the panel's copy button, walking all page tabs, pg_shared_component_usage() and usage_all rows.
 - tag-cloud-widget-hunt.md: Bug hunt of the Tag Cloud widget (2026-12-18): private pages' keywords were shown to every visitor; what read clean.
 - tag-cloud-widget.md: Tag Cloud widget (tag_cloud_region): the classic <tcloud> region in the designer; which keywords, their order, size and weight, the search links, translation, what is left out.
+- template-date-format.md: A shipped design template gives a bound full date no format of its own, so its page follows the site's Date Format; which one-part formats stay, the sample text, the guard test
 - template-publish-hunt.md: Bug hunt of design template Publish (2026-12-05, #13475): set-ups, a site with pages, palettes, a deleted design; four fixes, one issue, what read clean [decision: decisions-made-product-181.md]
 - template-walk-pharmacy-ferry-coworking-florist-hunt.md: Bug hunt of the Pharmacy, Ferry, Coworking and Florist templates published on a site (2026-12-22): header room in Turkish, footer hours, page names, place names, Favourites title; what read clean [decision: decisions-made-product-181.md]
 - text-inner-elements.md: Elements written inside a heading, paragraph, link or span text (span, strong, a, badge, icon) are picked by themselves on the canvas and in the overview, and edited through the text.
@@ -1731,6 +1749,7 @@
 - widget-entity-fields-list.md: W8, the owner's entity allow-list (2026-10-26): every family is built; the columns kept off it.
 - widget-entity-fields-order.md: W8 order and order line values in the order view and its receipt e-mail: the tokens, who sees them, custom field labels, refund words, the line's product values, the queries.
 - widget-entity-fields.md: W8, entity values a system widget may show (owner allow-list 2026-10-26): the mechanism, which families are built (product, event, quiz, order, order line, account, addresses), the group card. [decision: decisions-made-widgets.md]
+- widget-entity-measures.md: Weight, Length, Width and Height of a product on a designed page follow the Units choice: the bare value, its "with unit" twin, the variant switch, every other output of the four
 - widget-fill-filters.md: A bound widget value's format (_bindFormats): text filters or a date format, how the suffix is read, which fills read it, escaping, Turkish case, what a condition compares, typed dates (#1602).
 - widget-fill-shop.md: A bound value's format in the shop widgets (catalog, catalog detail, cart, express order, order view): fills, no change without a format, order view dates, fallback words (#1701).
 - widget-finish-pass-hunt.md: Bug hunt of the system widget finish pass (includes/fn/widgets_finish.php), 2026-12-06, PR #14037: two edit pencil faults around pg-hide-if-empty fixed; what read clean and what was left
@@ -1752,7 +1771,7 @@
 - widget-lists-product.md: Product lists in the catalog detail and listing widgets (W9): images, attributes, products bought together and bundle contents; where rows are read, group cards, the cross-sell block, what is left
 - widget-lists.md: Lists inside a widget record (#1680): loop_area + props.source, sources and tokens, span and published rows, pass stage 2, empty lists, escaping, nesting, edit pencil, get_file
 - widget-loop-position.md: Row position tokens of widget lists (#1597; __loop_index, __loop_count, first/last/odd/even): row marks only when used, filled by the finish pass per printed page, what counts as a row.
-- widget-own-boxes-once.md: Boxes the cart and Express Order widgets add by themselves (applied and suggested offers, checkout messages): once, only where a condition, an empty list or Hide on leaves none of the design in sight
+- widget-own-boxes-once.md: Offers and checkout messages the cart and Express Order widgets add by themselves stand once, where the design shows none; a cart box bound to a section keeps its classes and conditions
 - widget-parts-anywhere-editor.md: W17b (#3111): the designer copies or moves a read-only element of a detail widget out as a part (partOf), refuses what the server would not draw, previews it
 - widget-parts-anywhere.md: W17 parts anywhere (#3074, #3085, #3111): a read-only part of the page's record placed outside its detail widget, drawn by that widget's renderer in the same request
 - widget-parts-hunt.md: Bug hunt of where a system widget's blocks come from (2026-12-17, #16164): default parts, parts anywhere, their editor twins; three faults fixed, what read clean, what was left

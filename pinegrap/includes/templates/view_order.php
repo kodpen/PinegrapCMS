@@ -231,6 +231,9 @@ if (!defined('PG_INIT_LOADED')) {
 							<?php else: ?>
 							<?=h($item['short_description'])?>
 							<?php endif ?>
+							<?php if ($item['preorder_label']): ?>
+							<div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
+							<?php endif ?>
 							<?php if ($item['calendar_event']): ?>
 							<p>
 								<?=h($item['calendar_event']['name'])?><br>
@@ -254,6 +257,7 @@ if (!defined('PG_INIT_LOADED')) {
 						</div>
 					</div>
 					<?php endif ?>
+					<?=$item['member_line'] ?? ''?>
 					<?php
 						// If the recurring schedule is editable
 						
@@ -673,6 +677,9 @@ if (!defined('PG_INIT_LOADED')) {
 							<?php else: ?>
 							<?=h($item['short_description'])?>
 							<?php endif ?>
+							<?php if ($item['preorder_label']): ?>
+							<div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
+							<?php endif ?>
 							<?php if ($item['calendar_event']): ?>
 							<p>
 								<?=h($item['calendar_event']['name'])?><br>
@@ -696,6 +703,7 @@ if (!defined('PG_INIT_LOADED')) {
 						</div>
 					</div>
 					<?php endif ?>
+					<?=$item['in_nonrecurring'] ? '' : ($item['member_line'] ?? '')?>
 					<?php
 						// If the recurring schedule is editable
 						

@@ -91,7 +91,7 @@ if (!$_POST) {
             }
 
             if (is_array($prefill)) {
-                foreach (array('title', 'tax_number', 'tax_office', 'email', 'phone', 'address', 'district', 'city', 'state', 'postcode') as $field) {
+                foreach (array('title', 'tax_number', 'tax_office', 'email', 'phone', 'address', 'district', 'city', 'state', 'postcode', 'language') as $field) {
                     $liveform->assign_field_value($field, (string) ($prefill[$field] ?? ''));
                 }
                 $liveform->assign_field_value('is_person', $prefill['is_person'] ? '1' : '0');
@@ -207,6 +207,10 @@ if (!$_POST) {
     // ledger row; checked again below at the opening rate.
     if (($opening !== 0) && !$liveform->check_field_error('opening_amount') && (($refusal = erp_account_opening_refusal($opening)) !== '')) {
         $liveform->mark_error('opening_amount', $refusal);
+    }
+
+    if (!$liveform->check_field_error('opening_amount') && (($refusal = pg_money_fraction_refusal(lang('Opening Balance'), $opening, $currency)) !== '')) {
+        $liveform->mark_error('opening_amount', h($refusal));
     }
 
     // The opening entry is refused in a locked period. Asked before the card

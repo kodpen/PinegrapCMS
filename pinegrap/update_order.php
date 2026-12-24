@@ -18,6 +18,7 @@
 
 require_once(dirname(__FILE__) . '/includes/fn/shipment_correction.php');
 require_once(dirname(__FILE__) . '/includes/fn/shipment_later.php');
+require_once(dirname(__FILE__) . '/includes/fn/order_ship_mark.php');
 
 // Updates an order (currently just supports updating shipping & tracking for completed order).
 //
@@ -27,8 +28,27 @@ require_once(dirname(__FILE__) . '/includes/fn/shipment_later.php');
 // announced once per address. $request['source'] says who is saving
 // (pg_shipment_sources(); the order screen and the Workspace are 'panel', the
 // default).
+//
+// A request that writes anything runs under the order's ship mark lock. A
+// caller that decides from what it read (what is new, whether it is news to
+// the customer) takes the lock itself before it reads.
 
-function update_order($request) {
+function update_order($request, $locked = false) {
+
+    if (!$locked and pg_order_ship_request_writes($request['order']['recipients'] ?? null)) {
+
+        $order_id = (int) ($request['order']['id'] ?? 0);
+
+        if (!pg_order_ship_mark_lock($order_id)) {
+            return error_response(pg_order_ship_mark_busy_text());
+        }
+
+        try {
+            return update_order($request, true);
+        } finally {
+            pg_order_ship_mark_unlock($order_id);
+        }
+    }
 
     $source = pg_shipment_source(isset($request['source']) ? $request['source'] : 'panel');
 
@@ -204,6 +224,7 @@ function update_order($request) {
         if (isset($recipient_request['tracking_numbers'])) {
 
             $kept_numbers = array();
+            $named_parcels = array();
             $stored_parcels = pg_shipment_correction_rows($recipient['id']);
 
             foreach ((array) $recipient_request['tracking_numbers'] as $entry) {
@@ -257,7 +278,9 @@ function update_order($request) {
 
                 // The spelling the row keeps (pg_shipment_record()), so the
                 // event and the answer say what the order screen shows.
-                $recipient['tracking_numbers'][] = $recorded['number'];
+                // A parcel listed in two spellings is named once.
+                $named_parcels[$recorded['id']] = $recorded['number'];
+                $recipient['tracking_numbers'] = array_values($named_parcels);
 
                 $kept_numbers[] = $number;
             }
@@ -326,7 +349,9 @@ function update_order($request) {
 
                 // If we do not already know if this recipient was just shipped, and the shipped qty
                 // is larger than before, then we know it was just shipped, so remember for later.
-                if (!isset($recipient['shipped']) and $shipped_quantity > $item['shipped_quantity']) {
+                // Not when the caller says they are the units of a parcel somebody else
+                // recorded meanwhile: the customer was told of it then.
+                if (!isset($recipient['shipped']) and empty($recipient_request['quantities_told']) and $shipped_quantity > $item['shipped_quantity']) {
                     $recipient['shipped'] = true;
                 }
             }
@@ -410,12 +435,6 @@ function update_order($request) {
 
         // Allow mail-merge fields, like ^^order_number^^ to be put in the subject or body of email.
 
-        $fields = array();
-
-        $fields[] = array(
-            'name' => 'order_number',
-            'data' => $order['order_number']);
-
         // ^^tracking_numbers^^, ^^carrier_name^^ and ^^tracking_url^^ of the
         // addresses this save shipped, not of every address of the order.
         $shipped_ids = array();
@@ -428,7 +447,13 @@ function update_order($request) {
 
         // ^^pickup_place^^: where a pickup order is collected; the shipped
         // mail is also the one a pickup order gets when it is ready.
-        $fields = array_merge($fields, pg_shipment_mail_fields($shipped_ids), pg_stock_pickup_mail_fields($shipped_ids));
+        // Built in the language the customer ordered in.
+        $fields = function () use ($order, $shipped_ids) {
+            return array_merge(
+                array(array('name' => 'order_number', 'data' => $order['order_number'])),
+                pg_shipment_mail_fields($shipped_ids),
+                pg_stock_pickup_mail_fields($shipped_ids));
+        };
 
         create_auto_email_campaigns(array(
             'action' => 'order_shipped',

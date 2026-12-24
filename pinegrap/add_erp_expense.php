@@ -87,10 +87,10 @@ if (!$_POST) {
             $liveform->assign_field_value('supplier_tax_number', (string) $existing['supplier_tax_number']);
             $liveform->assign_field_value('document_no', (string) $existing['document_no']);
             $liveform->assign_field_value('description', (string) $existing['description']);
-            $liveform->assign_field_value('amount', erp_money_input((int) $existing['total_amount']));
+            $liveform->assign_field_value('amount', erp_money_input((int) $existing['total_amount'], $currency));
             $liveform->assign_field_value('includes_tax', '1');
             $liveform->assign_field_value('tax_rate', erp_quantity_text((float) $existing['tax_rate']));
-            $liveform->assign_field_value('tax_amount', erp_money_input((int) $existing['tax_amount']));
+            $liveform->assign_field_value('tax_amount', erp_money_input((int) $existing['tax_amount'], $currency));
             $liveform->assign_field_value('tax_deductible', ((int) $existing['tax_deductible'] === 1) ? '1' : '');
             $liveform->assign_field_value('currency', $currency);
             $liveform->assign_field_value('exchange_rate', ($currency !== $base) ? erp_fx_rate_out((float) $existing['exchange_rate']) : '');
@@ -527,7 +527,9 @@ if (!$_POST) {
         return parseFloat(whole + "." + fraction);
     }
     function money(value) {
-        return (value / 100).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        // A whole amount of a currency without a smaller unit prints none.
+        var decimals = (' . pg_currency_decimals(BASE_CURRENCY_CODE) . ' === 0 && value % 100 === 0) ? 0 : 2;
+        return (value / 100).toLocaleString(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
     }
     // Half away from zero, as round() does on the server.
     function round(value) {
@@ -760,6 +762,14 @@ if (!$_POST) {
     foreach (array('amount' => true, 'tax_rate' => false, 'tax_amount' => true) as $field => $signed) {
         if (!erp_expense_number_typed($liveform->get_field_value($field), $signed)) {
             $liveform->mark_error($field, ($field === 'tax_rate') ? lang('Enter the tax rate as a number between 0 and 100.') : lang('Enter the amount as a number.'));
+            go($back);
+        }
+    }
+
+    foreach (array('amount' => array(lang('Amount'), 'total_amount'), 'tax_amount' => array(erp_tax_label('amount'), 'tax_amount')) as $field => $of) {
+        $refusal = pg_money_fraction_refusal($of[0], erp_kurus($liveform->get_field_value($field)), $currency, is_array($existing) ? $existing[$of[1]] : null);
+        if ($refusal !== '') {
+            $liveform->mark_error($field, h($refusal));
             go($back);
         }
     }

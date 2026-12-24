@@ -12,7 +12,7 @@ module: subscription_renewal
 - The first order's shipping method (`shipping_method_id`, `_code`), so `pg_order_complete_ship_dates()` gives a ship date over its handling and shipping days and excluded dates. Before, both dates were empty and the pick list showed the paid day and no carrier. The requested arrival date and the shipping cost are the first parcel's own.
 
 ## Does a shipping method that is gone stop a renewal?
-- No. Neither the method's status nor its zones are read. One switched off still gives the dates; one deleted leaves them empty, as the renewal order had before, and the charge and the order go on.
+- No. Neither the method's status nor its zones are read (its zones are for an address chosen since, `subscriptions-delivery-address.md`). One switched off still gives the dates; one deleted leaves them empty, as the renewal order had before, and the charge and the order go on.
 
 ## When is a price change told to a box with a number of payments?
 - Only when a payment is left on the date it takes effect (`pg_subscription_price_reached()`). Before, a gift box with its last payment ten days away was told a price from a month in which nothing is charged.

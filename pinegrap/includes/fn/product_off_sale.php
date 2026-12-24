@@ -101,23 +101,26 @@ function pg_product_off_sale_facts($product_ids)
  * view of them once they are counted, and the subscriptions. Pure but for the
  * language.
  *
- * @param array $facts pg_product_off_sale_facts()
- * @return array bundles and lists, each rows with label and url, not escaped
+ * @param array $facts   pg_product_off_sale_facts()
+ * @param bool  $counted the bundles are counted and never named
+ * @return array bundles and lists, each rows with label and url, not escaped;
+ *               a bundle's row with product, its id, too
  */
-function pg_product_off_sale_links($facts)
+function pg_product_off_sale_links($facts, $counted = false)
 {
     $links = array('bundles' => array(), 'lists' => array());
     $panel = pg_product_picture_panel_url();
     $bundles = isset($facts['bundles']) ? (array) $facts['bundles'] : array();
 
-    if (count($bundles) > PG_PRODUCT_OFF_SALE_NAMES_MAX) {
+    if (count($bundles) > ($counted ? 0 : PG_PRODUCT_OFF_SALE_NAMES_MAX)) {
         $links['lists'][] = array('label' => lang('Show the bundles'), 'url' => $panel . 'view_products.php?filter=off_sale_part_bundles');
     } else {
         foreach ($bundles as $bundle) {
             $title = trim((string) $bundle['short_description']);
             $links['bundles'][] = array(
                 'label' => ($title !== '') ? $title : (string) $bundle['name'],
-                'url' => $panel . 'edit_product.php?id=' . (int) $bundle['id']);
+                'url' => $panel . 'edit_product.php?id=' . (int) $bundle['id'],
+                'product' => (int) $bundle['id']);
         }
     }
 
@@ -135,52 +138,98 @@ function pg_product_off_sale_links($facts)
 }
 
 /**
- * The sentence the facts make, '' when the products go on nowhere. Pure but
- * for the language.
+ * The sentence the facts make, in pieces, for a door that draws its links
+ * itself (the Workspace's cards); empty when the products go on nowhere.
+ * Joined, the texts of the pieces that are no list link read as one sentence.
+ * Pure but for the language.
  *
- * @param array $facts pg_product_off_sale_facts()
- * @param bool  $html  true gives HTML with the links in it: a bundle's name is
- *                     one, the lists' stand after the sentences; false gives
- *                     plain text that reads complete without them
- * @return string
+ * @param array $facts   pg_product_off_sale_facts()
+ * @param bool  $counted the bundles are counted and never named (an import)
+ * @return array[] rows with text, url ('' for plain words), product (the id
+ *                 of the bundle a piece names, else 0) and list (whether it
+ *                 is a link that stands after the sentence)
  */
-function pg_product_off_sale_sentence($facts, $html = true)
+function pg_product_off_sale_pieces($facts, $counted = false)
 {
-    // A sentence with one value in it; in HTML the words are escaped and the
-    // value, markup of its own, takes its place afterwards.
-    $say = function ($string, $value) use ($html) {
+    $pieces = array();
+    $piece = function ($text, $url = '', $product = 0, $list = false) use (&$pieces) {
+        if ($text !== '') {
+            $pieces[] = array('text' => $text, 'url' => $url, 'product' => (int) $product, 'list' => (bool) $list);
+        }
+    };
+    // A sentence with one value in it, which are pieces of their own.
+    $say = function ($string, $values) use (&$pieces, $piece) {
         $text = lang(array('string' => $string, 'vars' => array('[[1]]')));
+        $around = explode('[[1]]', $text, 2);
 
-        return str_replace('[[1]]', $value, $html ? h($text) : $text);
+        $piece(($pieces ? ' ' : '') . $around[0]);
+
+        foreach (array_values($values) as $at => $value) {
+            $piece(($at > 0) ? ', ' : '');
+            $piece($value['label'], $value['url'] ?? '', $value['product'] ?? 0);
+        }
+
+        $piece($around[1] ?? '');
     };
 
-    $show = function ($link) use ($html) {
-        return $html ? '<a href="' . h($link['url']) . '">' . h($link['label']) . '</a>' : $link['label'];
-    };
-
-    $links = pg_product_off_sale_links($facts);
+    $links = pg_product_off_sale_links($facts, $counted);
     $bundles = count(isset($facts['bundles']) ? (array) $facts['bundles'] : array());
     $subscriptions = (int) array_sum(isset($facts['subscriptions']) ? (array) $facts['subscriptions'] : array());
     $several = ((int) ($facts['products'] ?? 1) > 1);
-    $said = array();
 
     if ($links['bundles']) {
-        $said[] = $say(($bundles === 1) ? 'Still sold in the bundle {var:1}.' : 'Still sold in the bundles {var:1}.', implode(', ', array_map($show, $links['bundles'])));
+        $say(($bundles === 1) ? 'Still sold in the bundle {var:1}.' : 'Still sold in the bundles {var:1}.', $links['bundles']);
+    } elseif ($bundles === 1) {
+        $say('Still sold in 1 bundle.', array());
     } elseif ($bundles > 0) {
-        $said[] = $say('Still sold in {var:1} bundles.', (string) $bundles);
+        $say('Still sold in {var:1} bundles.', array(array('label' => (string) $bundles)));
     }
 
     if ($subscriptions === 1) {
-        $said[] = $say($several ? '1 subscription goes on renewing one of them.' : '1 subscription goes on renewing it.', '');
+        $say($several ? '1 subscription goes on renewing one of them.' : '1 subscription goes on renewing it.', array());
     } elseif ($subscriptions > 1) {
-        $said[] = $say($several ? '{var:1} subscriptions go on renewing them.' : '{var:1} subscriptions go on renewing it.', (string) $subscriptions);
+        $say($several ? '{var:1} subscriptions go on renewing them.' : '{var:1} subscriptions go on renewing it.', array(array('label' => (string) $subscriptions)));
     }
 
-    if ($html && $links['lists']) {
-        $said[] = implode(' &middot; ', array_map($show, $links['lists']));
+    foreach ($links['lists'] as $link) {
+        $piece($link['label'], $link['url'], 0, true);
     }
 
-    return implode(' ', $said);
+    return $pieces;
+}
+
+/**
+ * The sentence the facts make, '' when the products go on nowhere. Pure but
+ * for the language.
+ *
+ * @param array $facts   pg_product_off_sale_facts()
+ * @param bool  $html    true gives HTML with the links in it: a bundle's name
+ *                       is one, the lists' stand after the sentences; false
+ *                       gives plain text that reads complete without them
+ * @param bool  $counted the bundles are counted and never named
+ * @return string
+ */
+function pg_product_off_sale_sentence($facts, $html = true, $counted = false)
+{
+    $said = '';
+    $lists = array();
+
+    foreach (pg_product_off_sale_pieces($facts, $counted) as $piece) {
+        if (!$html) {
+            $said .= $piece['list'] ? '' : $piece['text'];
+            continue;
+        }
+
+        $markup = ($piece['url'] !== '') ? '<a href="' . h($piece['url']) . '">' . h($piece['text']) . '</a>' : h($piece['text']);
+
+        if ($piece['list']) {
+            $lists[] = $markup;
+        } else {
+            $said .= $markup;
+        }
+    }
+
+    return $said . ($lists ? ' ' . implode(' &middot; ', $lists) : '');
 }
 
 /**

@@ -5,7 +5,7 @@ module: install_first_day
 ---
 
 ## Which source does a new installation load?
-- `pg_install_from_baseline($starter_language, $design, $baseline_exists)` (`includes/fn/install_first_day.php`): a new site (the posted folder is a starter) with a design template or `later` loads the baseline. `standard` (the classic sample site), a post without the Design step's answer (the command line, Docker) and a backup load their folder as before.
+- `pg_install_from_baseline($starter_language, $design, $baseline_exists)` (`includes/fn/install_first_day.php`): a new site (the posted folder is a starter) with a design template or `later` loads the baseline. `standard` (the classic sample site), a post without the Design step's answer (the command line and Docker without `PG_INSTALL_DESIGN`) and a backup load their folder as before.
 - The classic sample site loads `pg_install_classic_starter()`, `english_default`, whatever the language (owner 2026-12-11, `workflow/decisions-made-product-203.md`); the server takes it even when another starter is posted.
 - The new-site card on the Language step always carries the classic folder; its `data-language` is the chosen language, used by the Design step's previews and the template's widget layouts. The script no longer mirrors a starter folder (`pg_install_starter_folder()` and `pg_install_starter_for_language()` are gone).
 

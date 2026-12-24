@@ -4,7 +4,7 @@ description: How a cancelled or refunded order reaches the ERP: the order card's
 ---
 
 ## Does cancelling or refunding an order change the ERP?
-- Not by itself: `process_order_cancellation()` and the driver's card refund write no ERP document. The order screen's documents card (`includes/erp/order_flow.php`) then offers two steps, "Return or cancellation" and "Refund of the money" (`erp_order_flow_reverse_steps()`).
+- No: `process_order_cancellation()` and the driver's card refund only take back an automatic receipt (erp-auto-receipt-taken-back.md). The order's documents card (`order_flow.php`) then offers two steps, "Return or cancellation" and "Refund of the money" (`erp_order_flow_reverse_steps()`).
 - The steps appear once the order is cancelled or any amount was refunded, and its invoice is not a draft. How the card runs a step: erp-order-documents-flow.md.
 
 ## Is the invoice cancelled or answered with a return?

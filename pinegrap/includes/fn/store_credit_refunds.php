@@ -66,13 +66,15 @@ function pg_credit_refund_bonus()
 /**
  * What the credit card holds for a refund: the refund and the bonus on it,
  * rounded half away from zero at the smallest unit (pg_percent_of()). A bonus of 0, empty or negative
- * adds nothing; it is capped like the setting.
+ * adds nothing; it is capped like the setting. In a currency without decimals
+ * ($step 100) the bonus is whole units.
  *
  * @param int   $amount  the refund in minor units
  * @param mixed $percent the bonus percentage
+ * @param int   $step    the smallest unit of the refund's currency in hundredths
  * @return int minor units
  */
-function pg_credit_refund_card_amount($amount, $percent)
+function pg_credit_refund_card_amount($amount, $percent, $step = 1)
 {
     $amount = (int) $amount;
 
@@ -87,7 +89,7 @@ function pg_credit_refund_card_amount($amount, $percent)
     }
 
     // The exact product, rounded half away from zero on every PHP version.
-    return $amount + (int) pg_percent_of($amount, $percent);
+    return $amount + (int) pg_round_to_step(pg_percent_of($amount, $percent), $step);
 }
 
 /**
@@ -98,9 +100,10 @@ function pg_credit_refund_card_amount($amount, $percent)
  * @param int   $amount     the refund in minor units
  * @param int   $bonus_base the part of it that earns the bonus, minor units
  * @param mixed $percent    the bonus percentage
+ * @param int   $step       the smallest unit of the refund's currency in hundredths
  * @return int minor units
  */
-function pg_credit_refund_card_amount_on($amount, $bonus_base, $percent)
+function pg_credit_refund_card_amount_on($amount, $bonus_base, $percent, $step = 1)
 {
     $amount = (int) $amount;
 
@@ -110,7 +113,7 @@ function pg_credit_refund_card_amount_on($amount, $bonus_base, $percent)
 
     $base = max(0, min($amount, (int) $bonus_base));
 
-    return pg_credit_refund_card_amount($base, $percent) + ($amount - $base);
+    return pg_credit_refund_card_amount($base, $percent, $step) + ($amount - $base);
 }
 
 /**
@@ -121,14 +124,15 @@ function pg_credit_refund_card_amount_on($amount, $bonus_base, $percent)
  *
  * @param array $owed    payment, gift_card, total (minor units)
  * @param mixed $percent the bonus percentage
+ * @param int   $step    the smallest unit of the order's currency in hundredths
  * @return int minor units
  */
-function pg_credit_refund_cancel_card_amount($owed, $percent)
+function pg_credit_refund_cancel_card_amount($owed, $percent, $step = 1)
 {
     $total = isset($owed['total']) ? (int) $owed['total'] : 0;
     $payment = isset($owed['payment']) ? (int) $owed['payment'] : 0;
 
-    return pg_credit_refund_card_amount_on($total, $payment, $percent);
+    return pg_credit_refund_card_amount_on($total, $payment, $percent, $step);
 }
 
 /**
@@ -174,18 +178,26 @@ function pg_credit_refund_possible($user_id)
  * What the card of a refund holds in the base currency: the refund with the
  * bonus on the part that earns it (pg_credit_refund_card_amount_on(), in the
  * order's currency), turned into base at the order's own rate
- * (pg_order_card_to_base()), never today's. null when that rate is not
- * known: the refund cannot become credit. Pure.
+ * (pg_order_card_to_base()), never today's, up to the shop currency's
+ * smallest unit. null when that rate is not known: the refund cannot become
+ * credit. Without $step an order in the
+ * shop's own currency (rate 1.0) counts in that currency's smallest unit and
+ * any other in hundredths. Pure but for the shop's currency.
  *
  * @param int        $amount     the refund, minor units of the order's currency
  * @param int        $bonus_base the part of it that earns the bonus
  * @param mixed      $percent    the bonus percentage
  * @param float|null $rate       pg_order_card_rate() of the order
+ * @param int|null   $step       pg_order_money_step() of the order
  * @return int|null  base minor units
  */
-function pg_credit_refund_card_base($amount, $bonus_base, $percent, $rate)
+function pg_credit_refund_card_base($amount, $bonus_base, $percent, $rate, $step = null)
 {
-    return pg_order_card_to_base(pg_credit_refund_card_amount_on($amount, $bonus_base, $percent), $rate);
+    if ($step === null) {
+        $step = (((float) $rate === 1.0) && defined('BASE_CURRENCY_CODE')) ? pg_currency_minor_step(BASE_CURRENCY_CODE) : 1;
+    }
+
+    return pg_order_card_to_base(pg_credit_refund_card_amount_on($amount, $bonus_base, $percent, $step), $rate, pg_shop_money_step());
 }
 
 /**
@@ -225,11 +237,12 @@ function pg_credit_refund_order_money(array $order, $amount)
  * @param int        $bonus_base the part of the refund that earns the bonus (the
  *                               payment money in it), minor units
  * @param float|null $rate       pg_order_card_rate() of the order; null writes no card
+ * @param int|null   $step       pg_order_money_step() of the order (pg_credit_refund_card_base())
  * @return array card_id (0 when nothing was written), credit (base minor units)
  */
-function pg_credit_refund_issue($user_id, $amount, $reason, $issued_by, $bonus_base, $rate = 1.0)
+function pg_credit_refund_issue($user_id, $amount, $reason, $issued_by, $bonus_base, $rate = 1.0, $step = null)
 {
-    $credit = (int) pg_credit_refund_card_base($amount, $bonus_base, pg_credit_refund_bonus(), $rate);
+    $credit = (int) pg_credit_refund_card_base($amount, $bonus_base, pg_credit_refund_bonus(), $rate, $step);
 
     if ($credit <= 0) {
         return array('card_id' => 0, 'credit' => 0);
@@ -290,9 +303,14 @@ function pg_credit_refund_cancel_mail_body($data)
  * @param int $staff_id the staff member
  * @param int|null $shown what the staff member was told the order owes;
  *                        another amount now gives nothing
- * @return array ok, error, card_id, amount, credit, mailed
+ * @param bool|int|null $money_elsewhere the confirmation that part of the
+ *                        payment money already pays another invoice
+ *                        (pg_refund_elsewhere_asks())
+ * @return array ok, error, card_id, amount, credit, mailed; without that
+ *               confirmation also code 'money_elsewhere' and elsewhere
+ *               (pg_refund_elsewhere())
  */
-function pg_credit_refund_cancelled_order($order_id, $staff_id, $shown = null)
+function pg_credit_refund_cancelled_order($order_id, $staff_id, $shown = null, $money_elsewhere = null)
 {
     $fail = function ($error) {
         return array('ok' => false, 'error' => $error, 'card_id' => 0, 'amount' => 0, 'credit' => 0, 'mailed' => false);
@@ -308,7 +326,7 @@ function pg_credit_refund_cancelled_order($order_id, $staff_id, $shown = null)
         return $fail(lang('A refund is being sent for this order. Try again in a moment.'));
     }
 
-    $result = pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $shown);
+    $result = pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $shown, $money_elsewhere);
 
     pg_payment_refund_locks_release(array($lock));
 
@@ -330,10 +348,11 @@ function pg_credit_refund_cancelled_order($order_id, $staff_id, $shown = null)
  * @param int      $staff_id
  * @param callable $fail     builds the refusal
  * @param int|null $shown
+ * @param bool|int|null $money_elsewhere
  * @return array as pg_credit_refund_cancelled_order(), plus order (the row
  *               read, for the mail) when ok
  */
-function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $shown = null)
+function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $shown = null, $money_elsewhere = null)
 {
     $order = db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
 
@@ -364,6 +383,15 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $s
 
     if ($amount <= 0) {
         return $fail(lang('The refund amount must be greater than 0.'));
+    }
+
+    // Money a return freed can pay a later invoice by now: given as store
+    // credit as well, it would be used twice.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+    $elsewhere = pg_refund_elsewhere((int) $order['id'], (int) $owed['payment']);
+
+    if (pg_refund_elsewhere_asks($elsewhere, $money_elsewhere)) {
+        return array('code' => 'money_elsewhere', 'elsewhere' => $elsewhere) + $fail(pg_refund_elsewhere_text($elsewhere));
     }
 
     // The credit is kept in the base currency, at the order's own rate.
@@ -437,7 +465,7 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $s
 
     $order_number = pg_order_log_number($order);
     $issued = pg_credit_refund_issue($account_id, $amount,
-        'Refund of cancelled order #' . $order_number, (int) $staff_id, (int) $owed['payment'], $rate);
+        'Refund of cancelled order #' . $order_number, (int) $staff_id, (int) $owed['payment'], $rate, pg_order_money_step((int) $order['id']));
 
     if ($issued['card_id'] <= 0) {
         if ($erp_on) {
@@ -478,6 +506,7 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $s
     log_activity(lang(array(
         'string' => 'The refund of {var:1} for order #{var:2} was given as store credit of {var:3}.',
         'vars'   => array(pg_credit_refund_order_money($order, $amount), $order_number, pg_order_log_money($issued['credit'])))));
+    pg_refund_elsewhere_log($order_number, $elsewhere);
 
     return array(
         'ok'      => true,

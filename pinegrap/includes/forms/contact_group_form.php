@@ -327,6 +327,9 @@ function pg_contact_group_rules_card($liveform, array $group, $may_edit, $review
             'window' => lang('within the last (days)'),
             'search' => lang('Type to search'),
             'shop_off' => lang('shop off'),
+            'bookings_off' => lang('bookings off'),
+            'service' => lang('Service'),
+            'any_service' => lang('Any service'),
             'counting' => lang('Counting…'),
             'count_failed' => lang('The contacts could not be counted.'),
             'refresh_failed' => lang('The group could not be refreshed.'),
@@ -337,6 +340,9 @@ function pg_contact_group_rules_card($liveform, array $group, $may_edit, $review
 
     $output_refresh = '';
     $output_review = '';
+    // Such a rule matches nobody, whatever its operator says.
+    $output_idle = pg_audience_bookings_idle($rules) ? '
+                                        <div class="alert theme-warning my-5" role="note">' . h(lang('This site takes no bookings: no service is switched on in Site Settings › Bookings. Until one is, a rule about bookings matches nobody.')) . '</div>' : '';
 
     // A static group about to be switched: its other rows stay unless the
     // switch is saved with one of the two actions.
@@ -382,7 +388,7 @@ function pg_contact_group_rules_card($liveform, array $group, $may_edit, $review
                                         <div class="form-text">' . lang('Contacts who match the rules are added and taken out by themselves, about once an hour. Contacts added by hand, by a form or by a product stay.') . '</div>
                                     </div>
                                     <div class="collapse" id="pg_audience_rules_row">
-                                        ' . $output_review . '
+                                        ' . $output_review . $output_idle . '
                                         <input type="hidden" name="rules" id="rules" value="' . h(json_encode($rules, JSON_UNESCAPED_UNICODE)) . '">
                                         <div id="pg_audience_editor" class="my-5" data-pg-audience="' . h(json_encode($config, JSON_UNESCAPED_UNICODE)) . '"></div>
                                         <p class="fw-bold my-3" id="pg_audience_count" role="status" aria-live="polite"></p>

@@ -453,14 +453,20 @@ function pg_whatsapp_form_message($page_id, $form_id)
         return false;
     }
 
-    $values = pg_whatsapp_form_values(db_items("SELECT form_field_id, data FROM form_data WHERE form_id = '" . $form_id . "' ORDER BY id"));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
+
+    $values = pg_whatsapp_form_values(pg_form_answers_as_text($form_id));
     $phone = isset($values['field:' . $setting['phone_field']]) ? $values['field:' . $setting['phone_field']] : '';
 
     if ($phone === '') {
         return false;
     }
 
-    $record = db_item("SELECT contact_id, reference_code FROM forms WHERE id = '" . $form_id . "'");
+    $record = db_item(
+        "SELECT forms.contact_id, forms.reference_code, contacts.home_country, contacts.business_country
+        FROM forms
+        LEFT JOIN contacts ON (contacts.id = forms.contact_id) AND (forms.contact_id > 0)
+        WHERE forms.id = '" . $form_id . "'");
     $values += array(
         'store'          => defined('ORGANIZATION_NAME') ? ORGANIZATION_NAME : '',
         'reference_code' => is_array($record) ? (string) $record['reference_code'] : '',
@@ -468,11 +474,13 @@ function pg_whatsapp_form_message($page_id, $form_id)
 
     list($name, $language) = array_pad(explode('|', $setting['template'], 2), 2, '');
     $template = pg_whatsapp_template_find($name, $language);
-    $filled = pg_whatsapp_message_components($template, $setting['vars'], $values);
+    $filled = pg_staff_lang(function () use ($template, $setting, $values) {
+        return pg_whatsapp_message_components($template, $setting['vars'], $values);
+    });
 
     if (!$filled['ok']) {
         if (function_exists('log_activity')) {
-            log_activity(lang(array(
+            log_activity(pg_log_lang(array(
                 'string' => 'WhatsApp message of the form on page {var:1} was not queued: {var:2}',
                 'vars'   => array($page_id, $filled['error']),
             )));
@@ -481,7 +489,7 @@ function pg_whatsapp_form_message($page_id, $form_id)
         return false;
     }
 
-    $queued = pg_whatsapp_enqueue($phone, array(
+    $queued = pg_whatsapp_enqueue(pg_sms_dial(pg_sms_number($phone, pg_sms_contact_countries($record))), array(
         'id'         => (int) $template['id'],
         'name'       => $template['name'],
         'language'   => $template['language'],

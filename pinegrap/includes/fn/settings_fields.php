@@ -249,7 +249,8 @@ function pg_settings_fields_refusal(array $names, array $fields)
  *
  * @param array $values  field => value; each passes pg_settings_field_value()
  * @param int   $user_id who applies it
- * @return array ok, error
+ * @return array ok, error, said (plain sentences on what followed a new name
+ *               or address of the company, and where the old one still stands)
  */
 function pg_settings_fields_write(array $values, $user_id)
 {
@@ -257,11 +258,12 @@ function pg_settings_fields_write(array $values, $user_id)
     $refusal = pg_settings_fields_refusal(array_keys($values), $fields);
 
     if ($refusal !== '') {
-        return array('ok' => false, 'error' => $refusal);
+        return array('ok' => false, 'error' => $refusal, 'said' => array());
     }
 
     $sets = array();
     $texts = array();
+    $said = array('notices' => array(), 'warnings' => array());
 
     foreach ($values as $name => $value) {
         $value = pg_settings_field_value($name, ($fields[$name]['kind'] === 'bool') ? (empty($value) ? '' : '1') : $value);
@@ -282,18 +284,18 @@ function pg_settings_fields_write(array $values, $user_id)
         $mail_senders_before = pg_mail_queue_senders();
 
         if (db("UPDATE config SET " . implode(', ', $sets)) === false) {
-            return array('ok' => false, 'error' => lang('The setting could not be saved.'));
+            return array('ok' => false, 'error' => lang('The setting could not be saved.'), 'said' => array());
         }
 
         // What the software stored with the old name and address follows, as
         // after the General screen's save.
-        pg_company_renamed($company_before);
+        $said = pg_company_renamed($company_before);
         pg_mail_queue_senders_follow($mail_senders_before);
     }
 
     foreach ($texts as $key => $value) {
         if (!pg_config_text_save($key, $value)) {
-            return array('ok' => false, 'error' => lang('The setting could not be saved.'));
+            return array('ok' => false, 'error' => lang('The setting could not be saved.'), 'said' => array());
         }
     }
 
@@ -301,5 +303,5 @@ function pg_settings_fields_write(array $values, $user_id)
         pg_system_status_forget();
     }
 
-    return array('ok' => true, 'error' => '');
+    return array('ok' => true, 'error' => '', 'said' => array_merge($said['notices'], $said['warnings']));
 }

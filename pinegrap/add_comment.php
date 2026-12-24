@@ -836,12 +836,6 @@ $result = db_q($query, array((string) $page_id, (string) $item_id, (string) $ite
 // get new comment's id
 $comment_id = mysqli_insert_id(db::$con);
 
-// Staff answering a question from the page: the asker hears of it once it
-// is published (includes/fn/product_questions.php).
-if (($comment_kind === 'answer') && ($published == '1') && ($comment_id > 0)) {
-    pg_product_question_answer_mail($parent_id);
-}
-
 // A published review of a product changes its rating at once.
 if ($published == '1') {
     pg_review_comment_changed($item_type, $item_id);
@@ -945,7 +939,7 @@ if ($page_type == 'form item view') {
                 (form_field_options.page_id = ?)
                 AND (form_data.form_id = ?)
                 AND (form_field_options.email_address != '')
-                AND (form_data.data = form_field_options.value)";
+                AND " . pg_cf_option_answer_sql($submitted_form['custom_form_page_id']);
         $result = db_q($query, array((string) $submitted_form['custom_form_page_id'], (string) $item_id)) or output_error('Query failed.');
         
         // An option may name several addresses, separated by commas
@@ -1173,14 +1167,22 @@ if (count($administrator_email_addresses) > 0) {
 
 }
 
+// Staff answering a question from the page: the asker hears of it once it
+// is published (includes/fn/product_questions.php), unless the e-mail above
+// told them.
+if (($comment_kind === 'answer') && ($published == '1') && ($comment_id > 0)) {
+    pg_product_question_answer_mail($parent_id, $administrator_email_addresses);
+}
+
 // A published comment is announced to the topic's author and to its followers,
-// once (includes/fn/comment_announce.php). Nobody is mailed about their own
+// once (includes/fn/comment_announce.php), but to no address the
+// administrators' e-mail went to. Nobody is mailed about their own
 // reply: an author with an account is known by it, a guest by the form sent
 // in this session.
 if ($published == '1') {
     $writer_is_guest_submitter = !USER_LOGGED_IN && isset($submitted_form['reference_code'])
         && in_array((string) $submitted_form['reference_code'], (array) ($_SESSION['software']['submitted_form_reference_codes'] ?? array()), true);
-    pg_comment_announce($comment_id, array('skip_submitter' => $writer_is_guest_submitter));
+    pg_comment_announce($comment_id, array('skip_submitter' => $writer_is_guest_submitter, 'told' => $administrator_email_addresses));
 }
 
 // if comment watching is enabled and the user is logged in and the user selected to be added as a watcher,

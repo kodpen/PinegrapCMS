@@ -117,10 +117,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // The money back: its own path, because it moves money before it moves
     // the return (pg_return_refund()).
     if ($action === 'refund') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+
         $cents = pg_return_amount_cents(isset($_POST['refund_amount']) ? $_POST['refund_amount'] : '');
 
         if ($cents < 0) {
             $refuse('refund_amount', lang('Enter the amount to refund, such as 120 or 120.50.'));
+        }
+
+        $refund_asked = pg_return_refund_plan($return);
+
+        if ($refund_asked !== null) {
+            $fraction = pg_money_fraction_refusal(lang('Amount to refund'), $cents, pg_order_amount_currency($refund_asked['order'], BASE_CURRENCY_CODE), $refund_asked['suggested']);
+
+            if ($fraction !== '') {
+                $refuse('refund_amount', $fraction);
+            }
         }
 
         $refunded = pg_return_refund($return_id, array(
@@ -130,7 +142,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // The refunded total the card showed: a refund made since then,
             // from the order screen say, may have covered this return.
             'refunded_was' => $_POST['refunded_was'] ?? null,
+            // The yes to the question below.
+            'money_elsewhere' => pg_refund_elsewhere_posted($_POST),
         ), (int) $user['id']);
+
+        // Part of the money pays another invoice by now: nothing was
+        // refunded, and the screen asks once more.
+        if ($refunded['code'] === 'money_elsewhere') {
+            pg_refund_elsewhere_keep('view_return.php', $return_id, $_POST, $refunded['elsewhere'], array(
+                'title'  => lang('Refund it all the same?'),
+                'button' => lang('Refund the Money'),
+            ));
+            $liveform->add_fields_to_session();
+            $liveform->add_warning(h($refunded['error']) . ' ' . h(lang('Nothing has been refunded yet.')));
+            go($here);
+        }
 
         if (!$refunded['ok']) {
             $refuse('_error', $refunded['error']);
@@ -527,6 +553,15 @@ if ($return_labels || $label_drivers) {
 // it went back another way.
 $refund_plan = ($status === 'received') ? pg_return_refund_plan($return) : null;
 
+// A refund refused because part of its money pays another invoice is asked
+// about once more here.
+$output_refund_question = '';
+
+if ($refund_plan !== null) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+    $output_refund_question = pg_refund_elsewhere_markup(pg_refund_elsewhere_take('view_return.php', $return_id), get_token_field());
+}
+
 // A cancelled order's money went back with the cancellation: no refund form,
 // only why (pg_return_refund() refuses it as well).
 if (($refund_plan !== null) && !pg_return_refund_order_open($refund_plan['order']['status'])) {
@@ -624,7 +659,7 @@ if ($refund_plan !== null) {
                         <div class="row g-5">
                             <div class="col-12 md:col-3">
                                 <label for="refund_amount" class="form-label">' . h(lang('Amount to refund')) . '</label>
-                                ' . $liveform->output_field(array('type' => 'text', 'name' => 'refund_amount', 'id' => 'refund_amount', 'value' => pg_format_input_amount($refund_plan['suggested'] / 100), 'inputmode' => 'decimal', 'autocomplete' => 'off', 'class' => 'form-control', 'required' => 'required')) . '
+                                ' . $liveform->output_field(array('type' => 'text', 'name' => 'refund_amount', 'id' => 'refund_amount', 'value' => pg_money_box($refund_plan['suggested'], pg_order_amount_currency($refund_plan['order'], BASE_CURRENCY_CODE)), 'inputmode' => 'decimal', 'autocomplete' => 'off', 'class' => 'form-control', 'required' => 'required')) . '
                             </div>
                             <div class="col-12 md:col-4">
                                 <label for="refund_reference" class="form-label">' . h(lang('Refund reference')) . ' <span class="fg-secondary fw-normal">(' . h(lang('optional')) . ')</span></label>
@@ -887,7 +922,9 @@ echo
     )) . '
 <main id="content" class="container-fluid">
     ' . $liveform->output_errors() . '
+    ' . $liveform->get_warnings() . '
     ' . $liveform->output_notices() . '
+    ' . $output_refund_question . '
     <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . h(lang('Button Bar')) . '">
         <a class="btn btn-sm btn-text theme-secondary" href="view_order.php?id=' . (int) $return['order_id'] . '"><i class="bi bi-receipt me-1" aria-hidden="true"></i>' . h(lang('View Order')) . '</a>
     </nav>
@@ -953,7 +990,7 @@ echo
                         <hr>
                         <div class="fw-semibold">' . (($order && pg_can_open_contact($user, $order['contact_id'])) ? '<a class="pg-link-secondary" href="edit_contact.php?id=' . (int) $order['contact_id'] . '">' . h($customer) . '</a>' : h($customer)) . '</div>
                         ' . $output_mail_to . '
-                        ' . ($order && ((string) $order['billing_phone_number'] !== '') ? '<div>' . h((string) $order['billing_phone_number']) . '</div>' : '') . '
+                        ' . ($order && ((string) $order['billing_phone_number'] !== '') ? '<div>' . pg_phone_call_link($order['billing_phone_number']) . '</div>' : '') . '
                     </div>
                 </div>
                 <div class="card mb-7">

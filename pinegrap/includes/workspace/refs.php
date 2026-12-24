@@ -100,6 +100,8 @@ function ws_record_type_keys()
  */
 function ws_record_kinds()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_phone_search.php');
+
     return array(
         'order' => array(
             'prefixes'   => array('sip', 'siparis', 'sipariş', 'order', 'o'),
@@ -221,6 +223,8 @@ function ws_record_kinds()
                 'names'  => array('contacts.company'),
                 'exact'  => array('contacts.email_address'),
                 'people' => array(array('contacts.first_name', 'contacts.last_name')),
+                // Any of the contact's phone numbers, in any spelling.
+                'by'     => 'pg_contact_phone_search_sql',
                 'number' => false,
                 'sort'   => 'contacts.id DESC',
             ),
@@ -362,6 +366,8 @@ function ws_record_kinds()
                 'names'  => array('bookings.name', 'booking_services.name'),
                 'exact'  => array('bookings.email', 'bookings.phone'),
                 'people' => array(),
+                // The phone number in any other spelling.
+                'by'     => 'pg_booking_phone_search_sql',
                 'number' => true,
                 'sort'   => 'bookings.start_at DESC, bookings.id',
             ),
@@ -1634,7 +1640,7 @@ function ws_order_money_out($order, $minor, $symbols = null)
 
     $parts = pg_order_money_parts($code, $base, defined('BASE_CURRENCY_SYMBOL') ? (string) BASE_CURRENCY_SYMBOL : '', (array) $symbols);
 
-    return pg_money_text(((int) $minor) / 100, $parts['symbol'], $parts['suffix']);
+    return pg_money_text(((int) $minor) / 100, $parts['symbol'], $parts['suffix'], $parts['code']);
 }
 
 /**
@@ -2608,7 +2614,7 @@ function ws_ref_search_grouped($viewer, $query, $per)
     $per = max(1, min(10, (int) $per));
     $out = array();
 
-    if (mb_strlen($query) < 2) {
+    if (pg_search_text_length($query) < 2) {
         return $out;
     }
 
@@ -2715,7 +2721,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
     // each line saying what it is. Only once something is typed - with
     // nothing to match, every table would answer with its newest rows.
     if ($type === 'all') {
-        if (mb_strlen($query) < 2) {
+        if (pg_search_text_length($query) < 2) {
             return array();
         }
 

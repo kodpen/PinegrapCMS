@@ -398,7 +398,7 @@ function api_openapi_build() {
 			'title'       => (defined('TITLE') ? TITLE : 'Pinegrap') . ' API',
 			'version'     => (string)api_version(),
 			'description' => 'Read and write products, stock, orders and customers. '
-				. 'Money is always a whole number of minor units - 1999 is 19.99. '
+				. 'Money is in minor units: hundredths, also in yen. 1999 is 19.99, and 500000 is 5000 yen. '
 				. 'Times in answers are ISO-8601 in UTC; a time sent without a Z or an offset is read in the site\'s own time zone. '
 				. 'Listings are cursor paged: follow page.next_cursor until it is null. '
 				. 'Every read answers with an ETag and takes If-None-Match (304 when unchanged) and fields= (only the fields named). '
@@ -669,7 +669,8 @@ function api_openapi_tags(array $names)
  * 'kinds' a function that gives the text for {kinds} in its description: a
  * list that depends on the site, which is asked for only when the text is
  * read and not when the routes are declared on every request. A figure may
- * name in 'unit' the unit it is taken in ('pounds'), which is said after it.
+ * name in 'unit' the unit it is taken in ('pounds'), which is said after it,
+ * and in 'unit_by' the parameter that may name another.
  *
  * @param array $param a row of a route's params
  * @return string '' when it has none
@@ -686,7 +687,7 @@ function api_param_said($param)
 
     if (!empty($param['unit'])) {
 
-        $said .= (($said !== '') ? ' ' : '') . 'In ' . $param['unit'] . '.';
+        $said .= (($said !== '') ? ' ' : '') . 'In ' . $param['unit'] . (!empty($param['unit_by']) ? ', unless ' . $param['unit_by'] . ' is sent' : '') . '.';
 
     }
 
@@ -819,7 +820,7 @@ function api_openapi_type($param) {
 
 		case 'money':
 
-			$schema = array('type' => 'integer', 'description' => 'Whole number of minor units. 1999 is 19.99.');
+			$schema = array('type' => 'integer', 'description' => 'Hundredths in every currency: 1999 is 19.99.');
 
 			if (isset($param['min'])) {
 
@@ -1077,9 +1078,11 @@ function api_openapi_objects()
         'Meta'         => 'api_meta_schema',
         'MetaWorkspace' => 'api_meta_workspace_schema',
         'Product'      => 'api_product_schema',
+        'ProductUpdated' => 'api_product_updated_schema',
         'ProductBundle' => 'api_product_bundle_schema',
         'ProductGroup' => 'api_product_group_schema',
         'Order'        => 'api_order_schema',
+        'OrderBooking' => 'api_order_booking_schema',
         'LocalSale'    => 'api_local_sale_schema',
         'LocalSaleInvoice' => 'api_local_sale_invoice_schema',
         'LocalSaleReceipt' => 'api_local_sale_receipt_schema',
@@ -1119,6 +1122,7 @@ function api_openapi_objects()
         'StoreCountryState' => 'api_store_country_state_schema',
         'StoreStateZoneChanges' => 'api_store_state_zone_changes_schema',
         'StoreCurrency' => 'api_store_currency_schema',
+        'StoreMarket'  => 'api_store_market_schema',
         'StoreArrivalDate' => 'api_store_arrival_date_schema',
         'StoreShipDateAdjustment' => 'api_store_ship_date_adjustment_schema',
         'StoreVerifiedAddress' => 'api_store_verified_address_schema',
@@ -1256,6 +1260,7 @@ function api_openapi_objects()
         'DesignPrototypeLink' => 'api_design_prototype_link_schema',
         'DesignBundle'   => 'api_design_bundle_schema',
         'DesignBundlePage' => 'api_design_bundle_page_schema',
+        'DesignBundleChange' => 'api_design_bundle_change_schema',
         'DesignPrototypeLinkCreated' => 'api_design_prototype_link_created_schema',
         'DesignPrototypeVerdict' => 'api_design_prototype_verdict_schema',
         'DesignPrototypeComment' => 'api_design_prototype_comment_schema',
@@ -1376,7 +1381,8 @@ function api_openapi_components()
 
 /**
  * What a rehearsal answers with (api_dry_run_stop()). detail is there only
- * when the endpoint has something to say about what it would have done; the
+ * when the endpoint has something to say about what it would have done, and
+ * warnings only where the write itself would answer with them; the
  * other three are always sent, and dry_run is a field no record carries - it
  * is what tells a rehearsal from a record where the two share a 200.
  *
@@ -1388,7 +1394,8 @@ function api_openapi_dry_run_schema()
         'dry_run'  => 'boolean',
         'would'    => 'string',
         'resource' => 'string',
-        'detail'   => 'object'
+        'detail'   => 'object',
+        'warnings' => 'string[]'
     ));
 
     $schema['required'] = array('dry_run', 'would', 'resource');

@@ -206,7 +206,7 @@ $hotel_css = implode("\n", array(
 
 return array(
     'name'        => lang('Hotel'),
-    'version'     => '2.1.10',
+    'version'     => '2.1.12',
     // Switched on at the first Publish where they are off: the forms the
     // booking request, event enquiry and contact pages are, the shop the
     // gift cards are sold in, and the map of the getting-here page.

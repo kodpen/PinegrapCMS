@@ -56,7 +56,7 @@ function test_api_orders_create_route()
 	pg_assert_same('LocalSale', $route['returns']);
 
 	$names = array_column($route['params'], 'name');
-	pg_assert_same(array('items', 'contact_id', 'account_id', 'payment_method', 'till_id', 'received', 'payment_parts'), $names);
+	pg_assert_same(array('items', 'contact_id', 'account_id', 'tax_exempt', 'payment_method', 'till_id', 'received', 'payment_parts'), $names);
 
 	$methods = null;
 	foreach ($route['params'] as $param) {
@@ -173,15 +173,21 @@ function test_api_orders_create_present()
 
 	$out = api_local_sale_present($result, array('id' => 1));
 
-	pg_assert_same(array('order', 'invoice', 'receipts', 'warnings'), array_keys($out));
+	pg_assert_same(array('order', 'cash_to_take', 'invoice', 'receipts', 'warnings'), array_keys($out));
 	pg_assert_same(array_keys(api_local_sale_schema()), array_keys($out), 'the schema names what is answered');
 	pg_assert_same(array('id' => 5, 'number' => 'A-5'), $out['invoice']);
-	pg_assert_same(array(array('id' => 9, 'till' => 'Kasa', 'method' => 'card', 'amount' => 1200)), $out['receipts']);
+	pg_assert_same(array(array('id' => 9, 'till' => 'Kasa', 'method' => 'card', 'amount' => 1200, 'cash_rounding' => 0)), $out['receipts']);
+	pg_assert_same(null, $out['cash_to_take'], 'nothing is asked in cash of a card');
 	pg_assert_same(array('later'), $out['warnings']);
 
 	$split = api_local_sale_present(array('total' => 1200, 'method' => 'split', 'invoice' => null, 'receipt' => null, 'receipts' => array(array('id' => 1, 'till' => 'Kasa', 'method' => 'cash', 'amount' => 700)), 'warnings' => array()), null);
 	pg_assert_same(null, $split['invoice']);
 	pg_assert_same(700, $split['receipts'][0]['amount']);
+
+	$cash = api_local_sale_present(array('cash' => 1195, 'method' => 'cash', 'total' => 1199) + $result, null);
+	pg_assert_same(1195, $cash['cash_to_take']);
+	pg_assert_same(1195, $cash['receipts'][0]['amount'], 'the receipt is what the till holds');
+	pg_assert_same(4, $cash['receipts'][0]['cash_rounding']);
 }
 
 // Every check runs before the first write, a refused completion leaves no
@@ -293,5 +299,5 @@ function test_api_orders_create_price_account()
 
 	pg_assert_contains('local_sale_account_buys(', $code, 'the counter\'s own rule for the account');
 	pg_assert_false(strpos($code, 'ERP_STOREFRONT_ACCOUNT_PRICES'), 'the store\'s own setting is not asked');
-	pg_assert_true(strpos($code, '$rows = api_local_sale_priced_rows(') < strpos($code, '$lines = pg_local_order_lines($rows);'), 'priced before the totals and the rehearsal');
+	pg_assert_true(strpos($code, '$rows = api_local_sale_priced_rows(') < strpos($code, '$lines = pg_local_order_lines($rows, '), 'priced before the totals and the rehearsal');
 }

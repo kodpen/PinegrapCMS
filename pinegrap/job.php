@@ -127,9 +127,16 @@ foreach ($comments as $comment) {
     // them; a comment that is not about a form record runs no query.
     pg_comment_refresh_record_info($comment['page_id'], $comment['item_type'], $comment['item_id']);
 
-    send_comment_email_to_administrators($comment['id']);
+    // The administrators heard of the comment, and of its schedule, when it
+    // was written; one that told nobody (an imported comment) tells them now.
+    $told = pg_comment_admin_told($comment['id']);
 
-    pg_comment_announce($comment['id']);
+    if (!$told) {
+        send_comment_email_to_administrators($comment['id']);
+        $told = pg_comment_admin_list($comment['id']);
+    }
+
+    pg_comment_announce($comment['id'], array('told' => $told));
 
     // A question with a published answer, or the answer to a published
     // question, mails the asker, as the comment screen does when it
@@ -210,6 +217,18 @@ try {
 // to the mail queue, PG_STOCK_NOTIFY_SEND_QUEUED rows a run at most
 // (includes/fn/stock_notify.php).
 pg_stock_notify_send_waiting();
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('stock_closed_announce');
+try {
+// The products of a stock location closed to sale, or opened, that the
+// request had no time to announce (includes/fn/stock_locations_closed.php).
+if (ECOMMERCE && pg_stock_closed_ready()) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_locations_closed.php');
+    pg_stock_closed_announce_waiting(pg_cron_time_left(20));
+}
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);
 }
@@ -663,7 +682,10 @@ if (
     $cancel_facts = array('restores' => pg_audit_ready(), 'bookings' => pg_booking_deposit_ready(), 'outside' => pg_schema_has('orders', 'erp_invoiced_outside'), 'limit' => $cancel_limit);
     $unpaid_orders = db_items(pg_offline_payment_cancel_sql($cancel_before_timestamp, pg_schema_has('orders', 'erp_on_account'), 50, pg_cod_event_on(), $cancel_facts));
 
-    $cancel_reason = lang(array('string' => 'Cancelled automatically: bank transfer not received within {var:1} days.', 'vars' => array($cancel_days)));
+    // Built again for the buyer's e-mail, in the order's language.
+    $cancel_reason = function () use ($cancel_days) {
+        return lang(array('string' => 'Cancelled automatically: bank transfer not received within {var:1} days.', 'vars' => array($cancel_days)));
+    };
 
     foreach ((array) $unpaid_orders as $unpaid_order) {
 
@@ -1844,6 +1866,17 @@ if (function_exists('pg_credit_mails_run')) {
     pg_credit_mails_run(time());
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('access_ending_mails');
+try {
+// Bought folder access that ends soon (includes/fn/access_ending_mails.php):
+// the customers whose moment fell since the last pass. Before the mail pass,
+// so a notice made now goes out in this run.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/access_ending_mails.php');
+pg_access_ending_mails_run(time());
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);
 }

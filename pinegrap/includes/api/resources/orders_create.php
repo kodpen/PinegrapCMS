@@ -263,6 +263,15 @@ function api_orders_create($params) {
 
 	}
 
+	// Without tax, only where the shop offers it (the counter's switch).
+	$tax_exempt = isset($params['tax_exempt']) ? (bool)$params['tax_exempt'] : null;
+
+	if ($tax_exempt && !pg_tax_exempt_offered()) {
+
+		api_fail_validation(lang('This shop does not sell without tax: Allow tax-exempt is off in the Commerce settings.'), 'tax_exempt');
+
+	}
+
 	// 3. The price of each line, for that customer.
 	$price_account_id = api_local_sale_price_account($customer);
 	$terms = array();
@@ -312,10 +321,11 @@ function api_orders_create($params) {
 		'pay_till'         => isset($params['till_id']) ? (int)$params['till_id'] : 0,
 		'received'         => isset($params['received']) ? (int)$params['received'] : 0,
 		'pay_parts'        => $parts['parts'],
-		'price_account_id' => $price_account_id
+		'price_account_id' => $price_account_id,
+		'tax_exempt'       => $tax_exempt
 	);
 
-	$lines = pg_local_order_lines($rows);
+	$lines = pg_local_order_lines($rows, pg_local_order_tax_exempt(($customer === null) ? 0 : (int)$customer['contact_id'], $tax_exempt));
 	$checked = pg_local_order_check($user, 0, $lines, $input);
 
 	if (!$checked['ok']) {
@@ -330,6 +340,7 @@ function api_orders_create($params) {
 		'lines'    => count($lines),
 		'units'    => (int)$totals['units'],
 		'total'    => api_money($totals['gross']),
+		'cash_to_take' => ($method === 'cash') ? api_money(pg_cash_rounding($totals['gross'])) : null,
 		'customer' => ($customer === null) ? null : $customer['label'],
 		'invoice'  => local_sale_erp_on()
 	));
@@ -379,18 +390,21 @@ function api_local_sale_present($result, $order) {
 
 	if (!empty($result['receipt'])) {
 
-		$receipts[] = array('id' => (int)$result['receipt']['id'], 'till' => (string)$result['receipt']['till'], 'method' => (string)$result['method'], 'amount' => api_money($result['total']));
+		$receipts[] = array('id' => (int)$result['receipt']['id'], 'till' => (string)$result['receipt']['till'], 'method' => (string)$result['method'], 'amount' => api_money($result['cash'] ?? $result['total']),
+			'cash_rounding' => api_money($result['total'] - ($result['cash'] ?? $result['total'])));
 
 	}
 
 	foreach ($result['receipts'] as $receipt) {
 
-		$receipts[] = array('id' => (int)$receipt['id'], 'till' => (string)$receipt['till'], 'method' => (string)$receipt['method'], 'amount' => api_money($receipt['amount']));
+		$receipts[] = array('id' => (int)$receipt['id'], 'till' => (string)$receipt['till'], 'method' => (string)$receipt['method'], 'amount' => api_money($receipt['amount']),
+			'cash_rounding' => api_money($receipt['cash_rounding'] ?? 0));
 
 	}
 
 	return array(
 		'order'    => $order,
+		'cash_to_take' => isset($result['cash']) ? api_money($result['cash']) : null,
 		'invoice'  => empty($result['invoice']) ? null : array('id' => (int)$result['invoice']['id'], 'number' => (string)$result['invoice']['number']),
 		'receipts' => $receipts,
 		'warnings' => array_values($result['warnings'])
@@ -403,6 +417,7 @@ function api_local_sale_schema() {
 
 	return array(
 		'order'    => 'Order',
+		'cash_to_take' => 'integer?',
 		'invoice'  => 'LocalSaleInvoice?',
 		'receipts' => 'LocalSaleReceipt[]',
 		'warnings' => 'string[]'
@@ -425,7 +440,8 @@ function api_local_sale_receipt_schema() {
 		'id'     => 'integer',
 		'till'   => 'string',
 		'method' => 'string',
-		'amount' => 'integer'
+		'amount' => 'integer',
+		'cash_rounding' => 'integer'
 	);
 
 }

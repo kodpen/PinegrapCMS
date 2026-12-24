@@ -147,7 +147,7 @@ $study_pages[] = array(
                 lang('Once it is paid, the course opens in My Courses.'),
             )),
             $el('div', 'p-4 rounded-4 border', lang('Pay Online'), array(
-                $heading('h2', lang('Rather pay by card?'), 'h5 fw-bold mb-3'),
+                $heading('h2', lang('Pay online'), 'h5 fw-bold mb-3'),
                 $para(lang('Buy the course on its page and it opens at once, with no request needed.'), 'small text-body-secondary mb-3'),
                 $link(lang('Browse courses'), '{{page:courses}}', 'btn btn-sm btn-outline-primary px-3'),
             )),
@@ -163,7 +163,7 @@ $study_pages[] = array(
     'title'    => lang('My Enrolment'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $record_comments(lang('There is a new message about your enrolment')),
+    'comments' => $record_comments(pg_comment_mail_subject(lang('There is a new message about your enrolment'), 'course')),
     'tree'     => $page(array(
         $widget('enrolment_detail'),
         $comments_section(lang('Messages'), 'enrolment_messages'),
@@ -215,7 +215,7 @@ $study_pages[] = array(
     'title'    => lang('My Assignment'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $record_comments(lang('There is new feedback on your assignment')),
+    'comments' => $record_comments(pg_comment_mail_subject(lang('There is new feedback on your assignment'), 'course')),
     'tree'     => $page(array(
         $widget('assignment_detail'),
         $comments_section(lang('Feedback'), 'assignment_feedback'),

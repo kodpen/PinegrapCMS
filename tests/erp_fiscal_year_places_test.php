@@ -130,39 +130,24 @@ function erp_fiscal_year_places_test_files()
 function erp_fiscal_year_places_test_list()
 {
 	return array(
-		// A year picked or proposed as a period: follows the fiscal year next.
-		'period' => array(
-			// "This year" of the period links.
-			'erp_cashflow.php' => array('' => 1),
-			// The quarter and the year picked when the address names none.
-			'erp_profit.php' => array('' => 2),
-			'erp_profitability.php' => array('' => 2),
+		// The calendar year on purpose, whatever day the firm's year starts on.
+		'calendar' => array(
+			// The quarter picked when the address names none.
+			'erp_profit.php' => array('' => 1),
+			'erp_profitability.php' => array('' => 1),
+			// The quarter and the year of a tax period.
 			'erp_vat_report.php' => array('' => 2),
-			// The years the expenses list offers.
-			'includes/erp/expenses.php' => array('erp_expense_period_years' => 2),
-			// The year filter of the files screen.
+			// The months and the quarters of the period lists.
+			'includes/erp/profit.php' => array('erp_profit_period_choices' => 1),
+			// The year of a document's date: a calendar year, as no caller passes a
+			// year (24 December 2026). A caller that offers one decides it here.
 			'includes/erp/files.php' => array('erp_files_list' => 1, 'erp_files_expense_list' => 1),
-			// The day a late fee is counted from, and what the API says of it.
-			'includes/erp/late_fee.php' => array('erp_late_fee_default_from' => 1),
-			'includes/erp/api.php' => array('erp_api_routes' => 2),
-			'includes/erp/profit.php' => array('erp_profit_period' => 2, 'erp_profit_period_choices' => 1, 'erp_profit_period_title' => 2),
-			// The first day of a reconciliation letter's statement.
-			'includes/erp/reconciliation.php' => array('erp_reconciliation_options' => 1),
 		),
-		// The year a document number is counted in (issue_year).
-		'number' => array(
-			'includes/erp/edoc/service.php' => array('erp_edoc_invoice_redate_allowed' => 1),
-			'includes/erp/invoice_manual.php' => array('erp_invoice_issue' => 1),
-			'includes/erp/numbering.php' => array('erp_number_styles' => 1, 'erp_number_years' => 1),
-			'includes/erp/order_bridge.php' => array('erp_invoice_from_order_locked' => 1),
-			'includes/erp/purchase_orders.php' => array('erp_purchase_order_save' => 1),
-			'includes/erp/quotes.php' => array('erp_quote_save' => 1),
-			'includes/erp/returns.php' => array('erp_invoice_return' => 1),
-			'includes/erp/waybills.php' => array('erp_waybill_create_locked' => 1),
-		),
-		// The calendar year by law: the e-Fatura threshold of Türkiye.
+		// The calendar year by law: the e-Fatura threshold of Türkiye, and the
+		// year a number of the GİB shape carries.
 		'law' => array(
 			'includes/erp/efatura_threshold.php' => array('erp_efatura_threshold_years' => 1, 'erp_efatura_threshold_sales' => 2, 'erp_efatura_threshold_cache_fresh' => 1),
+			'includes/erp/numbering.php' => array('erp_number_years' => 1),
 		),
 		// The first and the last day a date field takes.
 		'bounds' => array(

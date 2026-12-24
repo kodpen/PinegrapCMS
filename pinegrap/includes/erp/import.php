@@ -79,6 +79,7 @@ function erp_import_fields()
         'payment_days' => array('label' => lang('Payment Term (days)'), 'length' => 4),
         'overdue_notify_days' => array('label' => lang('Reminder threshold (days)'), 'length' => 4),
         'overdue_notify_customer' => array('label' => lang('Remind the customer'), 'length' => 10),
+        'language' => array('label' => lang('Document language'), 'length' => 60),
         'account_id' => array('label' => lang('Account ID'), 'length' => 10),
     );
 
@@ -160,6 +161,8 @@ function erp_import_field_synonyms()
         'overdue_notify_customer' => array(
             'müşteriye hatırlat', 'musteriye hatirlat', 'müşteriye yaz', 'musteriye yaz', 'müşteriye hatırlatma', 'musteriye hatirlatma',
             'notify customer', 'remind customer', 'customer reminder', 'customer reminders'),
+        'language' => array(
+            'dil', 'belge dili', 'language', 'document language', 'language code'),
         'account_id' => array(),
     );
 
@@ -171,7 +174,7 @@ function erp_import_field_synonyms()
         'city' => 'City', 'state' => 'State / Province', 'postcode' => 'Postal Code', 'country_code' => 'Country',
         'currency' => 'Currency', 'status' => 'Status', 'notes' => 'Notes', 'payment_days' => 'Payment Term (days)',
         'overdue_notify_days' => 'Reminder threshold (days)', 'overdue_notify_customer' => 'Remind the customer',
-        'account_id' => 'Account ID',
+        'language' => 'Document language', 'account_id' => 'Account ID',
     );
     $translated = array(
         'title' => array('Nombre', 'Nom'), 'kind' => array('Typ', 'Tipo'),
@@ -187,6 +190,7 @@ function erp_import_field_synonyms()
         'payment_days' => array('Zahlungsziel (Tage)', 'Plazo de pago (días)', 'Délai de paiement (jours)'),
         'overdue_notify_days' => array('Erinnerungsschwelle (Tage)', 'Umbral del recordatorio (días)', 'Seuil de rappel (jours)'),
         'overdue_notify_customer' => array('Kunden erinnern', 'Recordárselo al cliente', 'Relancer le client'),
+        'language' => array('Dokumentsprache', 'Sprache', 'Idioma de los documentos', 'Idioma', 'Langue des documents', 'Langue'),
         'account_id' => array('Konto-Nr.', 'Id. de cuenta', 'ID du compte'),
     );
 
@@ -257,7 +261,8 @@ function erp_import_guess_field($header)
  *
  * A byte order mark is dropped. Bytes that are not valid UTF-8 are taken to be
  * the Windows Turkish code page, which is what a Turkish Excel writes and a
- * superset of ISO-8859-9. CR-only and CR-LF endings both become LF so
+ * superset of ISO-8859-9; a file in the code page of Japan, China, Korea or
+ * Thailand is read as that (pg_csv_country_encoding()). CR-only and CR-LF endings both become LF so
  * fgetcsv() sees one convention.
  *
  * @param string $bytes
@@ -279,8 +284,14 @@ function erp_import_to_utf8($bytes, &$encoding = '')
     }
 
     if (($encoding === 'UTF-8') && !mb_check_encoding($bytes, 'UTF-8')) {
-        $encoding = erp_import_fallback_encoding();
-        $bytes = mb_convert_encoding($bytes, 'UTF-8', $encoding);
+        $encoding = pg_csv_country_encoding($bytes, function_exists('pg_tr_source_language') ? pg_tr_source_language() : '');
+
+        if ($encoding !== '') {
+            $bytes = pg_csv_country_utf8($bytes, $encoding);
+        } else {
+            $encoding = erp_import_fallback_encoding();
+            $bytes = mb_convert_encoding($bytes, 'UTF-8', $encoding);
+        }
     }
 
     return str_replace(array("\r\n", "\r"), "\n", $bytes);
@@ -672,6 +683,17 @@ function erp_import_normalize_row($cells, $mapping, $defaults, $fields = null)
                     $unparsed['overdue_notify_customer'] = $value;
                 } else {
                     $account['overdue_notify_customer'] = $parsed;
+                }
+                break;
+
+            case 'language':
+                // Like the choice above: set only when the file names one of
+                // the site's languages.
+                $parsed = erp_account_language_parse($value);
+                if ($parsed === null) {
+                    $unparsed['language'] = $value;
+                } else {
+                    $account['language'] = $parsed;
                 }
                 break;
 
@@ -1443,6 +1465,12 @@ function erp_import_preview_cell($field, $account, $kind_options)
             return '';
         }
         return ((int) $value === 1) ? lang('Yes') : lang('No');
+    }
+
+    if (($field === 'language') && ((string) $value !== '')) {
+        pg_tr_load();
+
+        return pg_tr_language_label((string) $value);
     }
 
     return (string) $value;

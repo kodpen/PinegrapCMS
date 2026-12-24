@@ -208,6 +208,11 @@ function ws_assist_up_record($type, $row)
         $row['__link'] = is_array($link) ? (int) $link['id'] : 0;
     }
 
+    // A booking's start as its card names it (change_booking_move.php).
+    if ($type === 'booking') {
+        $row['__start'] = date('Y-m-d H:i:s', (int) $row['start_at']);
+    }
+
     return $row;
 }
 
@@ -398,6 +403,7 @@ function ws_assist_up_comment_delete($record)
     if (($file_id > 0) && ($file_name !== '') && ((int) db_value("SELECT COUNT(*) FROM comments WHERE file_id = '" . $file_id . "' AND id <> '" . $id . "'") === 0)) {
         db("DELETE FROM files WHERE id = '" . $file_id . "'");
         @unlink(FILE_DIRECTORY_PATH . '/' . basename($file_name));
+        pg_image_derivative_forget(array($file_id));
     }
 
     db("DELETE FROM comments WHERE id = '" . $id . "'");
@@ -578,7 +584,8 @@ function ws_assist_up_reply_follow($record, $effects, $reply_id)
                 WHERE publish_cancel = '1' AND page_id = ? AND item_id = ? AND item_type = ?",
                 array((int) $record['page_id'], (int) $record['item_id'], (string) $record['item_type']));
         } elseif ($effect === 'announce') {
-            pg_comment_announce($reply_id);
+            // No administrator is mailed about a reply written here.
+            pg_comment_announce($reply_id, array('told' => array()));
         } elseif (($effect === 'fediverse') && function_exists('pg_config_text') && (pg_config_text('ap_settings') !== '')) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_comments.php');
             pg_ap_reply_send($reply_id);

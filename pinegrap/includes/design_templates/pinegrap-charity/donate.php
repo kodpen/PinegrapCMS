@@ -122,7 +122,7 @@ $donate_pages[] = array(
     'name'             => lang('donate'),
     'folder'           => 'public',
     'title'            => lang('Donate'),
-    'meta_description' => lang('Give once or every month, where it is needed most or to one of our campaigns, by card or bank transfer, and see what your gift can do.'),
+    'meta_description' => lang('Give once or every month, where it is needed most or to one of our campaigns, and see what your gift can do.'),
     'form'             => array(
         'form_name'            => lang('Pledges'),
         'confirmation_message' => lang('Thank you for your pledge. We write to you within two working days; you can follow it from your account.'),
@@ -143,7 +143,7 @@ $donate_pages[] = array(
                         $fx($el('div', '', lang('Body'), array(
                             $para(lang('Your gift'), 'pch-eyebrow text-uppercase fw-semibold text-primary mb-2'),
                             $heading('h1', lang('Give today, see what it builds'), 'display-5 fw-semibold mb-3'),
-                            $para(lang('Choose where your gift goes, type the amount in the cart and pay by card. Every gift gets a receipt by e-mail, and every campaign a report.'), 'lead text-body-secondary mb-0'),
+                            $para(lang('Choose where your gift goes, type the amount in the cart and pay at the checkout. Every gift gets a receipt by e-mail, and every campaign a report.'), 'lead text-body-secondary mb-0'),
                         )), array('effect' => 'slide-up', 'trigger' => 'load', 'duration' => 800)),
                     ), '', '7'),
                     $col(array(
@@ -198,7 +198,7 @@ $donate_pages[] = array(
     'search'   => false,
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your pledge'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your pledge'), 'campaign'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('pledge_detail'),

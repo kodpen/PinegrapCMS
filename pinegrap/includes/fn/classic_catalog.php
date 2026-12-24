@@ -6,7 +6,8 @@
  * same are told apart in a drop-down, and a variant set with every variant
  * off sale is treated as a product off sale. Also the product the options of
  * a posted add to cart form stand for, of a classic and of a designed page.
- * Loaded by the pages that use it.
+ * And how many matches of a search those pages print. Loaded by the pages
+ * that use it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -16,6 +17,43 @@
 
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
+}
+
+// How many matches of a search a classic shop page prints.
+if (!defined('PG_CATALOG_SEARCH_BEST')) {
+    define('PG_CATALOG_SEARCH_BEST', 100);
+}
+
+/**
+ * The part of a catalog search a classic page prints: the first matches, as
+ * the search lists the best ones first, with the number found before the
+ * cut. Called before an item's address, price range or picture is read. Pure.
+ *
+ * @param array $items get_catalog_search_results(), in the order shown
+ * @return array items, total (all that were found) and limited (whether some
+ *               were left out)
+ */
+function pg_catalog_search_best(array $items)
+{
+    $total = count($items);
+
+    return array(
+        'items' => array_slice($items, 0, PG_CATALOG_SEARCH_BEST),
+        'total' => $total,
+        'limited' => $total > PG_CATALOG_SEARCH_BEST,
+    );
+}
+
+/**
+ * The sentence of a search page that prints only the best matches.
+ *
+ * @param int    $shown how many results the page prints
+ * @param string $query the typed text
+ * @return string HTML
+ */
+function pg_catalog_search_best_text($shown, $query)
+{
+    return lang(array('string' => 'Showing {var:1} of the most relevant results for: {var:2}', 'vars' => array(pg_format_number($shown, 0), h($query))));
 }
 
 /**
@@ -376,4 +414,83 @@ function pg_catalog_set_off_sale($group_id, $with_groups = false)
     }
 
     return !$with_groups || !db_value("SELECT id FROM product_groups WHERE (parent_id = '$group_id') AND (enabled = '1') LIMIT 1");
+}
+
+/**
+ * Why the classic product page has no product or product group to show.
+ *
+ * @param array $item get_catalog_item_from_url(), or an empty array when the
+ *                    address names none
+ * @return string '' when it is shown, 'missing' (answered 404) or 'off'
+ *                (switched off, or a variant set with no variant on sale: 410)
+ */
+function pg_catalog_item_refusal($item)
+{
+    if (empty($item['id'])) {
+        return 'missing';
+    }
+
+    return (!$item['enabled'] || (($item['type'] === 'product group') && pg_catalog_set_off_sale($item['id']))) ? 'off' : '';
+}
+
+/**
+ * Why the classic shop page does not list a product group.
+ *
+ * @param array|null $group      its row (enabled), null for none
+ * @param int        $group_id
+ * @param bool       $by_address the page's address names the group. The page's
+ *                               own group is not asked for a set off sale: the
+ *                               link to the shop would lead back to the page.
+ * @return string '' when it is listed, 'missing' (answered 404), 'off' or
+ *                'off sale' (410)
+ */
+function pg_catalog_group_refusal($group, $group_id, $by_address)
+{
+    if (!is_array($group)) {
+        return 'missing';
+    }
+
+    if (!$group['enabled']) {
+        return 'off';
+    }
+
+    return ($by_address && pg_catalog_set_off_sale($group_id, true)) ? 'off sale' : '';
+}
+
+/**
+ * Whether a classic Catalog or Catalog Detail page answers "not found" or
+ * "not on sale" at the address asked for, before it is drawn: the page's head
+ * is then its own and names nothing of the item. get_catalog() and
+ * get_catalog_detail() ask the same two functions.
+ *
+ * @param string $page_type
+ * @param int    $page_id
+ * @return bool
+ */
+function pg_catalog_address_gone($page_type, $page_id)
+{
+    $page_type = (string) $page_type;
+
+    // The search index and the SEO pass draw a page without its address; a
+    // page drawn while the shop is off has a rule of its own.
+    if (!in_array($page_type, array('catalog', 'catalog detail'), true) || pg_shop_off() || pg_seo_rendering() || !isset($_GET['page'])) {
+        return false;
+    }
+
+    $slash = mb_strpos($_GET['page'], '/');
+
+    if ($page_type === 'catalog detail') {
+        // The panel's preview of the page draws a note in place of the item.
+        return (($_GET['from'] ?? '') !== 'control_panel')
+            && (pg_catalog_item_refusal(($slash !== false) ? get_catalog_item_from_url() : array()) !== '');
+    }
+
+    // Only an address that names a group: the page's own group is no item.
+    if (($slash === false) || (pg_catalog_search_term($page_id, get_layout_type($page_id)) !== '')) {
+        return false;
+    }
+
+    $group = db_item("SELECT id, enabled FROM product_groups WHERE address_name = '" . e(mb_substr($_GET['page'], $slash + 1)) . "'");
+
+    return pg_catalog_group_refusal($group ?: null, $group ? (int) $group['id'] : 0, true) !== '';
 }

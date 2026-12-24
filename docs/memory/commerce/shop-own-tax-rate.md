@@ -1,0 +1,34 @@
+---
+name: shop-own-tax-rate
+description: The shop's own tax rate with no buyer known: its country's zone, else the EU list; who reads it, who stays on the zone, the one marketplace price send, the Tax Zone tile (#19976)
+module: tax_shop_rate
+---
+
+## What is the shop's own rate?
+- What the checkout charges a buyer in the shop's own country that day: the country's tax zone (0 included), else, while "Rates by the buyer's country" is on, the EU list's rate. A shop with neither has none (`false`).
+- A product's own rate wins; its Rate Class counts only under the list, as at the checkout (`product-tax-class.md`).
+- Reader: `includes/fn/tax_shop_rate.php`, `pg_shop_own_rate($class)` for one rate, `pg_shop_own_product_rate()` for a product.
+
+## Who reads it?
+- The marketplace price and its declared VAT (`mp_shop_tax_state()`, `mp_product_tax_rate()`), the tax-off branch of n11 and Trendyol, the repricer. Their product queries must select `tax_class`.
+- The cart's tax preview while the order has no address (`cart-tax-estimate.md`).
+- The rate the product screen shows in an empty Tax Rate, and the API's `default_tax_rate` (`null` without a rate).
+
+## Who stays on the tax zone?
+- `get_default_tax_rate()` reads the zone only and must stay so: the counter sale and `POST /orders` are the store's own sale (`tax-eu-standard-rate.md`).
+
+## What was the symptom?
+- A German shop without a tax zone sold at 119.00 on its site and sent 100.00 with VAT 0 to a marketplace; the cart showed no tax and the checkout did (PR #19977). A shop with a zone keeps its figures.
+
+## Are the listings sent again?
+- Once. `mp_pricing_tax_key()` is `19.000/7.000` (standard/reduced) under the list, `none` without a rate, so `mp_pricing_requeue_tax_check()` sees the change by itself.
+- Only listings whose price changes are sent (`mp_pricing_tax_level()`). A price typed on the listing holds its tax already and goes out as typed, so it is left out, as is a product without tax or with an own rate of 0. When tax itself was switched on or off only the typed prices are left out.
+- A shop may have raised prices by hand to cover the VAT, so a note says before the send and for 14 days after how many listings change, how many a price rule marks up and how many have their own price. It stands on the account's card (Marketplaces) and as System Status' "Marketplace prices" tile; both read `mp_pricing_tax_notes()` (`data/temp/mp_pricing_tax_note.json`).
+- The send is not held for an approval: a changed zone rate is sent by itself too, and two rules for one thing were refused.
+- Left open: a price raised in the product itself cannot be told from any other price, so the note only asks.
+
+## What does the Tax Zone tile of System Status say?
+- Shown only when tax is on, the shop's country has no rate and no tax zone lists it, all or by state: Switzerland, Australia, Japan, Türkiye, or an EU country with the switch off. A US shop with zones by state is not warned.
+- Saving or deleting a tax zone or a country drops the cached answer.
+
+Related: docs/memory/commerce/tax-eu-standard-rate.md, docs/memory/commerce/marketplace-price.md, docs/memory/commerce/cart-tax-estimate.md

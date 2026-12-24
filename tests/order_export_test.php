@@ -124,6 +124,7 @@ function order_export_test_module($portion)
 			function db_items($sql, $key = "") { return \order_export_test_answer($sql, $key); }
 			function pg_schema_has() { return true; }
 			function pg_order_charged_ready() { return true; }
+			function pg_payment_provider_select() { return ", orders.payment_driver"; }
 			function pg_order_item_active_sql() { return ""; }
 			function pg_order_amount_currency($order, $base) { return \pg_order_currency_code((string) $order["charged_currency"]) ?: $base; }
 			function pg_order_page_list_export_currency_on($orders, $base, $all) {
@@ -225,6 +226,53 @@ function test_order_export_multiple_files_as_before()
 			pg_assert_same(order_export_test_golden($name), $text, $name . ', portions of ' . $portion);
 		}
 	}
+}
+
+// Who took the payment, in the last column. Whichever way to pay was chosen,
+// a cart, a free order and one whose money has not arrived have none.
+function test_order_export_payment_provider()
+{
+	$order = array('status' => 'exported', 'total' => '1000', 'payment_method' => 'Credit/Debit Card', 'transaction_id' => 'x', 'payment_driver' => 'stripe',
+		'type' => 'online', 'paid_at' => '1770146600', 'order_date' => '1770146548');
+
+	pg_assert_same('Stripe', pg_order_export_provider($order));
+	pg_assert_same('Stripe', pg_order_export_provider(array('payment_driver' => '', 'transaction_id' => 'pi_1') + $order), 'an older order whose payment id tells it');
+	pg_assert_same('', pg_order_export_provider(array('payment_driver' => '') + $order), 'the gateway of now is only a guess');
+	pg_assert_same('Stripe', pg_order_export_provider(array('status' => 'cancelled') + $order), 'taken, then cancelled');
+	pg_assert_same('', pg_order_export_provider(array('status' => 'incomplete', 'paid_at' => '0') + $order), 'a cart sent to the payment page');
+	pg_assert_same('', pg_order_export_provider(array('total' => '0', 'payment_method' => 'PayPal Checkout', 'payment_driver' => '') + $order), 'nothing to pay');
+	pg_assert_same('', pg_order_export_provider(array('payment_method' => 'Offline Payment', 'payment_driver' => '') + $order), 'a bank transfer');
+
+	$pending = array('payment_method' => 'PayPal Checkout', 'payment_driver' => 'paypal') + $order;
+	pg_assert_same('PayPal Checkout', pg_order_export_provider($pending));
+	pg_assert_same('', pg_order_export_provider(array('paid_at' => '0') + $pending), 'held for review');
+	unset($pending['paid_at']);
+	pg_assert_same('PayPal Checkout', pg_order_export_provider($pending), 'a shop that keeps no payment time');
+
+	$headings = pg_order_export_order_headings(array('currency' => false, 'billing' => array('Colour')));
+	pg_assert_same(array('installment_charges', 'Colour', 'payment_provider', 'order_note'), array_slice($headings, -4), 'no other column moves');
+}
+
+// The buyer's note, in the last column: whole, its line breaks inside the
+// cell, and never read as a formula.
+function test_order_export_order_note()
+{
+	$module = order_export_test_module(500);
+	$columns = array_fill_keys(array('order_number', 'custom_field_1', 'custom_field_2', 'billing_salutation', 'billing_first_name', 'billing_last_name', 'billing_email_address',
+		'billing_company', 'billing_address_1', 'billing_address_2', 'billing_city', 'billing_state', 'billing_zip_code', 'billing_country', 'billing_phone_number',
+		'billing_fax_number', 'payment_method', 'card_type', 'cardholder', 'card_number', 'expiration_month', 'expiration_year', 'card_verification_number',
+		'referral_source_code', 'po_number', 'tax_exempt', 'opt_in', 'subtotal', 'discount', 'tax', 'shipping', 'gift_card_discount', 'surcharge', 'total', 'commission',
+		'order_date', 'transaction_id', 'authorization_code', 'special_offer_code', 'reference_code', 'tracking_code', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_term',
+		'utm_content', 'member_id', 'affiliate_code', 'http_referer', 'ip_address', 'installment_charges', 'status', 'charged_currency'), '');
+	$cell = function ($note) use ($columns, $module) {
+		$cells = call_user_func($module . '\\pg_order_export_order_cells', array('notes' => $note) + $columns, array(), array('currency' => false, 'billing' => array()), array('role' => 0, 'view_card_data' => true));
+
+		return end($cells);
+	};
+
+	pg_assert_same("Ring \"\"twice\"\"\nThank you", $cell("Ring \"twice\"\nThank you"));
+	pg_assert_same('', $cell(null));
+	pg_assert_same("'=1+1", $cell('=1+1'));
 }
 
 // Queries go with the portions, never with the orders or their lines.

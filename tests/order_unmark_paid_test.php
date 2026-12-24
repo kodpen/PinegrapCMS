@@ -84,6 +84,7 @@ function erp_base_currency() { return 'TRY'; }
 function erp_document_in_base($document) { return ($document['currency'] === 'TRY'); }
 function erp_event_invoice($id, $event) {}
 function pg_schema_has($table) { return false; }
+function erp_cash_rounding_take_back($cash_id, $created_by = 0, $invoice_id = 0) { return true; }
 function erp_overdue_column_exists($table, $column) { return false; }
 PHP;
 
@@ -96,6 +97,7 @@ function pg_order_mark_paid($order_id, $user_id = 0) { return $GLOBALS["pdo"]->e
 ' . order_unmark_paid_test_source(array('pg_order_touch_sql', 'pg_order_to_ship_sql', 'pg_order_unmark_paid_sql')) . '
 function pg_order_unmark_paid($order_id, $user_id = 0) { return $GLOBALS["pdo"]->exec(str_replace("UNIX_TIMESTAMP()", (string) time(), pg_order_unmark_paid_sql($order_id))) > 0; }
 require $pg_dir . "/includes/fn/card_charge.php";
+require $pg_dir . "/includes/fn/counter_sale.php";
 require $pg_dir . "/includes/erp/settlement.php";
 require $pg_dir . "/includes/erp/returns.php";
 require $pg_dir . "/includes/erp/cash.php";

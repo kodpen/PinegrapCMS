@@ -373,9 +373,15 @@ function pg_order_access_membership_waits($order_id, $contact_id, $user_id)
         INNER JOIN products ON products.id = order_items.product_id
         WHERE
             (order_items.order_id = '" . (int) $order_id . "')
-            AND (products.membership_renewal > 0)" . pg_order_item_active_sql());
+            AND (products.membership_renewal > 0)" . pg_order_paid_access_open_sql() . pg_order_item_active_sql());
 
-    if (!is_array($lines) || ($lines === array())) {
+    // Days that wait for the payment were given to nobody yet.
+    $unpaid = array_column(pg_order_paid_access_waiting_lines($order_id), 'order_item_id');
+    $lines = array_values(array_filter(is_array($lines) ? $lines : array(), function ($line) use ($unpaid) {
+        return !in_array($line['order_item_id'], $unpaid);
+    }));
+
+    if ($lines === array()) {
         return false;
     }
 
@@ -498,6 +504,19 @@ function pg_order_access_receipt_messages($order_id)
 {
     $order_id = (int) $order_id;
 
+    // What waits for the payment, then what was sold on pre-order and is not
+    // out, says when it opens.
+    return pg_order_paid_access_receipt_messages($order_id) + pg_preorder_receipt_messages($order_id) + pg_order_access_line_messages($order_id);
+}
+
+/**
+ * Those messages for the lines that wait for no pre-order day.
+ *
+ * @param int $order_id
+ * @return array product id => HTML, pg_order_access_receipt_texts()
+ */
+function pg_order_access_line_messages($order_id)
+{
     $lines = db_items(
         "SELECT
             order_items.product_id,
@@ -892,7 +911,9 @@ function pg_order_access_order_link_html($order_number, $order_url)
 
 /**
  * What the account page lists of the access an account bought: the products
- * of its orders whose folder it holds, with the last day.
+ * of its orders whose folder it holds, with the last day, then what waits
+ * for its payment, and what it bought on pre-order that is not out, with the
+ * day it opens.
  *
  * @param int    $user_id
  * @param string $today the site's date, Y-m-d
@@ -900,6 +921,9 @@ function pg_order_access_order_link_html($order_number, $order_url)
  */
 function pg_order_access_bought($user_id, $today)
 {
+    pg_order_paid_access_visit_open(pg_order_rights_orders_sql($user_id));
+    pg_preorder_visit_open(pg_order_rights_orders_sql($user_id), $today);
+
     $rows = db_items(
         "SELECT DISTINCT
             products.id,
@@ -914,10 +938,13 @@ function pg_order_access_bought($user_id, $today)
             AND (orders.status IN ('complete', 'exported'))
             AND (products.grant_private_access = '1')
             AND (products.private_folder > 0)
-            AND (aclfolder.aclfolder_rights = 1)
+            AND (aclfolder.aclfolder_rights = 1)" . pg_preorder_access_open_sql() . "
         ORDER BY products.short_description ASC, products.id ASC");
 
-    return pg_order_access_bought_rows(is_array($rows) ? $rows : array(), $today);
+    return array_merge(
+        pg_order_access_bought_rows(is_array($rows) ? $rows : array(), $today),
+        pg_order_paid_access_bought_rows($user_id),
+        pg_preorder_bought_rows($user_id, $today));
 }
 
 /**
@@ -947,11 +974,15 @@ function pg_order_access_bought_rows(array $rows, $today)
 /**
  * A row's last day in words. Pure but for lang().
  *
- * @param array $row one of pg_order_access_bought_rows()
+ * @param array $row one of pg_order_access_bought()
  * @return string
  */
 function pg_order_access_bought_until(array $row)
 {
+    if ((string) ($row['opens'] ?? '') !== '') {
+        return $row['opens'];
+    }
+
     if ($row['until'] === '') {
         return lang('No end date');
     }

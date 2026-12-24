@@ -66,7 +66,8 @@ function pg_order_lines_sql()
             order_items.recurrence_number,
             order_items.add_watcher,
             products.id," . (pg_schema_has('products', 'gives_tickets') ? "
-            products.gives_tickets," : "") . "
+            products.gives_tickets," : "") . (pg_schema_has('products', 'access_when_paid') ? "
+            products.access_when_paid," : "") . "
             products.enabled,
             products.short_description,
             products.price AS product_price,
@@ -1250,9 +1251,12 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     // holds up the customer.
     require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhooks.php');
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
+
     pg_announce('order.created', array(
         'id'           => $order_id,
-        'order_number' => (string) $order_number
+        'order_number' => (string) $order_number,
+        'notes'        => pg_order_note($order_id)
     ), array('listeners' => false));
 
     // The customer's text and WhatsApp messages, when the store sends them:
@@ -1339,7 +1343,7 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
 
     if (!empty($context['card_saved'])) {
-        pg_order_receipt_card_saved($order_id, true);
+        pg_order_receipt_card_saved($order_id, true, (string) ($context['card_last4'] ?? ''));
     }
 
     // The receipt, when the checkout page sends one, in the language the
@@ -1362,7 +1366,7 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     // What each line does, and the reward points and contact groups the
     // lines collect. The lines' e-mails (gift cards, form answers, the
     // product's page) speak the receipt's language.
-    $collected = pg_tr_in_language($customer_language, function () use ($order_id, $order_number, $context, $values, $order, $user_id, $contact_id, $billing_email_address) {
+    $collected = pg_tr_in_language($customer_language, function () use ($order_id, $order_number, $context, $values, $order, $user_id, $contact_id, $billing_email_address, $gift_card_short) {
         $collected = pg_order_complete_lines($order_id, $context['lines'], $order + array(
             'total' => $values['total'],
             'order_number' => $order_number,
@@ -1372,6 +1376,7 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
             'reference_code' => $context['reference_code'],
             'created_user_id' => $context['created_user_id'],
             'actor' => $context['actor'],
+            'access_waits_payment' => !pg_order_nothing_owed($values, $gift_card_short),
         ));
 
         // The tickets the lines made go out in a mail of their own, after the
@@ -1383,8 +1388,16 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
 
     $contact_groups = $collected['contact_groups'];
 
-    // Private access for ever to the store's private folder.
-    pg_order_complete_private_access($user_id);
+    // Private access for ever to the store's private folder; it waits when it
+    // opens what a line keeps until the payment.
+    if (!pg_order_paid_access_store_folder_waits(pg_order_paid_access_held_lines($context['lines'], $collected['access_waits']))) {
+        pg_order_complete_private_access($user_id);
+    }
+
+    // The payment may have arrived while the lines ran.
+    if ($collected['access_waits'] !== array()) {
+        pg_order_paid_access_open($order_id);
+    }
 
     // The reward points, and the membership and e-mail of an order that
     // reaches the program's goal.
@@ -1458,10 +1471,15 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
 
     // Folder access the order sold and could give to no account. Only the
     // request that completed the order comes this far, so the bell tells it
-    // once; a subscription's renewal repeats what its first order told.
+    // once; a subscription's renewal repeats what its first order told, and a
+    // line that waits for the payment is told when it opens.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
 
-    if (empty($context['renewal']) && pg_order_access_waits($user_id, $context['lines'])) {
+    $opened_lines = array_filter($context['lines'], function ($line) use ($collected) {
+        return !in_array((int) $line['order_item_id'], $collected['access_waits'], true);
+    });
+
+    if (empty($context['renewal']) && pg_order_access_waits($user_id, $opened_lines)) {
         pg_order_access_notify($order_id, $order_number);
     }
 
@@ -1506,10 +1524,14 @@ function pg_order_nothing_owed(array $values, $gift_card_short)
  *                     billing columns, total, order_number, order_date) and
  *                     user_id, contact_id, reference_code, created_user_id,
  *                     actor; stock_source (default checkout) names the sale
- *                     on the stock moves, local_sale for a counter sale
+ *                     on the stock moves, local_sale for a counter sale;
+ *                     access_waits_payment (default false): the order still
+ *                     owes something, so a product that opens its access
+ *                     when the order is paid waits
  * @return array reward_points (summed over the lines), contact_groups (each
  *               line's product group and the membership group, once each),
- *               tickets (the event tickets the lines made)
+ *               tickets (the event tickets the lines made), access_waits
+ *               (ids of the lines whose access waits for the payment)
  */
 function pg_order_complete_lines($order_id, array $lines, array $order)
 {
@@ -1546,6 +1568,9 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
     // What each reservation line asked and what its date had left.
     $place_takes = array();
 
+    // The lines whose access waits for the payment (pg_order_paid_access_open()).
+    $access_waits = array();
+
     foreach ($lines as $product) {
         $quantity = $product['quantity'];
         $contact_group_id = $product['contact_group_id'];
@@ -1553,7 +1578,7 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
         // A line sold while its product's pre-order runs keeps the date, so
         // the order page and receipts show the note of the sale, not of
         // today's product; read before the line takes stock.
-        pg_preorder_line_store($product['order_item_id'] ?? 0, $product['product_id'], $preorder_today);
+        $preorder_date = pg_preorder_line_store($product['order_item_id'] ?? 0, $product['product_id'], $preorder_today);
 
         // Stock and a calendar event's spots.
         pg_order_complete_line_stock($product, $stock_left, $actor, $stock_location_id, $stock_ref, (string) ($order['stock_source'] ?? 'checkout'));
@@ -1575,16 +1600,29 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
             $contact_groups[] = $contact_group_id;
         }
 
+        // A product that opens its access when the order is paid: its
+        // membership days and folder wait while the order owes something.
+        $waits_payment = pg_order_paid_access_line_hold($product, !empty($order['access_waits_payment']));
+
+        if ($waits_payment) {
+            $access_waits[] = (int) $product['order_item_id'];
+        }
+
         // A membership renewal adds the contact, and the others on its
         // member ID that it moved, to the membership contact group, when one
         // is selected.
-        if (pg_order_complete_line_membership($product, $member_contact_id, $order['reference_code'])) {
+        if (!$waits_payment && pg_order_complete_line_membership($product, $member_contact_id, $order['reference_code'])) {
             $contact_groups = pg_order_membership_group_join($member_contact_id, $contact_id, $contact_groups);
             pg_order_membership_others_join($member_contact_id);
         }
 
-        // Private folder access and the send-to page.
-        pg_order_complete_line_folder_access($product, $user_id);
+        // Private folder access and the send-to page; a line sold on
+        // pre-order gets them when its product is out.
+        if (!$waits_payment) {
+            if (!pg_preorder_line_access_waits($preorder_date)) {
+                pg_order_complete_line_folder_access($product, $user_id);
+            }
+        }
 
         // The reward points the line gives.
         $reward_points += pg_order_line_reward_points($product, ECOMMERCE_REWARD_PROGRAM == true);
@@ -1707,7 +1745,7 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
     // line for the order.
     pg_stock_oversold_warn($order_id, $actor, (string) ($order['order_number'] ?? ''), pg_reservation_spots_short($place_takes));
 
-    return array('reward_points' => $reward_points, 'contact_groups' => $contact_groups, 'tickets' => $tickets);
+    return array('reward_points' => $reward_points, 'contact_groups' => $contact_groups, 'tickets' => $tickets, 'access_waits' => $access_waits);
 }
 
 /**
@@ -2878,7 +2916,8 @@ function pg_order_folder_access_revoked($rights, $expiration_date, $private_days
 /**
  * An order's lines that grant private access, with the units each still
  * holds: the line's quantity less what refunded returns gave back. Lines
- * saved for later are left out.
+ * saved for later are left out, and so are those sold on pre-order that have
+ * not opened yet (pg_preorder_files_open()): they gave nothing so far.
  *
  * @param int $order_id
  * @return array rows: order_item_id, quantity (still held), grant_private_access,
@@ -2900,7 +2939,7 @@ function pg_order_folder_access_lines($order_id)
         INNER JOIN products ON products.id = order_items.product_id
         WHERE
             (order_items.order_id = '$order_id')
-            AND (products.grant_private_access = '1')" . pg_order_item_active_sql() . "
+            AND (products.grant_private_access = '1')" . pg_preorder_access_open_sql() . pg_order_item_active_sql() . "
         ORDER BY order_items.id ASC");
 
     $returned = pg_credit_points_order_refunded($order_id)['returned'];
@@ -2989,9 +3028,10 @@ function pg_order_folder_access_left(array $plan, $expiration_date, $bought, $to
 
 /**
  * The lines of the user's orders, not cancelled or incomplete, that grant
- * this folder, oldest sale first, each with the units its refunded returns
- * left (pg_order_folder_access_bought_until()). A line whose recurring
- * profile ended and took its access back gives nothing any more.
+ * this folder, by the day their access began, each with the units its
+ * refunded returns left (pg_order_folder_access_bought_until()). A line whose
+ * recurring profile ended and took its access back gives nothing any more,
+ * and one sold on pre-order that is not out gives nothing yet.
  *
  * @param int $user_id
  * @param int $folder
@@ -3006,6 +3046,7 @@ function pg_order_folder_access_bought_lines($user_id, $folder, $except_order_id
             order_items.id AS order_item_id,
             order_items.quantity,
             products.private_days,
+            " . (pg_preorder_access_ready() ? 'order_items.access_from' : 'NULL') . " AS access_from,
             orders.order_date
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
@@ -3019,7 +3060,7 @@ function pg_order_folder_access_bought_lines($user_id, $folder, $except_order_id
             AND NOT ((order_items.recurring_profile_id <> '')
                 AND (order_items.recurring_profile_enabled = '0')
                 AND (products.recurring_profile_disabled_perform_actions = '1')
-                AND (products.recurring_profile_disabled_revoke_private_access = '1'))" . pg_order_item_active_sql() . "
+                AND (products.recurring_profile_disabled_revoke_private_access = '1'))" . pg_preorder_access_open_sql() . pg_order_item_active_sql() . "
         ORDER BY orders.order_date ASC, order_items.id ASC");
     $returned = array();
     $bought = array();
@@ -3032,10 +3073,31 @@ function pg_order_folder_access_bought_lines($user_id, $folder, $except_order_id
         }
 
         $held = pg_order_folder_access_held(array($line), $returned[$id]);
-        $bought[] = array('day' => date('Y-m-d', (int) $line['order_date'])) + $held[0];
+        $bought[] = array('day' => pg_preorder_access_day($line)) + $held[0];
     }
 
-    return $bought;
+    return pg_order_folder_access_by_day($bought);
+}
+
+/**
+ * The lines by the day their access began, those of one day in the order
+ * given: a line sold on pre-order began after orders placed later than it.
+ * Pure.
+ *
+ * @param array $lines rows with day (Y-m-d)
+ * @return array
+ */
+function pg_order_folder_access_by_day(array $lines)
+{
+    $days = array();
+
+    foreach ($lines as $line) {
+        $days[$line['day']][] = $line;
+    }
+
+    ksort($days, SORT_STRING);
+
+    return ($days === array()) ? array() : array_merge(...array_values($days));
 }
 
 /**
@@ -3116,6 +3178,11 @@ function pg_order_folder_access_profile_ended($user_id, $folder, $order_id)
     $row = db_item("SELECT expiration_date FROM aclfolder WHERE $where");
 
     if (!is_array($row)) {
+        return false;
+    }
+
+    // Sold on pre-order and never opened: the access held is not its own.
+    if ((pg_preorder_access_open_sql() !== '') && !in_array($folder, array_map('intval', array_column(pg_order_folder_access_lines($order_id), 'private_folder')), true)) {
         return false;
     }
 
@@ -3283,60 +3350,96 @@ function pg_gift_card_line_quantity_error()
 }
 
 /**
- * Whether an order line may take this quantity: always for a product that is
- * not a gift card, for a gift card only through
- * pg_gift_card_line_quantity_allowed(). A quantity inside the limit needs no
- * query.
+ * Why a line of this product may not hold this quantity, '' when it may: a
+ * gift card holds as many units as it issues cards, and a product whose form
+ * is asked once a piece as many as it has forms
+ * (pg_product_form_line_quantity_allowed()). Plain text.
  *
- * @param int|string $order_item_id the cart line
- * @param int $quantity the quantity it would hold
- * @return bool
+ * @param array $product products row: name, short_description, gift_card,
+ *                       form, form_quantity_type, selection_type, and for a
+ *                       $reader maximum_quantity, inventory,
+ *                       inventory_quantity, backorder
+ * @param int    $quantity the quantity the line would hold
+ * @param string $reader 'cart', 'quote' or 'staff' where a smaller limit of a product
+ *                       with a form is checked next and speaks, '' where not
+ *                       (pg_product_form_smaller_limit())
+ * @return string
  */
-function pg_order_item_quantity_allowed($order_item_id, $quantity)
+function pg_line_quantity_refusal_text(array $product, $quantity, $reader = '')
 {
-    if (pg_gift_card_line_quantity_allowed($quantity)) {
-        return true;
+    if ((string) ($product['selection_type'] ?? '') === 'donation') {
+        return '';
     }
 
-    $gift_card = db_value(
-        "SELECT products.gift_card
+    if (((int) ($product['gift_card'] ?? 0) === 1) && !pg_gift_card_line_quantity_allowed($quantity)) {
+        return pg_gift_card_line_quantity_error();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+
+    if (pg_product_form_line_quantity_allowed($product['form'] ?? 0, $product['form_quantity_type'] ?? '', $quantity)
+        || pg_product_form_smaller_limit($product, $reader)) {
+        return '';
+    }
+
+    return pg_product_form_line_quantity_error($product, $reader);
+}
+
+/**
+ * The same for a line of a cart, by its id. A quantity inside the limit of a
+ * gift card, which is that of the forms as well, needs no query.
+ *
+ * @param int|string $order_item_id the cart line
+ * @param int    $quantity the quantity it would hold
+ * @param string $reader see pg_line_quantity_refusal_text()
+ * @return string
+ */
+function pg_order_item_quantity_refusal($order_item_id, $quantity, $reader = '')
+{
+    if (pg_gift_card_line_quantity_allowed($quantity)) {
+        return '';
+    }
+
+    $product = db_item(
+        "SELECT products.name, products.short_description, products.gift_card, products.form, products.form_quantity_type,
+            products.selection_type, products.maximum_quantity, products.inventory, products.inventory_quantity, products.backorder
         FROM order_items
         JOIN products ON products.id = order_items.product_id
         WHERE order_items.id = '" . e($order_item_id) . "'");
 
-    return $gift_card != 1;
+    return $product ? pg_line_quantity_refusal_text($product, $quantity, $reader) : '';
 }
 
 /**
- * Remembers, for this request, that add_order_item() refused a gift card line
- * over its unit limit (pg_gift_card_quantity_refusal_take() reads it).
+ * Remembers, for this request, why add_order_item() refused a line over its
+ * quantity limit (pg_line_quantity_refusal_take() reads it).
  *
- * @param bool|null $set true records a refusal; null only reads
- * @return bool whether a refusal is recorded
+ * @param string|null $set the sentence, '' clears it; null only reads
+ * @return string '' when nothing was refused
  */
-function pg_gift_card_quantity_refusal($set = null)
+function pg_line_quantity_refusal($set = null)
 {
-    static $refused = false;
+    static $refusal = '';
 
     if ($set !== null) {
-        $refused = (bool) $set;
+        $refusal = (string) $set;
     }
 
-    return $refused;
+    return $refusal;
 }
 
 /**
- * Whether the last add_order_item() calls refused a gift card line over its
- * unit limit; clears the record, so the error is shown once.
+ * Why the last add_order_item() calls refused a line over its quantity limit,
+ * '' when none was; clears the record, so the error is shown once. Plain text.
  *
- * @return bool
+ * @return string
  */
-function pg_gift_card_quantity_refusal_take()
+function pg_line_quantity_refusal_take()
 {
-    $refused = pg_gift_card_quantity_refusal();
-    pg_gift_card_quantity_refusal(false);
+    $refusal = pg_line_quantity_refusal();
+    pg_line_quantity_refusal('');
 
-    return $refused;
+    return $refusal;
 }
 
 /**
@@ -3398,11 +3501,12 @@ function pg_order_gift_card_expiration($delivery_date, $validity_days, $now)
  *
  * @param int|string $price minor units of the order's currency
  * @param float|null $rate  pg_order_card_rate()
+ * @param int        $step  the shop currency's smallest unit in hundredths (pg_shop_money_step())
  * @return int
  */
-function pg_order_gift_card_value($price, $rate)
+function pg_order_gift_card_value($price, $rate, $step = 1)
 {
-    $base = pg_order_card_to_base($price, $rate);
+    $base = pg_order_card_to_base($price, $rate, $step);
 
     return ($base === null) ? max(0, (int) round((float) $price)) : $base;
 }
@@ -3446,7 +3550,7 @@ function pg_order_complete_line_gift_cards(array $line, $order_id, $created_user
     $number_of_gift_cards = pg_order_gift_card_count($line['quantity']);
 
     // The card's worth in the base currency, which its balance is kept in.
-    $value = pg_order_gift_card_value($line['price'], pg_order_card_rate_for($order_id));
+    $value = pg_order_gift_card_value($line['price'], pg_order_card_rate_for($order_id), pg_shop_money_step());
 
     // One card and one e-mail per unit, each from the recipient form filled
     // for that unit.
@@ -3566,7 +3670,7 @@ function pg_order_complete_line_gift_cards(array $line, $order_id, $created_user
             require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
             // Get html for page.
-            $body = pg_tr_email(get_page_content($line['gift_card_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true));
+            $body = pg_tr_email(pg_mail_decode_merge_fields(get_page_content($line['gift_card_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true)));
             
             // A base tag and whole addresses for links and pictures.
             $body = pg_mail_page_absolute_links($body, URL_SCHEME . HOSTNAME_SETTING);
@@ -4694,7 +4798,7 @@ function pg_order_complete_line_email_page(array $line, $billing_email_address, 
     require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
     // In the language of the order, before the customer's own values go in.
-    $body = pg_tr_email(get_page_content($page_id, '', '', 'preview', true));
+    $body = pg_tr_email(pg_mail_decode_merge_fields(get_page_content($page_id, '', '', 'preview', true)));
 
     // Order-level variables, inside and outside the quantity rows.
     $body = replace_variables(array(
@@ -5280,7 +5384,7 @@ function pg_order_complete_money_text($amount, $money, $base_symbol)
     $symbol = isset($money['symbol']) ? (string) $money['symbol'] : (string) $base_symbol;
     $suffix = isset($money['suffix']) ? html_entity_decode((string) $money['suffix'], ENT_QUOTES | ENT_HTML5, 'UTF-8') : '';
 
-    return pg_money_text(((int) round((float) $amount)) / 100, html_entity_decode($symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8'), $suffix);
+    return pg_money_text(((int) round((float) $amount)) / 100, html_entity_decode($symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8'), $suffix, $money['code'] ?? null);
 }
 
 /**
@@ -5431,7 +5535,7 @@ function pg_order_complete_gift_cards($order_id, $order_number, $required_amount
 
         // The whole balance, or only what is still to redeem: $amount in the
         // order's currency, $take['base'] off the card's base balance.
-        $take = pg_order_card_take($remaining_redemption_amount, $applied_gift_card['old_balance'], $card_rate);
+        $take = pg_order_card_take($remaining_redemption_amount, $applied_gift_card['old_balance'], $card_rate, pg_shop_money_step());
         $amount = $take['order'];
 
         // A gift card of this system.
@@ -5666,7 +5770,7 @@ function pg_order_gift_card_error_message($order_number, $required_amount, $rede
 
         $detail .= ' ' . pg_log_lang(array('string' => 'Gift card: {var:1}. Attempted redemption amount: {var:2}.', 'vars' => array(
             $protected_gift_card_code,
-            pg_money_text($error['amount'] / 100, $symbol, $suffix)
+            pg_money_text($error['amount'] / 100, $symbol, $suffix, $money['code'] ?? null)
         )));
 
         if (isset($error['curl_errno']) == TRUE) {
@@ -5683,8 +5787,8 @@ function pg_order_gift_card_error_message($order_number, $required_amount, $rede
 
     return pg_log_lang(array('string' => 'Order ({var:1}) was accepted, but one or more gift cards could not be redeemed. The order should not be fulfilled until the payment is settled. Total to redeem: {var:2}. Total redeemed: {var:3}.', 'vars' => array(
         $order_number,
-        pg_money_text($required_amount / 100, $symbol, $suffix),
-        pg_money_text($redeemed_amount / 100, $symbol, $suffix)
+        pg_money_text($required_amount / 100, $symbol, $suffix, $money['code'] ?? null),
+        pg_money_text($redeemed_amount / 100, $symbol, $suffix, $money['code'] ?? null)
     ))) . $detail;
 }
 

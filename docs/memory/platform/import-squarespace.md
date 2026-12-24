@@ -1,6 +1,6 @@
 ---
 name: import-squarespace
-description: Squarespace import (2026.11.0, kind squarespace, 11.0.282): site XML through the WordPress reader, products and customers CSV, both old product addresses, weight unit asked, no subscribed customers
+description: Squarespace import (2026.11.0, kind squarespace, 11.0.282): site XML through the WordPress reader, products and customers CSV, old product addresses, units asked, no subscribed customers
 module: importers
 ---
 
@@ -24,9 +24,9 @@ module: importers
 - Physical and Service come in, a service with `shippable` false; any other type is named and skipped. Categories become name paths, Tags keywords, Visible `Yes` enabled, Hosted Image URLs the pictures; a Description without tags becomes escaped paragraphs.
 - `data.addresses` holds `/<page>/<url>` (7.0) and `/<page>/p/<url>` (7.1): the file does not say which version the site ran, so both get a redirect.
 
-## How is the weight read?
-- No file names its unit. `weight_figure` (a lone decimal comma read) is converted by `pg_import_product_weight()` with the mapping row `weight_unit` (kg, g, lb, oz); the row starts on `lb` (`default`), as `products.weight` holds pounds.
+## How are the weight and sizes read?
+- No file names their unit: the plan step asks both, starting on pounds and inches (`import-measures.md`).
 
 ## How are customers read?
 - Key `squarespace:email:<address>` (lower case), else `squarespace:line:<n>`. Billing cells first, shipping when billing is empty; a "Name, Address, and Phone Number" cell is kept whole as the description, split columns fill the business columns. No mapping rows.
-- No consent column: `opt_in` is false, nobody comes in subscribed. Tags become contact groups. The mailing-list ZIP is not read.
+- No consent column: `opt_in` is null, the contacts start not subscribed with the mark that nobody asked, no consent log line (`import-shopify.md`). Tags become contact groups. The mailing-list ZIP is not read.

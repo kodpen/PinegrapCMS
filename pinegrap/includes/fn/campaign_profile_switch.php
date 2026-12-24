@@ -408,6 +408,7 @@ function pg_profile_flow_switch_chain_write($head, $flow)
 
     db("UPDATE email_campaign_profiles SET enabled = 0 WHERE id = '" . (int) $head . "' AND enabled = 1");
     $turned_off = ((int) mysqli_affected_rows(db::$con) === 1);
+    pg_email_campaign_profile_texts_read($head);
 
     if (!$turned_off) {
         $row = db_item("SELECT * FROM ws_flows WHERE id = '" . $flow_id . "'");
@@ -509,6 +510,7 @@ function pg_profile_flow_followers_drain()
     foreach (pg_profile_flow_followers_done($profiles, $heads, $waiting) as $id) {
         db("UPDATE email_campaign_profiles SET enabled = 0 WHERE id = '" . (int) $id . "' AND enabled = 1");
         $turned += (int) mysqli_affected_rows(db::$con);
+        pg_email_campaign_profile_texts_read($id);
     }
 
     return $turned;
@@ -792,6 +794,7 @@ function pg_profile_flow_switch_tick($budget)
         db("UPDATE email_campaign_profiles SET enabled = 0 WHERE id = '" . (int) $head . "' AND enabled = 1");
 
         if ((int) mysqli_affected_rows(db::$con) === 1) {
+            pg_email_campaign_profile_texts_read($head);
             $state['switched'][$head] = (int) $run['plan']['done'][$head];
             log_activity(lang(array('string' => 'e-mail campaign profile ({var:1}) was turned into flow #{var:2}', 'vars' => array((string) $run['profiles'][$head]['name'], (int) $run['plan']['done'][$head]))), 'UNKNOWN');
             pg_profile_flow_switch_write($state);
@@ -1076,6 +1079,7 @@ function pg_profile_flow_action_names()
         'contact_group_joined'       => lang('Joined a Contact Group'),
         'credit_issued'              => lang('Store Credit Issued'),
         'credit_expiring'            => lang('Store Credit Expiring'),
+        'access_ending'              => lang('Access Ends Soon'),
     );
 }
 

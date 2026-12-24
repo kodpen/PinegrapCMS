@@ -147,7 +147,7 @@ function ws_quick_edit_short_list($type)
     $lists = array(
         'product'        => array('short_description', 'price', 'enabled', WS_QUICK_EDIT_STOCK_FIELD, 'minimum_quantity', 'maximum_quantity', 'brand', 'keywords'),
         'product_group'  => array('name', 'enabled', 'title'),
-        'order'          => array('status', 'cancellation_reason', 'notes', 'tracking_numbers'),
+        'order'          => array('status', 'cancellation_reason', 'cancel_booking', 'notes', 'tracking_numbers'),
         'contact'        => array('first_name', 'last_name', 'company', 'email', 'phone'),
         'erp_account'    => array('title', 'email', 'phone', 'payment_days', 'credit_limit', 'status'),
         'offer'          => array('status', 'start_date', 'end_date', 'description'),
@@ -280,8 +280,9 @@ function ws_quick_edit_fields($viewer, $type, $id)
     foreach (ws_change_fields_for($types[$type], 'update') as $name => $field) {
         // A product's pictures, options, prices by market and zones are lists
         // the drawer has no input for: the product screen and a change set
-        // them.
-        if (in_array((string) $field[0], array('images', 'options', 'market_prices', 'zones'), true)) {
+        // them, as they set the fields of product_reach_fields.php.
+        if (in_array((string) $field[0], array('images', 'options', 'market_prices', 'zones'), true)
+            || (($type === 'product') && in_array($name, ws_pf_all_names(), true))) {
             continue;
         }
 
@@ -289,6 +290,20 @@ function ws_quick_edit_fields($viewer, $type, $id)
         $meta['value'] = ((string) $field[3] !== '') ? ws_change_current_value($field, $record) : null;
         $meta['shown'] = ((string) $field[3] !== '') ? (string) ws_change_show($type, $name, $meta['value'], 120) : '';
         $meta['value'] = ws_change_measure_box($field, $meta['value']);
+
+        // Drawn, on, only where a booking still to come would go with the
+        // order, which its label names.
+        if (($type === 'order') && ($name === 'cancel_booking')) {
+            $booking = ws_order_booking_offer($viewer, $record);
+
+            if ($booking === null) {
+                continue;
+            }
+
+            $meta['label'] .= ': ' . pg_booking_deposit_name($booking['facts']);
+            $meta['value'] = true;
+        }
+
         $fields[] = $meta;
     }
 
@@ -380,12 +395,13 @@ function ws_quick_edit_decision_body($type, $tag, $lines)
  *                           checked against the record
  * @param int    $channel_id the channel the drawer was opened from, or 0
  * @param bool   $decision   keep the change in that channel as a decision
- * @return array ok, error, stale, lines (what changed, in words), decision_id
+ * @return array ok, error, stale, lines (what changed, in words), decision_id,
+ *               off_sale (where a product switched off goes on, or null)
  */
 function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $channel_id = 0, $decision = false)
 {
     $fail = function ($error, $stale = false) {
-        return array('ok' => false, 'error' => $error, 'stale' => $stale, 'lines' => array(), 'decision_id' => 0);
+        return array('ok' => false, 'error' => $error, 'stale' => $stale, 'lines' => array(), 'decision_id' => 0, 'off_sale' => null);
     };
 
     $check = ws_quick_edit_check($viewer, $type, $id);
@@ -451,6 +467,7 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
     }
 
     $lines = array();
+    $off_sale = array();
     $person = ws_person_name($viewer['id']);
     $now = time();
 
@@ -471,6 +488,10 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
 
         if (!$done['ok']) {
             return $fail($done['error']);
+        }
+
+        if (ws_off_sale_switches($row['type'], 'update', $values)) {
+            $off_sale = ws_off_sale_facts_after($row['type'], 'update', $check['record'], $values);
         }
 
         foreach ($row['fields'] as $item) {
@@ -502,6 +523,8 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
 
     if ($decision && $channel && ws_can_post_channel($viewer, $channel)) {
         $body = ws_quick_edit_decision_body($type, $tag, $lines);
+        $goes_on = ws_off_sale_said($off_sale);
+        $body .= ($goes_on !== '') ? "\n" . $goes_on : '';
         $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision'));
 
         if ($sent['ok']) {
@@ -514,7 +537,7 @@ function ws_quick_edit_save($viewer, $type, $id, $fields, $from = array(), $chan
         }
     }
 
-    return array('ok' => true, 'error' => '', 'stale' => false, 'lines' => $lines, 'decision_id' => $decision_id);
+    return array('ok' => true, 'error' => '', 'stale' => false, 'lines' => $lines, 'decision_id' => $decision_id, 'off_sale' => ws_off_sale_line($off_sale));
 }
 
 /**
@@ -620,8 +643,8 @@ function ws_quick_create_missing_error($type, $label)
  * The fields of a kind's create the drawer does not draw: a group's
  * products are put in from each product (its groups) or with a proposal,
  * not picked one by one in an empty group's form; a product's pictures are
- * a list the drawer has no input for, and its options, compare-at price,
- * prices by market and catalog name are set once the product is made.
+ * a list the drawer has no input for, and so are its options and its prices
+ * by market; its compare-at price and catalog name are set on its own page.
  *
  * @param string $type
  * @return string[]
@@ -629,7 +652,7 @@ function ws_quick_create_missing_error($type, $label)
 function ws_quick_create_left_out($type)
 {
     if ($type === 'product') {
-        return ws_pr_field_names();
+        return array_merge(ws_pr_field_names(), ws_pf_all_names());
     }
 
     return ($type === 'product_group') ? array('product_ids') : array();

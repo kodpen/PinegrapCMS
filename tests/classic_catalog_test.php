@@ -98,11 +98,12 @@ function test_classic_catalog_drop_downs_ask_the_helper()
 function test_classic_catalog_set_off_sale_answers_like_a_product()
 {
 	$detail = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_catalog_detail.php');
-	pg_assert_same(1, preg_match('/if \(!\$item\[\'enabled\'\] \|\| \(\(\$item\[\'type\'\] == \'product group\'\) && pg_catalog_set_off_sale\(\$item\[\'id\'\]\)\)\) \{\s*return pg_catalog_gone_answer_html\(\$form, error\(lang\(\'This product is not on sale at the moment\.\'\), 410\)\)/', $detail), 'the product page');
+	pg_assert_same(1, preg_match('/\$refusal = pg_catalog_item_refusal\(\$item\);.*if \(\$refusal !== \'\'\) \{\s*return pg_catalog_gone_answer_html\(\$form, error\(lang\(\'This product is not on sale at the moment\.\'\), 410\)\)/s', $detail), 'the product page');
 
 	$shop = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_catalog.php');
-	pg_assert_same(2, preg_match_all('/pg_catalog_set_off_sale\(\$current_product_group_id, true\)\) \{\s*return error\(lang\(\'This product is not on sale at the moment\.\'\), 410\) \. pg_catalog_item_gone_link_html\(pg_wishlist_widget_shop_url\(0\)\);/', $shop), 'the shop page, both layouts');
-	pg_assert_same(3, substr_count($shop, 'pg_catalog_set_on_sale_sql()'), 'the two browse lists, featured and new items');
+	pg_assert_same(2, preg_match_all('/if \(\$refusal === \'off sale\'\) \{\s*return error\(lang\(\'This product is not on sale at the moment\.\'\), 410\) \. pg_catalog_item_gone_link_html\(pg_wishlist_widget_shop_url\(0\)\);/', $shop), 'the shop page, both layouts');
+	pg_assert_same(1, substr_count($shop, 'pg_catalog_set_on_sale_sql()'), 'featured and new items');
+	pg_assert_same(1, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/classic_catalog_pages.php'), 'pg_catalog_set_on_sale_sql()'), 'the browse list of both layouts');
 }
 
 function test_classic_catalog_sitemap_leaves_the_set_out()

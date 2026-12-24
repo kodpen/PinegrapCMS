@@ -20,6 +20,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/fx.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/open_deposits.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/aging.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/held_money.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/notify.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/late_fee.php');
 
 function erp_held_money_test_move($day, $position, $currency = 'GBP')
@@ -274,4 +275,39 @@ function test_erp_held_money_in_the_api()
 	foreach (array('unallocated', 'unallocated_off') as $field) {
 		pg_assert_same(3, substr_count($api, "'" . $field . "' =>"), $field);
 	}
+}
+
+// Two invoices of 300.00 due 1 January. The first one's order was paid on the
+// 6th and its receipt lies on the account since the 11th, matched to nothing:
+// it is that payment, not money for the second invoice.
+function test_erp_held_money_of_a_paid_order_covers_no_other_invoice()
+{
+	$docs = array(array('order_id' => 5) + erp_held_money_test_doc(1, '2025-12-01', 30000), array('order_id' => 0) + erp_held_money_test_doc(2, '2025-12-01', 30000));
+	$moves = array(erp_held_money_test_move('2025-12-01', 60000), erp_held_money_test_move('2026-01-11', -30000));
+	$orders = array(array('id' => '5', 'paid_at' => (string) mktime(12, 0, 0, 1, 6, 2026), 'gift_card_short' => '0'));
+	$fee = function ($orders) use ($docs, $moves) {
+		$invoices = array(array('order_id' => 5) + erp_held_money_test_invoice(1, '2026-01-01', 30000), array('order_id' => 0) + erp_held_money_test_invoice(2, '2026-01-01', 30000));
+		$days = erp_held_money_test_days($moves, $docs, erp_held_money_paid_credits($docs, $orders, '2026-01-31'));
+
+		return array_column(erp_held_money_test_fee(erp_late_fee_order_facts($invoices, $orders, array()), $days)['lines'], 'days', 'invoice_id');
+	};
+
+	pg_assert_same(array(1 => 10, 2 => 30), $fee(array()), 'no order is paid: the money covers the one due first');
+	pg_assert_same(array(1 => 5, 2 => 30), $fee($orders), 'the first stops with its payment, the second runs on');
+	pg_assert_same(array(), erp_held_money_paid_credits($docs, $orders, '2026-01-05'), 'not paid yet on that day');
+}
+
+// An invoice that earns no fee yet, as its order is paid at the door and on
+// its way, takes no share of the held money; from its delivery on it does.
+function test_erp_held_money_passes_an_order_on_its_way()
+{
+	$invoices = array(array('order_id' => 5) + erp_held_money_test_invoice(1, '2026-01-01', 30000), array('order_id' => 0) + erp_held_money_test_invoice(2, '2026-01-01', 30000));
+	$fee = function ($owed_from) use ($invoices) {
+		return array_column(erp_held_money_test_fee(erp_late_fee_order_facts($invoices, array(array('id' => '5', 'paid_at' => '0')), $owed_from),
+			array('2026-01-01' => array('GBP' => 30000)))['lines'], 'days', 'invoice_id');
+	};
+
+	pg_assert_same(array(2 => 30), $fee(array()), 'an order like any other takes the money first');
+	pg_assert_same(array(), $fee(array(5 => '2026-03-31')), 'on its way: the money covers the other one');
+	pg_assert_same(array(2 => 10), $fee(array(5 => '2026-01-21')), 'delivered on the 21st: from then on it is covered first');
 }

@@ -5326,6 +5326,7 @@ textarea.pg-fit-text {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 #notifications .pg-bell-run .pg-gather-line-end {
   display: flex;
@@ -6824,6 +6825,9 @@ body.toolbar {
 }
 .pg-assistant-card-take > .pg-icon-button {
   flex: none;
+}
+.pg-assistant-card-take > .pg-assistant-card-row {
+  flex: 1;
 }
 .pg-assistant-card-fold {
   justify-self: start;
@@ -18372,7 +18376,8 @@ html[data-bs-theme="dark"] .ws-group-icon {
   align-items: center;
   gap: 6px;
   width: fit-content;
-  max-width: 44rem;
+  /* Never past the conversation: fit-content alone keeps the longest words. */
+  max-width: min(44rem, calc(100% - 24px));
   margin-inline: auto;
   padding: 5px;
   border-radius: var(--pg-radius-round);
@@ -18385,6 +18390,7 @@ html[data-bs-theme="dark"] .ws-group-icon {
 /* Clear of the rail at the conversation's edge. */
 .ws-has-rail > .ws-news > .ws-news-pill {
   right: calc(12px + 34px);
+  max-width: min(44rem, calc(100% - 58px));
 }
 [dir="rtl"] .ws-has-rail > .ws-news > .ws-news-pill {
   right: 12px;
@@ -18439,10 +18445,23 @@ html[data-bs-theme="dark"] .ws-group-icon {
 .ws-news-pill > .pg-icon-button {
   flex: none;
 }
+/* The name gives way first; on a narrow conversation, where it is not
+   drawn, the button's word does. */
+.ws-news-pill > .pg-button > .ws-news-narrow {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .ws-news-pill .ws-news-narrow {
   display: none;
 }
 @container (max-width: 575.98px) {
+  .ws-news-pill > .ws-news-go {
+    flex: none;
+  }
+  .ws-news-pill > .pg-button {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
   .ws-news-pill .ws-news-wide {
     display: none;
   }
@@ -18478,6 +18497,13 @@ html[data-bs-theme="dark"] .ws-group-icon {
   grid-column: 1 / -1;
   justify-self: end;
   width: min(380px, 100%);
+}
+/* fitBar() in workspace.js takes the chips' words away where the bar is
+   narrow; the still example has no script. */
+@media (max-width: 575.98px) {
+  .pg-look-example .ws-chbar-word {
+    display: none;
+  }
 }
 /* Under 576 px the tabs track takes what the chips leave and its tabs share
    the width (.pg-round). */
@@ -20680,6 +20706,445 @@ button.pg-pill:disabled {
 }
 .ws-poll-withdrawn .ws-poll-option {
   cursor: default;
+}
+/* The stack of agent questions over the message box (drawQuestions()): the
+   card in front and under its lower edge a thin layer for each further
+   question, --ws-qs-n of them in all. --ws-qs-max, how high the card may
+   stand, comes from the script (questionStackRoom()). */
+.ws-qs-host {
+  max-width: var(--ws-flow-col);
+  padding-bottom: .5rem;
+}
+.ws-qs-host:empty {
+  display: none;
+}
+.ws-qs {
+  --ws-card-tone: var(--pg-tone-amber);
+  container: ws-qs / inline-size;
+  position: relative;
+  padding-bottom: calc((var(--ws-qs-n, 1) - 1) * 4px);
+}
+.ws-qs-host > .ws-qs:focus,
+.ws-qs-host > .ws-qs:focus-visible {
+  outline: 0;
+}
+.ws-qs:focus-visible > :is(.ws-qs-card, .ws-qs-fold) {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: 2px;
+}
+.ws-qs-layer {
+  position: absolute;
+  right: calc(var(--ws-qs-k) * 8px);
+  bottom: calc((var(--ws-qs-n) - 1 - var(--ws-qs-k)) * 4px);
+  left: calc(var(--ws-qs-k) * 8px);
+  height: 24px;
+  border-radius: 0 0 var(--pg-radius-card) var(--pg-radius-card);
+  background: color-mix(in srgb, var(--pg-surface-1), var(--pg-fg-body) calc(var(--ws-qs-k) * 3%));
+  box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent);
+}
+.ws-qs-card,
+.ws-qs-fold {
+  position: relative;
+  border-radius: var(--pg-radius-card);
+  background: var(--pg-surface-1);
+  box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent), var(--pg-shadow-float);
+}
+.ws-qs-card {
+  display: flex;
+  flex-direction: column;
+  max-height: var(--ws-qs-max, 50vh);
+  padding: .625rem .875rem .5rem;
+  overflow-y: auto;
+}
+.ws-qs-card > * {
+  flex: none;
+}
+.ws-qs-card .ws-card-head {
+  align-items: center;
+  margin-bottom: .5rem;
+}
+.ws-qs-card .ws-card-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+.ws-qs-card .ws-card-head > .pg-icon-button {
+  margin-inline-start: -.375rem;
+}
+.ws-qs-pager {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  color: var(--pg-fg-2);
+  font-size: var(--pg-text-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ws-qs-pager[hidden] {
+  display: none;
+}
+[dir="rtl"] .ws-qs-pager .bi {
+  transform: scaleX(-1);
+}
+/* The question: a long one scrolls, so the rows keep their room. */
+.ws-qs-asks {
+  --ws-qs-asks-max: max(2.75rem, (var(--ws-qs-max, 50vh) - 11.5rem) / 2);
+  display: flex;
+  align-items: flex-start;
+  gap: .75rem;
+  margin-bottom: .5rem;
+}
+.ws-qs-words {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-height: var(--ws-qs-asks-max);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--pg-fg-emphasis);
+  font-weight: var(--pg-weight-medium);
+  overflow-wrap: anywhere;
+}
+.ws-qs-words:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: 1px;
+}
+.ws-qs-words > :last-child {
+  margin-bottom: 0;
+}
+.ws-poll-figure.ws-qs-picture {
+  flex: none;
+  width: 104px;
+  padding: 4px;
+}
+.ws-qs-picture img {
+  max-height: calc(var(--ws-qs-asks-max) - 8px);
+}
+.ws-qs-picture .ws-poll-picture-count {
+  display: none;
+}
+/* The rows take what the rest of the card leaves and scroll in it. */
+.ws-qs-card > .ws-qs-rows,
+.ws-qs-card > .ws-qs-split {
+  flex: 0 1 auto;
+  min-height: 2.5rem;
+}
+.ws-qs-rows {
+  align-content: start;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+:is(.ws-qs-rows, .ws-qs-words).ws-qs-more {
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 1.5rem), transparent);
+  mask-image: linear-gradient(180deg, #000 calc(100% - 1.5rem), transparent);
+}
+.ws-qs-row {
+  gap: .625rem;
+  overflow: visible;
+}
+.ws-qs-row:hover,
+.ws-qs-row.ws-qs-ticked {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pg-accent) 55%, transparent);
+}
+.ws-qs-row:has(> .ws-qs-mark:focus-visible) {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: -2px;
+}
+.ws-qs-row:has(> .ws-qs-mark:disabled) {
+  box-shadow: none;
+  opacity: .55;
+  cursor: default;
+}
+.ws-qs-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 3px;
+  border: 0;
+  border-radius: 7px;
+  outline: 0;
+  background: var(--pg-surface-1);
+  box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent);
+  color: var(--pg-fg-2);
+  font: inherit;
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+.ws-qs-ticked > .ws-qs-mark {
+  background: var(--pg-accent);
+  box-shadow: none;
+  color: var(--pg-on-accent-fill);
+}
+.ws-qs-row > .ws-poll-thumb {
+  width: 56px;
+  height: 42px;
+}
+/* Every option a picture: the large one beside the rows does not scroll with
+   them; where the card is narrow each row shows its own instead. */
+.ws-qs-split {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: .75rem;
+}
+.ws-poll-figure.ws-qs-large {
+  align-self: start;
+  padding: 4px;
+}
+.ws-qs-large img {
+  height: min(9rem, var(--ws-qs-max, 50vh) - 13rem);
+  min-height: 3.5rem;
+}
+.ws-qs-split .ws-poll-thumb {
+  display: none;
+}
+@container ws-qs (max-width: 28rem) {
+  .ws-qs-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ws-poll-figure.ws-qs-large {
+    display: none;
+  }
+  .ws-qs-split .ws-poll-thumb {
+    display: block;
+  }
+}
+.ws-qs-send {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: .375rem;
+}
+.ws-qs-send > .pg-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.ws-qs-send > .pg-button {
+  flex: none;
+}
+.ws-qs-foot {
+  margin: .5rem -.875rem -.5rem;
+}
+.ws-qs-foot > .pg-button {
+  flex: none;
+}
+/* What a refusal, or a question that left meanwhile, says. */
+.ws-qs-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: .5rem;
+  padding: 4px 4px 4px 10px;
+  border-radius: var(--pg-radius-field);
+  background: color-mix(in srgb, var(--pg-tone-amber) var(--pg-tint-to), transparent);
+  font-size: var(--pg-text-2);
+}
+.ws-qs-note-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ws-qs-note-words {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--pg-fg-2);
+}
+.ws-qs-note > :is(.pg-button, .pg-icon-button) {
+  flex: none;
+}
+.ws-qs-note:last-child {
+  margin-bottom: .25rem;
+}
+/* Folded: one line, the whole of it the button that opens it. */
+.ws-qs-fold {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: .5rem .875rem;
+  border: 0;
+  color: var(--pg-fg-2);
+  font: inherit;
+  text-align: start;
+}
+.ws-qs-fold:hover {
+  background: color-mix(in srgb, var(--pg-surface-1), var(--pg-fg-body) 4%);
+}
+.ws-qs-fold:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: 2px;
+}
+.ws-qs-fold-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--pg-fg-body);
+  font-weight: var(--pg-weight-title);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-qs-fold > .pg-pill {
+  flex: none;
+}
+/* The Workspace takes the ring, and with it every shadow, off what a pointer
+   focused. */
+.ws-qs-host .ws-qs-fold:focus:not(:focus-visible) {
+  box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent), var(--pg-shadow-float);
+}
+.ws-qs-host .ws-qs-mark:focus:not(:focus-visible) {
+  box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ws-qs-in {
+    animation: ws-qs-in .18s ease-out;
+  }
+  .ws-qs-close {
+    animation: ws-qs-close .18s ease-out;
+  }
+}
+@keyframes ws-qs-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes ws-qs-close {
+  from {
+    transform: translateY(-4px);
+  }
+}
+/* The line of an answer (answerLineNode()): the question quiet, the answer
+   strong; opened in place it holds the whole of both, to be read. */
+.ws-answered {
+  container: ws-answered / inline-size;
+  max-width: 50rem;
+  margin: .25rem 0;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--pg-tone-teal) 9%, transparent);
+  font-size: var(--pg-text-2);
+}
+.ws-answered-line {
+  display: flex;
+  align-items: center;
+  padding-inline-end: 6px;
+}
+.ws-answered-go {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 8px 7px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: var(--pg-fg-2);
+  font: inherit;
+  text-align: start;
+}
+[dir="rtl"] .ws-answered-go {
+  padding: 7px 12px 7px 8px;
+}
+.ws-answered-go:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: -2px;
+}
+.ws-answered-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--pg-tone-teal) var(--pg-tint-from), transparent);
+  color: color-mix(in srgb, var(--pg-tone-teal) 75%, var(--pg-fg-emphasis));
+}
+.ws-answered-go > span:not(.ws-answered-mark) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-answered-who {
+  flex: 0 1 auto;
+  max-width: 40%;
+  color: var(--pg-fg-emphasis);
+  font-weight: var(--pg-weight-medium);
+}
+.ws-answered-question {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.ws-answered-answer {
+  flex: 0 1 auto;
+  max-width: 48%;
+  color: var(--pg-fg-emphasis);
+  font-weight: var(--pg-weight-title);
+}
+.ws-answered-go:hover > .ws-answered-question {
+  color: var(--pg-fg-body);
+}
+.ws-answered-open {
+  flex: none;
+}
+.ws-answered-on .ws-answered-open > .bi {
+  transform: rotate(180deg);
+}
+.ws-answered-on :is(.ws-answered-question, .ws-answered-answer) {
+  display: none;
+}
+.ws-answered-on .ws-answered-who {
+  max-width: none;
+}
+.ws-answered-body {
+  display: grid;
+  gap: 8px;
+  padding: 0 12px 8px 42px;
+}
+[dir="rtl"] .ws-answered-body {
+  padding: 0 42px 8px 12px;
+}
+.ws-answered-body[hidden] {
+  display: none;
+}
+.ws-answered-whole {
+  max-height: 40vh;
+  overflow-y: auto;
+  color: var(--pg-fg-emphasis);
+  font-weight: var(--pg-weight-medium);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.ws-answered-body > .ws-poll-answer {
+  background: var(--pg-surface-1);
+  box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent);
+}
+.ws-answered-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: var(--pg-fg-2);
+}
+.ws-answered-foot > .pg-button {
+  margin-inline-start: auto;
+}
+@container ws-answered (max-width: 26rem) {
+  .ws-answered-question {
+    display: none;
+  }
+  .ws-answered-answer {
+    flex: 1 1 0;
+    max-width: none;
+  }
+  .ws-answered-body {
+    padding-inline: 12px;
+  }
 }
 /* The New poll form: an option's parts folded under its label. */
 .ws-poll-form-more {
@@ -25986,6 +26451,46 @@ a.ws-tr-file-face:focus-visible {
   border-radius: 50%;
   background: var(--ws-tf-tone, var(--pg-tone-gray));
 }
+/* "Field" of the Board's Filter: a button drawn as the box's other fields,
+   its list opened under it in the box, so nothing floats over the box. */
+.ws-tf-filter-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  text-align: start;
+}
+@media (pointer: coarse) {
+  .ws-tf-filter-button.pg-input {
+    font-size: var(--pg-text-field-touch);
+    line-height: 1.25;
+  }
+}
+.ws-tf-filter-list {
+  max-height: 260px;
+  margin-top: 4px;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--pg-border-color-translucent);
+  border-radius: var(--pg-radius-chip);
+}
+.ws-tf-filter-list[hidden] {
+  display: none;
+}
+.ws-tf-filter-row {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.ws-tf-filter-row > .ws-tf-dot {
+  margin-right: 0;
+}
+.ws-tf-filter-mark {
+  flex: none;
+  color: var(--pg-fg-3);
+}
 .ws-tf-ellipsis {
   min-width: 0;
   overflow: hidden;
@@ -26765,6 +27270,7 @@ button.ws-tf-pick[aria-expanded="true"] {
 .ws-pp {
   display: block;
   flex: none;
+  max-width: 100%;
   max-height: none;
   overflow: hidden;
   padding: 0;
@@ -31338,6 +31844,10 @@ button.ws-cal-more {
   body.ws-keyboard .ws-channel-card > .ws-ctl {
     display: none;
   }
+  /* The stack too, but for the one whose words are being written in it. */
+  body.ws-keyboard .ws-qs-host:not(:focus-within) {
+    display: none;
+  }
   /* The expanded box (Aa) rides on the keyboard as the one-line box does:
      its 50vh cap reads the layout viewport, so the field alone could take
      what the keyboard leaves and push the tools and Send under it. The
@@ -31811,7 +32321,20 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   display: none;
 }
 .ws-bulk-take > .ws-change-to {
+  flex: 1;
   min-width: 0;
+}
+/* What a row of a card of work came to, in both places the card is drawn. */
+.ws-bulk-mark {
+  display: block;
+  font-weight: 400;
+  color: var(--pg-fg-2);
+}
+.ws-bulk-mark:is(.is-failed, .is-lost, .is-refused, .is-kept) {
+  color: var(--pg-danger-fg-emphasis);
+}
+.ws-bulk-mark.is-done {
+  color: var(--pg-success-fg-emphasis);
 }
 .ws-bulk-take > .pg-icon-button {
   flex: none;
@@ -31826,6 +32349,30 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 }
 .ws-change-to {
   font-weight: 600;
+}
+/* A task's steps on its card, in the channel and in the panel's talk. */
+.ws-change-steps {
+  display: grid;
+  gap: .15rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ws-change-steps li {
+  display: flex;
+  align-items: baseline;
+  gap: .45rem;
+}
+.ws-change-steps li[hidden] {
+  display: none;
+}
+.ws-change-steps li > .bi {
+  flex: none;
+  color: var(--pg-fg-3);
+}
+.ws-change-steps li > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .ws-change-warning {
   margin-top: .35rem;
@@ -42741,6 +43288,12 @@ body.pg-measure-edit .row > .order-2 > .position-sticky > .card,
   gap: 13px;
   padding: 13px 16px;
 }
+/* A row's name is read whole: a long one breaks under itself. The title's own
+   ellipsis needs a box, and an inline title ran past the card instead. */
+.pg-card-inner-row > * > .pg-list-row-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .pg-card-inner-row + .pg-card-inner-row {
   border-top: 1px solid var(--pg-border-color-translucent);
 }
@@ -43230,6 +43783,49 @@ select.pg-input:is([multiple], [size]:not([size="1"])),
   text-decoration: none;
   cursor: pointer;
 }
+/* Under a finger every segment is at least 44 px high, and one with an icon
+   at least 44 px wide, as its word may be hidden. The repeated class goes
+   past the lower heights a screen gives its own strip for a mouse. */
+@media (hover: none), (pointer: coarse) {
+  .pg-seg-item.pg-seg-item.pg-seg-item.pg-seg-item {
+    min-height: 44px;
+  }
+  .pg-seg-item:has(> .bi) {
+    flex-shrink: 0;
+    min-width: 44px;
+  }
+  /* The flow canvas's strip with the layout in it is higher by the segments'
+     frame, and the map standing above it as much further up. */
+  .wsf-strip:has(.wsf-layout) {
+    height: 52px;
+  }
+  .wsf-strip-lift:has(.wsf-layout) ~ .wsf-map {
+    bottom: 76px;
+  }
+  /* Beside the open side card the wider strip ends before it, its tools
+     scrolling in their row. */
+  @media (min-width: 768px) {
+    .wsf-app.wsf-side-open .wsf-strip:has(.wsf-layout) {
+      max-width: calc(100% - 350px);
+    }
+  }
+  /* My calendar's bar stays one row on a 375 px phone: the chosen view shows
+     its icon alone as the others do, its word kept for screen readers. */
+  @container ws-bar (max-width: 400px) {
+    .ws-mycal-screen .ws-bar .pg-seg-icons .pg-seg-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    /* Forced colours drop the thumb and paint this border in its place. */
+    .ws-mycal-screen .ws-bar .pg-seg-icons .pg-seg-item[aria-pressed="true"] {
+      border: 2px solid transparent;
+    }
+  }
+}
 .pg-seg-item.is-active,
 .pg-seg-item[aria-pressed="true"],
 .pg-seg-item[aria-selected="true"],
@@ -43612,10 +44208,23 @@ select.pg-input:is([multiple], [size]:not([size="1"])),
   color: var(--pg-fg-body);
   font-weight: var(--pg-weight-strong);
 }
-/* A long word breaks inside the line rather than running past its card. */
+/* What does not fit breaks inside the line rather than running past its
+   card: the text between first; the start only past 60% of the line. */
+.pg-gather-line > b,
+.pg-gather-line > strong {
+  flex: none;
+  max-width: 60%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .pg-gather-line > .text-break {
   min-width: 0;
   white-space: normal;
+}
+.pg-gather-line > span:not(.pg-gather-line-end) {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .pg-gather-line-end {
   margin-left: auto;
@@ -45227,6 +45836,16 @@ textarea.pg-campaign-text {
 .pg-messages-note {
   margin-bottom: 16px;
 }
+/* On a phone the note's button goes under its sentence, which it would press
+   into a narrow column. */
+@media (max-width: 575.98px) {
+  .pg-messages-note .pg-card-inner-row {
+    flex-wrap: wrap;
+  }
+  .pg-messages-note .pg-text-2 {
+    flex-basis: calc(100% - 60px);
+  }
+}
 /* Channels: inner cards two to a row, every row as high as the highest;
    the whole card is the link to its settings. */
 .pg-messages-channels {
@@ -46565,10 +47184,12 @@ textarea.pg-campaign-text {
   gap: 6px;
   margin-top: 6px;
 }
+/* The field gives way before the button beside it leaves the card. */
 .pg-wa-own {
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  max-width: 100%;
 }
 .pg-wa-own > .pg-input {
   width: 12rem;
@@ -46980,17 +47601,19 @@ textarea.pg-campaign-text {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 24px;
+  max-width: 100%;
+  min-height: 24px;
   padding: 0 3px 0 8px;
   border-radius: 7px;
   background: var(--pg-quiet);
   box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent);
   color: var(--pg-fg-body);
   font-weight: var(--pg-weight-medium);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .ws-bar-tag-remove {
   display: grid;
+  flex: none;
   place-items: center;
   width: 18px;
   height: 18px;
@@ -47018,6 +47641,7 @@ textarea.pg-campaign-text {
 }
 .ws-bar-box-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 .ws-bar-box-body .pg-input {
@@ -50714,6 +51338,143 @@ main#content.pg-install {
 }
 .pg-form-summary-other {
   margin: 8px 0 0 12px;
+}
+
+}
+
+/* ==========================================================================
+   Look A: area tiles.
+   What an application of Application Access may reach (Design examples "Area
+   tiles", api_app_reach_html()): a tile an area, grey for nothing, tinted
+   where it reads, filled where it writes, a dot on the corner where a granted
+   permission moves money; the counts line beside them; the details over
+   them, an area a line; the legend under the list.
+   ========================================================================== */
+@layer custom {
+
+.pg-areas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.pg-area-tiles {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  cursor: inherit;
+}
+.pg-area-tiles:focus-visible {
+  outline: 2px solid var(--pg-primary-ink);
+  outline-offset: 3px;
+}
+.pg-area-tile {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent);
+  color: color-mix(in srgb, var(--pg-fg-2) 60%, transparent);
+  font-size: 14px;
+  line-height: 1;
+}
+.pg-area-tile.is-read {
+  background: color-mix(in srgb, var(--pg-accent) var(--pg-tint-from), transparent);
+  box-shadow: none;
+  color: var(--pg-accent);
+}
+.pg-area-tile.is-write {
+  background: var(--pg-accent);
+  box-shadow: none;
+  color: var(--pg-on-accent-fill);
+}
+.pg-area-tile.has-money::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  inset-inline-end: -2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pg-tone-amber);
+  box-shadow: 0 0 0 2px var(--pg-surface-1);
+}
+.pg-area-sum {
+  color: var(--pg-fg-2);
+  font-size: var(--pg-text-meta);
+}
+
+/* The details, inside the panel's popover. */
+.pg-area-popover {
+  --bs-popover-max-width: 320px;
+}
+.pg-area-popover .popover-body {
+  width: 300px;
+  max-width: 100%;
+}
+.pg-area-details-title {
+  margin-bottom: 6px;
+  color: var(--pg-fg-2);
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-strong);
+}
+.pg-area-details {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--pg-text-2);
+}
+.pg-area-details > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 3.75rem;
+  gap: 12px;
+  padding: 3px 0;
+}
+.pg-area-details > .is-none {
+  color: var(--pg-fg-2);
+}
+.pg-area-level {
+  text-align: end;
+}
+.pg-area-level small {
+  display: block;
+  color: color-mix(in srgb, var(--pg-tone-amber) 70%, var(--pg-fg-emphasis));
+  font-size: var(--pg-text-count);
+}
+.pg-area-count {
+  color: var(--pg-fg-2);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.pg-area-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 10px 16px;
+  border-top: 1px solid var(--pg-border-color);
+  list-style: none;
+  color: var(--pg-fg-2);
+  font-size: var(--pg-text-meta);
+}
+.pg-area-legend > li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.pg-area-legend .pg-area-tile {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  font-size: 11px;
 }
 
 }

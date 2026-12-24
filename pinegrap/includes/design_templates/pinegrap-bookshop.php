@@ -400,7 +400,7 @@ $hours = function ($class = 'row small mb-0') use ($el) {
 };
 
 // The footer, on a dark band: the opening hours, the links, how to reach
-// the shop; under them the payment marks and the copyright.
+// the shop; under them the copyright, centred.
 // The guest parcel lookup (track_shipment.php in the software folder):
 // the order number and the billing e-mail show an order's parcels without
 // signing in.
@@ -461,14 +461,9 @@ $footer = function () use ($el, $para, $link, $icon, $span, $heading, $hours, $c
                     )),
                 )),
             )),
-            $el('div', 'd-flex flex-column flex-md-row justify-content-between align-items-center gap-3 border-top mt-4 pt-4', lang('Footer Bottom'), array(
+            // No payment marks: the text is written once, the shop's methods change.
+            $el('div', 'border-top mt-4 pt-4 text-center', lang('Footer Bottom'), array(
                 $para('© {{year}} {{site_name}}', 'small text-body-secondary mb-0'),
-                $el('p', 'd-flex align-items-center gap-3 fs-4 text-body-secondary mb-0', lang('Payment Methods'), array(
-                    $span(lang('We accept cards, PayPal and bank transfer.'), 'visually-hidden', lang('Text')),
-                    $icon('bi-credit-card-2-front'),
-                    $icon('bi-paypal'),
-                    $icon('bi-bank'),
-                )),
             )),
         )),
     ), array('_attrs' => array($attr('data-bs-theme', 'dark'))));
@@ -1787,7 +1782,7 @@ $pages[] = array(
     'meta_description' => lang('A post from our blog.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Comment'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('New comment on the blog'),
+                                'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('New comment on the blog'), 'title'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('blog_post'),
@@ -1870,7 +1865,7 @@ $pages[] = array(
     'sitemap'  => false,
     // The label is the lower-case noun key: the shared 'Reply' is a verb button.
     'comments' => array('label' => lang('reply'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new reply to your conversation'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new reply to your conversation'), 'topic'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('conversation'),
@@ -2199,6 +2194,7 @@ $pages[] = array_merge($mail_settings, array(
 // inside var().
 $mail_comment_tree = $widget_root(array(
     $el('div', '', lang('Comment List'), array(
+        pg_sw_part_comment_mail_about(),
         $loop(array(
             $mail_box(array(
                 $el('p', 'mb-1', lang('Name Line'), array(
@@ -3698,7 +3694,7 @@ $bookshop_css = implode("\n", array(
 
 return array(
     'name'        => lang('Bookshop'),
-    'version'     => '1.7.1',
+    'version'     => '1.7.3',
     'framework'   => 'bootstrap5',
     'order'       => 40,
     'icon'        => 'bi-book-half',

@@ -504,7 +504,7 @@ $widget_registry[9] = array(
 // Desk skeleton, which is their shape.
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
 
-$pg_ws_rights = pg_dashboard_workspace_rights($user);
+$pg_ws_rights = pg_dashboard_workspace_rights($user, 'dashboard');
 
 $widget_registry[27] = array(
     'title' => lang('My Tasks'),

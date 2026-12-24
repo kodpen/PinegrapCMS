@@ -24,6 +24,6 @@ module: widgets_express_order
 ## Which boxes of the page start with what the order holds?
 - Filled: billing address, custom fields, PO number, referral source, tick boxes, offer code, each recipient's address, arrival date and shipping method.
 - Empty on purpose: the gift card code (applied cards are listed), card data, the payment method. Identity or tax number and tax office come from the member's contact; the order has no column for them.
-- The order note is stored only where `orders.notes` exists, a column no migration adds; its box starts empty.
+- The order note's box starts empty too (`order-buyer-note.md`).
 
 Related: docs/memory/commerce/express-order-quantity-box-width.md, docs/memory/designer/system-widget-change-checklist.md

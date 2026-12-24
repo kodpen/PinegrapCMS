@@ -1131,7 +1131,7 @@ function mp_max_attempts() {
 function mp_product_row($account, $map) {
 
 	$product = db_item("SELECT id, name, price, inventory, inventory_quantity, out_of_stock, enabled,
-			title, taxable, tax_rate, brand
+			title, taxable, tax_rate, brand" . pg_shop_tax_class_sql() . "
 		FROM products WHERE id = '" . e((int)$map['product_id']) . "'");
 
 	if (!$product) {
@@ -1183,6 +1183,7 @@ function mp_product_row($account, $map) {
 		'tracked'     => $tracked,
 		'taxable'     => !empty($product['taxable']),
 		'tax_rate'    => ($product['tax_rate'] === null) ? null : (float)$product['tax_rate'],
+		'tax_class'   => (string)($product['tax_class'] ?? 'standard'),
 		'vat_rate'    => $vat_rate
 	);
 
@@ -1199,15 +1200,17 @@ function mp_product_row($account, $map) {
 // (get_tax_inclusive_price(), the one update_order_item_taxes() uses), with
 // the shop's own country standing in for the buyer's address: a marketplace
 // price is one number for every buyer. Nothing is added when the checkout
-// would add nothing - tax off, product not taxable, country in no zone.
+// would add nothing - tax off, product not taxable, country in no zone and,
+// under "Rates by the buyer's country", not on the EU list either.
 //
-// The zone is the country's (get_default_tax_rate()), not the ERP store's
+// The rate is the shop's own (pg_shop_own_tax_state()), not the ERP store's
 // zone the till uses (local_sale_line_rate()): it is the same source the
 // declared VAT rate is read from (mp_product_vat_rate()), so the price and
 // the rate a listing states always agree.
 //
-// Takes any row that carries price, taxable and tax_rate from products: the
-// queue's product, a listing's product, the mapping screen's row.
+// Takes any row that carries price, taxable, tax_rate and tax_class
+// (pg_shop_tax_class_sql()) from products: the queue's product, a listing's
+// product, the mapping screen's row.
 function mp_product_price($product) {
 
 	$tax = mp_shop_tax_state();
@@ -1215,9 +1218,10 @@ function mp_product_price($product) {
 	return get_tax_inclusive_price(
 		isset($product['price']) ? $product['price'] : 0,
 		isset($product['taxable']) ? $product['taxable'] : 0,
-		isset($product['tax_rate']) ? $product['tax_rate'] : null,
+		mp_product_tax_rate($product, $tax),
 		$tax['zone_rate'],
-		$tax['enabled']
+		$tax['enabled'],
+		defined('BASE_CURRENCY_CODE') ? pg_currency_minor_step(BASE_CURRENCY_CODE) : 1
 	);
 
 }
@@ -1230,24 +1234,32 @@ function mp_product_vat_rate($product) {
 
 	return mp_applied_vat_rate(
 		isset($product['taxable']) ? $product['taxable'] : 0,
-		isset($product['tax_rate']) ? $product['tax_rate'] : null,
+		mp_product_tax_rate($product, $tax),
 		$tax['zone_rate'],
 		$tax['enabled']
 	);
 
 }
 
-// Whether the shop charges tax and its country's zone rate (false in no
-// zone, or when tax is off): the inputs both the price and the VAT rate a
-// marketplace is told are built from.
+// The rate a product brings to the shop's tax: its own, or its rate class's
+// where the shop's rate comes from the EU list. null for the shop's rate.
+function mp_product_tax_rate($product, $tax) {
+
+	return pg_shop_own_product_rate($tax, isset($product['tax_rate']) ? $product['tax_rate'] : null,
+		(string)($product['tax_class'] ?? 'standard'));
+
+}
+
+// Whether the shop charges tax and its own rate (pg_shop_own_tax_state();
+// zone_rate is false where the shop has none, or when tax is off): the
+// inputs both the price and the VAT rate a marketplace is told are built from.
 function mp_shop_tax_state() {
 
 	$enabled = defined('ECOMMERCE_TAX') && ECOMMERCE_TAX == true;
 
-	return array(
-		'enabled'   => $enabled,
-		'zone_rate' => ($enabled && function_exists('get_default_tax_rate')) ? get_default_tax_rate() : false
-	);
+	return array('enabled' => $enabled) + ($enabled
+		? pg_shop_own_tax_state()
+		: array('country' => '', 'zone_rate' => false, 'list_country' => '', 'date' => date('Y-m-d')));
 
 }
 
@@ -1257,8 +1269,8 @@ function mp_shop_tax_state() {
 //
 // null when tax is off: the shop then charges the stored price as it is, so
 // that price is final with any VAT already inside, and the drivers declare
-// the product's own or the zone's rate as they always did. 0 when the price
-// carries no tax - product not taxable, or the country in no zone, whatever
+// the product's own or the shop's rate as they always did. 0 when the price
+// carries no tax - product not taxable, or the shop with no rate, whatever
 // rate the product has of its own. Otherwise get_effective_tax_rate().
 function mp_applied_vat_rate($taxable, $product_rate, $zone_rate, $tax_enabled) {
 

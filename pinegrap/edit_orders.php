@@ -450,7 +450,11 @@ if (!empty($_POST['orders'])) {
             }
 
             if ($bulk_deleted['busy'] > 0) {
-                $liveform_view_orders->add_warning(h(lang(array('string' => '{var:1} order(s) were not deleted: they are being cancelled or restored at this moment.', 'vars' => array(pg_format_number($bulk_deleted['busy'], 0))))));
+                $liveform_view_orders->add_warning(h(lang(array('string' => '{var:1} order(s) were not deleted: they are being cancelled, restored or paid at this moment.', 'vars' => array(pg_format_number($bulk_deleted['busy'], 0))))));
+            }
+
+            foreach ($bulk_deleted['payments'] as $bulk_payment) {
+                $liveform_view_orders->add_warning(h($bulk_payment));
             }
 
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_delete_stock.php');
@@ -483,12 +487,16 @@ if (!empty($_POST['orders'])) {
             // What became of the subscriptions the cancelled orders started.
             $bulk_subscription_notices = array();
             // The orders left as they are, by reason, each by its number.
-            $bulk_left = array('already' => array(), 'incomplete' => array(), 'shipped' => array(), 'busy' => array(), 'gone' => array(), 'failed' => array());
+            $bulk_left = array('already' => array(), 'incomplete' => array(), 'shipped' => array(), 'busy' => array(), 'money_elsewhere' => array(), 'gone' => array(), 'failed' => array());
             // The cancelled orders with their refund outcome, for the money
             // notices below (pg_order_bulk_cancel_refunds()).
             $bulk_cancelled_refunds = array();
             // The cancelled orders whose stock went back.
             $bulk_put_back = array();
+            // The one switch for the bookings the orders are the deposits of,
+            // null when the question drew none; what became of each.
+            $bulk_cancel_booking = pg_order_cancel_stock_asked($_POST['cancel_booking_shown'] ?? '', $_POST['cancel_booking'] ?? '');
+            $bulk_bookings = array();
 
             foreach ($_POST['orders'] as $order_id) {
                 $bulk_order = db_item("SELECT id, order_number, status FROM orders WHERE id = '" . (int) $order_id . "'");
@@ -503,7 +511,12 @@ if (!empty($_POST['orders'])) {
                     (int) $order_id,
                     '',                       // operator-typed reason not collected for bulk
                     true,                     // is_admin
-                    $cancel_admin_user_id
+                    $cancel_admin_user_id,
+                    null,
+                    null,
+                    null,
+                    false,                    // money that pays another invoice is confirmed on the order's screen
+                    $bulk_cancel_booking
                 );
                 if ($res['status'] === 'success') {
                     pg_audit_record('cancel', 'orders', $order_id, $audit_before);
@@ -514,11 +527,15 @@ if (!empty($_POST['orders'])) {
                         'order'         => ((array) db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'")) + array('id' => (int) $order_id),
                         'refund_status' => (string) ($res['refund_status'] ?? ''),
                     );
+                    if (is_array($res['booking'] ?? null)) {
+                        $bulk_bookings[] = $res['booking'];
+                    }
                     $bulk_subscription_notices = array_merge($bulk_subscription_notices, pg_order_subscriptions_cancel_notices($res['subscriptions'] ?? array()));
                 }
                 switch ($res['status']) {
                     case 'success':   $bulk_cancelled++; break;
                     case 'already':
+                    case 'money_elsewhere':
                     case 'shipped':
                     case 'busy':      $bulk_left[$res['status']][] = pg_order_log_number((array) $bulk_order); break;
                     case 'not_found': $bulk_left['gone'][] = (string) (int) $order_id; break;
@@ -555,6 +572,9 @@ if (!empty($_POST['orders'])) {
             };
             foreach ($bulk_subscription_notices as $subscription_notice) {
                 $liveform_view_orders->{$subscription_notice['warning'] ? 'add_warning' : 'add_notice'}($subscription_notice['html']);
+            }
+            foreach (pg_booking_deposit_bulk_notices($bulk_bookings, $user) as $booking_notice) {
+                $liveform_view_orders->{$booking_notice['warning'] ? 'add_warning' : 'add_notice'}($booking_notice['html']);
             }
             if ($bulk_refunds['refunded']) {
                 $liveform_view_orders->add_notice(lang(array(

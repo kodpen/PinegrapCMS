@@ -8,15 +8,17 @@ description: Start file of the counter sale notes (Create Order, add_order.php, 
 
 ## Which note holds what?
 - The cart and what completion writes, quantities 0 to 9999, the stock limit: `counter-sale-cart-session.md`.
+- Cash rounded to the smallest coin: `counter-sale-cash-rounding.md`.
 - Cash received short of the total, the next product's quantity: `counter-sale-cash-and-add-quantity.md`.
 - Currency (the store's base, never the operator's market): `counter-sale-base-currency.md`.
 - A currency without decimals (whole yen): `counter-sale-whole-units.md`.
 - Back orders sold past the stock: `counter-sale-back-orders.md`.
-- Tax switched off in Commerce: `counter-sale-tax-switched-off.md`.
+- Tax switched off in Commerce: `counter-sale-tax-switched-off.md`; a sale to a tax-exempt buyer: `counter-sale-tax-exempt.md`.
 - The site checkout's line stages, rights, gift cards refused: `counter-sale-site-line-stages.md`.
 - Focus and keyboard on the Create Order screen: `counter-sale-keyboard-focus.md`; on a phone: `counter-sale-phone.md`.
 - The buyer's phone on the order, and who does not write to it: `counter-sale-buyer-phone.md`.
 - The order screen of a counter sale (Walk-in customer, Sold by, Payment): `counter-sale-order-screen.md`.
+- Which address the sale's e-mails go to, and the mail when it is paid later: `order-mails-contact-address.md`.
 - Goods brought back, recorded by staff: `counter-sale-returns.md`.
 - What the second bug hunt fixed and read clean: `counter-sale-2-hunt.md`.
 

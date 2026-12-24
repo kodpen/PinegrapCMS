@@ -649,15 +649,16 @@ function pg_consent_checkout_person($email, $user_id, $contact_id)
  * @param mixed $ghost   $_SESSION['software']['ghost']
  * @param mixed $phone   the billing phone number written to the order
  * @param mixed $posted  the posted opt_in_sms, '1' when ticked
+ * @param mixed $country the billing country written to the order
  * @return array  "channel:purpose" => bool, for pg_consent_log_checkout()
  */
-function pg_consent_checkout_sms_answers($shown, $ghost, $phone, $posted)
+function pg_consent_checkout_sms_answers($shown, $ghost, $phone, $posted, $country = '')
 {
     if ($ghost || !is_scalar($shown) || ((string) $shown !== '1')) {
         return array();
     }
 
-    return pg_consent_sms_answers(true, pg_consent_sms_number_known($phone), $posted);
+    return pg_consent_sms_answers(true, pg_consent_sms_number_known($phone, $country), $posted);
 }
 
 /**
@@ -714,12 +715,13 @@ function pg_consent_sms_offered($has_number, $sms_ready = null)
  * Whether a stored or posted number is one an SMS can go to
  * (pg_sms_number()). Pure.
  *
- * @param mixed $number  contacts.mobile_phone, or the posted value
+ * @param mixed        $number  contacts.mobile_phone, or the posted value
+ * @param string|array $country the person's, as pg_sms_number() takes it
  * @return bool
  */
-function pg_consent_sms_number_known($number)
+function pg_consent_sms_number_known($number, $country = '')
 {
-    return function_exists('pg_sms_number') && is_scalar($number) && (pg_sms_number((string) $number) !== '');
+    return function_exists('pg_sms_number') && is_scalar($number) && (pg_sms_number((string) $number, $country) !== '');
 }
 
 /**
@@ -817,20 +819,15 @@ function pg_consent_sms_checkout_row($form)
 }
 
 /**
- * The mobile number a contact holds, '' for none.
+ * Whether a contact holds a mobile number an SMS can go to, read by the
+ * contact's own country (pg_sms_contact_number()).
  *
  * @param int $contact_id
- * @return string
+ * @return bool
  */
-function pg_consent_sms_contact_number($contact_id)
+function pg_consent_sms_contact_known($contact_id)
 {
-    $contact_id = (int) $contact_id;
-
-    if ($contact_id <= 0) {
-        return '';
-    }
-
-    return (string) db_value("SELECT mobile_phone FROM contacts WHERE id = '" . $contact_id . "'");
+    return function_exists('pg_sms_contact_number') && (pg_sms_contact_number((int) $contact_id) !== '');
 }
 
 
@@ -925,6 +922,8 @@ function pg_privacy_erase_tables()
             'card_ref'   => '',
             'card_last4' => '',
             'user_id'    => 0,
+            // The entry goes with the address book.
+            'address_book_id' => null,
         )),
         // The ERP audit trail's lines of the person's current account, and
         // those with their e-mail address: the name goes, the row stays (_pg_privacy_erase_apply_erp_audit_log()).
@@ -967,11 +966,19 @@ function pg_privacy_erase_tables()
             'form_data' => '',
         )),
         'erp_waybills' => array('find' => array('account_id' => 'account_ids'), 'action' => 'anonymise', 'fields' => array(
-            'ship_to_title'    => '{name}',
-            'ship_to_address'  => '',
-            'ship_to_district' => '',
-            'ship_to_city'     => '',
-            'ship_to_state'    => '',
+            'ship_to_title'      => '{name}',
+            'ship_to_address'    => '',
+            'ship_to_district'   => '',
+            'ship_to_city'       => '',
+            'ship_to_state'      => '',
+            'account_title'      => '{name}',
+            'account_tax_number' => '',
+            'account_tax_office' => '',
+            'account_address'    => '',
+            'account_district'   => '',
+            'account_city'       => '',
+            'account_state'      => '',
+            'account_postcode'   => '',
         )),
         // The log of the e-mails a document went out in: the address and the
         // covering text that greets the person. A company's document sent to
@@ -1083,6 +1090,8 @@ function pg_privacy_erase_tables()
         'form_signatures'              => array('find' => array('form_id' => 'form_ids'), 'action' => 'delete', 'fields' => array()),
         // The names a record had before (a title can name the person).
         'form_old_address'             => array('find' => array('form_id' => 'form_ids'), 'action' => 'delete', 'fields' => array()),
+        // The names its replaced files had (a file can be named after the person).
+        'form_old_file'                => array('find' => array('form_id' => 'form_ids'), 'action' => 'delete', 'fields' => array()),
         // The SEO audit of the person's records: their scores, findings and
         // the links on and to them (_pg_privacy_erase_apply_seo_record()).
         'seo_record'                   => array('find' => array('submitted_form_id' => 'form_ids'), 'action' => 'delete', 'fields' => array()),
@@ -1128,7 +1137,7 @@ function pg_privacy_erase_tables()
         // A booking stays on the staff agenda without naming the person; a
         // live one still to come is cancelled first, so its slot opens
         // (_pg_privacy_erase_apply_bookings()).
-        'bookings' => array('find' => array('user_id' => 'user_ids', 'email' => 'emails'), 'action' => 'anonymise', 'fields' => array(
+        'bookings' => array('find' => array('user_id' => 'user_ids', 'email' => 'emails', 'id' => 'booking_ids'), 'action' => 'anonymise', 'fields' => array(
             'name'         => '{name}',
             'email'        => '{token}',
             'phone'        => '',
@@ -1182,7 +1191,7 @@ function pg_privacy_erase_tables()
         'email_recipients'             => array('find' => array('contact_id' => 'contact_ids', 'email_address' => 'emails'), 'action' => 'delete', 'fields' => array()),
         'mail_outbox'                  => array('find' => array('recipient' => 'emails'), 'action' => 'delete', 'fields' => array()),
         'mail_bounces'                 => array('find' => array('address' => 'bounce_keys'), 'action' => 'delete', 'fields' => array()),
-        'sms_outbox'                   => array('find' => array('recipient' => 'phones'), 'action' => 'delete', 'fields' => array()),
+        'sms_outbox'                   => array('find' => array('recipient' => 'phones', 'id' => 'booking_sms_ids'), 'action' => 'delete', 'fields' => array()),
         'whatsapp_outbox'              => array('find' => array('recipient' => 'phones', 'contact_id' => 'contact_ids'), 'action' => 'delete', 'fields' => array()),
         'whatsapp_inbox'               => array('find' => array('from_number' => 'phones', 'contact_id' => 'contact_ids'), 'action' => 'delete', 'fields' => array()),
         'chat_messages'                => array('find' => array('conversation_id' => 'conversation_ids'), 'action' => 'delete', 'fields' => array()),
@@ -1406,6 +1415,7 @@ function pg_privacy_erase_labels()
         'form_data'                    => lang('Form answers'),
         'form_signatures'              => lang('Signatures'),
         'form_old_address'             => lang('Earlier record addresses'),
+        'form_old_file'                => lang('Earlier file names of records'),
         'seo_record'                   => lang('SEO audit of records'),
         'application_reviews'          => lang('Reviews of applications'),
         'application_entries'          => lang('Applications'),
@@ -1573,7 +1583,9 @@ function pg_privacy_customer_keys(array $emails, array $contact_ids)
  * contact or address is the company's and stays.
  *
  * @param array $found  see pg_privacy_export_find()
- * @return array  user_ids, contact_ids, emails, tokens, phones, order_ids,
+ * @return array  user_ids, of which member_ids cannot have entered a record in
+ *                the panel (pg_privacy_member_accounts()),
+ *                contact_ids, emails, tokens, phones, order_ids,
  *                form_ids, of which gone_form_ids are deleted and
  *                kept_form_ids stay with other people's answers (threads,
  *                pg_privacy_kept_threads()), account_ids,
@@ -1593,12 +1605,14 @@ function pg_privacy_erase_scope(array $found)
     // Several people share the address: who is meant, and the addresses that
     // stand for them alone where a record says nothing else.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_forms.php');
     $meant = isset($found['meant']) ? $found['meant'] : null;
     $plain = (is_array($meant) && !$meant['address_only']) ? $meant['own'] : $person['emails'];
 
     $scope = array(
         'meant'            => $meant,
         'user_ids'         => $person['user_ids'],
+        'member_ids'       => pg_privacy_member_accounts($person['user_ids']),
         'contact_ids'      => $person['contact_ids'],
         'emails'           => $person['emails'],
         'actors'           => isset($person['actors']) ? $person['actors'] : array(),
@@ -1626,6 +1640,8 @@ function pg_privacy_erase_scope(array $found)
 'prototype_link_ids' => array(),
         'document_mail_ids' => array(),
         'erp_audit_ids'    => array(),
+        'booking_ids'      => array(),
+        'booking_sms_ids'  => array(),
         'customer_keys'    => pg_privacy_customer_keys($plain, $person['contact_ids']),
         // The bounce record keys an IDN domain in punycode; an old row may
         // hold the Unicode spelling.
@@ -1653,15 +1669,10 @@ function pg_privacy_erase_scope(array $found)
     }
 
     // Form submissions are the person's by their contact, or when their
-    // account sent them from the site for nobody else: a record entered in
-    // the panel or imported keeps the staff member in user_id and records no
-    // visitor address, and one filled in for somebody else names that
-    // person's contact.
-    $by_user = _pg_privacy_export_in('user_id', $scope['user_ids']);
-    $where = _pg_privacy_export_any(array(
-        _pg_privacy_export_in('contact_id', $scope['contact_ids']),
-        ($by_user !== '') ? "(" . $by_user . " AND (contact_id = 0) AND (ip_address <> 0))" : '',
-    ));
+    // account sent them from the site for nobody else
+    // (pg_privacy_own_forms_sql()); one filled in for somebody else names
+    // that person's contact.
+    $where = pg_privacy_export_forms_where($scope['user_ids'], $scope['contact_ids'], array(), '', $scope['member_ids']);
 
     if ($where !== '') {
         $scope['form_ids'] = _pg_privacy_export_ids(db_values("SELECT id FROM forms WHERE " . $where));
@@ -1780,7 +1791,7 @@ function pg_privacy_erase_scope(array $found)
     $rows = array_values($found['contacts']);
 
     if ($scope['order_ids']) {
-        $rows = array_merge($rows, db_items("SELECT billing_phone_number FROM orders WHERE " . _pg_privacy_export_in('id', $scope['order_ids'])));
+        $rows = array_merge($rows, db_items("SELECT billing_phone_number, billing_country FROM orders WHERE " . _pg_privacy_export_in('id', $scope['order_ids'])));
     }
 
     $scope['phones'] = pg_privacy_export_phones($rows);
@@ -1793,6 +1804,16 @@ function pg_privacy_erase_scope(array $found)
     // Satisfaction survey answers are found by the hash of the address or
     // number they went to, as well as by the contact.
     $scope['feedback_hashes'] = pg_feedback_person_hashes(array_merge($scope['emails'], $scope['phones']));
+
+    // Bookings made by phone for somebody without an e-mail address, and the
+    // text messages about any of the person's bookings.
+    if (pg_booking_ready()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_phone_person.php');
+
+        $scope['booking_ids'] = pg_booking_ids_by_phone(array_values($found['contacts']));
+        $where = pg_privacy_erase_where(array('user_id' => 'user_ids', 'email' => 'emails', 'id' => 'booking_ids'), $scope, 'bookings');
+        $scope['booking_sms_ids'] = ($where !== '') ? pg_booking_sms_ids(_pg_privacy_export_ids(db_values("SELECT id FROM bookings WHERE " . $where))) : array();
+    }
 
     // Lead and sign-up rows of the ad services have no order: they are found
     // by the person's e-mail hashed as the queue hashes it.
@@ -2719,7 +2740,9 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
  *                wtables (the Data table rows linked to the submissions, see
  *                pg_privacy_wtable_form_tables()), threads (see
  *                pg_privacy_kept_threads()), bookings (those still to come,
- *                pg_privacy_erase_coming_bookings()),
+ *                pg_privacy_erase_coming_bookings()), unsure_forms (the
+ *                submissions of an account that is or was staff, left as
+ *                they are, pg_privacy_unsure_forms()),
  *                requests (the open ones that hold the erasure), links (see
  *                pg_privacy_erase_live_links()), erp_audit_left (the ERP
  *                audit trail lines that keep a shared address)
@@ -2727,7 +2750,7 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
 function pg_privacy_erase(array $input, array $operator, $apply = false, $let_through = 0)
 {
     $found = pg_privacy_export_find($input);
-    $result = array('status' => 'ok', 'found' => $found, 'tables' => array(), 'wtables' => array(), 'threads' => array(), 'bookings' => array());
+    $result = array('status' => 'ok', 'found' => $found, 'tables' => array(), 'wtables' => array(), 'threads' => array(), 'bookings' => array(), 'unsure_forms' => array());
 
     // The checks also cover the accounts that hold one of the person's
     // addresses without being tied to them (a contact opened by id that has an
@@ -2794,6 +2817,7 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     $result['wtables'] = $scope['wtable_form_rows'];
     $result['threads'] = $scope['threads'];
     $result['bookings'] = pg_privacy_erase_coming_bookings($scope, time());
+    $result['unsure_forms'] = pg_privacy_unsure_forms($scope);
     $result['tables'] = pg_privacy_erase_run($scope, false);
     $result['left'] = pg_privacy_address_left();
 
@@ -3068,6 +3092,27 @@ function _pg_privacy_erase_unproven_requests(array $scope)
 
     if (($where !== '') && pg_schema_has('privacy_requests', 'received_at')) {
         db("DELETE FROM privacy_requests WHERE (" . $where . ") AND (received_at = 0)");
+    }
+}
+
+/**
+ * An automatic campaign is one person's e-mail: its own row holds the text
+ * as it was filled in, the name, the booked service and the links with it.
+ * Without its recipient it keeps its dates for the reports and says nothing
+ * of the person; one still waiting is cancelled. A bulk campaign's text is
+ * everybody's and stays.
+ */
+function _pg_privacy_erase_apply_email_recipients($where, array $fields, array $scope, $name)
+{
+    $ids = _pg_privacy_export_ids((array) db_values("SELECT DISTINCT email_campaign_id FROM email_recipients WHERE " . $where));
+
+    _pg_privacy_erase_write('email_recipients', $where, $fields, $name);
+
+    foreach (array_chunk($ids, 500) as $chunk) {
+        db("UPDATE email_campaigns
+            SET subject = '" . e($name) . "', body = '', status = IF(status IN ('ready', 'paused'), 'cancelled', status)
+            WHERE (type = 'automatic') AND " . _pg_privacy_export_in('id', $chunk) . "
+                AND NOT EXISTS (SELECT 1 FROM email_recipients WHERE email_recipients.email_campaign_id = email_campaigns.id)");
     }
 }
 

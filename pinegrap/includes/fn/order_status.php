@@ -327,10 +327,10 @@ function pg_order_unmark_paid_sql($order_id)
 function pg_order_unpaid_log_text($order_number, $user_id)
 {
     if ((int) $user_id > 0) {
-        return lang(array('string' => 'Order (#{var:1}) waits for its payment again: Payment Received was taken back.', 'vars' => array((string) $order_number)));
+        return pg_log_lang(array('string' => 'Order (#{var:1}) waits for its payment again: Payment Received was taken back.', 'vars' => array((string) $order_number)));
     }
 
-    return lang(array('string' => 'Order (#{var:1}) waits for its payment again: its invoice is no longer paid.', 'vars' => array((string) $order_number)));
+    return pg_log_lang(array('string' => 'Order (#{var:1}) waits for its payment again: its invoice is no longer paid.', 'vars' => array((string) $order_number)));
 }
 
 /**

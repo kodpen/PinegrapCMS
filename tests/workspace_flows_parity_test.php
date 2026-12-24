@@ -2354,7 +2354,7 @@ function workspace_flows_parity_table()
 			array(array('task'), 3, 'condition box: a task (status, priority, due date)'),
 		),
 		'record_fields' => array(
-			array(workspace_flows_parity_prefixed('product', 'name title short_description full_description details meta_description meta_keywords keywords brand gtin mpn google_product_category price enabled taxable tax_rate vat_exemption_code shippable free_shipping extra_shipping_cost weight length width height track_stock backorder out_of_stock_message minimum_quantity maximum_quantity reward_points order_receipt_message custom_field_1 custom_field_2 custom_field_3 custom_field_4 notes compare_at_price address'), 3, 'condition box: a field of a product'),
+			array(workspace_flows_parity_prefixed('product', 'name title short_description full_description details meta_description meta_keywords keywords brand gtin mpn google_product_category price enabled taxable tax_rate vat_exemption_code shippable free_shipping extra_shipping_cost weight length width height track_stock backorder out_of_stock_message minimum_quantity maximum_quantity reward_points order_receipt_message custom_field_1 custom_field_2 custom_field_3 custom_field_4 notes compare_at_price address barcode hs_code origin_country preorder_date bundle bundle_pricing bundle_discount_bp gives_tickets primary_weight_points secondary_weight_points container_required preparation_time selection_type default_quantity tax_class'), 3, 'condition box: a field of a product'),
 			array(array('stock.quantity'), 3, 'condition box: a product\'s stock'),
 			array(workspace_flows_parity_prefixed('order', 'status notes po_number custom_field_1 custom_field_2 tracking_numbers'), 3, 'condition box: a field of an order'),
 			array(workspace_flows_parity_prefixed('contact', 'salutation first_name last_name suffix nickname company title department office_location email opt_in phone business_phone business_fax website address_1 address_2 city state zip country home_address_1 home_address_2 home_city home_state home_zip home_country home_phone home_fax lead_source tax_number tax_office description member_id expiration_date'), 3, 'condition box: a field of a contact'),
@@ -2438,7 +2438,9 @@ function workspace_flows_parity_table()
 		),
 		'change_fields' => array(
 			array(array('order.cancellation_reason'), 3, 'change box: the reason an order is cancelled (no column of its own, so no condition reads it)'),
+			array(array('order.cancel_booking'), 3, 'change box: whether the booking an order is the deposit of is cancelled with it (no column of its own, so no condition reads it)'),
 			array(array('form.answers'), 3, 'change box: a submission\'s answers, a set of fields (no condition reads them)'),
+			array(array('product.stock_by_location', 'product.shelf', 'product.bundle_items'), 3, 'change box: a product\'s stock and shelves by location and a bundle\'s products, sets of values (no condition reads them)'),
 			array(array('product.images', 'product.options', 'product.market_prices', 'product.zone_ids'), 3, 'change box: a product\'s pictures, options, prices by market and shipping zones, sets of values written whole (no condition reads them)'),
 		),
 		'digest_filters' => array(

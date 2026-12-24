@@ -107,8 +107,13 @@ foreach (explode(',', (string) post_value('erp_overdue_notify_recipients')) as $
 }
 
 // The typed next numbers: checked here, and written only when nothing above
-// is refused (includes/erp/numbering_start.php).
-erp_next_numbers_save($liveform, $_POST, $erp_default_series_value, (string) post_value('erp_number_style'));
+// is refused (includes/erp/numbering_start.php). The start of the fiscal year
+// is saved further down, and it says which year's counter they belong to; a
+// refused one has its own error and stops the save.
+$erp_fiscal_year_posted = in_array('fiscal_year', $erp_settings_cards, true)
+    ? erp_fiscal_year_start_check($_POST['erp_fiscal_year_day'], $_POST['erp_fiscal_year_month'])['start']
+    : 0;
+erp_next_numbers_save($liveform, $_POST, $erp_default_series_value, (string) post_value('erp_number_style'), ($erp_fiscal_year_posted > 0) ? $erp_fiscal_year_posted : null);
 
 if ($liveform->check_form_errors()) {
     return;
@@ -173,6 +178,12 @@ if ($liveform->check_form_errors()) {
     if (waf_table_has_column('config', 'erp_tax2_name')) {
         $sql_erp_due .= "
             erp_tax2_name = '" . escape(mb_substr(trim((string) post_value('erp_tax2_name')), 0, 30)) . "',";
+    }
+
+    // Cash rounding, only where the pane drew its switch.
+    if (post_value('cash_rounding_shown') == 1) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_rounding.php');
+        pg_cash_rounding_save(post_value('cash_rounding') == 1);
     }
 
     // What the till shows (4.74): 'gross' or 'net', nothing else.

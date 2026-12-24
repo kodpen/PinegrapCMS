@@ -24,8 +24,8 @@
 //     group and writes an opt_in row because an operator is looking at a person
 //     and deciding; an endpoint importing a marketplace's buyer list has no such
 //     decision to pass on. The one group a create files the record in
-//     (contact_group_id) is the exception, and it is recorded as not opted in
-//     unless opt_in=true is sent.
+//     (contact_group_id) is the exception, and its list's choice is recorded
+//     only when opt_in is sent.
 //   member_id and expiration_date   Membership identity, issued by the
 //     membership system and looked up by it. A machine assigning one would be
 //     writing somebody a key.
@@ -58,6 +58,8 @@ function api_customer_present($row) {
 		'first_name' => $row['first_name'],
 		'last_name'  => $row['last_name'],
 		'email'      => $row['email_address'],
+		'opt_in'     => ((int)($row['opt_in'] ?? 0) === 1),
+		'opt_in_unasked' => ((int)($row['opt_in_unasked'] ?? 0) === 1),
 		'company'    => $row['company'],
 		'phone'      => api_customer_phone($row),
 		'address' => array(
@@ -285,6 +287,7 @@ function api_customer_select() {
 
 	return "SELECT contacts.id, contacts.member_id, contacts.first_name, contacts.last_name,
 			contacts.email_address, contacts.company,
+			" . api_customer_opt_in_select_sql(pg_contact_unasked_ready()) . "
 			contacts.mobile_phone, contacts.business_phone, contacts.home_phone,
 			contacts.business_address_1, contacts.business_city,
 			contacts.business_state, contacts.business_zip_code, contacts.business_country,
@@ -292,6 +295,15 @@ function api_customer_select() {
 			contacts.affiliate_approved, contacts.affiliate_name, contacts.affiliate_code, contacts.affiliate_commission_rate,
 			" . api_customer_suppressed_sql(pg_mail_bounces_ready(), pg_mail_bounce_idn_aliases()) . " AS email_suppressed,
 			" . api_customer_score_sql(api_customer_scores_ready());
+
+}
+
+// The opt-in columns of the Customer answer: the contact's own switch for
+// campaign e-mail, and the mark of one that is off only because nobody asked;
+// 0 before the upgrade has added its column. Pure.
+function api_customer_opt_in_select_sql($ready) {
+
+	return 'contacts.opt_in, ' . ($ready ? 'contacts.opt_in_unasked' : '0 AS opt_in_unasked') . ',';
 
 }
 
@@ -815,6 +827,7 @@ function api_subscription_present($row, $order_data = false) {
 		// A price change told but not charged yet, named as the webhooks do.
 		'new_amount'     => $told['new_amount'],
 		'new_amount_date' => $told['new_amount_date'],
+		'new_amount_reason' => $told['new_amount_reason'],
 		'retry_count'    => (int)$row['retry_count'],
 		'card_last4'     => $order_data ? (string)$row['card_last4'] : null,
 		'actions'        => array_values(array_diff(pg_subscription_customer_actions($row), array('update_card'))),
@@ -844,6 +857,7 @@ function api_subscription_schema() {
 		'next_charge_at' => 'datetime?',
 		'new_amount'     => 'integer?',
 		'new_amount_date' => 'date?',
+		'new_amount_reason' => 'string?',
 		'retry_count'    => 'integer',
 		'card_last4'     => 'string?',
 		'actions'        => 'string[]',
@@ -964,6 +978,8 @@ function api_customer_schema() {
 		'first_name' => 'string?',
 		'last_name'  => 'string?',
 		'email'      => 'string?',
+		'opt_in'     => 'boolean',
+		'opt_in_unasked' => 'boolean',
 		'company'    => 'string?',
 		'phone'      => 'string?',
 		'address'    => array(
@@ -1161,6 +1177,16 @@ function api_customers_create($params) {
 
 	$set[] = "timestamp = '" . time() . "'";
 
+	// No opt_in sent: nobody was asked, so the customer is neither subscribed
+	// nor a refusal of its address.
+	$asked = (api_customer_opt_in_sent($params) !== null);
+
+	if (!$asked) {
+
+		$set[] = pg_contact_opt_in_sql(false, true, 0);
+
+	}
+
 	api_dry_run_stop('created', 'customer', array('fields' => count($set)));
 
 	api_exec("INSERT INTO contacts SET " . implode(', ', $set));
@@ -1169,12 +1195,13 @@ function api_customers_create($params) {
 
 	api_customer_sync_opt_in($id, isset($params['email']) ? $params['email'] : '', api_customer_opt_in_sent($params));
 
-	// An address without an opt_in: one its contacts opted out stays so.
-	if ((api_customer_opt_in_sent($params) === null) && isset($params['email'])) {
+	// An address without an opt_in: one its contacts opted out stays so. The
+	// 0 the customer itself starts with is no opt-out.
+	if (!$asked && isset($params['email'])) {
 
 		require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 
-		pg_email_keep_opt_out($id, (string)$params['email']);
+		pg_email_keep_opt_out($id, (string)$params['email'], false, false);
 
 	}
 
@@ -1184,9 +1211,14 @@ function api_customers_create($params) {
 
 		api_exec("INSERT INTO contacts_contact_groups_xref (contact_id, contact_group_id) VALUES ('" . $id . "', '" . (int)$group['id'] . "')");
 
-		// A contact with no opt-in row counts as opted in to a group's e-mail,
-		// so the row is written, and it says yes only when opt_in=true was sent.
-		if ((int)$group['email_subscription'] === 1) {
+		// The list's choice is the opt_in that was sent. Without one no row is
+		// written, since a 0 would stand as the person's refusal of the list,
+		// but a list another contact of the address left stays left.
+		if (((int)$group['email_subscription'] === 1) && !$asked) {
+
+			pg_contact_import_keep_list_opt_outs($id, isset($params['email']) ? $params['email'] : '', array((int)$group['id']));
+
+		} elseif ((int)$group['email_subscription'] === 1) {
 
 			api_exec("INSERT INTO opt_in (contact_id, contact_group_id, opt_in)
 				VALUES ('" . $id . "', '" . (int)$group['id'] . "', '" . (!empty($params['opt_in']) ? '1' : '0') . "')");

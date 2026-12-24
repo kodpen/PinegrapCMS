@@ -200,7 +200,13 @@ function test_container_boxes_keep_the_comma_typed()
 	}
 
 	$edit = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_container.php');
-	pg_assert_same(2, substr_count($edit, "str_replace('.', \$decimal, (string)"), 'the stored figures show the panel\'s decimal mark');
+	pg_assert_same(1, substr_count($edit, "str_replace('.', \$decimal, (string)"), 'the stored cost shows the panel\'s decimal mark');
+	pg_assert_contains('pg_container_box_value($container[$field], $field, pg_site_metric_units())', $edit, 'the sizes and the weight are written by the shared function');
+
+	$decimal = pg_number_separators()['decimal'];
+	pg_assert_same('20' . $decimal . '4117', pg_container_box_value('45.0000', 'weight', true), 'with the panel\'s decimal mark');
+	pg_assert_same('45', pg_container_box_value('45.0000', 'length', false), 'without extra zeros');
+	pg_assert_same('', pg_container_box_value('0.0000', 'weight', true), 'a zero weight is left blank');
 }
 
 // "2,5" key codes were joined into 25, and a Turkish "1.500" was refused.
@@ -230,7 +236,7 @@ function test_order_refund_amount_keeps_the_comma_typed()
 	typed_number_boxes_assert_text('view_order.php', 'refund_amount', 1);
 
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_order.php');
-	pg_assert_contains("\$refund_remaining_value = pg_format_input_amount(\$refund_remaining_cents / 100);", $source, 'the box is filled in the panel\'s format');
+	pg_assert_contains("\$refund_remaining_value = pg_money_box(\$refund_remaining_cents, pg_order_amount_currency(\$head_order, BASE_CURRENCY_CODE));", $source, 'the box is filled in the panel\'s format');
 	pg_assert_contains("pg_normalize_amount(\$liveform->get_field_value('refund_amount'))", $source, 'and read back by the shared reader');
 	pg_assert_same(5.0, (float) pg_normalize_amount('5,00'));
 	pg_assert_same(1234.56, (float) pg_normalize_amount('1.234,56'));

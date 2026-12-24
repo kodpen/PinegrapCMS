@@ -17,7 +17,7 @@ module: importers
 - Option names `productOptionName1-6`; a variant's choice is `productOptionChoices<n>` (current) or `productOptionDescription<n>` (previous); a swatch `#FFFFFF:White` is its label. No option is a simple product, its empty cells filled from a variant row when the export gives one.
 - Current layout: a variant's own price and `strikethroughPrice`, else the product's; the strikethrough is the compare-at price only above the price. Previous layout: product price plus the variant's `surcharge` (below zero for a cheaper variant; never under 0), less `discountMode`/`discountValue` (AMOUNT off, PERCENT through `pg_percent_off()`), the undiscounted price the compare-at. Cells read as the product import reads them (`pg_import_wix_cents()`: 1,299 is 1299, a sign or code allowed).
 - `inventory`: a number as written (2.0 is 2, below zero 0, 1,000 grouped), `OUT_OF_STOCK`/`OutOfStock` 0, `IN_STOCK`/`InStock` or empty untracked. `visible` FALSE switches the product or the variant off. Categories: `primaryCategorySlug` first, then `categorySlugs` (`;`); previous layout `collection`.
-- Physical products only (all shippable); no address column, so no redirect. Weight unit asked as Squarespace's (`import-squarespace.md`).
+- Physical products only (all shippable); no address column, so no redirect. Weight unit asked as Squarespace's (`import-measures.md`).
 
 ## Where do brand, barcode and cost go?
 - The product item (every reader's, optional) carries `brand`, `barcode` and `cost` (minor units); a variant `barcode` and `cost`.
@@ -27,4 +27,4 @@ module: importers
 ## How are contacts read?
 - No help page lists the headings, so the mapping step has one `select` row per part (`contact_<part>`, `pg_import_wix_contact_parts()`), choices `col_<n>` = the headings, each starting on the column `pg_import_wix_contact_guess()` finds; "Leave out" is allowed.
 - The item keeps its cells as `data.columns` and the parts read with the guess (dry run; key `wix:email:<address>`, else `wix:line:<n>`). The writer rereads the cells with the chosen pairs (`pg_import_contact_pairs()`, `pg_import_contact_from_columns()` in `write_contact.php`).
-- Consent: only a status `Subscribed` (or yes/true/1) is `opt_in` (`pg_import_contact_subscribed()`); unsubscribed, never subscribed, not set and pending come in refused. Labels split at `;`, else `,`, become contact groups.
+- Consent: only a status `Subscribed` (or yes/true/1) is `opt_in` (`pg_import_contact_subscribed()`); any other cell comes in refused. Left out: not asked (`import-shopify.md`). Labels (split at `;`, else `,`) become groups.

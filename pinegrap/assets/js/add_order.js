@@ -81,6 +81,7 @@
         results: byId('pg_sale_results'),
         customer: byId('pg_sale_customer'),
         agreed: byId('pg_sale_agreed'),
+        taxExempt: byId('pg_sale_tax_exempt'),
         rows: byId('pg_sale_rows'),
         head: byId('pg_sale_head'),
         count: byId('pg_sale_count'),
@@ -117,6 +118,7 @@
         total: Number(cfg.total) || 0,
         cartId: Number(cfg.cartId) || 0,
         customer: cfg.customer || {},
+        taxExempt: !!cfg.taxExempt,
         count: el.rows.querySelectorAll('tr[data-line]').length,
         pending: 0,
         done: false,
@@ -139,7 +141,9 @@
 
     function amountText(cents) {
         var parts = (Math.abs(cents) / 100).toFixed(2).split('.');
-        return parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, thousandsMark) + decimalMark + parts[1];
+        // A whole amount of a currency without decimals prints none.
+        var fraction = ((moneyStep > 1) && (cents % moneyStep === 0)) ? '' : (decimalMark + parts[1]);
+        return parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, thousandsMark) + fraction;
     }
 
     function money(cents) {
@@ -168,6 +172,19 @@
         whole = whole.replace(/[.,]/g, '');
         var cents = Math.round(parseFloat((whole || '0') + '.' + (fraction || '0')) * 100);
         return Math.round(cents / moneyStep) * moneyStep;
+    }
+
+    // An amount as cash pays it, rounded to the smallest coin
+    // (pg_cash_rounding_apply()); as it is in a currency without such a rule.
+    function cashOf(cents) {
+        var rule = cfg.rounding;
+        if (!rule || (cents <= 0)) {
+            return cents;
+        }
+        var over = cents % rule.step;
+        var down = (rule.way === 'down') || (2 * over < rule.step) || ((2 * over === rule.step) && (rule.way === 'near_down'));
+        var rounded = cents - over + ((down || (over === 0)) ? 0 : rule.step);
+        return (rounded > 0) ? rounded : cents;
     }
 
     // In a currency without decimals a box left with a fraction in it shows
@@ -255,6 +272,7 @@
         body.append('cart_id', state.cartId);
         body.append('cart_contact_id', state.customer.contact_id || 0);
         body.append('cart_account_id', state.customer.account_id || 0);
+        body.append('cart_tax_exempt', state.taxExempt ? 1 : 0);
         // The total on the screen as the request leaves (a scan before it
         // has answered by then): a sale is refused when it moved meanwhile
         // (pg_local_order_check()).
@@ -363,6 +381,9 @@
         if (d.customer) {
             renderCustomer(d.customer);
         }
+        if (d.tax_exempt) {
+            renderTaxExempt(d.tax_exempt);
+        }
         if (d.result) {
             showDone(d.result);
         }
@@ -401,7 +422,7 @@
     // (cart rows, quick-amount chips, customer card). The control that had
     // focus goes with the old markup, so its key is taken before the rewrite
     // and the same control is focused in the fresh markup.
-    var focusAttrs = ['data-sale-inc', 'data-sale-dec', 'data-sale-qty', 'data-sale-rm', 'data-sale-recv', 'data-sale-cust'];
+    var focusAttrs = ['data-sale-inc', 'data-sale-dec', 'data-sale-qty', 'data-sale-rm', 'data-sale-recv', 'data-sale-cust', 'data-sale-exempt'];
 
     // The line id of the first cart row from this sibling on, walking
     // forward or back.
@@ -452,6 +473,9 @@
         }
         if (key.attr === 'data-sale-recv') {
             return el.received;
+        }
+        if (key.attr === 'data-sale-exempt') {
+            return el.product;
         }
         if (key.attr === 'data-sale-cust') {
             return container.querySelector('[data-sale-cust="change"]') || el.product;
@@ -516,6 +540,21 @@
             el.ledger.innerHTML = customer.ledger || '';
         }
         applyWhen();
+    }
+
+    // Always written again: the switch shows what the server has, also after
+    // it was refused.
+    function renderTaxExempt(taxExempt) {
+        state.taxExempt = !!taxExempt.on;
+        t.vatIncluded = taxExempt.price_label;
+        root.querySelectorAll('[data-sale-price-label]').forEach(function (label) {
+            label.textContent = taxExempt.price_label;
+        });
+        if (el.taxExempt) {
+            var focus = saveFocus(el.taxExempt);
+            el.taxExempt.innerHTML = taxExempt.html;
+            restoreFocus(el.taxExempt, focus);
+        }
     }
 
     /* ── Done / new sale ──────────────────────────────────────────────── */
@@ -694,6 +733,46 @@
         });
     }
 
+    // The parts as the server counts them (local_sale_split_parts()): cash
+    // typed as the coins handed over stands for what the other part leaves.
+    function countedParts() {
+        var parts = splitParts();
+        var sum = parts.reduce(function (all, part) {
+            return all + part.amount;
+        }, 0);
+        parts.forEach(function (part) {
+            var exact = state.total - (sum - part.amount);
+            if ((part.method === 'cash') && (exact > 0) && (exact !== part.amount) && (cashOf(exact) === part.amount)) {
+                part.amount = exact;
+                sum = state.total;
+            }
+        });
+        return parts;
+    }
+
+    // "Cash to take", only while no coin pays the amount itself.
+    function refreshCash() {
+        var line = byId('pg_sale_cash');
+        if (!line) {
+            return;
+        }
+        var exact = 0;
+        var cash = 0;
+        if (state.method === 'cash') {
+            exact = state.total;
+            cash = cashOf(state.total);
+        } else if (state.method === 'split') {
+            countedParts().forEach(function (part) {
+                if (part.method === 'cash') {
+                    exact += part.amount;
+                    cash += cashOf(part.amount);
+                }
+            });
+        }
+        line.hidden = (exact === cash);
+        line.querySelector('span').textContent = line.hidden ? '' : fill(t.cashToTake, [money(cash)]);
+    }
+
     // The second part follows what the first leaves until someone types in
     // it; the line under the parts says what stays on the account.
     function refreshSplit() {
@@ -706,9 +785,10 @@
             splitRows[1].querySelector('[data-part-amount]').value = (first > 0 && rest > 0) ? amountText(rest).split(thousandsMark).join('') : '';
         }
         var sum = 0;
-        splitParts().forEach(function (part) {
+        countedParts().forEach(function (part) {
             sum += part.amount;
         });
+        refreshCash();
         var line = byId('pg_sale_split_rest');
         if (line) {
             var over = sum > state.total;
@@ -736,6 +816,7 @@
             if (!row.hasAttribute('data-till-touched')) {
                 pickTillIn(till, method.value);
             }
+            refreshSplit();
             refreshSavebar();
         });
         till.addEventListener('change', function () {
@@ -805,15 +886,18 @@
     }
 
     function refreshChange() {
+        refreshCash();
         if (!el.received) {
             return;
         }
 
+        var due = cashOf(state.total);
+
         if (el.quick) {
             var chips = '';
             if (state.total > 0) {
-                chips += '<button type="button" class="no-submit" data-sale-recv="' + state.total + '">' + esc(t.exact) + '</button>';
-                quickAmounts(state.total).forEach(function (value) {
+                chips += '<button type="button" class="no-submit" data-sale-recv="' + due + '">' + esc(t.exact) + '</button>';
+                quickAmounts(due).forEach(function (value) {
                     chips += '<button type="button" class="no-submit" data-sale-recv="' + (value * 100) + '">' + esc(money(value * 100).slice(0, -(decimalMark.length + 2))) + '</button>';
                 });
             }
@@ -831,9 +915,10 @@
         }
 
         box.hidden = false;
-        box.classList.toggle('is-short', received < state.total);
-        box.querySelector('span').textContent = (received >= state.total) ? t.change : t.short;
-        box.querySelector('b').textContent = money(Math.abs(received - state.total));
+        var missing = cashShort();
+        box.classList.toggle('is-short', missing > 0);
+        box.querySelector('span').textContent = (missing > 0) ? t.short : t.change;
+        box.querySelector('b').textContent = money((missing > 0) ? missing : Math.max(0, received - due));
     }
 
     /* ── Adding products ──────────────────────────────────────────────── */
@@ -963,13 +1048,14 @@
 
     // What the list under the product box does for the text typed so far:
     // closed for an empty box, a request for one more letter for a single
-    // one (the search needs two), a search otherwise. Enter and the scanner
+    // one (the search needs two; one Chinese, Japanese or Korean letter is
+    // a word or a family name), a search otherwise. Enter and the scanner
     // read the box as a barcode whatever this says.
     function productBoxState(q) {
         if (q.length === 0) {
             return 'closed';
         }
-        return (q.length < 2) ? 'more' : 'search';
+        return (window.pgTyping.length(q) < 2) ? 'more' : 'search';
     }
 
     function searchProducts() {
@@ -1243,7 +1329,7 @@
         var ticket = ++customerTicket;
         customerQuery = q;
 
-        if (q.length < 2) {
+        if (window.pgTyping.length(q) < 2) {
             if (cfg.canErp && (q.length > 0)) {
                 showCustomers([], q);
             } else {
@@ -1318,6 +1404,15 @@
             send('clear_customer', {}, { toast: true });
         }
     });
+
+    if (el.taxExempt) {
+        el.taxExempt.addEventListener('change', function (event) {
+            if (event.target.hasAttribute('data-sale-exempt')) {
+                newSale();
+                send('set_tax_exempt', { tax_exempt: event.target.checked ? 1 : 0 }, { announce: true });
+            }
+        });
+    }
 
     /* ── Quick account ────────────────────────────────────────────────── */
 
@@ -1486,13 +1581,14 @@
 
     // How much the cash received falls short of the total, in cents; 0 when
     // the box is empty (the whole total taken) or covers it. The server
-    // refuses the same (local_sale_cash_short()).
+    // refuses the same (local_sale_cash_short()): the exact total is enough
+    // where the rounded one is more.
     function cashShort() {
         if ((state.method !== 'cash') || !el.received) {
             return 0;
         }
         var received = parseAmount(el.received.value);
-        return (received > 0) ? Math.max(0, state.total - received) : 0;
+        return (received > 0) ? Math.max(0, Math.min(state.total, cashOf(state.total)) - received) : 0;
     }
 
     function complete() {

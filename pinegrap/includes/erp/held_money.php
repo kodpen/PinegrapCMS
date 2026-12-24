@@ -206,15 +206,46 @@ function erp_held_money_days($moves, $docs, $credits, $base, $fx_on)
 }
 
 /**
+ * What closes the invoices of paid orders (erp_overdue_unpaid_documents())
+ * for the held money: their whole amount on the day the payment came. Money
+ * on the account may be the receipt of that very order, so it is no money
+ * left for another invoice. Pure.
+ *
+ * @param array  $docs    documents with id, order_id, grand_total
+ * @param array  $orders  erp_overdue_orders()
+ * @param string $as_of   Y-m-d, the last day asked for
+ * @return array  [[invoice_id, day, amount], ...]
+ */
+function erp_held_money_paid_credits($docs, $orders, $as_of)
+{
+    $paid_at = array_column((array) $orders, 'paid_at', 'id');
+    $unpaid = array_column(erp_overdue_unpaid_documents($docs, $orders), 'id', 'id');
+    $credits = array();
+
+    foreach ($docs as $doc) {
+        if (!isset($unpaid[$doc['id']])) {
+            $day = date('Y-m-d', (int) $paid_at[(int) $doc['order_id']]);
+
+            if ($day <= (string) $as_of) {
+                $credits[] = array('invoice_id' => $doc['id'], 'day' => $day, 'amount' => (int) $doc['grand_total']);
+            }
+        }
+    }
+
+    return $credits;
+}
+
+/**
  * erp_held_money_days() of one account up to a day.
  *
  * An invoice or a return cancelled later is left out until the day it was
  * cancelled, as erp_aging_unallocated_sql() does: its entry is counted from
  * the day of its reversal, where the two come to nothing. A cancelled receipt
  * and a cheque that bounced are left out the same way: that money never came,
- * and matched to an invoice it would not have stopped the fee either. Only
- * there does a past day differ from erp_aging_unallocated(), which gives the
- * ledger as it stood.
+ * and matched to an invoice it would not have stopped the fee either. The
+ * invoice of an order that is paid asks for nothing from the day its payment
+ * came (erp_held_money_paid_credits()). Only there does a past day differ from
+ * erp_aging_unallocated(), which gives the ledger as it stood.
  *
  * @param int    $account_id
  * @param string $as_of  Y-m-d
@@ -232,7 +263,7 @@ function erp_held_money_history($account_id, $as_of)
 
     $moves = (array) db_items("SELECT m.day, m.currency, m.at_par, SUM(m.position) AS position FROM (
             SELECT GREATEST(t.doc_date, " . $bounced . ", COALESCE((SELECT MAX(x.doc_date) FROM erp_cash_transactions x
-                    WHERE t.doc_type IN ('collection', 'payment') AND x.doc_type = 'cancel' AND x.doc_id = t.doc_id), t.doc_date), COALESCE((SELECT MAX(c.doc_date) FROM erp_account_transactions c
+                    WHERE t.doc_type IN ('collection', 'payment', 'cash_rounding') AND x.doc_type = 'cancel' AND x.doc_id = t.doc_id), t.doc_date), COALESCE((SELECT MAX(c.doc_date) FROM erp_account_transactions c
                     INNER JOIN erp_invoices v ON v.id = c.doc_id AND v.status = 'cancelled'
                     WHERE t.kind IN ('invoice', 'return') AND c.account_id = t.account_id AND c.doc_type = 'cancel' AND c.doc_id = t.doc_id
                       AND c.direction <> t.direction AND c.amount = t.amount), t.doc_date)) AS day,
@@ -255,10 +286,12 @@ function erp_held_money_history($account_id, $as_of)
             GROUP BY r.parent_invoice_id, r.issue_date")
     );
 
+    $documents = (array) db_items("SELECT i.id, i.direction, i.currency, i.exchange_rate, i.issue_date, i.grand_total, i.order_id " . $docs);
+
     return erp_held_money_days(
         $moves,
-        (array) db_items("SELECT i.id, i.direction, i.currency, i.exchange_rate, i.issue_date, i.grand_total " . $docs),
-        $credits,
+        $documents,
+        array_merge($credits, erp_held_money_paid_credits($documents, erp_overdue_orders($documents), $as_of)),
         erp_base_currency(),
         erp_fx_enabled()
     );

@@ -102,6 +102,15 @@
         withholdingRates = {};
     }
 
+    // Currency code => its smallest unit in hundredths, for those without
+    // decimals (pg_currency_minor_step()).
+    var currencySteps = {};
+    try {
+        currencySteps = JSON.parse(root.getAttribute('data-currency-steps') || '{}') || {};
+    } catch (error) {
+        currencySteps = {};
+    }
+
     /* ------------------------------------------------------------ parsing */
 
     // erp_kurus(): both separators in either role; the last separator with at
@@ -213,6 +222,12 @@
         return value < 0 ? -Math.round(-value) : Math.round(value);
     }
 
+    // pg_round_to_step(): to the currency's smallest unit in hundredths, 100
+    // for one without decimals.
+    function roundToStep(kurus, step) {
+        return step > 1 ? roundHalfAway(kurus / step) * step : kurus;
+    }
+
     // erp_multiply_units(): amount x units / scale, half away from zero, in
     // whole numbers only. Both factors are split at the scale, so every step
     // is an exact integer below 2^53 while the result is, and a product of
@@ -302,8 +317,17 @@
     // rate, summed and rounded once, spread over the withheld lines by what
     // each withholds; the second tax per its own rate. Lines are
     // {net, taxRate, withholdingRate, tax2Rate}; the answer is per line
-    // {vat, tax2, withholding}, in the same order.
-    function rateTaxes(lines) {
+    // {vat, tax2, withholding}, in the same order. In a currency without
+    // decimals (step 100) it works in whole units.
+    function rateTaxes(lines, step) {
+        if (step > 1) {
+            return rateTaxes(lines.map(function (line) {
+                return { net: line.net / step, taxRate: line.taxRate, tax2Rate: line.tax2Rate, withholdingRate: line.withholdingRate };
+            }), 1).map(function (taxes) {
+                return { vat: taxes.vat * step, tax2: taxes.tax2 * step, withholding: taxes.withholding * step };
+            });
+        }
+
         var out = lines.map(function () {
             return { vat: 0, tax2: 0, withholding: 0 };
         });
@@ -382,13 +406,16 @@
     /* --------------------------------------------------------- formatting */
 
     var numberFormat = null;
+    var wholeFormat = null;
     try {
         numberFormat = new Intl.NumberFormat(document.documentElement.lang || undefined, {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2
         });
+        wholeFormat = new Intl.NumberFormat(document.documentElement.lang || undefined, { maximumFractionDigits: 0 });
     } catch (error) {
         numberFormat = null;
+        wholeFormat = null;
     }
 
     function currentCurrency() {
@@ -398,10 +425,18 @@
         return baseCurrency;
     }
 
+    // The smallest unit of the document's currency in hundredths.
+    function currentStep() {
+        return Number(currencySteps[currentCurrency()]) || 1;
+    }
+
     function formatMoney(kurus, code) {
         var amount = kurus / 100;
-        var text = numberFormat ? numberFormat.format(amount) : amount.toFixed(2);
         code = (code === undefined) ? currentCurrency() : code;
+        // A whole amount of a currency without a smaller unit prints none.
+        var whole = (currencySteps[code] === 100) && (kurus % 100 === 0);
+        var format = whole ? wholeFormat : numberFormat;
+        var text = format ? format.format(amount) : amount.toFixed(whole ? 0 : 2);
         return code ? (text + ' ' + code) : text;
     }
 
@@ -506,6 +541,15 @@
         recalc();
     }
 
+    // A line's total and its discounts, as erp_manual_lines_build() takes
+    // them: the campaign first, the typed discount on what it leaves.
+    function lineAmounts(unitPrice, quantity, offerRate, discountRate, step) {
+        var total = roundToStep(lineTotal(unitPrice, quantity), step);
+        var offer = offerRate > 0 ? roundToStep(applyRate(total, offerRate), step) : 0;
+        var typed = discountRate > 0 ? roundToStep(applyRate(total - offer, discountRate), step) : 0;
+        return { total: total, discount: offer + typed };
+    }
+
     function lineFigures(row) {
         var refused = ['quantity', 'discount_rate', 'offer_discount_rate', 'tax_rate', 'tax2_rate'].some(function (name) {
             var box = field(row, name);
@@ -523,20 +567,15 @@
         var taxRate = parseDecimal(field(row, 'tax_rate') ? field(row, 'tax_rate').value : '');
         var tax2Rate = parseDecimal(field(row, 'tax2_rate') ? field(row, 'tax2_rate').value : '');
 
-        // The campaign first, the typed discount on what it leaves; the same
-        // order erp_manual_lines_build() uses. The taxes come from the
-        // document's groups (rateTaxes()): a second tax, where the store
-        // names one, is its own rate on the same net, and withholding stays a
-        // share of the first.
-        var total = lineTotal(unitPrice, quantity);
-        var offer = offerRate > 0 ? applyRate(total, offerRate) : 0;
-        var typed = discountRate > 0 ? applyRate(total - offer, discountRate) : 0;
-        var discount = offer + typed;
+        // The taxes come from the document's groups (rateTaxes()): a second
+        // tax, where the store names one, is its own rate on the same net,
+        // and withholding stays a share of the first.
+        var amounts = lineAmounts(unitPrice, quantity, offerRate, discountRate, currentStep());
 
         return {
-            lineTotal: total,
-            discount: discount,
-            net: total - discount,
+            lineTotal: amounts.total,
+            discount: amounts.discount,
+            net: amounts.total - amounts.discount,
             taxRate: taxRate,
             tax2Rate: tax2Rate,
             withholdingRate: withholdingShare(row),
@@ -601,7 +640,7 @@
         var withholdingTotal = 0;
         var lineRows = rows();
         var figures = lineRows.map(lineFigures);
-        var taxes = rateTaxes(figures);
+        var taxes = rateTaxes(figures, currentStep());
 
         lineRows.forEach(function (row, index) {
             var line = figures[index];
@@ -1286,7 +1325,7 @@
         var request = ++lookupRequest;
         window.clearTimeout(lookupTimer);
 
-        if (query.length < 2) {
+        if (window.pgTyping.length(query) < 2) {
             closeResults();
             return;
         }

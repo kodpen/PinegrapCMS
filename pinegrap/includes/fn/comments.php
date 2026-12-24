@@ -719,16 +719,19 @@ function pg_comment_record_id($item_type, $item_id)
  * e-mail page, and someone other than the submitter wrote the comment: nobody
  * is mailed about their own comment. 0 is anonymous on both sides, and two
  * anonymous people are not the same person. add_comment.php applies the same
- * writer rule to the visitor who posts.
+ * writer rule to the visitor who posts. A form staff filled in for a customer
+ * carries the staff member's id, so their answer is due to the customer
+ * ($filled_for_other, pg_comment_form_filled_for_other()).
  *
  * @param mixed $item_type               comments.item_type
  * @param mixed $item_id                 comments.item_id
  * @param mixed $submitter_email_page_id page.comments_submitter_email_page_id
  * @param mixed $writer_user_id          comments.created_user_id
  * @param mixed $submitter_user_id       forms.user_id of the record
+ * @param bool  $filled_for_other        the writer filled the form in for somebody else
  * @return bool
  */
-function pg_comment_submitter_mail_due($item_type, $item_id, $submitter_email_page_id, $writer_user_id, $submitter_user_id)
+function pg_comment_submitter_mail_due($item_type, $item_id, $submitter_email_page_id, $writer_user_id, $submitter_user_id, $filled_for_other = false)
 {
     if (pg_comment_record_id($item_type, $item_id) <= 0) {
         return false;
@@ -741,7 +744,22 @@ function pg_comment_submitter_mail_due($item_type, $item_id, $submitter_email_pa
     $writer = is_scalar($writer_user_id) ? (int) $writer_user_id : 0;
     $submitter = is_scalar($submitter_user_id) ? (int) $submitter_user_id : 0;
 
-    return !(($writer > 0) && ($writer === $submitter));
+    return $filled_for_other || !(($writer > 0) && ($writer === $submitter));
+}
+
+/**
+ * Whether a page mails its comments to somebody who may not open it: its
+ * folder is not public and it has a submitter e-mail page. The help beside
+ * the setting and the line in the comment box are drawn from it. Pure.
+ *
+ * @param mixed $access                  get_access_control_type() of the page's folder
+ * @param mixed $submitter_email_page_id page.comments_submitter_email_page_id
+ * @return bool
+ */
+function pg_comment_mails_past_access($access, $submitter_email_page_id)
+{
+    return !in_array((string) $access, array('', 'public'), true)
+        && ((is_scalar($submitter_email_page_id) ? (int) $submitter_email_page_id : 0) > 0);
 }
 
 /**
@@ -962,6 +980,8 @@ function pg_comment_delete_record_thread($form_id)
                 if (defined('FILE_DIRECTORY_PATH') && ((string) $file['name'] !== '')) {
                     @unlink(FILE_DIRECTORY_PATH . '/' . basename((string) $file['name']));
                 }
+
+                pg_image_derivative_forget(array($file['id']));
 
                 $deleted[] = (string) $file['name'];
             } else {
@@ -1221,6 +1241,57 @@ function pg_comment_rating_value($value)
     $rating = (int) $value;
 
     return (($rating >= 1) && ($rating <= 5)) ? $rating : 0;
+}
+
+/**
+ * The query that works out star ratings: one row an item, with the average
+ * of its stars and how many ratings it is of. Every average the product shows
+ * or sorts by is read from it. The comments counted are the caller's
+ * condition; a comment without one to five stars is never one of them.
+ *
+ * With $one_each a person's newest rating of an item stands alone for them.
+ * A comment written without an account names nobody, so each is one of its
+ * own. The newest is found in the grouping (its time, its id, then the stars
+ * as the last character), so a thread of thousands is read once.
+ *
+ * @param string $where    condition on `comments`
+ * @param bool   $one_each count only a member's newest rating of an item
+ * @return string columns item_id, average, number
+ */
+function pg_comment_ratings_sql($where, $one_each)
+{
+    $where = '(' . $where . ') AND (comments.rating BETWEEN 1 AND 5)';
+
+    if (!$one_each) {
+        return "SELECT comments.item_id, AVG(comments.rating) AS average, COUNT(*) AS number
+            FROM comments
+            WHERE " . $where . "
+            GROUP BY comments.item_id";
+    }
+
+    return "SELECT newest.item_id, AVG(RIGHT(newest.rated, 1)) AS average, COUNT(*) AS number
+        FROM (
+            SELECT comments.item_id,
+                MAX(CONCAT(LPAD(comments.created_timestamp, 10, '0'), LPAD(comments.id, 10, '0'), comments.rating)) AS rated
+            FROM comments
+            WHERE " . $where . "
+            GROUP BY comments.item_id, comments.created_user_id, IF(comments.created_user_id > 0, 0, comments.id)
+        ) AS newest
+        GROUP BY newest.item_id";
+}
+
+/**
+ * The star rating of a form's records on the page that shows one of them:
+ * published comments, a member's newest rating of a record counting alone.
+ *
+ * @param int $page_id the record page
+ * @return string pg_comment_ratings_sql()
+ */
+function pg_comment_record_ratings_sql($page_id)
+{
+    return pg_comment_ratings_sql("(comments.page_id = '" . (int) $page_id . "')
+                AND (comments.item_type = 'submitted_form')
+                AND (comments.published = '1')", true);
 }
 
 /**
@@ -1644,6 +1715,123 @@ function pg_comment_admin_addresses($page_address, $option_addresses, $editor_ad
 }
 
 /**
+ * Who gets which e-mail about one comment, so that an address gets one,
+ * whatever roles it has. The e-mail that carries the most to do wins: the
+ * administrators' (it has the moderation links), the one that answers a
+ * product question for its asker, the record's submitter's, the watchers'.
+ * Addresses are compared without case and outer spaces; an empty one is
+ * none. The comment's writer gets none of them but the administrators' list,
+ * which is taken as given: pg_comment_admin_addresses() has left the writer
+ * out, or kept them for the link that publishes a waiting comment. Pure.
+ *
+ * @param array $lists          addresses by role: administrator, asker, submitter, watcher
+ * @param mixed $writer_address the writer's address, '' for a guest
+ * @return array the four roles, each with the addresses its e-mail goes to
+ */
+function pg_comment_mail_recipients(array $lists, $writer_address = '')
+{
+    $key = function ($address) {
+        return (is_scalar($address) && !is_bool($address)) ? mb_strtolower(trim((string) $address), 'UTF-8') : '';
+    };
+    $seen = array();
+    $recipients = array();
+
+    foreach (array('administrator', 'asker', 'submitter', 'watcher') as $role) {
+        $recipients[$role] = array();
+
+        foreach ((array) ($lists[$role] ?? array()) as $address) {
+            $own = $key($address);
+
+            if (($own === '') || isset($seen[$own])) {
+                continue;
+            }
+
+            $seen[$own] = true;
+            $recipients[$role][] = trim((string) $address);
+        }
+
+        if (($role === 'administrator') && ($key($writer_address) !== '')) {
+            $seen[$key($writer_address)] = true;
+        }
+    }
+
+    return $recipients;
+}
+
+/**
+ * The addresses the administrators' e-mail about a comment goes to by its
+ * page's settings and its record as they are now, the writer's included. A
+ * comment from the Fediverse is told to the page's own address only
+ * (pg_ap_reply_stored()).
+ *
+ * @param int $comment_id
+ * @return string[]
+ */
+function pg_comment_admin_list($comment_id)
+{
+    $comment = db_item(
+        "SELECT
+            comments.item_type,
+            comments.item_id,
+            " . (pg_schema_has('comments', 'remote_id') ? 'comments.remote_id' : "'' AS remote_id") . ",
+            page.comments_administrator_email_to_email_address AS page_address,
+            page.comments_administrator_email_conditional_administrators AS conditional
+        FROM comments
+        LEFT JOIN page ON page.page_id = comments.page_id
+        WHERE comments.id = '" . (int) $comment_id . "'");
+
+    if (!is_array($comment) || !$comment) {
+        return array();
+    }
+
+    $form_id = ((string) $comment['remote_id'] === '') ? pg_comment_record_id($comment['item_type'], $comment['item_id']) : 0;
+    $options = array();
+    $editor = '';
+
+    if ($form_id > 0) {
+        if ((int) $comment['conditional'] === 1) {
+            $options = db_values(
+                "SELECT form_field_options.email_address
+                FROM forms
+                INNER JOIN form_data ON form_data.form_id = forms.id
+                INNER JOIN form_field_options ON
+                    (form_field_options.page_id = forms.page_id)
+                    AND (form_field_options.form_field_id = form_data.form_field_id)
+                    AND (form_field_options.value = form_data.data)
+                WHERE
+                    (forms.id = '" . $form_id . "')
+                    AND (form_field_options.email_address != '')");
+        }
+
+        $editor = db_value(
+            "SELECT user.user_email
+            FROM forms
+            LEFT JOIN user ON forms.form_editor_user_id = user.user_id" . pg_user_enabled_sql('user') . "
+            WHERE forms.id = '" . $form_id . "'");
+    }
+
+    return pg_comment_admin_addresses($comment['page_address'], $options, $editor);
+}
+
+/**
+ * The administrators who were told of a comment when it was written, for
+ * whoever publishes it later. An imported comment (import_items) told
+ * nobody.
+ *
+ * @param int $comment_id
+ * @return string[]
+ */
+function pg_comment_admin_told($comment_id)
+{
+    if (pg_schema_has('import_items', 'item_id')
+        && db_value("SELECT id FROM import_items WHERE (kind = 'comment') AND (item_id = '" . (int) $comment_id . "') LIMIT 1")) {
+        return array();
+    }
+
+    return pg_comment_admin_list($comment_id);
+}
+
+/**
  * Whether a thread's watchers may get the e-mail about a new comment by the
  * state of its record: a form record (item type submitted_form) only while
  * the record view on the thread's page shows it ('pass',
@@ -2009,6 +2197,122 @@ function pg_comment_watchers_without($watchers, $address)
 }
 
 /**
+ * Whether a form belongs to somebody other than the account that sent it: it
+ * is not the account's own (pg_comment_author_sql()) and its address is
+ * another one. The address alone does not say so: a member may type a second
+ * address of their own. Pure.
+ *
+ * @param bool  $own            the account sent the form for itself
+ * @param mixed $address        the address of the record's sender
+ * @param mixed $writer_address the account's address
+ * @return bool
+ */
+function pg_comment_filled_for_other($own, $address, $writer_address)
+{
+    $address = mb_strtolower(trim((string) $address));
+    $writer_address = mb_strtolower(trim((string) $writer_address));
+
+    return !$own && ($address !== '') && ($writer_address !== '') && ($address !== $writer_address);
+}
+
+/**
+ * Whether the writer sent this record in for somebody else, as staff do for a
+ * customer on the phone. False for a record another account sent.
+ *
+ * @param int   $form_id
+ * @param mixed $writer_user_id
+ * @return bool
+ */
+function pg_comment_form_filled_for_other($form_id, $writer_user_id)
+{
+    $form_id = (int) $form_id;
+    $writer_user_id = is_scalar($writer_user_id) ? (int) $writer_user_id : 0;
+
+    if (($form_id <= 0) || ($writer_user_id <= 0)) {
+        return false;
+    }
+
+    $sender = db_item(
+        "SELECT u.user_email, IF(" . pg_comment_author_sql() . ", 1, 0) AS own
+        FROM forms f
+        INNER JOIN user u ON u.user_id = f.user_id
+        WHERE (f.id = '" . $form_id . "') AND (f.user_id = '" . $writer_user_id . "')");
+
+    return is_array($sender) && $sender
+        && pg_comment_filled_for_other((int) $sender['own'] === 1, pg_comment_submitter_address($form_id), $sender['user_email']);
+}
+
+/**
+ * Whether the comment box says that the comment is e-mailed to the record's
+ * sender: the page mails past its access, a mail is due, and there is an
+ * address that is not the writer's own. Pure.
+ *
+ * @param mixed $access                  see pg_comment_mails_past_access()
+ * @param mixed $submitter_email_page_id
+ * @param bool  $due                     pg_comment_submitter_mail_due()
+ * @param mixed $address                 pg_comment_submitter_address()
+ * @param mixed $writer_address          '' for a guest
+ * @return bool
+ */
+function pg_comment_box_mail_told($access, $submitter_email_page_id, $due, $address, $writer_address)
+{
+    $address = mb_strtolower(trim((string) $address));
+
+    return $due && pg_comment_mails_past_access($access, $submitter_email_page_id)
+        && ($address !== '') && ($address !== mb_strtolower(trim((string) $writer_address)));
+}
+
+/**
+ * The line the comment box shows to the person about to write, or ''. A
+ * comment that waits for approval is mailed once it is published, so the
+ * line is true for it too. The author of a public thread is an ordinary
+ * follower and a guest who sent the form in this session is its sender: no
+ * line for either.
+ *
+ * @param array  $page           page_id, page_folder, comments_submitter_email_page_id
+ * @param string $item_type
+ * @param int    $item_id
+ * @param int    $writer_user_id 0 for a guest
+ * @param string $writer_address '' for a guest
+ * @return string
+ */
+function pg_comment_box_mail_note($page, $item_type, $item_id, $writer_user_id, $writer_address)
+{
+    $form_id = pg_comment_record_id($item_type, $item_id);
+    $email_page_id = (int) ($page['comments_submitter_email_page_id'] ?? 0);
+
+    if (($form_id <= 0) || ($email_page_id <= 0)) {
+        return '';
+    }
+
+    $access = get_access_control_type($page['page_folder']);
+
+    if (!pg_comment_mails_past_access($access, $email_page_id)) {
+        return '';
+    }
+
+    $form = db_item("SELECT user_id, reference_code FROM forms WHERE id = '" . $form_id . "'");
+
+    if (!is_array($form) || !$form) {
+        return '';
+    }
+
+    $guest_sender = ((int) $writer_user_id <= 0)
+        && in_array((string) $form['reference_code'], (array) ($_SESSION['software']['submitted_form_reference_codes'] ?? array()), true);
+
+    $due = !$guest_sender
+        && pg_comment_submitter_mail_due($item_type, $form_id, $email_page_id, $writer_user_id, $form['user_id'],
+            ((int) $form['user_id'] === (int) $writer_user_id) && pg_comment_form_filled_for_other($form_id, $writer_user_id))
+        && !pg_comment_author_follows($page['page_id'], $form_id, false);
+
+    if (!$due || !pg_comment_box_mail_told($access, $email_page_id, $due, pg_comment_submitter_address($form_id), $writer_address)) {
+        return '';
+    }
+
+    return lang('Your comment is e-mailed to the person who sent this form.');
+}
+
+/**
  * The address a comment's submitter e-mail goes to, or '' when it sends none.
  *
  * @param int    $page_id
@@ -2028,7 +2332,9 @@ function pg_comment_submitter_mail_address($page_id, $item_type, $item_id, $writ
     $email_page_id = (int) db_value("SELECT comments_submitter_email_page_id FROM page WHERE page_id = '" . (int) $page_id . "'");
     $submitter_user_id = (int) db_value("SELECT user_id FROM forms WHERE id = '" . $form_id . "'");
 
-    if (!pg_comment_submitter_mail_due($item_type, $item_id, $email_page_id, $writer_user_id, $submitter_user_id) || pg_comment_author_follows($page_id, $form_id)) {
+    $filled_for_other = ($submitter_user_id === (int) $writer_user_id) && pg_comment_form_filled_for_other($form_id, $writer_user_id);
+
+    if (!pg_comment_submitter_mail_due($item_type, $item_id, $email_page_id, $writer_user_id, $submitter_user_id, $filled_for_other) || pg_comment_author_follows($page_id, $form_id)) {
         return '';
     }
 

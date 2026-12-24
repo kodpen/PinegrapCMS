@@ -17,6 +17,8 @@
  *                 proration.
  *   update_card   a running row: the payment service's own card page,
  *                 through the driver's update_card()
+ *   address       a running row: where its renewals are delivered
+ *                 (includes/fn/subscription_address_account.php)
  *
  * A past_due row was not paid for its period, so it cannot be paused (that
  * would stop the retries) and its cancel ends it at the next job run.
@@ -357,7 +359,8 @@ function pg_subscription_cancelled_ends_run($now, $limit = 200)
  * latest event: kind, detail, created_at as last_kind, last_detail,
  * last_at; the latest renewal event as renewal_kind, renewal_detail; and
  * a price change told but not charged yet as price_pending
- * (pg_subscription_price_pending()).
+ * (pg_subscription_price_pending()), with vat_id when the VAT id is its reason.
+ * A check of the VAT id is the shop's own matter and no last event.
  *
  * @param int $user_id
  * @return array
@@ -380,7 +383,7 @@ function pg_subscription_customer_rows($user_id)
 
     foreach ($rows as $index => $row) {
         $last = db_item("SELECT kind, detail, created_at FROM subscription_events
-            WHERE subscription_id = '" . e((int) $row['id']) . "' ORDER BY id DESC LIMIT 1");
+            WHERE (subscription_id = '" . e((int) $row['id']) . "') AND (kind <> 'vat_check') ORDER BY id DESC LIMIT 1");
         $renewal = db_item("SELECT kind, detail FROM subscription_events
             WHERE (subscription_id = '" . e((int) $row['id']) . "') AND kind IN ('renewed', 'renewal_failed', 'confirm_needed')
             ORDER BY id DESC LIMIT 1");
@@ -389,6 +392,9 @@ function pg_subscription_customer_rows($user_id)
         $rows[$index]['renewal_kind'] = $renewal ? (string) $renewal['kind'] : '';
         $rows[$index]['renewal_detail'] = $renewal ? (string) $renewal['detail'] : '';
         $rows[$index]['price_pending'] = pg_subscription_price_pending($row);
+        $rows[$index]['vat_id'] = !empty($rows[$index]['price_pending']['reason'])
+            ? (string) (pg_subscription_vat_parts(pg_subscription_vat_last((int) $row['id']))['id'] ?? '')
+            : '';
     }
 
     return $rows;
@@ -431,6 +437,9 @@ function pg_subscription_customer_event_label($kind)
             return lang('Started');
         case 'renewed':
             return lang('Renewed');
+        case 'renewal_sent':
+        case 'renewal_unsent':
+            return lang('Payment in progress');
         case 'renewal_failed':
             return lang('Payment failed');
         case 'confirm_needed':
@@ -438,10 +447,16 @@ function pg_subscription_customer_event_label($kind)
         case 'renewal_pending':
         case 'renewal_unclear':
             return lang('Payment in progress');
+        case 'address_changed':
+            return lang('Delivery address changed');
+        case 'address_cleared':
+            return lang('Delivery address set back to the first order\'s');
         case 'card_update_opened':
             return lang('Card update opened');
         case 'price_notice':
             return lang('Price change notice');
+        case 'vat_check':
+            return lang('VAT id check');
         case 'status_active':
             return lang('Resumed');
         case 'status_paused':
@@ -461,11 +476,14 @@ function pg_subscription_customer_event_label($kind)
  * What the subscriptions section shows of each row, as plain text (escape
  * it): id, product, amount, status, status_label, tone (the badge's colour:
  * success, warning or secondary), next ("Next charge: …", for a paused row "Next charge if resumed: …", or "Runs until: …"),
- * price (a price change told), card, event ("Last event: …"), confirm_url,
+ * price (a price change told), card, event ("Last event: …"), address
+ * ("Delivery address: …") and address_note (why it is not the one chosen),
+ * both '' for a row that delivers nothing, confirm_url,
  * and actions_html: the row's action forms with the form token (markup). The
  * section and the account.subscriptions list both read it.
  *
- * @param array  $rows       pg_subscription_customer_rows()
+ * @param array  $rows       pg_subscription_customer_rows(), with delivery
+ *                           (pg_subscription_address_account_rows())
  * @param string $action_url subscription_action.php
  * @param string $send_to    the page to come back to (a path)
  * @param string $token      the session's form token
@@ -486,7 +504,7 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
         $line = array(
             'id'           => $id,
             'product'      => (string) $row['product_name'],
-            'amount'       => trim(pg_format_number((int) $row['amount'] / 100, 2) . ' ' . (string) $row['currency']),
+            'amount'       => trim(pg_money_figure((int) $row['amount'] / 100, (string) $row['currency']) . ' ' . (string) $row['currency']),
             'status'       => $status,
             'status_label' => pg_subscription_customer_status_label($status),
             'tone'         => ($status === 'past_due') ? 'warning' : (($status === 'active') ? 'success' : 'secondary'),
@@ -494,8 +512,11 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
             'price'        => '',
             'card'         => '',
             'event'        => '',
+            'address'      => (string) ($row['delivery']['address'] ?? ''),
+            'address_note' => (string) ($row['delivery']['address_note'] ?? ''),
             'confirm_url'  => pg_subscription_customer_confirm_url($row, array('kind' => $row['renewal_kind'], 'detail' => $row['renewal_detail'])),
-            'actions_html' => pg_subscription_customer_actions_html($row, $action_url, $send_to, $token),
+            'actions_html' => pg_subscription_customer_actions_html($row, $action_url, $send_to, $token)
+                . pg_subscription_address_account_html($row['delivery'] ?? array(), $id, (string) $row['product_name'], $action_url, $send_to, $token),
         );
 
         if (($next > 0) && $running) {
@@ -508,8 +529,12 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
         if (is_array($pending) && $running) {
             $line['price'] = lang(array(
                 'string' => 'New amount from {var:1}: {var:2}',
-                'vars'   => array(_pg_sw_short_date((int) strtotime($pending['date']), $date_format), trim(pg_format_number($pending['amount'] / 100, 2) . ' ' . (string) $row['currency'])),
+                'vars'   => array(_pg_sw_short_date((int) strtotime($pending['date']), $date_format), trim(pg_money_figure($pending['amount'] / 100, (string) $row['currency']) . ' ' . (string) $row['currency'])),
             ));
+
+            if (!empty($pending['reason'])) {
+                $line['price'] .= '. ' . pg_subscription_notice_reason_text($pending['reason'], $row['vat_id'] ?? '');
+            }
         }
 
         if ((string) $row['card_last4'] !== '') {
@@ -635,6 +660,14 @@ function pg_subscription_customer_view_html($view)
         }
 
         $html .= '</div>';
+
+        if ($s['address'] !== '') {
+            $html .= '<div class="small text-break">' . h($s['address']) . '</div>';
+        }
+
+        if ($s['address_note'] !== '') {
+            $html .= '<div class="small fw-semibold">' . h($s['address_note']) . '</div>';
+        }
 
         if ($s['confirm_url'] !== '') {
             $html .= '<div class="mt-2"><a href="' . h($s['confirm_url']) . '" class="btn btn-sm btn-warning" rel="noopener noreferrer">'

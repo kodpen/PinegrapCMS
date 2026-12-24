@@ -945,6 +945,8 @@ if (!$_POST) {
             'title'             => $row['title'],
             'meta_description'  => $row['meta_description'],
         )));
+        // The copy's own day (products.created_timestamp), never the original's.
+        $day_added = pg_product_day_added_insert_sql();
         $is_bundle = !empty($row['bundle']);
 
         // insert row into product table
@@ -1129,6 +1131,8 @@ if (!$_POST) {
                 brand,
     
                 mpn,
+    
+                " . $day_added['columns'] . "
     
                 " . $compare_at_column . "
     
@@ -1321,6 +1325,8 @@ if (!$_POST) {
                 '" . escape($row['brand']) . "', 
     
                 '" . escape($row['mpn']) . "',
+    
+                " . $day_added['values'] . "
     
                 " . $compare_at_value . "
 
@@ -1621,7 +1627,7 @@ if (!$_POST) {
         // A bundle copy takes the same contents, then its stock and price are
         // derived from them like any bundle's instead of kept from the copied row.
         if ($is_bundle && pg_bundles_ready()) {
-            pg_bundle_items_save($new_product_id, pg_bundle_items($id));
+            pg_bundle_items_save($new_product_id, pg_bundle_items($id), $id);
             pg_bundle_refresh($new_product_id);
         }
 

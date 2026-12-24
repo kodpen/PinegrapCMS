@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * What a person or a program is told when units of an order went back to a
- * stock location where nobody can buy them: one that is turned off, or the
- * default one because the order's own location no longer exists. One source,
+ * stock location where nobody can buy them: one that is turned off or closed
+ * to sale, or the default one because the order's own location no longer exists. One source,
  * the stock history (stock_moves), which names the order in each move of a
  * cancel, and one sentence, for the order screen, the orders list, the API,
  * the Workspace and the site log.
@@ -89,8 +89,8 @@ function pg_stock_put_back_notes($order_ids, $after_id = 0)
 
 /**
  * Where units of the orders could have gone back that must be told: the
- * locations turned off, and the default one for an order whose own location
- * no longer exists. Pure.
+ * locations turned off or closed to sale, and the default one for an order
+ * whose own location no longer exists. Pure.
  *
  * @param array $orders    rows of order_number, order_date, stock_location_id
  * @param array $locations pg_stock_locations()
@@ -105,7 +105,7 @@ function pg_stock_put_back_places(array $orders, array $locations)
     foreach ($locations as $location) {
         $known[(int) $location['id']] = true;
 
-        if ((int) $location['enabled'] !== 1) {
+        if (!pg_stock_location_sells($location)) {
             $places[(int) $location['id']] = true;
         }
     }
@@ -145,8 +145,8 @@ function pg_stock_put_back_places(array $orders, array $locations)
  *                         short_description
  * @param array $orders    pg_stock_put_back_places()'s 'orders'
  * @param array $locations pg_stock_locations()
- * @return array list of reason (location_off, location_gone), location_id,
- *               location_name, units, products (list of product_id, name,
+ * @return array list of reason (location_closed, location_off,
+ *               location_gone), location_id, location_name, units, products (list of product_id, name,
  *               quantity)
  */
 function pg_stock_put_back_notes_of(array $moves, array $orders, array $locations)
@@ -168,7 +168,10 @@ function pg_stock_put_back_notes_of(array $moves, array $orders, array $location
             continue;
         }
 
-        if ((int) $by_id[$location_id]['enabled'] !== 1) {
+        // Closed first: there the units are not in the product's stock either.
+        if (pg_stock_location_is_closed($by_id[$location_id])) {
+            $reason = 'location_closed';
+        } elseif ((int) $by_id[$location_id]['enabled'] !== 1) {
             $reason = 'location_off';
         } elseif (!empty($orders[(string) $move['ref']])) {
             $reason = 'location_gone';
@@ -261,6 +264,11 @@ function pg_stock_put_back_note_text(array $note, $log = false)
 
     if ($note['reason'] === 'location_gone') {
         return $say(array('string' => 'The stock location the goods were taken from no longer exists, so {var:1} unit(s) went back to {var:2}: {var:3}.',
+            'vars' => array(pg_format_number($note['units'], 0), $note['location_name'], $names)));
+    }
+
+    if ($note['reason'] === 'location_closed') {
+        return $say(array('string' => '{var:1} unit(s) went back to {var:2}, a stock location closed to sale, so they are not for sale and not counted in the stock: {var:3}.',
             'vars' => array(pg_format_number($note['units'], 0), $note['location_name'], $names)));
     }
 

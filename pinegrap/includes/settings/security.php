@@ -256,7 +256,7 @@ if ($form_limits_ready) {
         . '
                     <div class="col-12">
                         <div class="pg-group-label mb-1">' . lang('Form submission limits') . '</div>
-                        <div class="form-text mt-0">' . lang('How many custom form submissions are accepted from one visitor address, and for one e-mail address or e-mail domain the form mails, subscribes or registers. A form refused by a limit is shown again with what was typed. Past the e-mail address limit the message is still stored and you are told, but nothing is sent to that address and it is not subscribed or registered until the next day; only a form with a fee may be refused. Staff are not counted. 0 turns a limit off. The e-mail domain limit is off by default: every visitor with an address at that domain shares it, so a few submissions could refuse a whole provider such as gmail.com for an hour.') . '</div>
+                        <div class="form-text mt-0">' . lang('How many custom form submissions are accepted from one visitor address, and for one e-mail address or e-mail domain the form mails, subscribes or registers. A form refused by a limit is shown again with what was typed. Past the e-mail address limit the message is still stored and you are told, but nothing is sent to that address and it is not subscribed or registered until the next day; only a form with a fee may be refused. Staff are not counted. 0 turns a limit off. The e-mail domain limit is off by default: every visitor with an address at that domain shares it, so a few submissions could refuse a whole provider such as gmail.com for an hour.') . ' ' . lang('People who use one device or one connection, at a stand, in a shop or in an office, share the visitor address limit: raise it, or turn it off, for the days when many of them fill in a form.') . '</div>
                     </div>'
         . $security_number('form_limit_ip_hour', h(lang('Per visitor address')), $form_limit_ip_hour, h(lang('per hour')), 5, 5)
         . $security_number('form_limit_recipient_day', h(lang('Per e-mail address')), $form_limit_recipient_day, h(lang('per day')), 5, 5)
@@ -353,16 +353,17 @@ $security_parts['deletion'] = array('html' => $security_card('pgset-deletion', l
 // secrets and the other stored secrets. The switch keeps its post name;
 // security.save.php makes the key and seals again with it what the re-seal
 // registry lists. prep.php lists under the switch what is carried over and
-// what is lost; the save requires the confirmation box under the second list.
+// what is lost, and counts the links that stop working; the save requires the
+// confirmation box under them.
 $security_parts['encryption'] = array('html' => $security_card('pgset-encryption', lang('Encryption key'), '
                     <div class="col-12">
                         <div class="d-flex align-items-center gap-3">
                             <input type="checkbox" class="pg-switch" value="1"' . $ecommerce_reset_encryption_key_disabled . ' id="ecommerce_reset_encryption_key" name="ecommerce_reset_encryption_key" aria-describedby="ecommerce_reset_encryption_key_help"/>
                             <label class="pg-text-2" for="ecommerce_reset_encryption_key">' . lang('Reset the encryption key') . '</label>
                         </div>
-                        <div class="form-text" id="ecommerce_reset_encryption_key_help">' . lang('Makes a new key in config.php and seals the stored secrets listed below again with it in the same save. Signed-in devices have to pair again.') . $ecommerce_reset_encryption_key_disabled_message . '</div>' . $encryption_key_reset_losses . '
+                        <div class="form-text" id="ecommerce_reset_encryption_key_help">' . lang('Makes a new key in config.php and seals the stored secrets listed below again with it in the same save. Signed-in devices have to pair again.') . ' ' . lang('Links already sent and codes already printed stop working, the codes of certificates among them.') . ' ' . lang('The new link of a booking or a volunteer is in their next reminder or in My Account.') . $ecommerce_reset_encryption_key_disabled_message . '</div>' . $encryption_key_reset_losses . '
                     </div>'))
-    + pg_security_fold_encryption(defined('ENCRYPTION_KEY') && (ENCRYPTION_KEY !== ''), extension_loaded('openssl'));
+    + pg_security_fold_encryption(pg_encryption_key_own() !== '', extension_loaded('openssl'));
 
 // ── The rows ──
 $security_rows = array();

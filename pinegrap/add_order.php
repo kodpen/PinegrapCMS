@@ -85,7 +85,8 @@ if ($request === 'search_products') {
     // in a bundle, rather than a save refused on an error page.
     $rows = db_items(
         "SELECT id, name, short_description, inventory, inventory_quantity, backorder, price, taxable, tax_rate, gift_card,
-            selection_type, recurring, grant_private_access"
+            selection_type, recurring"
+            . pg_product_gift_select_sql('products')
             . (pg_bundles_ready() ? ', bundle' : '')
             . (pg_schema_has('products', 'recycled') ? ', recycled' : '') . "
          FROM products
@@ -96,7 +97,7 @@ if ($request === 'search_products') {
     );
     $results = array();
     foreach ((array) $rows as $row) {
-        $rate = local_sale_line_rate($row);
+        $rate = local_sale_tax_exempt() ? 0.0 : local_sale_line_rate($row);
         $results[] = array(
             'id' => (int) $row['id'],
             'name' => (string) $row['name'],
@@ -197,7 +198,7 @@ if ($request === 'recent') {
 // included. One posted as an array counts as not given: (int) read an array
 // id as 1 (the first item, product, contact or order), (string) wrote
 // "Array" with a notice.
-pg_request_single_values(array('action', 'cart_id', 'cart_contact_id', 'cart_account_id', 'item_id', 'barcode', 'product_id', 'quantity', 'contact_id', 'account_id', 'title', 'is_person', 'tax_number', 'email', 'phone', 'pay_method', 'pay_till', 'received', 'pay_parts', 'shown_total', 'order_id'));
+pg_request_single_values(array('action', 'cart_id', 'cart_contact_id', 'cart_account_id', 'cart_tax_exempt', 'tax_exempt', 'item_id', 'barcode', 'product_id', 'quantity', 'contact_id', 'account_id', 'title', 'is_person', 'tax_number', 'email', 'phone', 'pay_method', 'pay_till', 'received', 'pay_parts', 'shown_total', 'order_id'));
 
 $action = isset($_POST['action']) ? trim((string) $_POST['action']) : '';
 
@@ -217,7 +218,7 @@ if ($action !== '') {
 
     // The script names the cart and the customer it shows.
     if ($ajax) {
-        local_sale_resume($user, (int) ($_POST['cart_id'] ?? 0), (int) ($_POST['cart_contact_id'] ?? 0), (int) ($_POST['cart_account_id'] ?? 0));
+        local_sale_resume($user, (int) ($_POST['cart_id'] ?? 0), (int) ($_POST['cart_contact_id'] ?? 0), (int) ($_POST['cart_account_id'] ?? 0), (string) ($_POST['cart_tax_exempt'] ?? '') === '1');
     }
 
     $item_id = (int) ($_POST['item_id'] ?? 0);
@@ -254,6 +255,10 @@ if ($action !== '') {
 
         case 'clear_customer':
             $res = local_sale_clear_customer();
+            break;
+
+        case 'set_tax_exempt':
+            $res = local_sale_set_tax_exempt($user, (string) ($_POST['tax_exempt'] ?? '') === '1');
             break;
 
         case 'quick_account':
@@ -312,7 +317,8 @@ if ($action !== '') {
    GET: the page
    --------------------------------------------------------- */
 $order_id = local_sale_order_id();
-$lines = local_sale_lines($order_id, local_sale_price_account());
+$tax_exempt = local_sale_tax_exempt();
+$lines = local_sale_lines($order_id, local_sale_price_account(), $tax_exempt);
 $agreed_text = local_sale_agreed_text($lines);
 $totals = local_sale_totals($lines);
 $erp_on = local_sale_erp_on();
@@ -339,10 +345,13 @@ $config = array(
     'defaultMode' => $default_mode,
     'cartId' => $order_id,
     'customer' => local_sale_customer(),
+    'taxExempt' => $tax_exempt,
     'total' => (int) $totals['gross'],
     'drawerUrl' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/get_erp_drawer.php',
     'methods' => $methods,
+    'rounding' => pg_cash_rounding_here(BASE_CURRENCY_CODE),
     'i18n' => array(
+        'cashToTake' => lang('Cash to take: {var:1} (rounded)'),
         'ready' => lang('Scanner ready — scan wherever the cursor is'),
         'working' => lang('Working…'),
         'noProducts' => lang('No products found.'),
@@ -351,7 +360,7 @@ $config = array(
         'inStock' => lang('In stock: {var:1}'),
         'outOfStock' => lang('Out of stock'),
         'qtyInvalid' => lang('The quantity must be a whole number from 1 to 9999.'),
-        'vatIncluded' => local_sale_till_price_label(),
+        'vatIncluded' => local_sale_till_price_label($tax_exempt),
         'noCustomers' => lang('No customers found.'),
         'customerPlaceholder' => $erp_on ? lang('Name, company, e-mail, phone or account') : lang('Name, company, e-mail or phone'),
         'newAccount' => lang('Open a new account: “{var:1}”'),
@@ -464,6 +473,7 @@ echo
                                 <span class="form-label" id="pg_sale_customer_label">' . lang('Customer') . '</span>
                                 <div id="pg_sale_customer" aria-labelledby="pg_sale_customer_label">' . local_sale_render_customer($user) . '</div>
                                 <div class="small fg-secondary mt-1" id="pg_sale_agreed"' . (($agreed_text !== '') ? '' : ' hidden') . '>' . h($agreed_text) . '</div>
+                                <div id="pg_sale_tax_exempt">' . local_sale_render_tax_exempt() . '</div>
                             </div>
                         </div>
                     </div>
@@ -481,10 +491,10 @@ echo
                                         <th class="pg-sale-c-no pg-belge">#</th>
                                         <th>' . lang('Product') . '</th>
                                         <th>' . lang('Qty') . '</th>
-                                        <th class="text-end pg-sale-c-unit">' . lang('Unit price') . '<small class="pg-kasa-inline">' . h(local_sale_till_price_label()) . '</small><small class="pg-belge-inline">' . h(local_sale_tax_label('excluding')) . '</small></th>
+                                        <th class="text-end pg-sale-c-unit">' . lang('Unit price') . '<small class="pg-kasa-inline" data-sale-price-label>' . h(local_sale_till_price_label($tax_exempt)) . '</small><small class="pg-belge-inline">' . h(local_sale_tax_label('excluding')) . '</small></th>
                                         <th class="text-end pg-belge">' . h(local_sale_tax_label('tax')) . '</th>
                                         <th class="text-end pg-belge">' . h(local_sale_tax_label('amount')) . '</th>
-                                        <th class="text-end">' . lang('Amount') . '<small class="pg-kasa-inline">' . h(local_sale_till_price_label()) . '</small><small class="pg-belge-inline">' . h(local_sale_tax_label('excluding')) . '</small></th>
+                                        <th class="text-end">' . lang('Amount') . '<small class="pg-kasa-inline" data-sale-price-label>' . h(local_sale_till_price_label($tax_exempt)) . '</small><small class="pg-belge-inline">' . h(local_sale_tax_label('excluding')) . '</small></th>
                                         <th><span class="visually-hidden">' . lang('Remove') . '</span></th>
                                     </tr>
                                 </thead>
@@ -510,7 +520,7 @@ echo
                         <div id="pg_sale_done" hidden></div>
                         <div class="card pg-card" id="pg_sale_summary_card">
                             <div class="card-header pg-belge"><h2 class="pg-sale-ch pg-title-status">' . lang('Summary') . '</h2></div>
-                            <div id="pg_sale_summary">' . local_sale_render_summary($totals) . '</div>
+                            <div id="pg_sale_summary">' . local_sale_render_summary($totals, $tax_exempt) . '</div>
                         </div>
                         ' . local_sale_render_pay($user) . '
                         <div id="pg_sale_ledger">' . local_sale_render_ledger($user) . '</div>

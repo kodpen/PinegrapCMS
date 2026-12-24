@@ -982,6 +982,50 @@ function pg_return_held($order_id)
 }
 
 /**
+ * The product columns that say a product hands nothing over: a membership,
+ * folder access, a subscription, an event ticket. pg_return_counter_goods()
+ * and its SQL twin read them; a new kind of product is placed here.
+ *
+ * @return string[]
+ */
+function pg_return_counter_no_goods_columns()
+{
+    return array('membership_renewal', 'grant_private_access', 'recurring', 'gives_tickets');
+}
+
+/**
+ * pg_return_counter_goods() as a SQL condition over a products row, joined
+ * with LEFT JOIN: a product that is gone is goods.
+ *
+ * @param bool       $shipping_on ECOMMERCE_SHIPPING
+ * @param string     $table       the products table's name or alias
+ * @param array|null $columns     the columns of
+ *                                pg_return_counter_no_goods_columns() the
+ *                                table has; null asks the schema
+ * @return string
+ */
+function pg_return_counter_goods_sql($shipping_on, $table = 'products', $columns = null)
+{
+    $table = (string) preg_replace('/[^a-z0-9_]/i', '', (string) $table);
+    // The columns may hold NULL, which the pure rule reads as not set.
+    $goods = '(COALESCE(' . $table . '.shippable, 1) = 1)';
+
+    if (!$shipping_on) {
+        $kinds = "(COALESCE(" . $table . ".selection_type, '') <> 'donation')";
+
+        foreach (pg_return_counter_no_goods_columns() as $column) {
+            if (($columns === null) ? pg_schema_has('products', $column) : in_array($column, $columns, true)) {
+                $kinds .= ' AND (COALESCE(' . $table . '.' . $column . ', 0) <= 0)';
+            }
+        }
+
+        $goods .= ' OR (' . $kinds . ')';
+    }
+
+    return '(' . $goods . ')';
+}
+
+/**
  * Whether a counter sale's line is goods handed over at the counter. The line
  * has no recipient to tell it, so its product does: a shippable one is goods,
  * and so is one deleted since, which only the person holding it can judge.
@@ -1006,7 +1050,7 @@ function pg_return_counter_goods($product, $shipping_on)
         return false;
     }
 
-    foreach (array('membership_renewal', 'grant_private_access', 'recurring', 'gives_tickets') as $column) {
+    foreach (pg_return_counter_no_goods_columns() as $column) {
         if (isset($product[$column]) && ((int) $product[$column] > 0)) {
             return false;
         }
@@ -4218,17 +4262,32 @@ function pg_return_amount_cents($value)
  * goods in proportion to their price, as the ERP brings it back
  * (erp_return_credit_quantities()).
  *
- * @param array $lines      order item id => price (a unit, minor units),
- *                          quantity, tax_total (the line's), donation (bool,
- *                          pg_order_discount_order_lines())
- * @param array $quantities order item id => how many go back
- * @param int   $discount   orders.discount
+ * An order in a currency without decimals ($step 100) is given back in whole
+ * units: pg_return_refund_estimate_whole().
+ *
+ * @param array    $lines      order item id => price (a unit, minor units),
+ *                             quantity, tax_total (the line's), donation (bool,
+ *                             pg_order_discount_order_lines()), tax_rate
+ * @param array    $quantities order item id => how many go back
+ * @param int      $discount   orders.discount
+ * @param int      $step       pg_order_money_step() of the order
+ * @param int|null $order_tax  orders.tax
+ * @param array    $earlier    order item id => how many earlier refunds gave back
  * @return int minor units, never below zero
  */
-function pg_return_refund_estimate($lines, $quantities, $discount)
+function pg_return_refund_estimate($lines, $quantities, $discount, $step = 1, $order_tax = null, $earlier = array())
 {
     $lines = is_array($lines) ? $lines : array();
     $discount = max(0, (int) $discount);
+
+    if ((int) $step > 1) {
+        $step = pg_money_step_kept($step, array_merge(array($discount, (int) $order_tax), array_column($lines, 'price'), array_column($lines, 'tax_total')));
+
+        if ($step > 1) {
+            return pg_return_refund_estimate_whole($lines, (array) $quantities, $discount, $step, $order_tax, (array) $earlier);
+        }
+    }
+
     $subtotal = 0;
 
     foreach ($lines as $line) {
@@ -4292,6 +4351,105 @@ function pg_return_refund_estimate($lines, $quantities, $discount)
     // A return of credit lines alone gives nothing back, never a refund
     // below zero.
     return max(0, $amount);
+}
+
+/**
+ * pg_return_refund_estimate() in whole units of the currency. Each line's
+ * discount and tax are the whole figures the order charged on it
+ * (pg_order_discount_shares(), pg_order_line_charged_taxes()), and the pieces
+ * that go back take the difference between what all pieces given back so far
+ * come to with them and without them, so the refunds of an order add up to
+ * what its goods cost however the pieces are split. Pure.
+ *
+ * @param array    $lines      as pg_return_refund_estimate() takes them
+ * @param array    $quantities order item id => how many go back
+ * @param int      $discount   orders.discount, whole
+ * @param int      $step       the currency's smallest unit in hundredths, above 1
+ * @param int|null $order_tax  orders.tax
+ * @param array    $earlier    order item id => how many earlier refunds gave back
+ * @return int minor units, never below zero
+ */
+function pg_return_refund_estimate_whole($lines, $quantities, $discount, $step, $order_tax, $earlier)
+{
+    $charged = array();
+
+    foreach ($lines as $id => $line) {
+        $charged[$id] = array(
+            'amount'   => (int) $line['price'] * max(1, (int) $line['quantity']),
+            'rate'     => isset($line['tax_rate']) ? $line['tax_rate'] : null,
+            'tax'      => (int) $line['tax_total'],
+            'donation' => !empty($line['donation']),
+        );
+    }
+
+    $taxes = pg_order_line_charged_taxes($charged, $discount, $order_tax, $step);
+    $shares = pg_order_discount_shares($discount, $charged, $step);
+
+    // The whole units of a figure that $part of its $whole stand for.
+    $upto = function ($figure, $part, $whole) use ($step) {
+        return (int) pg_round_to_step((int) round($figure * $part / max(1, $whole)), $step);
+    };
+
+    $amount = 0;
+    $chosen = array();
+    $goods = 0;
+    $before = 0;
+    $after = 0;
+
+    foreach ($lines as $id => $line) {
+        $sold = max(1, (int) $line['quantity']);
+        $given = min($sold, max(0, (int) (isset($earlier[$id]) ? $earlier[$id] : 0)));
+        $count = min($sold - $given, max(0, (int) (isset($quantities[$id]) ? $quantities[$id] : 0)));
+        $extra = $taxes[$id] - $shares[$id];
+
+        if ($count > 0) {
+            $chosen[$id] = true;
+            $amount += (int) $line['price'] * $count + $upto($extra, $given + $count, $sold) - $upto($extra, $given, $sold);
+        }
+
+        if ((int) $line['price'] > 0) {
+            $goods += (int) $line['price'] * $sold;
+            $before += (int) $line['price'] * $given;
+            $after += (int) $line['price'] * ($given + $count);
+        }
+    }
+
+    // A line below zero left out comes back with the goods.
+    if ($after > $before) {
+        foreach ($lines as $id => $line) {
+            if (((int) $line['price'] < 0) && !isset($chosen[$id]) && empty($earlier[$id])) {
+                $worth = $charged[$id]['amount'] - $shares[$id] + $taxes[$id];
+                $amount += $upto($worth, $after, $goods) - $upto($worth, $before, $goods);
+            }
+        }
+    }
+
+    return max(0, $amount);
+}
+
+/**
+ * What the other returns of an order whose refund was made gave back.
+ *
+ * @param int $order_id
+ * @param int $return_id  the return left out
+ * @return array order item id => quantity
+ */
+function pg_return_refunded_quantities($order_id, $return_id)
+{
+    $given = array();
+
+    foreach ((array) db_items(
+        "SELECT order_return_items.order_item_id, SUM(order_return_items.quantity) AS quantity
+        FROM order_returns
+        JOIN order_return_items ON order_return_items.return_id = order_returns.id
+        WHERE (order_returns.order_id = '" . (int) $order_id . "')
+            AND (order_returns.id != '" . (int) $return_id . "')
+            AND (order_returns.refunded_at > 0)
+        GROUP BY order_return_items.order_item_id") as $row) {
+        $given[(int) $row['order_item_id']] = (int) $row['quantity'];
+    }
+
+    return $given;
 }
 
 /**
@@ -4551,7 +4709,7 @@ function pg_return_refund_plan($return)
 
     $rows = db_items(
         "SELECT order_items.id, order_items.product_id, order_items.price, order_items.quantity, order_items.tax_total,
-            products.selection_type
+            " . (pg_schema_has('order_items', 'tax_rate') ? "order_items.tax_rate," : "") . " products.selection_type
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE (order_items.order_id = '" . (int) $order['id'] . "') AND (order_items.saved_for_later = 0)
@@ -4566,7 +4724,9 @@ function pg_return_refund_plan($return)
     }
 
     $lines = pg_order_discount_order_lines($lines, (int) $order['id']);
-    $estimate = pg_return_refund_estimate($lines, $quantities, isset($order['discount']) ? (int) $order['discount'] : 0);
+    $step = pg_order_money_step((int) $order['id']);
+    $estimate = pg_return_refund_estimate($lines, $quantities, isset($order['discount']) ? (int) $order['discount'] : 0, $step,
+        (int) ($order['tax'] ?? 0), ($step > 1) ? pg_return_refunded_quantities((int) $order['id'], (int) $return['id']) : array());
     $erp = array('invoice_id' => 0, 'invoice_number' => '', 'quantities' => array());
 
     if (defined('ERP_ENABLED') && ERP_ENABLED) {
@@ -4768,14 +4928,19 @@ function pg_return_commission_line($order_number, $voided, $stopped)
  *                       person, as on the panel), refunded_was (the
  *                       order's refunded amount the screen showed: the
  *                       refund is refused when it moved; left out, nothing
- *                       is compared)
+ *                       is compared), money_elsewhere (the confirmation that
+ *                       money of this refund already pays another invoice:
+ *                       true, or the amount the screen asked about,
+ *                       pg_refund_elsewhere_asks())
  * @param int   $user_id
  * @return array ok, error, code (why it was refused: not_installed,
  *               not_found, busy, not_received, order_cancelled (the
  *               order is no longer complete or exported), no_driver, amount,
  *               amount_exceeds, changed, refused, unclear, no_customer
- *               (no account for store credit), credit (no card written);
- *               '' when ok),
+ *               (no account for store credit), credit (no card written),
+ *               money_elsewhere (part of it pays another invoice and nobody
+ *               confirmed: 'elsewhere' holds pg_refund_elsewhere()); '' when
+ *               ok),
  *               amount, amount_text (the amount in the order's currency,
  *               when ok), method, mailed, erp (pg_return_refund_plan()'s),
  *               unclear (the driver's answer did not say; ok is false),
@@ -4906,6 +5071,17 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         return $fail($plan['payment_waiting'] ? pg_return_refund_waiting_text($plan) : lang('The refund amount exceeds the remaining refundable amount.'), 'amount_exceeds');
     }
 
+    // Money a return freed can pay a later invoice by now: given back as
+    // well, it would be used twice.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
+    $elsewhere = pg_refund_elsewhere((int) $return['order_id'], (int) $split['payment']);
+
+    if (pg_refund_elsewhere_asks($elsewhere, $options['money_elsewhere'] ?? null)) {
+        $release();
+
+        return array('elsewhere' => $elsewhere) + $fail(pg_refund_elsewhere_text($elsewhere), 'money_elsewhere');
+    }
+
     // With the ERP on, store credit goes on the customer's account as well.
     // The order's invoicing lock is held until the refund is written: an
     // invoice written meanwhile is either found below or finds the refund.
@@ -4973,7 +5149,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         // back to received.
         $issued = pg_credit_refund_issue($customer_id, $amount,
             'Refund of return request #' . (int) $return['id'] . ' of order #' . $plan['order']['order_number'], (int) $user_id,
-            $split['payment'], $credit_rate);
+            $split['payment'], $credit_rate, pg_order_money_step((int) $return['order_id']));
 
         if ($issued['card_id'] <= 0) {
             if ($erp_on) {
@@ -5118,6 +5294,9 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         if ($commission_line !== '') {
             log_activity($commission_line, $log_user);
         }
+
+        // The staff of a booking whose deposit the order was.
+        pg_booking_deposit_order_refunded($return['order_id']);
     }
 
     // And the folder access those lines granted.
@@ -5153,6 +5332,8 @@ function pg_return_refund($return_id, $options, $user_id = 0)
 
     $release();
 
+    pg_refund_elsewhere_log($plan['order']['order_number'], $elsewhere, $log_user);
+
     $after = pg_return_audit_fields($moved['return']);
     $after['refund_amount'] = (string) $amount;
     $after['refund_method'] = $method;
@@ -5165,6 +5346,9 @@ function pg_return_refund($return_id, $options, $user_id = 0)
 
     pg_audit('update', 'order_return', (int) $return['id'], $old, $after,
         lang(array('string' => 'Return {var:1} of order {var:2}', 'vars' => array((int) $return['id'], $plan['order']['order_number']))));
+
+    // The till an automatic receipt came into gives the money back.
+    pg_order_auto_receipt_back((int) $return['order_id']);
 
     // Announced once the outcome stands and the lock is let go: a refund the
     // service made or that was recorded, and one the service gave no clear

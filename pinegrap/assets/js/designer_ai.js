@@ -2393,6 +2393,9 @@
         return n === 1 ? t('one_line') : t('lines_n', { n: n });
     }
 
+    // The permission cards of the markup being drawn, by id.
+    var permissions = {};
+
     // The talk drawn from listTalk()'s rows: a card of the page, a plain
     // line, a place line, a folded run opened in place, a mark.
     function talkRows(rows) {
@@ -2452,7 +2455,7 @@
             cards.map(function (c) {
                 return '<div class="sd-ai-ro"><div class="sd-ai-ro-h"><span>' + esc(c.title) + '</span><em>' + esc(c.state) + '</em></div>' +
                     ((c.rows || []).length ? '<ul>' + c.rows.map(function (r) { return '<li>' + esc(r) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
-            }).join('') +
+            }).join('') + permissionPlace(l.permission) +
             lineAway(waiting, String(l.pieces || ''));
     }
 
@@ -2756,8 +2759,30 @@
         var before = el.list.innerHTML === '' ? null : { top: el.list.scrollTop, height: el.list.scrollHeight, client: el.list.clientHeight };
 
         el.list.innerHTML = html;
+        placePermissions();
         el.list.scrollTop = listScrollAfter(before, el.list.scrollHeight, state.toEnd);
         state.toEnd = false;
+    }
+
+    // The card "Permission needed" (pg_assistant_permission.js) is a node
+    // with its own button: a place is left for it in the list's markup.
+    function permissionPlace(card) {
+        if (!card || !window.pgAssistantPermission) {
+            return '';
+        }
+
+        permissions[card.id] = card;
+
+        return '<div data-permission="' + esc(card.id) + '"></div>';
+    }
+
+    function placePermissions() {
+        var look = { card: 'sd-ai-ask', title: '', titleTag: 'b', foot: 'sd-ai-prop-btns', button: 'sd-ai-btn-primary', line: '', lineTag: 'small', error: 'sd-ai-note' };
+
+        Array.prototype.forEach.call(el.list.querySelectorAll('[data-permission]'), function (place) {
+            place.appendChild(window.pgAssistantPermission.card(permissions[place.getAttribute('data-permission')], null, load, look));
+        });
+        permissions = {};
     }
 
     function drawRequest(req) {
@@ -2811,7 +2836,7 @@
             html += '<div class="sd-ai-muted">' + esc(t('no_proposal')) + '</div>';
         }
 
-        return html + '</article>';
+        return html + permissionPlace(req.permission) + '</article>';
     }
 
     // The work's list: a line a tool call, a turning mark while it runs, a
@@ -3225,26 +3250,15 @@
         return html + '</div>';
     }
 
-    function when(unix) {
-        if (!unix) {
-            return '';
-        }
-
-        var d = new Date(unix * 1000);
-        var pad = function (n) { return (n < 10 ? '0' : '') + n; };
-
-        return pad(d.getHours()) + ':' + pad(d.getMinutes());
-    }
-
     // The list's head: the time today, the date before.
     function day(unix) {
         if (!unix) {
             return '';
         }
 
-        var d = new Date(unix * 1000);
+        var dates = window.PGWsDates;
 
-        return (d.toDateString() === new Date().toDateString()) ? when(unix) : d.toLocaleDateString();
+        return dates.text(unix, dates.text(unix, 'iso') === dates.text(Date.now() / 1000, 'iso') ? 'time' : 'date');
     }
 
     /* ------------------------------------------------------------------

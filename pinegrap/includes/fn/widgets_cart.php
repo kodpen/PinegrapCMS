@@ -358,6 +358,46 @@ function _pg_cart_has_apply_button($node)
 }
 
 /**
+ * The token a shopping cart section's box is filled with, '' for a section
+ * the cart does not build. Pure.
+ *
+ * @param mixed $section the box's _bindings.section
+ * @return string
+ */
+function pg_cart_section_token($section)
+{
+    $tokens = array(
+        'applied_offers'  => '__applied_offers',
+        'pending_offers'  => '__pending_offers',
+        'quick_add'       => '__quick_add_form',
+        'payment_periods' => '__cart_payment_periods_html',
+    );
+
+    return (is_string($section) && isset($tokens[$section])) ? $tokens[$section] : '';
+}
+
+/**
+ * A box bound to a section, holding the section alone: what stood in it was
+ * the designer's sample. An empty section takes its box along
+ * (pg-hide-if-empty), so no empty card or margin is left. Pure.
+ *
+ * @param array  $node
+ * @param string $token pg_cart_section_token()
+ * @return void
+ */
+function pg_cart_fill_section_box(&$node, $token)
+{
+    // A section is a box, a form or a table, which none of these may hold.
+    if (preg_match('/^(p|h[1-6]|span|a|button|label|ul|ol|dl|table)$/i', (string)($node['props']['tag'] ?? ''))) {
+        $node['props']['tag'] = 'div';
+    }
+    unset($node['props']['text'], $node['props']['_sentence'], $node['props']['_bindings']['text']);
+    $node['props']['cssClass'] = trim((string)($node['props']['cssClass'] ?? '') . ' pg-hide-if-empty');
+    $node['children'] = array(array('type' => 'content',
+        'props' => array('contentType' => 'custom_html', 'html' => '^^' . $token . '^^'), 'children' => array()));
+}
+
+/**
  * Walk the cart tree and apply per-node bindings the designer set on btn /
  * input nodes. Recognized bindings:
  *   • component btn _bindings.action='cart_checkout'
@@ -679,60 +719,15 @@ function _apply_shopping_cart_bindings(&$node, $context)
         }
     }
 
-    // ── Semantic div: applied_offers ─────────────────────────────────────
-    // Designer drops a real <div> with `_bindings.section='applied_offers'`
-    // — backend mutates it into a custom_html block carrying the live
-    // alert HTML at render time. The designer canvas sees a real div with
-    // a friendly label, not a `^^__applied_offers^^` token text.
-    if (isset($node['type']) && $node['type'] === 'semantic'
-        && isset($bindings['section']) && $bindings['section'] === 'applied_offers') {
-        // Use a token marker — the static_values substitution downstream
-        // replaces it with the actual offers HTML. This keeps the section's
-        // contents in sync with the freshly-computed $applied_offers_html
-        // (which depends on the mutated cart state and runs AFTER bindings).
-        $node['type']     = 'content';
-        $node['props']    = array(
-            'contentType' => 'custom_html',
-            'html'        => '^^__applied_offers^^',
-        );
-        $node['children'] = array();
-    }
-
-    // ── Semantic div: pending_offers ─────────────────────────────────────
-    // "Gift with purchase" claims — the visitor has qualified but must press
-    // Ekle. Same marker-token treatment as applied_offers above: the block is
-    // built AFTER apply_offers_to_cart() has run, so we can only leave a
-    // placeholder here.
-    if (isset($node['type']) && $node['type'] === 'semantic'
-        && isset($bindings['section']) && $bindings['section'] === 'pending_offers') {
-        $node['type']     = 'content';
-        $node['props']    = array(
-            'contentType' => 'custom_html',
-            'html'        => '^^__pending_offers^^',
-        );
-        $node['children'] = array();
-    }
-
-    // ── Semantic div: quick_add ──────────────────────────────────────────
-    // Same marker treatment as pending_offers: the box carries its own form
-    // and is built after the cart totals, so only a placeholder fits here.
-    if (isset($node['type']) && $node['type'] === 'semantic'
-        && isset($bindings['section']) && $bindings['section'] === 'quick_add') {
-        $node['type']     = 'content';
-        $node['props']    = array(
-            'contentType' => 'custom_html',
-            'html'        => '^^__quick_add_form^^',
-        );
-        $node['children'] = array();
-    }
-
-    // ── Semantic div: payment_periods ────────────────────────────────────
-    // A classic layout's recurring totals, one line per payment period.
-    if (isset($node['type']) && $node['type'] === 'semantic'
-        && isset($bindings['section']) && $bindings['section'] === 'payment_periods') {
-        $node['type']     = 'content';
-        $node['props']    = array('contentType' => 'custom_html', 'html' => '^^__cart_payment_periods_html^^');
-        $node['children'] = array();
+    // ── A box bound to a section ─────────────────────────────────────────
+    // The box stays as the designer made it, with its classes, "Hide on"
+    // and conditions, and what the widget builds stands in place of its
+    // content (as _eo_apply_section_bindings() fills Express Order's). The
+    // content is known only after the cart is read, so its token waits here.
+    if (isset($node['type'], $bindings['section']) && $node['type'] === 'semantic'
+        && pg_cart_section_token($bindings['section']) !== '') {
+        pg_cart_fill_section_box($node, pg_cart_section_token($bindings['section']));
+        return;
     }
 
     // ── Component btn: apply_coupon ──────────────────────────────────────
@@ -1254,8 +1249,8 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
 
         // Tax — the stored line taxes (order_items.tax_total, written by the
         // checkout's tax pass on the buyer's address) while every taxable
-        // line has one; else a PREVIEW over the whole cart on the site's
-        // default country rate, per product rate. A product added after the
+        // line has one; else a PREVIEW over the whole cart on the shop's own
+        // rate (pg_shop_own_rate()), per product rate. A product added after the
         // visitor once reached the checkout has tax_total 0, and the stored
         // sum alone left it out of the tax. The order discount then comes
         // off the tax as the checkout takes it (pg_cart_estimate_tax()): the
@@ -1278,14 +1273,15 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         );
         if (is_array($_pg_tax_lines)) {
             $_pg_def_rate = ((!defined('ECOMMERCE_TAX') || ECOMMERCE_TAX == true) && function_exists('get_tax_rate_for_address'))
-                ? get_default_tax_rate() : false;
+                ? pg_shop_own_rate() : false;
             // The rates the order's own address gives now: a zone's or a
             // product's rate may have changed since the checkout.
             if (function_exists('pg_tax_switched_on') && pg_tax_switched_on()) {
                 $_pg_tax_lines = pg_cart_tax_lines_today($_pg_tax_lines, $order_id);
             }
+            // Without an address the preview is the shop's own rate, by class.
             $tax_cents = pg_cart_estimate_tax(
-                $_pg_tax_lines,
+                pg_shop_own_rate_lines($_pg_tax_lines),
                 $_pg_def_rate,
                 $discount_cents,
                 date('Y-m-d'),
@@ -1836,6 +1832,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                     'out_of_stock_message'     => (string)($r['out_of_stock_message'] ?? ''),
                     'preorder'                 => (int)($r['preorder'] ?? 0),
                     'preorder_date'            => (string)($r['preorder_date'] ?? ''),
+                    'preorder_parts_date'      => (string)($r['preorder_parts_date'] ?? ''),
                     // Recipient grouping. The query now orders by ship_to_id
                     // first (matching legacy, which loops ship_tos in id order
                     // and items within each), so rows for one recipient are
@@ -2343,9 +2340,10 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         // without leaving the cart. Own <form>, so it goes OUTSIDE the
         // cart-update form (the designer drops it above or beside the table).
         // Empty when no group is set or nothing in it can be bought now.
-        '__quick_add_form'             => _pg_render_quick_add(
-            $quick_add_group_id, $quick_add_label, $cart_action_url, $request_uri
-        ),
+        // Read only where the design shows it (pg_sw_late()).
+        '__quick_add_form'             => pg_sw_late(function () use ($quick_add_group_id, $quick_add_label, $cart_action_url, $request_uri) {
+            return _pg_render_quick_add($quick_add_group_id, $quick_add_label, $cart_action_url, $request_uri);
+        }),
         '__special_offer_code_label'   => h($special_offer_lbl),
         '__special_offer_code_message' => h($special_offer_msg),
         '__update_button_label'        => h($update_button_label),
@@ -2374,11 +2372,13 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         // (posts add_pending_offer_… to cart_action.php), so it must not be
         // nested inside the cart-update form — the designer places it in the
         // sidebar or above the item list. Empty when nothing is claimable.
-        '__pending_offers'             => _pg_render_pending_offers(
-            isset($_pg_cart_offers['pending_offers']) ? $_pg_cart_offers['pending_offers'] : array(),
-            $cart_action_url,
-            $request_uri
-        ),
+        '__pending_offers'             => pg_sw_late(function () use ($_pg_cart_offers, $cart_action_url, $request_uri) {
+            return _pg_render_pending_offers(
+                isset($_pg_cart_offers['pending_offers']) ? $_pg_cart_offers['pending_offers'] : array(),
+                $cart_action_url,
+                $request_uri
+            );
+        }),
 
         // Tax / shipping disclaimer — legacy prints this under the cart
         // totals so a visitor doesn't read the subtotal as the final price.
@@ -2670,7 +2670,7 @@ function pg_express_order_gift_card_room($lines, $order_discount, $gift_card_bal
         return array(
             'gift_card_credit' => $credit,
             'gift_card_cards'  => $cards,
-            'gift_card_lines'  => (int) pg_gift_card_lines_part($charged['charged'], $charged['discount']),
+            'gift_card_lines'  => (int) pg_gift_card_lines_part($charged['charged'], $charged['discount'], $step),
         );
     }
     return $room;
@@ -2878,7 +2878,7 @@ function pg_cart_tax_lines_today($lines, $order_id)
  *                                   charged_rate (order_items.tax_rate, when the column exists),
  *                                   recurring, recurring_start_date, start_days,
  *                                   today_rate and today_rates (pg_cart_line_today_rates()) where read
- * @param float|false $default_rate  get_default_tax_rate(): false when the default country is in no zone
+ * @param float|false $default_rate  pg_shop_own_rate(): false when the shop has none
  * @param string|null $today         Y-m-d; null for today
  * @param bool        $clearcommerce the gateway charges recurring lines itself
  * @param int         $step          the cart currency's smallest unit in hundredths (pg_order_line_taxes())
@@ -2961,7 +2961,7 @@ function pg_cart_estimate_line_taxes($lines, $default_rate, $today = null, $clea
  *
  * @param array       $lines           pg_cart_estimate_line_taxes()'s lines, in the order of their ids,
  *                                     plus recurring, recurring_start_date, start_days (products.start) and selection_type
- * @param float|false $default_rate    get_default_tax_rate(): false when the default country is in no zone
+ * @param float|false $default_rate    pg_shop_own_rate(): false when the shop has none
  * @param int         $order_discount  the cart's order discount ($_SESSION['ecommerce']['order_discount'])
  * @param string|null $today           Y-m-d; null for today
  * @param bool        $clearcommerce   the gateway charges recurring lines itself
@@ -3068,9 +3068,12 @@ function pg_order_charged_today_totals($lines, $order_discount, $today, $clearco
  * @param array $charged   key => ['amount' => int, 'rate' => float|string|null, 'tax' => int,
  *                         'gift_card' => bool, 'donation' => bool], the lines charged today in the order of their ids
  * @param int   $discount  the order discount charged today, minor units
+ * @param int   $step      the order currency's smallest unit in hundredths: whole units, as the
+ *                         checkout charges them, unless an amount was kept in hundredths
+ *                         (pg_money_step_kept())
  * @return int  never below zero
  */
-function pg_gift_card_lines_part($charged, $discount)
+function pg_gift_card_lines_part($charged, $discount, $step = 1)
 {
     $amounts = array();
     $any = false;
@@ -3086,8 +3089,9 @@ function pg_gift_card_lines_part($charged, $discount)
         return 0;
     }
 
-    $shares = pg_order_discount_shares($discount, $charged);
-    $taxes = pg_order_line_charged_taxes($charged, $discount);
+    $step = pg_money_step_kept($step, array_merge(array((int) $discount), $amounts, array_column((array) $charged, 'tax')));
+    $shares = pg_order_discount_shares($discount, $charged, $step);
+    $taxes = pg_order_line_charged_taxes($charged, $discount, null, $step);
     $part = 0;
 
     foreach ((array) $charged as $key => $line) {
@@ -3201,7 +3205,7 @@ function pg_order_items_gift_card_lines_part($item_ids, $discount)
         );
     }
 
-    return pg_gift_card_lines_part(pg_order_discount_order_lines($lines, $order_id), $discount);
+    return pg_gift_card_lines_part(pg_order_discount_order_lines($lines, $order_id), $discount, pg_order_money_step($order_id));
 }
 
 /**
@@ -3265,7 +3269,7 @@ function pg_express_order_charged_totals($lines, $order_discount, $shipping, $gi
         $balances = is_array($gift_card_balance)
             ? $gift_card_balance + array('credit' => 0, 'cards' => 0)
             : array('credit' => $gift_card_balance, 'cards' => 0);
-        $gift_card_discount = pg_gift_card_applied_discount($total, pg_gift_card_lines_part($charged, $discount),
+        $gift_card_discount = pg_gift_card_applied_discount($total, pg_gift_card_lines_part($charged, $discount, $step),
             $balances['credit'], $balances['cards'], $step)['discount'];
     }
 
@@ -3654,6 +3658,8 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         );
         // The Preview's case "Long": the lines with the most text first.
         if (is_array($items)) $items = pg_preview_as_rows($items, array('product_name', 'short_description', 'full_description'));
+        // preorder_label: "Pre-order, ships from <date>", '' when none runs.
+        if (is_array($items)) $items = pg_preorder_label_rows($items, 'product_id');
     }
     $cart_count = is_array($items) ? count($items) : 0;
 
@@ -3863,7 +3869,8 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     // ── Section: Payment methods (conditional on settings + total > 0) ───────
     // A card gateway whose driver takes the card in the service's own fields
     // draws them instead of the card inputs, for the total the card pays.
-    $_eo_hosted_card_html = ($total_cents > 0) ? _eo_hosted_card_html($total_with_surcharge_cents) : '';
+    // At a total of 0 they only save the card of an order with a subscription.
+    $_eo_hosted_card_html = _eo_hosted_card_html(($total_cents > 0) ? $total_with_surcharge_cents : 0);
     // The cash-on-delivery code's field follows the payment methods
     // (includes/fn/sms_codes.php); a tree that draws both payment sections
     // keeps the first one's.
@@ -4192,7 +4199,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         // A classic layout's own lines: its tables, totals, payment part and
         // the billing extras the classic page offered.
         $_eo_page_row = $_eo_page_id > 0 ? db_item("SELECT shopping_cart_label, special_offer_code_label, special_offer_code_message, update_button_label, purchase_now_button_label FROM express_order_pages WHERE page_id = '" . (int)$_eo_page_id . "' LIMIT 1") : array();
-        if (!is_array($_eo_page_row)) $_eo_page_row = array();
+        $_eo_page_row = is_array($_eo_page_row) ? pg_express_order_labels($_eo_page_row) : array();
         $_eo_word = function ($cfg_key, $row_key, $default) use ($cfg, $_eo_page_row) {
             if (isset($cfg[$cfg_key]) && (string)$cfg[$cfg_key] !== '') return (string)$cfg[$cfg_key];
             return (string)($_eo_page_row[$row_key] ?? '') !== '' ? (string)$_eo_page_row[$row_key] : (string)$default;
@@ -4352,6 +4359,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
                 // same ids and a collapse in one opens another's panel. The
                 // three ids this widget's own script looks up (card_number,
                 // agree_terms, the form) all live outside the loop.
+                if ($_eo_lf_rows) $row_html = _eo_refused_qty_box($row_html, 'quantity[' . $_eo_iid . ']', $_eo_lf_rows);
                 $row_html  = pg_sw_uniquify_row_ids($row_html, $widget_id, isset($_it['item_id']) ? (int)$_it['item_id'] : 0);
                 $loop_html .= $row_html;
                 foreach ($eo_extra_tpl as $_k => $_tpl) {
@@ -4360,6 +4368,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
                         $_x = _pg_cart_retarget_qty_box($_x, 'quantity[' . $_eo_iid . ']', $_eo_iid,
                             $_eo_don ? pg_format_input_amount(pg_visitor_amount((int)$_it['price'] * max(1, (int)$_it['quantity']) / 100)) : null);
                     }
+                    if ($_eo_lf_rows) $_x = _eo_refused_qty_box($_x, 'quantity[' . $_eo_iid . ']', $_eo_lf_rows);
                     $eo_extra_rows[$_k] .= pg_sw_uniquify_row_ids($_x, $widget_id, ($_k + 1) * 100000 + $_eo_iid);
                 }
             }
@@ -4676,7 +4685,7 @@ function _pg_cart_retarget_qty_box($html, $qty_name, $item_id, $donation)
  *
  * @param string               $html One rendered row
  * @param string               $name The box's name, e.g. quantities[12]
- * @param pg_liveform_snapshot $lf   Copy of the cart's liveform
+ * @param pg_liveform_snapshot|liveform $lf The page's liveform, or its copy
  * @return string
  */
 function pg_cart_refused_qty_box($html, $name, $lf)
@@ -5882,7 +5891,7 @@ HTML;
 // from the input). The handler:
 //   1. Respects min / max / step on the input (default step=1; a text box is
 //      a whole count: never below 0, "1.250" and "1,250" both read as 1250).
-//      The arrow keys step the cart's text box, as a number box does itself
+//      The arrow keys step a quantity's text box, as a number box does itself
 //   2. Dispatches a synthetic `input` + `change` event so framework listeners
 //      (and the legacy submit-update flow's dirty-state tracking) see the bump
 //   3. Idempotent: re-running registers ONCE per page via window.__pgQtyStep
@@ -5942,9 +5951,11 @@ function _pg_qty_stepper_inline_js()
     });
     document.addEventListener('keydown', function(e){
         if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
-        if (!e.target || !e.target.matches || !e.target.matches('input[type="text"][name^="quantities["]')) return;
+        var box = e.target;
+        // The cart, the express order, the product page, the order form's rows.
+        if (!box || box.type !== 'text' || !/^(?:quantity|quantity\[\d+\]|quantities\[\d+\]|product_\d+)$/.test(box.name || '')) return;
         e.preventDefault();
-        step(e.target, e.key === 'ArrowUp' ? 1 : -1);
+        step(box, e.key === 'ArrowUp' ? 1 : -1);
     });
 })();
 </script>

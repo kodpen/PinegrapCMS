@@ -141,7 +141,14 @@ function erp_account_form_cards($liveform, $with_opening = false, $currency_lock
                         'class' => 'form-control', 'maxlength' => '3', 'inputmode' => 'numeric',
                         'autocomplete' => 'off')) . '
                     <div class="form-text">' . h(lang('For a supplier: days from a purchase order to its goods. Stock Planning uses it until it can measure them from the supplier\'s own orders and invoices. 0 is not set.')) . '</div>
-                </div>
+                </div>' . (erp_account_language_ready() ? '
+                <div class="col-12 md:col-6 my-3">
+                    <label for="language" class="form-label">' . lang('Document language') . '</label>
+                    ' . $liveform->output_field(array(
+                        'type' => 'select', 'id' => 'language', 'name' => 'language',
+                        'class' => 'form-control', 'options' => erp_account_form_language_options())) . '
+                    <div class="form-text">' . h(lang('Quotes, invoices without an order, purchase orders, payment reminders and reconciliation letters to this account are written in it, e-mail and PDF alike. An invoice made from an order keeps the order\'s language.')) . '</div>
+                </div>' : '') . '
             </div>' : '') . ((function_exists('erp_mail_ready') && erp_mail_ready() && waf_table_has_column('erp_accounts', 'invoice_email')) ? '
             <div class="row">
                 <div class="col-12 md:col-6 my-3">
@@ -727,7 +734,7 @@ function erp_account_form_contact_card($liveform, $connected, $creating = false)
             }
             input.addEventListener("input", function () {
                 var query = input.value.trim();
-                if (query.length < 2) { close(); return; }
+                if (window.pgTyping.length(query) < 2) { close(); return; }
                 var current = ++request;
                 window.clearTimeout(timer);
                 timer = window.setTimeout(function () {
@@ -852,6 +859,20 @@ function erp_account_form_country($liveform)
 }
 
 /**
+ * The choices of the account form's "Document language" box: blank, which
+ * names the site's own language, then every language of the site.
+ *
+ * @return array  label => code
+ */
+function erp_account_form_language_options()
+{
+    $languages = erp_account_language_options();
+    $options = array(lang(array('string' => 'The site\'s language ({var:1})', 'vars' => (string) reset($languages))) => '');
+
+    return $options + array_flip($languages);
+}
+
+/**
  * The fields of the account form, every one of which holds one value.
  *
  * The screens hand them to pg_request_single_values() before they read the
@@ -863,7 +884,7 @@ function erp_account_form_country($liveform)
 function erp_account_form_single_fields()
 {
     return array('title', 'kind', 'status', 'is_person', 'tax_number', 'tax_office', 'email', 'phone', 'address', 'district', 'city', 'state',
-        'postcode', 'country_code', 'currency', 'contact_id', 'notes', 'payment_days', 'overdue_notify_days', 'overdue_notify_customer', 'lead_days',
+        'postcode', 'country_code', 'currency', 'contact_id', 'notes', 'payment_days', 'overdue_notify_days', 'overdue_notify_customer', 'lead_days', 'language',
         'invoice_email', 'invoice_mail', 'credit_limit', 'opening_amount', 'opening_date');
 }
 
@@ -882,9 +903,10 @@ function erp_account_form_single_fields()
  *
  * @param liveform $liveform
  * @param string   $country_code  The account's country; the store's when empty
+ * @param int|string|null $stored_credit_limit  the limit kept now, null for a new account
  * @return void
  */
-function erp_account_form_check_formats($liveform, $country_code = '')
+function erp_account_form_check_formats($liveform, $country_code = '', $stored_credit_limit = null)
 {
     $country = erp_account_country($country_code);
     $tax = erp_tax_number_check((string) $liveform->get_field_value('tax_number'), $country);
@@ -913,6 +935,8 @@ function erp_account_form_check_formats($liveform, $country_code = '')
         // Twenty digits read as a float, which the save cast to a random
         // integer (a warning from PHP 8.5).
         $liveform->mark_error('credit_limit', lang('The amount is too large.'));
+    } elseif (($refusal = pg_money_fraction_refusal(lang('Credit limit'), erp_kurus($credit_limit), erp_base_currency(), $stored_credit_limit)) !== '') {
+        $liveform->mark_error('credit_limit', h($refusal));
     }
 
     // Checked like the invoice address: the invoice mail falls back to it,
@@ -1248,5 +1272,6 @@ function erp_account_form_save_fields($liveform, $country_code, $currency, $cont
         'invoice_email' => (string) $liveform->get_field_value('invoice_email'),
         'invoice_mail' => ($liveform->get_field_value('invoice_mail') === '1'),
         'credit_limit' => erp_kurus((string) $liveform->get_field_value('credit_limit')),
+        'language' => (string) $liveform->get_field_value('language'),
     );
 }

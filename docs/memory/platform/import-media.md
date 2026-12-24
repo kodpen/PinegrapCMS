@@ -8,9 +8,10 @@ module: importers
 - `includes/import/media.php` (fetch and rewrite), `write_file.php` and `write_page.php` (the framework's file and page writers, `platform/import-framework.md`). Tests: `tests/import_media_test.php`.
 
 ## How is a file fetched?
-- `pg_import_media_fetch()`: the address made normal (`pg_import_media_normal()`: http and `//` asked over https, fragment dropped; data: and relative addresses are not fetched), then `pg_curl_run()` with `check_address` (no address inside the network, pinned), a `sink` in `data/temp/import_<id>_media.tmp`, `cap` = `pg_upload_limits()['file_max']` (64 MB when unlimited), 20 s, no redirect.
+- `pg_import_media_fetch()`: the address made normal (`pg_import_media_normal()`: http and `//` asked over https, fragment dropped; data: and relative addresses are not fetched), then `pg_curl_run()` with `check_address` (no address inside the network, pinned), a `sink` in `data/temp/import_<id>_media.tmp`, `cap` = `pg_upload_limits()['file_max']` (64 MB when unlimited), 20 s. A redirect is followed three times at most, each address checked as the first (`pg_import_media_redirect()`).
 - The file is stored by `pg_file_store_upload()` (blocked names, `prepare_file_name()`, unique name, picture size cap), in the mapping's `file_folder` (else the root folder); `files.user` is the importing person, also when the job runs it.
-- A body's `<img>` needs an `image/*` answer; an attachment any type.
+- A picture is known by its bytes (`pg_import_media_kind()`), not by its name or the answer's type, and a cut or damaged one is refused; an attachment may be any type.
+- `pg_import_media_again()` says whether a failed address may answer later (no answer, 429, 5xx).
 - A WordPress size variant (`-300x200`, `-scaled`) fetches the full-size file first and falls back to the variant, so the body and the attachment share one file.
 
 ## How do a body and an attachment share one file?

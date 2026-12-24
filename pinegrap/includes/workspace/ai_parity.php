@@ -79,7 +79,7 @@ function ws_ai_parity()
             'label'  => 'Messages, discussions and replies',
             'area'   => 'workspace',
             'routes' => array('workspace.messages.*', 'workspace.threads.*', 'workspace.directs.*', 'workspace.saved_replies.*', 'workspace.scheduled_messages.*', 'workspace.labels.*', 'workspace.highlights.*', 'workspace.inbox.*', 'workspace.sync', 'workspace.search', 'workspace.refs.get', 'workspace.blocks.*', 'notifications.*'),
-            'tools'  => array('read_channel', 'search_messages', 'read_talk', 'answer', 'post_message', 'edit_message', 'delete_message', 'react_message'),
+            'tools'  => array('read_channel', 'search_messages', 'read_talk', 'answer', 'post_message', 'edit_message', 'delete_message', 'react_message', 'propose_change'),
         ),
         'talk' => array(
             'label'  => 'The talk: documents, cards read back, the work list and link buttons',
@@ -97,7 +97,7 @@ function ws_ai_parity()
             'label'  => 'Channels, channel groups and approvals',
             'area'   => 'workspace',
             'routes' => array('workspace.channels.*', 'workspace.channel_groups.*', 'workspace.approvals.*', 'workspace.decisions.*', 'workspace.checkins.*', 'workspace.templates.*', 'workspace.share_links.*'),
-            'tools'  => array('read_channel', 'set_channel_summary', 'set_channel_topic'),
+            'tools'  => array('read_channel', 'read_module', 'set_channel_summary', 'set_channel_topic', 'propose_change'),
         ),
         'question' => array('channel_tool' => 'question', 'label' => 'Agent question', 'area' => 'workspace', 'routes' => array('workspace.polls.*'), 'not_for' => 'people'),
         'tasks' => array(
@@ -180,6 +180,9 @@ function ws_ai_parity()
             'routes' => array('offers.*', 'gift_cards.*'),
             'tools'  => array('search_records', 'read_record', 'read_site', 'propose_change'),
         ),
+        // Markets are read only (store.markets, no write route): a market decides
+        // in which currency a whole country is charged, so it is changed on its
+        // screen alone.
         'store_settings' => array(
             'label'  => 'Store settings',
             'area'   => 'store',

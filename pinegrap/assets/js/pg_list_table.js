@@ -774,22 +774,40 @@
     }
 
     /**
+     * Whether the columns stand as the list itself puts them: the same
+     * order, and none hidden that the list shows. A further column shown
+     * moves and hides nothing. columns: columnsView()'s result; model: the
+     * list's own columns.
+     */
+    function ownOrder(columns, model) {
+        return (columns.length === model.length) && columns.every(function (column, index) {
+            return (column.key === model[index].key) && (!column.hidden || !!model[index].hidden);
+        });
+    }
+
+    /**
      * The columns a phone card (below 768 px) shows, as { key: true }: the
-     * record's name, the first CARD_COLUMNS shown columns in the user's
-     * order (a picture and the SEO score count) and the row's buttons.
+     * record's name, CARD_COLUMNS columns (a picture and the SEO score
+     * count) and the row's buttons. The columns are the ones the list names
+     * (card: true) while the user keeps the list's own order, never a hidden
+     * one and with no other in a missing one's place; else, and for a list
+     * that names none, the first shown ones in the user's order.
      * While quick edit is on, every shown column: a field off the card
      * could not be typed in. It reads the order and the hidden set only,
      * never a row's values, so every card of a list shows the same columns.
-     * columns: columnsView()'s result.
+     * columns: columnsView()'s result; model: the list's own columns.
      */
-    function cardColumns(columns, quick) {
+    function cardColumns(columns, quick, model) {
         var on = {};
         var taken = 0;
+        var named = !quick && !!model && ownOrder(columns, model) && columns.some(function (column) {
+            return !!column.card;
+        });
 
         columns.forEach(function (column, index) {
             if ((index === 0) || actionsColumn(column)) {
                 on[column.key] = true;
-            } else if (!column.hidden && (quick || (taken < CARD_COLUMNS))) {
+            } else if (!column.hidden && (quick || ((taken < CARD_COLUMNS) && (!named || column.card)))) {
                 on[column.key] = true;
                 taken++;
             }
@@ -1901,7 +1919,7 @@
      */
     Driver.prototype.markCard = function (rows) {
         var columns = this.columns;
-        var onCard = cardColumns(columns, !!this.quickOn);
+        var onCard = cardColumns(columns, !!this.quickOn, this.model);
         var label = this.texts.details || '';
 
         Array.prototype.forEach.call(rows, function (row) {

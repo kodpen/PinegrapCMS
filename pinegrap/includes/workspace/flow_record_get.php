@@ -316,7 +316,7 @@ function ws_step_record_get_check($viewer, $config)
     $kind = (string) ($config['record'] ?? '');
 
     if (!ws_step_record_get_kind_allowed($viewer, $kind)) {
-        return $refuse(lang('Choose a kind of record you may read.'));
+        return $refuse(ws_flow_list_refusal($viewer, 'reads', $kind) ?: lang('Choose a kind of record you may read.'));
     }
 
     $page_id = ($kind === 'form') ? (int) ($config['page_id'] ?? 0) : 0;

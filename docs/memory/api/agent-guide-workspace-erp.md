@@ -19,7 +19,7 @@ module: agent_guide_workspace, agent_guide_erp
 
 ## What does the erp topic say?
 - Records: account (positive balance owes the store), invoice (draft, issued, return), quote and purchase order, waybill, receipt and expense, till, stock.
-- Jobs: dashboard; look up `tax_number` before opening an account; draft then issue; return or cancel an issued invoice, delete a draft; an order's invoice only by `erp_orders_invoice`, which issues it at once (ask first); receipts with `invoice_id`; stock counts; the VAT, profit, aging and cash flow reports.
+- Jobs: dashboard; look up `tax_number` before opening an account; draft then issue; return or cancel an issued invoice, delete a draft; an order's invoice only by `erp_orders_invoice`, which issues it at once (ask first); receipts with `invoice_id`; a receipt matched with several or later invoices by `erp_receipts_allocate`, taken off by `erp_receipts_unallocate`, never cancelled for that (#19869); stock counts; the VAT, profit, aging and cash flow reports.
 - Writes: minor units, send quantities and unit prices; total is subtotal - discount + tax - withholding; issue, cancel and return are for good; the money tools by name (`erp_receipts_create`, `erp_receipts_cancel`, `erp_expenses_pay`, `erp_cash_transfers_create`, `erp_cheques_create`, `erp_cheques_step`), each only by its own name, dry_run first; `period_locked` is told, the date never moved. `tests/agent_guide_areas_test.php` holds every `moves_money` ERP route named (#14650).
 - An MCP call sends no `Idempotency-Key`, so the topic says to look in `erp_receipts_list` before posting a receipt again.
 

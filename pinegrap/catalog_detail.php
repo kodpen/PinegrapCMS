@@ -170,6 +170,13 @@ if (
 $posted_quantity = pg_cart_posted_quantity($liveform->get_field_value('quantity'));
 if ($posted_quantity !== null) {
     $liveform->assign_field_value('quantity', (string) $posted_quantity);
+
+// Something typed that is no quantity ("2,5", a tenth digit) is refused for a
+// donation too, whose quantity would else fall back to the default one.
+} elseif (trim((string) $liveform->get_field_value('quantity')) !== '') {
+    $liveform->mark_error('quantity', lang('Please enter a valid quantity.'));
+    header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('current_url')));
+    exit();
 }
 
 // if product is a donation
@@ -228,6 +235,25 @@ if ($selection_type == 'donation') {
 
     $quantity = $liveform->get_field_value('quantity');
     $donation_amount = 0;
+
+    // The least and the most a designed product page is set to.
+    $widget_cfg = pg_sw_widget_cfg($_POST['pg_widget_id'] ?? 0, 'catalog_item_view');
+    $quantity_refusal = $widget_cfg ? pg_civ_quantity_refusal($quantity, $widget_cfg) : '';
+    if ($quantity_refusal !== '') {
+        $liveform->mark_error('quantity', $quantity_refusal);
+        header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('current_url')));
+        exit();
+    }
+}
+
+// More pieces than the product has forms for, before the stock is looked at.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
+$form_refusal = ($donation_amount == 0) ? pg_product_form_add_refusal($liveform->get_field_value('product_id'), $quantity) : '';
+
+if ($form_refusal !== '') {
+    $liveform->mark_error('quantity', h($form_refusal));
+    header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('current_url')));
+    exit();
 }
 
 // Stock cap — when the product tracks inventory and backorder is off,
@@ -252,9 +278,11 @@ if (
 // add order item to order
 add_order_item($liveform->get_field_value('product_id'), $quantity, $donation_amount, $liveform->get_field_value('ship_to'), $liveform->get_field_value('add_name'));
 
-// A gift card line over its unit limit was refused by add_order_item().
-if (pg_gift_card_quantity_refusal_take()) {
-    $liveform->mark_error('quantity', pg_gift_card_line_quantity_error());
+// A line over its quantity limit was refused by add_order_item().
+$quantity_refusal = pg_line_quantity_refusal_take();
+
+if ($quantity_refusal !== '') {
+    $liveform->mark_error('quantity', h($quantity_refusal));
     header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('current_url')));
     exit();
 }

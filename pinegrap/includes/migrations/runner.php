@@ -1832,6 +1832,35 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 
 		}
 
+		// Every site has its own key. Last of what runs with the old one: the values
+		// sealed again here do not open in this request any more.
+		if (function_exists('pg_encryption_key_first_update')) {
+
+			// The version is in place: nothing here may turn the update into a failed one.
+			try {
+
+				$first_key = pg_encryption_key_first_update(install_pass_seconds() >= install_pause_budget());
+
+			} catch (Throwable $e) {
+
+				$first_key = 'failed';
+
+				error_log('Pinegrap: the first encryption key: ' . $e->getMessage());
+
+			}
+
+			if ($first_key === 'written') {
+
+				install_note(lang('The site was given its own encryption key.'));
+
+			} elseif ($first_key !== 'has_key') {
+
+				install_note(lang('The site has no encryption key yet. Site health says what to do.'));
+
+			}
+
+		}
+
 		// the site no longer has to say that an update is waiting, and the next check
 		// starts from a clean slate so the messages for the new version arrive
 		db("UPDATE config SET software_update_available = '0'");
@@ -1920,7 +1949,10 @@ function install_heavy_tables() {
 		// rows) is rebuilt once for its new primary key (11.0.341).
 		// The wider address lines (11.0.346) copy orders, ship_tos, contacts
 		// and address_book, one row per saved address, once each.
-		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book'),
+		// visitors.ip_match and its index (11.0.375), and
+		// erp_stock_moves.stock_changed (11.0.376), one row per stock move,
+		// copy their tables where the server cannot add them in place.
+		'2026.11.0' => array('products', 'page', 'style', 'comments', 'order_items', 'contacts', 'ship_tos', 'contacts_contact_groups_xref', 'forms', 'orders', 'shipping_tracking_numbers', 'user', 'files', 'erp_account_transactions', 'erp_cash_transactions', 'perf_stats', 'address_book', 'visitors', 'erp_stock_moves'),
 	);
 
 }

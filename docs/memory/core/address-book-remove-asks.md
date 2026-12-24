@@ -19,5 +19,8 @@ module: widgets_account
 - `pg_address_book_label()`: the name it is saved under, else the person, the company, the first line, the city.
 - The notice "{var:1} was removed from your address book." goes to the form `update_address_book` when the link names a page to come back to (`send_to`), else to `my_account`. It is printed as HTML, so the name is escaped.
 
-## Why does the question page set a colour scheme?
-- The secure page's theme is written by a script (`output_header_secure()`): without scripts a dark browser drew light text on the light card. The question says light in a `<noscript>`.
+## What of an address a subscription goes to?
+- The question and the notice name it and say its next deliveries go to the first order's address again: `docs/memory/commerce/subscriptions-address-my-account.md`.
+
+## Is the question page readable without scripts in a dark system?
+- Yes, by the secure page itself: `docs/memory/ui/secure-screens-without-script.md`.

@@ -85,6 +85,6 @@ function test_local_sale_agreed_price_account_reaches_the_completion()
 	$api = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/orders_create.php');
 
 	pg_assert_contains("\$input['price_account_id'] = local_sale_price_account()", $sale, 'the counter names the account');
-	pg_assert_contains("local_sale_lines(\$order_id, (int) (\$input['price_account_id'] ?? 0))", $order, 'the completion prices for it');
+	pg_assert_contains("local_sale_lines(\$order_id, (int) (\$input['price_account_id'] ?? 0), \$tax_exempt)", $order, 'the completion prices for it');
 	pg_assert_contains("'price_account_id' => \$price_account_id", $api, 'POST /orders names the account');
 }

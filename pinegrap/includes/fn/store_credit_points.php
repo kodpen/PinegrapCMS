@@ -651,7 +651,7 @@ function pg_credit_points_take_back($user_id, $points, $order_number)
             WHERE " . pg_credit_open_sql($user_id, time()) . " AND kind = 'points'
             ORDER BY id DESC");
 
-        $note = lang(array(
+        $note = pg_log_lang(array(
             'string' => '{var:1} taken off on {var:2}: the reward points of order #{var:3} were taken back after they had been converted.',
             'vars'   => array(pg_order_log_money($plan['value']), date('Y-m-d'), $order_number)));
 

@@ -116,6 +116,56 @@ function pg_layout_form_convert($code, $fields, $opts = array())
     return $out;
 }
 
+/**
+ * What the choices of a converted form lose with the first save of the widget,
+ * for the editor to name before it. A choice keeps its e-mail addresses, its
+ * upload folder and the pick list it narrows as pg_cf_write_field_options()
+ * keeps them: while the widget still has it. A choice the widget lacks (its
+ * list drawn as a text box, a prompt with no value, a second choice of one
+ * value) loses them. The classic page shortens a pick list by the default
+ * choice of an office use only one; a designed form offers the list whole, so
+ * that is named for a choice that stays, too. Pure.
+ *
+ * @param array $tree    pg_layout_form_convert()'s 'tree'
+ * @param array $fields  the form's rows, as pg_cf_load_page_fields() returns them
+ * @param int   $page_id the form's page
+ * @return array[] 'field' and 'choice' (their labels), 'mail' (the addresses
+ *                 lost, '' for none), 'folder' and 'list' (bool)
+ */
+function pg_layout_form_choice_losses($tree, $fields, $page_id)
+{
+    $by_id = array();
+    foreach (_pg_cf_wanted_fields(array(array('tree' => $tree)), (int)$page_id, $fields) as $field) {
+        if ($field['id'] > 0) $by_id[$field['id']] = $field;
+    }
+
+    $out = array();
+    foreach ((array)$fields as $f) {
+        if (!pg_cf_type_has_options((string)$f['type'])) continue;
+        $stored = array_values((array)$f['options']);
+        $now    = isset($by_id[(int)$f['id']]) ? $by_id[(int)$f['id']] : null;
+        $kept   = ($now && pg_cf_type_has_options($now['type'])) ? array_flip(pg_cf_kept_choices($stored, $now['options'])) : array();
+        // The post reads a folder off one chosen answer only (custom_form.php).
+        $one = function ($field) {
+            return $field['type'] === 'radio button' || ($field['type'] === 'pick list' && empty($field['multiple']));
+        };
+        foreach ($stored as $k => $o) {
+            $stays = isset($kept[$k]);
+            $lost  = array(
+                'mail'   => $stays ? '' : trim((string)$o['email_address']),
+                'folder' => (int)$o['upload_folder'] > 0 && $one($f) && !($stays && $one($now)),
+                'list'   => trim((string)$o['trigger']) !== '' && $f['type'] === 'pick list' && !empty($f['office_use_only'])
+                    && (!empty($f['folder_default']) || mb_strtolower((string)$o['value'], 'UTF-8') === mb_strtolower((string)$f['default_value'], 'UTF-8')),
+            );
+            if ($lost['mail'] === '' && !$lost['folder'] && !$lost['list']) continue;
+            $label = trim((string)$f['label']);
+            $out[] = array('field' => ($label !== '') ? $label : (string)$f['name'],
+                'choice' => ((string)$o['label'] !== '') ? (string)$o['label'] : (string)$o['value']) + $lost;
+        }
+    }
+    return $out;
+}
+
 // Rows a control of the parsed layout stands for, by its classic name.
 function _pg_lfc_present($nodes, &$present)
 {
@@ -499,6 +549,15 @@ function _pg_lfc_cf($f, $page_id)
     return $cf;
 }
 
+// Whether a choice is the one the form starts with, as the classic page picks
+// it: by the field's default value, else by the choices' own mark. An office
+// use only list stores it for the visitor, and its address gets the answer.
+function _pg_lfc_chosen($f, $o)
+{
+    $default = (string)$f['default_value'];
+    return ($default !== '') ? ((string)$o['value'] === $default) : !empty($o['default']);
+}
+
 /**
  * A radio or check box field as a fieldset: the legend is the field label,
  * one Bootstrap box per option of the row (the layout's own boxes when the
@@ -516,7 +575,7 @@ function _pg_lfc_choice(&$root, $f, $page_id)
     $options = array();
     foreach ((array)(isset($f['options']) ? $f['options'] : array()) as $o) {
         $options[] = array('value' => (string)$o['value'], 'label' => (string)($o['label'] !== '' ? $o['label'] : $o['value']),
-                           'default' => !empty($o['default']));
+                           'default' => _pg_lfc_chosen($f, $o));
     }
     if (empty($options)) {
         foreach ($paths as $p) {
@@ -658,11 +717,14 @@ function _pg_lfc_controls(&$nodes, $by_id, $page_id, &$used, &$moved, &$drawn)
                 }
             } else {
                 if (!empty($f['multiple'])) _pg_lfc_set_attr($n, 'multiple', '');
-                if (empty($n['children'])) {
+                // The classic page fills a pick list from its row's choices
+                // whatever options the layout holds (liveform), so those are
+                // the list; a prompt typed there was never shown.
+                if (empty($n['children']) || ($f['type'] === 'pick list' && !empty($f['options']))) {
                     $n['children'] = array();
                     foreach ((array)$f['options'] as $o) {
                         $oa = array('value' => (string)$o['value']);
-                        if (!empty($o['default'])) $oa['selected'] = '';
+                        if (_pg_lfc_chosen($f, $o)) $oa['selected'] = '';
                         $n['children'][] = pg_di_mk('semantic', array('tag' => 'option',
                             'text' => (string)($o['label'] !== '' ? $o['label'] : $o['value']), '_attrs' => _pg_lfc_mk_attrs($oa)));
                     }
@@ -945,6 +1007,7 @@ function _pg_lc_order_form_map($none)
             "h(\$product['short_description'])" => 'token:__short_description',
             // The classic page adds the out-of-stock words to the description.
             "\$product['full_description']" => 'token:__description,__out_of_stock_message',
+            "h(\$product['preorder_label'])" => 'token:__preorder_label',
             "h(\$product['image_url'])" => 'token:__image_url',
             "\$product['price_info']" => 'token:__price_formatted',
             // The widget's price carries the price before the discount.
@@ -968,6 +1031,8 @@ function _pg_lc_order_form_map($none)
             // The image and its column: the wrapper the image alone fills
             // is shown under order_form_has_image ('media').
             "\$product['image_url']" => array('becomes' => 'keep'),
+            // Its text is empty for a product that ships now.
+            "\$product['preorder_label']" => array('becomes' => 'keep'),
             "\$product['recurring_schedule']" => array('becomes' => 'section', 'section' => 'recurring_schedule'),
             // Every control a row draws is under its selection type's
             // flag, which holds only while the product can be ordered.
@@ -1067,6 +1132,7 @@ function _pg_lc_catalog_map($none)
             "h(\$item['url'])" => 'token:__detail_url',
             "h(\$item['image_url'])" => 'token:__image_url',
             "h(\$item['short_description'])" => 'token:__short_description',
+            "h(\$item['preorder_label'])" => 'token:__preorder_label',
             "\$item['price_info']" => 'token:__price_formatted',
         ),
         'if' => array(
@@ -1083,6 +1149,8 @@ function _pg_lc_catalog_map($none)
             "\$item['image_url']" => array('becomes' => 'flag', 'flag' => 'catalog_item_has_image'),
             "\$item['short_description']" => array('becomes' => 'flag', 'flag' => 'catalog_item_has_short_description'),
             "\$item['price_info']" => array('becomes' => 'flag', 'flag' => 'catalog_item_has_price'),
+            // Its text is empty for a product that ships now.
+            "\$item['preorder_label']" => array('becomes' => 'keep'),
         ),
         'else' => array(
             '$items' => 'no_items',
@@ -1120,6 +1188,7 @@ function _pg_lc_catalog_detail_map($none)
             'h($image_url)' => 'token:__image_url',
             '$code' => 'token:__code',
             'h($short_description)' => 'token:__short_description',
+            'h($preorder_label)' => 'token:__preorder_label',
             '$full_description' => 'token:__description',
             '$price_info' => 'token:__price_formatted',
             '$details' => 'token:__details',
@@ -1201,6 +1270,7 @@ function _pg_lc_cart_map($none)
             "\$item['full_description']" => 'token:__item_description',
             "h(\$item['image_url'])" => 'token:__item_image',
             "\$item['out_of_stock_message']" => 'token:__item_out_of_stock_message',
+            "h(\$item['preorder_label'])" => 'token:__item_preorder_label',
             "h(\$item['calendar_event']['name'])" => 'token:__item_calendar_event_name',
             "\$item['calendar_event']['date_and_time_range']" => 'token:__item_calendar_event_dates',
             "number_format(\$item['quantity'])" => $qty,
@@ -1246,6 +1316,8 @@ function _pg_lc_cart_map($none)
             "(\$product_description_type == 'full_description') and (\$item['image_url'])" => array('becomes' => 'keep', 'state' => array('full_description')),
             "\$item['image_url'] and (\$product_description_type == 'full_description')" => array('becomes' => 'keep', 'state' => array('full_description')),
             "\$item['show_out_of_stock_message']" => array('becomes' => 'flag', 'flag' => 'cart_item_out_of_stock'),
+            // Its text is empty for a line that ships now.
+            "\$item['preorder_label']" => array('becomes' => 'keep'),
             "\$item['calendar_event']" => array('becomes' => 'flag', 'flag' => 'cart_item_has_calendar_event'),
             "\$item['recurring_schedule']" => array('becomes' => 'token', 'token' => '__item_recurring_schedule_html'),
             "\$item['recurring_schedule'] and !\$item['in_nonrecurring']" => array('becomes' => 'token', 'token' => '__item_recurring_schedule_html', 'flag' => $recurring_only),
@@ -1651,6 +1723,8 @@ function _pg_lc_order_preview_map($none)
             '$offline_payment' => $flag('pays_offline'),
             // The widget adds this row itself (pg_op_offer_on_account()).
             '$on_account' => array('becomes' => 'widget'),
+            // The widget says it above the card itself (pg_op_add_above_card()).
+            "\$card_saved_text !== ''" => array('becomes' => 'widget'),
             '$pay_with_iyzico' => array('becomes' => 'flag', 'flag' => 'pays_by_iyzico', 'in_tag' => 'keep'),
             '$installment' => $flag('has_installments'),
             '$installment_table' => $flag('has_installment_table'),
@@ -1717,6 +1791,7 @@ function _pg_lc_view_order_map($none)
         "h(\$shipping_tracking_number['number'])" => 'token:__tracking_code',
         "h(\$item['name'])" => 'token:__item_name',
         "h(\$item['short_description'])" => 'token:__item_short_description',
+        "h(\$item['preorder_label'])" => 'token:__item_preorder_label',
         "h(\$item['calendar_event']['name'])" => 'token:__item_event_name',
         "\$item['calendar_event']['date_and_time_range']" => 'token:__item_event_date',
         "h(\$item['recurring_payment_period'])" => 'token:__item_payment_period',
@@ -1748,10 +1823,13 @@ function _pg_lc_view_order_map($none)
         'h($billing_fax_number)' => 'token:__billing_fax',
         'h($billing_email_address)' => 'token:__billing_email',
         'h($po_number)' => 'token:__order_po_number',
+        'h($vat_note)' => 'token:__order_vat_note',
         'h($payment_method_label)' => 'token:__payment_method_pretty',
         'h($card_type)' => 'token:__card_type',
         'h($card_number)' => 'token:__card_number_masked',
         'h($my_account_url)' => 'token:__my_account_url',
+        // What stands under a line: a bundle's contents.
+        "\$item['member_line'] ?? ''" => 'token:__item_contents',
         // The reorder link's address, put together below ('replace').
         'OUTPUT_PATH' => 'none',
         'OUTPUT_SOFTWARE_DIRECTORY' => 'none',
@@ -1785,6 +1863,8 @@ function _pg_lc_view_order_map($none)
             // The plural's "s": the list holds many.
             "count(\$recipient['shipping_tracking_numbers']) > 1" => $keep,
             // The comma between numbers: the list's rows stand side by side.
+            // The day the line was sold with; empty for one sold from stock.
+            "\$item['preorder_label']" => $keep,
             '$key != 0' => $widget,
             // The number is the link; an unknown carrier's link is empty.
             "get_shipping_tracking_url(\$shipping_tracking_number['number'],\$recipient['shipping_method_code']) != ''" => $keep,
@@ -1831,6 +1911,7 @@ function _pg_lc_view_order_map($none)
             '$billing_fax_number' => $flag('billing_has_fax'),
             '$po_number' => $flag('has_po_number'),
             '$tax_exempt' => $flag('is_tax_exempt'),
+            '!empty($vat_note)' => $flag('has_vat_note'),
             '$payment_method' => $flag('has_payment_method'),
             "\$payment_method == 'Credit/Debit Card'" => $flag('has_card_number'),
             // A payment the service has not settled: the widget's status

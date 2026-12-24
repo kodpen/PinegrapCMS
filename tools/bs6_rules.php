@@ -1208,7 +1208,7 @@ function bs6_scope_kind($path)
 	// elements of a custom_form widget tree.
 	$site_fn = array(
 		'consent.php', 'language_redirect.php', 'layout_convert.php', 'maintenance_mode.php', 'meta_tags.php',
-		'reviews.php', 'visitor_texts.php', 'site_datetime.php', 'subscriptions_account.php', 'booking_manage.php',
+		'reviews.php', 'visitor_texts.php', 'site_datetime.php', 'subscriptions_account.php', 'subscription_address_account.php', 'booking_manage.php',
 		'store_credit_account.php', 'markets_site.php', 'data_view.php', 'record_video_update.php', 'cart_held.php',
 	);
 	if (strpos($path, 'includes/fn/') === 0 && (in_array($base, $site_fn, true) || preg_match('/^widgets(_[a-z0-9_]+)?\.php$/', $base))) {
@@ -1219,7 +1219,7 @@ function bs6_scope_kind($path)
 		'assets/js/payment_hosted.js', 'assets/js/pg_ai_summary.js', 'assets/js/pg_carousel_calm.js', 'assets/js/pg_consent.js', 'assets/js/pg_lightbox.js',
 		'assets/js/pg_search_highlight.js', 'assets/js/pg_civ_variants.js', 'assets/js/pg_scroller.js', 'assets/js/pg_page_scroll.js',
 		'assets/js/pg_theme_switcher.js', 'assets/js/pg_booking.js', 'assets/js/pg_map.js', 'assets/js/pg_course.js', 'assets/css/pg_carousel_layout.css', 'assets/css/pg_consent.css',
-		'assets/css/pg_lightbox.css', 'assets/css/pg_datetime_site.css', 'assets/css/site_print.css',
+		'assets/css/pg_lightbox.css', 'assets/css/pg_rtl.css', 'assets/css/pg_datetime_site.css', 'assets/css/site_print.css',
 		// The page built from a document's rows (the designer's starters).
 		'assets/js/pg_document_page.js',
 	);

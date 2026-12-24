@@ -31,7 +31,7 @@ function order_access_sale_test_product(array $own = array())
 
 function order_access_sale_test_told(array $own = array())
 {
-	return $own + array('account_email' => '', 'account_url' => '', 'account_mine' => false, 'waiting' => '', 'no_renewal' => '', 'members' => array(), 'return_url' => '');
+	return $own + array('account_email' => '', 'account_url' => '', 'account_mine' => false, 'waiting' => '', 'no_renewal' => '', 'members' => array(), 'bookings' => array(), 'return_url' => '');
 }
 
 // One is enough only where access without an end is all a piece gives.

@@ -652,6 +652,7 @@ function pg_audit_view_labels($kind)
             'order_pack'   => lang('Pack'),
             'ws_channel'   => lang('Workspace channel'),
             'style'        => lang('Design'),
+            'release_bundle' => lang('Release bundle'),
             'shared_component' => lang('Shared component'),
             'audit'        => lang('Audit trail'),
             'submitted_form' => lang('Submitted form'),
@@ -693,6 +694,11 @@ function pg_audit_view_labels($kind)
             'juror_link'      => lang('Juror link sent'),
             'fix_link'        => lang('Correction link sent'),
             'fix'             => lang('Entry corrected'),
+            // A booking (includes/fn/booking_link_again.php).
+            'booking_link'    => lang('Booking link sent'),
+            // A release bundle (includes/fn/page_bundles_again.php).
+            'carried_over'    => lang('Changes carried over'),
+            'try_again'       => lang('Tried again'),
         ),
         'source' => array(
             'panel' => lang('Panel'),

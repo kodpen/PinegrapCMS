@@ -479,21 +479,24 @@ function pg_booking_deposit_mark_paid($order_id, $now = null)
  *
  * state is the booking's status, but 'lapsed' for a hold that ran out
  * (pg_booking_deposit_lapsed()) and 'lost' for a paid deposit whose time was
- * taken meanwhile: neither has the time any more.
+ * taken meanwhile, its refund made or not: neither has the time any more.
+ * deposit is the whole pg_booking_deposit_view().
  *
  * @param array $row     pg_booking_message_row()
  * @param array $context zone, date_code, time_code
  * @param int   $now
- * @return array id, staff_id, service, when, staff, state
+ * @return array id, staff_id, service, when, start_at, end_at (Unix times),
+ *               staff, state, deposit
  */
 function pg_booking_deposit_order_facts($row, $context, $now)
 {
     $times = pg_booking_message_times((int) $row['start_at'], (int) $row['end_at'], (string) $context['zone'], (string) $context['date_code'], (string) $context['time_code']);
     $state = (string) $row['status'];
+    $deposit = pg_booking_deposit_view($row);
 
     if (pg_booking_deposit_lapsed($row, $now)) {
         $state = 'lapsed';
-    } elseif (pg_booking_deposit_view($row)['state'] === 'refund') {
+    } elseif (($deposit['state'] === 'refund') || (($state === 'requested') && ($deposit['paid_at'] > 0) && ($deposit['state'] === 'refunded'))) {
         $state = 'lost';
     }
 
@@ -502,9 +505,36 @@ function pg_booking_deposit_order_facts($row, $context, $now)
         'staff_id' => (int) $row['staff_id'],
         'service'  => trim((string) ($row['service_name'] ?? '')),
         'when'     => $times['date'] . ' ' . $times['time'] . ' (' . $times['zone'] . ')',
+        'start_at' => (int) $row['start_at'],
+        'end_at'   => (int) $row['end_at'],
         'staff'    => trim((string) ($row['staff_name'] ?? '')),
         'state'    => $state,
+        'deposit'  => $deposit,
     );
+}
+
+/**
+ * What became of the deposit, for the order's own pages: '' while it is paid
+ * or waits for its payment, which the order says itself. Plain text.
+ *
+ * @param array $facts pg_booking_deposit_order_facts()
+ * @return string
+ */
+function pg_booking_deposit_order_words($facts)
+{
+    return in_array($facts['deposit']['state'], array('refunded', 'partly', 'cancelled'), true) ? pg_booking_deposit_words($facts['deposit']) : '';
+}
+
+/**
+ * The column a query on orders asks for the booking an order's deposit holds
+ * (its id, 0 or NULL for none), so that an order without one costs its reader
+ * no query of its own. It goes to pg_booking_deposit_of_order() as $booking_id.
+ *
+ * @return string SQL ending in AS deposit_booking_id
+ */
+function pg_booking_deposit_order_column()
+{
+    return (pg_booking_deposit_ready() ? '(SELECT MIN(bookings.id) FROM bookings WHERE bookings.order_id = orders.id)' : '0') . ' AS deposit_booking_id';
 }
 
 /**
@@ -515,17 +545,19 @@ function pg_booking_deposit_order_facts($row, $context, $now)
  *
  * @param int      $order_id
  * @param int|null $now
+ * @param int|null $booking_id what the caller's own query read
+ *                             (pg_booking_deposit_order_column()); null looks it up
  * @return array|null pg_booking_deposit_order_facts() with order_item_id
  */
-function pg_booking_deposit_of_order($order_id, $now = null)
+function pg_booking_deposit_of_order($order_id, $now = null, $booking_id = null)
 {
     $order_id = (int) $order_id;
 
-    if (($order_id <= 0) || !pg_booking_deposit_ready()) {
+    if (($order_id <= 0) || (($booking_id !== null) && ((int) $booking_id <= 0)) || !pg_booking_deposit_ready()) {
         return null;
     }
 
-    $row = pg_booking_message_row((int) db_value("SELECT id FROM bookings WHERE order_id = '$order_id' ORDER BY id LIMIT 1"));
+    $row = pg_booking_message_row(($booking_id !== null) ? (int) $booking_id : (int) db_value("SELECT id FROM bookings WHERE order_id = '$order_id' ORDER BY id LIMIT 1"));
 
     if ($row === null) {
         return null;
@@ -540,21 +572,28 @@ function pg_booking_deposit_of_order($order_id, $now = null)
 
 /**
  * The words under the deposit's line on the customer's receipt: the service,
- * the day and hour, the staff member, and the status when there is one to
- * read. A time that is no longer held is not named as booked. Plain text.
+ * the day and hour, the staff member, the status when there is one to read
+ * and what became of the deposit. A time that is no longer held is not named
+ * as booked. Plain text.
  *
  * @param array $facts pg_booking_deposit_order_facts()
  * @return string
  */
 function pg_booking_deposit_receipt_words($facts)
 {
+    $deposit = pg_booking_deposit_order_words($facts);
+
+    if (($facts['state'] === 'lost') && ($deposit !== '')) {
+        return lang('Your payment arrived after the time we kept for you ran out, and the time is no longer held for you.') . ' ' . $deposit . '.';
+    }
+
     if ($facts['state'] === 'lost') {
         return lang('Your payment arrived after the time we kept for you ran out, and the time is no longer held for you. Our team will get in touch with you about your deposit.');
     }
 
     $status = pg_booking_customer_status_label(($facts['state'] === 'lapsed') ? 'cancelled' : $facts['state']);
 
-    return lang('Booking') . ': ' . implode(' · ', array_filter(array(pg_tr_data_text($facts['service']), $facts['when'], $facts['staff'], $status), 'strlen'));
+    return lang('Booking') . ': ' . implode(' · ', array_filter(array(pg_tr_data_text($facts['service']), $facts['when'], $facts['staff'], $status, $deposit), 'strlen'));
 }
 
 /**
@@ -575,10 +614,14 @@ function pg_booking_deposit_line_html($facts, $opens)
 
     if ($facts['state'] === 'lapsed') {
         $badge = '<span class="badge badge-subtle theme-danger">' . h(lang('Hold ran out')) . '</span>';
-    } elseif ($facts['state'] === 'lost') {
-        $badge = pg_booking_agenda_badge('requested') . ' <span class="badge badge-subtle theme-danger">' . h(lang('Deposit awaiting refund')) . '</span>';
     } else {
-        $badge = pg_booking_agenda_badge($facts['state']);
+        $badge = pg_booking_agenda_badge(($facts['state'] === 'lost') ? 'requested' : $facts['state']);
+    }
+
+    if (in_array($facts['deposit']['state'], array('refund', 'refunded', 'partly', 'cancelled'), true)) {
+        $amounts = pg_booking_deposit_amounts($facts['deposit']);
+        $badge .= ' <span class="badge badge-subtle ' . pg_booking_deposit_tone($facts['deposit']) . '">' . h(pg_booking_deposit_label($facts['deposit'])) . '</span>'
+            . (($amounts !== '') ? ' ' . h($amounts) : '');
     }
 
     return h(lang('Booking')) . ': ' . $words . ' ' . $badge;

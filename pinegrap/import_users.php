@@ -410,10 +410,7 @@ if (!$_POST) {
     }
     
     // create array with column field names
-    $column_names = array();
-    foreach ($columns as $key => $value) {
-        $column_names[] = convert_column_name($value);
-    }
+    $column_names = pg_contact_import_columns($columns, 'convert_column_name');
 
     // The email_address and username columns are optional; their key stays null
     // when the CSV does not contain them.
@@ -648,6 +645,7 @@ if (!$_POST) {
 
     // The users whose "New Account" e-mail could not be sent.
     $unsent_users = array();
+    $no_way_in = '';
 
     // Rows skipped because an earlier row of the file took their e-mail
     // address or user name, as array(line, reason).
@@ -1131,6 +1129,11 @@ if (!$_POST) {
                 $unsent_users[] = $username;
             }
 
+            // One warning for the whole file.
+            if ($no_way_in === '') {
+                $no_way_in = pg_set_password_no_way_in_html($mail['set_password_url'], $mail['sent']);
+            }
+
         }
         
         $imported_users ++;
@@ -1168,7 +1171,13 @@ if (!$_POST) {
         $liveform_view_users->add_warning(h(lang(array('string' => 'These columns fill the same field as an earlier column and were left out: {var:1}', 'vars' => array(pg_csv_headings_text($repeated_headings))))));
     }
 
-    if ($unsent_users) {
+    if ($no_way_in !== '') {
+        $liveform_view_users->add_warning($no_way_in);
+    }
+
+    if ($unsent_users && ($no_way_in !== '')) {
+        $liveform_view_users->add_warning(h(lang(array('string' => 'The e-mail could not be sent to these users: {var:1}', 'vars' => array(implode(', ', $unsent_users))))));
+    } elseif ($unsent_users) {
         $liveform_view_users->add_warning(h(lang(array('string' => 'The e-mail could not be sent to these users, who can set a password with "Forgot password" on the sign-in page: {var:1}', 'vars' => array(implode(', ', $unsent_users))))));
     }
 
@@ -1199,6 +1208,7 @@ if (!$_POST) {
 
 function convert_column_name($column_name)
 {
+    $heading = $column_name;
     // convert column name to lowercase
     $column_name = mb_strtolower($column_name);
     // remove spaces from column name
@@ -1427,5 +1437,5 @@ function convert_column_name($column_name)
             break;
     }
 
-    return FALSE;
+    return pg_contact_import_heading($heading);
 }

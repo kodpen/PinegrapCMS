@@ -2465,9 +2465,16 @@
     function plainMoney(cents) {
 
         var seps  = cfg.moneySeparators || { decimal: '.', thousands: ',' };
-        var parts = (Math.abs(cents) / 100).toFixed(2).split('.');
+        var parts = moneyParts(Math.abs(cents) / 100);
 
-        return parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, seps.thousands) + seps.decimal + parts[1];
+        return parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, seps.thousands) + (parts[1] ? seps.decimal + parts[1] : '');
+    }
+
+    /* The whole and the fraction an amount prints with: no fraction for a
+       whole amount in a currency without a smaller unit
+       (pg_money_decimals()). */
+    function moneyParts(value) {
+        return value.toFixed(((cfg.moneyDecimals === 0) && (Math.round(value * 100) % 100 === 0)) ? 0 : 2).split('.');
     }
 
     function plainFactor(value) {
@@ -3252,13 +3259,14 @@
 
     /* An amount as a matrix row's price box shows it: two decimals, the
        panel's decimal mark, no grouping (1234,56 on a Turkish panel).
-       priceToNumber() here and pg_pb_price_to_cents() on the save read it
-       back as the same amount. */
+       A whole amount in a currency without decimals has none. priceToNumber()
+       here and pg_pb_price_to_cents() on the save read it back as the same
+       amount. */
     function typedPrice(amount) {
 
         var seps = cfg.moneySeparators || { decimal: '.', thousands: ',' };
 
-        return amount.toFixed(2).replace('.', seps.decimal);
+        return amount.toFixed(((cfg.moneyDecimals === 0) && (Math.round(amount * 100) % 100 === 0)) ? 0 : 2).replace('.', seps.decimal);
     }
 
     /* The product price as a matrix row starts with it: the price box groups
@@ -3283,11 +3291,11 @@
     function previewMoney(value) {
 
         var seps  = cfg.moneySeparators || { decimal: '.', thousands: ',' };
-        var parts = Math.abs(value || 0).toFixed(2).split('.');
+        var parts = moneyParts(Math.abs(value || 0));
         var whole = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, seps.thousands);
         var sign  = (value < 0) ? '-' : '';
 
-        return sign + $('<div>').html(symbol).text() + whole + seps.decimal + parts[1];
+        return sign + $('<div>').html(symbol).text() + whole + (parts[1] ? seps.decimal + parts[1] : '');
     }
 
     /* What a visitor is shown. One price with one product; with a matrix, the
@@ -3657,8 +3665,28 @@
         }
 
         $('#pg_pb_membership_summary').text(label('membership_summary').replace('{days}', days));
+        $('#pg_pb_membership_quantity').text(daysForTwo(days));
         $('#pg_pb_membership_effects').removeClass('d-none');
     }).trigger('input');
+
+    /* What a quantity gives, with the days in the box: two of the product.
+       Quiet while access has no end. */
+    function daysForTwo(days) {
+        return label('days_for_two').replace('{days}', days).replace('{sum}', days * 2);
+    }
+
+    $('#private_days').on('input', function () {
+
+        var days = parseInt($(this).val(), 10) || 0;
+
+        $('#pg_pb_access_quantity').text((days > 0) ? daysForTwo(days) : '').toggleClass('d-none', days < 1);
+    }).trigger('input');
+
+    /* When access opens is asked of a product that sells some. */
+    $('#membership_renewal, #grant_private_access').on('input change', function () {
+        $('#access_when_paid').closest('.col-12').toggleClass('d-none',
+            !(parseInt($('#membership_renewal').val(), 10) > 0) && !$('#grant_private_access').is(':checked'));
+    });
 
     /* The save button says where it goes. With a product form switched on the
        save cannot finish here — the fields are drawn on the next screen — so the
@@ -3855,11 +3883,66 @@
 
     /* -------------------------------------------------------- gift card */
 
+    /* The Taxable box of a product that becomes a gift card. A card is taxed
+       when it is spent, so on a product not yet saved (creating) the switch
+       takes the tick away, and gives back the one it took when it is switched
+       off again. A box the person set while the card was on is theirs and is
+       left alone from then on; a saved product's box never changes by itself.
+       pg_new_product_taxable() is the same rule in PHP. */
+    function pgGiftCardTax(creating) {
+
+        var took = false;
+        var own  = false;
+
+        return {
+            // The switch was turned: what the box is now.
+            card: function (on, taxed) {
+                if (!creating || own) {
+                    return taxed;
+                }
+                if (on) {
+                    took = took || taxed;
+                    return false;
+                }
+                var back = took;
+                took = false;
+                return back || taxed;
+            },
+            // The person set the box.
+            chosen: function (on) {
+                own = own || on;
+            }
+        };
+    }
+
+    var $cardTaxNote = $('#pg_pb_giftcard_tax');
+    var cardTax      = pgGiftCardTax($cardTaxNote.attr('data-pg-new') === '1');
+
     /* The consequences only apply once the switch is on. Listing them beside a
        switch that is off would describe something that does not happen. */
     $('#gift_card').on('change', function () {
         $('#pg_pb_giftcard_effects').toggleClass('d-none', !this.checked);
+        $cardTaxNote.toggleClass('d-none', !this.checked);
     }).trigger('change');
+
+    /* "click", which the keyboard and the label raise too: a form the browser
+       restores on Back raises "change" alone, and its box is already the one
+       the person left. */
+    if ($cardTaxNote.length) {
+        $('#gift_card').on('click', function () {
+            var $taxable = $('#taxable');
+            var taxed    = $taxable.prop('checked');
+            var now      = cardTax.card(this.checked, taxed);
+
+            if (now !== taxed) {
+                $taxable.prop('checked', now).trigger('change');
+            }
+        });
+
+        $('#taxable').on('click', function () {
+            cardTax.chosen($('#gift_card').prop('checked'));
+        });
+    }
 
     /* ^^code^^ and friends are replaced when the gift card is sent; the
        buttons come from pg_pb_gift_card_variable_buttons(). Clicking inserts

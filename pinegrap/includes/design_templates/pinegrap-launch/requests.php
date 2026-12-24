@@ -161,7 +161,7 @@ $request_pages[] = array(
             lang('Your request opens its own page, and an account for you if you have none.'),
             lang('We send the quote there within a working day, with what it is based on.'),
             lang('Accept it, and a courier collects the old phone when the new one arrives.'),
-            lang('Once we have checked the phone, the credit comes off your order or back to your card.'),
+            lang('Once we have checked the phone, the credit comes off your order or back to you.'),
         ), lang('Good to know'), array(
             lang('A broken phone still has value: send it in whatever its state.'),
             lang('Back up your phone and sign out of your accounts before it leaves you.'),
@@ -179,7 +179,7 @@ $request_pages[] = array(
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                         'attachments' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your trade-in'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your trade-in'), 'old_model'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('tradein_detail'),
@@ -318,7 +318,7 @@ $request_pages[] = array(
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                         'attachments' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your support request'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your support request'), 'issue'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('support_detail'),

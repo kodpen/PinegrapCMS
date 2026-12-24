@@ -98,19 +98,21 @@ function ws_ai_agenda_kinds($bookings = null)
             'fields'     => array(
                 'status' => array('enum', ws_ai_agenda_booking_statuses(), lang('Status'), 'status'),
                 'reason' => array('long', 500, lang('Reason'), ''),
+                // A move or a hand-over (change_booking_move.php).
+                'staff_id' => array('int', array(1, 2147483647), lang('Staff member'), 'staff_id'),
+                'start_at' => array('datetime', 0, lang('Time'), '__start'),
+                'notify'   => array('bool', 0, lang('Tell the customer'), ''),
             ),
             'create'     => array(
                 'service_id' => array('int', array(1, 2147483647), lang('Service'), ''),
-                'staff_id'   => array('int', array(1, 2147483647), lang('Staff member'), ''),
-                'start_at'   => array('datetime', 0, lang('Time'), ''),
                 'name'       => array('text', 100, lang('Name'), 'name'),
                 'email'      => array('text', 191, lang('E-mail address'), 'email'),
                 'phone'      => array('text', 40, lang('Phone'), 'phone'),
                 'notes'      => array('long', 2000, lang('Notes'), ''),
             ),
-            'tier3'      => array('status', 'reason'),
+            'tier3'      => array('status', 'reason', 'staff_id', 'start_at', 'notify'),
             'ask_always' => true,
-            'guide'      => 'A new one books a free time of the staff agenda: service_id, staff_id (read_module bookings lists services, staff and their free starts), start_at in the site\'s time zone, name, an e-mail address or a phone, and status, always named: confirmed (the customer is mailed) or requested. update moves status to confirmed, no_show, done (no_show and done from its start) or cancelled (reason, added to its notes; the customer is told). Its time and customer are changed on the agenda',
+            'guide'      => 'A new one books a free time of the staff agenda: service_id, staff_id, start_at in the site\'s time zone (free ones: read_module booking_times, or GET /bookings/slots), name, an e-mail address or a phone, and status, always named: confirmed (the customer is mailed) or requested. update sets status to confirmed, no_show, done (no_show and done from its start) or cancelled (reason, added to its notes; the customer is told); or, apart from a status, moves the booking: staff_id hands it over (name it first), start_at is its new time (the day alone for a whole-day service). The customer is mailed about a move unless notify is false. Its customer is changed on the agenda',
         );
     }
 
@@ -194,6 +196,10 @@ function ws_ai_agenda_booking_refusal($action, $values, $moves = array(), $wait 
             return lang('A new booking is confirmed or requested.');
         }
 
+        if (array_key_exists('notify', (array) $values)) {
+            return lang('Whether the customer is told is chosen for a move only.');
+        }
+
         return array_key_exists('reason', (array) $values) ? lang('A reason goes with a cancellation only.') : '';
     }
 
@@ -234,11 +240,12 @@ function ws_ai_agenda_booking_customer_refusal($booking, $status)
 }
 
 /**
- * A booking as the card of a move names it: its number, service and time.
+ * A booking as the card of a move names it: its number, service, time and
+ * staff member, who may be the one a move in time leaves unsaid.
  * The customer is left out: every member of the channel reads the card.
  * Pure but for the site's date form and zone.
  *
- * @param array $row id, service, start_at
+ * @param array $row id, service, start_at, staff
  * @return string
  */
 function ws_ai_agenda_booking_label_of($row)
@@ -249,6 +256,7 @@ function ws_ai_agenda_booking_label_of($row)
         '#' . (int) $row['id'],
         trim((string) ($row['service'] ?? '')),
         pg_booking_agenda_time((int) $row['start_at'], true),
+        trim((string) ($row['staff'] ?? '')),
     ), 'strlen'));
 }
 
@@ -260,9 +268,15 @@ function ws_ai_agenda_booking_label_of($row)
  */
 function ws_ai_agenda_booking_label($id)
 {
-    $row = db_item("SELECT b.id, b.start_at, s.name AS service FROM bookings b LEFT JOIN booking_services s ON s.id = b.service_id WHERE b.id = '" . (int) $id . "'");
+    $row = db_item("SELECT b.id, b.start_at, b.staff_id, s.name AS service FROM bookings b LEFT JOIN booking_services s ON s.id = b.service_id WHERE b.id = '" . (int) $id . "'");
 
-    return is_array($row) ? ws_ai_agenda_booking_label_of($row) : '';
+    if (!is_array($row)) {
+        return '';
+    }
+
+    ws_ai_agenda_load();
+
+    return ws_ai_agenda_booking_label_of($row + array('staff' => pg_booking_agenda_staff()[(int) $row['staff_id']]['name'] ?? ''));
 }
 
 /**
@@ -518,6 +532,10 @@ function ws_ai_agenda_check($viewer, $type, $action, $record, $values)
         return ($refusal !== '') ? $refusal : ws_ai_agenda_booking_create_refusal($viewer, $values);
     }
 
+    if (ws_booking_move_asked($values) || array_key_exists('notify', $values)) {
+        return ws_booking_move_check($viewer, $record, $values);
+    }
+
     $status = (string) ($values['status'] ?? '');
 
     $refusal = ws_ai_agenda_booking_refusal($action, $values, pg_booking_agenda_moves_now($record, time()),
@@ -582,7 +600,8 @@ function ws_change_write_calendar($viewer, $action, $record, $values)
  * through the visitor's confirm (pg_booking_confirm()), which refuses a time
  * taken meanwhile; a move through the agenda's status write, which refuses
  * a booking changed meanwhile, then its audit line and its announcement
- * (the customer's mail).
+ * (the customer's mail). Another time or staff member goes through
+ * ws_booking_move_write().
  *
  * @param array      $viewer
  * @param string     $action
@@ -617,6 +636,10 @@ function ws_change_write_booking($viewer, $action, $record, $values)
         pg_booking_agenda_audit('create', $written['id'], array(), (array) db_item("SELECT * FROM bookings WHERE id = '" . (int) $written['id'] . "'"));
 
         return array('ok' => true, 'error' => '', 'id' => (int) $written['id']);
+    }
+
+    if (is_array($record) && ws_booking_move_asked($values)) {
+        return ws_booking_move_write($viewer, $record, $values);
     }
 
     $id = is_array($record) ? (int) $record['id'] : 0;
@@ -905,13 +928,19 @@ function ws_ai_agenda_rows($viewer, $kind, $try, $id, $max)
         return array();
     }
 
-    $where = ($id > 0) ? "b.id = '" . (int) $id . "'" : (ctype_digit($try) ? "b.id = '" . (int) $try . "'"
-        : (($try !== '') ? "(b.name LIKE '%" . $like . "%' OR b.email LIKE '%" . $like . "%' OR b.phone LIKE '%" . $like . "%')" : '1 = 1'));
+    // The customer's phone number, however it is typed and stored; seven
+    // digits or more may be one, so they are not only a booking's id.
+    $phone = pg_phone_search_or_sql(array('b.phone'), $try);
+    $where = ($id > 0) ? "b.id = '" . (int) $id . "'" : (ctype_digit($try) ? "(b.id = '" . (int) $try . "'" . $phone . ')'
+        : (($try !== '') ? "(b.name LIKE '%" . $like . "%' OR b.email LIKE '%" . $like . "%' OR b.phone LIKE '%" . $like . "%'" . $phone . ')' : '1 = 1'));
     $rows = (array) db_items("SELECT b.id, b.service_id, s.name AS service, b.staff_id, b.start_at, b.end_at, b.status, b.hold_until, b.name, b.email, b.phone
         FROM bookings b LEFT JOIN booking_services s ON s.id = b.service_id
         WHERE " . $where . str_replace('bookings.', 'b.', pg_booking_agenda_scope_sql($scope)) . " ORDER BY b.id DESC LIMIT " . (int) $max);
 
+    $staff = $rows ? pg_booking_agenda_staff() : array();
+
     foreach ($rows as $i => $row) {
+        $rows[$i]['staff'] = (string) ($staff[(int) $row['staff_id']]['name'] ?? '');
         $rows[$i]['start'] = date('Y-m-d H:i', (int) $row['start_at']);
         $rows[$i]['moves'] = pg_booking_agenda_moves_now($row, time());
         unset($rows[$i]['start_at'], $rows[$i]['end_at'], $rows[$i]['hold_until']);

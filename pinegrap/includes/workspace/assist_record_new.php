@@ -5,7 +5,8 @@
  * Workspace - new records and products of an assistant's job (the
  * "Complete with an assistant" flow box): the change kinds record_new (a
  * new record of a collection, saved for later as Add Submitted Form's "Save
- * for Later" makes it) and product_new (a new product, never on sale), the
+ * for Later" makes it) and product_new (a new product, on sale only once a
+ * person applied one that asks for it), the
  * tool propose_record, their difference drawer, and the checklist of the
  * box's instruction: its "[ ]" lines, marked for each record with the tool
  * mark_checks, counted on the work card's row ("3 / 3"), given to the boxes
@@ -285,17 +286,23 @@ function ws_assist_checks_record_sentence($values)
 /**
  * Why a job may not apply one of its changes at once now, '' when it may:
  * asked by ws_change_apply_check() while the job applies its own changes
- * (ws_assist_applying()), never for a person's approval. A record with a
- * check not met stays proposed; a new record outside the forms its area
- * is narrowed to too.
+ * (ws_assist_applying()), never for a person's approval, the deciders'
+ * included (ws_assist_decide_apply()). A record with a check not met stays
+ * proposed; a new product put on sale and a new record outside the forms
+ * its area is narrowed to too.
  *
  * @param array $change ws_ai_changes
  * @return string
  */
 function ws_assist_rn_apply_refusal($change)
 {
-    if (!function_exists('ws_assist_applying') || !ws_assist_applying() || ((int) ($change['assist_job_id'] ?? 0) <= 0)) {
+    if (!function_exists('ws_assist_applying') || !ws_assist_applying() || ((int) ($change['assist_job_id'] ?? 0) <= 0)
+        || (ws_assist_deciding() === 'person')) {
         return '';
+    }
+
+    if (ws_assist_rn_on_sale((string) $change['record_type'], (string) $change['action'], ws_assist_change_fields($change))) {
+        return lang('A new product goes on sale only once a person applies it.');
     }
 
     $job = ws_assist_job((int) $change['assist_job_id']);
@@ -356,13 +363,28 @@ function ws_assist_rn_inside($config, $form)
 }
 
 /**
+ * Whether a change is a new product put on sale as it is made, which waits
+ * for a person's Apply whatever a job's box, an agent's tier or a leave
+ * given in a talk allows. Pure.
+ *
+ * @param string   $type
+ * @param string   $action
+ * @param string[] $fields the names of the fields it writes
+ * @return bool
+ */
+function ws_assist_rn_on_sale($type, $action, $fields)
+{
+    return ((string) $type === 'product_new') && ((string) $action === 'create') && in_array('enabled', (array) $fields, true);
+}
+
+/**
  * The kinds of a new record and a new product. A new record is one of a
  * collection, written through Add Submitted Form's writer and saved for
  * later, so it is live only once a person publishes it; its answers are
  * every field the window of "New post" can fill, by name. A new product is
- * written as the product kind writes one (ws_change_write_product()) and
- * has no "On sale" field: a job never puts it on sale, and its price is a
- * money field, so tier 3. Pure but for the words.
+ * written as the product kind writes one (ws_change_write_product()); put
+ * on sale, it waits for a person's Apply (ws_assist_rn_on_sale()), and its
+ * price is a money field, so tier 3. Pure but for the words.
  *
  * @param array $types the catalogue so far
  * @return array type => kind
@@ -372,7 +394,7 @@ function ws_assist_rn_kinds($types)
     $product = array();
 
     foreach ((array) ($types['product']['fields'] ?? array()) as $name => $field) {
-        if (!in_array($name, array('enabled', 'track_stock', 'backorder', 'notes'), true)) {
+        if (!in_array($name, ws_pf_all_names(), true)) {
             $product[$name] = $field;
         }
     }
@@ -533,7 +555,8 @@ function ws_assist_rn_user($viewer)
  * fields that "New post" and Add Submitted Form take; taken back only
  * while nobody has published it. A product: only the fields the kind has,
  * its pictures, options, prices by market and catalog name as the product
- * kind answers for them (ws_pr_check()), a name no product holds.
+ * kind answers for them (ws_pr_check()), the rest as the route reads them
+ * (ws_pf_check()), a name no product holds.
  *
  * @param array      $viewer
  * @param string     $type   record_new or product_new
@@ -549,12 +572,6 @@ function ws_assist_rn_check($viewer, $type, $action, $record, $values)
             return '';
         }
 
-        $refusal = ws_pr_check($viewer, $action, $record, $values);
-
-        if ($refusal !== '') {
-            return $refusal;
-        }
-
         // The writer is the product kind's, which would write a field left
         // out of this kind, or drop it: neither happens without a word.
         $fields = ws_change_types()['product_new']['fields'];
@@ -563,6 +580,13 @@ function ws_assist_rn_check($viewer, $type, $action, $record, $values)
             if (!isset($fields[$name])) {
                 return lang(array('string' => '{var:1} cannot be changed. The fields are: {var:2}.', 'vars' => array((string) $name, implode(', ', array_keys($fields)))));
             }
+        }
+
+        $refusal = ws_pr_check($viewer, $action, $record, $values);
+        $refusal = ($refusal !== '') ? $refusal : ws_pf_check($action, $record, $values, $fields);
+
+        if ($refusal !== '') {
+            return $refusal;
         }
 
         $name = trim((string) ($values['name'] ?? ''));
@@ -678,7 +702,7 @@ function ws_change_write_record_new($viewer, $action, $record, $values)
 }
 
 /**
- * Makes a new product as the product kind does, never on sale, after the
+ * Makes a new product as the product kind does, after the
  * checks of its proposal asked again for the person it is written for;
  * takes one back to the Recycle Bin as a deleted product goes.
  *
@@ -744,12 +768,12 @@ function ws_assist_rn_tool($changes, $which = 'record')
 
     return array('type' => 'function', 'function' => array(
         'name'        => 'propose_record',
-        'description' => 'Propose one new ' . implode(' or ', $kinds) . '. A new record is saved for later and a new product is not on sale: a person publishes them. A product\'s price needs the box\'s "Changes that cannot be undone". read_record of a collection gives its field names. One new record of each kind in a turn. After an error nothing of it is proposed: correct what the error names and call it again with every value.',
+        'description' => 'Propose one new ' . implode(' or ', $kinds) . '. A new record is saved for later: a person publishes it. A new product is not on sale; one that asks for enabled always waits for a person to approve it. A product\'s price, prices by market, stock tracking and back orders need the box\'s "Changes that cannot be undone". read_record of a collection gives its field names. One new record of each kind in a turn. After an error nothing of it is proposed: correct what the error names and call it again with every value.',
         'parameters'  => array('type' => 'object', 'properties' => (object) array(
             'type'    => array('type' => 'string', 'enum' => array_keys($kinds)),
             'form'    => array('type' => 'integer', 'description' => 'For record_new: the collection\'s form page id.'),
             'answers' => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For record_new: field name => answer.'),
-            'fields'  => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For product_new: field => value; name (its Product ID / SKU, a code) is required, short_description is its Product Name, which customers see; images is a JSON list of file names already on the site, the main picture first; zone_ids is a JSON list of shipping zone ids, every zone when left out. Leave out ' . implode(', ', array_diff(ws_pr_field_names(), ws_pr_create_names())) . ': they are set once the product is made.'),
+            'fields'  => array('type' => 'object', 'additionalProperties' => array('type' => 'string'), 'description' => 'For product_new: field => value; name (its Product ID / SKU, a code) is required, short_description is its Product Name, which customers see; images is a JSON list of file names already on the site, the main picture first; zone_ids is a JSON list of shipping zone ids, every zone when left out; options is a JSON list of {"attribute_id": n, "option_id": n}, one per attribute; market_prices is a JSON object of market id: minor units; compare_at_price is the "was" price in minor units; address is the last part of the page address. enabled: true only when the instruction asks for the product on sale: such a proposal always waits for a person.'),
             'reason'  => array('type' => 'string', 'description' => 'One line on why.'),
             'rule'    => array('type' => 'string', 'description' => 'The title of the memory entry whose rule this follows, when one does.'),
         ), 'required' => array('type')),
@@ -804,8 +828,10 @@ function ws_assist_rn_tool_args($args)
             return array('error' => 'fields: ' . $unsaid);
         }
 
-        if (array_key_exists('enabled', $values)) {
-            return array('error' => 'fields: a new product is never put on sale by a job; leave enabled out.');
+        // Off sale is how a new product starts: only the other answer is a
+        // field of it, which waits for a person (ws_assist_rn_on_sale()).
+        if (array_key_exists('enabled', $values) && (ws_change_value(array('bool', 0, 'enabled', ''), $values['enabled']) === false)) {
+            unset($values['enabled']);
         }
 
         // The name first, as the record is known by it.
@@ -1002,7 +1028,7 @@ function ws_assist_rn_tool_run($row, &$state, $name, $args)
 /**
  * The drawer of a new record or product, as a new form's is drawn
  * (assist_form_new.php): the title, "New record · <collection> · not made
- * yet" (a product: "New product · not on sale · ..."), the pill "New"; the
+ * yet" (a product: "New product · not on sale · ..." or "on sale"), the pill "New"; the
  * values to make, a row each; "Why:", the notes, where it looked and the
  * rule; the foot "Approve and make", "Dismiss" and, while made, its "Open"
  * link. Pure but for the words.
@@ -1035,7 +1061,8 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
     $made = ((int) $change['record_id'] > 0) && ((string) $change['status'] === 'applied');
     $state = $made ? lang('made, not published') : (((string) $change['status'] === 'pending') ? lang('not made yet') : ws_assist_diff_status_text((string) $change['status']));
     $kind = $product ? lang('New product') : lang('New record');
-    $meta = array($kind, $product ? lang('not on sale') : $where, $state);
+    $on_sale = $product && ws_pr_goes_on_sale('product_new', 'create', $values);
+    $meta = array($kind, $product ? ($on_sale ? lang('on sale') : lang('not on sale')) : $where, $state);
 
     $head = '<div class="ws-diff-head">'
         . '<span class="pg-icon-tile pg-tone-violet" aria-hidden="true"><i class="bi ' . ($product ? 'bi-box-seam' : 'bi-journal-plus') . '"></i></span>'
@@ -1067,7 +1094,8 @@ function ws_assist_rn_diff_html($data, $change, $labels, $where)
 
         $notes = '';
         $lines = array_merge(array(array(lang('Why:'), (string) $data['reason'])), (array) ($data['notes'] ?? array()), array(
-            array(lang('Publishing:'), $product ? lang('made not on sale; a person puts it on sale.') : lang('saved for later; a person publishes it.')),
+            array(lang('Publishing:'), $on_sale ? lang('goes on sale in the shop as soon as it is applied.')
+                : ($product ? lang('made not on sale; a person puts it on sale.') : lang('saved for later; a person publishes it.'))),
             array(lang('Where it looked:'), implode(' · ', (array) $data['looked'])),
             array(lang('Rule followed:'), ((string) $data['rule'] !== '') ? '"' . $data['rule'] . '"' : ''),
         ));

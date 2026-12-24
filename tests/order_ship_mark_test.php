@@ -262,3 +262,26 @@ function test_order_ship_report_new_before_the_parcel_columns()
 
 	pg_assert_false(pg_order_ship_report_new(array(array('number' => 'A1', 'carrier' => 'ptt')), $stored, false, false));
 }
+
+// update_order() takes the lock its callers may hold already: only the last
+// unlock may let another request in.
+function test_order_ship_mark_lock_taken_twice()
+{
+	$held = array();
+
+	pg_assert_true(pg_order_ship_mark_lock_step($held, 'a', 1), 'the first asks the server');
+	pg_assert_false(pg_order_ship_mark_lock_step($held, 'a', 1), 'the second is inside');
+	pg_assert_true(pg_order_ship_mark_lock_step($held, 'b', 1), 'another order');
+	pg_assert_false(pg_order_ship_mark_lock_step($held, 'a', -1), 'the inner one gives nothing back');
+	pg_assert_true(pg_order_ship_mark_lock_step($held, 'a', -1), 'the outer one does');
+	pg_assert_same(array('b' => 1), $held);
+	pg_assert_true(pg_order_ship_mark_lock_step($held, 'a', -1), 'one that was never taken is the server\'s to answer');
+}
+
+function test_order_ship_report_with_hyphens_is_no_news()
+{
+	$stored = array(array('number' => 'AB123456785GB', 'source' => 'csv', 'carrier' => 'royalmail'));
+
+	pg_assert_false(pg_order_ship_report_new(array('AB-123 456-785 GB'), $stored, true, false));
+	pg_assert_true(pg_order_ship_report_new(array('AB-123 456-786 GB'), $stored, true, false));
+}

@@ -24,6 +24,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// How a typed date is read (typed_date.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/typed_date.php');
 // A channel's own task fields and their values (task_fields.php).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_fields.php');
 
@@ -178,9 +180,11 @@ function ws_task_assignees_map($task_ids)
  * @param array  $task
  * @param string $today Y-m-d, the reader's day (ws_task_reader_today());
  *                      anything else is read as the site's today
+ * @param bool   $words the month in words (ws_day_words()), for the answer to
+ *                      a date somebody typed
  * @return string
  */
-function ws_task_due_label($task, $today = '')
+function ws_task_due_label($task, $today = '', $words = false)
 {
     $due = (string) ($task['due_date'] ?? '');
 
@@ -195,7 +199,7 @@ function ws_task_due_label($task, $today = '')
     } elseif ($due === gmdate('Y-m-d', strtotime($today . ' 12:00:00 UTC') + 86400)) {
         $label = lang('Tomorrow');
     } else {
-        $label = ws_mail_invitation_day($due, substr($today, 0, 4));
+        $label = $words ? ws_day_words($due) : ws_mail_invitation_day($due, substr($today, 0, 4));
     }
 
     // The time on the due date, where the task has one (reminders.php).
@@ -606,10 +610,12 @@ function ws_task_moved_time($due_time, $hour)
 }
 
 /**
- * A date the caller typed, as Y-m-d, or null.
+ * A date the caller typed, as Y-m-d: null when empty, false when it is no
+ * date with a year. Read as every typed date is (pg_typed_date()): ISO, or a
+ * slash in the site's order and a dot day first.
  *
  * @param mixed $value
- * @return string|null
+ * @return string|false|null
  */
 function ws_date_or_null($value)
 {
@@ -619,15 +625,9 @@ function ws_date_or_null($value)
         return null;
     }
 
-    if (preg_match('/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/', $value, $match) && checkdate((int) $match[2], (int) $match[3], (int) $match[1])) {
-        return $value;
-    }
+    $date = pg_typed_date($value, pg_typed_date_site_order());
 
-    if (preg_match('/^([0-9]{1,2})[.\/]([0-9]{1,2})[.\/]([0-9]{4})$/', $value, $match) && checkdate((int) $match[2], (int) $match[1], (int) $match[3])) {
-        return sprintf('%04d-%02d-%02d', $match[3], $match[2], $match[1]);
-    }
-
-    return false;
+    return ($date !== '') ? $date : false;
 }
 
 /**
@@ -882,6 +882,7 @@ function ws_task_create($viewer, $data)
 
     $tokens = array_merge(ws_tokens($clean['description'] ?? ''), ws_task_ref_tokens($data['refs'] ?? array()));
     ws_refs_store('task', $task_id, (int) ($clean['channel_id'] ?? 0), $tokens);
+    ws_task_sources_touch($task_id);
 
     if ($list_message_id > 0) {
         db("UPDATE ws_tasks SET checklist_message_id = '" . $list_message_id . "' WHERE id = '" . $task_id . "'");
@@ -1141,6 +1142,8 @@ function ws_task_update($viewer, $task, $data, $app_id = 0)
     }
 
     if (array_key_exists('description', $clean) || array_key_exists('refs', $data)) {
+        // The messages it leaves are drawn without it.
+        ws_task_sources_touch($task['id']);
         $tokens = ws_tokens($clean['description'] ?? $task['description']);
 
         if (array_key_exists('refs', $data)) {
@@ -1154,6 +1157,11 @@ function ws_task_update($viewer, $task, $data, $app_id = 0)
         }
 
         ws_refs_store('task', $task['id'], (int) ($clean['channel_id'] ?? $task['channel_id']), $tokens);
+    }
+
+    // The messages it was made from show its title.
+    if (array_key_exists('title', $clean) || array_key_exists('description', $clean) || array_key_exists('refs', $data)) {
+        ws_task_sources_touch($task['id']);
     }
 
     if (array_key_exists('status', $clean) && ($clean['status'] !== $task['status'])) {
@@ -1325,6 +1333,9 @@ function ws_task_set_status($viewer, $task, $status, $stage_id = 0)
     if ((int) ($task['checklist_message_id'] ?? 0) > 0) {
         ws_message_touch($task['checklist_message_id']);
     }
+
+    // So do the messages it was made from (talk_work.php).
+    ws_task_sources_touch($task['id']);
 
     pg_announce('workspace.task.status_changed', ws_task_event_payload($updated, $assignees) + array('previous_status' => $task['status']));
 
@@ -1816,6 +1827,11 @@ function ws_tasks_filters_sql($filters)
         $where[] = ws_labels_ready() ? ws_tasks_label_sql($label) : (($label > 0) ? '0 = 1' : '1 = 1');
     }
 
+    // Holding a value of one of the channel's own fields (task_fields.php).
+    if (!empty($filters['field'])) {
+        $where[] = ws_tasks_field_sql($filters['field']);
+    }
+
     // Given to each of these people (-1: to nobody; 0 is no condition).
     foreach (array_filter(array_map('intval', (array) ($filters['people'] ?? array()))) as $person) {
         $where[] = ws_tasks_person_sql($person);
@@ -1881,7 +1897,8 @@ function ws_tasks_filters_sql($filters)
  *                       nobody is, 0 no condition), stage (a
  *                       column row with its board's stages: ws_tasks_stage_sql()),
  *                       parent (the task whose item it was made of),
- *                       after (a place in the list: ws_tasks_after_sql())
+ *                       after (a place in the list: ws_tasks_after_sql()),
+ *                       field (ws_task_field_filter_check()'s filter)
  * @param array|null $more set to the place of the last row read when more
  *                         rows may follow it (ws_tasks_place()), else null
  * @return array[] briefs

@@ -21,8 +21,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/local_sale.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_rounding.php');
 
 /**
  * The smallest unit a local order counts in, in stored hundredths: 100 in a
@@ -65,6 +67,27 @@ function pg_local_order_unit_gross($price, $rate)
 }
 
 /**
+ * Whether a sale made here now to this contact is without tax
+ * (pg_contact_tax_exempt()): goods handed over at the counter are taxed where
+ * the shop stands. The state is known while the ERP is on, as it is for the
+ * sale's rate (local_sale_line_rate()).
+ *
+ * @param int       $contact_id the buyer's contact, 0 for a walk-in sale
+ * @param bool|null $switched   what the operator or the call said, null for nothing
+ * @return bool
+ */
+function pg_local_order_tax_exempt($contact_id, $switched)
+{
+    if (!pg_tax_exempt_offered()) {
+        return false;
+    }
+
+    $state = (local_sale_erp_on() && function_exists('erp_store_tax_state')) ? (string) erp_store_tax_state() : '';
+
+    return pg_contact_tax_exempt($contact_id, (string) pg_erp_store_country(), $state, date('Y-m-d'), $switched, true);
+}
+
+/**
  * Order lines with their figures worked out: the counter's cart rows
  * (local_sale_lines()) or the rows an API call is about to write. In a
  * currency without decimals every figure is a whole unit.
@@ -75,15 +98,16 @@ function pg_local_order_unit_gross($price, $rate)
  * @param array $rows  id, product_id, quantity, price, and the product's
  *                     name, short_description, enabled, inventory,
  *                     inventory_quantity, taxable, tax_rate
+ * @param bool  $exempt the sale is without tax (pg_local_order_tax_exempt())
  * @return array
  */
-function pg_local_order_lines($rows)
+function pg_local_order_lines($rows, $exempt = false)
 {
     $lines = array();
     $taxed = array();
 
     foreach ($rows as $row) {
-        $rate = local_sale_line_rate($row);
+        $rate = $exempt ? 0.0 : local_sale_line_rate($row);
         $row['price'] = pg_local_order_round($row['price']);
         $net = $row['price'] * (int) $row['quantity'];
 
@@ -334,7 +358,8 @@ function pg_local_order_discard($order_id)
 /**
  * Why a line cannot be sold as it stands, by line id: a product switched off,
  * a product the counter cannot sell (local_sale_product_refusal(): a gift
- * card), or more units of a stock-tracked product than its stock holds. The
+ * card), more pieces than a line has product forms for
+ * (pg_product_form_quantity_refusals()), or more units of a stock-tracked product than its stock holds. The
  * units of a product on several lines are counted together, and every one of
  * those lines is named.
  *
@@ -360,9 +385,15 @@ function pg_local_order_line_errors($lines, $contents = null)
     $line_errors = array();
     $wanted = array();
     $stock_rows = array();
+    $form_refusals = pg_product_form_quantity_refusals($lines, 'staff');
 
-    foreach ($lines as $line) {
+    foreach ($lines as $key => $line) {
         $refusal = local_sale_product_refusal($line);
+
+        if ($refusal === '') {
+            $refusal = $form_refusals[$key] ?? '';
+        }
+
         $product_id = (int) $line['product_id'];
 
         if ((int) $line['enabled'] !== 1) {
@@ -580,8 +611,10 @@ function pg_local_order_check($user, $order_id, $lines, $input)
     // Cash received short of the total is refused before the sale is
     // claimed: the receipt is written for the whole total, so the till would
     // record money that is not in the drawer. An empty box is the whole total.
+    // Cash is asked rounded to the smallest coin; the exact total is enough
+    // where that is more.
     $pay_method_in = (string) ($input['pay_method'] ?? '');
-    $short = local_sale_cash_short($pay_method_in, pg_local_order_round($input['received'] ?? 0), $total);
+    $short = local_sale_cash_short($pay_method_in, pg_local_order_round($input['received'] ?? 0), min($total, pg_cash_rounding($total)));
 
     if ($short > 0) {
         return local_sale_fail(lang(array('string' => 'The amount received is {var:1} short of the total. Correct it or split the payment.', 'vars' => array(local_sale_money_text($short)))), array('field' => 'received', 'level' => 'warning'));
@@ -678,7 +711,9 @@ function pg_local_order_stock_lock_held($answer)
  * @param array|null $customer  contact_id, account_id, label; null for a walk-in
  * @param array      $input     pay_method, pay_till, received (kuruş, display only), pay_parts,
  *                              price_account_id (the account whose agreed
- *                              prices the lines take; none given, the list)
+ *                              prices the lines take; none given, the list),
+ *                              tax_exempt (bool: what the operator or the call
+ *                              said, null for nothing)
  * @return array  local_sale_ok() with result, or a refusal; code 'completed'
  *                when the order was no longer incomplete
  */
@@ -692,7 +727,10 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
         return local_sale_fail(lang('Another sale is being completed. Try again.'), array('code' => 'busy', 'level' => 'warning'));
     }
 
-    $lines = local_sale_lines($order_id, (int) ($input['price_account_id'] ?? 0));
+    // Asked again here: the setting may have been switched off meanwhile, and
+    // the total then differs from the one the screen showed.
+    $tax_exempt = pg_local_order_tax_exempt(is_array($customer) ? (int) ($customer['contact_id'] ?? 0) : 0, $input['tax_exempt'] ?? null);
+    $lines = local_sale_lines($order_id, (int) ($input['price_account_id'] ?? 0), $tax_exempt);
     $checked = pg_local_order_check($user, $order_id, $lines, $input);
 
     if (!$checked['ok']) {
@@ -759,6 +797,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
             subtotal = '" . (int) $totals['net'] . "',
             tax = '" . (int) $totals['tax'] . "',
             total = '" . (int) $totals['gross'] . "',
+            tax_exempt = '" . ($tax_exempt ? 1 : 0) . "',
             contact_id = '" . (int) $contact_id . "',
             " . $sql_account . "
             user_id = '" . (int) $user['id'] . "',
@@ -804,6 +843,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
         'total' => (int) $totals['gross'],
         'order_number' => $order_number,
         'order_date' => $now,
+        'access_waits_payment' => $erp && ((int) $totals['gross'] > 0) && in_array(pg_local_order_pay_method($input['pay_method'] ?? 'cash'), array('later', 'split'), true),
         'user_id' => ($buyer_id > 0) ? $buyer_id : '',
         'contact_id' => $contact_id,
         'reference_code' => (string) ($order_row['reference_code'] ?? ''),
@@ -814,7 +854,10 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
     db_value("SELECT RELEASE_LOCK(" . $lock . ")");
     $contact_groups = $collected['contact_groups'];
 
-    pg_order_complete_private_access($buyer_id);
+    // It waits when it opens what a line keeps until the invoice is paid.
+    if (!pg_order_paid_access_store_folder_waits(pg_order_paid_access_held_lines($site_lines, $collected['access_waits']))) {
+        pg_order_complete_private_access($buyer_id);
+    }
 
     if (
         pg_order_complete_rewards(($buyer_id > 0) ? $buyer_id : '', $contact_id, $collected['reward_points'], $order_number, $buyer_email)
@@ -838,7 +881,8 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
 
     // 6. Tell whoever is subscribed, the same event a web order raises.
     if (function_exists('pg_announce')) {
-        pg_announce('order.created', array('id' => $order_id, 'order_number' => (string) $order_number));
+        // The till takes no note.
+        pg_announce('order.created', array('id' => $order_id, 'order_number' => (string) $order_number, 'notes' => ''));
     }
 
     // The purchase for the ad services with "Send counter sales" on: only
@@ -847,11 +891,14 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
 
     $pay_method = pg_local_order_pay_method($input['pay_method'] ?? 'cash');
     $pay_till = (int) ($input['pay_till'] ?? 0);
+    $cash = ($pay_method === 'cash') ? pg_cash_rounding($totals['gross']) : null;
 
     $result = array(
         'order_id' => $order_id,
         'order_number' => (int) $order_number,
         'total' => (int) $totals['gross'],
+        // What a sale paid in cash takes, the total rounded to a coin.
+        'cash' => $cash,
         'items' => (int) $totals['count'],
         'method' => $pay_method,
         'till_name' => '',
@@ -861,13 +908,22 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
         'receipt' => null,
         'receipts' => array(),
         'rest' => 0,
+        'tax_exempt' => $tax_exempt,
         'warnings' => pg_local_order_rights_warnings($contact_id, $buyer_id, $site_lines),
         'retry_invoice' => false,
     );
 
+    // Without the ERP no receipt says what was taken, so the site log does.
+    if (!$erp && ($cash !== null) && ($cash !== (int) $totals['gross'])) {
+        log_activity(pg_log_lang(array('string' => 'counter sale (#{var:1}): {var:2} was taken in cash for {var:3} (cash rounding)', 'vars' => array($order_number, local_sale_money_text($cash), local_sale_money_text((int) $totals['gross'])))), (string) ($user['username'] ?? ''));
+    }
+
     if (!$erp) {
         return local_sale_ok('', array('result' => $result, 'level' => empty($result['warnings']) ? 'success' : 'warning'));
     }
+
+    // The receipts of this sale are written while the buyer stands at the till.
+    pg_order_paid_mail_at_till($order_id, true);
 
     // 7. The invoice, for every counter sale.
     $made = erp_invoice_from_order($order_id, array('created_by' => (int) $user['id']));
@@ -880,6 +936,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
             $result['warnings'][] = $unrecorded;
         }
         $result['retry_invoice'] = true;
+        pg_order_paid_mail_at_till($order_id, false);
         return local_sale_ok('', array('result' => $result, 'level' => 'warning'));
     }
 
@@ -912,11 +969,14 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
 
         foreach ($split['parts'] as $number => $part) {
             $till = db_item("SELECT id, name FROM erp_cash_accounts WHERE id = '" . (int) $part['till'] . "' AND is_active = 1 LIMIT 1");
+            // The cash part is rounded by itself; it closes its exact amount.
+            $taken = ((string) $part['method'] === 'cash') ? pg_cash_rounding($part['amount'], (string) $invoice['currency']) : (int) $part['amount'];
             $posted = is_array($till) ? erp_post_receipt(array(
                 'direction' => 'collection',
                 'account_id' => (int) $invoice['account_id'],
                 'cash_account_id' => (int) $till['id'],
-                'amount' => (int) $part['amount'],
+                'amount' => $taken,
+                'rounded_from' => (int) $part['amount'],
                 'doc_date' => date('Y-m-d'),
                 'currency' => (string) $invoice['currency'],
                 'payment_method' => (string) $part['method'],
@@ -935,7 +995,8 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
                 'id' => (int) $posted['cash_id'],
                 'till' => (string) $till['name'],
                 'method' => (string) $part['method'],
-                'amount' => (int) $part['amount'],
+                'amount' => $taken,
+                'cash_rounding' => (int) $part['amount'] - $taken,
             );
         }
 
@@ -953,7 +1014,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
                     'direction' => 'collection',
                     'account_id' => (int) $invoice['account_id'],
                     'cash_account_id' => (int) $till['id'],
-                    'amount' => (int) $invoice['grand_total'],
+                    'amount' => ($pay_method === 'cash') ? pg_cash_rounding($invoice['grand_total'], (string) $invoice['currency']) : (int) $invoice['grand_total'],
                     'doc_date' => date('Y-m-d'),
                     'currency' => (string) $invoice['currency'],
                     'payment_method' => $pay_method,
@@ -971,6 +1032,8 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
             }
         }
     }
+
+    pg_order_paid_mail_at_till($order_id, false);
 
     return local_sale_ok('', array('result' => $result, 'level' => empty($result['warnings']) ? 'success' : 'warning'));
 }

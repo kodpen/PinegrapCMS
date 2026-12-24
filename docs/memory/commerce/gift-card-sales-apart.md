@@ -15,7 +15,7 @@ module: gift_card_sales
 - Profit and loss counts the shipping and other charges as sales, takes refunds off, and reads an invoiced order by its invoice's date. Its row under Net sales says so and gives the same Gift cards sold.
 
 ## Who works the figure out?
-- `pg_gift_card_sales($orders_sql)` (`includes/fn/gift_card_sales.php`): the one reader, base minor units by order, for the Order Report, `GET /reports/sales` (placed orders and carts) and Profit and loss (`pg_gift_card_sales_between()`). It asks `erp_profit_mark_gift_cards()` which lines are a card's, never the name.
+- `pg_gift_card_sales($orders_sql)` (`includes/fn/gift_card_sales.php`): the one reader, base minor units by order (`sold`; `sold_charged` in the order's own currency), for the Order Report, `GET /reports/sales` (placed orders and carts) and Profit and loss (`pg_gift_card_sales_between()`). It asks `erp_profit_mark_gift_cards()` which lines are a card's, never the name.
 - A shop that never had a gift card product or issued a card runs no order query and sees no column, figure or row.
 
 ## What do goals and best sellers show?

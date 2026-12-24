@@ -758,6 +758,13 @@ function erp_accountant_collect($from, $to, $options = array())
         $sheets['remainders'] = $remainder_sheet;
     }
 
+    // What cash payments were rounded by, when the period has any.
+    $rounding_sheet = erp_cash_rounding_sheet($from, $to);
+
+    if ($rounding_sheet !== null) {
+        $sheets['cash_rounding'] = $rounding_sheet;
+    }
+
     // Who owes what when the period ends, from the ledger as it stood then.
     $balance_rows = array();
     $receivable = 0;
@@ -2049,7 +2056,7 @@ function erp_accountant_access_person($user_id)
  * @param string $name
  * @param string $email
  * @param int    $editor_id
- * @return array  success, problem (erp_accountant_access_invite_problem()), holder, id, username, sent
+ * @return array  success, problem (erp_accountant_access_invite_problem()), holder, id, username, sent, no_way_in (HTML)
  */
 function erp_accountant_access_invite($name, $email, $editor_id)
 {
@@ -2063,7 +2070,7 @@ function erp_accountant_access_invite($name, $email, $editor_id)
 
     if ($problem !== '') {
         return array('success' => false, 'problem' => $problem, 'holder' => ($problem === 'email_taken') ? $email_holder : $name_holder,
-            'id' => 0, 'username' => '', 'sent' => false);
+            'id' => 0, 'username' => '', 'sent' => false, 'no_way_in' => '');
     }
 
     $fields = erp_accountant_access_invite_fields($name, $email);
@@ -2071,7 +2078,8 @@ function erp_accountant_access_invite($name, $email, $editor_id)
     $mail = pg_user_new_account_mail((int) $created['id'], $fields);
 
     return array('success' => true, 'problem' => '', 'holder' => null, 'id' => (int) $created['id'],
-        'username' => $fields['username'], 'sent' => (bool) $mail['sent']);
+        'username' => $fields['username'], 'sent' => (bool) $mail['sent'],
+        'no_way_in' => pg_set_password_no_way_in_html($mail['set_password_url'], $mail['sent']));
 }
 
 /**
@@ -2079,14 +2087,14 @@ function erp_accountant_access_invite($name, $email, $editor_id)
  * by the same mail; the link before it stops working.
  *
  * @param int $user_id
- * @return array  success, username, email, sent
+ * @return array  success, username, email, sent, no_way_in (HTML)
  */
 function erp_accountant_access_invite_again($user_id)
 {
     $person = erp_accountant_access_person($user_id);
 
     if (!$person) {
-        return array('success' => false, 'username' => '', 'email' => '', 'sent' => false);
+        return array('success' => false, 'username' => '', 'email' => '', 'sent' => false, 'no_way_in' => '');
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
@@ -2094,7 +2102,7 @@ function erp_accountant_access_invite_again($user_id)
     $mail = pg_user_new_account_mail((int) $person['user_id'], erp_accountant_access_again_fields($person));
 
     return array('success' => true, 'username' => (string) $person['user_username'], 'email' => (string) $person['user_email'],
-        'sent' => (bool) $mail['sent']);
+        'sent' => (bool) $mail['sent'], 'no_way_in' => pg_set_password_no_way_in_html($mail['set_password_url'], $mail['sent']));
 }
 
 /**

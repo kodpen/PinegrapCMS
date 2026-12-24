@@ -558,7 +558,7 @@ function ws_scheduled_webhook_formats()
  */
 function ws_scheduled_change_skipped()
 {
-    return array('channel', 'task', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours', 'own_plan',
+    return array('channel', 'task', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours', 'own_plan', 'message_mark', 'message_task', 'approval',
         'page_restore', 'bundle_publish', 'page_times', 'board_column', 'board_statuses', 'board_field', 'board_import',
         'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer');
 }
@@ -578,16 +578,17 @@ function ws_scheduled_record_types()
     foreach (ws_change_types() as $type => $info) {
         // A task note or file, a note, a sales quote or a variant set is
         // only ever added from here: nothing to wait on.
-        if (in_array($type, array('channel', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours', 'own_plan',
+        if (in_array($type, array('channel', 'task_note', 'task_file', 'note', 'erp_quote', 'variant_set', 'setting', 'own_status', 'own_quiet_hours', 'own_plan', 'message_mark', 'message_task', 'approval',
             'page_restore', 'bundle_publish', 'page_times', 'board_column', 'board_statuses', 'board_field', 'board_import',
             'task_note_edit', 'task_restore', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_time', 'task_timer'), true)) {
             continue;
         }
 
-        // A form's answers, a product's pictures, options, prices by market
-        // and zones are sets, not one value to wait on.
+        // A form's answers, a product's pictures, options, prices by market,
+        // zones, stock and shelves by location and a bundle's contents are
+        // sets, not one value to wait on.
         $fields = array_filter($info['fields'], function ($field) {
-            return !in_array($field[0], array('answers', 'images', 'options', 'market_prices', 'zones'), true);
+            return !in_array($field[0], array('answers', 'images', 'options', 'market_prices', 'zones', 'stock_places', 'shelves', 'bundle_items'), true);
         });
 
         $out[$type] = array('label' => $info['label'], 'tag' => $info['tag'], 'fields' => $fields);
@@ -2079,7 +2080,7 @@ function ws_scheduled_action_input($viewer, $action, $channel_id = 0, $self_id =
             $target = ws_scheduled_action($target_id);
 
             if (!$target || in_array($target['status'], array('cancelled', 'done'), true)) {
-                return $fail(lang('Choose a scheduled action that is set to run.'));
+                return $fail(ws_flow_list_refusal($viewer, 'targets', $target_id) ?: lang('Choose a scheduled action that is set to run.'));
             }
 
             $delay = max(0, min(10080, (int) ($action['delay'] ?? 0)));
@@ -2445,10 +2446,12 @@ function ws_scheduled_event_rule($row)
  * "Tomorrow 16:05", "24.12 16:05". Only for a text drawn when it is read: a
  * line that is kept takes pg_short_time_text().
  *
- * @param int $time
+ * @param int  $time
+ * @param bool $words the month in words (ws_day_words()), for the answer to a
+ *                    date somebody typed
  * @return string
  */
-function ws_scheduled_moment($time)
+function ws_scheduled_moment($time, $words = false)
 {
     $time = (int) $time;
 
@@ -2469,6 +2472,10 @@ function ws_scheduled_moment($time)
 
     if ($day === date('Y-m-d', strtotime('-1 day'))) {
         return lang('Yesterday') . ' ' . $clock;
+    }
+
+    if ($words) {
+        return ws_day_words($day) . ' ' . $clock;
     }
 
     return pg_short_time_text($time, (date('Y', $time) === date('Y')) ? 'day_and_time' : 'date_and_time');
@@ -5807,6 +5814,11 @@ function ws_scheduled_change($viewer, $row, $action)
     }
 
     $change = $input['rows'][0];
+
+    // Nobody reads a card here: the booking of a cancelled order goes with it
+    // only when the action itself says so.
+    $change['fields'] = ws_order_booking_unasked($change['fields'], (array) $action['fields']);
+
     $record = ws_change_record($type, (int) $action['id']);
 
     if ($record === null) {

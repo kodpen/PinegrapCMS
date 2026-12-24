@@ -341,7 +341,9 @@ function pg_review_purchase_stands_sql($returns)
 
 /**
  * The SQL condition of the comments a product's rating counts: published,
- * from a verified purchase that still stands, with one to five stars.
+ * from a verified purchase that still stands, with one to five stars. One
+ * purchase opens one review, so each of a buyer's reviews counts
+ * (pg_comment_ratings_sql() without its one-each rule).
  *
  * @param bool|null $returns whether the returns tables exist; null asks
  * @return string
@@ -405,10 +407,7 @@ function pg_review_refresh_products($product_ids)
 
         db("UPDATE products
             LEFT JOIN (
-                SELECT comments.item_id, AVG(comments.rating) AS average, COUNT(*) AS number
-                FROM comments
-                WHERE " . pg_review_rating_sql() . " AND (comments.item_id IN (" . $list . "))
-                GROUP BY comments.item_id
+                " . pg_comment_ratings_sql(pg_review_rating_sql() . " AND (comments.item_id IN (" . $list . "))", false) . "
             ) AS rated ON rated.item_id = products.id
             SET
                 products.rating_avg = ROUND(COALESCE(rated.average, 0), 2),
@@ -447,17 +446,14 @@ function pg_review_refresh_all()
 
     db("UPDATE products
         LEFT JOIN (
-            SELECT comments.item_id, ROUND(AVG(comments.rating), 2) AS average, COUNT(*) AS number
-            FROM comments
-            WHERE " . pg_review_rating_sql() . "
-            GROUP BY comments.item_id
+            " . pg_comment_ratings_sql(pg_review_rating_sql(), false) . "
         ) AS rated ON rated.item_id = products.id
         SET
-            products.rating_avg = COALESCE(rated.average, 0),
+            products.rating_avg = ROUND(COALESCE(rated.average, 0), 2),
             products.rating_count = COALESCE(rated.number, 0)
         WHERE
             (products.rating_count <> COALESCE(rated.number, 0))
-            OR (products.rating_avg <> COALESCE(rated.average, 0))");
+            OR (products.rating_avg <> ROUND(COALESCE(rated.average, 0), 2))");
 
     return max(0, (int) mysqli_affected_rows(db::$con));
 }
@@ -734,13 +730,19 @@ function pg_review_photo_ok($file_name, $tmp_path)
 }
 
 /**
- * A review photo as a thumbnail that opens the full image, for the classic
- * comments block and Comment Moderation. '' for a file that is no image.
+ * A comment's photo as a thumbnail that opens the photo as it was sent, for
+ * the classic comments block and Comment Moderation. The picture is the
+ * photo's smaller copy, twice as wide as it is drawn at most (get_file.php
+ * ?w=, behind the photo's own access check). '' for a file that is no image.
  *
- * @param mixed $file_name files.name
+ * @param mixed  $file_name files.name
+ * @param int    $size      the most pixels it is drawn wide and high
+ * @param string $link      classes of the link
+ * @param string $style     style of the picture
+ * @param int    $copy      the copy's width, one of pg_image_derivative_widths()
  * @return string
  */
-function pg_comment_image_thumbnail_html($file_name)
+function pg_comment_image_thumbnail_html($file_name, $size = 160, $link = 'software_attachment_image d-inline-block', $style = '', $copy = 480)
 {
     if (!pg_comment_file_is_image($file_name)) {
         return '';
@@ -748,8 +750,9 @@ function pg_comment_image_thumbnail_html($file_name)
 
     $url = h(OUTPUT_PATH . encode_url_path((string) $file_name));
 
-    return '<a class="software_attachment_image d-inline-block" href="' . $url . '" target="_blank" rel="noopener">'
-        . '<img src="' . $url . '" alt="' . h(lang('Photo')) . '" loading="lazy" class="img-thumbnail" style="max-width: 160px; max-height: 160px">'
+    return '<a class="' . h($link) . '" href="' . $url . '" target="_blank" rel="noopener">'
+        . '<img src="' . $url . '?w=' . (int) $copy . '" alt="' . h(lang('Photo')) . '" loading="lazy" class="img-thumbnail" style="'
+        . h(($style !== '') ? $style : 'max-width: ' . (int) $size . 'px; max-height: ' . (int) $size . 'px') . '">'
         . '</a>';
 }
 
@@ -784,6 +787,37 @@ function pg_review_request_url($base_url, $detail_page, $address_name)
     }
 
     return rtrim((string) $base_url, '/') . '/' . encode_url_path($detail_page) . '/' . encode_url_path($address_name) . '#software_add_comment';
+}
+
+/**
+ * The items of a review request with the address of their review form, in the
+ * language held: the names translated, the page in the language's directory.
+ *
+ * @param array  $targets     pg_review_request_targets()
+ * @param string $detail_page the page products open on (page.page_name)
+ * @return array list of array('name' => ..., 'url' => ...)
+ */
+function pg_review_request_links($targets, $detail_page)
+{
+    // PATH, not OUTPUT_PATH: the fields are escaped for the e-mail's format
+    // when they are filled in, and plain text takes the address as it is.
+    $base_url = URL_SCHEME . HOSTNAME_SETTING . PATH;
+
+    if (pg_auto_campaign_translated()) {
+        $base_url .= pg_tr_prefix(pg_tr_language());
+    }
+
+    $links = array();
+
+    foreach ((array) $targets as $target) {
+        $url = pg_review_request_url($base_url, $detail_page, $target['address_name']);
+
+        if ($url !== '') {
+            $links[] = array('name' => pg_tr_data_text($target['name']), 'url' => $url);
+        }
+    }
+
+    return $links;
 }
 
 /**
@@ -998,21 +1032,9 @@ function pg_review_request_start($order_id)
         return false;
     }
 
-    // PATH, not OUTPUT_PATH: the fields are escaped for the e-mail's format
-    // when they are filled in, and plain text takes the address as it is.
-    $base_url = URL_SCHEME . HOSTNAME_SETTING . PATH;
     $targets = pg_review_request_targets($order_id);
-    $links = array();
 
-    foreach ($targets as $target) {
-        $url = pg_review_request_url($base_url, $detail_page, $target['address_name']);
-
-        if ($url !== '') {
-            $links[] = array('name' => $target['name'], 'url' => $url);
-        }
-    }
-
-    if (!$links) {
+    if (!pg_review_request_links($targets, $detail_page)) {
         return false;
     }
 
@@ -1039,7 +1061,9 @@ function pg_review_request_start($order_id)
             'order_id'      => $order_id,
             'contact_id'    => $order['contact_id'],
             'email_address' => $order['billing_email_address'],
-            'fields'        => pg_review_request_fields($order['order_number'], $links),
+            'fields'        => function () use ($order, $targets, $detail_page) {
+                return pg_review_request_fields($order['order_number'], pg_review_request_links($targets, $detail_page));
+            },
             'data'          => array(
                 'order_id'       => $order_id,
                 'review_targets' => $targets,

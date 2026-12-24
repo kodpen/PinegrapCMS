@@ -63,13 +63,52 @@ function pg_product_out_of_stock_where()
 }
 
 /**
- * The views the filter menu offers, with their conditions. The SEO views are
- * offered only once the columns they read exist.
+ * Whether the store ships: its Shipping switch.
  *
+ * @return bool
+ */
+function pg_product_list_ships()
+{
+    return defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING;
+}
+
+/**
+ * The condition of the "Shippable Without a Zone" view: a shippable product
+ * whose allowed zones hold no zone that still exists. The checkout ships
+ * such a product to no address.
+ *
+ * @return string SQL condition on products
+ */
+function pg_product_no_zone_where()
+{
+    return "products.shippable = '1' AND products.id NOT IN (SELECT products_zones_xref.product_id FROM products_zones_xref"
+        . ' INNER JOIN zones ON zones.id = products_zones_xref.zone_id)';
+}
+
+/**
+ * What the "No zone" pill of a product means, in its title.
+ *
+ * @return string not escaped
+ */
+function pg_product_no_zone_text()
+{
+    return lang('No shipping zone is allowed: this product is shipped to no address.');
+}
+
+/**
+ * The views the filter menu offers, with their conditions. The SEO views are
+ * offered only once the columns they read exist, the one about shipping
+ * zones only while the store ships.
+ *
+ * @param bool|null $ships whether the store ships; null reads its switch
  * @return array filter => array('label', 'description', 'where' => SQL or '')
  */
-function pg_product_list_filters()
+function pg_product_list_filters($ships = null)
 {
+    if ($ships === null) {
+        $ships = pg_product_list_ships();
+    }
+
     $filters = array(
         'all_products' => array(
             'label' => lang('All Products'),
@@ -111,6 +150,14 @@ function pg_product_list_filters()
         'label' => lang('On Sale Without a Picture'),
         'description' => lang('Products on sale that have no picture of their own, or only a placeholder.') . ' ' . lang('A picture whose file was deleted counts as none.'),
         'where' => pg_product_on_sale_no_picture_where());
+
+    if ($ships) {
+        $filters['no_zone_products'] = array(
+            'label' => lang('Shippable Without a Zone'),
+            'description' => lang('Shippable products that no shipping zone is allowed for. They are shipped to no address.') . ' '
+                . lang(array('string' => 'Select them and choose the zones with "{var:1}".', 'vars' => array(lang('Modify Selected')))),
+            'where' => pg_product_no_zone_where());
+    }
 
     if (pg_bundles_ready()) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
@@ -227,8 +274,13 @@ function pg_product_list_column_codes($filter, $tax, $compare_at, $custom_labels
         $codes[] = 'product_form';
     }
 
-    if ($in(array('all_products', 'out_of_stock_products', 'low_stock_products', 'no_picture_products', 'off_sale_part_bundles', 'seo_weak_products', 'seo_struct_error_products'))) {
+    if ($in(array('all_products', 'out_of_stock_products', 'low_stock_products', 'no_picture_products', 'no_zone_products', 'off_sale_part_bundles', 'seo_weak_products', 'seo_struct_error_products'))) {
         $codes = array_merge($codes, array('selection_type', 'default_quantity', 'shippable'));
+
+        // Beside Shippable, where quick edit chooses them.
+        if ($filter == 'no_zone_products') {
+            $codes[] = 'allowed_zones';
+        }
 
         // A custom field with no label has no column.
         foreach (array(1, 2, 3, 4) as $number) {
@@ -242,7 +294,7 @@ function pg_product_list_column_codes($filter, $tax, $compare_at, $custom_labels
         $codes = array_merge($codes, array('weight', 'pwp', 'swp', 'dim', 'cont_req', 'prep', 'free_ship', 'extra_ship', 'allowed_zones', 'disallowed_zones'));
     }
 
-    if ($in(array('all_products', 'donation_products', 'membership_products', 'no_picture_products', 'seo_weak_products', 'seo_struct_error_products'))) {
+    if ($in(array('all_products', 'donation_products', 'membership_products', 'no_picture_products', 'no_zone_products', 'seo_weak_products', 'seo_struct_error_products'))) {
         $codes[] = 'recurring_payment';
     }
 
@@ -635,6 +687,13 @@ function pg_product_list_columns($view, $quick_edit)
 
     $columns['actions'] = array('heading' => lang('Action'), 'width' => '7rem', 'kind' => 'actions');
 
+    // The phone card names the product and its price; the score is behind "Details".
+    foreach (array('image', 'short_description', 'price', 'enabled') as $code) {
+        if (isset($columns[$code])) {
+            $columns[$code]['card'] = true;
+        }
+    }
+
     return $columns;
 }
 
@@ -845,6 +904,138 @@ function pg_product_list_zones($product_ids)
 }
 
 /**
+ * The products among these that the "No zone" pill marks
+ * (pg_product_no_zone_where()): one query for the rows of a page. None while
+ * the store has no zone at all, which is said once over the list.
+ *
+ * @param array $products rows of pg_product_list_select()
+ * @return array product id => true
+ */
+function pg_product_list_no_zone_ids($products)
+{
+    $ids = array();
+
+    foreach ($products as $product) {
+        if (($product['shippable'] ?? 0) == 1) {
+            $ids[] = (int) $product['id'];
+        }
+    }
+
+    if (!$ids || !pg_product_list_ships()) {
+        return array();
+    }
+
+    $result = db_q(
+        'SELECT products.id FROM products WHERE products.id IN (' . implode(', ', array_fill(0, count($ids), '?')) . ')'
+            . ' AND ' . pg_product_no_zone_where() . ' AND EXISTS (SELECT 1 FROM zones)',
+        $ids);
+    $marked = array();
+
+    while ($result && ($row = mysqli_fetch_assoc($result))) {
+        $marked[(int) $row['id']] = true;
+    }
+
+    return $marked;
+}
+
+/**
+ * The sentence over the list of a store that ships and has no shipping zone
+ * at all: its checkout finds no address any shippable product goes to. It
+ * stands in place of a pill on every row. The first zone made is given to
+ * the shippable products without one (pg_store_zone_first_products_sql()).
+ *
+ * @param bool $ships     whether the store ships
+ * @param bool $has_zone  whether it has a shipping zone
+ * @param int  $shippable the number of its shippable products
+ * @return string HTML, '' when there is nothing to say
+ */
+function pg_product_list_store_no_zone_html($ships, $has_zone, $shippable)
+{
+    if (!$ships || $has_zone || ((int) $shippable < 1)) {
+        return '';
+    }
+
+    return '<div class="alert theme-warning d-flex flex-wrap align-items-center gap-3 mb-5" role="status">
+        <span><i class="bi bi-exclamation-triangle me-3" aria-hidden="true"></i>' . h(lang('The store has no shipping zone, so no shippable product can be sent to any address. The first zone you create is given to all of them.')) . '</span>
+        <a class="alert-link" href="add_zone.php">' . h(lang('Create a zone')) . '</a>
+    </div>';
+}
+
+/**
+ * pg_product_list_store_no_zone_html() of this store.
+ *
+ * @return string
+ */
+function pg_product_list_store_no_zone_notice()
+{
+    if (!pg_product_list_ships() || db_value('SELECT id FROM zones LIMIT 1')) {
+        return '';
+    }
+
+    return pg_product_list_store_no_zone_html(true, false, db_value("SELECT COUNT(*) FROM products WHERE products.shippable = '1'" . pg_catalog_bin_live_sql('products')));
+}
+
+/**
+ * The answer to a quick edit with the "No zone" pill drawn again, for the
+ * three values that decide it. The edited cell is filled in too when the
+ * answer has none: a product just given a zone has left the view of those
+ * without one, so the view's own row is gone. Pure.
+ *
+ * @param array      $saved pg_pb_quick_update()'s answer
+ * @param string     $field the field that was edited
+ * @param array|null $row   the product's row read again, null when it cannot be
+ * @return array the answer for pg_list_edit_reply()
+ */
+function pg_product_list_edit_redrawn($saved, $field, $row)
+{
+    if (empty($saved['ok']) || !isset($row['cells']['id']) || !in_array($field, array('shippable', 'allowed_zones', 'disallowed_zones'), true)) {
+        return $saved;
+    }
+
+    if (!isset($saved['html'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table_edit.php');
+
+        $also = array('allowed_zones' => array('last_modified', 'disallowed_zones'), 'disallowed_zones' => array('last_modified', 'allowed_zones'));
+        $saved += pg_list_table_edit_answer($row, $field, $also[$field] ?? array('last_modified'));
+    }
+
+    // The ID cell answers to the product code's name (data-pg-cell).
+    $saved['cells']['name'] = array('html' => $row['cells']['id']['html'], 'class' => $row['cells']['id']['class']);
+
+    return $saved;
+}
+
+/**
+ * pg_product_list_edit_redrawn() with the row read as the view draws it,
+ * whether or not the edit took the product out of the view.
+ *
+ * @param array  $saved      pg_pb_quick_update()'s answer
+ * @param string $field      the field that was edited
+ * @param int    $product_id
+ * @param array  $user       the signed-in user
+ * @param mixed  $filter     the list's view
+ * @return array the answer for pg_list_edit_reply()
+ */
+function pg_product_list_edit_answer($saved, $field, $product_id, $user, $filter)
+{
+    if (empty($saved['ok']) || !in_array($field, array('shippable', 'allowed_zones', 'disallowed_zones'), true)) {
+        return $saved;
+    }
+
+    $source = pg_product_list_source($user, array('filter' => $filter));
+
+    if (!$source) {
+        return $saved;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table_edit.php');
+
+    $source['where'] = '1 = 1' . pg_catalog_bin_live_sql('products');
+
+    return pg_product_list_edit_redrawn($saved, $field, pg_list_table_record_row($source, $product_id));
+}
+
+/**
  * The rows of a page: the pictures behind each cover and the zones of all
  * of them in one query each.
  *
@@ -863,6 +1054,7 @@ function pg_product_list_rows($view, $products, $choices = null)
         'more_images' => ($view['show_image'] && $ids) ? pg_product_more_images($ids) : array(),
         // Read in the one view that is about it: it goes through the gallery.
         'picture_missing' => ($ids && ($view['filter'] === 'no_picture_products')) ? pg_products_picture_missing($ids) : array(),
+        'no_zone' => pg_product_list_no_zone_ids($products),
         'zones' => array_intersect(array('allowed_zones', 'disallowed_zones'), $view['columns']) ? pg_product_list_zones($ids) : array(),
     );
 
@@ -904,6 +1096,7 @@ function pg_product_list_days($days)
  *                       without choices when left out),
  *                       'more_images' => pg_product_more_images(),
  *                       'picture_missing' => pg_products_picture_missing(),
+ *                       'no_zone' => pg_product_list_no_zone_ids(),
  *                       'zones' => pg_product_list_zones())
  * @return array array('id', 'class', 'cells' => column key => pg_list_cell(),
  *               'ref' => pg_list_table_ref())
@@ -951,7 +1144,8 @@ function pg_product_list_row($product, $view, $context)
     $cells = array(
         'id' => pg_list_cell(
             '<a class="pg-link-body-emphasis text-decoration-none" data-pg-open href="edit_product.php?id=' . $id . '">' . h($product['name']) . '</a>'
-                . ($picture_gone ? '<div class="small fg-danger">' . h(lang('The picture\'s file was deleted')) . '</div>' : ''),
+                . ($picture_gone ? '<div class="small fg-danger">' . h(lang('The picture\'s file was deleted')) . '</div>' : '')
+                . (isset($context['no_zone'][$id]) ? '<div class="mt-1"><span class="pg-pill pg-tone-amber" title="' . h(pg_product_no_zone_text()) . '">' . h(lang('No zone')) . '</span></div>' : ''),
             $list_cells['name']['class'],
             array('data-pg-cell' => 'name')),
     );
@@ -1115,6 +1309,8 @@ function pg_product_list_row($product, $view, $context)
     // moments, never the shown text read back. A cell with no figure (stock
     // not tracked, unlimited payments, no impact measured) keeps its text.
     $figures = array(
+        // The code alone, without the words drawn under it.
+        'id' => array('text', (string) $product['name']),
         'price' => array('money', (int) $product['price']),
         'compare_at_price' => array('money', pg_compare_at_price_value($product['compare_at_price'] ?? null)),
         'extra_ship' => array('money', $product['extra_shipping_cost'] ?? null),

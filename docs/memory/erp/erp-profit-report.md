@@ -5,8 +5,8 @@ description: ERP profit and loss (includes/erp/profit.php): what counts as reven
 
 ## Where is the profit and loss built?
 - `includes/erp/profit.php`, `erp_profit_report($from, $to, $options)`; screen `erp_profit.php` (`?export=xlsx` writes `erp_profit_workbook()`), the month card of `erp_dashboard.php`, and the API (`api_reports.php`, `orders` parameter). Period at most two years, years 1970-2100 only (`erp_profit_period()`, `ERP_PROFIT_FIRST_YEAR`/`LAST_YEAR`); outside them this month with "Please enter a valid date.". The VAT report uses the same period.
-- Reversed dates are swapped, then capped the same way (#9078).
-- A management view, not the accountant's books: base currency, without VAT. Not an official income statement (no depreciation, no accruals).
+- Reversed dates are swapped, then capped.
+- A management view, not the accountant's books: base currency, without VAT.
 
 ## What counts?
 - Sales: the line base (line total less discount) of issued sales invoices of the period, less the returns issued in it; `draft` and `cancelled` are left out. Foreign documents: [[erp-profit-report-returns-rest]].
@@ -14,6 +14,7 @@ description: ERP profit and loss (includes/erp/profit.php): what counts as reven
 - Purchase invoice lines without a product are costs (a service bought on an invoice), less what went back.
 - Expenses at cost: net plus the VAT not reclaimed (`total_base - tax_base` when `tax_deductible`).
 - Small remainders closed: `given_up` ([[erp-close-remainder]]).
+- Cash rounding: `cash_rounding`, above 0 a gain ([[counter-sale-cash-rounding]]).
 - A new cost or revenue source goes into `erp_profit_report()` AND its workbook `erp_profit_workbook()`, or the screen and the Excel disagree.
 - An order's fees, deductions and shipping costs (`erp_order_costs`) are not in it (order-profit.md).
 
@@ -33,4 +34,4 @@ description: ERP profit and loss (includes/erp/profit.php): what counts as reven
 
 ## How are the months and the picker built?
 - `erp_profit_months($from, $to)` counts year × 12 + month; never compare `Y-m` strings: after `9999-12` `date()` gives `10000-01`, which sorts first, and the loop ran until the 300 s fatal (#5700).
-- `erp_profit_period_options()` (from `erp_profit_period_choices()`) builds the month/quarter/year lists of both screens: last 24 / 8 / 6, plus the shown period when older, selected, so a submit or the orders switch keeps it (#5704).
+- `erp_profit_period_options()` (from `erp_profit_period_choices()`) builds the month/quarter/year lists of both screens: last 24 / 8 / 6 fiscal and the shown period when older, selected, so a submit or the orders switch keeps it (#5704).

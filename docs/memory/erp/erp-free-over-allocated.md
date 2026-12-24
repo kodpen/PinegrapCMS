@@ -16,6 +16,7 @@ description: Money a return left on an ERP invoice: "more than the invoice asks 
 ## What does the press write?
 - The allocation is lowered, or deleted when nothing is left of it, and one audit line. No ledger row, no balance, no till.
 - An invoice in another currency: its exchange difference is reversed and posted again for what is left (`erp_settlement_after_reopen()`), as after "Remove allocation". When the receipt came at another rate, the home currency balance moves by that rate's gap on the freed part; the balance in the document's currency does not.
+- A receipt freed whole keeps the invoice's order (`erp_cash_transactions.order_id`) when all of it stood there and it named none: a refund of the order still finds where the money went (`commerce/refund-money-used-elsewhere.md`).
 - An invoice returned in full and freed in full reads Issued with nothing open, as one never paid.
 
 ## When is it refused?
@@ -25,7 +26,7 @@ description: Money a return left on an ERP invoice: "more than the invoice asks 
 
 ## Where else is the money named?
 - The note on a later open invoice and the Balance card of Edit Account link to the invoice that holds it (`erp_over_allocated_invoices()`).
-- API: `totals.over_allocated` of an invoice, `settlements[].over_allocated` of a receipt. There is no route to free it, as there is none to allocate a receipt afterwards.
+- API: `totals.over_allocated` of an invoice, `settlements[].over_allocated` of a receipt. `POST /erp/invoices/{id}/free-over-allocated` frees it, `POST /erp/receipts/{id}/allocate` and `/unallocate` move it by hand (`erp-api-allocate-receipt.md`).
 
 ## What does the order's Refund step see?
 - `erp_order_flow_money()` counts an order's receipt less what of it went to other invoices. Before, a fully returned order whose money was put on a later invoice was still owed all of it.

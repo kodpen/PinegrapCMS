@@ -15,9 +15,10 @@
  *   categories, tags, pictures, visibility) and each row below it, with
  *   those cells blank, is one more variant (options, SKU, price, stock).
  *   Items go to the product writer (write_product.php) in the shape the
- *   Shopify reader gives it. No column names the weight unit: the figure is
- *   handed over as weight_figure and the writer converts it with the unit
- *   the import's plan step asked.
+ *   Shopify reader gives it. No column names a unit: weight and sizes are
+ *   handed over as weight_figure, length_figure, width_figure and
+ *   height_figure and the writer converts them with the units the import's
+ *   plan step asked.
  * - customers: one contact per row (write_contact.php). The file has no
  *   consent column, so no address comes in as subscribed.
  *
@@ -35,10 +36,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * The mapping rows of the uploaded file. The site content asks what the
  * WordPress reader asks; the customers file asks nothing. The products file
  * asks the product group categories go under, the folder pictures are
- * stored in, and the unit of the Weight column, which the file does not
- * name. Pounds are chosen at first: products.weight holds pounds and the
- * product screen shows them unless its metric switch is ticked. Without a
- * file the products rows are given.
+ * stored in, and the units of the Weight and of the Length, Width and
+ * Height columns, which the file does not name. Pounds and inches, as
+ * products keeps them, are chosen at first. Without a file the products
+ * rows are given.
  *
  * @param string $file the uploaded export
  * @return array
@@ -60,13 +61,8 @@ function pg_import_squarespace_mapping($file = '')
     return array(
         'product_group' => array('label' => lang('Product group the categories go under'), 'type' => 'product_group', 'required' => false),
         'file_folder'   => array('label' => lang('Folder for pictures'), 'type' => 'folder', 'required' => false),
-        'weight_unit'   => array(
-            'label'    => lang('Unit of the Weight column'),
-            'type'     => 'select',
-            'required' => true,
-            'default'  => 'lb',
-            'choices'  => array('kg' => lang('Kilograms (kg)'), 'g' => lang('Grams (g)'), 'lb' => lang('Pounds (lb)'), 'oz' => lang('Ounces (oz)')),
-        ),
+        'weight_unit'   => pg_import_measure_unit_row('weight_unit', 'lb'),
+        'dimension_unit' => pg_import_measure_unit_row('dimension_unit', 'in'),
     );
 }
 
@@ -386,6 +382,25 @@ function pg_import_squarespace_figure($cell)
 }
 
 /**
+ * The weight and sizes of a row as the file writes them, by the keys the
+ * product writer converts with the units the plan step asked. Pure.
+ *
+ * @param array  $row
+ * @param string $prefix what the file's column names start with
+ * @return array<string,string>
+ */
+function pg_import_squarespace_measures($row, $prefix = '')
+{
+    $figures = array();
+
+    foreach (array('weight', 'length', 'width', 'height') as $field) {
+        $figures[$field . '_figure'] = pg_import_squarespace_figure($row[$prefix . $field] ?? '');
+    }
+
+    return $figures;
+}
+
+/**
  * The price and compare-at price of a row in minor units: the sale price
  * is the price while On Sale is Yes and it is below the price, which then
  * becomes the compare-at price. 'refused' names a cell that is not an
@@ -549,11 +564,10 @@ function pg_import_squarespace_product($rows, $line)
             'price'      => $money['price'],
             'compare_at' => $money['compare_at'],
             'stock'      => pg_import_squarespace_stock($row),
-            'weight'     => pg_import_squarespace_figure($row['weight'] ?? ''),
             'images'     => array(),
             'options'    => $options,
             'error'      => '',
-        );
+        ) + pg_import_squarespace_measures($row);
 
         if ($money['refused'] !== '') {
             $variant['error'] = $money['refused'];
@@ -593,7 +607,10 @@ function pg_import_squarespace_product($rows, $line)
         'compare_at'    => $base['compare_at'],
         'stock'         => $base['stock'],
         'weight'        => '',
-        'weight_figure' => $base['weight'],
+        'weight_figure' => $base['weight_figure'],
+        'length_figure' => $base['length_figure'],
+        'width_figure'  => $base['width_figure'],
+        'height_figure' => $base['height_figure'],
         'addresses'     => pg_import_squarespace_product_addresses($first['product page'] ?? '', $url),
         'axes'          => array(),
         'variants'      => array(),
@@ -610,7 +627,7 @@ function pg_import_squarespace_product($rows, $line)
                 continue;
             }
 
-            unset($variant['error'], $variant['weight']);
+            unset($variant['error']);
             $data['variants'][] = $variant;
         }
 
@@ -683,7 +700,7 @@ function pg_import_squarespace_address($row)
 
 /**
  * The contact item of a customers row. No column says the person agreed to
- * marketing mail, so opt_in is false. Pure.
+ * marketing mail or was asked, so opt_in is null. Pure.
  *
  * @param array $row
  * @param int   $line
@@ -709,7 +726,7 @@ function pg_import_squarespace_customer($row, $line)
         'mobile_phone'       => '',
         'description'        => '',
     ), pg_import_squarespace_address($row), array(
-        'opt_in' => false,
+        'opt_in' => null,
         'tags'   => array_values(array_unique(array_filter(array_map('trim', explode(',', (string) ($row['tags'] ?? ''))), 'strlen'))),
     ));
 

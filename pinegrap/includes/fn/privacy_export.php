@@ -117,7 +117,8 @@ function pg_privacy_export_subscriptions_sql(array $user_ids, array $order_ids)
     }
 
     return "SELECT id, user_id, product_id, order_id, order_item_id, driver, status, period, amount, currency,
-            next_charge_at, retry_count, card_last4, created_at, updated_at, cancelled_at, ended_at
+            next_charge_at, retry_count, card_last4, created_at, updated_at, cancelled_at, ended_at"
+            . (pg_schema_has('subscriptions', 'address_book_id') ? ', address_book_id' : '') . "
         FROM subscriptions WHERE " . $where . " ORDER BY id";
 }
 
@@ -341,7 +342,9 @@ function pg_privacy_export_code_hint($code)
  * reader sees what was looked at).
  *
  * @param array $person     emails, user_ids, contact_ids
- * @param array $collected  section key => rows, truncated
+ * @param array $collected  section key => rows, truncated; and unsure_forms
+ *                          (pg_privacy_unsure_forms()), named in the pack
+ *                          beside its sections when there are any
  * @param array $meta       time, site, prepared_by
  * @return array
  */
@@ -376,6 +379,16 @@ function pg_privacy_export_document(array $person, array $collected, array $meta
         );
     }
 
+    $unsure = array();
+
+    if (!empty($collected['unsure_forms'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_forms.php');
+
+        foreach (pg_privacy_unsure_forms_texts($collected['unsure_forms'], 'export') as $index => $note) {
+            $unsure[] = $collected['unsure_forms'][$index] + array('note' => $note);
+        }
+    }
+
     $time = isset($meta['time']) ? (int) $meta['time'] : time();
 
     return array(
@@ -391,7 +404,7 @@ function pg_privacy_export_document(array $person, array $collected, array $meta
             'actors'      => array_values(isset($person['actors']) ? (array) $person['actors'] : array()),
         ),
         'sections'     => $sections,
-    );
+    ) + ($unsure ? array('unsure_forms' => $unsure) : array());
 }
 
 /**
@@ -601,6 +614,10 @@ function pg_privacy_export_summary_html(array $document)
 
     $html .= '</table>';
 
+    foreach (isset($document['unsure_forms']) ? $document['unsure_forms'] : array() as $unsure) {
+        $html .= '<p>' . h((string) $unsure['note']) . '</p>';
+    }
+
     if (array_filter($sections, function ($section) {
         return !empty($section['truncated']);
     })) {
@@ -789,6 +806,7 @@ function pg_privacy_export_pdf($html, $paper = 'A4')
     $options->setLogOutputFile('');
 
     $dompdf = new \Dompdf\Dompdf($options);
+    pg_pdf_rtl_prepare($dompdf, $html);
     $dompdf->loadHtml(pg_pdf_drawable_text($html), 'UTF-8');
     $dompdf->setPaper($paper, 'portrait');
     $dompdf->render();
@@ -1124,7 +1142,12 @@ function pg_privacy_export_collect(array $found)
         $form_ids = pg_privacy_address_form_ids($form_ids, $meant);
     }
 
-    $form_where = pg_privacy_export_forms_where($user_ids, $contact_ids, $form_ids, 'f.');
+    // What the erasure finds by more than an id or an address is read from
+    // its own scope, so both name the same rows.
+    $erase_scope = pg_privacy_erase_scope($found);
+
+    $form_where = pg_privacy_export_forms_where($user_ids, $contact_ids, $form_ids, 'f.', $erase_scope['member_ids']);
+    $sections['unsure_forms'] = pg_privacy_unsure_forms(array('form_ids' => array_merge($erase_scope['form_ids'], $form_ids)) + $erase_scope);
 
     $sections['form_submissions'] = _pg_privacy_export_select(
         "SELECT f.*, p.form_name
@@ -1315,6 +1338,7 @@ function pg_privacy_export_collect(array $found)
         $booking_where = _pg_privacy_export_any(array(
             _pg_privacy_export_in('bookings.user_id', $user_ids),
             pg_privacy_address_where('bookings', 'email', $emails, $meant, 'bookings.'),
+            _pg_privacy_export_in('bookings.id', $erase_scope['booking_ids']),
         ));
 
         $sections['bookings'] = _pg_privacy_export_select(
@@ -1466,10 +1490,6 @@ function pg_privacy_export_collect(array $found)
         $sections['consents'] = _pg_privacy_export_select("SELECT * FROM consent_log WHERE " . $consent_where . " ORDER BY created_at DESC, id DESC", ($consent_where !== '') ? array(1) : array(), array(), array('person_token'));
     }
 
-    // What the erasure finds by more than an id or an address is read from
-    // its own scope, so both name the same rows.
-    $erase_scope = pg_privacy_erase_scope($found);
-
     // The ad services' events of the person's orders, with the ids kept for
     // them until each was sent, and their Lead and sign-up rows, which have
     // no order.
@@ -1496,7 +1516,7 @@ function pg_privacy_export_collect(array $found)
     }
 
     if (pg_schema_has('sms_outbox', 'recipient')) {
-        $sms_where = pg_privacy_address_where('sms_outbox', 'recipient', $phones, $meant);
+        $sms_where = _pg_privacy_export_any(array(pg_privacy_address_where('sms_outbox', 'recipient', $phones, $meant), _pg_privacy_export_in('id', $erase_scope['booking_sms_ids'])));
         $sections['sms'] = _pg_privacy_export_select("SELECT id, created_at, send_after, status, attempts, sent_at, kind, recipient, body, reference FROM sms_outbox WHERE " . $sms_where . " ORDER BY id", ($sms_where !== '') ? array(1) : array());
     }
 
@@ -1762,21 +1782,21 @@ function pg_privacy_export_signature_row(array $row)
 /**
  * The condition finding a person's form submissions: by contact, by the
  * submissions given, and by account only when it sent them from the site for
- * nobody else. A record entered in the panel or imported keeps the staff
- * member in user_id and records no visitor address. Pure.
+ * nobody else (pg_privacy_own_forms_sql()). The erasure asks it too. Pure.
  *
  * @param int[]  $user_ids
  * @param int[]  $contact_ids
  * @param int[]  $form_ids
  * @param string $alias  the table's alias with its dot, '' for none
+ * @param int[]  $member_ids of the accounts, pg_privacy_member_accounts()
  * @return string  '' when there is nothing to look for
  */
-function pg_privacy_export_forms_where(array $user_ids, array $contact_ids, array $form_ids, $alias = '')
+function pg_privacy_export_forms_where(array $user_ids, array $contact_ids, array $form_ids, $alias = '', array $member_ids = array())
 {
-    $by_user = _pg_privacy_export_in($alias . 'user_id', $user_ids);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_forms.php');
 
     return _pg_privacy_export_any(array(
-        ($by_user !== '') ? "(" . $by_user . " AND (" . $alias . "contact_id = 0) AND (" . $alias . "ip_address <> 0))" : '',
+        pg_privacy_own_forms_sql($user_ids, $member_ids, $alias),
         _pg_privacy_export_in($alias . 'contact_id', $contact_ids),
         _pg_privacy_export_in($alias . 'id', $form_ids),
     ));
@@ -1983,8 +2003,11 @@ function pg_privacy_export_phones(array $rows)
             continue;
         }
 
+        // An order's or a shipment's own country, else the contact's.
+        $countries = array_merge(array((string) ($row['billing_country'] ?? ($row['country'] ?? ''))), pg_sms_contact_countries($row));
+
         foreach (array('mobile_phone', 'home_phone', 'business_phone', 'phone_number', 'billing_phone_number') as $column) {
-            $number = isset($row[$column]) ? pg_sms_number($row[$column]) : '';
+            $number = isset($row[$column]) ? pg_sms_number($row[$column], $countries) : '';
 
             if (($number !== '') && !in_array($number, $phones, true)) {
                 $phones[] = $number;

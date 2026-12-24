@@ -7402,6 +7402,8 @@ function change_email_campaign_profile_action() {
     $('#subscription_fields_row').removeClass('show');
     $('#booking_fields_row').removeClass('show');
     $('#credit_fields_row').removeClass('show');
+    $('#access_fields_row').removeClass('show');
+    $('#access_schedule_period_and_base').removeClass('show');
 
     var action = document.getElementById('action').options[document.getElementById('action').selectedIndex].value;
 
@@ -7471,6 +7473,11 @@ function change_email_campaign_profile_action() {
         case 'credit_expiring':
             $('#credit_fields_row').addClass('show');
             $('#standard_schedule_period_and_base').addClass('show');
+            break;
+
+        case 'access_ending':
+            $('#access_fields_row').addClass('show');
+            $('#access_schedule_period_and_base').addClass('show');
             break;
 
         default:
@@ -8090,6 +8097,30 @@ function pg_page_row(id, shown) {
     if (row) {
         row.classList.toggle('d-none', !shown);
     }
+}
+
+// Edit Page: the line under the submitter e-mail page is shown while the page
+// mails its comments past its access, as pg_comment_mails_past_access()
+// (comments.php) decides it: a folder that is not public and an e-mail page.
+function bindPageCommentReaders() {
+    var line = document.getElementById('comments_submitter_email_reads');
+    var folder = document.getElementById('folder');
+    var emailPage = document.querySelector('input[name="comments_submitter_email_page_id"]');
+
+    if (!line || !folder || !emailPage) {
+        return;
+    }
+
+    var draw = function () {
+        var option = folder.options[folder.selectedIndex];
+        var access = (option && option.getAttribute('data-access')) || 'public';
+
+        line.classList.toggle('d-none', (access === 'public') || !(parseInt(emailPage.value, 10) > 0));
+    };
+
+    folder.addEventListener('change', draw);
+    emailPage.addEventListener('change', draw);
+    draw();
 }
 
 // The page type picker and Edit Page's comments switch. Called once by the
@@ -11597,8 +11628,12 @@ function pgConfirmFocusAction(variant) {
      * page's stack but left where its screen places it
      * delay: ms (default: 4000), success, info and neutral only: a danger or
      * warning toast stays until its Close button is used, so a keyboard or
-     * magnifier user can still reach it, and the same one is not stacked.
+     * magnifier user can still reach it.
      * sticky: true or false overrides that choice by variant.
+     * apart: true keeps this toast a toast of its own (the caller listens on
+     * its element). Otherwise one with the same variant and words that is
+     * still shown is renewed instead of a second being put under it. A toast
+     * with an action, a link or a button in its html is always its own.
      * Returns the Bootstrap Toast instance (null without one); pgToast.make()
      * takes the same options and returns {element, instance, hide}.
      */
@@ -11635,30 +11670,6 @@ function pgConfirmFocusAction(variant) {
                 placeToastContainer(container);
             }
         }
-        var key = variant + '\n' + (html !== null ? html : message);
-        if (sticky) {
-            for (var i = 0; i < container.children.length; i++) {
-                if (container.children[i].getAttribute('data-pg-toast-key') === key) {
-                    var same = container.children[i];
-                    var sameInstance = window.pgUI ? pgUI.toast.find(same) : null;
-                    return { element: same, instance: sameInstance, hide: function () { if (sameInstance) { sameInstance.hide(); } else { same.remove(); } } };
-                }
-            }
-        }
-
-        var el = document.createElement('div');
-        el.setAttribute('data-pg-toast-key', key);
-        el.className = 'toast pg-toast pg-toast-' + variant + (opts.className ? ' ' + opts.className : '');
-        el.setAttribute('role', variant === 'danger' ? 'alert' : 'status');
-        el.setAttribute('aria-live', variant === 'danger' ? 'assertive' : 'polite');
-        el.setAttribute('aria-atomic', 'true');
-
-        var icon = document.createElement('span');
-        icon.className = 'pg-icon-tile pg-tone-' + looks[variant][0];
-        icon.setAttribute('aria-hidden', 'true');
-        icon.innerHTML = '<span class="bi ' + looks[variant][1] + '"></span>';
-        el.appendChild(icon);
-
         var text = document.createElement('div');
         text.className = 'pg-toast-text';
         if (html !== null) {
@@ -11675,6 +11686,36 @@ function pgConfirmFocusAction(variant) {
             text.appendChild(document.createTextNode(' '));
             text.appendChild(link);
         }
+        var action = (opts.action && opts.action.label && typeof opts.action.onClick === 'function') ? opts.action : null;
+
+        // What can be pressed belongs to its own change: such a toast gets no
+        // key, so it neither renews another nor is renewed.
+        var key = (opts.apart || action || text.querySelector('a, button')) ? '' : variant + '\n' + (html !== null ? html : message);
+        if (key) {
+            for (var i = 0; i < container.children.length; i++) {
+                var same = container.children[i];
+                // Without the show class it is fading out already.
+                if (same.pgToastRenew && same.getAttribute('data-pg-toast-key') === key && same.classList.contains('show')) {
+                    return same.pgToastRenew(delay, sticky);
+                }
+            }
+        }
+
+        var el = document.createElement('div');
+        if (key) {
+            el.setAttribute('data-pg-toast-key', key);
+        }
+        el.className = 'toast pg-toast pg-toast-' + variant + (opts.className ? ' ' + opts.className : '');
+        el.setAttribute('role', variant === 'danger' ? 'alert' : 'status');
+        el.setAttribute('aria-live', variant === 'danger' ? 'assertive' : 'polite');
+        el.setAttribute('aria-atomic', 'true');
+
+        var icon = document.createElement('span');
+        icon.className = 'pg-icon-tile pg-tone-' + looks[variant][0];
+        icon.setAttribute('aria-hidden', 'true');
+        icon.innerHTML = '<span class="bi ' + looks[variant][1] + '"></span>';
+        el.appendChild(icon);
+
         el.appendChild(text);
 
         var instance = null;
@@ -11686,15 +11727,15 @@ function pgConfirmFocusAction(variant) {
             }
         }
 
-        if (opts.action && opts.action.label && typeof opts.action.onClick === 'function') {
+        if (action) {
             var act = document.createElement('button');
             act.type = 'button';
             act.className = 'pg-button pg-button-quiet pg-button-sm pg-toast-action';
-            act.textContent = String(opts.action.label);
+            act.textContent = String(action.label);
             act.addEventListener('click', function (event) {
                 event.stopPropagation();
                 act.disabled = true;
-                opts.action.onClick();
+                action.onClick();
                 hide();
             });
             el.appendChild(act);
@@ -11716,24 +11757,69 @@ function pgConfirmFocusAction(variant) {
 
         container.appendChild(el);
 
+        // From show() to 'shown' the time has not begun: a second show() in
+        // between would leave Bootstrap two timers and only one it can clear.
+        var opening = false;
+        var timer = null;
+        var said = null;
+
         function show() {
             instance = window.pgUI ? pgUI.toast.get(el, { delay: delay, autohide: !sticky }) : null;
             if (!instance) {
                 return false;
             }
+            pgUI.toast.on(el, 'shown', function () { opening = false; });
             pgUI.toast.on(el, 'hidden', function () { el.remove(); });
+            opening = true;
             instance.show();
             return true;
         }
+
+        // The timer of a toast Bootstrap does not hold yet.
+        function wait() {
+            clearTimeout(timer);
+            if (!sticky) {
+                timer = setTimeout(function () { if (!instance) { el.remove(); } }, delay);
+            }
+        }
+
+        // The same toast asked for again while it is shown: its whole time
+        // starts once more, or on leaving when the pointer or the focus
+        // holds it, and a screen reader hears it again.
+        el.pgToastRenew = function (newDelay, newSticky) {
+            delay = newDelay;
+            sticky = sticky || newSticky;
+            if (!instance) {
+                wait();
+            } else {
+                // Not a new instance: that one would not know the pointer
+                // or the focus is on the toast.
+                if (instance._config) {
+                    instance._config.delay = delay;
+                    instance._config.autohide = !sticky;
+                }
+                if (!opening) {
+                    opening = true;
+                    instance.show();
+                }
+            }
+
+            // A live region reads what is added to it: the text leaves the
+            // accessibility tree for a moment and comes back. It holds
+            // nothing that takes the focus, and nothing moves on the screen.
+            clearTimeout(said);
+            text.setAttribute('aria-hidden', 'true');
+            said = setTimeout(function () { text.removeAttribute('aria-hidden'); }, 100);
+
+            return { element: el, instance: instance, hide: hide };
+        };
 
         if (!show()) {
             // Bootstrap 6 is a deferred module: a toast asked for while the
             // page is still parsed is shown by hand now and handed to
             // Bootstrap once its script has run.
             el.classList.add('show');
-            if (!sticky) {
-                setTimeout(function () { if (!instance) { el.remove(); } }, delay);
-            }
+            wait();
             if (window.pgUI && pgUI.ready) {
                 pgUI.ready(function () {
                     if (el.parentNode && !instance) {

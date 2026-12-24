@@ -621,7 +621,7 @@ $public_pages[] = array(
                             array(lang('How do I book a crossing?'), lang('Send a booking request with your route, your day and who is travelling. It opens an account for you, where you follow the request and read our answer.'), lang('book, reserve, ticket, reservation')),
                             array(lang('Is my place confirmed when I send the request?'), lang('Not yet: the booking office checks the room on board for your sailing and vehicle and confirms the booking, usually within a day.'), lang('confirmation, availability')),
                             array(lang('Do foot passengers need to book?'), lang('Not on the short routes, where there is nearly always room; on the long crossing and with a vehicle in summer, we recommend it.'), lang('walk on, foot passenger, without booking')),
-                            array(lang('How do I pay?'), lang('At the booking office or the port\'s ticket kiosk before you board, by card or in cash. Nothing is paid on this site.'), lang('payment, card, cash, ticket office')),
+                            array(lang('How do I pay?'), lang('At the booking office or the port\'s ticket kiosk before you board. Nothing is paid on this site.'), lang('payment, card, cash, ticket office')),
                         )),
                         $faq_group('fy-faq-travel', lang('On the day'), array(
                             array(lang('What if the weather stops my sailing?'), lang('The captain decides before each sailing. If it is held, your booking moves to the next sailing with room and we let you know; the travel notices say it first.'), lang('cancelled, delayed, weather, wind, storm')),
