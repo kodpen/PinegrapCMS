@@ -199,7 +199,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
 
             if ($column) {
-                $result = ws_wtable_column_update($viewer, $table, $column, $input + ws_wtable_retype_flows_input($field('flows_seen')));
+                $result = ws_wtable_column_update($viewer, $table, $column, $input + ws_wtable_retype_flows_input($field('flows_seen'))
+                    + array('choice_targets' => ws_wtable_choice_targets_input($_POST['choice_targets'] ?? null)));
             } else {
                 $result = ws_wtable_column_create($viewer, $table, $input + array('type' => $type));
             }
@@ -1869,9 +1870,12 @@ if (!$table) {
     // the last try was refused.
     $retype_form = function ($column_id, $column, $prefix) use ($self_url, $id, $retype_state) {
         $choices = ws_wtable_screen_retype_choices($column);
+        $stopped = !empty($retype_state['flows']) && ((int) $retype_state['table'] === $id) && ((int) $retype_state['column'] === (int) $column_id);
 
+        // A status column keeps its type; a save that takes a choice away
+        // stops for its rows and for what names the choice.
         if (empty($choices)) {
-            return '';
+            return $stopped ? ws_wtable_retype_flows_html((array) $retype_state['flows'], $column, $self_url) : '';
         }
 
         $options = '';
@@ -2378,7 +2382,7 @@ if (!$table) {
 
     // The drawers "⋯" opens, on both views: the board's menu reaches the
     // columns and the shares as the table's does.
-    $body .= $columns_card . $import_rows_card . $details_card . $shares_card . $home_card . $bin_card;
+    $body .= $columns_card . (($can_write && $retype_state && ((int) $retype_state['table'] === $id)) ? ws_wtable_choice_question_html((array) ($retype_state['flows'] ?? array()), $self_url) : '') . $import_rows_card . $details_card . $shares_card . $home_card . $bin_card;
 
     // Run from table: the window that names the columns a draft flow is
     // made of, pre-filled by type; nothing of it is kept on the table.
@@ -2829,6 +2833,21 @@ $shell . '
         });
     }
     openFromHash();
+
+    // The question of a save that takes away choices rows hold is asked as
+    // the page opens, over the drawer the save came from.
+    var ask = document.querySelector("dialog[data-ws-wt-ask]");
+    if (ask && window.pgUI) {
+        window.pgUI.ready(function () {
+            window.setTimeout(function () { window.pgUI.dialog.show(ask); }, 350);
+        });
+
+        // Closed, it is asked again from the column. Not data-bs-toggle:
+        // inside a drawer it takes the drawer away.
+        document.querySelectorAll("[data-ws-wt-ask-again]").forEach(function (button) {
+            button.addEventListener("click", function () { window.pgUI.dialog.show(ask); });
+        });
+    }
     window.addEventListener("hashchange", openFromHash);
 
     // What a save of the Share window did is said in the window, under its

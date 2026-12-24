@@ -60,7 +60,7 @@ function test_designer_block_families_sources_and_bundle()
 		pg_assert_true((bool) preg_match('#^assets/js/style_designer_blocks_[a-z0-9_]+\.js$#', $family), $family . ' is a family file');
 	}
 	$bundles = pg_js_bundles();
-	pg_assert_same(array_merge(array('assets/js/pg_google_fonts.js', 'assets/js/pg_widget_switch.js'), $sources), $bundles['assets/js/style_designer.min.js'], 'the designer bundle is the fonts list, the widget switch, the core, then the family files');
+	pg_assert_same(array_merge(array('assets/js/pg_google_fonts.js', 'assets/js/pg_widget_switch.js', 'assets/js/pg_choice_mail.js'), $sources), $bundles['assets/js/style_designer.min.js'], 'the designer bundle is the fonts list, the widget switch, the answers by choice, the core, then the family files');
 }
 
 function test_designer_block_families_css_reader()

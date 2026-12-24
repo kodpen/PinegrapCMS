@@ -26,6 +26,15 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 const PG_WAITING_BOOKING_STATES = array('confirmed', 'requested');
 
 /**
+ * How far past an end of the day "I have a booking" looks where the place does
+ * not close at that midnight, in seconds: two hours. A day that ends in mid
+ * opening would hide the booking of 00:10 from who comes at 23:50, and that of
+ * 23:55 from who comes at 00:05. Two hours cover coming early and coming late;
+ * a longer reach would offer the bookings of another evening.
+ */
+const PG_WAITING_BOOKING_MARGIN = 7200;
+
+/**
  * A priority group's key when the place has that group, '' otherwise (no
  * priority). Pure.
  *
@@ -148,6 +157,32 @@ function pg_waiting_day_bounds($place, $now)
 }
 
 /**
+ * The start and end (exclusive) between which a person's booking is looked for:
+ * the place's day (pg_waiting_day_bounds()), and PG_WAITING_BOOKING_MARGIN past
+ * each end at which the place stays open around the clock. An end at which it
+ * is closed, or whose night runs on to a closing time, stays as it is. The
+ * margin is time that passes, so a day of 23 or 25 hours moves nothing.
+ *
+ * @param array $place hours, exceptions
+ * @param int   $now
+ * @return int[] array(start, end)
+ */
+function pg_waiting_booking_window($place, $now)
+{
+    list($start, $end) = pg_waiting_day_bounds($place, $now);
+    $days = pg_waiting_place_queue_days($place, $now);
+    $next = pg_waiting_place_queue_days($place, $end);
+
+    // More than one day in the queue: the place did not close before the
+    // first of them. At the end that has to be the next day, as a night that
+    // runs on keeps the day it began.
+    return array(
+        (count($days) > 1) ? $start - PG_WAITING_BOOKING_MARGIN : $start,
+        ((count($next) > 1) && ($next[0] !== $days[0])) ? $end + PG_WAITING_BOOKING_MARGIN : $end,
+    );
+}
+
+/**
  * The bookings that already have a number in the queue: every number naming
  * one but those that left it. A person who pressed "Leave the queue" may
  * come back with the same booking; a number waiting, called, served or not
@@ -171,7 +206,8 @@ function pg_waiting_bookings_in_queue($tickets)
 
 /**
  * Today's booking with one of the place's Bookings staff made with this
- * phone or e-mail and not yet in the queue, or null.
+ * phone or e-mail and not yet in the queue, or null. Where the place does not
+ * close at midnight, also one just past it (pg_waiting_booking_window()).
  *
  * @param array    $place
  * @param string   $phone as pg_sms_number() gives it
@@ -188,7 +224,7 @@ function pg_waiting_booking_find($place, $phone, $email, $now = null, $name = ''
         return null;
     }
 
-    list($start, $end) = pg_waiting_day_bounds($place, $now);
+    list($start, $end) = pg_waiting_booking_window($place, $now);
     $staff = implode(',', array_map('intval', $place['settings']['booking_staff']));
     $rows = (array) db_items("SELECT id, start_at, status, phone, email, name FROM bookings WHERE staff_id IN (" . $staff . ") AND start_at >= '" . $start . "' AND start_at < '" . $end . "' AND status IN ('confirmed', 'requested')");
     $rows = array_values(array_filter($rows, function ($row) use ($phone, $email) {

@@ -283,10 +283,11 @@ function ws_wtable_api_routes()
             'returns'      => 'WorkspaceTableColumn',
             'summary'      => 'Change a column of a workflow table',
             'description'  => 'Renames a column, changes its options or moves it (position); its type stays (type_fixed). A rename is written into every formula of the table that names the column (the dry run lists them in formulas, by id). A name that would make a formula work out something else is refused with 409 name_changes_formula, one that would make a formula longer than ' . $limits['formula'] . ' characters with 409 name_formula_too_long, both naming the formula columns. A refused value answers 422 validation_failed naming the field.',
-            'details'      => 'position: 1 for the first, a number past the end for the last, as "Move left" and "Move right" of the Data screen move it. choices: a choice rows still hold is not taken away: 409 choices_held names it with its rows; give them another choice first. Record kinds: cells already written that the new options no longer take are kept until their row is next written. A rename reaches formulas as a spreadsheet does. name_changes_formula: another column has the name, or it would take a figure the formula holds.' . $errors,
+            'details'      => 'position: 1 for the first, a number past the end for the last, as "Move left" and "Move right" of the Data screen move it. choices: taking away a choice that rows hold, deleted rows included, is 409 choices_held with its key and count until choice_targets says which choice they take; the rows, and the conditions of flows, rollups and Data widgets that name it, follow. The dry run gives the number of rows in cells, and in flows_left and pages_left what names a choice that no row holds. A choice given another label under its key is not taken away. Record kinds: cells already written that the new options no longer take are kept until their row is next written. A rename reaches formulas as a spreadsheet does. name_changes_formula: another column has the name, or it would take a figure the formula holds.' . $errors,
             'params'       => array_merge(array($id, $column_id), $column_fields, array(
                 array('name' => 'position', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Where the column stands among the table\'s columns, counted from 1; the others close up around it. Cells and formulas stay: they name columns by id and name.'),
-                array('name' => 'run_values', 'in' => 'body', 'type' => 'bool', 'description' => 'With options that convert the cells (a money column\'s decimals): as run_values of POST /workspace/tables/{id}/columns/{column_id}/type.'),
+                array('name' => 'choice_targets', 'in' => 'body', 'type' => 'object', 'description' => 'For status choices left out of options that rows hold: the key of each => the key of the choice its rows take, null to leave them empty.'),
+                array('name' => 'run_values', 'in' => 'body', 'type' => 'bool', 'description' => 'With options that convert the cells (a money column\'s decimals, a choice taken away): as run_values of POST /workspace/tables/{id}/columns/{column_id}/type.'),
             )),
         ),
 
@@ -1038,7 +1039,7 @@ function ws_api_wtable_message($code)
             return lang('The column cannot be the key while rows are empty in it or repeat a value.');
 
         case 'choices_held':
-            return lang('Rows still hold a choice this would take away: give those rows another choice first.');
+            return lang('Rows hold a choice this takes away. Send choice_targets with the key of the choice they take, or null to leave them empty.');
 
         case 'key_type':
             return lang('Only a text or number column can be the key.');
@@ -1100,7 +1101,7 @@ function ws_api_wtable_refused($result, $what)
 
             // The status choices rows still hold, with how many do.
             if (!empty($result['choices'])) {
-                $message .= ' ' . lang(array('string' => 'Choices: {var:1}.', 'vars' => ws_wtable_choices_lost_text($result['choices'])));
+                $message .= ' ' . lang(array('string' => 'Choices: {var:1}.', 'vars' => ws_wtable_choices_text($result['choices'], 'key')));
             }
 
             api_fail(409, $code, $message, $field);
@@ -1818,7 +1819,7 @@ function ws_api_wtable_columns_update($params)
     $table = ws_api_wtable_writable($viewer, $params['id']);
     $column = ws_api_wtable_column_or_404($table, $params['column_id']);
     $data = ws_api_wtable_input($params, array('name', 'options'));
-    $given = $data + ws_api_wtable_input($params, array('run_values'));
+    $given = $data + ws_api_wtable_input($params, array('run_values', 'choice_targets'));
     $move = array_key_exists('position', $params) ? array('position' => $params['position']) : null;
     $checked = ws_wtable_column_update_check($viewer, $table, $column, $data);
 
@@ -1933,6 +1934,19 @@ function ws_api_wtable_retype_flows($checked)
     foreach ($checked['pages'] as $entry) {
         if ((int) $entry['page_id'] > 0) {
             $pages[(int) $entry['page_id']] = array('id' => (int) $entry['page_id'], 'name' => (string) $entry['page']);
+        }
+    }
+
+    // What names a status choice that goes and that no row holds.
+    foreach ((array) ($checked['flow_left'] ?? array()) as $entry) {
+        if ((int) $entry['flow_id'] > 0) {
+            $out['flows_left'][] = array('id' => (int) $entry['flow_id'], 'name' => (string) $entry['flow'], 'box' => $text($entry['box']), 'value' => $text($entry['value']));
+        }
+    }
+
+    foreach ((array) ($checked['page_left'] ?? array()) as $entry) {
+        if ((int) $entry['page_id'] > 0) {
+            $out['pages_left'][] = array('id' => (int) $entry['page_id'], 'name' => (string) $entry['page'], 'value' => $text($entry['value']));
         }
     }
 
