@@ -1604,6 +1604,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/shipping-bulk-import.md: Bulk "mark shipped" on the order list and the tracking-number CSV upload (import_shipments.php): what each writes through update_order(), what is refused and why
 - commerce/shipping-label-rate-hunt.md: Bug hunt of the checkout live rate of label-linked shipping methods and the container packing behind real-time rates: what was fixed, what read clean, what was left
 - commerce/shipping-rate-paths.md: Where a recipient's shipping cost is worked out (five copies of one formula), which one charges, how the cart's Checkout button re-checks a chosen method, and how a zone matches a state by id
+- commerce/sold-out-product-page.md: A sold-out product's own page: when the item view draws Add to Cart disabled (no choice left that can be bought), and the stock note's fall-back to "Out of stock"
 - commerce/stock-holds.md: Stock holds in short: units held 15 minutes for an order while its payment runs; what binds it, what is left out, where the detail is
 - commerce/stock-locations-pickup.md: Pickup at a location: a shipping method naming a stock location, no rate, offered only while the location holds the cart; the place on checkout, order screen, receipt, mails
 - commerce/stock-locations-switch-off.md: Stock locations: turning off a location that still holds units or has pickup orders waiting is asked again before the save (#19135); why its units stay in the total
@@ -1628,6 +1629,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/tiktok-shop-privacy-rule.md: Privacy centre rule "TikTok Shop orders" (tiktok_shop_orders, off, 30 days at most) built on Amazon's; a revoked authorization starts nothing
 - commerce/tr-district-plate-code.md: ship_tos.district and states.plate_code (step 11.0.134, decision #3569): the district as free text, the plate fill by province name, the readiness probe, what reads them so far
 - commerce/tr-place-list.md: The Turkish place list (includes/geo/places/TR.json, 81 provinces, 973 districts): lookup, the city box suggester, the spelling written at save, the order screen's note for an unlisted district
+- commerce/transfer-buyer-bank-account.md: The shop's bank and IBAN a transfer buyer reads (payment step, order page, order e-mail): which ERP account is taken, when the method reads "Bank transfer", when nothing changes
 - commerce/user-delete-store-credit.md: Deleting a user account voids its open store credit (note "Account deleted", audit revoke) and releases the closed cards; a card that lost the void race stays bound (#9016)
 - commerce/variant-set-axis-change.md: How an operator adds an attribute (axis) to a live variant set or takes one away, and what the member and group saves refuse on the way (#17016)
 - commerce/variant-set-group-switch.md: Add/Edit Product Group refuse a group made a variant set, or a set whose members or attributes change, while its products clash or lack a set attribute (#15184, #17016)

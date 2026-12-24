@@ -142,6 +142,109 @@ function test_erp_order_profit_unknown_cost_is_incomplete()
 	pg_assert_same('incomplete', $result['profit']['state']);
 }
 
+// A gift of money has no goods behind it: a donation line without a cost adds
+// no row and leaves the order complete; goods without a cost beside it do not.
+function test_erp_order_profit_donation_without_cost_is_not_incomplete()
+{
+	$gift = array('id' => 701, 'product_id' => 40, 'quantity' => 1, 'price' => 5000, 'tax_total' => 0, 'selection_type' => 'donation');
+	$goods = array('id' => 702, 'product_id' => 41, 'quantity' => 1, 'price' => 3000, 'tax_total' => 0, 'selection_type' => 'quantity');
+
+	$incomplete = function ($items) {
+		return erp_order_profit_product_rows(erp_order_profit_test_input(array('items' => $items, 'averages' => array())));
+	};
+
+	pg_assert_same(array('rows' => array(), 'incomplete' => false), $incomplete(array($gift)), 'a donation');
+	pg_assert_same(array('rows' => array(), 'incomplete' => true), $incomplete(array($goods)), 'goods');
+	pg_assert_same(array('rows' => array(), 'incomplete' => true), $incomplete(array($gift, $goods)), 'goods beside a donation');
+
+	unset($gift['selection_type']);
+	pg_assert_same(true, $incomplete(array($gift))['incomplete'], 'a deleted product tells no type');
+}
+
+// A donation that does carry a cost is costed as any other line.
+function test_erp_order_profit_donation_with_cost_keeps_it()
+{
+	$gift = array('id' => 701, 'product_id' => 40, 'quantity' => 2, 'price' => 5000, 'tax_total' => 0, 'selection_type' => 'donation');
+
+	$average = erp_order_profit_compute(erp_order_profit_test_input(array('items' => array($gift), 'averages' => array(40 => 300))));
+	pg_assert_same(array('item:701' => array('average', 600)), erp_order_profit_test_rows($average, 'product'));
+
+	$kept = erp_order_profit_compute(erp_order_profit_test_input(array('items' => array($gift), 'averages' => array(), 'kept' => array('item:701' => 450))));
+	pg_assert_same(array('item:701' => array('average', 450)), erp_order_profit_test_rows($kept, 'product'));
+}
+
+// The invoice's move of a donation holds no cost, so an invoiced order is
+// costed line by line: the goods keep a row of their own, which Profitability
+// never spreads over the donation, and nothing is missing.
+function test_erp_order_profit_invoiced_donation_leaves_the_goods_their_row()
+{
+	$result = erp_order_profit_compute(erp_order_profit_test_input(array(
+		'order' => array_merge(erp_order_profit_test_input()['order'], array('erp_invoice_id' => 88)),
+		'items' => array(
+			array('id' => 501, 'product_id' => 7, 'quantity' => 2, 'price' => 3000, 'tax_total' => 1200, 'selection_type' => 'quantity'),
+			array('id' => 701, 'product_id' => 40, 'quantity' => 1, 'price' => 5000, 'tax_total' => 0, 'selection_type' => 'donation'),
+		),
+		'invoice_moves' => array(
+			array('product_id' => 7, 'quantity' => 2, 'cost_total' => 1800),
+			array('product_id' => 40, 'quantity' => 1, 'cost_total' => 0),
+		),
+		'averages' => array(7 => 1500),
+	)));
+
+	pg_assert_same(array('item:501' => array('average', 3000)), erp_order_profit_test_rows($result, 'product'));
+	pg_assert_same('final', $result['profit']['state']);
+}
+
+// Goods turned into a donation later: the order is computed again (its basis
+// changes), and the cost its line was sold with stays.
+function test_erp_order_profit_goods_turned_into_a_donation_keep_the_spent_cost()
+{
+	$result = erp_order_profit_compute(erp_order_profit_test_input(array(
+		'items' => array(array('id' => 501, 'product_id' => 7, 'quantity' => 2, 'price' => 3000, 'tax_total' => 0, 'selection_type' => 'donation')),
+		'averages' => array(),
+		'kept' => array('item:501' => 2000),
+		'kept_sources' => array('item:501' => 'supplier'),
+	)));
+
+	pg_assert_same(array('item:501' => array('supplier', 2000)), erp_order_profit_test_rows($result, 'product'));
+}
+
+// An order with a donation has a basis of its own, so one computed before is
+// taken again once; every other order keeps the one it has, byte for byte.
+function test_erp_order_profit_basis_of_an_order_with_a_donation()
+{
+	$order = erp_order_profit_test_input()['order'];
+	$before = md5('complete|12000|0|2000|0|500|Credit/Debit Card|0');
+
+	pg_assert_same($before, erp_order_profit_basis($order), 'an order not asked');
+	pg_assert_same($before, erp_order_profit_basis($order + array('has_donation' => false)), 'an order without a donation');
+
+	$donation = erp_order_profit_basis($order + array('has_donation' => true));
+	pg_assert_false($before === $donation, 'an order with a donation');
+	pg_assert_same(1, preg_match('/^[0-9a-f]{32}$/', $donation));
+
+	// What is saved is what the recheck compares.
+	$result = erp_order_profit_compute(erp_order_profit_test_input(array('order' => $order + array('has_donation' => true))));
+	pg_assert_same($donation, $result['profit']['basis']);
+}
+
+// The pass asks once per batch, on every read of orders: an order saved
+// without the answer would be computed again on every run.
+function test_erp_order_profit_run_asks_for_donations_per_batch()
+{
+	$source = pg_test_function_source('erp_order_profit_run');
+
+	pg_assert_same(2, substr_count($source, 'erp_order_profit_with_donations(db_items('));
+	pg_assert_same(2, substr_count($source, 'db_items('));
+	pg_assert_same(1, substr_count(pg_test_function_source('erp_order_profit_with_donations'), 'db_values('));
+}
+
+// Without the type in the read every donation would pass for goods.
+function test_erp_order_profit_reads_the_selection_type()
+{
+	pg_assert_contains('products.selection_type', pg_test_function_source('erp_order_profit_input'));
+}
+
 // A plain line with no average takes the supplier feed's buy price (base
 // minor units net of VAT), kept like an average, and the order is an
 // Estimate; an average, when there is one, wins.

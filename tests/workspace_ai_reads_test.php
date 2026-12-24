@@ -68,8 +68,7 @@ function test_workspace_ai_reads_named_offered_handled()
 
 	foreach (array('catalogue', 'orders', 'customers', 'offers', 'store_settings', 'pages') as $key) {
 		pg_assert_true(in_array('read_site', $families[$key]['tools'], true), $key . ' is read with read_site');
-		// The store's settings are proposed as well (ai_store_setting_kinds.php).
-		pg_assert_same(($key === 'store_settings') ? '' : 'PP4', $families[$key]['step'], $key . ': its writes are what is left');
+		pg_assert_contains('propose_change', $families[$key]['tools'], $key . ' is proposed as well');
 	}
 }
 
