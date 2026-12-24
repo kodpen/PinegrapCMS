@@ -16972,14 +16972,23 @@ function pg_products_import_price_cents($value)
  * fifteen digits, as on the product screen (pg_pb_price_above_column_top()).
  * A cell that is not an amount at all is refused with 'too_large' false.
  *
+ * With $comma, the file writes its decimals with a comma
+ * (pg_products_import_comma_prices()), so a point groups thousands: 1.234 is
+ * 1234, not 1.23.
+ *
  * @param mixed $value
+ * @param bool  $comma
  * @return array  'cents' (int, or null when refused), 'too_large' (bool)
  */
-function pg_products_import_price_read($value)
+function pg_products_import_price_read($value, $comma = false)
 {
     $refused = array('cents' => null, 'too_large' => false);
     $too_large = array('cents' => null, 'too_large' => true);
     $value = trim((string) $value);
+
+    if ($comma && preg_match('/^[1-9]\d{0,2}(\.\d{3})+$/D', $value)) {
+        $value = str_replace('.', '', $value);
+    }
 
     if (preg_match('/^\d+(\.\d+)?([eE][+-]?\d+)?$/', $value)) {
 
@@ -17021,6 +17030,33 @@ function pg_products_import_price_read($value)
     return array('cents' => (int) $amount, 'too_large' => false);
 }
 
+/**
+ * Whether the prices of a CSV file are written with a decimal comma: one of
+ * them is (59,90 or 1.299,00) and none has a decimal point (59.90, 1799.988).
+ * Excel saves such a file where the comma is the country's decimal mark, and a
+ * whole price beside them, 1.234, is one thousand two hundred and thirty-four.
+ * A file whose prices show neither, or both, says nothing. Pure.
+ *
+ * @param iterable $cells the file's price cells
+ * @return bool
+ */
+function pg_products_import_comma_prices($cells)
+{
+    $comma = false;
+
+    foreach ($cells as $cell) {
+        $figure = (string) preg_replace('/[^0-9.,]/', '', (string) $cell);
+
+        if (preg_match('/\.\d{1,2}$/D', $figure) || preg_match('/^(?:\d*\.\d{4,}|\d{4,}\.\d+|0\.\d+|[\d,]*,\d{3}\.\d+)$/D', $figure)) {
+            return false;
+        }
+
+        $comma = $comma || (preg_match('/,\d{1,2}$/D', $figure) === 1);
+    }
+
+    return $comma;
+}
+
 // The money cells of one import row, read before the database is touched.
 // $money_positions maps each money column the header has (price,
 // extra_shipping_cost, compare_at_price) to its position. Returns
@@ -17034,7 +17070,9 @@ function pg_products_import_price_read($value)
 // A function of its own because the importer keeps each header column's
 // position in a script variable named <column>_key: a loop there with a
 // variable such as $price_key overwrote the price column's position.
-function pg_products_import_row_prices($row, $money_positions)
+// $comma: the file's prices are written with a decimal comma
+// (pg_products_import_comma_prices()).
+function pg_products_import_row_prices($row, $money_positions, $comma = false)
 {
     $prices = array();
     $rounded = false;
@@ -17047,7 +17085,7 @@ function pg_products_import_row_prices($row, $money_positions)
             continue;
         }
 
-        $read = pg_products_import_price_read($cell);
+        $read = pg_products_import_price_read($cell, $comma);
 
         if ($read['cents'] === null) {
             return array('prices' => array(), 'refused' => true, 'too_large' => $read['too_large'], 'rounded' => false);
