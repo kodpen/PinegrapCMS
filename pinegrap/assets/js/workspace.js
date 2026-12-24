@@ -19437,6 +19437,12 @@
                 main.appendChild(self.designNode(message));
             }
 
+            // A permission the agent's application lacks: the same card as
+            // in the panel's Assistant (pg_assistant_permission.js).
+            if (message.permission && window.pgAssistantPermission) {
+                main.appendChild(window.pgAssistantPermission.card(message.permission));
+            }
+
             if (message.reactions && message.reactions.length) {
                 main.appendChild(self.reactionRow(message));
             }

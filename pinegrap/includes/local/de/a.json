@@ -4618,7 +4618,6 @@
     "API application ({var:1}) was changed.": "Die API-Anwendung ({var:1}) wurde geändert.",
     "API application ({var:1}) was created.": "Die API-Anwendung ({var:1}) wurde erstellt.",
     "API application ({var:1}) was deleted.": "Die API-Anwendung ({var:1}) wurde gelöscht.",
-    "API application ({var:1}) was given the permission Page design for {var:2}.": "Der API-Anwendung ({var:1}) wurde die Berechtigung „Seitendesign“ für {var:2} erteilt.",
     "API application secrets": "Geheimnisse der API-Anwendungen",
     "API console": "API-Konsole",
     "API documentation": "API-Dokumentation",
