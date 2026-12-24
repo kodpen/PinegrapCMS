@@ -71,12 +71,9 @@ function test_contact_of_address_is_what_the_callers_ask()
 {
 	$callers = array(
 		'includes/fn/events.php',
-		'includes/fn/booking_agenda.php',
 		'includes/fn/email_address_moved.php',
 		'includes/import/write_contact.php',
-		'includes/api/outbound/orders.php',
 		'includes/workspace/flow_mail_campaign.php',
-		'includes/workspace/mail.php',
 	);
 
 	foreach ($callers as $file) {

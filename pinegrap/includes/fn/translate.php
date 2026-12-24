@@ -564,7 +564,7 @@ function pg_tr_visitor_scripts()
         'index.php', 'registration_entrance.php', 'registration_confirmation.php', 'membership_entrance.php',
         'forgot_password.php', 'set_password.php', 'change_password.php', 'mfa.php', 'device_limit.php', 'logout.php',
         'my_account.php', 'my_account_profile.php', 'account_security.php', 'email_preferences.php', 'update_address_book.php',
-        'confirm_email_address.php', 'confirm_subscription.php', 'privacy_request.php', 'booking_manage.php', 'tickets.php',
+        'confirm_email_address.php', 'confirm_membership.php', 'confirm_subscription.php', 'privacy_request.php', 'booking_manage.php', 'tickets.php',
         'track_shipment.php', 'legal_document.php', 'support_request.php', 'volunteer.php', 'certificate.php', 'queue.php', 'book_with.php',
         'remove_item_from_cart.php', 'remove_gift_card_from_order.php', 'remove_recipient.php',
         'order_history_reorder.php', 'order_history_retrieve_order.php', 'order_history_delete_order.php', 'order_invoice_print.php',
@@ -1570,7 +1570,9 @@ function pg_tr_finalize($content)
  */
 function pg_tr_page_body($page_id, $page_tree_code, $style_name, $additional_body_classes)
 {
-    if (!pg_tr_active() || ($page_tree_code === '')) {
+    // The site's own language held for a mail (pg_site_lang()): the page's own
+    // body is that language's, and no translated copy of it is kept.
+    if (!pg_tr_active() || ($page_tree_code === '') || (pg_tr_language() === pg_tr_source_language())) {
         return $page_tree_code;
     }
 

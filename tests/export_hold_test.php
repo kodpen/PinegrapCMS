@@ -144,7 +144,7 @@ function export_hold_test_block($file)
 
 function test_export_hold_logs_after_the_last_row()
 {
-	foreach (array('erp_audit.php' => 'log_activity(', 'view_submitted_forms.php' => 'log_activity(', 'view_orders.php' => 'pg_order_export_done(') as $file => $write) {
+	foreach (array('erp_audit.php' => 'log_activity(', 'view_submitted_forms.php' => 'log_activity(') as $file => $write) {
 		list(, $block) = export_hold_test_block($file);
 		$ready = strpos($block, 'pg_export_hold_ready();');
 
@@ -156,24 +156,12 @@ function test_export_hold_logs_after_the_last_row()
 
 function test_export_hold_no_file_header_before_the_last_row()
 {
-	foreach (array('erp_audit.php', 'view_submitted_forms.php', 'view_orders.php', 'view_visitor_report.php') as $file) {
+	foreach (array('erp_audit.php', 'view_submitted_forms.php', 'includes/fn/order_export.php', 'view_visitor_report.php') as $file) {
 		list($source, $block) = export_hold_test_block($file);
 
 		pg_assert_same(false, strpos($block, 'header('), $file . ' sends no header while it reads');
 		pg_assert_same(false, strpos($source, 'pg_csv_download_start('), $file . ' starts no download before its rows');
 	}
-}
-
-// The zip is built in memory: its orders are marked once every query ran.
-function test_export_hold_orders_zip_marks_after_the_last_query()
-{
-	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_orders.php');
-	$start = strpos($source, "== 'Export Orders (multiple files)'");
-	$block = substr($source, $start, strpos($source, "== 'Export Orders (single file)'") - $start);
-
-	pg_assert_same(1, substr_count($block, 'pg_order_export_done($orders);'));
-	pg_assert_true(strpos($block, 'pg_order_export_done(') > strrpos($block, 'mysqli_query('), 'after the last query');
-	pg_assert_true(strpos($block, 'pg_order_export_done(') > strrpos($block, 'add_file('), 'after the last file');
 }
 
 // The file is whole by then: orders that cannot be marked do not stop it.

@@ -104,6 +104,12 @@ if ((ws_enabled() || pg_flows_enabled()) && function_exists('ws_flow_starts_swee
     ws_flow_starts_sweep();
 }
 
+// Flows whose start names a record that was deleted, told of once
+// (includes/workspace/flow_start_gone.php).
+if ((ws_enabled() || pg_flows_enabled()) && function_exists('ws_flow_starts_gone_look')) {
+    ws_flow_starts_gone_look();
+}
+
 // Bulk changes a closed screen left half done (includes/workspace/bulk.php).
 if (ws_enabled() && function_exists('ws_bulk_continue')) {
     ws_bulk_continue(20);

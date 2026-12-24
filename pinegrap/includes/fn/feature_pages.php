@@ -430,7 +430,7 @@ function pg_feature_pages_write($style_id, $user, $starters)
     foreach ($tp['widgets'] as $w) {
         if (empty($w['starter'])) continue;
         $kind = pg_sw_widget_kind(json_decode((string)$w['system_region_config'], true));
-        $tree = isset($starters[$kind]) ? _pg_tpl_clean_starter($starters[$kind], 'tpl_' . substr(md5(uniqid('', true)), 0, 6) . '_') : null;
+        $tree = isset($starters[$kind]) ? _pg_tpl_clean_starter(pg_design_template_starter_add($starters[$kind], isset($w['starter_add']) ? $w['starter_add'] : null), 'tpl_' . substr(md5(uniqid('', true)), 0, 6) . '_') : null;
         $json = is_array($tree) ? pg_designer_tree_encode($tree) : '';
         if ($json === '') {
             $undo();
@@ -554,6 +554,7 @@ function pg_my_account_screen()
     }
     $who = is_array($user) ? (string)(!empty($user['email_address']) ? $user['email_address'] : (isset($user['username']) ? $user['username'] : '')) : '';
     $body = ($who !== '' ? '<p class="fg-secondary mb-5">' . h(lang(array('string' => 'Signed in as {var:1}', 'vars' => array($who)))) . '</p>' : '')
+        . (is_array($user) ? pg_membership_account_note((int)$user['id'], 'theme-warning') : '')
         . '<div class="list-group">' . $list . '</div>';
     return output_header_secure(array('title' => lang('My Account'), 'icon' => 'account'))
         . pg_secure_card('bi-person-circle', lang('My Account'), $body)

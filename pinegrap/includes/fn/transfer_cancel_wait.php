@@ -438,7 +438,7 @@ function pg_transfer_cancel_waiting($now)
         pg_schema_has('orders', 'erp_on_account'),
         1000000,
         pg_cod_event_on(),
-        array('restores' => pg_audit_ready(), 'bookings' => pg_booking_deposit_ready(), 'limit' => pg_transfer_cancel_limit())
+        array('restores' => pg_audit_ready(), 'bookings' => pg_booking_deposit_ready(), 'outside' => pg_schema_has('orders', 'erp_invoiced_outside'), 'limit' => pg_transfer_cancel_limit())
     )));
 
     if ((int) ($row['n'] ?? 0) === 0) {

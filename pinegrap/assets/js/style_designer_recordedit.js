@@ -893,7 +893,9 @@ StyleDesigner.definePart('recordedit', function (K) {
         if (R.mode === 'conflict') {
             var c = R.conflicts[R.ci] || {}, fid = parseInt(c.field_id, 10);
             var more = R.conflicts.length > 1 ? ' ' + _sdT('{var:1} of {var:2}', [R.ci + 1, R.conflicts.length]) : '';
-            return '<div class="pg-re-r"><i class="pg-re-d warn"></i><span>' + esc(_sdT('{var:1} was changed on the record while you were editing. Nothing was saved yet.', [c.label || ''])) + esc(more) + '</span>' + discard + '</div>' +
+            return '<div class="pg-re-r"><i class="pg-re-d warn"></i><span>' + esc(c.by
+                ? _sdT('{var:1} was changed on the record by {var:2} while you were editing. Nothing was saved yet.', [c.label || '', c.by])
+                : _sdT('{var:1} was changed on the record while you were editing. Nothing was saved yet.', [c.label || ''])) + esc(more) + '</span>' + discard + '</div>' +
                 '<div class="pg-re-cards"><div class="pg-re-card"><small>' + esc(_sdT('Theirs, as the record holds it now')) + '</small><p>' + esc(shownValue(fid, c.theirs)) + '</p>' +
                 '<button type="button" class="pg-re-b" data-re-act="theirs">' + esc(_sdT('Keep theirs')) + '</button></div>' +
                 '<div class="pg-re-card"><small>' + esc(_sdT('Yours')) + '</small><p>' + esc(shownValue(fid, valueOf(fid))) + '</p>' +

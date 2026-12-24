@@ -126,8 +126,8 @@ function test_monthly_gift_keeps_its_amount()
 function test_notice_sent_for_a_gift_is_passed_over()
 {
 	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/subscription_renewal.php');
-	$latest = substr($src, (int) strpos($src, 'function pg_subscription_price_notice_latest('), 800);
+	$latest = substr($src, (int) strpos($src, 'function pg_subscription_price_notices('), 800);
 
 	pg_assert_contains("(p.selection_type = 'donation')", $latest, 'the latest notice of a donation is none');
-	pg_assert_contains("'price_notice' => 'pg_subscription_price_notice_latest'", $src, 'the renewal reads it');
+	pg_assert_contains("'price_notice' => 'pg_subscription_price_notices'", $src, 'the renewal reads it');
 }

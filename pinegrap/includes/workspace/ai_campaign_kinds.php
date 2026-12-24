@@ -42,6 +42,20 @@ function ws_ai_campaign_scopes()
 }
 
 /**
+ * What the campaign guide says of status ready: who sends the campaign. With
+ * the e-mail campaign job off a person has to press the button.
+ *
+ * @param bool $job_on email_campaign_job_enabled()
+ * @return string
+ */
+function ws_ai_campaign_status_guide($job_on)
+{
+    return $job_on
+        ? 'status ready lets the e-mail job send it (a send)'
+        : 'status ready only makes it ready to be sent: this site does not send campaigns by itself, so tell the person to press Send Campaign on Edit Campaign';
+}
+
+/**
  * The kinds this file adds to ws_change_types(). A campaign reaches every
  * address it holds once it is ready, so every field of it is tier 3 and
  * ask_always keeps a channel agent of any tier from having one applied at
@@ -80,7 +94,7 @@ function ws_ai_campaign_kinds()
             'create'     => $new['create'],
             'tier3'      => array_keys($fields),
             'ask_always' => true,
-            'guide'      => 'status ready lets the e-mail job send it (a send), paused holds it, cancelled stops it; a sent (complete) campaign is not changed. body only of a plain-text campaign. send_at in the site\'s time zone. delete removes it with its queued recipients. ' . $new['guide'],
+            'guide'      => ws_ai_campaign_status_guide(email_campaign_job_enabled()) . ', paused holds it, cancelled stops it; a sent (complete) campaign is not changed. body only of a plain-text campaign. send_at in the site\'s time zone. delete removes it with its queued recipients. ' . $new['guide'],
         ),
         'contact_group' => array(
             'label'    => lang('Contact Group'),

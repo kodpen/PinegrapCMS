@@ -397,9 +397,8 @@ function api_products_list($params) {
 
 	if (isset($params['search']) && $params['search'] !== '') {
 
-		$search = escape(escape_like($params['search']));
-
-		$where[] = "(products.name LIKE '%" . $search . "%' OR products.short_description LIKE '%" . $search . "%')";
+		// ID / SKU, name, MPN, GTIN and barcode, all of which the answer holds.
+		$where[] = pg_product_search_sql($params['search']);
 
 	}
 

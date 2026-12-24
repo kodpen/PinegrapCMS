@@ -427,7 +427,7 @@ if ($_POST) {
     }
 }
 
-$lines = (array) db_items("SELECT i.*, p.image_name
+$lines = (array) db_items("SELECT i.*, p.image_name, p.name AS product_code
     FROM erp_invoice_items i
     LEFT JOIN products p ON p.id = i.product_id
     WHERE i.invoice_id = '" . $invoice_id . "' ORDER BY i.line_no ASC, i.id ASC");
@@ -547,7 +547,7 @@ foreach ($lines as $line) {
             ' . ($output_line_thumbs
                 ? '<td class="align-middle" style="width:3.5rem">' . erp_product_thumb((string) ($line['image_name'] ?? ''), 40) . '</td>'
                 : '') . '
-            <td class="align-middle text-break" style="min-width:12rem">' . h($line['description'])
+            <td class="align-middle text-break" style="min-width:12rem">' . h($line['description']) . erp_line_code_html($line['product_code'] ?? '', $line['description'])
                 . ((trim((string) ($line['withholding_code'] ?? '')) !== '')
                     ? '<div class="small fg-secondary">' . h(lang(array('string' => 'VAT withholding {var:1}: {var:2}', 'vars' => array(
                         erp_withholding_label((string) $line['withholding_code'], (float) $line['withholding_rate'], false),
