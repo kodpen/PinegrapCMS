@@ -4,8 +4,9 @@
  *
  * A calendar event that changes after places on it were reserved: whether a
  * reserved date still takes place, the messages that wait for it (the
- * campaign profiles of the "calendar event reserved" action), which move
- * with the event and are cancelled when their date no longer takes place,
+ * campaign profiles of the "calendar event reserved" action, and the flows
+ * a reservation starts), which move with the event and are not sent when
+ * their date no longer takes place or its place was given back,
  * the places left on each date when the event is made larger or smaller, and
  * what staff read of those who reserved.
  *
@@ -224,7 +225,141 @@ function pg_calendar_event_messages_follow($event_id, array $waiting)
         }
     }
 
+    pg_calendar_event_flow_runs_follow($event_id);
+
     return $moved;
+}
+
+/**
+ * When a flow's Wait box that counts from the reserved start waits until
+ * once its event has moved: its time before the new start, on to its time of
+ * day. A moment that has passed while the event is still to come is now, as
+ * a waiting campaign goes at once; it leaves a wait alone whose new start
+ * has passed too. Null for a box that waits on anything else. Pure but for
+ * the site's zone.
+ *
+ * @param array $config the box's settings
+ * @param int   $start  the event's start now
+ * @param int   $now
+ * @return int|null unix time
+ */
+function pg_calendar_event_flow_wait_moved($config, $start, $now)
+{
+    $config = ws_flow_delay_normalize($config);
+
+    if (($config['mode'] !== 'until') || !preg_match('/^\{\{\s*trigger\.start_at\s*\}\}$/', $config['at'])) {
+        return null;
+    }
+
+    $until = ws_flow_delay_at_time((int) $start - ws_flow_delay_minutes($config) * 60, $config['time']);
+
+    if ($until > (int) $now) {
+        return $until;
+    }
+
+    return ((int) $start > (int) $now) ? (int) $now : null;
+}
+
+/**
+ * Moves the open flow runs a reservation started with the event: the start
+ * they carry, which their later boxes write, and a Wait box that counts from
+ * it.
+ *
+ * @param int $event_id
+ * @return int how many runs took the new start
+ */
+function pg_calendar_event_flow_runs_follow($event_id)
+{
+    if (!pg_schema_has('ws_flow_run_steps')) {
+        return 0;
+    }
+
+    $moved = 0;
+    $forget = true;
+    $now = time();
+
+    $runs = (array) db_items(
+        "SELECT * FROM ws_flow_runs
+        WHERE (status IN ('running', 'waiting')) AND (context LIKE '%\"event\":\"calendar_event.reserved\"%')");
+
+    foreach ($runs as $run) {
+        $context = json_decode((string) $run['context'], true);
+        $payload = is_array($context['event_payload'] ?? null) ? $context['event_payload'] : array();
+
+        if ((int) ($payload['id'] ?? 0) !== (int) $event_id) {
+            continue;
+        }
+
+        $start = pg_calendar_event_date_start($event_id, $payload['recurrence_number'] ?? 0, $forget);
+        $forget = false;
+        $start_at = gmdate('Y-m-d\TH:i:s\Z', $start);
+
+        if (($start <= 0) || ((string) ($payload['start_at'] ?? '') === $start_at)) {
+            continue;
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+        $context['event_payload']['start_at'] = $start_at;
+
+        db_q(
+            "UPDATE ws_flow_runs SET context = ? WHERE (id = ?) AND (status IN ('running', 'waiting'))",
+            array((string) json_encode($context, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), (string) (int) $run['id']));
+
+        $moved++;
+        $graph = ws_flow_run_graph($run);
+
+        foreach (ws_flow_run_steps($run['id']) as $step) {
+            if (((string) $step['status'] !== 'waiting') || (ws_flow_delay_key_until($step['wait_key']) <= 0)) {
+                continue;
+            }
+
+            $node = ws_flow_graph_node($graph, $step['node_id']);
+            $until = $node ? pg_calendar_event_flow_wait_moved($node['config'] ?? array(), $start, $now) : null;
+
+            if ($until === null) {
+                continue;
+            }
+
+            $key = ws_flow_delay_key($until);
+            $text = lang(array('string' => 'Waits until {var:1}.', 'vars' => pg_short_time_text($until)));
+
+            // One whose wait ended since it was read keeps its time.
+            db_q(
+                "UPDATE ws_flow_run_steps SET effect = ?, wait_key = ?, wake_at = ?, result = ?
+                WHERE (id = ?) AND (status = 'waiting') AND (wait_key = ?)",
+                array($key, $key, (string) $until, ws_flow_result_pack($text, array('waited_until' => ws_flow_time($until))),
+                    (string) (int) $step['id'], (string) $step['wait_key']));
+        }
+    }
+
+    return $moved;
+}
+
+/**
+ * Why the person of a reservation a flow run started from is written to no
+ * more: the reserved date no longer takes place, or its place was given
+ * back.
+ *
+ * @param array $payload the calendar_event.reserved event's payload
+ * @return string gone | given_back | '' for a reservation that stands
+ */
+function pg_calendar_event_reservation_over(array $payload)
+{
+    $event_id = (int) ($payload['id'] ?? 0);
+    $line_id = (int) ($payload['order_item_id'] ?? 0);
+
+    if (($event_id > 0) && pg_calendar_event_date_gone_now($event_id, $payload['recurrence_number'] ?? 0)) {
+        return 'gone';
+    }
+
+    $lines = ($line_id <= 0) ? array() : (array) db_items(
+        "SELECT orders.status, order_items.quantity, " . pg_calendar_event_returned_sql() . " AS returned
+        FROM order_items
+        INNER JOIN orders ON orders.id = order_items.order_id
+        WHERE (order_items.id = '" . $line_id . "')" . pg_order_item_active_sql());
+
+    return pg_calendar_event_place_given_back($lines) ? 'given_back' : '';
 }
 
 /**
@@ -350,6 +485,35 @@ function pg_calendar_event_messages_cancel_unreserved($log_user)
     }
 
     return $cancelled;
+}
+
+/**
+ * Whether a person gave back every place they had on an event's date
+ * (pure). A cart holds no place and gave none back, and with no order known
+ * nothing is said.
+ *
+ * @param array $lines rows of status (orders.status), quantity and returned
+ *                     (units of refunded returns), the person's order lines
+ *                     of that date
+ * @return bool
+ */
+function pg_calendar_event_place_given_back(array $lines)
+{
+    $given_back = false;
+
+    foreach ($lines as $line) {
+        if ((string) $line['status'] === 'incomplete') {
+            continue;
+        }
+
+        if (((string) $line['status'] !== 'cancelled') && ((int) $line['quantity'] > (int) $line['returned'])) {
+            return false;
+        }
+
+        $given_back = true;
+    }
+
+    return $given_back;
 }
 
 /**

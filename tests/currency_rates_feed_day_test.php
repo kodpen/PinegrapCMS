@@ -41,7 +41,12 @@ function test_currency_rates_refresh_stores_under_the_feed_day()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/store_currencies.php');
 	$refresh = substr($source, strpos($source, 'function pg_store_currency_rates_refresh('));
 
-	pg_assert_contains('pg_currency_rate_store(pg_currency_rate_feed_day($fetched[$code][\'date\'] ?? \'\', $today), $base_code, $code,', $refresh);
+	// The feed's day, unless a rate typed by hand since then would hide it.
+	pg_assert_contains('$day = pg_currency_rate_refresh_day(pg_currency_rate_feed_day($fetched[$code][\'date\'] ?? \'\', $today),', $refresh);
+	pg_assert_contains('pg_currency_rate_store($day, $base_code, $code,', $refresh);
+	pg_assert_same('2026-07-24', pg_currency_rate_refresh_day('2026-07-24', '', '2026-07-26'), 'no rate typed');
+	pg_assert_same('2026-07-24', pg_currency_rate_refresh_day('2026-07-24', '2026-07-23', '2026-07-26'), 'typed before the feed day');
+	pg_assert_same('2026-07-26', pg_currency_rate_refresh_day('2026-07-24', '2026-07-25', '2026-07-26'), 'typed after the feed day');
 
 	$fetch = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/currency_rates.php');
 	pg_assert_contains("'source' => 'frankfurter', 'date' => \$published", $fetch);

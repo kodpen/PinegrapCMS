@@ -3727,7 +3727,21 @@ function submit_order($type) {
     // feature that ran above.
     // paid_at: a gateway-confirmed payment lands when the order is placed; an
     // offline payment has no confirmed moment here, so it stays 0, and so does
-    // a payment its service left pending (pg_order_checkout_paid_at()).
+    // a payment its service left pending (pg_order_checkout_paid_at()) and a
+    // card with no gateway, which the store charges by hand. A gateway that
+    // charged the card is paid whether or not it named a transaction.
+    $order_method = (string) $liveform->get_field_value('payment_method');
+    $order_paid_at = pg_order_card_was_charged($order_method, $nonrecurring_transaction, ($payment_driver !== '') ? $payment_driver : (string) ECOMMERCE_PAYMENT_GATEWAY,
+            (string) $payment_status, defined('ECOMMERCE_PAYMENT_GATEWAY_TRANSACTION_TYPE') && (ECOMMERCE_PAYMENT_GATEWAY_TRANSACTION_TYPE == 'Authorize'))
+        ? (int) $order_date
+        : pg_order_checkout_paid_at($order_method, (string) $transaction_id, (string) $payment_status, (int) $order_date);
+
+    // The first order placed on an uncharged card opens the reading of them,
+    // before its own e-mails are made.
+    if (($order_method === 'Credit/Debit Card') && ((string) $transaction_id === '') && ($order_paid_at === 0) && ($total > 0)) {
+        pg_card_charge_open((int) $order_date);
+    }
+
     // The ad services' purchase rows with the buyer's ids (consent read
     // here, in the visitor's request); completion below queues them.
     pg_ad_conversion_payment_step((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
@@ -3755,7 +3769,7 @@ function submit_order($type) {
         + array(
             'last_modified_timestamp' => $order_date,
             'transaction_id' => $transaction_id,
-            'paid_at' => pg_order_checkout_paid_at((string) $liveform->get_field_value('payment_method'), (string) $transaction_id, (string) $payment_status, (int) $order_date),
+            'paid_at' => $order_paid_at,
             'authorization_code' => $authorization_code,
         )
         + $tracking_values

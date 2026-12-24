@@ -11,7 +11,7 @@ module: product_questions
 
 ## What do the API and the structured data say?
 - API Comment: `kind` (comment/question/answer, `api_comment_kind()`), `answer_of` (null but on an answer), `GET /comments?kind=`; `GET /products/{id}/reviews` asks `kind=comment`, so questions are no reviews.
-- Product JSON-LD: `subjectOf` = the newest ten answered questions as `Question` with `acceptedAnswer` (`pg_product_question_jsonld()`, pure `pg_product_question_jsonld_items()`), only when `pg_product_question_markup_shown()`: the rating rule without stars, on a page that places a questions widget (`pg_product_question_page_has_widget()`).
+- Product JSON-LD: `subjectOf` = the newest ten answered questions as `Question` with `acceptedAnswer` (`pg_product_question_jsonld()`, pure `pg_product_question_jsonld_items()`), only when `pg_product_question_markup_shown()`: the rating rule without stars, on a page that places a questions widget (`pg_product_question_page_has_widget()`). The shop is the answer's author ([[product-question-shop-answer]]).
 - The component census types a questions widget `comments_questions`, so it is never a second thread widget (no save warning, no `pg_comments_page_has_widget()`).
 
 ## What do the templates add?
