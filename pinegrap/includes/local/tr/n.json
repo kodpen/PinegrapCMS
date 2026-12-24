@@ -1954,6 +1954,7 @@
     "No export has been recorded yet.": "Henüz kayıtlı bir dışa aktarım yok.",
     "No external firewall or CDN was detected in front of this site, so this firewall is the only layer protecting it.": "Bu sitenin önünde harici bir güvenlik duvarı veya CDN tespit edilmedi; bu güvenlik duvarı siteyi koruyan tek katman.",
     "No extra selection needed": "Ek seçim gerekmez",
+    "No failed e-mail is left here: each was sent since, was deleted by hand, or was deleted after 30 days.": "Burada başarısız e-posta kalmadı: her biri sonradan gönderildi, elle silindi ya da 30 gün sonra silindi.",
     "No failed run.": "Başarısız çalıştırma yok.",
     "No fallback engine is set for this language.": "Bu dil için yedek motor ayarlanmamış.",
     "No fax number": "Faks numarası yok",
