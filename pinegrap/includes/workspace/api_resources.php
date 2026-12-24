@@ -7837,6 +7837,13 @@ function ws_api_change_schema()
     );
 }
 
+// What POST /workspace/changes/{id}/apply answers with: the change, and what
+// its write has to say beside it.
+function ws_api_change_applied_schema()
+{
+    return ws_api_change_schema() + array('warnings' => 'string[]');
+}
+
 /**
  * The proposed changes of these rows as the API shows them, each drawn for
  * this reader from the card it has: under an answer in a channel, or under a
@@ -8122,8 +8129,9 @@ function ws_api_change_or_404($viewer, $id)
  *
  * @param array $viewer
  * @param int   $id
+ * @param array $beside fields of this answer alone
  */
-function ws_api_change_answer($viewer, $id)
+function ws_api_change_answer($viewer, $id, $beside = array())
 {
     $out = ws_api_changes_present($viewer, ws_api_changes_rows(array("c.id = '" . (int) $id . "'"), 1));
 
@@ -8131,7 +8139,7 @@ function ws_api_change_answer($viewer, $id)
         api_fail_not_found(lang('Proposal'));
     }
 
-    api_ok($out[0]);
+    api_ok($out[0] + $beside);
 }
 
 /**
@@ -8244,7 +8252,7 @@ function ws_api_changes_apply($params)
         ws_api_change_refused($result, $change);
     }
 
-    ws_api_change_answer($viewer, $change['id']);
+    ws_api_change_answer($viewer, $change['id'], array('warnings' => $result['warnings'] ?? array()));
 }
 
 // Undo on a change's card (ws_agent_change_undo()): the person puts a

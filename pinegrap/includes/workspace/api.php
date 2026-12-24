@@ -376,6 +376,7 @@ function ws_openapi_objects()
         'WorkspaceChannelKindChange'    => 'ws_api_channel_kind_change_schema',
         'WorkspaceChannelEraWrite'      => 'ws_api_channel_era_write_schema',
         'WorkspaceChange'         => 'ws_api_change_schema',
+        'WorkspaceChangeApplied'  => 'ws_api_change_applied_schema',
         'WorkspaceProposal'       => 'ws_api_proposal_schema',
         'WorkspaceAssistJob'        => 'ws_assist_api_job_schema',
         'WorkspaceAssistJobUndo'    => 'ws_assist_api_job_undo_schema',
@@ -2064,9 +2065,9 @@ function ws_api_routes()
             // applies a change, its own proposal included.
             'mcp'         => false,
             'dry_run' => true,
-            'returns'     => 'WorkspaceChange',
+            'returns'     => 'WorkspaceChangeApplied',
             'summary'     => 'Apply a change an assistant proposed',
-            'description' => 'Writes a pending change, as Apply on its card does: only the person who asked the assistant, with their own rights to that record, signed in on a device (a Bearer token from POST /auth/login or a connection they made); an application key is refused with 403 forbidden, so an assistant never applies what it proposed. A change an application proposed (agent oauth:<client id> or app:<application id>) is applied by the person it was proposed to from their own team devices session (POST /auth/login) only: an OAuth connection is refused with 403 forbidden as well, so no application applies what it or another application proposed. Applied in a channel, it leaves a locked decision under the answer; on a task, the task\'s activity keeps it. A record that changed after the proposal is not written over: 409 stale. A change somebody already decided about is 409 already_decided. A change to many records at once starts here and goes on a slice at a time; its status stays applying until it is done.',
+            'description' => 'Writes a pending change, as Apply on its card does: only the person who asked the assistant, with their own rights to that record, signed in on a device (a Bearer token from POST /auth/login or a connection they made); an application key is refused with 403 forbidden, so an assistant never applies what it proposed. A change an application proposed (agent oauth:<client id> or app:<application id>) is applied by the person it was proposed to from their own team devices session (POST /auth/login) only: an OAuth connection is refused with 403 forbidden as well, so no application applies what it or another application proposed. Applied in a channel, it leaves a locked decision under the answer; on a task, the task\'s activity keeps it. A record that changed after the proposal is not written over: 409 stale. A change somebody already decided about is 409 already_decided. A change to many records at once starts here and goes on a slice at a time; its status stays applying until it is done. warnings is what the write has to say beside the change, plain sentences in the panel\'s language, as the decision in the channel says it: after a new company name or address, which waiting e-mail campaigns and product feeds took it and in which settings and places the old one is still written, by kind and number. It is an empty list when there is nothing to say; a dry run has no warnings.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),

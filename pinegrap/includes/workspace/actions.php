@@ -5456,7 +5456,7 @@ function ws_handle_action($action, $request)
                 return ws_action_error($result['error']);
             }
 
-            return ws_action_ok(array('decision_id' => $result['decision_id']));
+            return ws_action_ok(array('decision_id' => $result['decision_id'], 'warnings' => $result['warnings'] ?? array()));
 
         // The next slice of a bulk change being applied (bulk.php): the
         // screen of the person who applied it carries it on.
