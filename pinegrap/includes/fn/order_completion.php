@@ -3570,7 +3570,7 @@ function pg_order_complete_line_gift_cards(array $line, $order_id, $created_user
             require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
             // Get html for page.
-            $body = pg_tr_email(get_page_content($line['gift_card_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true));
+            $body = pg_tr_email(pg_mail_decode_merge_fields(get_page_content($line['gift_card_email_page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = true)));
             
             // A base tag and whole addresses for links and pictures.
             $body = pg_mail_page_absolute_links($body, URL_SCHEME . HOSTNAME_SETTING);
@@ -4698,7 +4698,7 @@ function pg_order_complete_line_email_page(array $line, $billing_email_address, 
     require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
     // In the language of the order, before the customer's own values go in.
-    $body = pg_tr_email(get_page_content($page_id, '', '', 'preview', true));
+    $body = pg_tr_email(pg_mail_decode_merge_fields(get_page_content($page_id, '', '', 'preview', true)));
 
     // Order-level variables, inside and outside the quantity rows.
     $body = replace_variables(array(

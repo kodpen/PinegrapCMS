@@ -7064,21 +7064,7 @@ function pg_cf_fill_mail_link_tokens($content, $values, $format)
  */
 function pg_cf_mail_link_decode_tokens($html)
 {
-    $html = (string)$html;
-
-    if (stripos($html, '%5E%5E') === false) {
-        return $html;
-    }
-
-    $names = array_map(function ($name) { return preg_quote($name, '/'); }, pg_cf_mail_link_names());
-    // The hex digits in either case; the name exactly as ^^name^^ takes it.
-    $token = '/%5[eE]%5[eE](' . implode('|', $names) . ')%5[eE]%5[eE]/';
-
-    $result = preg_replace_callback('/<[^<>]*>/', function ($tag) use ($token) {
-        return preg_replace($token, '^^$1^^', $tag[0]);
-    }, $html);
-
-    return ($result === null) ? $html : $result;
+    return pg_mail_decode_merge_fields($html, pg_cf_mail_link_names());
 }
 
 /**
