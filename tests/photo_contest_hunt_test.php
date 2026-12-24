@@ -55,10 +55,10 @@ function test_photo_contest_reviewer_opens_the_files_the_screen_shows()
 		array('hidden' => false, 'files' => array()),
 	);
 
-	pg_assert_same('garden.jpg', pg_application_entry_file_name($fields, 7));
-	pg_assert_same('', pg_application_entry_file_name($fields, 8), 'a field blind review hides');
-	pg_assert_same('', pg_application_entry_file_name($fields, 9), 'a file of another entry');
-	pg_assert_same('', pg_application_entry_file_name($fields, 0));
+	pg_assert_same('garden.jpg', pg_application_entry_file($fields, 7)['name']);
+	pg_assert_same(null, pg_application_entry_file($fields, 8), 'a field blind review hides');
+	pg_assert_same(null, pg_application_entry_file($fields, 9), 'a file of another entry');
+	pg_assert_same(null, pg_application_entry_file($fields, 0));
 }
 
 function test_photo_contest_reviewer_file_is_shown_only_when_harmless()

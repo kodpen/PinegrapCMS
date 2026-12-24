@@ -890,10 +890,16 @@ function pg_img_derivative_url($src, $width, $source_width, $format)
  * @param int    $source_width     the file's displayed width
  * @param string $source_extension lower case
  * @param array  $formats          webp, avif => bool
+ * @param bool   $whole            the file itself closes the <img>'s list;
+ *                                 false ends it at the widest fixed width when
+ *                                 the file is wider (a photo sent through a
+ *                                 form is a camera's own file: a window of
+ *                                 2880 device pixels asked for every tile of
+ *                                 a list as it was sent)
  * @return array srcset ('' when the file is no wider than the narrowest
  *               width), sources (MIME type => srcset, AVIF first), width
  */
-function pg_img_responsive_sets($src, $source_width, $source_extension, $formats)
+function pg_img_responsive_sets($src, $source_width, $source_extension, $formats, $whole = true)
 {
     $source_width = (int) $source_width;
     $widths = array();
@@ -917,7 +923,10 @@ function pg_img_responsive_sets($src, $source_width, $source_extension, $formats
             $own[] = pg_img_derivative_url($src, $width, $source_width, '') . ' ' . $width . 'w';
         }
 
-        $own[] = $src . ' ' . $source_width . 'w';
+        if ($whole || ($source_width <= max(pg_image_derivative_widths()))) {
+            $own[] = $src . ' ' . $source_width . 'w';
+        }
+
         $sets['srcset'] = implode(', ', $own);
     }
 
@@ -1203,7 +1212,7 @@ function pg_img_file_name($src, $extensions = array('jpg', 'jpeg', 'png', 'webp'
 
     $extension = strtolower((string) pathinfo($name, PATHINFO_EXTENSION));
 
-    // ERP documents and attachments get no derivatives (get_file.php); a GIF
+    // ERP documents get no derivatives (get_file.php); a GIF
     // may be animated, which the engine leaves as it is. An animated PNG or
     // WebP is told by its bytes in pg_img_responsive().
     if (!in_array($extension, $extensions, true) || (strncasecmp($name, 'erp-', 4) === 0)) {
@@ -1217,7 +1226,9 @@ function pg_img_file_name($src, $extensions = array('jpg', 'jpeg', 'png', 'webp'
 /**
  * The files rows of these names, read with one query for the names not
  * asked about before in this request: name => row, or false when there is
- * no such file.
+ * no such file. form_photo tells a photo of a form's image field from the
+ * other attachments (pg_record_file_photo_ids(), one query more when there
+ * is an attachment among them).
  *
  * @param array $names
  * @return array
@@ -1240,12 +1251,30 @@ function pg_img_file_rows($names)
     }
 
     if ($missing) {
+        $attachments = array();
+
         foreach (array_chunk($missing, 200) as $chunk) {
             $found = db_items("SELECT id, name, type, attachment, image_width, image_height FROM files WHERE name IN (" . implode(', ', $chunk) . ")");
 
             foreach ((array) $found as $row) {
                 if (array_key_exists($row['name'], $rows)) {
-                    $rows[$row['name']] = $row;
+                    $rows[$row['name']] = $row + array('form_photo' => false);
+
+                    if (!empty($row['attachment'])) {
+                        $attachments[(int) $row['id']] = $row['name'];
+                    }
+                }
+            }
+        }
+
+        // The attachments that have smaller copies: photos of a form's image
+        // field.
+        if ($attachments) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/record_files.php');
+
+            foreach (pg_record_file_photo_ids(array_keys($attachments)) as $id) {
+                if (isset($attachments[$id])) {
+                    $rows[$attachments[$id]]['form_photo'] = true;
                 }
             }
         }
@@ -1362,14 +1391,35 @@ function pg_img_responsive($src)
     $rows = pg_img_file_rows(array($name));
     $row = $rows[$name];
 
-    if (!$row || !empty($row['attachment'])) {
+    // A copy of a form's photo is asked for on the photo's own address, so
+    // the visitor who may not open the photo gets no copy either.
+    if (!$row || (!empty($row['attachment']) && !$row['form_photo'])) {
         return null;
     }
 
+    $cache[$src] = pg_img_file_sets($src, FILE_DIRECTORY_PATH . '/' . $name, !$row['form_photo']);
+
+    return $cache[$src];
+}
+
+
+/**
+ * The responsive sets of a picture in a file of this server, whatever address
+ * it is sent at: pg_img_responsive() for a file at its own address, the
+ * scoring screen for an entry's photo at the review's.
+ *
+ * @param string $src   the address, which answers ?w= and ?f= beside what it
+ *                      carries
+ * @param string $path  the file on disk
+ * @param bool   $whole pg_img_responsive_sets(); false for a form's photo
+ * @return array|null pg_img_responsive_sets(); null when it gets no copies
+ */
+function pg_img_file_sets($src, $path, $whole = true)
+{
     // An APNG or animated WebP: every derivative would be one still frame
     // (the engine refuses to make them), and a <source> or srcset would send
     // the browser after it instead of the animation.
-    if (pg_image_is_animated(FILE_DIRECTORY_PATH . '/' . $name)) {
+    if (pg_image_is_animated($path)) {
         return null;
     }
 
@@ -1393,8 +1443,8 @@ function pg_img_responsive($src)
 
     if ($gd_writes) {
 
-        $icc = pg_image_icc_profile(FILE_DIRECTORY_PATH . '/' . $name);
-        $refuse['original'] = (pg_image_gd_icc_plan($icc, (string) pathinfo($name, PATHINFO_EXTENSION)) === 'refuse');
+        $icc = pg_image_icc_profile($path);
+        $refuse['original'] = (pg_image_gd_icc_plan($icc, (string) pathinfo($path, PATHINFO_EXTENSION)) === 'refuse');
 
         foreach ($formats as $format => $on) {
             $refuse[$format] = (pg_image_gd_icc_plan($icc, $format) === 'refuse');
@@ -1407,20 +1457,18 @@ function pg_img_responsive($src)
         return null;
     }
 
-    list($width, $height) = pg_image_oriented_size(FILE_DIRECTORY_PATH . '/' . $name);
+    list($width, $height) = pg_image_oriented_size($path);
 
     if (($width < 1) || ($height < 1)) {
         return null;
     }
 
-    $extension = strtolower((string) pathinfo($name, PATHINFO_EXTENSION));
-    $sets = pg_img_responsive_sets($src, $width, $extension, $formats);
+    $extension = strtolower((string) pathinfo($path, PATHINFO_EXTENSION));
+    $sets = pg_img_responsive_sets($src, $width, $extension, $formats, $whole);
 
     if (($sets['srcset'] === '') && !$sets['sources']) {
         return null;
     }
-
-    $cache[$src] = $sets;
 
     return $sets;
 }
@@ -2388,6 +2436,43 @@ function pg_image_derivative_purge($directory)
     pg_image_derivative_remove_tree($aside, microtime(true) + 2);
 
     return true;
+}
+
+
+/**
+ * Delete every copy of these files now, those a purge set aside included.
+ *
+ * The daily sweep finds the folder of a file that is gone, whoever deleted
+ * it. A photo somebody sent through a form does not wait for it: every door
+ * that deletes such a file calls this once the file itself is off the disk,
+ * in that order, so that a copy being made at that moment is either removed
+ * here or by the request that made it (pg_image_derivative()).
+ *
+ * @param array       $file_ids  files.id
+ * @param string|null $directory pg_image_derivative_directory() when null
+ * @return void
+ */
+function pg_image_derivative_forget($file_ids, $directory = null)
+{
+    $directory = rtrim(($directory === null) ? pg_image_derivative_directory() : (string) $directory, '/\\');
+
+    if ($directory === '') {
+        return;
+    }
+
+    $caches = array_merge(array($directory), pg_image_derivative_set_aside($directory));
+
+    foreach ($file_ids as $file_id) {
+        if ((int) $file_id < 1) {
+            continue;
+        }
+
+        foreach ($caches as $cache) {
+            if (is_dir($cache . '/' . (int) $file_id)) {
+                pg_image_derivative_remove_tree($cache . '/' . (int) $file_id, microtime(true) + 5);
+            }
+        }
+    }
 }
 
 

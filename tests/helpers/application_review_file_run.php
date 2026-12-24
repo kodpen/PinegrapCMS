@@ -39,6 +39,7 @@ function pg_application_program_get($id)
 }
 
 function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
+function pg_coll_image_name_ok($name) { return substr((string) $name, -4) === '.jpg'; }
 function prepare_form_data_for_output($data, $type) { return h($data); }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/application_my_reviews.php');
@@ -56,24 +57,25 @@ function fresh()
 		'CREATE TABLE application_reviews (id INT, program_id INT, entry_id INT, reviewer_id INT, round INT, status INT, scores TEXT)',
 		'CREATE TABLE application_entries (id INT, program_id INT, form_id INT, category TEXT)',
 		'CREATE TABLE forms (id INT, reference_code TEXT)',
-		'CREATE TABLE form_fields (id INT, page_id INT, name TEXT, label TEXT, type TEXT, contact_field TEXT, wysiwyg INT, office_use_only INT, sort_order INT)',
+		'CREATE TABLE form_fields (id INT, page_id INT, name TEXT, label TEXT, type TEXT, contact_field TEXT, wysiwyg INT, office_use_only INT, sort_order INT, collection_kind TEXT)',
 		'CREATE TABLE form_data (id INTEGER PRIMARY KEY, form_id INT, form_field_id INT, data TEXT, file_id INT)',
-		'CREATE TABLE files (id INT, name TEXT)',
+		'CREATE TABLE files (id INT, name TEXT, type TEXT, image_width INT, image_height INT)',
 		'INSERT INTO application_programs VALUES (1, 1)',
 		'INSERT INTO application_reviewers VALUES (1, 40, 0), (2, 0, 0), (3, 41, 0)',
 		'INSERT INTO application_reviews VALUES (1, 1, 1, 1, 1, 0, NULL), (2, 1, 1, 2, 1, 0, NULL), (3, 1, 2, 3, 1, 0, NULL)',
 		"INSERT INTO application_entries VALUES (1, 1, 100, ''), (2, 1, 200, '')",
 		"INSERT INTO forms VALUES (100, 'AAA'), (200, 'BBB')",
-		"INSERT INTO form_fields VALUES (1, 5, 'photo', 'Photo', 'file upload', '', 0, 0, 1), (2, 5, 'consent', 'Consent', 'file upload', '', 0, 0, 2), (3, 5, 'staff_note', 'Note', 'file upload', '', 0, 1, 3)",
+		"INSERT INTO form_fields VALUES (1, 5, 'photo', 'Photo', 'file upload', '', 0, 0, 1, 'image'), (2, 5, 'consent', 'Consent', 'file upload', '', 0, 0, 2, ''), (3, 5, 'staff_note', 'Note', 'file upload', '', 0, 1, 3, '')",
 		"INSERT INTO form_data (form_id, form_field_id, data, file_id) VALUES (100, 1, '', 11), (100, 2, '', 12), (100, 3, '', 13), (200, 1, '', 21)",
-		"INSERT INTO files VALUES (11, 'photo-1.jpg'), (12, 'consent-1.pdf'), (13, 'note-1.pdf'), (21, 'photo-2.jpg')",
+		"INSERT INTO files VALUES (11, 'photo-1.jpg', 'jpg', 0, 0), (12, 'consent-1.pdf', 'pdf', 0, 0), (13, 'note-1.pdf', 'pdf', 0, 0), (21, 'photo-2.jpg', 'jpg', 0, 0)",
 	) as $sql) {
 		S::$pdo->exec($sql);
 	}
 }
 
-function panel($review_id, $user_id, $file_id) { return pg_application_review_file(pg_application_my_review($review_id, $user_id), $file_id); }
-function juror($review_id, $reviewer_id, $file_id) { return pg_application_review_file(pg_application_juror_review($review_id, $reviewer_id), $file_id); }
+function named($file) { return ($file === null) ? '' : $file['name']; }
+function panel($review_id, $user_id, $file_id) { return named(pg_application_review_file(pg_application_my_review($review_id, $user_id), $file_id)); }
+function juror($review_id, $reviewer_id, $file_id) { return named(pg_application_review_file(pg_application_juror_review($review_id, $reviewer_id), $file_id)); }
 
 $out = array();
 

@@ -303,6 +303,7 @@ function pg_explorer_handle_delete_files($type, $request, $user)
         db("DELETE FROM preview_styles WHERE theme_id = '" . e($file_id) . "'");
 
         @unlink(FILE_DIRECTORY_PATH . '/' . $file['name']);
+        pg_image_derivative_forget(array($file_id));
 
         $deleted++;
     }
