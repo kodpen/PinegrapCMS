@@ -50,10 +50,12 @@ function test_email_opt_in_answered_only_when_it_differs()
 	pg_assert_true(pg_email_opt_in_answered('1', '0'), 'switched off');
 }
 
-// One opted-out contact of the address opts all of them out; with none, nothing is written.
+// One opted-out contact of the address opts all of them out; with none, nothing
+// is written. Without the mark of a contact nobody asked, which has its own
+// tests (contact_unasked_test.php).
 function test_email_keep_opt_out_wins()
 {
-	$seen = _email_moved_run('pg_email_keep_opt_out', array(4, "o'neil@example.com"), array(1));
+	$seen = _email_moved_run('pg_email_keep_opt_out', array(4, "o'neil@example.com"), array(1), array(), array('contacts.opt_in_unasked'));
 
 	pg_assert_same(true, $seen['answer'], 'opted out');
 	pg_assert_same(array("UPDATE contacts SET opt_in = '0' WHERE (email_address = 'o\\'neil@example.com') AND (opt_in = '1')"), $seen['writes'], 'the write');
@@ -177,7 +179,7 @@ function test_unsubscribe_follows_a_moved_contact_merged_away()
 function test_unsubscribe_writes_the_address_the_person_has_now()
 {
 	$moved = array('entity_id' => 3, 'before_json' => '{"email_address":"old@example.com"}', 'after_json' => '{"email_address":"new@example.com"}');
-	$seen = _email_moved_run('pg_email_unsubscribe', array('old@example.com'), array(0, 3), array(array($moved), array(array('id' => 3, 'email_address' => 'new@example.com'))));
+	$seen = _email_moved_run('pg_email_unsubscribe', array('old@example.com'), array(0, 3), array(array($moved), array(array('id' => 3, 'email_address' => 'new@example.com'))), array('contacts.opt_in_unasked'));
 
 	pg_assert_same(array("UPDATE contacts SET opt_in = '0', timestamp = UNIX_TIMESTAMP() WHERE email_address = 'new@example.com'"), $seen['writes'], 'the write');
 	pg_assert_same(array(array('site', array(4, 9))), $seen['audit'], 'the visitor\'s change');
@@ -345,28 +347,29 @@ function test_waiting_mail_follows_the_contact_to_the_new_address()
 // scheduled change: the opt-out and the waiting e-mails go as on Edit Contact.
 function test_workspace_contact_change_keeps_the_address_opted_out()
 {
+	$no_mark = array('contacts.opt_in_unasked');
 	$stored = array('email_address' => 'old@example.com', 'opt_in' => '1');
 	$opt_out = "UPDATE contacts SET opt_in = '0' WHERE (email_address = 'new@example.com') AND (opt_in = '1')";
 
-	$seen = _email_moved_run('ws_change_contact_address_kept', array(4, $stored, array('email' => 'new@example.com')), array(1));
+	$seen = _email_moved_run('ws_change_contact_address_kept', array(4, $stored, array('email' => 'new@example.com')), array(1), array(), $no_mark);
 	pg_assert_same($opt_out, $seen['writes'][0] ?? null, 'the opt-out holds');
 	pg_assert_same(array(array('panel', array(9))), $seen['audit'], 'staff\'s change, the contact\'s own line left to the caller');
 	pg_assert_contains("SET email_recipients.email_address = 'new@example.com'", (string) ($seen['writes'][1] ?? ''), 'the waiting e-mails follow');
 
-	$seen = _email_moved_run('ws_change_contact_address_kept', array(4, $stored, array('email' => 'new@example.com', 'opt_in' => true)), array(1));
+	$seen = _email_moved_run('ws_change_contact_address_kept', array(4, $stored, array('email' => 'new@example.com', 'opt_in' => true)), array(1), array(), $no_mark);
 	pg_assert_same($opt_out, $seen['writes'][0] ?? null, 'a switch proposed as it stood is no answer');
 
-	$seen = _email_moved_run('ws_change_contact_address_kept', array(4, array('opt_in' => '0') + $stored, array('email' => 'new@example.com', 'opt_in' => true)), array(1));
+	$seen = _email_moved_run('ws_change_contact_address_kept', array(4, array('opt_in' => '0') + $stored, array('email' => 'new@example.com', 'opt_in' => true)), array(1), array(), $no_mark);
 	pg_assert_same(array('UPDATE contacts SET opt_in = ? WHERE email_address = ?', array('1', 'new@example.com')), $seen['writes'][0] ?? null, 'a switch turned on answers for the address');
 
-	$seen = _email_moved_run('ws_change_contact_address_kept', array(4, $stored, array('opt_in' => false)));
+	$seen = _email_moved_run('ws_change_contact_address_kept', array(4, $stored, array('opt_in' => false)), array(), array(), $no_mark);
 	pg_assert_same(array(array('UPDATE contacts SET opt_in = ? WHERE email_address = ?', array('0', 'old@example.com'))), $seen['writes'], 'the opt-in alone goes to the whole address');
 
-	$seen = _email_moved_run('ws_change_contact_address_kept', array(4, array('email_address' => '') + $stored, array('email' => 'new@example.com')), array(1));
+	$seen = _email_moved_run('ws_change_contact_address_kept', array(4, array('email_address' => '') + $stored, array('email' => 'new@example.com')), array(1), array(), $no_mark);
 	pg_assert_same(array($opt_out), $seen['writes'], 'an address written into an empty box');
 
 	foreach (array(array('phone' => '1'), array('email' => 'OLD@example.com')) as $values) {
-		$seen = _email_moved_run('ws_change_contact_address_kept', array(4, $stored, $values));
+		$seen = _email_moved_run('ws_change_contact_address_kept', array(4, $stored, $values), array(), array(), $no_mark);
 		pg_assert_same(array(), $seen['writes'], 'the address is as it was');
 	}
 

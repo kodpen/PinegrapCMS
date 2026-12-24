@@ -7,7 +7,7 @@ module: booking_agenda
 ## What do the screens show?
 - `view_bookings.php`: `?view=day|week|list` (week by default), `?date=YYYY-MM-DD` (today by default), `?staff=<booking_staff id>`, `?status[]=` chips. `pg_booking_agenda_period()` (pure): wall-clock days of the site zone, real start/end (a week over a clock change: 7 days ± 1 h), ‹ › dates: a day, the week from `pg_list_period_week_first_day()`, or the date's month for the list.
 - Day and week draw a card per day, bookings from `pg_booking_agenda_rows()` laid out by `pg_booking_agenda_by_day()`. The list view: the month's rows printed on the list table driver (`view_bookings`, browser mode, TD14a). `.pg-bookings-week` columns may shrink (backend.src.css).
-- Default chips: requested, confirmed, no-show, done; cancelled and held show only when chosen (`pg_booking_agenda_status_filter()`). Chips: v6 toggles (`label.btn.btn-check`).
+- Default chips: requested, confirmed, no-show, done; cancelled and held show only when chosen (`pg_booking_agenda_status_filter()`).
 - Menu: Calendars › Bookings, once a `booking_services` row exists and the viewer's scope is not false. Role-3 staff without calendar access: the Calendars row links to Bookings.
 
 ## Who sees what?
@@ -16,7 +16,8 @@ module: booking_agenda
 ## How is a staff-made booking written?
 - A GET step chooses staff, service (only those the staff member gives) and the day; `pg_booking_agenda_free_slots()` runs `pg_booking_slots()` over the staff member's hours, other bookings and Workspace busy times (`pg_booking_agenda_ws_busy()`: own, department, company `ws_events`; read by `pg_booking_ws_ranges()`). Staff are not held to the visitors' lead time or horizon; policy is only the zone (step = service length).
 - The POST checks `pg_booking_agenda_check()` (staff gives the service, a time, a name, a valid e-mail or a phone), that the start is still offered, then `pg_booking_confirm()` with no id (source `panel`, status confirmed or requested): `'taken'` is "This time has just been taken".
-- A choice change reloads the page; the typed details wait in sessionStorage `pg_booking_draft` (read once). No reschedule here.
+- A choice change reloads the page; the typed details wait in sessionStorage `pg_booking_draft` (read once).
+- "Move or hand over" of an existing booking: `commerce/booking-move.md`.
 
 ## How do status changes and cancels work?
 - A change keeps the name and contact rule (`pg_booking_agenda_change_errors()`; not for a hold without details cancelled, #13780). The cancel reason shows with Cancelled chosen. Source label: `pg_booking_agenda_source_label()`.

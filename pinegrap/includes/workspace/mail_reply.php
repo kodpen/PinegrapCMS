@@ -223,8 +223,49 @@ function ws_mail_reply_answered($conversation_id)
 }
 
 /**
- * The addresses a mailbox receives at besides its own: the routes that
- * name a whole address (a +tag route is the box's own address with a tag).
+ * The addresses a mailbox had before its present one, kept by its save
+ * (ws_mail_box_former_after()) in the settings. Pure.
+ *
+ * @param array|null $box ws_mail_boxes row
+ * @return string[] lower case, the oldest first, never the present one
+ */
+function ws_mail_box_former($box)
+{
+    $present = strtolower(trim((string) ($box['address'] ?? '')));
+    $out = array();
+
+    foreach ((array) (ws_mail_box_settings($box)['former_addresses'] ?? array()) as $address) {
+        $address = is_string($address) ? strtolower(trim($address)) : '';
+
+        if (($address !== $present) && (strpos($address, '@') !== false) && !in_array($address, $out, true)) {
+            $out[] = $address;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The former addresses of a mailbox after a save: the address it leaves
+ * joins them, one it takes back is no longer among them. Pure.
+ *
+ * @param string[] $former ws_mail_box_former() before the save
+ * @param string   $before the address before the save, '' for a new box
+ * @param string   $after  the address saved
+ * @return string[]
+ */
+function ws_mail_box_former_after($former, $before, $after)
+{
+    return ws_mail_box_former(array(
+        'address'  => (string) $after,
+        'settings' => json_encode(array('former_addresses' => array_merge(array_values((array) $former), array((string) $before)))),
+    ));
+}
+
+/**
+ * The addresses that are a mailbox's own besides its present one: the
+ * routes that name a whole address (a +tag route is the box's own address
+ * with a tag), and the addresses it had before.
  *
  * @param array $box ws_mail_boxes row
  * @return string[] lower case
@@ -239,12 +280,12 @@ function ws_mail_answer_aliases($box)
         }
     }
 
-    return $out;
+    return array_values(array_unique(array_merge($out, ws_mail_box_former($box))));
 }
 
 /**
- * Whether an address is the mailbox's own: its address, the address with a
- * +tag, or an address one of its routes answers to. Pure.
+ * Whether an address is the mailbox's own: its address, one of its routes'
+ * or one it had before, each with any +tag too. Pure.
  *
  * @param string   $address
  * @param string   $box_address
@@ -254,24 +295,10 @@ function ws_mail_answer_aliases($box)
 function ws_mail_answer_own($address, $box_address, $aliases)
 {
     $address = strtolower(trim((string) $address));
-    $box_address = strtolower(trim((string) $box_address));
+    $own = array_map('strtolower', array_merge(array(trim((string) $box_address)), (array) $aliases));
 
-    if (($address === $box_address) || in_array($address, array_map('strtolower', (array) $aliases), true)) {
-        return true;
-    }
-
-    $at = strrpos($address, '@');
-    $box_at = strrpos($box_address, '@');
-
-    if (($at === false) || ($box_at === false) || (substr($address, $at) !== substr($box_address, $box_at))) {
-        return false;
-    }
-
-    // local+tag@domain is the box's local@domain.
-    $local = substr($address, 0, $at);
-    $plus = strpos($local, '+');
-
-    return ($plus !== false) && (substr($local, 0, $plus) === substr($box_address, 0, $box_at));
+    // local+tag@domain is local@domain.
+    return in_array($address, $own, true) || in_array((string) preg_replace('/^([^+@]+)\+[^@]*(?=@)/', '$1', $address), $own, true);
 }
 
 /**

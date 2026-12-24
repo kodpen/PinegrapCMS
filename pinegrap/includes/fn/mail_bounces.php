@@ -600,7 +600,7 @@ function pg_mail_bounce_set_sql(array $columns)
 /**
  * A complaint is an unsubscribe: opt_in 0 on every contact with the address
  * and one refused e-mail marketing row in the consent log for each contact
- * that was opted in.
+ * that was opted in. It answers for the contacts nobody had asked as well.
  *
  * @param string $key  a key from pg_mail_bounce_address()
  */
@@ -620,13 +620,15 @@ function pg_mail_bounce_withdraw_consent($key)
             (email_address IN (" . $in . "))
             AND (opt_in = '1')");
 
+    pg_contact_answered("email_address IN (" . $in . ")");
+
     if (!$contacts) {
         return;
     }
 
     db(
         "UPDATE contacts
-        SET opt_in = '0'
+        SET opt_in = '0'" . pg_contact_answered_sql() . "
         WHERE
             (email_address IN (" . $in . "))
             AND (opt_in = '1')");

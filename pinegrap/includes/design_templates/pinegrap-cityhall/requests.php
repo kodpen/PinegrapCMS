@@ -409,7 +409,8 @@ $mail_resident = function ($words_label, $words, $words_field, $organisation = f
     $lines[] = $mail_line($words_label, array($span($words, '', $words_label, $bind($words_field))));
     return $mail_box($lines, lang('Resident'));
 };
-// A reference code line under a staff e-mail.
+// The reference code line under a request's e-mails: the number the resident
+// gives on the phone or at the desk, and the staff find the request by.
 $mail_reference = function () use ($el, $span, $bind, $mail_style) {
     return $el('p', 'small text-body-secondary mt-4 mb-0', lang('Reference'), array(
         $span(lang('Reference Code') . ': ', '', lang('Label')),
@@ -873,6 +874,7 @@ $request_widgets = array(
             $mail_request(),
             $mail_para(lang('A photo or a question to add? Write to us on the request\'s page; everything about it stays there.')),
             $mail_button(lang('Open my request'), '{{page:request_view}}?r=^^reference_code^^'),
+            $mail_reference(),
             $mail_new_account(),
         )),
     ),
@@ -893,6 +895,7 @@ $request_widgets = array(
             $mail_para(lang('Thank you. Within a week the mayor\'s office proposes a day and a time on the request\'s page and by e-mail.')),
             $mail_meeting(),
             $mail_button(lang('Open my request'), '{{page:meeting_view}}?r=^^reference_code^^'),
+            $mail_reference(),
             $mail_new_account(),
         )),
     ),

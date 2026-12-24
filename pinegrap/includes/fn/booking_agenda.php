@@ -785,9 +785,11 @@ function pg_booking_agenda_ws_ranges($rows, $exceptions = '')
  * @param array  $staff   pg_booking_agenda_staff()'s row
  * @param string $day     'YYYY-MM-DD'
  * @param int    $now
+ * @param int    $except  a booking whose own time is not busy (0: none): the
+ *                        one being moved
  * @return int[]
  */
-function pg_booking_agenda_free_slots($service, $staff, $day, $now)
+function pg_booking_agenda_free_slots($service, $staff, $day, $now, $except = 0)
 {
     $zone = date_default_timezone_get();
 
@@ -810,6 +812,7 @@ function pg_booking_agenda_free_slots($service, $staff, $day, $now)
         LEFT JOIN booking_services ON booking_services.id = bookings.service_id
         WHERE bookings.staff_id = '" . (int) $staff['id'] . "'
             AND bookings.start_at < '" . $window_until . "' AND bookings.end_at > '" . $window_from . "'
+            AND bookings.id <> '" . (int) $except . "'
             AND bookings.status <> 'cancelled'");
 
     return pg_booking_agenda_free_from_rows($service, $staff, $day, $rows, pg_booking_agenda_ws_busy($staff['user_id'], $window_from, $window_until, $staff['exceptions']), $now, $zone);
