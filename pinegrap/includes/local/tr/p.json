@@ -1021,6 +1021,7 @@
     "Payment methods": "Ödeme yöntemleri",
     "Payment methods (a table body: one row per method switched on in the store settings)": "Ödeme yöntemleri (tablo gövdesi: mağaza ayarlarında açık her yöntem için bir satır)",
     "Payment methods (radio buttons, per site setting)": "Ödeme Yöntemleri (radyo düğmeleri, site ayarına göre)",
+    "Payment methods the checkout does not offer now": "Ödeme adımında şu an sunulmayan ödeme yöntemleri",
     "Payment needs your confirmation": "Ödeme onayınızı bekliyor",
     "Payment on delivery": "Kapıda ödeme",
     "Payment pending on PayPal": "PayPal ödemesi beklemede",

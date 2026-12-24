@@ -23,6 +23,7 @@ if (!validate_erp_access($user, 'settings')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/auto_receipts.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_settings');
 
@@ -57,7 +58,10 @@ $card_forms = array(
     'remainder' => array('#erp_remainder', lang('The limit for small remainders was saved.')),
     'efatura_threshold' => array('#erp_efatura_threshold', lang('The e-Fatura thresholds were saved.')),
     'stock_plan' => array('#erp_stock_plan', lang('The Stock Planning settings were saved.')),
+    'auto_receipts' => array('#erp_auto_receipts_card', lang('The automatic receipt settings were saved.')),
 );
+
+pg_request_single_values(array('auto_receipts'));
 
 foreach ($card_forms as $card => $card_form) {
 
@@ -74,7 +78,7 @@ foreach ($card_forms as $card => $card_form) {
             go($self_url);
         }
 
-        $saved = erp_settings_cards_save($_POST, array($card));
+        $saved = ($card === 'auto_receipts') ? erp_auto_receipts_save($_POST) : erp_settings_cards_save($_POST, array($card));
 
         if (!$saved['success']) {
             $liveform->mark_error($saved['field'], h($saved['error']));
@@ -343,6 +347,8 @@ if ($stock_plan_fields !== '') {
             </form>';
 }
 
+$output_auto_receipts = $can_site_settings ? '' : erp_auto_receipts_card();
+
 if (!$can_site_settings && erp_late_fee_ready()) {
     $output_late_fee = '
             <form action="erp_settings.php" method="post" id="erp_late_fee" class="card my-7">
@@ -425,6 +431,10 @@ if (!$can_site_settings) {
         $guide_face = pg_accounting_fold_face($guide_card);
         $output_guides .= pg_accounting_guide_drawer($guide_card, (string) ($guide_face['name'] ?? ''), pg_accounting_guide_body($guide_entries));
     }
+
+    if ($output_auto_receipts !== '') {
+        $output_guides .= pg_accounting_guide_drawer('auto-receipts', lang('Automatic receipts'), pg_accounting_guide_body(erp_auto_receipts_guide()));
+    }
 }
 
 // Read in the status column: each document, whether it prints a saved
@@ -489,6 +499,8 @@ echo pg_page_shell(array(
 ' . $output_remainder . '
 ' . $output_efatura_threshold . '
 ' . $output_stock_plan . '
+
+' . $output_auto_receipts . '
 
             <form name="form" id="erp_template" action="erp_settings.php" method="post" class="card my-7">
                 ' . get_token_field() . '
