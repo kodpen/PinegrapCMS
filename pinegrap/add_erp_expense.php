@@ -398,7 +398,7 @@ if (!$_POST) {
             ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
 
-            <form name="form" action="add_erp_expense.php' . h($form_query) . '" method="post" enctype="multipart/form-data" id="erp_expense_form" data-decimal-comma="' . (erp_decimal_comma() ? '1' : '0') . '" data-whole-currencies="' . h(erp_invoice_form_whole_currencies(erp_base_currency(), $fx_on ? erp_invoice_form_keep_currency(erp_fx_currency_options(), $existing) : array())) . '">
+            <form name="form" action="add_erp_expense.php' . h($form_query) . '" method="post" enctype="multipart/form-data" id="erp_expense_form" data-decimal-comma="' . (erp_decimal_comma() ? '1' : '0') . '" data-currency-steps="' . h(json_encode((object) erp_invoice_form_currency_steps(array_merge(array(erp_base_currency(), $existing['currency'] ?? ''), array_values(erp_fx_currency_options()))))) . '">
                 ' . get_token_field() . pg_form_saved_once_field() . '
                 ' . (($id > 0) ? '<input type="hidden" name="id" value="' . $id . '" />' : '') . '
                 <div class="row">
@@ -528,9 +528,9 @@ if (!$_POST) {
     }
     // The smallest unit of the chosen currency in hundredths: 100 for one
     // without decimals (pg_currency_minor_step()).
-    var wholeCurrencies = (form.getAttribute("data-whole-currencies") || "").split(" ");
+    var currencySteps = JSON.parse(form.getAttribute("data-currency-steps") || "{}") || {};
     function smallestUnit() {
-        return wholeCurrencies.indexOf(form.currency ? form.currency.value : ' . json_encode(erp_base_currency()) . ') >= 0 ? 100 : 1;
+        return Number(currencySteps[form.currency ? form.currency.value : ' . json_encode(erp_base_currency()) . ']) || 1;
     }
     function money(value) {
         // A whole amount of a currency without a smaller unit prints none.
