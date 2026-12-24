@@ -1905,7 +1905,7 @@ function local_sale_render_recent($user)
         "SELECT o.id, o.order_number, o.order_date, o.total, o.contact_id,
                 c.first_name, c.last_name, c.company, c.email_address,
                 (SELECT COUNT(*) FROM order_items oi WHERE oi.order_id = o.id) AS item_count"
-        . ($erp ? ", o.erp_invoice_id, o.erp_account_id, i.full_number AS invoice_number, a.title AS account_title" : "") . "
+        . ($erp ? ", o.erp_invoice_id, o.erp_account_id, " . (pg_schema_has('orders', 'erp_invoiced_outside') ? 'o.erp_invoiced_outside' : '0') . " AS erp_invoiced_outside, i.full_number AS invoice_number, a.title AS account_title" : "") . "
          FROM orders o
          LEFT JOIN contacts c ON c.id = o.contact_id"
         . ($erp ? "
@@ -1938,6 +1938,9 @@ function local_sale_render_recent($user)
                 $invoice = $can_erp
                     ? '<a class="badge theme-success text-decoration-none" href="edit_erp_invoice.php?id=' . (int) $row['erp_invoice_id'] . '">' . $number . '</a>'
                     : '<span class="badge theme-success">' . $number . '</span>';
+            } elseif ((int) $row['erp_invoiced_outside'] === 1) {
+                // Its order screen issues an invoice all the same, asked first.
+                $invoice = pg_pill(lang('Invoiced outside Pinegrap'));
             } else {
                 $invoice = '<button type="button" class="btn btn-sm btn-outline theme-success no-submit" data-sale-invoice="' . (int) $row['id'] . '"><i class="bi bi-receipt me-1" aria-hidden="true"></i>' . lang('Issue the Invoice') . '</button>';
             }

@@ -3972,6 +3972,7 @@
     "Completed orders over visits": "Tamamlanan siparişlerin ziyaretlere oranı",
     "Completed orders that are linked to a contact and have not been invoiced yet.": "Tamamlanmış, bir kişiye bağlı ve henüz faturalanmamış siparişler.",
     "Completed orders that are linked to a contact or an account and have not been invoiced yet. Orders still awaiting payment are marked.": "Tamamlanmış, bir kişiye ya da cariye bağlı ve henüz faturalanmamış siparişler. Ödemesi beklenenler işaretlidir.",
+    "Completed orders that have no invoice here, and why some of them do not wait for one.": "Burada faturası olmayan tamamlanmış siparişler ve bir kısmının neden fatura beklemediği.",
     "Completed orders without an invoice": "Faturası kesilmemiş tamamlanan siparişler",
     "Completed the course {var:1}": "{var:1} kursunu tamamladı",
     "Completing a form sends its e-mails, as it does for a single form. A form with an empty required field is left as it is.": "Tamamlanan her form, tek tek tamamlandığında olduğu gibi e-postalarını gönderir. Zorunlu alanı boş olan form olduğu gibi bırakılır.",

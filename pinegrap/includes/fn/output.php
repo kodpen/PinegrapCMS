@@ -5711,6 +5711,7 @@ function output_menu($properties = false)
         case 'erp_profitability.php':
         case 'erp_vat_report.php':
         case 'add_erp_invoice.php':
+        case 'erp_orders_to_invoice.php':
         case 'add_erp_manual_invoice.php':
         case 'edit_erp_invoice_draft.php':
         case 'add_erp_return.php':

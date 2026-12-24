@@ -166,6 +166,9 @@ function erp_notice_sentence($key, $vars = array())
         case 'order_invoiced':
             return lang('This order has already been invoiced.');
 
+        case 'order_invoiced_outside':
+            return lang('This order is marked as invoiced outside Pinegrap. Issue its invoice from the Invoice and delivery documents card of the order, which asks first.');
+
         case 'order_busy':
             return lang('This order is being invoiced right now. Look at it again in a moment.');
 

@@ -97,6 +97,8 @@ if ($_POST) {
 $lines = erp_waybill_lines($waybill_id);
 $invoice_state = erp_waybill_invoice_state($waybill);
 $is_cancelled = ((string) $waybill['status'] === 'cancelled');
+// Its order was invoiced outside Pinegrap: the note asks for no invoice here.
+$order_outside = ($invoice_state === 'none') && erp_order_is_outside((int) $waybill['order_id']);
 
 $empty = '<span class="fg-secondary">&mdash;</span>';
 
@@ -109,6 +111,8 @@ if ($is_cancelled) {
     $output_state = '<span class="fg-success">' . lang('Invoiced') . '</span>';
 } elseif ($invoice_state === 'draft') {
     $output_state = '<span class="fg-warning">' . lang('Invoice drafted') . '</span>';
+} elseif ($order_outside) {
+    $output_state = '<span class="fg-secondary">' . lang('Invoiced outside Pinegrap') . '</span>';
 } else {
     $output_state = '<span class="fg-primary">' . lang('Not yet invoiced') . '</span>';
 }
@@ -147,7 +151,7 @@ $ship_to_line = erp_waybill_place_line(array(
 // Nothing left to do once the note is cancelled or its invoice stands. A
 // note whose invoice is only drafted can still be cancelled together with
 // the draft, but not from here: the draft says what it is billing.
-$can_invoice = (!$is_cancelled && ($invoice_state === 'none'));
+$can_invoice = (!$is_cancelled && ($invoice_state === 'none') && !$order_outside);
 $can_cancel = (!$is_cancelled && ($invoice_state === 'none'));
 
 // Where it was talked about in the workspace, and the tasks about it.

@@ -15352,6 +15352,9 @@ function _order_has_shipped($order_id)
  *                            'bookings' => bookings point at their deposit
  *                            order (pg_booking_deposit_ready());
  *                            'order_id' => ask about this order alone;
+ *                            'outside' => orders.erp_invoiced_outside
+ *                            exists: an order invoiced outside Pinegrap is
+ *                            left out as one invoiced here is;
  *                            'limit' => orders placed before it are left
  *                            out, 0 (not known) leaves out every order
  * @return string
@@ -15367,6 +15370,7 @@ function pg_offline_payment_cancel_sql($cancel_before, $on_account, $limit, $cod
             AND (orders.status = 'complete')
             AND (orders.order_date < '" . (int) $cancel_before . "')
             AND (COALESCE(orders.erp_invoice_id, 0) = 0)
+            " . (!empty($facts['outside']) ? 'AND (orders.erp_invoiced_outside = 0)' : '') . "
             " . ($on_account ? 'AND (orders.erp_on_account = 0)' : '') . "
             " . ($cod_event_on ? 'AND NOT ' . pg_order_is_cod_sql(true, $on_account) : '') . "
             AND NOT EXISTS (SELECT 1 FROM shipping_tracking_numbers WHERE (shipping_tracking_numbers.order_id = orders.id) AND (TRIM(shipping_tracking_numbers.number) != ''))
