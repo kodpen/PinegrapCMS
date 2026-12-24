@@ -22,15 +22,18 @@
  *             is set to 0 until the outcome is settled.
  *   waiting   the store cannot ask for the payment: the stored card is
  *             sealed with another encryption key (a backup restored on
- *             another installation), or its payment service has no keys here
- *             or refuses them. Not the customer's failure, so the row stays
+ *             another installation), its payment service has no keys here,
+ *             refuses them or was not reached, or the store could not make
+ *             the charge. Not the customer's failure, so the row stays
  *             as it is, nobody but the staff is told, and it is charged once
- *             the key is back.
+ *             it can be asked for.
  *
  * Each row is charged under a named database lock and read again inside it,
  * and its update is conditional on the values read, so two runs at once
- * never charge one renewal twice. A run cut short before the update keeps
- * next_charge_at, and the driver's idempotency key repeats the same attempt.
+ * never charge one renewal twice. A charge is written down before it is sent
+ * (includes/fn/subscription_renewal_ask.php): a run cut short before the
+ * update, and a row held without an answer, ask the service about that charge
+ * before anything else.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -218,7 +221,9 @@ function pg_subscription_renewal_wait_reason($row, array $io)
  * (pg_ops_alert_clean_detail()).
  *
  * @param int    $waiting
- * @param string $reason card, missing or refused
+ * @param string $reason card, missing, refused, unreached, unsent (the
+ *                       request for the charge was not taken) or order (the
+ *                       first order is gone)
  * @param string $driver the driver whose keys they wait for
  * @return string
  */
@@ -234,6 +239,27 @@ function pg_subscription_renewals_waiting_line($waiting, $reason = 'card', $driv
     if ($reason === 'missing') {
         return lang(array(
             'string' => 'Subscriptions waiting for their renewal: {var:1}. The keys of {var:2} are missing on this site. Nothing was charged and no customer was told. They go on once the keys are entered again.',
+            'vars'   => array((int) $waiting, pg_subscription_driver_name($driver)),
+        ));
+    }
+
+    if ($reason === 'unreached') {
+        return lang(array(
+            'string' => 'Subscriptions waiting for their renewal: {var:1}. {var:2} could not be reached from this site for the second day. Nothing was charged and no customer was told. They go on once it answers.',
+            'vars'   => array((int) $waiting, pg_subscription_driver_name($driver)),
+        ));
+    }
+
+    if ($reason === 'unsent') {
+        return lang(array(
+            'string' => 'Subscriptions waiting for their renewal: {var:1}. {var:2} did not take the request for the payment, so no card was asked and no customer was told. The reason is in the history of each subscription.',
+            'vars'   => array((int) $waiting, pg_subscription_driver_name($driver)),
+        ));
+    }
+
+    if ($reason === 'order') {
+        return lang(array(
+            'string' => 'Subscriptions waiting for their renewal: {var:1}. Their first order or its line is not on this site any more. Nothing is sent to {var:2} and no customer is told. Cancel those that should not go on.',
             'vars'   => array((int) $waiting, pg_subscription_driver_name($driver)),
         ));
     }
@@ -285,7 +311,8 @@ function pg_paypal_recurring_profile_ended($response)
  * What a charge_renewal() answer (pg_payment_answer()) means for the row.
  *
  * @param array $answer
- * @return string paid | pending | confirm | unclear | failed
+ * @return string paid | pending | confirm | unclear | failed (the service
+ *                refused the card) | unsent (the card was never asked)
  */
 function pg_subscription_renewal_outcome($answer)
 {
@@ -311,7 +338,10 @@ function pg_subscription_renewal_outcome($answer)
         return 'unclear';
     }
 
-    return !empty($answer['unclear']) ? 'unclear' : 'failed';
+    $charge = empty($answer['unclear']) ? (string) ($answer['charge'] ?? '') : '';
+
+    // A driver that does not say what became of the charge cannot tell.
+    return ($charge === 'refused') ? 'failed' : (($charge === 'unsent') ? 'unsent' : 'unclear');
 }
 
 /**
@@ -713,10 +743,14 @@ function pg_subscription_renewal_status_after($row, $plan)
  *                  (writes the new card to one that followed); open (the
  *                  opposite of seal); today (the product's price and tax rate now)
  *                  for the price notices; settled (whether the affiliates'
- *                  profiles are in the shop's base currency)
+ *                  profiles are in the shop's base currency); sent_open,
+ *                  sent_write, sent_close and unsent_since
+ *                  (pg_subscription_renewal_ask_io()); ask (the driver's
+ *                  renewal_result()); waited (told why a row waits)
  * @return string the outcome, 'skipped' when another run holds the row, it
  *                is no longer due or the profiles are not settled, 'waiting' when its card is sealed with
- *                another key or its service's keys are missing or refused, 'refused' when it cannot be charged,
+ *                another key, its service's keys are missing or refused, the
+ *                service was not reached or the store could not make the charge,
  *                'ended' when the line's number of payments was reached
  */
 function pg_subscription_renewal_run_row($id, $now, array $io)
@@ -766,14 +800,12 @@ function pg_subscription_renewal_run_row($id, $now, array $io)
     if (!is_array($first) || !isset($first['order'], $first['item'])
         || (pg_subscription_renewal_figures($row, $first['item']) === null)) {
         // The first order or its line is gone: no order could be written for
-        // a payment, so nothing is charged and the ladder runs as for a refusal.
-        $plan = pg_subscription_renewal_plan($row, 'failed', array('error' => lang('The subscription\'s first order or its line is missing.')), $now);
-        call_user_func($io['save'], $row, $plan);
-        $event_id = call_user_func($io['event'], $id, $plan['event'], 0, 0, $plan['detail']);
+        // a payment, so nothing is asked for. The store's own lack, never the
+        // customer's failure: the row waits.
+        pg_subscription_renewal_wait($row, 'order', lang('The subscription\'s first order or its line is missing.'), $now, $io);
         call_user_func($io['unlock'], $id);
-        call_user_func($io['mail'], $id, (int) $event_id, $plan['event'], (string) $row['status'], pg_subscription_renewal_status_after($row, $plan), 0, $plan['detail']);
 
-        return 'refused';
+        return 'waiting';
     }
 
     $left = pg_subscription_renewal_payments_left($row, $first['item'], isset($io['paid_count']) ? (int) call_user_func($io['paid_count'], $id) : 0);
@@ -824,7 +856,14 @@ function pg_subscription_renewal_run_row($id, $now, array $io)
         }
     }
 
-    $answer = call_user_func($io['charge'], $row['driver'], $driver_row);
+    list($answer, $charged) = pg_subscription_renewal_charge($row, $driver_row, $now, $io);
+
+    // An earlier run asked for another amount and was cut short: the money it
+    // took is what this renewal records.
+    if ($charged !== (int) $row['amount']) {
+        $row['amount'] = $charged;
+        $new_amount = $charged;
+    }
 
     // The service does not take the site's keys, so no card was asked.
     if (pg_subscription_renewal_keys_refused($answer) !== '') {
@@ -834,6 +873,15 @@ function pg_subscription_renewal_run_row($id, $now, array $io)
     }
 
     $outcome = pg_subscription_renewal_outcome($answer);
+
+    // The card was never asked: no try is counted and the date stays.
+    if ($outcome === 'unsent') {
+        pg_subscription_renewal_wait($row, !empty($answer['raw']['unreached']) ? 'unreached' : 'unsent', (string) ($answer['error'] ?? ''), $now, $io);
+        call_user_func($io['unlock'], $id);
+
+        return 'waiting';
+    }
+
     $plan = pg_subscription_renewal_plan($row, $outcome, $answer, $now, $first['item'], $left === 1);
 
     if ($outcome === 'paid') {
@@ -878,6 +926,11 @@ function pg_subscription_renewal_run_row($id, $now, array $io)
     }
 
     $event_id = call_user_func($io['event'], $id, $plan['event'], $order_id, ($outcome === 'paid') ? (int) $row['amount'] : 0, $plan['detail']);
+
+    if (in_array($outcome, array('paid', 'failed'), true)) {
+        pg_subscription_renewal_sent_close($id, $io);
+    }
+
     call_user_func($io['unlock'], $id);
 
     // After the lock is let go: the mail renders a page, and the row has
@@ -894,7 +947,7 @@ function pg_subscription_renewal_run_row($id, $now, array $io)
  */
 function pg_subscription_renewal_io()
 {
-    return array(
+    return pg_subscription_renewal_ask_io() + array(
         'lock' => function ($id, $wait = 0) {
             return (int) db_value("SELECT GET_LOCK('" . e('pg_subscription_renewal_' . (int) $id) . "', " . (int) $wait . ")") === 1;
         },
@@ -989,7 +1042,7 @@ function pg_subscription_renewal_first_order($row)
         . (pg_schema_has('orders', 'market_id') ? ', market_id' : '');
 
     $order = db_item("SELECT
-            id, user_id, contact_id, payment_method, currency_code" . $currency_columns . ",
+            id, reference_code, user_id, contact_id, payment_method, currency_code" . $currency_columns . ",
             billing_salutation, billing_first_name, billing_last_name, billing_company,
             billing_address_1, billing_address_2, billing_city, billing_state,
             billing_zip_code, billing_country, billing_phone_number, billing_fax_number,
@@ -1614,8 +1667,15 @@ function pg_subscription_renewal_confirmed($driver, $id, $answer, $now, $io = nu
     }
 
     $row = call_user_func($io['read'], $id);
+    $about = pg_subscription_renewal_message_about($answer, $row, $io);
 
-    if (!pg_subscription_renewal_is_held($row, $driver)) {
+    if ($about === 'foreign') {
+        call_user_func($io['unlock'], $id);
+
+        return 'nothing';
+    }
+
+    if (($about !== 'held') || !pg_subscription_renewal_is_held($row, $driver)) {
         // A payment of this driver's row that no renewal holds: the row was
         // cancelled while it waited for the customer's confirmation, and the
         // customer confirmed afterwards. The cron's own paid charge is held
@@ -1651,6 +1711,10 @@ function pg_subscription_renewal_confirmed($driver, $id, $answer, $now, $io = nu
     // The money was taken: a row already past its number ends with it.
     $plan = pg_subscription_renewal_plan($row, 'paid', $answer, $now, $first['item'], ($left === 0) || ($left === 1));
 
+    if (isset($io['open'], $io['seal'])) {
+        $plan['fields'] += pg_subscription_renewal_card_fields($answer, (string) call_user_func($io['open'], $row['card_ref'] ?? ''), $io['seal']);
+    }
+
     call_user_func($io['save'], $row, $plan);
 
     $order_id = (int) call_user_func($io['write_order'], $row, $first, $answer, $now);
@@ -1660,6 +1724,7 @@ function pg_subscription_renewal_confirmed($driver, $id, $answer, $now, $io = nu
     }
 
     $event_id = call_user_func($io['event'], $id, 'renewed', $order_id, (int) $row['amount'], '', (string) ($answer['transaction_id'] ?? ''));
+    pg_subscription_renewal_sent_close($id, $io);
     call_user_func($io['unlock'], $id);
     call_user_func($io['mail'], $id, (int) $event_id, 'renewed', (string) $row['status'], pg_subscription_renewal_status_after($row, $plan), $order_id, '');
 
@@ -1691,7 +1756,7 @@ function pg_subscription_renewal_held_failed($driver, $id, $answer, $now, $io = 
 
     $row = call_user_func($io['read'], $id);
 
-    if (!pg_subscription_renewal_is_held($row, $driver)) {
+    if (!pg_subscription_renewal_is_held($row, $driver) || (pg_subscription_renewal_message_about($answer, $row, $io) !== 'held')) {
         call_user_func($io['unlock'], $id);
 
         return 'nothing';
@@ -1701,6 +1766,7 @@ function pg_subscription_renewal_held_failed($driver, $id, $answer, $now, $io = 
 
     call_user_func($io['save'], $row, $plan);
     $event_id = call_user_func($io['event'], $id, $plan['event'], 0, 0, $plan['detail']);
+    pg_subscription_renewal_sent_close($id, $io);
     call_user_func($io['unlock'], $id);
     call_user_func($io['mail'], $id, (int) $event_id, $plan['event'], (string) $row['status'], pg_subscription_renewal_status_after($row, $plan), 0, $plan['detail']);
 
@@ -1843,23 +1909,38 @@ function pg_subscription_renewal_holds_run($now, array $io, $limit = 200)
  * rows (the job comes back the next day for the rest). A row that waits for
  * a key stays due and is the oldest at every run: it is passed over without
  * counting towards the limit, and the walk goes on past the limit so that
- * every one of them is counted. A service that refused the site's keys once
- * is not asked again in this run.
+ * every one of them is counted. A service that refused the site's keys once,
+ * or was not reached three times in a row, is not asked again in this run.
+ * The rows held without an answer come first: the service is asked about
+ * their charge before anything else is charged.
  *
  * @param int   $now
  * @param int   $limit
  * @param array $io pg_subscription_renewal_io()
  * @return array outcome => count, done: the rows tried, waits: driver =>
- *               reason => count of the waiting rows ('' for the card reason)
+ *               reason => count of the waiting rows ('' for the card reason),
+ *               again: driver => reason => true when one of them waited on an
+ *               earlier day too, unanswered: driver => ids of the held rows
+ *               whose charge the service said nothing about
  */
 function pg_subscription_renewals_charge_due($now, $limit, array $io)
 {
-    $counts = array('paid' => 0, 'failed' => 0, 'confirm' => 0, 'pending' => 0, 'unclear' => 0, 'refused' => 0, 'skipped' => 0, 'ended' => 0, 'waiting' => 0, 'done' => 0, 'waits' => array());
+    $counts = array('paid' => 0, 'failed' => 0, 'confirm' => 0, 'pending' => 0, 'unclear' => 0, 'refused' => 0, 'skipped' => 0, 'ended' => 0, 'waiting' => 0, 'done' => 0, 'waits' => array(), 'again' => array(), 'unanswered' => array());
     $after_at = 0;
     $after_id = 0;
     $refused = array();
     $keys = '';
+    $waited = array();
+    $unreached = array();
     $charge = $io['charge'];
+
+    if (isset($io['held'])) {
+        $counts['unanswered'] = pg_subscription_renewals_ask_held($now, $io);
+    }
+
+    $io['waited'] = function ($reason, $again) use (&$waited) {
+        $waited = array($reason, $again);
+    };
 
     $io['charge'] = function ($driver, $driver_row) use ($charge, &$refused, &$keys) {
         $answer = call_user_func($charge, $driver, $driver_row);
@@ -1890,6 +1971,8 @@ function pg_subscription_renewals_charge_due($now, $limit, array $io)
 
             if (($reason === '') && isset($refused[$driver])) {
                 $reason = 'refused';
+            } elseif (($reason === '') && (($unreached[$driver] ?? 0) >= 3)) {
+                $reason = 'unreached';
             }
 
             if ($reason !== '') {
@@ -1902,7 +1985,15 @@ function pg_subscription_renewals_charge_due($now, $limit, array $io)
             }
 
             $keys = '';
+            $waited = array();
             $outcome = pg_subscription_renewal_run_row($after_id, $now, $io);
+            $unreached[$driver] = (($waited[0] ?? '') === 'unreached') ? ($unreached[$driver] ?? 0) + 1 : 0;
+
+            if ($waited !== array()) {
+                $wait($driver, $waited[0]);
+                $counts['again'][$driver][$waited[0]] = $waited[1] || !empty($counts['again'][$driver][$waited[0]]);
+                continue;
+            }
 
             if (($outcome === 'waiting') && ($keys !== '')) {
                 $wait($driver, 'refused');
@@ -1940,6 +2031,12 @@ function pg_subscription_renewals_run($now, $limit = 200)
 
     foreach ($counts['waits'] as $driver => $reasons) {
         foreach ($reasons as $reason => $waiting) {
+            // One day without an answer is not worth a word: the next run asks
+            // again.
+            if (in_array($reason, array('unreached', 'unsent', 'order'), true) && empty($counts['again'][$driver][$reason])) {
+                continue;
+            }
+
             $line = pg_subscription_renewals_waiting_line($waiting, $reason, (string) $driver);
 
             // Each reason is told on its own: keys that go missing in the
@@ -1954,12 +2051,15 @@ function pg_subscription_renewals_run($now, $limit = 200)
         }
     }
 
+    pg_subscription_renewals_unanswered_alert($counts['unanswered']);
+
     // A held renewal no outcome came for ends as the ladder's last step does.
     $counts['ended'] += pg_subscription_renewal_holds_run($now, $io, $limit);
 
-    // A row whose service refused the keys waits like one without them.
+    // A row whose service refused the keys, or was not reached, waits like one
+    // without them.
     $io['keys_missing'] = function ($driver) use ($counts) {
-        return isset($counts['waits'][$driver]['refused']) || pg_subscription_renewal_keys_missing($driver);
+        return isset($counts['waits'][$driver]['refused']) || isset($counts['waits'][$driver]['unreached']) || pg_subscription_renewal_keys_missing($driver);
     };
 
     pg_subscription_price_notices_run($now, $io);

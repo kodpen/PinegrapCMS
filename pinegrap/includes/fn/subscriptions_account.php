@@ -435,6 +435,9 @@ function pg_subscription_customer_event_label($kind)
             return lang('Started');
         case 'renewed':
             return lang('Renewed');
+        case 'renewal_sent':
+        case 'renewal_unsent':
+            return lang('Payment in progress');
         case 'renewal_failed':
             return lang('Payment failed');
         case 'confirm_needed':

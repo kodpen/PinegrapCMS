@@ -3480,6 +3480,7 @@
     "{var:1}–{var:2} cm": "{var:1}–{var:2} cm",
     "{var:1}–{var:2} of {var:3}": "{var:1}–{var:2} / {var:3}",
     "{var:1}–{var:2}%": "%{var:1}–{var:2}",
+    "{var:2} gives no answer about the renewal payment of subscription {var:1}. It may have been taken; nothing more is charged. Look at the service's own screen: without an answer it ends {var:3} days after the charge.": "{var:2}, {var:1} aboneliğinin yenileme ödemesi için yanıt vermiyor. Para alınmış olabilir; yeni tahsilat yapılmıyor. Hizmetin kendi ekranına bakın: yanıt gelmezse abonelik tahsilattan {var:3} gün sonra biter.",
     "{var:2} waits for {var:1}.": "{var:2}, {var:1} kutusunu bekler.",
     "{var:2} was removed by {var:1}": "{var:1}, {var:2} kişisini çıkardı",
     "{var} (heading)": "{var} (başlık)",
