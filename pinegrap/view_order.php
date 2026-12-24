@@ -2776,6 +2776,7 @@ if (!$_POST) {
 
     // The head: the order's number with its copy button and the order,
     // payment and shipping pills; the grey line; the toolbar at the right.
+    $head_addresses = pg_order_addresses_refunded($head_addresses, pg_order_refunded_units(array($id)));
     $head_states = pg_order_view_states($head_order, $head_addresses, date('Y-m-d'));
 
     // A counter sale whose invoice the till did not settle in full is not

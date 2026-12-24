@@ -1084,29 +1084,46 @@ function pg_order_print_lines(array $items, $order_date, $clearcommerce = false)
 }
 
 /**
- * How far one address of an order has gone: 'returned' when the carrier is
- * bringing back, or brought back, every parcel of it, whatever its dates say
- * (the delivery date starts as the checkout's estimate); 'delivered' when its
- * delivery date is today or before or every parcel is delivered; 'shipped' when its
- * ship date is today or before, it has a parcel, or every line that keeps a
- * shipped quantity has it full; 'partial' when some shipped quantity is
- * above zero; else 'none'.
+ * The units of an order line that have left: its shipped quantity where one
+ * was typed, a typed 0 too; else the whole line once its address has a parcel
+ * with a number; else none. No date is read. Pure.
  *
- * @param array  $address ship_date, delivery_date (Y-m-d, '0000-00-00' when
- *                        empty), lines (quantity, shipped_quantity,
- *                        show_shipped_quantity), parcels (status strings)
- * @param string $today   Y-m-d
+ * @param array $line       quantity, shipped_quantity, show_shipped_quantity
+ * @param bool  $has_parcel its address has a numbered parcel
+ * @return int
+ */
+function pg_order_line_shipped_units(array $line, $has_parcel)
+{
+    if (!empty($line['show_shipped_quantity'])) {
+        return (int) ($line['shipped_quantity'] ?? 0);
+    }
+
+    return $has_parcel ? (int) ($line['quantity'] ?? 0) : 0;
+}
+
+/**
+ * How far one address of an order has gone, by its parcels and shipped
+ * quantities: 'returned' when the carrier is bringing back, or brought back,
+ * every parcel of it; 'delivered' when every parcel is delivered and no
+ * quantity is left to ship; 'shipped' when it has a parcel or every line's
+ * shipped quantity is full; 'partial' when some shipped quantity is above
+ * zero; else 'none'.
+ *
+ * The ship and delivery date are not read: checkout writes its estimates
+ * into the columns staff type real days into, so a date alone proves nothing.
+ *
+ * What of a line has left is pg_order_line_shipped_units(): a line with no
+ * quantity typed went with its address's parcel, as on the customer's
+ * timeline (pg_shipment_timeline_steps()); without a parcel it has still to
+ * leave. A unit refunded before it was sent is not left to ship. pg_order_list_quick_sql() is the same rule in SQL.
+ *
+ * @param array $address lines (quantity, shipped_quantity,
+ *                       show_shipped_quantity, refunded when some units were:
+ *                       pg_order_addresses_refunded()), parcels (status strings)
  * @return string
  */
-function pg_order_view_address_shipping(array $address, $today)
+function pg_order_view_address_shipping(array $address)
 {
-    $today = (string) $today;
-    $on_or_before = function ($date) use ($today) {
-        $date = (string) $date;
-
-        return (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) && ($date !== '0000-00-00') && (strcmp($date, $today) <= 0);
-    };
-
     $parcels = isset($address['parcels']) && is_array($address['parcels']) ? array_values($address['parcels']) : array();
     $all_delivered = ($parcels !== array());
     $all_returned = $all_delivered;
@@ -1123,30 +1140,24 @@ function pg_order_view_address_shipping(array $address, $today)
         return 'returned';
     }
 
-    if ($on_or_before($address['delivery_date'] ?? '') || $all_delivered) {
-        return 'delivered';
-    }
-
-    // Only lines that keep a shipped quantity (a shippable product) count.
-    $counted = 0;
-    $full = 0;
-    $begun = false;
     $lines = isset($address['lines']) && is_array($address['lines']) ? $address['lines'] : array();
+    $left_to_ship = false;
+    $begun = false;
     foreach ($lines as $line) {
-        if (empty($line['show_shipped_quantity'])) {
-            continue;
+        $sent = pg_order_line_shipped_units($line, $parcels !== array());
+        if ($sent + (int) ($line['refunded'] ?? 0) < (int) ($line['quantity'] ?? 0)) {
+            $left_to_ship = true;
         }
-        $counted++;
-        $shipped = (int) ($line['shipped_quantity'] ?? 0);
-        if ($shipped >= (int) ($line['quantity'] ?? 0)) {
-            $full++;
-        }
-        if ($shipped > 0) {
+        if ($sent > 0) {
             $begun = true;
         }
     }
 
-    if ($on_or_before($address['ship_date'] ?? '') || ($parcels !== array()) || (($counted > 0) && ($full === $counted))) {
+    if ($all_delivered && !$left_to_ship) {
+        return 'delivered';
+    }
+
+    if (($parcels !== array()) || ($begun && !$left_to_ship)) {
         return 'shipped';
     }
 
@@ -1188,7 +1199,7 @@ function pg_order_status_pill($status)
  *                          gift_card_short (absent: none),
  *                          part_payment pg_order_part_payment() (absent: none)
  * @param array  $addresses ship_to_id => see pg_order_view_address_shipping()
- * @param string $today     Y-m-d
+ * @param string $today     Y-m-d; no pill reads it, a date proves nothing
  * @return array order, payment, shipping, addresses (ship_to_id => pill)
  */
 function pg_order_view_states(array $order, array $addresses, $today)
@@ -1249,7 +1260,7 @@ function pg_order_view_states(array $order, array $addresses, $today)
     $address_pills = array();
     $count = array('delivered' => 0, 'shipped' => 0, 'returned' => 0, 'partial' => 0, 'none' => 0);
     foreach ($addresses as $ship_to_id => $address) {
-        $state = pg_order_view_address_shipping(is_array($address) ? $address : array(), $today);
+        $state = pg_order_view_address_shipping(is_array($address) ? $address : array());
         $count[$state]++;
         $address_pills[$ship_to_id] = $words[$state];
     }

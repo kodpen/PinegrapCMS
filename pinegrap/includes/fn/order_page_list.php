@@ -577,21 +577,18 @@ function pg_order_page_list_pill_search(array $filter)
     $refunded = pg_schema_has('orders', 'refunded_amount') ? 'orders.refunded_amount' : '0';
     $short = $short_ready ? pg_order_gift_card_short_waits_sql('orders') : '(1 = 0)';
     $quick = function ($name) use ($filter) {
-        return pg_order_list_quick_sql($name, $filter['today'], $filter['paid_known'], $filter['status_ready'], false);
+        return pg_order_list_quick_sql($name, $filter['today'], $filter['paid_known'], $filter['status_ready'], false, null, null, $filter['notes_known'] ?? null);
     };
 
     $payment = pg_order_page_list_payment_word_sql($filter['paid_known'], $on_account, $refunded, $short, $quick('awaiting_payment'));
 
-    // An address counts as begun with a date that has come, a parcel with a
-    // number, or a counted line partly sent.
-    $due = function ($column) use ($filter) {
-        return '(ship_to.' . $column . " > '0000-00-00' AND ship_to." . $column . " <= '" . $filter['today'] . "')";
-    };
-    $lines = 'EXISTS (SELECT 1 FROM order_items AS sent LEFT JOIN ship_tos AS ship_to ON ship_to.id = sent.ship_to_id'
+    // An address counts as begun with a parcel that has a number or a counted
+    // line partly sent.
+    $lines = 'EXISTS (SELECT 1 FROM order_items AS sent'
         . " LEFT JOIN shipping_tracking_numbers AS parcel ON parcel.order_id = sent.order_id AND parcel.ship_to_id = sent.ship_to_id AND TRIM(parcel.number) <> ''"
         . ' WHERE sent.order_id = orders.id AND sent.ship_to_id > 0';
     $shipping = 'CASE WHEN ' . $quick('returned') . " THEN 'returned' WHEN " . $quick('delivered') . " THEN 'delivered' WHEN " . $quick('shipped') . " THEN 'shipped'"
-        . ' WHEN ' . $lines . ' AND (parcel.id IS NOT NULL OR ' . $due('ship_date') . ' OR ' . $due('delivery_date')
+        . ' WHEN ' . $lines . ' AND (parcel.id IS NOT NULL'
         . " OR (sent.show_shipped_quantity <> 0 AND sent.shipped_quantity > 0))) THEN 'partial'"
         . " WHEN orders.status <> 'cancelled' AND " . $lines . ") THEN 'none' ELSE '' END";
 
