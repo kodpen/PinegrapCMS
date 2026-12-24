@@ -13,7 +13,7 @@ module: design_template_publish
 - Under the product's name: "Product ID / SKU:" and the code (`__name`), small, wrapping, `dir="ltr"`. Under the text: the list of the product's attributes (`product.attributes`), in a box that goes when the product has none.
 - Not on the card and not in the cart (architect, 2026-12-24). A product without a name shows its code as its heading and in the line.
 - A site that installed the template before keeps its page; the owner adds both from Bind Data and "Lists in a record".
-- Hello, Bookshop, Boutique and Magazine have the same gap and are unchanged; `tests/design_template_starter_add_test.php` holds them to the plain starter.
+- The other 35 templates with a product page open with the plain starter, so they show neither; `tests/design_template_starter_add_test.php` keeps them so until they get the parts too.
 
 ## What happens when a visitor picks another variant?
 - The code follows (`data-pg-bind`), and the attribute list is redrawn for the variant: [[widget-lists-product]].

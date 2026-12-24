@@ -139,6 +139,7 @@ function test_starter_add_editor_twin()
 function test_starter_add_only_the_online_store_names_parts()
 {
 	$with = array();
+	$pages = 0;
 
 	foreach (glob(PG_FUNCTIONS_DIR . '/includes/design_templates/*.php') as $file) {
 		$id = basename($file, '.php');
@@ -150,11 +151,15 @@ function test_starter_add_only_the_online_store_names_parts()
 			}
 		}
 
-		if (in_array($id, array('hello-pinegrap', 'pinegrap-bookshop', 'pinegrap-boutique', 'pinegrap-magazine'), true)) {
-			pg_assert_same('starter', $tpl['widgets']['product_detail']['tree'], $id . ': the starter');
+		foreach ($tpl['widgets'] as $key => $w) {
+			if (pg_sw_widget_kind(isset($w['config']) ? $w['config'] : null) === 'catalog_item_view') {
+				$pages++;
+				pg_assert_same('starter', $w['tree'], $id . '/' . $key . ': the starter');
+			}
 		}
 	}
 
+	pg_assert_true($pages >= 36, 'the templates with a product page were read');
 	pg_assert_same(array('pinegrap-store/product_detail'), $with, 'no other widget');
 
 	$starter = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
