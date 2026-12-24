@@ -1958,7 +1958,9 @@ function ws_ai_step($row)
             return 'done';
         }
 
-        $result = ws_ai_tool_run($row, $state, $name, $call['args']);
+        // A stop for a permission of the application is kept for the card
+        // under the answer (assistant_permission_card.php).
+        $result = ws_ai_permission_stop($row, ws_ai_tool_run($row, $state, $name, $call['args']));
         $held = $held || ws_ai_holds_answer($name, $result);
 
         if (isset($result['error']) && in_array($name, array('propose_task', 'propose_change', 'propose_bulk_change'), true)) {
@@ -7427,3 +7429,6 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_allowance.php');
 
 // A message to Kodpen drafted in the asker's own talk (tools of ws_ai_step()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');
+
+// The card that asks for a permission the application lacks.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_permission_card.php');
