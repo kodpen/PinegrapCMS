@@ -174,6 +174,11 @@ if (empty($idt_result['ok'])) {
 $idt_state['done'] = true;
 $idt_state['parked'] = array();
 
+// This request has no sign-in, so the forms were saved without the upload
+// folders the template names.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_form_folders.php');
+pg_install_form_folders_write();
+
 // The template was the last thing the installation owed: its state (kept while
 // the note waited, so a cut request could still be posted again) ends here.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_owed.php');
