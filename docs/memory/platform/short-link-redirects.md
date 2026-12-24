@@ -4,10 +4,10 @@ description: Redirects are short link options (2026.11.0, 11.0.12): answer 0/301
 ---
 
 ## Why are redirects short links and not a manager of their own?
-- Owner decision 2026-10-19: a separate redirect table and screen (PR #654) was closed; the options moved onto short links, which already own the names at the root of the site (`check_name_availability()`).
+- Owner decision 2026-10-19: a separate redirect table and screen (PR #654) was closed; short links already own the names at the root of the site (`check_name_availability()`).
 
 ## How does a short link answer?
-- `short_links.redirect_code` 0: as always. A page, product group, product or file is shown at the short address; an address elsewhere is sent on (301 when permanent, 302 when timed or one-time, without the visitor's query string).
+- `short_links.redirect_code` 0: as always. A page, product group, product or file is shown at the short address; an address elsewhere is sent on (301 when permanent, 302 when timed or one-time), without the visitor's query but a `t=` for this site; that 301 is `no-cache` (#19052).
 - 301 or 302: `Location` to the destination's own address (`pg_short_link_location()`, language prefix kept), the visitor's query string after the destination's own, the tracking code as `t=` first.
 - A timed or one-time link answers 302 even when saved with 301 (`pg_short_link_status()`): a browser keeps a 301 for good.
 - `router.php` answers an exact name itself, after the firewall like any page (`router_short_link_redirect()`), loading `includes/fn/short_link_redirects.php` alone: the router has no `functions.php` (`router-no-functions-php.md`) and the address builders call no `lang()`.

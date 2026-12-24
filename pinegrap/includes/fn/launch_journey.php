@@ -38,6 +38,8 @@
  *                    is '' for Credit/Debit Card with no gateway chosen
  * - gateway_mode     ECOMMERCE_PAYMENT_GATEWAY_MODE: 'test' or 'live'
  * - shop             bool, the shop is switched on (ECOMMERCE)
+ * - shop_sells       bool, the shop is on and has a product on sale: the
+ *                    journey asks for payments whatever the purpose
  * - booking_hours    bool, bookable hours are set
  * - booking_setup    bool, a bookable service exists (read once the
  *                    booking tables are there)
@@ -135,6 +137,8 @@ function pg_launch_journey_steps($purpose, $facts = array())
     // its booking hours right after its address.
     $purpose = pg_launch_journey_purpose($purpose);
     $booking = (($purpose === 'clinic') || (is_array($facts) && !empty($facts['booking_template']))) ? array('booking_hours') : array();
+    // A site of any other purpose that sells takes payments as a shop does.
+    $payment = (is_array($facts) && !empty($facts['shop_sells'])) ? array('payment_live') : array();
 
     switch ($purpose) {
 
@@ -142,10 +146,10 @@ function pg_launch_journey_steps($purpose, $facts = array())
             return array_merge($first, array('domain_ssl', 'payment_live'), $booking, $tail);
 
         case 'blog':
-            return array_merge($first, array('domain_ssl'), $booking, array('search_open', 'search_tools', 'mail', 'legal', 'backups', 'cron', 'team'));
+            return array_merge($first, array('domain_ssl'), $payment, $booking, array('search_open', 'search_tools', 'mail', 'legal', 'backups', 'cron', 'team'));
 
         default:
-            return array_merge($first, array('domain_ssl'), $booking, $tail);
+            return array_merge($first, array('domain_ssl'), $payment, $booking, $tail);
     }
 }
 

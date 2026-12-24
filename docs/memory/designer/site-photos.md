@@ -28,7 +28,7 @@ module: site_photos
 
 ## How is it wired?
 - The action `designer/site_photos` (`includes/panel/designer.php`, in the page cache's clean list) and the run host's `photos` in `_sdSiteRunHost()`.
-- `alt` is the photo's title, or the words that found it when the title tells nothing (none, a file name, a list of tags) (`pg_site_photos_alt()`). Each photo comes with its kept file's `width` and `height`; `photoFill()` writes them on an image that has no size of its own (the Publish check's `img_no_size`).
+- `alt` is the photo's title, or the words that found it when the title tells nothing (none, a file name, a list of tags) (`pg_site_photos_alt()`). Each photo comes with its kept file's `width` and `height`; `photoFill()` does not write them (`chosen-picture-shape.md`).
 
 ## What about the home page's banner?
 - Drawn on the Artifact Canvas when Pinegrap AI may draw: `designer/site-banner.md`.

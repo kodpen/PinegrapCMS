@@ -15,7 +15,7 @@
 - erp-account-prices.md: ERP account prices (4.94) in the line editor and, with erp_storefront_account_prices (10.59), in the store: the two layers, the campaign rule (erp_storefront_price), where the shop applies them. [decision: decisions-made-product-255.md]
 - erp-account-save-partial-writes.md: Which columns erp_account_save() writes only when given and which it always writes, the full-row rule for every partial update (API PATCH, account sync), the CSV optional-column rule.
 - erp-account-vat-check.md: The ERP account card's tax number checked against VIES on save: when it runs, what each answer does, why an unknown id only warns [decision: decisions-made-product-26.md]
-- erp-account-whole-address.md: The Address of an ERP account holds both address lines of the contact or the order; over 255 characters the account is not opened and the shop is told, so its invoice and e-document lose nothing [decision: decisions-made-product-312.md]
+- erp-account-whole-address.md: The Address of an ERP account holds both address lines of the contact or the order; over 255 characters the account is not opened and the shop is told, so its invoice and e-document lose nothing [decision: decisions-made-product-312.md, decisions-made-schema-89.md]
 - erp-accountant-access-row.md: Accounting › Accountant, "The accountant" row: who is listed, the invitation (role 3, ERP read-only), Send again, Remove access, the Site Log lines, where the accountant lands
 - erp-accountant-pack.md: ERP accountant pack (4.78): the shared xlsx writer, where the ZIP is kept, the link token, the monthly job, and what a new record type must add to the pack. [decision: decisions-made-product-14.md, decisions-made-product-208.md]
 - erp-accountant-screen-hunt.md: The bug hunt of Accounting › Accountant (2026-12-12): four faults fixed (Packs at phone width, the name limit, the invitation sent again, a refused lock date) and #15290, what read clean
@@ -71,6 +71,7 @@
 - erp-document-numbering.md: ERP document numbers: erp_next_number() inside the transaction, the three number styles (4.72), what issue_year holds and why, the series of each document kind, the doc_kind ENUM trap.
 - erp-document-template-css.md: CSS of the ERP document templates that dompdf reads its own way: overflow-wrap anywhere for long words (#11434), never text-transform uppercase
 - erp-document-templates-settings.md: Per-document template settings in erp_settings.php (config.erp_<doc>_template, $documents map, preview) and how placeholder references are built from data.
+- erp-draft-invoice-stale-save.md: Two people on one Draft Invoice: a save or an issue from a screen opened before another save is refused once, what was typed stays, a second press replaces; the digest it compares
 - erp-e-document-guards.md: What stops a cancel under a send in flight and a hand-over to GİB of a cancelled invoice, and why the invoice screen prints a provider's refusal to cancel.
 - erp-edoc-account-autolink.md: Which provider cards ERP › Account sync links to accounts on its own after a read (erp_edoc_accounts_autolink()): active cards only, the shared number rule, what is left to the operator
 - erp-edoc-account-sync-hunt.md: Bug hunt of ERP › Account sync: no empty side aligned over the other, an unread write said, one send per account; what read clean and what is left
@@ -308,6 +309,7 @@
 - erp-transfer-never-came.md: What an order says of a bank transfer that never came (Orders, View Order, My Account): "No payment received" after a cancel, nothing on an order placed before payments were recorded
 - erp-translation-traps.md: Short translation keys that read wrong as ERP labels (Quote, By, From, To, Count, Record, Due, Net, Method) and the longer keys ERP screens use instead.
 - erp-typed-line-numbers.md: How the document editors refuse a signed or lettered quantity or rate and a line amount past the cap
+- erp-typed-rate-stays.md: ERP document forms: a late answer of the server never writes over what was typed meanwhile (exchange rate, zone VAT rate, scanned product); a later request ends an earlier one
 - erp-vat-exemption-send-check.md: The e-document send refuses a 0% VAT line with no exemption code before any request, for every driver (#11983): where the check sits, how the code is resolved and written, why issuing refuses nothing.
 - erp-vat-per-rate-group.md: How the ERP takes a document's VAT, withholding and second tax per rate group, as Paraşüt does (owner decision 2026-10-21), where the rule applies, and where the checkout and charge decisions are kept [decision: here]
 - erp-vat-report-returns-rest.md: A foreign invoice given back in parts cancels out in the ERP VAT report and the accountant pack at each tax rate: which return takes the rounding rest, when none does, how far a filed period moves
@@ -318,7 +320,7 @@
 - erp-waybill-issued-by.md: Which company a delivery note (waybill) PDF names after the Organization details change: the one that issued it; the moment, the shared function with the invoice, what stays today's
 - erp-waybill-missing-addresses-offered.md: Where an order partly noted (some of its addresses have a delivery note, some none) is still offered: the order list of Delivery Notes and the issued invoice; how the 300-row list reads it
 - erp-waybill-per-address-screens.md: The order's documents card (Delivery Note, e-Delivery Note) and New Delivery Note for an order of several addresses: a row each, n / m, the first missing one, the address asked
-- erp-waybill-per-address.md: An order sent to several addresses takes one delivery note for each (erp_waybills.ship_to_id): which lines enter, when a second note is refused, how the invoice is tied, the API's ship_to_id [decision: decisions-made-product-309.md]
+- erp-waybill-per-address.md: An order sent to several addresses takes one delivery note for each (erp_waybills.ship_to_id): which lines enter, when a second note is refused, how the invoice is tied, the API's ship_to_id [decision: decisions-made-product-309.md, decisions-made-schema-89.md]
 - erp-waybill-save-checks.md: What a delivery note's save checks and fills (named invoice, empty recipient, field-level refusals), the one unit list, the list's three invoice states and the shipment-date term (PR #5708).
 - erp-waybills-hunt.md: The bug hunt of the ERP delivery notes (waybills.php, waybill_form.php, the four screens, the drawer, the API): the four faults fixed, what was read clean, what was left
 - erp-wrongly-closed-invoices.md: The warning row above the ERP invoice list for invoices closed with the same figure in the home currency before #18692: what counts, how one is put right by hand, what the period lock does to it [decision: here]

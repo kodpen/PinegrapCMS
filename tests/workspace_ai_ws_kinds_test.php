@@ -118,6 +118,20 @@ function test_ws_ai_wk_plan_data()
 	pg_assert_same(array('error' => 'end_time'), ws_ai_wk_plan_data(array('start_date' => '2026-12-22', 'end_time' => '25:00')), 'a time that is none');
 }
 
+// People, a department, the company, a call and a customer as they are named;
+// what is not named is not sent.
+function test_ws_ai_wk_plan_data_takes_who_it_is_for()
+{
+	$data = ws_ai_wk_plan_data(array('start_date' => '2026-12-22', 'people' => array(3, 5), 'kind' => 'visit', 'contact_id' => 12, 'meeting_url' => 'https://meet.example.com/a'));
+	pg_assert_same(array('people', array(3, 5), 12, 'https://meet.example.com/a'), array($data['scope'], $data['people'], $data['contact_id'], $data['meeting_url']));
+
+	$data = ws_ai_wk_plan_data(array('start_date' => '2026-12-22', 'scope' => 'department', 'department_id' => 4));
+	pg_assert_same(array('department', 4), array($data['scope'], $data['department_id']));
+	pg_assert_true(!array_key_exists('contact_id', $data) && !array_key_exists('meeting_url', $data), 'neither is named');
+
+	pg_assert_same('company', ws_ai_wk_plan_data(array('start_date' => '2026-12-22', 'scope' => 'company'))['scope']);
+}
+
 // A flow run and a mail sent are tier 3: never applied under a leave; a
 // switch, a draft and a row may be.
 function test_ws_ai_wk_run_and_send_always_ask()

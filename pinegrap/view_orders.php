@@ -264,6 +264,7 @@ list(
     'type_rest' => $sql_type_rest,
     'type_without_quick' => $sql_type_without_quick,
     'product_id' => $order_product_id,
+    'product_bundles' => $order_product_bundles,
     'today' => $quick_today,
     'status_ready' => $quick_status_ready,
     'profit_on' => $order_profit_on,
@@ -287,7 +288,10 @@ $output_product_filter = '';
 
 if ($order_product_id > 0) {
     $order_product = db_item("SELECT name, short_description FROM products WHERE id = '" . $order_product_id . "'");
-    $output_product_filter = pg_order_list_product_note_html($order_product_id, (string) ($order_product['short_description'] ?? ''), (string) ($order_product['name'] ?? ''), $list_tab);
+    $order_product_bundled = pg_schema_has('order_item_components')
+        && ((int) db_value("SELECT id FROM order_item_components WHERE product_id = '" . $order_product_id . "' LIMIT 1") > 0);
+    $output_product_filter = pg_order_list_product_note_html($order_product_id, (string) ($order_product['short_description'] ?? ''), (string) ($order_product['name'] ?? ''), $list_tab,
+        $order_product_bundled ? $order_product_bundles : null);
 }
 
 // The question of "Mark Shipped Selected" promises the shipping e-mail only

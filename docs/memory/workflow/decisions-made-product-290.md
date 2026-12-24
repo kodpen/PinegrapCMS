@@ -22,6 +22,6 @@ description: Decisions made, product part 290 (2026-12-23, owner poll 367): chan
 - The writing is a job that goes on where it stopped; until it ends a second change of the base is refused. Its place is kept in `config_text`.
 - The API asks the same: a change of the base that carries no answer is refused while the question applies.
 - Open, for the owner once the count of amounts is in: whether prices, shipping, discount and coupon amounts and minimums are converted by the move. The poll did not ask it.
-- Plan: `plans/base-currency-move.md`.
+- Built (2026-12-23): `commerce/base-currency-overview.md` names the files of the move.
 
-Related: docs/memory/commerce/currency-form-rules.md, docs/memory/commerce/order-charged-currency.md, docs/memory/commerce/markets-overview.md, docs/memory/plans/base-currency-move.md
+Related: docs/memory/commerce/currency-form-rules.md, docs/memory/commerce/order-charged-currency.md, docs/memory/commerce/markets-overview.md

@@ -7,7 +7,10 @@
  * the Artifact Canvas with its layers and its words enter the site's
  * translation. The Studio's draw_picture (designer_ai_picture.php) and
  * POST /files/drawings (includes/api/resources/file_drawings.php) both
- * write through pg_picture_drawing_write().
+ * write through pg_picture_drawing_write(). A font file the words lack is
+ * fetched before the drawing (pg_picture_drawing_render()). A talk's picture
+ * (includes/workspace/assistant_talk_picture.php) is drawn here too and
+ * saved by the talk itself.
  *
  * Words laid over a photo alone stay in the photo's format: the photo is
  * the file's base version and the words are the layers of a photo's
@@ -114,6 +117,24 @@ function pg_picture_drawing_write($user_id, $doc, $options)
 }
 
 /**
+ * A canvas document drawn by this server, the font files its words lack
+ * fetched first while the request has the time (pg_image_font_fetch_now()).
+ *
+ * @param object        $doc
+ * @param callable|null $paths
+ * @return string the PNG's bytes, '' when it waits for a browser
+ */
+function pg_picture_drawing_render($doc, $paths = null)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_font_fetch.php');
+
+    pg_image_font_fetch_now($doc);
+
+    return pg_image_draw_document($doc, $paths);
+}
+
+/**
  * A canvas's PNG: drawn here where this server draws every part, else a
  * blank of the board's size and colour.
  *
@@ -123,10 +144,9 @@ function pg_picture_drawing_write($user_id, $doc, $options)
  */
 function pg_picture_drawing_canvas($doc, $paths)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_svg.php');
 
-    $png = pg_image_draw_document($doc, $paths);
+    $png = pg_picture_drawing_render($doc, $paths);
     $pending = ($png === '');
 
     if ($pending) {
@@ -286,8 +306,6 @@ function pg_picture_drawing_photo_doc($width, $height, $cover, $layers)
  */
 function pg_picture_drawing_photo($doc, $photo, $name)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/image_draw.php');
-
     $fail = function ($error) {
         return array('error' => ((string) $error !== '') ? (string) $error : lang('Sorry, the file could not be saved.'));
     };
@@ -317,7 +335,7 @@ function pg_picture_drawing_photo($doc, $photo, $name)
     $over = clone $doc;
     $over->artboard = clone $doc->artboard;
     $over->artboard->background = 'transparent';
-    $overlay = ($base !== '') ? pg_image_draw_document($over) : '';
+    $overlay = ($base !== '') ? pg_picture_drawing_render($over) : '';
     $photo_doc = pg_picture_drawing_photo_doc($bw, $bh, null, $doc->layers);
     $made = array('error' => '', 'data' => $base);
 

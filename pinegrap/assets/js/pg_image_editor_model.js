@@ -20772,6 +20772,10 @@
     // A shape covering this share of the board or more is a ground.
     var LOOK_GROUND_SHARE = 0.5;
 
+    // The canvas's own colour is the largest ground once this share of it
+    // shows through what lies over it.
+    var LOOK_SHINE = 0.25;
+
     // A hex colour's relative luminance (WCAG), 0 to 1; null for anything
     // else.
     function lookLum(color) {
@@ -20874,6 +20878,49 @@
         return (CLOSED_KINDS.indexOf(l.type) >= 0) && ['solid', 'soft', 'gradient'].indexOf(l.fill) >= 0;
     }
 
+    // How opaque a gradient is, 0 to 1: the mean of its stops' opacities.
+    function lookGradAlpha(grad) {
+        var list = (grad && Array.isArray(grad.stops)) ? grad.stops : [];
+
+        return list.length ? list.reduce(function (sum, s) { return sum + gradPart(s && s.alpha, 1); }, 0) / list.length : 1;
+    }
+
+    // A layer's own opacity, 0 to 1.
+    function lookOpacity(l) {
+        return gradPart(l.opacity, 1);
+    }
+
+    // The share of the canvas's own colour that shows through a see-through
+    // ground, 0 to 1: through its gradient's stops, and through the ground
+    // shapes when together they cover the board. 0 without a colour, and
+    // where nothing see-through lies over it.
+    function lookShine(doc) {
+        var art = doc.artboard || {}, size = docSize(doc), board = Math.max(1, (Number(size.w) || 0) * (Number(size.h) || 0)), covered = 0, through = 1, over = 1;
+
+        if (!hexParse(art.background)) {
+            return 0;
+        }
+
+        if (art.grad) {
+            over = 1 - lookGradAlpha(art.grad);
+        }
+
+        (doc.layers || []).forEach(function (l) {
+            var area = lookArea(l);
+
+            if (!l.hidden && lookFilled(l) && (area >= LOOK_GROUND_SHARE * board)) {
+                covered += area;
+                through *= 1 - lookOpacity(l) * ((l.fill === 'gradient') ? lookGradAlpha(l.grad) : 1);
+            }
+        });
+
+        if (covered >= board) {
+            return over * through;
+        }
+
+        return art.grad ? over : 0;
+    }
+
     // The document's colours ranked: { color, role, area } for each hex
     // colour once, its role (ground, text, accent) the one it covers most
     // area in, largest first. The board's fill is a ground by the area the
@@ -20954,9 +21001,10 @@
     // Each document colour's palette colour: the largest ground the look's
     // ground, every text colour its text, the other grounds and the
     // accents by area in turn over the look's accents, started shuffle
-    // places on.
+    // places on. A canvas colour that shows through its ground
+    // (lookShine()) is the largest ground, though it is not ranked.
     function lookMap(doc, look) {
-        var map = {}, accents = look.colors.slice(2), n = 0, groundTaken = false;
+        var map = {}, accents = look.colors.slice(2), n = 0, groundTaken = lookShine(doc) >= LOOK_SHINE;
 
         lookColors(doc).forEach(function (e) {
             if ((e.role === 'ground') && !groundTaken) {
@@ -20973,29 +21021,72 @@
         return map;
     }
 
+    // A colour of an opacity as seen over another; itself where there is no
+    // colour under it.
+    function lookOver(color, alpha, under) {
+        var hex = hexParse(color);
+
+        return (hex && under && (alpha < 1)) ? hexMix(under, hex, alpha) : hex;
+    }
+
+    // The place (0 to 1) on a gradient's stops of a point [x, y] of its box.
+    function lookGradAt(box, grad, point) {
+        var g = gradLine(box, grad), dx, dy;
+
+        if (g.kind === 'radial') {
+            return clamp(Math.hypot(point[0] - g.cx, point[1] - g.cy) / Math.max(1, g.r), 0, 1);
+        }
+
+        dx = g.x1 - g.x0;
+        dy = g.y1 - g.y0;
+
+        return clamp(((point[0] - g.x0) * dx + (point[1] - g.y0) * dy) / Math.max(1, dx * dx + dy * dy), 0, 1);
+    }
+
+    // A gradient of an opacity as seen over the colour under it: an opaque
+    // one by its first stop, a see-through one at the point [x, y] of its
+    // box, as its far end can be the colour under it alone.
+    function lookGradOver(box, grad, point, opacity, under) {
+        var stops = (grad && Array.isArray(grad.stops)) ? grad.stops : [], at;
+
+        if (!gradSeeThrough(grad)) {
+            return lookOver(stops[0] && stops[0].color, opacity, under);
+        }
+
+        at = lookGradAt(box, grad, point);
+
+        return lookOver(gradColorAt(stops, at), opacity * gradAlphaAt(stops, at), under);
+    }
+
     // What a text stands on after the look: its own background, else the
     // top filled solid or gradient shape under it holding its centre, else
-    // the board's fill (a gradient's first stop).
+    // the board's fill (a gradient's first stop). A see-through one counts
+    // as seen under the text's centre, over the board.
     function lookGroundOf(doc, index) {
-        var l = doc.layers[index], cx = l.x + l.w / 2, cy = l.y + l.h / 2, i, s, art = doc.artboard || {};
+        var l = doc.layers[index], cx = l.x + l.w / 2, cy = l.y + l.h / 2, i, s, art = doc.artboard || {}, board = hexParse(art.background);
 
         if (hexParse(l.bg)) {
             return hexParse(l.bg);
+        }
+
+        if (art.grad) {
+            board = lookGradOver({ w: Number(art.width) || 0, h: Number(art.height) || 0 }, art.grad, [cx, cy], 1, board);
         }
 
         for (i = index - 1; i >= 0; i -= 1) {
             s = doc.layers[i];
 
             if (!s.hidden && lookFilled(s) && (s.fill !== 'soft') && (cx >= s.x) && (cx <= s.x + s.w) && (cy >= s.y) && (cy <= s.y + s.h)) {
-                return (s.fill === 'gradient') ? hexParse(s.grad && s.grad.stops && s.grad.stops[0] && s.grad.stops[0].color) : hexParse(s.color);
+                return (s.fill === 'gradient') ? lookGradOver(s, s.grad, drawnLocal(s, cx, cy), lookOpacity(s), board) : lookOver(s.color, lookOpacity(s), board);
             }
         }
 
-        return art.grad ? hexParse(art.grad.stops && art.grad.stops[0] && art.grad.stops[0].color) : hexParse(art.background);
+        return board;
     }
 
     // The document with a look applied (a new document; doc is not
-    // changed): its colours mapped to the palette (lookMap()); a text that
+    // changed): its colours mapped to the palette (lookMap()), the canvas's
+    // own colour to the ground where it shows through; a text that
     // falls under 4.5:1 against its ground takes the palette's darkest or
     // lightest colour, whichever stands out more; the texts of the largest
     // size take the pair's heading font, the others its body font.
@@ -21032,6 +21123,10 @@
                 swapStops(out.artboard.grad);
             } else if (hexParse(out.artboard.background)) {
                 out.artboard.background = swap(out.artboard.background);
+            }
+
+            if (lookShine(doc) > 0) {
+                out.artboard.background = look.colors[0];
             }
         }
 
@@ -21073,7 +21168,7 @@
 
     var LOOKS = {
         LOOKS_READY: LOOKS_READY, LOOK_CONTRAST: LOOK_CONTRAST, lookLum: lookLum, lookContrast: lookContrast, lookNorm: lookNorm,
-        lookFromSite: lookFromSite, lookColors: lookColors, lookMap: lookMap, lookApply: lookApply
+        lookFromSite: lookFromSite, lookColors: lookColors, lookShine: lookShine, lookMap: lookMap, lookApply: lookApply
     };
 
     // ---- style: copy and paste a layer's look (pg_image_editor_style.js) ----

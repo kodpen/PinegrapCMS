@@ -26,10 +26,11 @@ module: launch_summary
 - An answer is a POST with the form token; an unchanged answer writes nothing ("This answer was already sent.").
 
 ## Who hears an answer?
-- Bell action `launch_answer`, addressed (`target_user_id`) to the line's `created_by`, `reference_id` the line, title the line's text, `form_id` the files a file line holds (0 for text); at most one per line an hour (`waf_rate_exceeded` scope `launch-summary-bell`). Its link stays `welcome.php#launch-summary`, which opens the drawer with or without the card (#16645); a closed drawer takes the hash off (#16639).
+- Bell action `launch_answer`, addressed (`target_user_id`) to the line's `created_by`, or to every administrator once that account is gone, disabled or no administrator (`pg_bell_readers()`).
+- Its `reference_id` is the line, title the line's text, `form_id` the files a file line holds (0 for text); at most one per line an hour (`waf_rate_exceeded` scope `launch-summary-bell`). Its link stays `welcome.php#launch-summary`, which opens the drawer with or without the card (#16645); a closed drawer takes the hash off (#16639).
 - No e-mail and no device banner.
 
 ## How was it checked?
-- Sandbox, 1440 and 390 px: drawer, the page, an answer's bell row, bad token 404, withdrawn 403. Copy and expired not clicked through.
+- Sandbox, 1440 and 390 px; Copy and expired not clicked through.
 
 Related: docs/memory/ui/launch-summary-file-lines.md, docs/memory/ui/launch-summary-lines.md, docs/memory/ui/launch-journey-setup-card.md
