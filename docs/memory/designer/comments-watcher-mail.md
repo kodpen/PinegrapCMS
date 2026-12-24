@@ -4,7 +4,7 @@ description: Who gets the watcher e-mail about a new comment: only watchers who 
 ---
 
 ## When is the watcher e-mail sent?
-- `send_comment_email_to_watchers()` (`includes/fn/mail.php`) mails the thread's watchers (`page_id`, `item_type`, `item_id`) when the page has a watcher e-mail page and the comment is published: `add_comment.php` on a post that publishes at once, `edit_comment.php` when a moderator publishes, `job.php` on a scheduled publish, the API and `submit_order.php`.
+- `send_comment_email_to_watchers()` (`includes/fn/mail.php`) mails the thread's watchers (`page_id`, `item_type`, `item_id`) when the page has a watcher e-mail page, once, when the comment is first published. Only `pg_comment_announce()` calls it, which every publishing path calls ([[comment-announced-once]]).
 - `add_comment.php` adds the writer as a watcher only after it sends, so a first post never reached them; later posts and a moderator's publish did.
 
 ## Who gets it?
