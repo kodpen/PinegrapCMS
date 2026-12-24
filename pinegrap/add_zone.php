@@ -82,6 +82,8 @@ if (!$_POST || $errors) {
 
     log_activity(lang(array('string'=>'shipping zone ({var:1}) was created','vars'=>$_POST['name'])), $_SESSION['sessionusername']);
 
+    (new liveform('view_zones'))->add_notice(lang('The shipping zone has been created.'));
+
     // The store's first zone went to the products made before it.
     if ($products_given > 0) {
         (new liveform('view_zones'))->add_notice(h(lang(array('string' => 'This is the first shipping zone, so the products made before it ship to it now: {var:1}.', 'vars' => array($products_given)))));
