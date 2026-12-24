@@ -1734,7 +1734,7 @@ function get_express_order_content($properties) {
                                     '<td colspan="6">';
                         } else {
                             $output_recurring_schedule_row .=
-                                    '<td>&nbsp;</td>
+                                    '<td class="mobile_hide">&nbsp;</td>
                                     <td colspan="5">';
                         }
                         $output_recurring_schedule_row .=
@@ -1844,7 +1844,7 @@ function get_express_order_content($properties) {
                             if ($output_recurring_schedule_fieldset != '') {
                                 $output_recurring_schedule_row =
                                     '<tr class="products data row_' . ($row_count % 2) . '">
-                                        <td>&nbsp;</td>
+                                        <td class="mobile_hide">&nbsp;</td>
                                         <td colspan="6">
                                             ' . $output_recurring_schedule_fieldset . '
                                         </td>
@@ -1855,7 +1855,7 @@ function get_express_order_content($properties) {
                             if ($output_gift_cards != '') {
                                 $output_gift_card_row =
                                     '<tr class="products data row_' . ($row_count % 2) . '">
-                                        <td>&nbsp;</td>
+                                        <td class="mobile_hide">&nbsp;</td>
                                         <td colspan="6">
                                             ' . $output_gift_cards . '
                                         </td>
@@ -1866,7 +1866,7 @@ function get_express_order_content($properties) {
                             if ($output_forms != '') {
                                 $output_form_row =
                                     '<tr class="products data row_' . ($row_count % 2) . '">
-                                        <td>&nbsp;</td>
+                                        <td class="mobile_hide">&nbsp;</td>
                                         <td colspan="6">
                                             ' . $output_forms . '
                                         </td>
