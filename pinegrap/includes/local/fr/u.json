@@ -185,7 +185,7 @@
     "Units sold by day": "Unités vendues par jour",
     "Units sold by month": "Unités vendues par mois",
     "Units sold by year": "Unités vendues par an",
-    "Units under “No date” have no ship date because their shipping method has no Handling Time and Base Transit Time, or because nobody entered a date; the ship date is entered on the order.": "Les unités sous « Sans date » n’ont pas de date d’expédition car leur mode de livraison n’a ni Délai de préparation ni Délai de transport de base, ou parce que personne n’a saisi de date ; la date d’expédition se saisit sur la commande.",
+    "Units under “No date” have no ship date because their shipping method has no Handling Time and Base Transit Time, or because nobody entered a date; the ship date is entered on the order.": "Les unités sous « Sans date » n’ont pas de date d’expédition car leur mode de livraison n’a ni Délai de préparation ni Durée d’acheminement de base, ou parce que personne n’a saisi de date ; la date d’expédition se saisit sur la commande.",
     "Unknown": "Inconnu",
     "Unknown Bot Filtering": "Filtrage des robots inconnus",
     "Unknown action.": "Action inconnue.",
