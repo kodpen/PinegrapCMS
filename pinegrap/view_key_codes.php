@@ -18,7 +18,7 @@
 
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_list.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/key_code_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_hold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_rows.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/key_code_form.php');
@@ -49,19 +49,8 @@ $liveform = new liveform('view_key_codes');
 // The columns this list sorts by, in the order the table shows them.
 // pg_list_state() keeps the choice in the session as a code, so it survives
 // a language change, and falls back to the default for anything else.
-$sort_columns = array(
-    'code'            => lang('Key Code'),
-    'offer_code'      => lang('Offer Code'),
-    'offer_message'   => lang('Offer Message'),
-    'enabled'         => lang('Enabled'),
-    'expiration_date' => lang('Expiration Date'),
-    'notes'           => lang('Notes'),
-    'single_use'      => lang('Single-Use'),
-    'report'          => lang('Report'),
-    'last_modified'   => lang('Last Modified'),
-);
-
-$sort_default = array('sort' => 'last_modified', 'order' => 'desc');
+$sort_columns = pg_key_code_list_sort_columns();
+$sort_default = pg_key_code_list_sort_default();
 
 $list_state = pg_list_state('view_key_codes', $sort_columns, $sort_default);
 $sort_levels = $list_state['sorts'];
@@ -81,8 +70,6 @@ $sort_map = array(
 );
 
 $order_by = pg_list_order_by($sort_levels, $sort_map);
-
-$all_key_codes = db_value("SELECT COUNT(*) FROM key_codes");
 
 // If user requested to export, then export them.
 if (($_GET['submit_data'] ?? '') == 'Export Key Codes') {
@@ -141,32 +128,18 @@ if (($_GET['submit_data'] ?? '') == 'Export Key Codes') {
 
     exit;
 
-// Otherwise the user did not select to export gift cards, so just list gift cards.
+// Otherwise the user did not select to export, so just list key codes.
 } else {
 
-    $key_codes = db_items(pg_key_code_list_sql() . "
-        ORDER BY $order_by");
+    // The list table driver prints the first rows; the next ones come from
+    // its list_table_rows action (includes/panel/lists.php) as the list
+    // scrolls.
+    $list_source = pg_key_code_list_source($user, array());
+    $list_page = ($list_source === null) ? false : pg_list_table_page($list_source, array(), null);
 
-    // Every key code is printed: the list table driver sorts and searches
-    // them in the browser (browser mode). The cells are drawn by the same
-    // function that draws them again in the answer to an edit.
-    $current_date = date('Y-m-d');
-    $list_rows = array();
-
-    foreach ($key_codes as $key_code) {
-        $list_rows[] = array(
-            'id' => (int) $key_code['id'],
-            'cells' => pg_key_code_list_row_cells($key_code, $current_date, $quick_edit),
-        );
+    if ($list_page === false) {
+        output_error(lang('Query failed.'));
     }
-
-    $list = pg_list_table_printed(array(
-        'list' => 'view_key_codes',
-        'columns' => pg_commerce_list_specs(pg_key_code_list_columns(), $sort_columns, $quick_edit),
-        'levels' => $sort_levels,
-        'rows' => $list_rows,
-        'edit' => array('url' => 'view_key_codes.php', 'columns' => $quick_edit),
-    ));
 
     echo pg_page_shell([
         'title'=> lang('All Key Codes'),

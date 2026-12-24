@@ -147,11 +147,12 @@ function pg_oss_line_country($stored, $ship_to_id, $ship_country, $billing_count
  * @param int    $quantity
  * @param string $country  ISO code of the member state
  * @param string $date     Y-m-d, the order's day; '' for none
+ * @param int    $step     the smallest unit of the amounts in hundredths
  * @return float
  */
-function pg_oss_line_rate($amount, $tax, $quantity, $country, $date)
+function pg_oss_line_rate($amount, $tax, $quantity, $country, $date, $step = 1)
 {
-    $slack = max(1, (int) $quantity);
+    $slack = max(1, (int) $quantity) * max(1, (int) $step);
     $best = false;
     $best_gap = 0;
 
@@ -205,7 +206,8 @@ function pg_oss_line_goods($shippable, $ship_to_id)
  * @param array $order   id, discount, tax (minor units), day (Y-m-d, the order's day)
  * @param array $lines   id => amount, rate (string|null), tax, quantity, alone (bool),
  *                       country, stored (pg_oss_line_country()), goods (bool),
- *                       donation (bool, pg_order_discount_order_lines())
+ *                       donation (bool, pg_order_discount_order_lines()),
+ *                       charged_tax and share when pg_oss_order_in_base() worked them out
  * @return array the report
  */
 function pg_oss_report_add($report, $order, $lines)
@@ -239,8 +241,8 @@ function pg_oss_report_add($report, $order, $lines)
             );
         }
 
-        $report[$part][$key]['taxable'] += (int) $line['amount'] - (int) ($shares[$id] ?? 0);
-        $report[$part][$key]['tax'] += (int) ($taxes[$id] ?? 0);
+        $report[$part][$key]['taxable'] += (int) $line['amount'] - (int) ($line['share'] ?? $shares[$id] ?? 0);
+        $report[$part][$key]['tax'] += (int) ($line['charged_tax'] ?? $taxes[$id] ?? 0);
         $report[$part][$key]['lines']++;
         $report[$part][$key]['orders'][(int) ($order['id'] ?? 0)] = true;
     }
@@ -253,15 +255,57 @@ function pg_oss_report_add($report, $order, $lines)
  * kept in another currency (orders.charged_currency) has its discount, tax
  * and each line's amount and tax put in base minor units at the order's own
  * rate (pg_order_base_amount()), as the Order Report does, so the groups add
- * up one currency. An order in base is returned as it is. Pure.
+ * up one currency. An order in base is returned as it is.
  *
- * @param array  $order discount, tax, charged_currency, charged_rate
+ * An order in a currency without decimals was charged whole units, which the
+ * figures in base no longer show: each line's tax, its share of the discount
+ * and the rate a line without a kept one stands for are worked out before,
+ * in the order's currency, and the first two shared out of the order's own
+ * figures in base (charged_tax, share). Pure.
+ *
+ * @param array  $order discount, tax, charged_currency, charged_rate, day
  * @param array  $lines as pg_oss_report_add() takes them
  * @param string $base  BASE_CURRENCY_CODE
  * @return array array($order, $lines)
  */
 function pg_oss_order_in_base($order, $lines, $base)
 {
+    $discount = (int) ($order['discount'] ?? 0);
+    $tax = (int) ($order['tax'] ?? 0);
+    $step = pg_money_step_kept(pg_currency_minor_step(pg_order_amount_currency($order, $base)), array_merge(array($discount, $tax), array_column($lines, 'tax')));
+
+    if ($step > 1) {
+        $charged = array_filter($lines, function ($line) {
+            return empty($line['alone']);
+        });
+        $figures = array(
+            'charged_tax' => pg_order_line_charged_taxes($charged, $discount, $tax, $step),
+            'share' => pg_order_discount_shares($discount, $charged, $step),
+        );
+
+        foreach ($figures as $name => $parts) {
+            $whole = array_sum($parts);
+            $in_base = pg_order_base_amount($whole, $order, $base);
+
+            // Shares of nothing below zero add up to the order's own figure.
+            $parts = (($whole > 0) && (min($parts) >= 0))
+                ? (($in_base === $whole) ? $parts : pg_tax_spread($in_base, $parts))
+                : array_map(function ($part) use ($order, $base) {
+                    return pg_order_base_amount($part, $order, $base);
+                }, $parts);
+
+            foreach ($parts as $id => $part) {
+                $lines[$id][$name] = $part;
+            }
+        }
+
+        foreach ($charged as $id => $line) {
+            if ((!isset($line['rate']) || ($line['rate'] === '')) && ((string) $line['country'] !== '')) {
+                $lines[$id]['rate'] = pg_oss_line_rate((int) $line['amount'], (int) $line['tax'], (int) ($line['quantity'] ?? 1), (string) $line['country'], (string) ($order['day'] ?? ''), $step);
+            }
+        }
+    }
+
     foreach (array('discount', 'tax') as $name) {
         $order[$name] = pg_order_base_amount((int) ($order[$name] ?? 0), $order, $base);
     }

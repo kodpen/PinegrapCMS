@@ -5012,6 +5012,9 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
 
     $rows = '';
     $refused = '';
+    $waits = '';
+    $today = pg_preorder_today();
+    $ships_from = pg_preorder_active_date(pg_preorder_product_row($product_id), $today);
 
     foreach (pg_bundle_items($product_id) as $item) {
         $label = pg_bundle_item_label($item);
@@ -5020,12 +5023,25 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
         // A component the rules refuse now (a product that grants private
         // access, accepted before) still sells until the next save, which is
         // refused until it is taken out: the card says which one.
-        $problem = pg_bundle_component_problem($item);
+        $problem = pg_bundle_component_problem($item, true);
 
         if ($problem !== '') {
             $refused .= '<div class="alert theme-warning" role="alert">' . h($label) . ': ' . lang($problem) . ' ' . lang('Take it out of the bundle before saving.') . '</div>';
+        } elseif (($gift_note = pg_bundle_part_gift_note($item)) !== '') {
+            $refused .= '<div class="alert theme-warning" role="alert">' . $gift_note . '</div>';
+        }
+
+        // The product the bundle waits for.
+        if (($ships_from !== '') && ($waits === '') && (pg_preorder_active_date(pg_preorder_product_row($item['product_id']), $today) === $ships_from)) {
+            $waits = '<div class="alert theme-info" role="status">' . lang(array('string' => 'The bundle ships from {var:1}: {var:2} is on pre-order until then.', 'vars' => array(h(pg_preorder_date_text($ships_from)), h($label)))) . '</div>';
         }
     }
+
+    // This product as a part of other bundles.
+    $part_note = pg_bundle_part_note($product_id);
+    $part_note = ($part_note !== '') ? '<div class="alert theme-warning" role="alert">' . $part_note . '</div>' : '';
+
+    $price_gaps = pg_bundle_price_gaps_note($product_id);
 
     $pricing     = (isset($values['bundle_pricing']) && ($values['bundle_pricing'] === 'sum')) ? 'sum' : 'fixed';
     $discount_bp = isset($values['bundle_discount_bp']) ? (int) $values['bundle_discount_bp'] : 0;
@@ -5043,6 +5059,7 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
                             </div>
                             <div class="card-body">
                                 <input type="hidden" name="bundle_card" value="1" />
+                                ' . $part_note . '
                                 <div class="row">
                                     ' . pg_pb_render_switch_row(
                                             pg_pb_render_switch(array(
@@ -5064,7 +5081,8 @@ function pg_pb_render_bundle_card($mode, $product_id, $values)
                                                         <div class="invalid-feedback">' . h(pg_pb_bundle_discount_problem('-')) . '</div>
                                                     </div>
                                                     <div class="col-12 my-3">
-                                                        ' . $refused . '
+                                                        ' . $refused . $waits . '
+                                                        <div class="alert theme-info" role="status" id="pg_pb_bundle_price_gaps"' . ((($pricing === 'sum') && ($price_gaps !== '')) ? '' : ' hidden') . '>' . $price_gaps . '</div>
                                                         <div class="alert theme-warning" role="status" id="pg_pb_bundle_empty"' . (($rows === '') ? '' : ' hidden') . '>' . lang('This bundle cannot be sold until a product is added to it.') . '</div>
                                                         <table class="table table-sm align-middle mb-3" id="pg_pb_bundle_table"' . (($rows === '') ? ' hidden' : '') . '>
                                                             <thead><tr><th>' . lang('Product') . '</th><th>' . lang('Quantity') . '</th><th></th></tr></thead>
@@ -7523,6 +7541,7 @@ function pg_pb_update_product($product_id)
     // The stock as stored, read before the row is written: a save that moved
     // it is announced below the way a stock write through the API is.
     $stock_was = db_item("SELECT inventory, inventory_quantity FROM products WHERE id = '" . e($product_id) . "'");
+    $ships_from_was = pg_preorder_active_date(pg_preorder_product_row($product_id), pg_preorder_today());
 
     // The count is written only when it was changed on the screen, and then
     // only over the count the screen opened with (inventory_quantity_was):
@@ -7705,6 +7724,8 @@ function pg_pb_update_product($product_id)
     if (function_exists('pg_marketplace_product_changed')) {
         pg_marketplace_product_changed($product_id);
     }
+
+    pg_bundle_preorder_moved($product_id, $ships_from_was);
 
     pg_pb_sync_tag_cloud_keywords(
         $product_id,

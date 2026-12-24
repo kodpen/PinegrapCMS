@@ -203,6 +203,11 @@ function get_view_order_screen_body($properties)
 
     $output_order_state = pg_order_page_state_html($row);
 
+    // What stands under a line here, of what the receipt says there: a
+    // bundle's contents as they were sold.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
+    $line_notes = array('members' => array(), 'no_renewal' => false, 'booking' => null, 'contents' => pg_bundle_order_contents($row['id']));
+
     // A bank transfer that came only in part.
     $output_order_state .= pg_order_part_payment_notice(pg_order_part_payment_of($row));
 
@@ -755,7 +760,7 @@ function get_view_order_screen_body($properties)
                         $output_products .=
                             '<tr class="products data row_' . ($row_count % 2) . '">
                                 <td class="mobile_left" style="vertical-align: top">' . h($name) . '</td>
-                                <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . '</td>';
+                                <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . pg_order_receipt_line_html($line_notes, $order_item['id']) . '</td>';
 
                         // if donation product, output empty cells for quantity and price and hide any styling from mobile
                         if ($selection_type == 'donation') {
@@ -831,7 +836,7 @@ function get_view_order_screen_body($properties)
                         $output_recurring_products .=
                             '<tr class="products data row_' . ($row_count % 2) . '">
                                 <td class="mobile_left" style="vertical-align: top">' . h($name) . '</td>
-                                <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . '</td>
+                                <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . ($in_nonrecurring ? '' : pg_order_receipt_line_html($line_notes, $order_item['id'])) . '</td>
                                 <td class="mobile_left" style="vertical-align: top">' . $recurring_payment_period . '</td>
                                 <td class="mobile_left" style="vertical-align: top; text-align: center">' . $output_quantity . '</td>
                                 <td class="mobile_right" style="vertical-align: top; text-align: right; white-space: nowrap; margin-left: .5em">' . $output_product_price . '</td>
@@ -2064,6 +2069,9 @@ function get_view_order_screen_body($properties)
                     $order_receipt_messages[$item['product_id']] = $item['order_receipt_message'];
                 }
 
+                // What stands under the line, HTML, as on the receipt page.
+                $item['member_line'] = pg_order_receipt_line_html($line_notes, $item['id']);
+
                 $item['amount'] = $item['price'] * $item['quantity'];
 
                 $item['recurring_schedule'] = false;
@@ -2593,6 +2601,10 @@ function get_view_order_screen_body($properties)
         if (!pg_order_page_messages_shown($status)) {
             $order_receipt_messages = array();
         }
+
+        // A layout of the page's own that has no place under the line gets the
+        // lines above the order.
+        $output_order_state .= implode('', pg_order_receipt_page_messages($line_notes, $page_id));
 
         $content = render_layout(array(
             'page_id' => $page_id,

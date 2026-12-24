@@ -1752,6 +1752,8 @@ function _pg_lc_view_order_map($none)
         'h($card_type)' => 'token:__card_type',
         'h($card_number)' => 'token:__card_number_masked',
         'h($my_account_url)' => 'token:__my_account_url',
+        // What stands under a line: a bundle's contents.
+        "\$item['member_line'] ?? ''" => 'token:__item_contents',
         // The reorder link's address, put together below ('replace').
         'OUTPUT_PATH' => 'none',
         'OUTPUT_SOFTWARE_DIRECTORY' => 'none',

@@ -30,6 +30,7 @@
     var empty = document.getElementById('pg_pb_bundle_empty');
     var pricing = document.getElementById('bundle_pricing');
     var discount = document.getElementById('pg_pb_bundle_discount_col');
+    var gaps = document.getElementById('pg_pb_bundle_price_gaps');
     var timer = null;
     var asked = 0;
     var announceTimer = null;
@@ -63,10 +64,15 @@
         }
     }
 
-    // The discount applies only to the summed price (pg_bundle_price()).
+    // The discount applies only to the summed price (pg_bundle_price()), and
+    // so does the note on markets and accounts without a price for the bundle.
     function syncDiscount() {
         if (pricing && discount) {
             discount.hidden = pricing.value !== 'sum';
+        }
+
+        if (pricing && gaps) {
+            gaps.hidden = pricing.value !== 'sum' || gaps.textContent.trim() === '';
         }
     }
 

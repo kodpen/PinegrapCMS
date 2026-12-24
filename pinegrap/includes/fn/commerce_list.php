@@ -2,10 +2,11 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The columns of the commerce lists printed whole on the list table driver
- * (browser mode, pg_list_table_printed()): orders (view_orders.php), gift
- * cards (view_gift_cards.php), key codes (view_key_codes.php) and shipping
- * methods (view_shipping_methods.php).
+ * The columns of the commerce lists on the list table driver: orders
+ * (view_orders.php), gift cards (view_gift_cards.php) and key codes
+ * (view_key_codes.php), read a batch at a time, and shipping methods
+ * (view_shipping_methods.php), printed whole; and the dates and amounts of
+ * their cells as the server's search reads them.
  *
  * A column's key is the code the screen's sort menu and pg_list_state() use,
  * so a heading click in the browser and the toolbar's sort menu keep the
@@ -26,7 +27,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * Column specs finished for a printed list: a column the screen's sort menu
+ * Column specs finished for a list: a column the screen's sort menu
  * does not offer is not sortable, and a column with a quick edit field gets
  * that field's input.
  *
@@ -64,6 +65,216 @@ function pg_commerce_list_specs(array $specs, array $sort_columns, array $quick_
 function pg_commerce_list_open_link($url, $html)
 {
     return '<a href="' . h($url) . '" data-pg-open>' . $html . '</a>';
+}
+
+/**
+ * A cell's date as SQL, written as date($pattern) and the panel language's
+ * short names write it, for the search of a list read from the server. Pure
+ * but for the names.
+ *
+ * @param callable $part    a MySQL date format ('%e') => the SQL of that part
+ *                          of the cell's date
+ * @param string   $pattern pg_date_pattern()'s answer, of D, j, M and Y
+ * @return string
+ */
+function pg_commerce_list_date_sql($part, $pattern)
+{
+    $quote = function ($text) {
+        return "'" . escape($text) . "'";
+    };
+    $tokens = array(
+        'D' => 'ELT(' . $part('%w') . ' + 1, ' . implode(', ', array_map($quote, pg_commerce_list_day_names())) . ')',
+        'j' => $part('%e'),
+        'M' => 'ELT(' . $part('%c') . ', ' . implode(', ', array_map($quote, pg_short_month_names())) . ')',
+        'Y' => $part('%Y'),
+    );
+    $parts = array();
+
+    foreach (preg_split('/([DjMY])/', (string) $pattern, -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY) as $piece) {
+        $parts[] = $tokens[$piece] ?? $quote($piece);
+    }
+
+    return 'CONCAT(' . implode(', ', $parts) . ')';
+}
+
+/** The short day names in the panel language, Sunday first. */
+function pg_commerce_list_day_names()
+{
+    return array(lang('Sun'), lang('Mon'), lang('Tue'), lang('Wed'), lang('Thu'), lang('Fri'), lang('Sat'));
+}
+
+/**
+ * The searched word when a shown date can hold it, else '', so the dates are
+ * written out for every record only when a date is looked for: each piece is
+ * a number of at most four digits or a part of a short day or month name.
+ *
+ * @param mixed $term
+ * @return string
+ */
+function pg_commerce_list_date_term($term)
+{
+    $term = (string) $term;
+    $pieces = preg_split('/[\s.,]+/u', $term, -1, PREG_SPLIT_NO_EMPTY);
+
+    foreach ($pieces ? $pieces : array() as $piece) {
+        if (preg_match('/^[0-9]{1,4}$/', $piece)) {
+            continue;
+        }
+
+        $known = false;
+
+        foreach (array_merge(pg_commerce_list_day_names(), array_values(pg_short_month_names())) as $name) {
+            $known = $known || (mb_stripos(pg_list_search_bare($name), pg_list_search_bare($piece), 0, 'UTF-8') !== false);
+        }
+
+        if (!$known) {
+            return '';
+        }
+    }
+
+    return $pieces ? $term : '';
+}
+
+/**
+ * The search column of a day (a DATE), as get_absolute_time() shows it; a
+ * day that is not set shows nothing.
+ *
+ * @param string $column SQL expression of the DATE
+ * @return array a pg_list_search_where() column
+ */
+function pg_commerce_list_day_search($column)
+{
+    $date = pg_commerce_list_date_sql(function ($format) use ($column) {
+        return 'DATE_FORMAT(' . $column . ", '" . $format . "')";
+    }, pg_date_pattern('short', DATE_FORMAT));
+
+    return array('expr' => 'IF(YEAR(' . $column . ") = 0, '', " . $date . ')', 'term' => 'pg_commerce_list_date_term');
+}
+
+/**
+ * The search column of a moment (Unix seconds), as get_relative_time()
+ * shows one older than a month: its date in the reader's time zone.
+ *
+ * @param string   $column SQL expression of the timestamp
+ * @param int|null $now
+ * @return array a pg_list_search_where() column
+ */
+function pg_commerce_list_moment_search($column, $now = null)
+{
+    $now = ($now === null) ? time() : (int) $now;
+    $zone = pg_time_uses_user_zone(array()) ? (string) USER_TIMEZONE : null;
+
+    // The clock changes of ten years; an older moment takes the first
+    // year's, an hour off at the most.
+    $date = pg_commerce_list_date_sql(function ($format) use ($column, $now, $zone) {
+        return pg_site_time_sql($column, $format, $now - 315360000, $now, $zone);
+    }, pg_date_pattern('plain', DATE_FORMAT));
+
+    return array('expr' => 'IF(' . $column . " = 0, '', " . $date . ')', 'term' => 'pg_commerce_list_date_term');
+}
+
+/**
+ * The search column of an amount (minor units), as pg_format_money() shows
+ * it with the base currency's symbol.
+ *
+ * @param string $column SQL expression of the amount
+ * @return array a pg_list_search_where() column
+ */
+function pg_commerce_list_amount_search($column)
+{
+    $separators = pg_number_separators();
+    $symbol = defined('BASE_CURRENCY_SYMBOL') ? html_entity_decode((string) BASE_CURRENCY_SYMBOL, ENT_QUOTES | ENT_HTML5, 'UTF-8') : '';
+    $amount = 'FORMAT(' . $column . ' / 100, 2)';
+
+    return array(
+        'expr' => ($separators['thousands'] === '') ? 'REPLACE(' . $amount . ", ',', '')" : $amount,
+        'term' => function ($term) use ($separators, $symbol) {
+            return pg_order_page_list_amount_term($term, $separators, $symbol);
+        },
+    );
+}
+
+/**
+ * The columns that find a text whatever I, İ, ı or i it is typed with, as
+ * the search of a list printed whole does on every panel: "yilmaz" finds
+ * "Yılmaz". On a Turkish panel pg_list_search_where() adds the same itself.
+ *
+ * @param array $columns SQL expressions
+ * @return array pg_list_search_where() columns
+ */
+function pg_commerce_list_letter_i_search(array $columns)
+{
+    if (pg_list_search_turkish_charset() !== '') {
+        return array();
+    }
+
+    $charset = pg_list_search_connection_charset();
+    $charset = ($charset === '') ? 'utf8mb4' : $charset;
+
+    return array_map(function ($column) use ($charset) {
+        return array(
+            'expr' => 'REPLACE(REPLACE(CONVERT(' . $column . ' USING ' . $charset . "), 'İ', 'i'), 'ı', 'i')",
+            'term' => 'pg_commerce_list_letter_i_term',
+        );
+    }, array_values($columns));
+}
+
+/** The word with its I letters as one, '' for a word without any. */
+function pg_commerce_list_letter_i_term($term)
+{
+    return preg_match('/[iIıİ]/u', (string) $term) ? pg_list_search_fold($term) : '';
+}
+
+/**
+ * The name behind "by ..." in a Created or Last Modified cell.
+ *
+ * @param string $column SQL expression of the user id
+ * @return string
+ */
+function pg_commerce_list_username_sql($column)
+{
+    return '(SELECT pg_u.user_username FROM user AS pg_u WHERE pg_u.user_id = ' . $column . ')';
+}
+
+/**
+ * Whether the user may open the gift card and key code lists: the screens'
+ * own gate (validate_ecommerce_access()).
+ *
+ * @param mixed $user validate_user()'s answer
+ * @return bool
+ */
+function pg_commerce_list_allowed($user)
+{
+    return is_array($user) && (((int) ($user['role'] ?? 9) < 3) || !empty($user['manage_ecommerce']));
+}
+
+/**
+ * The records of a batch in its order, read by the list's own row query. The
+ * driver reads only the ids, so a sort never carries the notes along.
+ *
+ * @param array  $records the driver's records, each with 'id'
+ * @param string $sql     the row query, without a condition
+ * @param string $id      the id's column in it
+ * @return array
+ */
+function pg_commerce_list_records(array $records, $sql, $id)
+{
+    $ids = array_map('intval', array_column($records, 'id'));
+
+    if (!$ids) {
+        return array();
+    }
+
+    $rows = array_column((array) db_items($sql . ' WHERE ' . $id . ' IN (' . implode(', ', $ids) . ')'), null, 'id');
+    $ordered = array();
+
+    foreach ($ids as $number) {
+        if (isset($rows[$number])) {
+            $ordered[] = $rows[$number];
+        }
+    }
+
+    return $ordered;
 }
 
 /**

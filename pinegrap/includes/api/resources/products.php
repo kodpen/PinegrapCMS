@@ -1484,6 +1484,8 @@ function api_products_update($params) {
 
 	}
 
+	$ships_from_was = pg_preorder_active_date(pg_preorder_product_row($id), pg_preorder_today());
+
 	// Which parameter writes which column, and how. Anything not named here
 	// cannot be written through this endpoint no matter what arrives in the
 	// body - the validator has already refused unknown parameters, and this is
@@ -1803,6 +1805,8 @@ function api_products_update($params) {
 	}
 
 	api_products_rescore($id);
+
+	pg_bundle_preorder_moved($id, $ships_from_was);
 
 	pg_audit_record('update', 'products', $id, $audit_before);
 

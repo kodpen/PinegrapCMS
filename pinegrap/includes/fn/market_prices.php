@@ -366,7 +366,8 @@ function pg_market_prices_card($product_id)
         $symbols[strtoupper(trim((string) $row['code']))] = (string) $row['symbol'];
     }
 
-    return pg_market_prices_card_html($markets, pg_market_prices_for_product($product_id), $symbols);
+    return pg_market_prices_card_html($markets, pg_market_prices_for_product($product_id), $symbols,
+        pg_bundle_summed($product_id) ? pg_bundle_price_gaps_note($product_id) : '');
 }
 
 /**
@@ -376,9 +377,11 @@ function pg_market_prices_card($product_id)
  * @param array $markets id => row with name, currency_code, enabled
  * @param array $prices  market id => minor units
  * @param array $symbols currency code => symbol (HTML)
+ * @param string $note   pg_bundle_price_gaps_note() of a bundle priced as the
+ *                       sum of its products, HTML
  * @return string HTML
  */
-function pg_market_prices_card_html(array $markets, array $prices, array $symbols)
+function pg_market_prices_card_html(array $markets, array $prices, array $symbols, $note = '')
 {
     $rows = '';
 
@@ -411,6 +414,7 @@ function pg_market_prices_card_html(array $markets, array $prices, array $symbol
                             </div>
                             <div class="card-body">
                                 <div class="pg-field-help">' . h(lang('A fixed price in the market\'s currency. Left empty, the unit price is converted at the day\'s rate and rounded by the market\'s rule.')) . '</div>
+                                ' . (($note !== '') ? '<div class="alert theme-info mt-3 mb-0" role="status">' . $note . '</div>' : '') . '
                                 <div class="row">' . $rows . '
                                 </div>
                             </div>

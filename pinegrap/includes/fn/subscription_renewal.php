@@ -426,7 +426,7 @@ function pg_subscription_renewal_known_figures($amount, $item)
 {
     $today = $item['today'];
     $quantity = max(1, (int) ($item['quantity'] ?? 1));
-    $price = (int) round((float) ($today['price'] ?? 0));
+    $price = (int) pg_round_to_step((int) round((float) ($today['price'] ?? 0)), (int) ($today['step'] ?? 1));
     $rate = (float) ($today['rate'] ?? 0);
 
     if (pg_subscription_price_amount($item, $price) !== $amount) {
@@ -2456,7 +2456,8 @@ function pg_subscription_line_taxed_at($item, $rate, $step = 1)
  * its rate is another than the line's, the tax is the cart's at that rate
  * (pg_order_line_taxes()); else the line's own tax moves with the price, so
  * an unchanged price and rate make the amount charged to the minor unit.
- * Pure.
+ * In a currency without decimals the price is taken in whole units, as the
+ * cart charges it. Pure.
  *
  * @param array     $item          the first order's line (price, quantity,
  *                                 tax_total, tax_rate; today:
@@ -2466,7 +2467,7 @@ function pg_subscription_line_taxed_at($item, $rate, $step = 1)
  */
 function pg_subscription_price_amount($item, $product_price)
 {
-    $price = (int) round((float) $product_price);
+    $price = (int) pg_round_to_step((int) round((float) $product_price), (int) ($item['today']['step'] ?? 1));
     $line_price = (int) round((float) ($item['price'] ?? 0));
     $quantity = max(1, (int) ($item['quantity'] ?? 1));
 
