@@ -74,7 +74,6 @@ function _cod_pick_pack_kept($cod_on, $on_account_known = true)
 
 
 	return array(
-		'lane' => $ids('(1 = 1)' . pg_dashboard_ops_shipping_paid_sql(true, $cod_on, $on_account_known)),
 		'pick' => $ids(pg_pick_payment_ready_sql($cod_on, $on_account_known, true)),
 		'list' => $ids(pg_order_list_quick_sql('to_ship', '2026-12-22', true, true, true, $cod_on, $on_account_known)),
 		'awaiting' => $ids(pg_order_list_quick_sql('awaiting_payment', '2026-12-22', true, true, true, $cod_on, $on_account_known)),
@@ -90,24 +89,16 @@ function test_cod_order_is_in_the_lane_the_wave_pack_and_the_list()
 		return;
 	}
 
-	// The lane alone counts a gift card short (6) and a payment its service
-	// left pending (7); the other three wait for both.
-	$agreed = function (array $kept) {
-		return array_values(array_diff($kept, array(6, 7)));
-	};
-
 	foreach (array('on' => array($on, array(1, 3, 4, 5)), 'off' => array(_cod_pick_pack_kept(false), array(3, 4, 5))) as $event => $case) {
 		list($kept, $expected) = $case;
-		pg_assert_same($expected, $agreed($kept['lane']), 'event ' . $event . ': the lane');
 		pg_assert_same($expected, $kept['pick'], 'event ' . $event . ': the waves and Pack');
-		pg_assert_same($expected, $kept['list'], 'event ' . $event . ': the orders list');
+		pg_assert_same($expected, $kept['list'], 'event ' . $event . ': the orders list and the dashboard\'s lane');
 		pg_assert_same(array(1, 2, 6, 7), $kept['awaiting'], 'event ' . $event . ': payment is still awaited');
 	}
 
 	$before = _cod_pick_pack_kept(true, false);
 	pg_assert_same(array(1, 2, 3, 4, 5), $before['pick'], 'no erp_on_account column: no order is on the account');
 	pg_assert_same($before['pick'], $before['list']);
-	pg_assert_same($before['pick'], $agreed($before['lane']));
 }
 
 // With the event off the SQL asks nothing about cash on delivery.
@@ -116,7 +107,6 @@ function test_cod_event_off_asks_the_payment_alone()
 	pg_assert_same('NOT ((orders.paid_at = 0) AND (orders.total > 0)) AND (orders.gift_card_short = 0)', pg_pick_payment_ready_sql(false, true, true));
 	pg_assert_same('NOT ((orders.paid_at = 0) AND (orders.total > 0))', pg_pick_payment_ready_sql(false, true, false));
 	pg_assert_same('(orders.paid_at = 0) AND (orders.total > 0)', pg_order_payment_waits_sql(false, true));
-	pg_assert_same(" AND NOT ((orders.payment_method = 'Offline Payment') AND (orders.paid_at = 0) AND (orders.total > 0))", pg_dashboard_ops_shipping_paid_sql(true, false, true));
 
 	$off = pg_order_list_quick_sql('to_ship', '2026-12-22', true, true, false, false, true);
 	pg_assert_contains(") AND (orders.paid_at = 0) AND (orders.total > 0) AND (orders.status IN ('complete', 'exported')) AND (orders.total > 0)) AND EXISTS", $off);

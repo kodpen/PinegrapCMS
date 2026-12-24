@@ -437,48 +437,22 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
             : false;
     }
 
-    // Orders paid for and not yet sent. The same reading as the shipments card
-    // (api.php, widget 9) and behind the same gate, cut down to one number: how
-    // many orders still have a shippable line with quantity left to ship, over the
-    // card's own thirty days from midnight. The reasons for each condition --
-    // the ship_to_id marker, complete recipients, online orders only, the signed
-    // subtraction -- are written out beside the card's query and hold here as they
-    // are.
+    // Orders paid for and not yet sent: the orders list's quick filter "To
+    // ship" over the shipments card's own thirty days from midnight, behind
+    // the card's gate.
     if ((ECOMMERCE == true) && defined('ECOMMERCE_SHIPPING') && (ECOMMERCE_SHIPPING == true)
         && (($user['role'] < 3) || ($user['manage_ecommerce'] == true))
     ) {
 
-        $greeting_saved_sql = '';
-
-        if (pg_schema_has('order_items', 'saved_for_later')) {
-            $greeting_saved_sql = " AND (order_items.saved_for_later = 0)";
-        }
-
         $greeting_ship_since = pg_dashboard_days_back(strtotime(date('Y-m-d')), 30);
+        $greeting_ship = pg_order_to_ship_since($greeting_ship_since);
 
-        $greeting_ship = db_item(
-            "SELECT COUNT(*) AS pending_count, MIN(order_date) AS oldest FROM (
-                SELECT orders.id, MIN(orders.order_date) AS order_date
-                FROM orders
-                INNER JOIN ship_tos ON (ship_tos.order_id = orders.id) AND (ship_tos.complete = '1')
-                INNER JOIN order_items ON order_items.ship_to_id = ship_tos.id
-                WHERE
-                    (orders.status IN ('complete', 'exported'))
-                    AND (orders.type = 'online')
-                    AND (orders.order_date >= " . (int) $greeting_ship_since . ")
-                    $greeting_saved_sql
-                GROUP BY orders.id
-                HAVING SUM(GREATEST(CAST(order_items.quantity AS SIGNED) - CAST(order_items.shipped_quantity AS SIGNED), 0)) > 0
-            ) AS pending");
-
-        $sig['pending_shipments'] = (int) ($greeting_ship['pending_count'] ?? 0);
+        $sig['pending_shipments'] = $greeting_ship['count'];
         $sig['pending_shipments_since'] = $greeting_ship_since;
 
         // When the longest waiting of them was placed, so the advice can tell a
         // normal day's packing from a parcel that has been left behind.
-        $sig['pending_shipments_oldest'] = (($sig['pending_shipments'] > 0) && !empty($greeting_ship['oldest']))
-            ? (int) $greeting_ship['oldest']
-            : null;
+        $sig['pending_shipments_oldest'] = ($greeting_ship['oldest'] > 0) ? $greeting_ship['oldest'] : null;
     }
 
     if ((ECOMMERCE == true) && (($user['role'] < 3) || ($user['manage_ecommerce'] == true))) {
@@ -848,7 +822,7 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
     }
 
     // Orders waiting to leave. The link opens the orders list on the same
-    // thirty days with its "Unshipped" filter.
+    // thirty days with its quick filter "To ship".
     //
     // A shop with orders has orders to pack on any given day, and an order that
     // came in this morning and is not boxed yet is the ordinary state of things,
@@ -861,10 +835,7 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
         $greeting_ship_tier = (($sig['pending_shipments_oldest'] !== null)
             && ($sig['pending_shipments_oldest'] < ($greeting_now - 172800))) ? 1 : 2;
 
-        $greeting_ship_link = $greeting_link(pg_dashboard_list_url('view_orders.php', array(
-                'reset'            => 'true',
-                'advanced_filters' => 'true',
-                'shipping_status'  => 'unshipped'), $sig['pending_shipments_since'], $greeting_now), lang(array(
+        $greeting_ship_link = $greeting_link(pg_order_to_ship_list_url($sig['pending_shipments_since'], $greeting_now), lang(array(
             'string' => '{var:1} order{suffix:1}',
             'vars'   => pg_format_number($greeting_ship_count, 0),
             'suffix' => array(($greeting_ship_count == 1) ? '' : 's'))));

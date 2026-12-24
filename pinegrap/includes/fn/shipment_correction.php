@@ -366,32 +366,48 @@ function pg_shipment_correction_invoiced($order_id)
 }
 
 /**
- * The ship date an order's ERP invoice would state now, read before a save
- * writes the addresses (pg_shipment_correction_invoice_follow()).
+ * What an order's ERP invoice would state now, read before a write to the
+ * addresses or the parcels (pg_shipment_correction_invoice_follow()): the day
+ * the goods left and, while none has, the ship date the order holds, which an
+ * older invoice may have copied (erp_invoice_ship_date_next()).
  *
  * @param  int $order_id
- * @return string|null 'Y-m-d' or '0000-00-00', null for an order without an
- *                     invoice
+ * @return array|null date ('Y-m-d' or '0000-00-00'), estimate ('Y-m-d' or
+ *                    ''); null for an order without an invoice
  */
 function pg_shipment_correction_invoice_date($order_id)
 {
-    return pg_shipment_correction_invoiced($order_id) ? erp_order_shipment((int) $order_id)['shipment_date'] : null;
+    if (!pg_shipment_correction_invoiced($order_id)) {
+        return null;
+    }
+
+    $shipment = erp_order_shipment_read((int) $order_id);
+
+    return array(
+        'date'     => $shipment['shipment_date'],
+        'estimate' => (($shipment['shipment_date'] === '0000-00-00') && ($shipment['estimate'] !== '0000-00-00')) ? $shipment['estimate'] : '',
+    );
 }
 
 /**
- * Carries the ship date just written on an order onto its ERP invoice
+ * Carries the day an order's goods left onto its ERP invoice after a write
  * (erp_invoice_ship_date_follow()). The order is saved by then and stays
  * saved whatever goes wrong here.
  *
- * @param  int    $order_id
- * @param  string $before   pg_shipment_correction_invoice_date() before the save
+ * @param  int        $order_id
+ * @param  array|null $before   pg_shipment_correction_invoice_date() before
+ *                              the write; null does nothing
  * @return void
  */
 function pg_shipment_correction_invoice_follow($order_id, $before)
 {
+    if ($before === null) {
+        return;
+    }
+
     try {
         if (pg_shipment_correction_invoiced($order_id)) {
-            erp_invoice_ship_date_follow((int) $order_id, (string) $before);
+            erp_invoice_ship_date_follow((int) $order_id, (string) $before['date'], (string) $before['estimate']);
         }
     } catch (Throwable $error) {
         pg_error_write(pg_error_entry('error', get_class($error),
