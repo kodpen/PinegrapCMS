@@ -2625,6 +2625,7 @@
     "Order ({var:1}) was created through the API by the application {var:2} (key {var:3}).": "Sipariş ({var:1}) API üzerinden {var:2} uygulaması tarafından oluşturuldu (anahtar {var:3}).",
     "Order ({var:1}) was deleted.": "Sipariş ({var:1}) silindi.",
     "Order ({var:1}) was marked as shipped in the Workspace, on Claude's proposal.": "Sipariş ({var:1}) Çalışma Alanı'nda Claude'un önerisiyle kargolandı olarak işaretlendi.",
+    "Order ({var:1}) was sold at the counter without tax: Tax-exempt was switched on.": "Sipariş ({var:1}) kasada vergisiz satıldı: vergi muafiyeti açıldı.",
     "Order ({var:1}) was synced with MailChimp.": "Sipariş ({var:1}) MailChimp ile senkronize edildi.",
     "Order Abandoned": "Sipariş Yarım Bırakıldı",
     "Order Again": "Yeniden Sipariş",

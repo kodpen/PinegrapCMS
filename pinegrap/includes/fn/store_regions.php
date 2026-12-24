@@ -108,7 +108,11 @@ function pg_store_country_delete($country_id)
     }
 
     foreach (array('states', 'zones_countries_xref', 'tax_zones_countries_xref') as $table) {
-        if (!db_q("DELETE FROM " . $table . " WHERE country_id = ?", array($country_id))) {
+        $done = ($table === 'tax_zones_countries_xref')
+            ? pg_store_tax_area_take("DELETE FROM " . $table . " WHERE country_id = ?", array($country_id))
+            : db_q("DELETE FROM " . $table . " WHERE country_id = ?", array($country_id));
+
+        if (!$done) {
             return false;
         }
     }
@@ -166,7 +170,7 @@ function pg_store_state_save($state_id, $values, $user_id, &$zone_changes = null
         $began = @mysqli_begin_transaction(db::$con);
         $ok = db_q("UPDATE states SET name = ?, code = ?, country_id = ?, user = ?, timestamp = UNIX_TIMESTAMP() WHERE id = ?", array_merge($row, array($state_id)))
             && db_q("DELETE FROM zones_states_xref WHERE state_id = ?", array($state_id))
-            && db_q("DELETE FROM tax_zones_states_xref WHERE state_id = ?", array($state_id))
+            && pg_store_tax_area_take("DELETE FROM tax_zones_states_xref WHERE state_id = ?", array($state_id))
             && pg_store_state_drop_countries($zone_changes, $old_country_id);
 
         return pg_store_state_finish($began, $ok) ? $state_id : 0;
@@ -191,7 +195,11 @@ function pg_store_state_save($state_id, $values, $user_id, &$zone_changes = null
 function pg_store_state_unlink($state_id)
 {
     foreach (array('zones_states_xref', 'tax_zones_states_xref', 'verified_shipping_addresses') as $table) {
-        if (!db_q("DELETE FROM " . $table . " WHERE state_id = ?", array((int) $state_id))) {
+        $done = ($table === 'tax_zones_states_xref')
+            ? pg_store_tax_area_take("DELETE FROM " . $table . " WHERE state_id = ?", array((int) $state_id))
+            : db_q("DELETE FROM " . $table . " WHERE state_id = ?", array((int) $state_id));
+
+        if (!$done) {
             return false;
         }
     }

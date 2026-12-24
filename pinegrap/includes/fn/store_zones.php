@@ -79,6 +79,56 @@ function pg_store_zone_tables($kind)
     return array('table' => 'zones', 'key' => 'zone_id', 'countries' => 'zones_countries_xref', 'states' => 'zones_states_xref');
 }
 
+// config_text row: when a tax zone last lost a place, unix time.
+const PG_TAX_AREA_SHRUNK = 'tax_area_shrunk_at';
+
+/**
+ * Notes that a tax zone lost a place just now. An order keeps its rate and
+ * not its zone: from here on nobody can tell whether an earlier order at 0
+ * was in a zone of 0 % or in none (pg_vat_order_outside_countries()).
+ */
+function pg_store_tax_area_shrunk()
+{
+    pg_config_text_save(PG_TAX_AREA_SHRUNK, (string) time());
+}
+
+/**
+ * Runs a statement that takes places out of the tax zones, and notes it when
+ * there were any.
+ *
+ * @param string $sql
+ * @param array  $params
+ * @return bool false when the query failed
+ */
+function pg_store_tax_area_take($sql, array $params)
+{
+    if (!db_q($sql, $params)) {
+        return false;
+    }
+
+    if (mysqli_affected_rows(db::$con) > 0) {
+        pg_store_tax_area_shrunk();
+    }
+
+    return true;
+}
+
+/**
+ * Whether a tax zone saved with new places may cover less than before: a
+ * country is gone, or its states differ (a state added to a country listed
+ * whole narrows it to that state). Pure.
+ *
+ * @param array $countries     ids before
+ * @param array $states        ids before
+ * @param array $new_countries
+ * @param array $new_states
+ * @return bool
+ */
+function pg_store_tax_area_shrinks(array $countries, array $states, array $new_countries, array $new_states)
+{
+    return (bool) (array_diff($countries, $new_countries) || array_diff($states, $new_states) || array_diff($new_states, $states));
+}
+
 /**
  * Replaces the countries and states a zone covers.
  *
@@ -92,6 +142,15 @@ function pg_store_zone_save_links($kind, $zone_id, $country_ids, $state_ids)
 {
     $t = pg_store_zone_tables($kind);
     $zone_id = (int) $zone_id;
+
+    if (($kind === 'tax_zone') && pg_store_tax_area_shrinks(
+        array_map('intval', (array) db_values("SELECT country_id FROM " . $t['countries'] . " WHERE " . $t['key'] . " = '" . $zone_id . "'")),
+        array_map('intval', (array) db_values("SELECT state_id FROM " . $t['states'] . " WHERE " . $t['key'] . " = '" . $zone_id . "'")),
+        pg_store_zone_link_ids($country_ids),
+        pg_store_zone_link_ids($state_ids)
+    )) {
+        pg_store_tax_area_shrunk();
+    }
 
     if (!db_q("DELETE FROM " . $t['countries'] . " WHERE " . $t['key'] . " = ?", array($zone_id))) {
         return false;
@@ -277,7 +336,7 @@ function pg_store_tax_zone_delete($tax_zone_id, $name = '')
     $tax_zone_id = (int) $tax_zone_id;
 
     foreach (array('tax_zones_countries_xref', 'tax_zones_states_xref') as $table) {
-        if (!db_q("DELETE FROM " . $table . " WHERE tax_zone_id = ?", array($tax_zone_id))) {
+        if (!pg_store_tax_area_take("DELETE FROM " . $table . " WHERE tax_zone_id = ?", array($tax_zone_id))) {
             return false;
         }
     }

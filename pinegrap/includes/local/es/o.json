@@ -2524,6 +2524,7 @@
     "Order ({var:1}) was created through the API by the application {var:2} (key {var:3}).": "La aplicación {var:2} (clave {var:3}) creó el pedido ({var:1}) a través de la API.",
     "Order ({var:1}) was deleted.": "Se eliminó el pedido ({var:1}).",
     "Order ({var:1}) was marked as shipped in the Workspace, on Claude's proposal.": "El pedido ({var:1}) se marcó como enviado en el Espacio de trabajo, a propuesta de Claude.",
+    "Order ({var:1}) was sold at the counter without tax: Tax-exempt was switched on.": "El pedido ({var:1}) se vendió en caja sin impuestos: la exención de impuestos estaba activada.",
     "Order ({var:1}) was synced with MailChimp.": "El pedido ({var:1}) se sincronizó con MailChimp.",
     "Order Abandoned": "Pedido abandonado",
     "Order Again": "Pedir de nuevo",

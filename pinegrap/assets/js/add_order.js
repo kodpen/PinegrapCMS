@@ -81,6 +81,7 @@
         results: byId('pg_sale_results'),
         customer: byId('pg_sale_customer'),
         agreed: byId('pg_sale_agreed'),
+        taxExempt: byId('pg_sale_tax_exempt'),
         rows: byId('pg_sale_rows'),
         head: byId('pg_sale_head'),
         count: byId('pg_sale_count'),
@@ -117,6 +118,7 @@
         total: Number(cfg.total) || 0,
         cartId: Number(cfg.cartId) || 0,
         customer: cfg.customer || {},
+        taxExempt: !!cfg.taxExempt,
         count: el.rows.querySelectorAll('tr[data-line]').length,
         pending: 0,
         done: false,
@@ -255,6 +257,7 @@
         body.append('cart_id', state.cartId);
         body.append('cart_contact_id', state.customer.contact_id || 0);
         body.append('cart_account_id', state.customer.account_id || 0);
+        body.append('cart_tax_exempt', state.taxExempt ? 1 : 0);
         // The total on the screen as the request leaves (a scan before it
         // has answered by then): a sale is refused when it moved meanwhile
         // (pg_local_order_check()).
@@ -363,6 +366,9 @@
         if (d.customer) {
             renderCustomer(d.customer);
         }
+        if (d.tax_exempt) {
+            renderTaxExempt(d.tax_exempt);
+        }
         if (d.result) {
             showDone(d.result);
         }
@@ -401,7 +407,7 @@
     // (cart rows, quick-amount chips, customer card). The control that had
     // focus goes with the old markup, so its key is taken before the rewrite
     // and the same control is focused in the fresh markup.
-    var focusAttrs = ['data-sale-inc', 'data-sale-dec', 'data-sale-qty', 'data-sale-rm', 'data-sale-recv', 'data-sale-cust'];
+    var focusAttrs = ['data-sale-inc', 'data-sale-dec', 'data-sale-qty', 'data-sale-rm', 'data-sale-recv', 'data-sale-cust', 'data-sale-exempt'];
 
     // The line id of the first cart row from this sibling on, walking
     // forward or back.
@@ -452,6 +458,9 @@
         }
         if (key.attr === 'data-sale-recv') {
             return el.received;
+        }
+        if (key.attr === 'data-sale-exempt') {
+            return el.product;
         }
         if (key.attr === 'data-sale-cust') {
             return container.querySelector('[data-sale-cust="change"]') || el.product;
@@ -516,6 +525,21 @@
             el.ledger.innerHTML = customer.ledger || '';
         }
         applyWhen();
+    }
+
+    // Always written again: the switch shows what the server has, also after
+    // it was refused.
+    function renderTaxExempt(taxExempt) {
+        state.taxExempt = !!taxExempt.on;
+        t.vatIncluded = taxExempt.price_label;
+        root.querySelectorAll('[data-sale-price-label]').forEach(function (label) {
+            label.textContent = taxExempt.price_label;
+        });
+        if (el.taxExempt) {
+            var focus = saveFocus(el.taxExempt);
+            el.taxExempt.innerHTML = taxExempt.html;
+            restoreFocus(el.taxExempt, focus);
+        }
     }
 
     /* ── Done / new sale ──────────────────────────────────────────────── */
@@ -1318,6 +1342,15 @@
             send('clear_customer', {}, { toast: true });
         }
     });
+
+    if (el.taxExempt) {
+        el.taxExempt.addEventListener('change', function (event) {
+            if (event.target.hasAttribute('data-sale-exempt')) {
+                newSale();
+                send('set_tax_exempt', { tax_exempt: event.target.checked ? 1 : 0 }, { announce: true });
+            }
+        });
+    }
 
     /* ── Quick account ────────────────────────────────────────────────── */
 

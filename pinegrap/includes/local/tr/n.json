@@ -3036,6 +3036,7 @@
     "No tax number or e-mail on the row; the name alone was matched.": "Satırda vergi numarası ya da e-posta yok; yalnız ad eşleşti.",
     "No tax zone": "Vergi bölgesi yok",
     "No tax zone covers a country yet, so no tax is charged, not even a product's own rate.": "Henüz hiçbir vergi bölgesi bir ülkeyi kapsamıyor; bu yüzden vergi alınmıyor, ürünün kendi oranı da uygulanmıyor.",
+    "No tax: delivered to {var:1}, outside the shop's tax area.": "Vergi yok: teslimat yeri {var:1}, mağazanın vergi bölgesinin dışında.",
     "No team member is called @{var:1}.": "Ekipte @{var:1} adlı kimse yok.",
     "No team members yet. Add the first one.": "Henüz ekip üyesi yok. İlkini ekleyin.",
     "No telescope night is planned yet. Follow the news for the next one.": "Henüz planlanmış bir teleskop gecesi yok. Bir sonrakini haberlerden takip edin.",
