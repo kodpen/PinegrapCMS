@@ -90,7 +90,7 @@ function test_collections_rows_delete_confirmations_ask_with_the_count()
 
 	$list = file_get_contents(PG_FUNCTIONS_DIR . '/view_submitted_forms.php');
 	pg_assert_true(substr_count($list, 'pg_coll_rows_delete_question(') === 1, 'Delete All Forms names the rows');
-	pg_assert_true(strpos($list, 'data-pg-rows-count') !== false, 'Delete Selected asks for its count');
+	pg_assert_true(strpos($list, 'data-confirm-ask="rows_count"') !== false, 'Delete Selected asks for its count');
 
 	$delete = file_get_contents(PG_FUNCTIONS_DIR . '/delete_submitted_forms.php');
 	pg_assert_true(strpos($delete, "\$_POST['rows_count']") < strpos($delete, 'pg_submitted_form_delete('), 'the count is answered before anything is deleted');
