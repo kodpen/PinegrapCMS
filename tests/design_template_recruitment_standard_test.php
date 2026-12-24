@@ -147,7 +147,7 @@ function test_recruitment_standard_bindings()
 	}
 	pg_assert_contains('"eo_visible_if":"has_new_account"', json_encode($d['widgets']['email_message_sender']['tree']), 'the sender e-mail names a new account');
 	foreach (array('blog_post' => 'post_comments', 'conversation' => 'conversation_replies') as $page => $widget) {
-		pg_assert_same('{{tab:email_reply}}', $d['pages'][$page]['comments']['email_page'], "$page mails its comments");
+		pg_assert_same(($page === 'blog_post') ? '{{tab:email_comment}}' : '{{tab:email_reply}}', $d['pages'][$page]['comments']['email_page'], "$page mails its comments");
 		pg_assert_same('comments', $d['widgets'][$widget]['config']['regionType']);
 	}
 	$json = json_encode($d['pages']['search']['tree']);
