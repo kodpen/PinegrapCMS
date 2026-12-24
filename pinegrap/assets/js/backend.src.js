@@ -220,10 +220,8 @@ window.pgFoldTR = function (s) {
     // which NFD takes apart, is one letter as before.
     s = s.normalize ? s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC') : s;
 
-    // Letters that are no letter with a mark: \u0131, \u0142; the Greek sigma
-    // that ends a word; the apostrophes a text editor writes for '.
-    return s.replace(/\u0131/g, 'i').replace(/\u0142/g, 'l').replace(/\u03c2/g, '\u03c3')
-        .replace(/[\u2018\u2019\u02bc`\u00b4]/g, "'");
+    // The dotless i is no letter with a mark.
+    return s.replace(/\u0131/g, 'i');
 };
 
 // The line a search box shows when a request fails (assets/js/
