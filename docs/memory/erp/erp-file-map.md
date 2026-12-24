@@ -28,6 +28,7 @@ description: Where ERP work lives, part 1: the core (entry, money, ledger, accou
 | Kept documents; file manager folders | `archive.php`; `files.php` |
 | Side drawer of the lists | `drawer.php`, `get_erp_drawer.php` |
 | Due dates and aging | `aging.php`, `erp_aging.php` |
+| Money no document has taken, told to the customer and set against the late fee | `held_money.php` |
 | Overdue notices | `notify.php`, `erp_overdue_job.php` |
 | Reconciliation letter | `reconciliation.php`, `erp_reconciliation.php`, `get_erp_reconciliation_pdf.php` |
 | Cash flow | `cashflow.php`, `erp_cashflow.php` |

@@ -22108,7 +22108,7 @@ const StyleDesigner = (function () {
             __passkey_count: '1', __passkey_notice: _sdT('Passkeys work at {var:1} only. Open the site there and try again.', ['www.example.com']),
             // Account invoices: the open invoice is the loop's card.
             __account_title: bill[2], __document_count: '2',
-            __balance: _sdMoney(m.open), __overdue_total: _sdMoney(m.open),
+            __balance: _sdMoney(m.open), __overdue_total: _sdMoney(m.open), __held_money: _sdT('Your account holds money that is not yet matched to an invoice. Please let us know what this money is for.'),
             __invoice_number: 'INV-2026-0042', __invoice_kind: _sdT('Invoice'), __invoice_date: day, __invoice_due_date: day,
             __invoice_total: _sdMoney(m.open), __invoice_open: _sdMoney(m.open),
             __invoice_status: _sdT('{var:1} days overdue', [String(m.overdue_days)]),
@@ -53546,6 +53546,7 @@ const StyleDesigner = (function () {
             ['__account_title',        _sdT('Account name')],
             ['__balance',              _sdT('Balance (what is owed today, or the credit in the customer\'s favour)')],
             ['__overdue_total',        _sdT('Overdue total')],
+            ['__held_money',           _sdT('Money the account holds that no invoice has taken (a sentence)')],
             ['__document_count',       _sdT('Number of documents listed')]
         ]},
         { label: _sdT('Document (loop_area)'), tokens: [
@@ -58643,6 +58644,7 @@ const StyleDesigner = (function () {
             ['has_credit',         _sdT('The balance is in the customer\'s favour')],
             ['no_balance',         _sdT('The balance is zero')],
             ['has_overdue',        _sdT('Something is overdue')],
+            ['has_held_money',     _sdT('The account holds money no invoice has taken')],
             ['invoice_is_invoice', _sdT('Row: an invoice')],
             ['invoice_is_return',  _sdT('Row: a return')],
             ['invoice_is_paid',    _sdT('Row: paid')],
@@ -83168,6 +83170,8 @@ const StyleDesigner = (function () {
                         createNode('content', { contentType: 'link', text: _sdT('Download the statement'), href: '#', cssClass: 'btn btn-sm btn-outline-secondary ms-auto',
                             _bindings: { href: '__statement_url' } })
                     ]),
+                    createNode('semantic', { tag: 'div', cssClass: 'alert alert-info', text: _sdT('Your account holds money that is not yet matched to an invoice. Please let us know what this money is for.'), customName: _sdT('Unallocated Money'),
+                        _bindings: { text: '__held_money', eo_visible_if: 'has_held_money' } }),
                     createNode('content', { contentType: 'paragraph', text: _sdT('You have no invoices yet.'), cssClass: 'text-muted mb-0',
                         _bindings: { eo_visible_if: 'no_documents' } }),
                     createNode('semantic', { tag: 'div', cssClass: 'list-group', customName: _sdT('Documents'),

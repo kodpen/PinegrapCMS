@@ -51,6 +51,7 @@ function escape($value) { return addslashes((string) $value); }
 function erp_base_currency() { return 'USD'; }
 function erp_fx_enabled() { return $GLOBALS['fx_on']; }
 function erp_aging_invoices() { return array(); }
+function erp_held_money() { return array(); }
 function db_value($sql) { return $GLOBALS['pdo']->query($sql)->fetchColumn(); }
 
 require $pg_dir . '/includes/erp/reconciliation.php';

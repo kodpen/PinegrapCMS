@@ -664,8 +664,10 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
 
     // A document dated inside the locked period cannot be cancelled: the
     // step offers the return instead, before the provider or the
-    // allocations are touched.
+    // allocations are touched. So does one whose money came in inside it, as
+    // that money cannot be taken off the invoice.
     $locked = ((string) $invoice['status'] !== 'cancelled') && (erp_lock_refusal((string) $invoice['issue_date']) !== '');
+    $money_locked = ((string) $invoice['status'] !== 'cancelled') && !$locked && (erp_invoice_settlements_lock_refusal($invoice_id) !== '');
 
     if ((string) $invoice['status'] === 'cancelled') {
         $step['state'] = 'done';
@@ -675,7 +677,7 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
     } elseif (erp_order_flow_returned_in_full($grand, $returned, count($returns))) {
         $step['state'] = 'done';
         $step['title'] = lang('Returned in full');
-    } elseif ($cancelled_order && !$locked && !empty($cancellable['ok']) && empty($returns)
+    } elseif ($cancelled_order && !$locked && !$money_locked && !empty($cancellable['ok']) && empty($returns)
         && (erp_order_flow_cancel_refusal(erp_invoice_receipt_count($invoice_id), erp_order_flow_can_cash()) !== '')) {
         // Cancelling takes the invoice's allocations off first, which moves
         // money about on paper: the same cash right the invoice screen's
@@ -683,7 +685,7 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
         $step['state'] = 'blocked';
         $step['reason'] = erp_order_flow_cancel_refusal(erp_invoice_receipt_count($invoice_id), false);
         $step['links'][] = array('label' => lang('View'), 'url' => 'edit_erp_invoice.php?id=' . $invoice_id);
-    } elseif ($cancelled_order && !$locked && !empty($cancellable['ok']) && empty($returns)) {
+    } elseif ($cancelled_order && !$locked && !$money_locked && !empty($cancellable['ok']) && empty($returns)) {
         $step['action'] = 'invoice_cancel';
         // Cancelling cannot be undone, so the button asks first, the way the
         // invoice screen's cancel button does.
@@ -716,6 +718,8 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
             $step['reason'] = lang(array('string' => 'Part of the invoice has been returned ({var:1} of {var:2}); the return form comes up with what is left.', 'vars' => array(erp_money_out_currency($returned, $currency), erp_money_out_currency($grand, $currency))));
         } elseif ($locked) {
             $step['reason'] = lang(array('string' => 'The invoice is dated inside the books locked up to {var:1}, so it cannot be cancelled; a return invoice takes it back.', 'vars' => prepare_form_data_for_output(erp_lock_date(), 'date', false))) . ' ' . lang('The form comes up with every line.');
+        } elseif ($money_locked) {
+            $step['reason'] = lang(array('string' => 'Money on the invoice came in inside the books locked up to {var:1} and cannot be taken off it, so the invoice cannot be cancelled; a return invoice takes it back.', 'vars' => prepare_form_data_for_output(erp_lock_date(), 'date', false))) . ' ' . lang('The form comes up with every line.');
         } else {
             $step['reason'] = trim((($has_edoc && ((string) $cancellable['reason'] !== '')) ? (string) $cancellable['reason'] . ' ' : '') . lang('The form comes up with every line.'));
         }
@@ -1286,6 +1290,13 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
             $cancel_id = $invoice_id;
 
             $refusal = erp_order_flow_cancel_refusal(erp_invoice_receipt_count($cancel_id), erp_order_flow_can_cash());
+            if ($refusal !== '') {
+                return array('success' => false, 'messages' => array(), 'error' => $refusal);
+            }
+
+            // Before the provider lets the document go: an allocation the
+            // period lock holds would leave the invoice standing here.
+            $refusal = erp_invoice_settlements_lock_refusal($cancel_id);
             if ($refusal !== '') {
                 return array('success' => false, 'messages' => array(), 'error' => $refusal);
             }
