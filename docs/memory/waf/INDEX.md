@@ -91,3 +91,4 @@
 - waf-subresource-sign-in-fetches.md: A sub-resource fetch (image, style, script, font, media) of a protected file answers 403, never the sign-in redirect; such a fetch of a sign-in screen is not counted as sensitive (#1989) [decision: decisions-made-files.md, decisions-made-waf.md]
 - waf-trusted-proxy-headers.md: Each Trusted Proxies entry names the header its proxy sets; new or edited entries without one read X-Forwarded-For only, stored ones keep every vendor header (#2750). [decision: here]
 - waf-unlisted-public-proxy.md: A public proxy Trusted Proxies does not list: the finding, the staff-only state file, the Add this proxy to Trusted Proxies box, the System Status tile, not counted while it stands (#9326) [decision: decisions-made-waf-2.md]
+- waf-web-bot-auth.md: Web Bot Auth in the firewall: an AI agent proven by its request signature (RFC 9421, Signature-Agent, stored key directories), its verdicts, what verified gives, replay

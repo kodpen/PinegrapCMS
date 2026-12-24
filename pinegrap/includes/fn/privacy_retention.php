@@ -1262,7 +1262,7 @@ function pg_privacy_rule_facts(array $found, array $scope, $now, $active = null)
         $facts['balance'] = (int) db_value("SELECT COUNT(*) FROM gift_cards WHERE (balance > 0) AND " . $cards);
     }
 
-    $bookings = _pg_privacy_export_any(array(_pg_privacy_export_in('user_id', $scope['user_ids']), _pg_privacy_export_in('email', $scope['emails'])));
+    $bookings = _pg_privacy_export_any(array(_pg_privacy_export_in('user_id', $scope['user_ids']), _pg_privacy_export_in('email', $scope['emails']), _pg_privacy_export_in('id', $scope['booking_ids'] ?? array())));
 
     if (($bookings !== '') && pg_schema_has('bookings', 'start_at') && function_exists('pg_booking_erase_cancel_where')) {
         $facts['booking'] = (int) db_value("SELECT COUNT(*) FROM bookings WHERE (" . $bookings . ") AND " . pg_booking_erase_cancel_where($now));
@@ -1303,6 +1303,7 @@ function pg_privacy_rule_activity_checks(array $scope)
     $bookings = _pg_privacy_export_any(array(
         _pg_privacy_export_in('user_id', $list('user_ids')),
         _pg_privacy_export_in('email', $list('emails')),
+        _pg_privacy_export_in('id', $list('booking_ids')),
     ));
 
     return array(

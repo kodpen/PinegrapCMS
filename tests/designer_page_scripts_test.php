@@ -321,7 +321,7 @@ function _test_page_scripts_preview_doc($raw, $js_rows)
 		. 'function _sdFrameworkInfo() { return { css: "https://cdn.test/bootstrap.min.css", js: "https://cdn.test/bootstrap.bundle.min.js" }; }'
 		. 'function _sdThemeHeadHtml() { return ""; } function _sdThemes() { return null; }'
 		. 'function _sdIconsUrl() { return "https://cdn.test/bootstrap-icons.min.css"; }'
-		. 'function _sdDocRtl() { return false; } function _sdDirSheet(h) { return h; }'
+		. 'function _sdDocRtl() { return false; } function _sdDirSheet(h) { return h; } function _sdRtlSheet() { return ""; }'
 		. 'function _sdIsBootstrapCssHref(h) { return /bootstrap(\.min)?\.css/.test(h || ""); }'
 		. 'function _sdPreviewHarness() { return ""; }'
 		. 'function _sdPreviewPlayHarness() { return ""; }'

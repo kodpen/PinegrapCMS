@@ -18,6 +18,6 @@ description: Shipping zones of a new product or variant whose maker names none (
 - An assistant or an application in the Workspace: the field `zone_ids` of a product change, by the same rules (`workspace/workspace-product-reach-change.md`).
 
 ## How does a store owner find a product in no zone?
-- Products, the Shippable list: its Allowed Zones column is empty. No filter or mark tells it; Products › Modify Selected sets the zones of many at once. Products made without a zone before this rule keep none.
+- On the products list by the `No zone` pill and the view "Shippable Without a Zone" (`ui/product-list-no-zone.md`); Products › Modify Selected sets the zones of many at once. Products made without a zone before this rule keep none.
 
 Related: docs/memory/commerce/catalog-variant-set-writer.md, docs/memory/commerce/shipping-forced-methods.md

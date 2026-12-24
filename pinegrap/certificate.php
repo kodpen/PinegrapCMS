@@ -18,6 +18,9 @@
  * shows the name, the course and the day only for a code that matches a
  * completion (pg_course_certificate_matches()).
  *
+ * The firm is named as it was called when the course was completed
+ * (pg_company_name_at()); the logo is today's.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -28,6 +31,7 @@ include('init.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/course_blocks.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/course_certificate.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
 
 // A code in the address is not passed on as the referrer, kept by a proxy
 // or indexed.
@@ -67,6 +71,7 @@ if (isset($_GET['course'])) {
         $body = '<div class="pg-certificate-box"><h1 class="pg-certificate-heading">' . h(lang('Certificate')) . '</h1>'
             . '<p>' . h($messages[$refusal[1]]) . '</p></div>';
     } else {
+        $site = pg_company_name_at((int) $progress['completed_at']);
         $key = defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
         $logo = (defined('ORGANIZATION_LOGO') && function_exists('pg_resolve_config_image')) ? pg_resolve_config_image(ORGANIZATION_LOGO) : null;
 
@@ -97,6 +102,7 @@ if (isset($_GET['course'])) {
                 ? lang('Too many checks from your address. Try again in a few minutes.')
                 : lang('No certificate has this code.')) . '</div>';
         } else {
+            $site = pg_company_name_at((int) $found['completed_at']);
             $result = '<div class="alert theme-success" role="status">' . h(lang('This certificate is valid.')) . '</div>'
                 . '<dl class="pg-certificate-found">'
                 . '<dt>' . h(lang('Name')) . '</dt><dd dir="auto">' . h($found['name']) . '</dd>'

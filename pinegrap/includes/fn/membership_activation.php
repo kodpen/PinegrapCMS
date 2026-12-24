@@ -944,15 +944,18 @@ function pg_membership_activation_contact_columns(array $row)
 }
 
 /**
- * Tells the member that staff confirmed the account, in the site's language:
- * the member reads it, not the panel's user who confirms.
+ * Tells the member that staff confirmed the account.
  *
- * @param string $email the account's address
+ * @param string $email      the account's address
+ * @param int    $user_id    the account
+ * @param int    $contact_id the contact it now has
  * @return void
  */
-function pg_membership_activation_confirmed_mail($email)
+function pg_membership_activation_confirmed_mail($email, $user_id, $contact_id)
 {
-    list($subject, $body) = pg_site_lang(function () {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/outside_mail_language.php');
+
+    list($subject, $body) = pg_outside_mail_lang(array('contact_id' => $contact_id, 'user_id' => $user_id, 'email' => $email), function () {
         $site = (ORGANIZATION_NAME !== '') ? ORGANIZATION_NAME : HOSTNAME_SETTING;
 
         return array(
@@ -1029,7 +1032,7 @@ function pg_membership_activation_staff($contact_id, $confirmed)
         'expiration_date' => $own ? pg_membership_link_end($account['member_id'], $account['expiration_date'], $contact['expiration_date']) : $contact['expiration_date'],
     ));
 
-    pg_membership_activation_confirmed_mail($row['account_email']);
+    pg_membership_activation_confirmed_mail($row['account_email'], $row['user_id'], $own ? $account['contact_id'] : $contact_id);
 
     log_activity(lang(array('string' => 'the account {var:1} was confirmed for the membership of contact {var:2}', 'vars' => array($row['account_name'], $contact_id))), $_SESSION['sessionusername'] ?? '');
 

@@ -53,6 +53,7 @@ function ws_change_tier3_fields()
         'order'   => array('status', 'cancellation_reason'),
         'stock'   => array('quantity'),
         'product' => array('track_stock', 'backorder'),
+        'product_new' => array('track_stock', 'backorder'),
         'contact' => array('member_id', 'expiration_date'),
     );
 }
@@ -236,6 +237,11 @@ function ws_agent_applies_at_once($rows, $allowed, $types = null)
         if (!empty($types[(string) ($row['record_type'] ?? '')]['ask_always'])) {
             return false;
         }
+
+        // So does a new product put on sale.
+        if (function_exists('ws_assist_rn_on_sale') && ws_assist_rn_on_sale($row['record_type'] ?? '', $row['action'] ?? 'update', ws_assist_change_fields($row))) {
+            return false;
+        }
     }
 
     return true;
@@ -267,6 +273,11 @@ function ws_agent_undo_reverse($row, $types = null)
     // Many e-mail conversations: what each had is kept with the change.
     if ($kind && ($action === 'bulk') && ($type === 'mail_state')) {
         return (ws_ai_mk_undo_of($row) !== array()) ? array('action' => 'bulk', 'fields' => array()) : null;
+    }
+
+    // So are the rows of a card of work (bulk_work.php).
+    if ($kind && ws_bulk_work_row_is($row)) {
+        return (ws_bulk_work_undo_of($row) !== array()) ? array('action' => 'bulk', 'fields' => array()) : null;
     }
 
     if (!$kind || ((int) ($row['record_id'] ?? 0) <= 0) || (ws_change_row_tier($row, $types) !== WS_TIER_REVERSIBLE)) {
@@ -353,7 +364,7 @@ function ws_agent_undo_always()
 /**
  * Whether an applied change can still be undone: an agent's tier or an
  * assistant's job applied it, or its kind is always undone
- * (ws_agent_undo_always()), it is applied and not undone, and it is less
+ * (ws_agent_undo_always()) as a card of many tasks or plan items is, it is applied and not undone, and it is less
  * than 7 days old. Pure.
  *
  * @param array $row ws_ai_changes
@@ -363,7 +374,7 @@ function ws_agent_undo_always()
 function ws_agent_undo_open($row, $now)
 {
     return (in_array((string) ($row['applied_by_kind'] ?? 'user'), ws_agent_undo_kinds(), true)
-            || in_array((string) ($row['record_type'] ?? ''), ws_agent_undo_always(), true))
+            || in_array((string) ($row['record_type'] ?? ''), ws_agent_undo_always(), true) || ws_bulk_work_row_is($row))
         && ((string) ($row['status'] ?? '') === 'applied')
         && ((int) ($row['decided_at'] ?? 0) > 0)
         && (((int) $now - (int) $row['decided_at']) <= WS_AGENT_UNDO_SECONDS);
@@ -527,7 +538,8 @@ function ws_agent_change_undo_check($viewer, $change_id)
         return $refuse(lang('This change can no longer be undone.'), 422);
     }
 
-    $may = ((string) $change['record_type'] === 'mail_state') ? ws_ai_mk_undo_allowed($viewer, $change) : ws_change_allowed($viewer, (string) $change['record_type'], (int) $change['record_id']);
+    $may = ((string) $change['record_type'] === 'mail_state') ? ws_ai_mk_undo_allowed($viewer, $change)
+        : (ws_bulk_work_row_is($change) ? ws_bulk_work_undo_allowed($viewer, $change) : ws_change_allowed($viewer, (string) $change['record_type'], (int) $change['record_id']));
 
     if (!$may) {
         return $refuse(lang('You may not change a record of this kind.'), 403);
@@ -569,7 +581,8 @@ function ws_agent_change_undo($viewer, $change_id)
     // Taken first, so two clicks cannot both write the record back.
     db("UPDATE ws_ai_changes SET status = 'undone', undone_by = '" . (int) $viewer['id'] . "', undone_at = '" . time() . "'
         WHERE id = '" . (int) $change['id'] . "' AND status = 'applied'
-            AND (applied_by_kind IN ('" . implode("','", ws_agent_undo_kinds()) . "') OR record_type IN ('" . implode("','", ws_agent_undo_always()) . "'))");
+            AND (applied_by_kind IN ('" . implode("','", ws_agent_undo_kinds()) . "') OR record_type IN ('" . implode("','", ws_agent_undo_always()) . "')
+                OR (action = 'bulk' AND record_type IN ('" . implode("','", ws_bulk_work_types()) . "')))");
 
     if (mysqli_affected_rows(db::$con) !== 1) {
         return $fail(lang('This change can no longer be undone.'));
@@ -590,6 +603,19 @@ function ws_agent_change_undo($viewer, $change_id)
         }
 
         return ws_agent_undo_said($viewer, $change, $channel, lang(array('string' => 'Undone: {var:1}', 'vars' => ws_ai_mk_undone_text($undone['done'], $undone['left']))));
+    }
+
+    // Many tasks or plan items: the rows the card wrote, together.
+    if (ws_bulk_work_row_is($change)) {
+        $undone = ws_bulk_work_undo($viewer, $change);
+
+        if (!$undone['ok']) {
+            $release();
+
+            return $fail($undone['error']);
+        }
+
+        return ws_agent_undo_said($viewer, $change, $channel, lang(array('string' => 'Undone: {var:1}', 'vars' => $undone['said'])));
     }
 
     $back = $change;

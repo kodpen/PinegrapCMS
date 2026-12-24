@@ -127,14 +127,3 @@ function test_customer_mails_every_pack_holds_their_texts()
 	pg_assert_same(array(), $missing, 'add them with php tools/tr_add.php --lang=<code>');
 	pg_assert_true($read > 50, 'the texts of the builders were read (' . $read . ')');
 }
-
-// Staff confirm the account, but the member reads the e-mail.
-function test_customer_mails_every_pack_membership_confirmed_in_the_sites_language()
-{
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/membership_activation.php');
-	$at = strpos($source, 'function pg_membership_activation_confirmed_mail(');
-	$body = substr($source, $at, strpos($source, "\n}\n", $at) - $at);
-
-	pg_assert_contains('= pg_site_lang(function', $body);
-	pg_assert_true(strpos($body, 'pg_staff_lang(') === false, 'not in the panel\'s language');
-}

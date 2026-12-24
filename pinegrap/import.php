@@ -523,10 +523,12 @@ if ($import === null) {
                 }
             }
 
+            $help = (string) ($row['help'] ?? '');
             $mapping .= '
                 <div class="col-12 md:col-6 my-3">
                     <label for="map_' . h($name) . '" class="form-label">' . h((string) ($row['label'] ?? $name)) . '</label>
-                    <select id="map_' . h($name) . '" name="map[' . h($name) . ']" class="form-control"' . $for . (!empty($row['required']) ? ' required' : '') . '>' . $options . '</select>
+                    <select id="map_' . h($name) . '" name="map[' . h($name) . ']" class="form-control"' . $for . ($help !== '' ? ' aria-describedby="map_' . h($name) . '_help"' : '') . (!empty($row['required']) ? ' required' : '') . '>' . $options . '</select>
+                    ' . ($help !== '' ? '<div id="map_' . h($name) . '_help" class="form-text">' . h($help) . '</div>' : '') . '
                 </div>';
         }
 

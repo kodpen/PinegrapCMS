@@ -573,6 +573,14 @@ if (!isset($_POST['submit'])) {
 
         }
 
+        // The connected applications hear of it last, once everything is
+        // stored and the e-mails are queued.
+        pg_announce_affiliate_sign_up(
+            pg_affiliate_sign_up_event($existing_affiliate_approved, $affiliate_approved, $application_unchanged),
+            $contact_id,
+            $liveform->get_field_value('affiliate_code'),
+            $liveform->get_field_value('affiliate_name'));
+
         // remove liveform because we don't need it anymore
         $liveform->remove_form('affiliate_sign_up_form');
 

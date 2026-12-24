@@ -105,15 +105,16 @@ function erp_auto_receipts_settings()
  * @param string   $payment_method orders.payment_method
  * @param bool|int $on_account     orders.erp_on_account
  * @param bool     $cod_on         pg_cod_event_on()
+ * @param bool|int $hands_over          pg_order_hands_over()
  * @return string
  */
-function erp_auto_receipt_method($payment_method, $on_account, $cod_on)
+function erp_auto_receipt_method($payment_method, $on_account, $cod_on, $hands_over)
 {
     if ((bool) (int) $on_account) {
         return '';
     }
 
-    return pg_order_is_cod($payment_method, $on_account, $cod_on) ? ERP_AUTO_RECEIPTS_COD : (string) $payment_method;
+    return pg_order_is_cod($payment_method, $on_account, $cod_on, $hands_over) ? ERP_AUTO_RECEIPTS_COD : (string) $payment_method;
 }
 
 /**

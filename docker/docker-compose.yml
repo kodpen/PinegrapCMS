@@ -13,7 +13,7 @@
 # Then open http://localhost:8080/pinegrap/install/. In the installation
 # wizard the database is host "db" with the name, user and password below.
 # With PG_INSTALL_ADMIN_EMAIL and PG_INSTALL_ADMIN_PASSWORD set, the install
-# service installs the starter site on the first start instead: the site is
+# service installs a site on the first start instead: the site is
 # then at http://localhost:8080/, its control panel at /pinegrap/, and
 # `docker compose logs install` shows the steps.
 #
@@ -48,9 +48,17 @@
 #                              letter, 2 numbers and a symbol); without both
 #                              nothing is installed
 #   PG_INSTALL_ADMIN_USERNAME  the administrator's username (admin)
+#   PG_INSTALL_DESIGN          later: a new site without sample content in the
+#                              currency and with the taxes of its country,
+#                              its design chosen in the control panel (not
+#                              set: the starter site)
+#   PG_INSTALL_COUNTRY         with PG_INSTALL_DESIGN, the country's two-letter
+#                              code, such as DE (the language's home country)
+#   PG_INSTALL_TIMEZONE        with PG_INSTALL_DESIGN, the time zone, such as
+#                              Europe/Berlin (the country's)
 #   PG_INSTALL_STARTER         english_default
-#                              (english_default)
-#   PG_INSTALL_LANGUAGE        en or tr (the starter site's)
+#                              (english_default); not with PG_INSTALL_DESIGN
+#   PG_INSTALL_LANGUAGE        en, tr, de, es or fr (the starter site's)
 #   PG_INSTALL_HOSTNAME        the site's address (localhost:PG_HTTP_PORT)
 #
 # @author      Erdal Güral (Kodpen)
@@ -141,6 +149,9 @@ services:
       PG_INSTALL_ADMIN_EMAIL: ${PG_INSTALL_ADMIN_EMAIL:-}
       PG_INSTALL_ADMIN_PASSWORD: ${PG_INSTALL_ADMIN_PASSWORD:-}
       PG_INSTALL_ADMIN_USERNAME: ${PG_INSTALL_ADMIN_USERNAME:-}
+      PG_INSTALL_DESIGN: ${PG_INSTALL_DESIGN:-}
+      PG_INSTALL_COUNTRY: ${PG_INSTALL_COUNTRY:-}
+      PG_INSTALL_TIMEZONE: ${PG_INSTALL_TIMEZONE:-}
       PG_INSTALL_STARTER: ${PG_INSTALL_STARTER:-}
       PG_INSTALL_LANGUAGE: ${PG_INSTALL_LANGUAGE:-}
       PG_INSTALL_HOSTNAME: ${PG_INSTALL_HOSTNAME:-}

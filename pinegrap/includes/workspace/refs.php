@@ -1634,7 +1634,7 @@ function ws_order_money_out($order, $minor, $symbols = null)
 
     $parts = pg_order_money_parts($code, $base, defined('BASE_CURRENCY_SYMBOL') ? (string) BASE_CURRENCY_SYMBOL : '', (array) $symbols);
 
-    return pg_money_text(((int) $minor) / 100, $parts['symbol'], $parts['suffix']);
+    return pg_money_text(((int) $minor) / 100, $parts['symbol'], $parts['suffix'], $parts['code']);
 }
 
 /**
@@ -2608,7 +2608,7 @@ function ws_ref_search_grouped($viewer, $query, $per)
     $per = max(1, min(10, (int) $per));
     $out = array();
 
-    if (mb_strlen($query) < 2) {
+    if (pg_search_text_length($query) < 2) {
         return $out;
     }
 
@@ -2715,7 +2715,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
     // each line saying what it is. Only once something is typed - with
     // nothing to match, every table would answer with its newest rows.
     if ($type === 'all') {
-        if (mb_strlen($query) < 2) {
+        if (pg_search_text_length($query) < 2) {
             return array();
         }
 

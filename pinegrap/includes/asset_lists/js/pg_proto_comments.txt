@@ -1,5 +1,7 @@
 # assets/js/pg_proto_comments.min.js
 # The comment mode of a share link's prototype viewer
-# (window.PGProtoComments, prototype.php).
+# (window.PGProtoComments, prototype.php), after the dates it writes with:
+# the viewer has no panel script.
 
+assets/js/workspace_dates.js
 assets/js/pg_proto_comments.js

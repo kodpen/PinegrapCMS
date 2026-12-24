@@ -626,7 +626,7 @@ function pg_waiting_take_write($place, $values, $way, $now)
  */
 function pg_waiting_ticket_find($id, $token)
 {
-    if (!is_scalar($id) || !is_scalar($token) || ((int) $id <= 0)) {
+    if (!is_scalar($id) || !is_scalar($token) || ((int) $id <= 0) || (pg_encryption_key_own() === '')) {
         return null;
     }
 

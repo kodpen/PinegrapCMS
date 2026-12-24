@@ -39,11 +39,12 @@ function escape($text) { return (string) $text; }
 function waf_table_has_column($table, $column) { return true; }
 function waf_table_exists($table) { return true; }
 function erp_base_currency() { return 'USD'; }
+function pg_currency_minor_step($code) { return 1; }
 function erp_rate_text($rate) { return number_format((float) $rate, 8, '.', ''); }
 function erp_source_line_key($value) { return (string) $value; }
 function erp_account($id) { return array('id' => $id, 'kind' => 'supplier'); }
 function erp_manual_header_build($data) { return array('error' => '', 'field' => '', 'header' => $data); }
-function erp_manual_lines_build($lines)
+function erp_manual_lines_build($lines, $step = 1)
 {
 	$total = 0;
 	foreach ($lines as $line) { $total += $line['total']; }

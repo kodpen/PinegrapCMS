@@ -218,7 +218,7 @@ function test_checkout_gift_card_box_is_the_same_in_the_editors_starter()
 	$file = tempnam(sys_get_temp_dir(), 'pgeo');
 	file_put_contents($file, "function _sdT(s) { return s; }\nfunction _sdMoney(n) { return String(n); }\n"
 		. "function createNode(type, props, children) { return { type: type, props: props || {}, children: children || [] }; }\n"
-		. "function _sdAddrLabel(s) { return s; }\nfunction _eoSentenceAround(s) { return String(s).split('{var:1}'); }\n"
+		. "function _sdAddrLabel(s) { return s; }\nfunction _sdTaxWord(s) { return s; }\nfunction _sdTaxOfficeAsked() { return true; }\nfunction _eoSentenceAround(s) { return String(s).split('{var:1}'); }\n"
 		. substr($source, $from, $to - $from)
 		. "\nfunction find(n) { if (n.props._bindings && n.props._bindings.eo_visible_if === 'has_gift_card_code') return [n]; var f = []; n.children.forEach(function (c) { f = f.concat(find(c)); }); return f; }\n"
 		. "console.log(JSON.stringify(find(_buildExpressOrderStarterTree())));");

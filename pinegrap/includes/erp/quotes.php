@@ -333,7 +333,7 @@ function erp_quote_save($data, $quote_id, $user_id, $shown_hash = '')
     }
 
     $header = $built_header['header'];
-    $built = erp_manual_lines_build($data['lines'] ?? array());
+    $built = erp_manual_lines_build($data['lines'] ?? array(), pg_currency_minor_step($header['currency']));
 
     if ($built['error'] !== '') {
         return $fail($built['error'], $built['field']);
@@ -442,7 +442,7 @@ function erp_quote_save($data, $quote_id, $user_id, $shown_hash = '')
         return array('success' => true, 'quote_id' => (int) $quote_id, 'full_number' => (string) $existing['full_number'], 'error' => '', 'field' => '');
     }
 
-    $numbered = erp_next_number(erp_quote_series(), 'proforma', (int) substr($header['issue_date'], 0, 4));
+    $numbered = erp_next_number(erp_quote_series(), 'proforma', $header['issue_date']);
 
     if (empty($numbered['success'])) {
         erp_tx_rollback();

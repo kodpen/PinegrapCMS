@@ -324,7 +324,7 @@ function ws_agent_wake_sentence($agent)
         return lang(array('string' => '@{var:1} has no scheduled wake.', 'vars' => $handle));
     }
 
-    $when = date('Y-m-d H:i', $next);
+    $when = ws_day_words(date('Y-m-d', $next)) . ' ' . pg_short_time_text($next, 'time');
     $text = ($every > 0)
         ? lang(array('string' => '@{var:1} is woken every {var:2} minutes, next at {var:3}.', 'vars' => array($handle, $every, $when)))
         : lang(array('string' => '@{var:1} is woken once, at {var:2}.', 'vars' => array($handle, $when)));

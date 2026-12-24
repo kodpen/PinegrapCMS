@@ -4687,6 +4687,19 @@ function ws_flow_chain_normalize($config)
 }
 
 /**
+ * What a box that starts another flow still lacks, in sentences. Pure but
+ * for lang().
+ *
+ * @param array  $config ws_flow_chain_normalize()
+ * @param string $name   the box's name in the sentences
+ * @return string[]
+ */
+function ws_flow_chain_problems($config, $name)
+{
+    return ((int) ($config['flow_id'] ?? 0) > 0) ? array() : array(lang(array('string' => 'The box {var:1} needs the flow to start.', 'vars' => $name)));
+}
+
+/**
  * Why a box may not start a flow now, '' when it may: a flow does not start
  * itself (flows have no loops), the flow must be live and started by hand
  * (a flow that starts on its own is not chained), and a chain stops at
@@ -4829,7 +4842,9 @@ function ws_flow_chain_check($viewer, $source_flow_id, $config)
     $flow = ws_flow((int) ws_flow_chain_normalize($config)['flow_id']);
 
     if (!in_array(ws_flow_access($viewer, $flow), array('run', 'edit'), true)) {
-        return array('ok' => false, 'error' => ws_flow_chain_refusal_text('gone'), 'flow' => null);
+        $error = ws_flow_list_refusal($viewer, 'flows', ws_flow_chain_normalize($config)['flow_id'], $source_flow_id);
+
+        return array('ok' => false, 'error' => $error ?: ws_flow_chain_refusal_text('gone'), 'flow' => null);
     }
 
     // A role-3 member's own flow is started by its owner alone, whatever

@@ -444,7 +444,7 @@ function pg_sms_netgsm_inbox_parse($status, $body, $error = '')
         $read = function ($name) use ($row) {
             return (is_array($row) && isset($row[$name]) && is_scalar($row[$name])) ? trim((string) $row[$name]) : '';
         };
-        $from = pg_sms_number($read('sender'));
+        $from = pg_sms_number_read($read('sender'), 'TR', 'TR');
 
         if ($from === '') {
             continue;

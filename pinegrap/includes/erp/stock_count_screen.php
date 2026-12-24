@@ -15,7 +15,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_count_held.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_count_value.php');
 
 /**
  * Whether the stock history knows what a count changed: every total written
@@ -238,8 +239,8 @@ function erp_stock_count_code_refusal($code)
 
 /**
  * Why an applied line's stock is not its counted figure, or '': the pieces
- * sold or received while the count was open and those orders waiting to be
- * sent hold were taken into account (erp_stock_count_target()). Pure.
+ * sold or received while the count was open and those that orders waiting to
+ * be sent or for their payment hold were taken into account (erp_stock_count_target()). Pure.
  *
  * @param int $counted
  * @param int $became  the stock the apply left
@@ -251,5 +252,5 @@ function erp_stock_count_applied_note($counted, $became)
         return '';
     }
 
-    return lang(array('string' => 'The stock became {var:1}: pieces for orders waiting to be sent, and sales and purchases after the scan, were taken into account.', 'vars' => array(erp_quantity_text((int) $became))));
+    return lang(array('string' => 'The stock became {var:1}: pieces for orders waiting to be sent or for their payment, and sales and purchases after the scan, were taken into account.', 'vars' => array(erp_quantity_text((int) $became))));
 }

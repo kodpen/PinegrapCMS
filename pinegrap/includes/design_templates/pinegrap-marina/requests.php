@@ -214,7 +214,7 @@ $request_pages[] = array(
 
 // One berth request: the request, its status and the messages under it.
 $request_pages[] = $mn_record_page('request_view', lang('berth-request'), lang('Berth Request'), 'request_detail', 'request_messages',
-    lang('There is a new message about your berth request'), false);
+    pg_comment_mail_subject(lang('There is a new message about your berth request'), 'boat_name'), false);
 
 // My Berth Requests: the skipper's own requests (for the staff, everybody's).
 $request_pages[] = $mn_mine_page('my_requests', lang('my-berth-requests'), lang('My Berth Requests'),
@@ -316,7 +316,7 @@ $request_pages[] = array(
 
 // One charter enquiry: what was asked, its status and the messages under it.
 $request_pages[] = $mn_record_page('enquiry_view', lang('charter-enquiry-view'), lang('Charter Enquiry'), 'enquiry_detail', 'enquiry_messages',
-    lang('There is a new message about your charter enquiry'), false);
+    pg_comment_mail_subject(lang('There is a new message about your charter enquiry'), 'start_date'), false);
 
 $request_pages[] = $mn_mine_page('my_enquiries', lang('my-charter-enquiries'), lang('My Charter Enquiries'),
     lang('Your charter enquiries, their status and the charter desk\'s offers, newest first.'), 'my_enquiries_list',

@@ -169,7 +169,10 @@ function ws_mail_triage_flush()
             @set_time_limit(ws_ai_call_timeout() + 30);
         }
 
-        ws_mail_triage_run($id);
+        // The request may be the customer's own answer on their page.
+        pg_staff_lang(function () use ($id) {
+            return ws_mail_triage_run($id);
+        });
     }
 }
 

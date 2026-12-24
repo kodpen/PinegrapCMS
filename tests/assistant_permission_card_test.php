@@ -251,6 +251,6 @@ function test_assistant_permission_card_windows()
 
 	pg_assert_contains('assets/js/pg_assistant_permission.js', assistant_permission_test_source('includes/asset_lists/js/pg_assistant.txt'));
 	pg_assert_contains('assets/js/pg_assistant_permission.js', assistant_permission_test_source('includes/designer_parts/ai.php'));
-	pg_assert_contains('ws_ai_permission_stop($row, ws_ai_tool_run(', assistant_permission_test_source('includes/workspace/ai.php'), 'the one place every tool call passes');
+	pg_assert_contains('ws_ai_permission_tool_run($row, ', assistant_permission_test_source('includes/workspace/ai.php'), 'the one place every tool call passes');
 	pg_assert_contains('api_fail_scope_card($needed)', assistant_permission_test_source('includes/api/response.php'), 'Claude\'s refusal');
 }

@@ -145,6 +145,8 @@ function mp_merchant_center_push($account, $rows) {
 
 	}
 
+	$offers = ($market !== null) ? pg_market_visitor_offers(false) : array();
+
 	$fixed = array();
 
 	if ($market !== null && $ids && function_exists('pg_market_prices_ready') && pg_market_prices_ready()) {
@@ -193,7 +195,8 @@ function mp_merchant_center_push($account, $rows) {
 		$item = pg_merchant_push_item($products[$product_id],
 			isset($sale_prices[$product_id]) ? $sale_prices[$product_id] : null, $currency,
 			isset($fixed[$product_id]) ? $fixed[$product_id] : null, $market,
-			isset($sale_ends[$product_id]) ? $sale_ends[$product_id] : '');
+			isset($sale_ends[$product_id]) ? $sale_ends[$product_id] : '',
+			$offers[$product_id] ?? array());
 
 		$item['preorder_date'] = pg_product_feed_preorder_date($products[$product_id], pg_preorder_today());
 

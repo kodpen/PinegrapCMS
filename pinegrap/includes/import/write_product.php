@@ -98,7 +98,7 @@ function pg_import_write_product($item, $import)
         require_once(PG_FUNCTIONS_DIR . '/product_builder.php');
     }
 
-    $data['weight'] = pg_import_product_weight($data, (array) ($import['mapping'] ?? array()));
+    $data = array_merge($data, pg_import_product_measures($data, (array) ($import['mapping'] ?? array())));
     $notes = array_values((array) ($data['notes'] ?? array()));
     $user_id = (int) ($import['user_id'] ?? 0);
     $variants = array();
@@ -111,7 +111,7 @@ function pg_import_write_product($item, $import)
             continue;
         }
 
-        $variants[] = $variant;
+        $variants[] = pg_import_product_variant_measures($variant, $data, (array) ($import['mapping'] ?? array()));
     }
 
     if ($data['type'] === 'simple') {
@@ -139,7 +139,8 @@ function pg_import_write_product($item, $import)
     // One variation left is one product, named as its parent.
     if (($data['type'] === 'variable') && (count($variants) === 1)) {
         $only = $variants[0];
-        $data = array_merge($data, array('sku' => $only['sku'], 'price' => $only['price'], 'compare_at' => $only['compare_at'], 'stock' => $only['stock'], 'barcode' => (string) ($only['barcode'] ?? '')));
+        $data = array_merge($data, array('sku' => $only['sku'], 'price' => $only['price'], 'compare_at' => $only['compare_at'], 'stock' => $only['stock'], 'barcode' => (string) ($only['barcode'] ?? ''),
+            'weight' => $only['weight'], 'length' => $only['length'], 'width' => $only['width'], 'height' => $only['height']));
         $images = array_merge(pg_import_product_images($import, $related, $only['images'], $notes), $images);
         $variants = array();
     }
@@ -218,30 +219,68 @@ function pg_import_write_product($item, $import)
 }
 
 /**
- * The weight of a product item in pounds, the unit products.weight holds:
- * the reader's own when it knew the file's unit, else the figure the file
- * wrote (weight_figure) in the unit the import's plan step asked, pounds
- * when none was asked. Pure.
+ * The weight and sizes of a product item or of one of its variations in the
+ * pounds and inches products keeps: the reader's own when it knew the file's
+ * unit, else the figure the file wrote (weight_figure, length_figure, ...)
+ * in the unit the import's plan step asked. An import started before the
+ * step asked for a unit has none: its weight is in pounds, its sizes are
+ * left out. '' for none. Pure.
  *
- * @param array $data    the item's data
+ * @param array $data    the item's data, or one of its variants
  * @param array $mapping the import's mapping
- * @return string
+ * @return array<string,string> weight, length, width, height
  */
-function pg_import_product_weight($data, $mapping)
+function pg_import_product_measures($data, $mapping)
 {
-    if ((string) ($data['weight'] ?? '') !== '') {
-        return (string) $data['weight'];
+    $measures = array();
+
+    foreach (array('weight' => 'weight_unit', 'length' => 'dimension_unit', 'width' => 'dimension_unit', 'height' => 'dimension_unit') as $field => $asked) {
+        $measures[$field] = (string) ($data[$field] ?? '');
+
+        if ($measures[$field] === '') {
+            $unit = (string) ($mapping[$asked] ?? '');
+            $measures[$field] = pg_import_measure($data[$field . '_figure'] ?? '', (($unit === '') && ($field === 'weight')) ? 'lb' : $unit, $field);
+        }
     }
 
-    $figure = (string) ($data['weight_figure'] ?? '');
+    return $measures;
+}
 
-    if (($figure === '') || !is_numeric($figure)) {
-        return '';
+/**
+ * A variation with the weight and sizes it is written with: its own, and the
+ * product's for one it leaves empty. Pure.
+ *
+ * @param array $variant
+ * @param array $data    the item's data, pg_import_product_measures() among its keys
+ * @param array $mapping the import's mapping
+ * @return array
+ */
+function pg_import_product_variant_measures($variant, $data, $mapping)
+{
+    foreach (pg_import_product_measures($variant, $mapping) as $field => $own) {
+        $variant[$field] = ($own !== '') ? $own : (string) ($data[$field] ?? '');
     }
 
-    $unit = (string) ($mapping['weight_unit'] ?? '');
+    return $variant;
+}
 
-    return pg_import_weight_pounds($figure, ($unit !== '') ? $unit : 'lb');
+/**
+ * The weight and size columns of an item or a variation as they are
+ * written, 0 for none. Pure but for the decimal cell reader of the product
+ * import.
+ *
+ * @param array $data pg_import_product_measures() among its keys
+ * @return array<string,string|int>
+ */
+function pg_import_product_measure_cells($data)
+{
+    $cells = array();
+
+    foreach (array('weight', 'length', 'width', 'height') as $field) {
+        $cells[$field] = ((string) ($data[$field] ?? '') !== '') ? pg_products_import_decimal_cell($field, (string) $data[$field]) : 0;
+    }
+
+    return $cells;
 }
 
 /**
@@ -257,14 +296,14 @@ function pg_import_product_weight($data, $mapping)
 function pg_import_product_row($data, $user_id)
 {
     $tracked = ($data['stock'] !== null);
-    $weight = ((string) $data['weight'] !== '') ? pg_products_import_decimal_cell('weight', (string) $data['weight']) : null;
+    $measures = pg_import_product_measure_cells($data);
 
     return array(
         'name' => (string) $data['sku'], 'short_description' => mb_substr((string) $data['name'], 0, 100),
         'enabled' => !empty($data['enabled']) ? '1' : '0', 'price' => (int) $data['price'],
         'taxable' => '1', 'shippable' => (array_key_exists('shippable', $data) && !$data['shippable']) ? '0' : '1', 'free_shipping' => '0',
         'title' => '', 'meta_description' => '', 'brand' => mb_substr(trim((string) ($data['brand'] ?? '')), 0, 100), 'gtin' => '', 'mpn' => '', 'keywords' => (string) $data['keywords'],
-        'weight' => ($weight !== null) ? $weight : 0, 'length' => 0, 'width' => 0, 'height' => 0,
+        'weight' => $measures['weight'], 'length' => $measures['length'], 'width' => $measures['width'], 'height' => $measures['height'],
         'inventory' => $tracked ? '1' : '0', 'inventory_quantity' => $tracked ? (int) $data['stock'] : 0,
         'user' => (int) $user_id, 'full_description' => '', 'meta_keywords' => '', 'notes' => '', 'details' => '',
         'seo_analysis' => '', 'code' => '', 'out_of_stock_message' => '', 'order_receipt_message' => '', 'add_comment_message' => '',
@@ -310,7 +349,7 @@ function pg_import_product_variant_set($data, $variants, $pairs, $parent_id, $im
             'recurring'          => array(),
             'gtin'               => '',
             'barcode'            => '',
-        );
+        ) + pg_import_product_measure_cells($variant);
 
         foreach ($pairs[$index] as $pair) {
             $axes[$pair['attribute_id']] = array('id' => $pair['attribute_id'], 'default_option_id' => 0);

@@ -80,11 +80,11 @@ function test_mcp_product_tools_name_the_units_once()
 	pg_assert_same('', pg_mcp_tool_units(array('params' => array(array('name' => 'id')))));
 }
 
-function test_api_product_reads_name_the_unit_of_weight()
+function test_api_product_reads_name_the_units()
 {
 	foreach (api_schema() as $route) {
 		if (in_array($route['id'], array('products.list', 'products.get'), true)) {
-			pg_assert_contains('weight is in weight_unit', $route['description'], $route['id']);
+			pg_assert_contains('weight is in weight_unit, length, width and height are in dimension_unit', $route['description'], $route['id']);
 			pg_assert_same(array('stored', 'site'), array_column($route['params'], null, 'name')['units']['values'], $route['id']);
 		}
 	}

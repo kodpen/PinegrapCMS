@@ -64,6 +64,10 @@ function audiences_rules_test_samples()
 		'interest_product_group' => array('key' => 'interest_product_group', 'op' => 'no', 'value' => 4),
 		'feedback_band' => array('key' => 'feedback_band', 'op' => 'eq', 'value' => 'low'),
 		'feedback_answered' => array('key' => 'feedback_answered', 'op' => 'within', 'value' => 30),
+		'booking_visited' => array('key' => 'booking_visited', 'op' => 'not_within', 'value' => 180, 'service' => 2),
+		'booking_service' => array('key' => 'booking_service', 'op' => 'yes', 'value' => 2),
+		'booking_ahead' => array('key' => 'booking_ahead', 'op' => 'no'),
+		'booking_missed' => array('key' => 'booking_missed', 'op' => 'within', 'value' => 60),
 		'group' => array('key' => 'group', 'op' => 'not_in', 'value' => 5),
 	);
 }

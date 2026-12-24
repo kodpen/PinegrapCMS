@@ -27,7 +27,7 @@ module: comments
 - The subjects of the submitter and watcher e-mails (`^^number_of_comments^^`, `^^newest_comment^^`) read that row (`get_variable_submitted_form_data_for_content()`), so they show the count after the change, as on `add_comment.php`.
 
 ## Who is mailed on a first publish?
-- The record's submitter when `pg_comment_submitter_mail_due()` is true: a record comment, the page's `comments_submitter_email_page_id` > 0, and the writer (`comments.created_user_id`) is not the submitter (`forms.user_id`). 0 is anonymous and never matches, as on `add_comment.php`.
+- The record's submitter when `pg_comment_submitter_mail_due()` is true: a record comment, the page's `comments_submitter_email_page_id` > 0, and the writer (`comments.created_user_id`) is not the submitter (`forms.user_id`) or filled the form in for somebody else ([[comment-mail-says-who-reads]]). 0 is anonymous and never matches, as on `add_comment.php`.
 - Watchers (watcher e-mail page set), the writer excepted ([[comments-watcher-mail]]). Both once a comment (`pg_comment_announce()`, [[comment-announced-once]]); the API dry run's `emails` flag asks the same.
 - Changed on classic pages: approving the submitter's own held comment no longer mails them; a comment with item type '' writes no counter row.
 

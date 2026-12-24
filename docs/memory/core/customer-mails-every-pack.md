@@ -17,10 +17,7 @@ module: order_paid_mail, membership_activation, calendar_event_notice, calendar_
 - Its builder's name in `customer_mails_every_pack_builders()` (`tests/customer_mails_every_pack_test.php`). The test reads each `lang()` text of the named builders and asks every pack of `pg_software_language_catalog()`.
 - A builder of a shop's own site language outside the shipped packs (Italian) is not asked: its wording is the site's own translation.
 
-## Which language does the member read when staff confirm an account?
-- The site's (`pg_site_lang()` in `pg_membership_activation_confirmed_mail()`): it was the panel's, so a Turkish panel wrote Turkish to a German site's member (#20084).
-
 ## What was left?
 - `confirm_membership.php`, the page the membership e-mail opens, has English lines in the three languages until the next top-up.
 
-Related: docs/memory/core/reader-language.md, docs/memory/core/lang-pack-translating.md, docs/memory/commerce/order-paid-mail.md
+Related: docs/memory/core/outside-mails-language.md, docs/memory/core/reader-language.md, docs/memory/core/lang-pack-translating.md, docs/memory/commerce/order-paid-mail.md

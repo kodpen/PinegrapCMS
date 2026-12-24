@@ -683,7 +683,7 @@ function pg_booking_manage_token_ended($token, $stored, $end_at, $now)
  */
 function pg_booking_key()
 {
-    return defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
+    return pg_encryption_key_own();
 }
 
 /**

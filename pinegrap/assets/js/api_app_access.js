@@ -2,10 +2,11 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The permission picker of Application Access
- * (includes/api/app_permissions_view.php): the search, the counts and the
- * bulk buttons, in the bar and in each area's menu. bulkChoice() and
- * moneyCount() are the twins of api_app_bulk_choice() and
- * api_app_bulk_money_count() in includes/api/app_access.php.
+ * (includes/api/app_permissions_view.php): an area's rail that sets its
+ * permissions, the mixed state, the search, the three bulk buttons and
+ * "What this application can do". bulkChoice(), areaChoice() and
+ * moneyCount() are the twins of api_app_bulk_choice(), api_app_area_choice()
+ * and api_app_bulk_money_count() in includes/api/app_access.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -16,24 +17,32 @@
 (function (root) {
 	'use strict';
 
-	// groups: key => {read: bool, write: bool}; which: all, none, read, write.
+	// groups: key => {read: bool, write: bool}; which: none, read, write.
 	// Returns key => '', 'read' or 'write'.
 	function bulkChoice(groups, which) {
 		var choices = {};
 		Object.keys(groups).forEach(function (key) {
 			var read = !!groups[key].read;
 			var write = !!groups[key].write;
-			if (which === 'all') {
-				choices[key] = write ? 'write' : (read ? 'read' : '');
-			} else if (which === 'read') {
+			if (which === 'read') {
 				choices[key] = read ? 'read' : '';
 			} else if (which === 'write') {
-				choices[key] = write ? 'write' : '';
+				choices[key] = write ? 'write' : (read ? 'read' : '');
 			} else {
 				choices[key] = '';
 			}
 		});
 		return choices;
+	}
+
+	// The level ('', 'read', 'write') that gives an area's groups exactly
+	// these choices, or 'custom'.
+	function areaChoice(groups, choices) {
+		var levels = ['', 'read', 'write'].filter(function (level) {
+			var bulk = bulkChoice(groups, level);
+			return Object.keys(bulk).every(function (key) { return bulk[key] === (choices[key] || ''); });
+		});
+		return levels.length ? levels[0] : 'custom';
 	}
 
 	// money: key => the level whose scope moves money ('read', 'write', '').
@@ -48,7 +57,7 @@
 		return count;
 	}
 
-	root.pgAppAccess = { bulkChoice: bulkChoice, moneyCount: moneyCount };
+	root.pgAppAccess = { bulkChoice: bulkChoice, areaChoice: areaChoice, moneyCount: moneyCount };
 
 	if (typeof document === 'undefined') {
 		return;
@@ -65,49 +74,95 @@
 		return input ? input.value : '';
 	}
 
-	// The rows a bulk button acts on: the area's, or every row; with a search
-	// typed, only the rows it shows.
-	function targetRows(picker, area) {
-		var scope = area ? picker.querySelector('.api-pick-area[data-area="' + area + '"]') : picker;
-		return scope ? Array.prototype.filter.call(scope.querySelectorAll('.api-perm'), function (row) { return !row.hidden; }) : [];
+	function rowsOf(part) {
+		return Array.prototype.slice.call(part.querySelectorAll('.api-perm'));
 	}
 
+	// The rows a bulk button or an area's rail acts on: those of the part,
+	// with a search typed only the ones it shows.
+	function shownRows(part) {
+		return rowsOf(part).filter(function (row) { return !row.hidden; });
+	}
+
+	// What the rows offer, hold and move money at, by group.
 	function shape(rows) {
-		var groups = {};
-		var money = {};
+		var out = { groups: {}, choices: {}, money: {} };
 		rows.forEach(function (row) {
-			groups[row.dataset.group] = { read: row.dataset.read === '1', write: row.dataset.write === '1' };
-			money[row.dataset.group] = row.dataset.money || '';
+			var key = row.dataset.group;
+			out.groups[key] = { read: row.dataset.read === '1', write: row.dataset.write === '1' };
+			out.choices[key] = chosen(row);
+			out.money[key] = row.dataset.money || '';
 		});
-		return { groups: groups, money: money };
+		return out;
 	}
 
-	function refresh(picker) {
-		var rows = picker.querySelectorAll('.api-perm');
-		var on = 0;
-		rows.forEach(function (row) { if (chosen(row) !== '') { on++; } });
-		picker.querySelector('[data-pick-count]').textContent = fill(picker.dataset.countText, [on, rows.length]);
+	function on(choices) {
+		return Object.keys(choices).filter(function (key) { return choices[key] !== ''; }).length;
+	}
+
+	// The names of the rows that hold a permission moving money at these choices.
+	function moneyNames(rows, choices, money) {
+		return rows.filter(function (row) {
+			var one = {};
+			one[row.dataset.group] = choices[row.dataset.group];
+			return moneyCount(one, money) === 1;
+		}).map(function (row) { return row.querySelector('[data-perm-name]').textContent; });
+	}
+
+	// An area's rail and its "Custom" line, from its rows.
+	function drawArea(picker, area) {
+		var part = shape(rowsOf(area));
+		var level = areaChoice(part.groups, part.choices);
+		var radios = area.querySelectorAll('[data-area-level]');
+		radios.forEach(function (radio) { radio.checked = (radio.value === level); });
+		window.pgReach.draw(radios[0].closest('[data-pg-reach]'));
+		area.querySelector('[data-area-state]').textContent = (level === 'custom')
+			? fill(picker.dataset.customText, [on(part.choices), Object.keys(part.choices).length]) : '';
+	}
+
+	// "What this application can do": a line an area that has a permission,
+	// under it the names of those that move money.
+	function drawSummary(picker) {
+		var box = picker.querySelector('.api-pick-sum');
+		var list = box.querySelector('[data-pick-sum]');
+		var line = box.querySelector('template').content.firstElementChild;
+		list.textContent = '';
 		picker.querySelectorAll('.api-pick-area').forEach(function (area) {
-			var own = area.querySelectorAll('.api-perm');
-			var areaOn = 0;
-			own.forEach(function (row) { if (chosen(row) !== '') { areaOn++; } });
-			area.querySelector('[data-area-count]').textContent = fill(picker.dataset.areaText, [areaOn, own.length]);
+			var rows = rowsOf(area);
+			var part = shape(rows);
+			if (on(part.choices) === 0) { return; }
+			var names = moneyNames(rows, part.choices, part.money);
+			var writes = Object.keys(part.choices).some(function (key) { return part.choices[key] === 'write'; });
+			var item = line.cloneNode(true);
+			item.querySelector('[data-sum-words]').textContent = JSON.parse(area.dataset.words)[(writes ? 'write' : 'read') + (names.length ? '_money' : '')];
+			item.querySelector('small').hidden = (names.length === 0);
+			item.querySelector('[data-sum-money]').textContent = names.join(', ');
+			list.appendChild(item);
 		});
-		// The count of money rows All and All write would tick, beside them.
-		picker.querySelectorAll('[data-bulk="all"], [data-bulk="write"]').forEach(function (button) {
-			var part = shape(targetRows(picker, button.dataset.area || ''));
-			var count = moneyCount(bulkChoice(part.groups, button.dataset.bulk), part.money);
-			var badge = button.querySelector('[data-money-count]');
-			if (!badge) { return; }
-			badge.hidden = (count === 0);
-			badge.querySelector('span').textContent = count;
-		});
+		box.querySelector('[data-pick-sum-none]').hidden = (list.children.length !== 0);
 	}
 
-	function applyBulk(picker, which, area) {
-		var rows = targetRows(picker, area);
-		var part = shape(rows);
-		var choices = bulkChoice(part.groups, which);
+	function countText(picker) {
+		var choices = shape(rowsOf(picker)).choices;
+		return fill(picker.dataset.countText, [on(choices), Object.keys(choices).length]);
+	}
+
+	// Everything drawn from the radios.
+	function refresh(picker) {
+		rowsOf(picker).forEach(function (row) { window.pgReach.draw(row.querySelector('[data-pg-reach]')); });
+		picker.querySelectorAll('.api-pick-area').forEach(function (area) { drawArea(picker, area); });
+		picker.querySelector('[data-pick-count]').textContent = countText(picker);
+		drawSummary(picker);
+	}
+
+	// Said to a screen reader after a change it would not hear otherwise.
+	function say(picker, text) {
+		picker.querySelector('[data-pick-said]').textContent = text;
+	}
+
+	// Gives the rows their choices. Each changed radio sends its change
+	// event, as a click on it would.
+	function apply(rows, choices) {
 		rows.forEach(function (row) {
 			var input = row.querySelector('input[type="radio"][value="' + choices[row.dataset.group] + '"]');
 			if (input && !input.checked) {
@@ -115,28 +170,98 @@
 				input.dispatchEvent(new Event('change', { bubbles: true }));
 			}
 		});
-		var money = moneyCount(choices, part.money);
-		picker.querySelector('[data-pick-note]').textContent = money ? fill(picker.dataset.moneyText, [money]) : '';
-		refresh(picker);
 	}
 
+	// A bulk button. "All write" asks first when it would give permissions
+	// that move money and are not held yet.
+	function applyBulk(picker, which) {
+		var rows = shownRows(picker);
+		var part = shape(rows);
+		var choices = bulkChoice(part.groups, which);
+		var held = moneyNames(rows, part.choices, part.money);
+		var fresh = moneyNames(rows, choices, part.money).filter(function (name) { return held.indexOf(name) === -1; });
+		var go = function () {
+			picker.pgBusy = true;
+			apply(rows, choices);
+			picker.pgBusy = false;
+			refresh(picker);
+			say(picker, countText(picker));
+		};
+		if (which !== 'write' || fresh.length === 0) {
+			go();
+			return;
+		}
+		window.pgConfirm({
+			look: 'a',
+			variant: 'primary',
+			title: picker.dataset.moneyTitle,
+			message: fill(picker.dataset.moneyText, [fresh.length, fresh.join(', ')]),
+			confirmText: picker.dataset.moneyYes,
+			afterClose: true
+		}).then(function (yes) { if (yes) { go(); } });
+	}
+
+	// A radio of the picker changed by hand: an area's rail sets its rows, a
+	// row's rail may turn its area mixed.
+	function changed(picker, input) {
+		var area = input.closest('.api-pick-area');
+		if (picker.pgBusy || !area) { return; }
+		var rail = input.hasAttribute('data-area-level');
+		if (rail) {
+			var rows = shownRows(area);
+			picker.pgBusy = true;
+			apply(rows, bulkChoice(shape(rows).groups, input.value));
+			picker.pgBusy = false;
+		}
+		refresh(picker);
+		// The rail that was moved names its own level; a row's does not say
+		// what became of its area, nor does a rail that a search held back.
+		var level = area.querySelector('[data-area-level]:checked');
+		var state = level ? level.closest('label').title : area.querySelector('[data-area-state]').textContent;
+		if (!rail || !level) {
+			say(picker, area.querySelector('.api-pick-what b').textContent + ': ' + state);
+		}
+		// The focused stop stays the one the keys start from.
+		if (rail && !level) { input.focus(); }
+	}
+
+	function toggle(area, open) {
+		area.querySelector('[data-pick-toggle]').setAttribute('aria-expanded', open ? 'true' : 'false');
+		area.querySelector('.api-pick-rows').hidden = !open;
+	}
+
+	function isOpen(area) {
+		return area.querySelector('[data-pick-toggle]').getAttribute('aria-expanded') === 'true';
+	}
+
+	// Shows the rows that hold every word and opens their areas. The areas
+	// are open or shut again as they were once the box is empty.
 	function search(picker, text) {
 		var words = window.pgFoldTR(text).split(/\s+/).filter(Boolean);
+		var areas = picker.querySelectorAll('.api-pick-area');
 		var shown = 0;
-		picker.querySelectorAll('.api-pick-area').forEach(function (area) {
-			var areaShown = 0;
-			var areaTitle = area.querySelector('.api-pick-head b').textContent;
-			area.querySelectorAll('.api-perm').forEach(function (row) {
+		if (words.length && !picker.pgOpen) {
+			picker.pgOpen = Array.prototype.map.call(areas, isOpen);
+		}
+		areas.forEach(function (area, index) {
+			var areaTitle = area.querySelector('.api-pick-what b').textContent;
+			var hits = 0;
+			rowsOf(area).forEach(function (row) {
 				var hay = window.pgFoldTR(row.querySelector('.api-perm-text').textContent + ' ' + areaTitle);
-				var match = words.every(function (word) { return hay.indexOf(word) !== -1; });
-				row.hidden = !match;
-				if (match) { areaShown++; }
+				row.hidden = !words.every(function (word) { return hay.indexOf(word) !== -1; });
+				if (!row.hidden) { hits++; }
 			});
-			area.hidden = (areaShown === 0);
-			shown += areaShown;
+			area.hidden = (hits === 0);
+			if (words.length) {
+				toggle(area, hits !== 0);
+			} else if (picker.pgOpen) {
+				toggle(area, picker.pgOpen[index]);
+			}
+			shown += hits;
 		});
+		if (!words.length) { picker.pgOpen = null; }
 		picker.querySelector('[data-pick-empty]').hidden = (shown !== 0);
-		refresh(picker);
+		say(picker, shown === 0 ? picker.querySelector('[data-pick-empty]').textContent : '');
 	}
 
 	function init(picker) {
@@ -144,11 +269,17 @@
 		box.addEventListener('input', function () { search(picker, box.value); });
 		// Return in the box searches; it never posts the form around it.
 		box.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); } });
-		picker.addEventListener('change', function () { refresh(picker); });
+		picker.addEventListener('change', function (e) {
+			if (e.target.matches('[data-pg-reach] input')) { changed(picker, e.target); }
+		});
 		picker.addEventListener('click', function (e) {
 			var button = e.target.closest('[data-bulk]');
-			if (!button || !picker.contains(button)) { return; }
-			applyBulk(picker, button.dataset.bulk, button.dataset.area || '');
+			var chevron = e.target.closest('[data-pick-toggle]');
+			if (button) {
+				applyBulk(picker, button.dataset.bulk);
+			} else if (chevron) {
+				toggle(chevron.closest('.api-pick-area'), chevron.getAttribute('aria-expanded') !== 'true');
+			}
 		});
 		refresh(picker);
 	}
@@ -157,10 +288,10 @@
 		var pickers = document.querySelectorAll('[data-pg-app-access]');
 		pickers.forEach(init);
 		// The screen's own script sets the radios when it opens an
-		// application or a starting point, without a change event; the counts
-		// are read again after every click and key that may have done so.
+		// application or a starting point, without a change event; the picker
+		// is drawn again after every click and key that may have done so.
 		var later = function () { window.setTimeout(function () { pickers.forEach(refresh); }, 0); };
-		// The counts on request, for a script that sets the radios with no
+		// The same on request, for a script that sets the radios with no
 		// click or key around it (the drawer opened again on page load).
 		root.pgAppAccess.refreshAll = function () { pickers.forEach(refresh); };
 		document.addEventListener('click', later, true);

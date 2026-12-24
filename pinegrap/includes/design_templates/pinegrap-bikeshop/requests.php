@@ -470,7 +470,7 @@ $request_pages[] = array(
 
 // One service request: the ticket, its status and the messages.
 $request_pages[] = $request_view('service_view', lang('service-request'), lang('Service Request'),
-    'service_detail', 'service_messages', lang('There is a new message about your service request'));
+    'service_detail', 'service_messages', pg_comment_mail_subject(lang('There is a new message about your service request'), 'job'));
 
 // My Services: the rider's own service requests (for the staff,
 // everybody's).
@@ -521,7 +521,7 @@ $request_pages[] = array(
 
 // One fit request: the ticket, its status and the messages.
 $request_pages[] = $request_view('fit_view', lang('fit-request'), lang('Fit Request'),
-    'fit_detail', 'fit_messages', lang('There is a new message about your bike fit'));
+    'fit_detail', 'fit_messages', pg_comment_mail_subject(lang('There is a new message about your bike fit'), 'fit'));
 
 $request_pages[] = $my_list_page('my_fits', lang('my-fit-requests'), lang('My Fit Requests'),
     lang('Your bike fit requests, their status and the fitter\'s answers, newest first.'),

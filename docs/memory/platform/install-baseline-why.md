@@ -18,13 +18,13 @@ module: install_first_day
 ## Which paths does the installer have?
 - A template or "later": baseline, words, region, the open version's steps, then the template (`install-baseline-path.md`).
 - The classic sample site: `english_default` and every version, whatever the language.
-- A backup, the command line and Docker: their folder, as before.
+- A backup, and the command line and Docker: their folder, as before; with `PG_INSTALL_DESIGN=later` the last two take the first path (`install-command-line-country.md`).
 
 ## What does the old starter name answer on the command line?
 - Owner (2026-12-11, poll 101, `workflow/decisions-made-product-206.md`): `PG_INSTALL_STARTER=turkish_default` installs `english_default` with the software language Turkish, with one note line; `PG_INSTALL_LANGUAGE` wins. Detail: `install-starter-turkish-old-name.md`.
 
 ## What was not built, and what comes later?
 - Not built: a dump for any language; a change to a running site, a restored backup or their `data/backups` folders; the classic site's removal; the starter's sample products, contacts, calendars, orders and files on the new path.
-- Later: the new path on the command line, which the owner sees coming with one-click installers and Docker (`decisions-made-product-206.md`, "What comes later?"). A country field on the installer was not asked then; the owner chose it on 2026-12-23 (poll 406, `workflow/decisions-made-product-327.md`; the field: `install-country-field.md`). Where no country is given a site takes its language's home country.
+- A country field on the installer was not asked then; the owner chose it on 2026-12-23 (poll 406, `workflow/decisions-made-product-327.md`; the field: `install-country-field.md`). Where no country is given a site takes its language's home country.
 
 Related: docs/memory/platform/install-overview.md, docs/memory/workflow/decisions-made-product-203.md
