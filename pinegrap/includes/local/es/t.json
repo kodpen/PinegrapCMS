@@ -4029,6 +4029,7 @@
     "The customer gave no explicit consent.": "El cliente no dio su consentimiento explícito.",
     "The customer gets a link by e-mail and approves or rejects without an account. The answer is written onto this task as a note and the request appears in the channel of the task.": "El cliente recibe un enlace por correo electrónico y aprueba o rechaza sin necesidad de cuenta. La respuesta se escribe en esta tarea como nota y la solicitud aparece en el canal de la tarea.",
     "The customer gets an e-mail.": "El cliente recibe un correo electrónico.",
+    "The customer gets no e-mail or text about this. Please tell them yourself.": "El cliente no recibe ningún correo ni SMS sobre esto. Avísele usted mismo.",
     "The customer gets the box's automatic answer with a link to follow the request.": "El cliente recibe la respuesta automática del buzón con un enlace para seguir la solicitud.",
     "The customer gets the shipping e-mail.": "El cliente recibe el correo de envío.",
     "The customer is added to the \"{var:1}\" contact group.": "El cliente se añade al grupo de contactos \"{var:1}\".",

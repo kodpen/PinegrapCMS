@@ -4234,6 +4234,7 @@
     "The customer gave no explicit consent.": "Müşteri açık rıza vermedi.",
     "The customer gets a link by e-mail and approves or rejects without an account. The answer is written onto this task as a note and the request appears in the channel of the task.": "Müşteri e-postayla bir bağlantı alır ve hesap açmadan onaylar ya da reddeder. Yanıt bu göreve not olarak yazılır; istek görevin kanalında da görünür.",
     "The customer gets an e-mail.": "Müşteriye e-posta gider.",
+    "The customer gets no e-mail or text about this. Please tell them yourself.": "Müşteriye bu konuda e-posta veya SMS gitmez. Lütfen kendiniz haber verin.",
     "The customer gets the box's automatic answer with a link to follow the request.": "Müşteri, kutunun otomatik yanıtını talebi izleyebileceği bir bağlantıyla alır.",
     "The customer gets the shipping e-mail.": "Müşteriye kargo e-postası gider.",
     "The customer gets this e-mail once a booking is confirmed: change its words in Communication, Automatic sends.": "Müşteri, randevusu onaylanınca bu e-postayı alır: metnini İletişim, Otomatik gönderimler'den değiştirebilirsiniz.",

@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_messages.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_move.php');
 
 // What pg_booking.js writes into the notes box for an address, asked of
 // Node; null when Node is not there.
@@ -120,4 +122,32 @@ function test_landlord_flats_let_home_asks_nobody_to_a_viewing()
 	foreach ($statuses as $status) {
 		pg_assert_same(array('listings'), $shown($status), $status . ': the way to the homes still free');
 	}
+}
+
+// ── A viewing moved or called off by the firm ───────────────────────────
+
+function test_landlord_flats_who_hears_of_a_changed_booking()
+{
+	$row = array('email' => 'jonas@example.test', 'phone' => '+49 171 2345678');
+	$ways = 'pg_booking_message_ways';
+	pg_assert_same(array(), $ways('cancelled', $row, array('booking_confirmed'), array()), 'the confirmation alone tells nobody of a cancel');
+	pg_assert_same(array('mail'), $ways('cancelled', $row, array('booking_confirmed', 'booking_cancelled'), array()));
+	pg_assert_same(array('mail', 'text'), $ways('rescheduled', $row, array('booking_rescheduled'), array('booking_rescheduled')));
+	pg_assert_same(array(), $ways('cancelled', array('email' => '', 'phone' => '1'), array('booking_cancelled'), array()), 'a mail needs an address');
+	pg_assert_same(array(), $ways('cancelled', array('email' => 'a@example.test', 'phone' => ''), array(), array('booking_cancelled')), 'a text needs a number');
+	pg_assert_same(array(), $ways('completed', $row, pg_booking_mail_actions(), pg_booking_mail_actions()), 'done has no message');
+}
+
+function test_landlord_flats_the_screens_say_that_nobody_was_told()
+{
+	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_booking.php');
+	pg_assert_true(substr_count($screen, 'pg_booking_untold_text(') >= 3, 'the cancel\'s help, its answer and the move\'s answer');
+
+	$view = array('id' => 7, 'updated_at' => 1, 'token' => '', 'service' => 'Viewing', 'customer' => 'Jonas', 'time' => '', 'staff' => 'A', 'targets' => array(5 => array('id' => 5, 'name' => 'A')), 'target' => 5, 'present' => 5,
+		'scoped' => false, 'day' => '2027-01-15', 'starts' => array(1800003600), 'minutes' => 30, 'start' => 0, 'tell' => true);
+	pg_assert_contains(lang('Sends the moved-booking e-mail and text.'), pg_booking_move_step_html($view + array('untold' => '')));
+	$quiet = pg_booking_move_step_html($view + array('untold' => pg_booking_untold_text(array())));
+	pg_assert_contains(h(pg_booking_untold_text(array())), $quiet, 'the step says that nothing goes out');
+	pg_assert_false(strpos($quiet, lang('Sends the moved-booking e-mail and text.')), 'and promises none');
+	pg_assert_same('', pg_booking_untold_text(array('text')), 'one way is enough');
 }

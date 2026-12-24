@@ -191,7 +191,8 @@ if ($_POST) {
         $notice = new liveform('edit_booking');
 
         if ($move_answer === 'ok') {
-            $notice->add_notice(pg_booking_move_answer_text($move_answer));
+            $notice->add_notice(trim(pg_booking_move_answer_text($move_answer) . ' '
+                . ($move_tell ? pg_booking_untold_text(pg_booking_message_ways_now('rescheduled', $booking)) : '')));
             go($back);
         }
 
@@ -285,11 +286,13 @@ if ($_POST) {
     // record correction: announced, but no message to the customer.
     pg_booking_agenda_move_announce($booking, $status, $booking_now);
     $cancel_quiet = $cancel && !pg_booking_cancel_tells_customer($booking, $booking_now);
+    $cancel_untold = ($cancel && ($booking['status'] !== 'held')) ? pg_booking_untold_text(pg_booking_message_ways_now('cancelled', $after)) : '';
 
     $liveform->remove_form();
     $notice = new liveform('edit_booking');
     $notice->add_notice($cancel
-        ? ($cancel_quiet ? lang('The booking has been cancelled. It had already ended, so the customer was sent no message.') : lang('The booking has been cancelled.'))
+        ? ($cancel_quiet ? lang('The booking has been cancelled. It had already ended, so the customer was sent no message.')
+            : trim(lang('The booking has been cancelled.') . ' ' . $cancel_untold))
         : lang('The booking has been saved.'));
     go($back);
 }
@@ -590,6 +593,7 @@ if ($move_step) {
         'minutes'    => (int) $move_service['length_minutes'],
         'start'      => is_scalar($_GET['start_at'] ?? null) ? (int) $_GET['start_at'] : 0,
         'tell'       => empty($_GET['quiet']),
+        'untold'     => pg_booking_untold_text(pg_booking_message_ways_now('rescheduled', $booking)),
         'token'      => get_token_field(),
     )) . '
     ' . get_date_picker_format() . pg_fields_script() . '
@@ -699,9 +703,12 @@ foreach ($facts as $label => $value) {
     $facts_html .= '<dt class="col-5 fw-normal fg-secondary">' . h($label) . '</dt><dd class="col-7 text-break">' . $value . '</dd>';
 }
 
-// A booking already over is cancelled without a message to the customer.
+// A booking already over is cancelled without a message to the customer, and
+// so is one while no message of a cancelled booking is switched on.
 $cancel_help = lang('Kept in the notes when the status becomes Cancelled.')
-    . (pg_booking_cancel_tells_customer($booking, $booking_now) ? '' : ' ' . lang('The booking has ended: cancelling corrects the record and sends the customer no message.'));
+    . (pg_booking_cancel_tells_customer($booking, $booking_now)
+        ? (($booking['status'] !== 'held') ? rtrim(' ' . pg_booking_untold_text(pg_booking_message_ways_now('cancelled', $booking))) : '')
+        : ' ' . lang('The booking has ended: cancelling corrects the record and sends the customer no message.'));
 
 // The reason is kept only by a cancel, so it shows only while Cancelled is
 // the chosen status.

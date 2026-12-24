@@ -4025,6 +4025,7 @@
     "The customer gave no explicit consent.": "Le client n’a pas donné de consentement explicite.",
     "The customer gets a link by e-mail and approves or rejects without an account. The answer is written onto this task as a note and the request appears in the channel of the task.": "Le client reçoit un lien par e-mail et approuve ou refuse sans compte. La réponse est écrite sur cette tâche comme note et la demande apparaît dans le canal de la tâche.",
     "The customer gets an e-mail.": "Le client reçoit un e-mail.",
+    "The customer gets no e-mail or text about this. Please tell them yourself.": "Le client ne reçoit ni e-mail ni SMS à ce sujet. Veuillez le prévenir vous-même.",
     "The customer gets the box's automatic answer with a link to follow the request.": "Le client reçoit la réponse automatique du formulaire avec un lien pour suivre la demande.",
     "The customer gets the shipping e-mail.": "Le client reçoit l’e-mail d’expédition.",
     "The customer is added to the \"{var:1}\" contact group.": "Le client est ajouté au groupe de contacts « {var:1} ».",
