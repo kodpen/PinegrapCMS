@@ -202,7 +202,7 @@ function test_carrental_bookings_booking_form()
 		pg_assert_same('{{tab:book}}', $d['widgets'][$key]['config']['custom_form_page_id'], "$key reads the requests");
 	}
 	foreach ($d['widgets']['staff_bookings_list']['config']['search_fields'] as $f) {
-		pg_assert_true(isset($c[$f]), "the staff search reads $f, a field");
+		pg_assert_true($f === 'reference_code' || isset($c[$f]), "the staff search reads $f, a field");
 	}
 }
 

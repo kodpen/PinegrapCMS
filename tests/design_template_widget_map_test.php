@@ -79,6 +79,25 @@ function _test_dtwm_not_products()
 	);
 }
 
+// The searched lists of records whose own page (open to the sender and the
+// staff alone) shows the reference code: list => whether its search names it.
+function _test_dtwm_code_search($tpl)
+{
+	$shows = array();
+	foreach ($tpl['widgets'] as $w) {
+		$c = isset($w['config']) ? $w['config'] : array();
+		if (!isset($c['regionType'], $c['access_control']) || $c['regionType'] !== 'form_item_view' || $c['access_control'] !== 'submitter_only') continue;
+		if (strpos((string)json_encode(isset($w['tree']) ? $w['tree'] : ''), ':"reference_code"') !== false) $shows['{{tab:' . $w['page'] . '}}'] = true;
+	}
+	$lists = array();
+	foreach ($tpl['widgets'] as $key => $w) {
+		$c = isset($w['config']) ? $w['config'] : array();
+		if (empty($c['search_enabled']) || !isset($c['detail_page_id'], $shows[$c['detail_page_id']])) continue;
+		$lists[$key] = in_array('reference_code', $c['search_fields'], true);
+	}
+	return $lists;
+}
+
 // Every shipped template's scan and unmet requirements, keyed by id, read
 // one file at a time. Read once per run.
 function _test_dtwm_templates()
@@ -92,7 +111,7 @@ function _test_dtwm_templates()
 		$tpl = _pg_tpl_include($file);
 		if (!is_array($tpl) || empty($tpl['pages'])) continue;
 		$scan = pg_design_template_widget_map_scan($tpl);
-		$all[basename($file, '.php')] = array('scan' => $scan, 'missing' => pg_design_template_widget_map_missing($tpl, $scan));
+		$all[basename($file, '.php')] = array('scan' => $scan, 'missing' => pg_design_template_widget_map_missing($tpl, $scan), 'code_search' => _test_dtwm_code_search($tpl));
 		unset($tpl);
 	}
 	return $all;
@@ -286,4 +305,20 @@ function test_design_template_widget_map_chance_prices_are_no_sign()
 		}
 		pg_assert_same(array(), $prices, $key . ': ' . $what . ' is no product\'s price');
 	}
+}
+
+// The code the sender reads out finds the record in the staff's list. The
+// four lists left name only fields of their form.
+function test_design_template_widget_map_staff_search_reads_the_code()
+{
+	$count = 0;
+	$without = array();
+	foreach (_test_dtwm_templates() as $id => $t) {
+		foreach ($t['code_search'] as $key => $named) {
+			$count++;
+			if (!$named) $without[] = $id . ': ' . $key;
+		}
+	}
+	pg_assert_true($count > 80, 'the staff lists are found: ' . $count);
+	pg_assert_same(array('pinegrap-cafe: staff_reservations', 'pinegrap-clinic: staff_appointments', 'pinegrap-forum: staff_docs_all', 'pinegrap-forum: staff_reports_all'), $without, 'staff lists that do not name the reference code');
 }
