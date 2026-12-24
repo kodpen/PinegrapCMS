@@ -8,6 +8,8 @@
  * its other program. Site Settings › Accounting › Documents takes the next
  * number of each series until the series has issued its first document of the
  * year (ever, with continuous numbers); from then on the number is read only.
+ * The year is the one the numbers count in: the firm's fiscal year for the
+ * 'year' shape (erp_number_years()).
  *
  * Nothing counts here. A typed number N is written into the series' own
  * counter as last_number = N - 1, under the lock erp_next_number() takes, and
@@ -158,19 +160,23 @@ function erp_next_number_official($series, $row)
  *
  * @param string $key             of erp_next_number_kinds()
  * @param string $invoice_series
- * @param string $style           gib | year | continuous
- * @return array series, style, year (shown), row (the counter's), last,
+ * @param string   $style           gib | year | continuous
+ * @param int|null $start           the start of the fiscal year being saved;
+ *                                  the firm's when null
+ * @return array series, style, year (shown), row (the counter's), start, last,
  *               prefix, padding, used (erp_next_number_used()), error
  */
-function erp_next_number_state($key, $invoice_series, $style)
+function erp_next_number_state($key, $invoice_series, $style, $start = null)
 {
     $kinds = erp_next_number_kinds();
-    $years = erp_number_years($style);
+    $start = ($start === null) ? erp_fiscal_year_start() : (int) $start;
+    $years = erp_number_years($style, '', $start);
     $state = array(
         'series' => erp_next_number_series($key, $invoice_series),
         'style' => (string) $style,
         'year' => $years['shown'],
         'row' => $years['row'],
+        'start' => $start,
         'last' => 0,
         'prefix' => null,
         'padding' => 9,
@@ -214,8 +220,10 @@ function erp_next_number_state($key, $invoice_series, $style)
  */
 function erp_next_number_locked_text($state)
 {
+    $year = ($state['style'] === 'year') ? erp_fiscal_year($state['year'], $state['start'])['name'] : (string) $state['year'];
+
     return ((int) $state['row'] > 0)
-        ? lang(array('string' => 'Locked for {var:1}: {var:2} is the last number used in this series, and numbers neither skip nor go back.', 'vars' => array((string) $state['year'], $state['used']['full'])))
+        ? lang(array('string' => 'Locked for {var:1}: {var:2} is the last number used in this series, and numbers neither skip nor go back.', 'vars' => array($year, $state['used']['full'])))
         : lang(array('string' => 'Locked: {var:1} is the last number used in this series, and numbers neither skip nor go back.', 'vars' => array($state['used']['full'])));
 }
 
@@ -226,12 +234,14 @@ function erp_next_number_locked_text($state)
  * nobody changed writes nothing, so a screen left open while the first
  * invoice was issued still saves its other settings. One typed earlier goes
  * along when the series or the shape is changed in the same save and the new
- * counter has not been used; a new year begins at 1.
+ * counter has not been used, and so does one whose counter moves because the
+ * start of the fiscal year is changed in it; a new year begins at 1.
  *
  * @param string        $typed
  * @param string        $was
  * @param array         $state     erp_next_number_state() of the series and
- *                                 the shape being saved
+ *                                 the shape being saved; 'now', the counter's
+ *                                 year under the settings before the save
  * @param callable|null $official  () => erp_next_number_official()
  * @return array ['number' => int|null, 'error' => string]  null: nothing to
  *               write
@@ -250,8 +260,10 @@ function erp_next_number_change($typed, $was, $state, $official = null)
     $known = (count($drawn) === 3);
     $same_series = $known && (strcasecmp($drawn[0], $state['series']) === 0);
     $same_counter = $same_series && ((int) $drawn[1] === (int) $state['row']);
-    // The same series and shape in another year.
-    $year_turned = $same_series && !$same_counter && ((int) $drawn[1] > 0) && ((int) $state['row'] > 0);
+    // The same series in another year, and not because this save moves it: the
+    // screen was drawn in a year that has ended since.
+    $year_turned = $same_series && !$same_counter && ((int) $drawn[1] > 0) && ((int) $state['row'] > 0)
+        && ((int) $drawn[1] !== (int) ($state['now'] ?? 0));
     $used = (int) $state['used']['number'] > 0;
 
     if ($known && ($digits === (($drawn[2] === '') ? '1' : $drawn[2]))) {
@@ -374,8 +386,10 @@ function erp_next_numbers_write($changes)
  * @param array    $post
  * @param string   $invoice_series  as it is being saved, upper-cased
  * @param string   $style           as it is being saved
+ * @param int|null $start           the start of the fiscal year as it is being
+ *                                  saved; the firm's when null
  */
-function erp_next_numbers_save($liveform, $post, $invoice_series, $style)
+function erp_next_numbers_save($liveform, $post, $invoice_series, $style, $start = null)
 {
     // A series that is refused has its own error.
     if (!erp_series_input_valid($invoice_series)) {
@@ -383,6 +397,7 @@ function erp_next_numbers_save($liveform, $post, $invoice_series, $style)
     }
 
     $style = array_key_exists((string) $style, erp_number_styles()) ? (string) $style : 'gib';
+    $now = erp_number_years(erp_number_style())['row'];
     $changes = array();
 
     foreach (erp_next_number_kinds() as $key => $kind) {
@@ -393,7 +408,8 @@ function erp_next_numbers_save($liveform, $post, $invoice_series, $style)
         }
 
         $was = $post['erp_next_number_was_' . $key] ?? '';
-        $state = erp_next_number_state($key, $invoice_series, $style);
+        $state = erp_next_number_state($key, $invoice_series, $style, $start);
+        $state['now'] = $now;
         $change = erp_next_number_change($post[$name], is_string($was) ? $was : '', $state, function () use ($kind, $state) {
             return ($kind['table'] === 'erp_invoices') ? erp_next_number_official($state['series'], $state['row']) : array('number' => 0, 'full' => '');
         });

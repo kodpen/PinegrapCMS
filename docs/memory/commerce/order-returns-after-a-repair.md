@@ -19,7 +19,7 @@ module: returns, shipment_later, order_mail_address, product_form_pieces
 ## Which address do the e-mails go to?
 - `pg_order_mail_address($order_id)`: the contact's, else the order's. The return e-mails, the cancellation e-mail and the store credit e-mail of a cancelled order ask it; View Return and Record a Return name it.
 - The contact's while the contact belongs to the order's own customer (`pg_order_mail_address_follows()`); the order's own when a marketplace sold it (a relay made for that order).
-- Not asked yet by the automatic campaigns, the payment recorded e-mail, the receipt and tickets, a changed event and surveys.
+- The other mails of an order, and those that keep an address of their own: `order-mails-contact-address.md`.
 
 ## When is a line a gift card?
 - While its product is one, and for good once it issued a card (`gift_cards.order_item_id`): a deleted product does not make it returnable.

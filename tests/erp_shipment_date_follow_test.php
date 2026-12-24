@@ -25,6 +25,8 @@ if (!defined('PG_ERP_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/edoc/service.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_ship_date.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_bridge.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
 
 // An order's issued sales invoice nobody has sent yet.
 function erp_shipment_date_test_invoice($values = array())
@@ -36,9 +38,11 @@ function erp_shipment_date_test_invoice($values = array())
 }
 
 // Runs $call in a PHP process of its own: $invoice is the order's invoice,
-// $ship_dates the ship dates of the order's addresses. Returns the answer,
-// the invoice's writes, the PDFs replaced and the log lines.
-function erp_shipment_date_test_run($call, $invoice, $ship_dates, $matched = 1)
+// $ship_dates the ship dates of the order's addresses, whose units are all
+// recorded as sent unless $sent is 0; $parcels rows of the first address;
+// $note the order has a delivery note of the day asked for. Returns the
+// answer, the invoice's writes, the PDFs replaced and the log lines.
+function erp_shipment_date_test_run($call, $invoice, $ship_dates, $matched = 1, $sent = 1, $parcels = array(), $note = false)
 {
 	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
 		return null;
@@ -78,17 +82,28 @@ function erp_db_error() { return ''; }
 
 function db_items($sql)
 {
-	if (strpos($sql, 'FROM ship_tos') === false) {
-		throw new Exception('unexpected db_items: ' . $sql);
-	}
 	$rows = array();
-	foreach ($GLOBALS['ship_dates'] as $date) {
-		$rows[] = array('ship_date' => $date, 'shipping_method_id' => '0', 'name' => '', 'carrier_title' => '', 'carrier_vkn' => '');
+	if (strpos($sql, 'FROM shipping_tracking_numbers') !== false) {
+		return $GLOBALS['parcels'];
+	}
+	foreach ($GLOBALS['ship_dates'] as $index => $date) {
+		if (strpos($sql, 'FROM order_items') !== false) {
+			$rows[] = array('id' => $index + 1, 'order_id' => '5', 'ship_to_id' => $index + 1, 'quantity' => '1', 'show_shipped_quantity' => (string) $GLOBALS['sent'], 'shipped_quantity' => (string) $GLOBALS['sent']);
+		} elseif (strpos($sql, 'FROM ship_tos') !== false) {
+			$rows[] = array('id' => $index + 1, 'order_type' => 'online', 'ship_date' => $date, 'shipping_method_id' => '0', 'name' => '', 'carrier_title' => '', 'carrier_vkn' => '');
+		} else {
+			throw new Exception('unexpected db_items: ' . $sql);
+		}
 	}
 	return $rows;
 }
+function pg_shipment_rows_ready() { return true; }
+function pg_shipment_statuses() { return array('created', 'in_transit', 'out_for_delivery', 'delivered', 'returned', 'exception'); }
 function db_value($sql)
 {
+	if (strpos($sql, 'FROM erp_waybills') !== false) {
+		return $GLOBALS['note'] ? '3' : null;
+	}
 	if (strpos($sql, 'FROM erp_invoices') === false) {
 		throw new Exception('unexpected db_value: ' . $sql);
 	}
@@ -107,6 +122,8 @@ function erp_query($sql)
 	return true;
 }
 
+require $pg_dir . '/includes/fn/order_list.php';
+require $pg_dir . '/includes/fn/order_view.php';
 require $pg_dir . '/includes/erp/order_bridge.php';
 require $pg_dir . '/includes/erp/edoc/service.php';
 
@@ -126,6 +143,9 @@ PHP;
 		. '$GLOBALS[\'invoice\'] = ' . var_export($invoice, true) . ";\n"
 		. '$GLOBALS[\'ship_dates\'] = ' . var_export($ship_dates, true) . ";\n"
 		. '$GLOBALS[\'matched\'] = ' . var_export($matched, true) . ";\n"
+		. '$GLOBALS[\'sent\'] = ' . var_export($sent, true) . ";\n"
+		. '$GLOBALS[\'parcels\'] = ' . var_export($parcels, true) . ";\n"
+		. '$GLOBALS[\'note\'] = ' . var_export($note, true) . ";\n"
 		. $script . "\n");
 
 	$lines = array();
@@ -309,4 +329,71 @@ function test_erp_shipment_date_waybill_line()
 	pg_assert_same('The order\'s ship date is now 2020-12-19. The delivery note keeps its own.', $run['answer']);
 	pg_assert_same('', erp_shipment_date_test_run(array('erp_waybill_ship_date_line', array(array('ship_date' => '2020-12-19') + $waybill)), null, array('2020-12-19'))['answer']);
 	pg_assert_same('', erp_shipment_date_test_run(array('erp_waybill_ship_date_line', array(array('order_id' => '0') + $waybill)), null, array('2020-12-19'))['answer']);
+}
+
+// Checkout's estimate has passed and nobody has sent anything: no day.
+function test_erp_shipment_date_of_an_unsent_order()
+{
+	$run = erp_shipment_date_test_run(array('erp_order_shipment', array(5)), null, array('2020-12-19', '2020-12-20'), 1, 0);
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_same('0000-00-00', $run['answer']['shipment_date'] ?? null, json_encode($run));
+	pg_assert_same(array('shipment_date', 'carrier_title', 'carrier_vkn'), array_keys($run['answer']), 'the invoice\'s own fields');
+
+	$sent = erp_shipment_date_test_run(array('erp_order_shipment', array(5)), null, array('2020-12-20', '2020-12-19'));
+	pg_assert_same('2020-12-19', $sent['answer']['shipment_date'], 'its units are recorded as sent');
+
+	$left = strtotime('2020-12-23 09:00:00');
+	$parcel = array('ship_to_id' => '1', 'number' => 'T1', 'source' => 'panel', 'status' => 'created', 'shipped_at' => (string) $left, 'delivered_at' => '0');
+	$run = erp_shipment_date_test_run(array('erp_order_shipment', array(5)), null, array('2020-12-19', '2020-12-18'), 1, 0, array($parcel));
+	pg_assert_same('2020-12-23', $run['answer']['shipment_date'], 'the parcel\'s own day, not an estimate');
+
+	$run = erp_shipment_date_test_run(array('erp_order_shipment', array(5)), null, array('2020-12-19'), 1, 0, array(array('source' => 'carrier') + $parcel));
+	pg_assert_same('0000-00-00', $run['answer']['shipment_date'], 'a label nobody has moved');
+}
+
+// The day of one address.
+function test_erp_order_shipment_day()
+{
+	$left = function ($day, $values = array()) {
+		return $values + array('number' => 'T', 'source' => 'panel', 'status' => 'created', 'shipped_at' => ($day === '') ? 0 : strtotime($day . ' 12:00:00'), 'delivered_at' => 0);
+	};
+	$today = '2026-12-24';
+
+	pg_assert_same('', erp_order_shipment_day('2026-12-01', 'online', 'none', array(), $today), 'an estimate that has passed');
+	pg_assert_same('2026-12-01', erp_order_shipment_day('2026-12-01', 'online', 'partial', array(), $today), 'some units sent');
+	pg_assert_same('2026-12-01', erp_order_shipment_day('2026-12-01', 'online', 'shipped', array(), $today));
+	pg_assert_same('', erp_order_shipment_day('2026-12-25', 'online', 'shipped', array(), $today), 'a day to come');
+	pg_assert_same('', erp_order_shipment_day('0000-00-00', 'online', 'shipped', array(), $today), 'sent, the day is not known');
+	pg_assert_same('2026-12-03', erp_order_shipment_day('2026-12-01', 'online', 'shipped', array($left('2026-12-05'), $left('2026-12-03')), $today), 'the first parcel');
+	pg_assert_same('2026-12-01', erp_order_shipment_day('2026-12-01', 'online', 'shipped', array($left('')), $today), 'a parcel from before its time was kept');
+	pg_assert_same('2026-12-05', erp_order_shipment_day('2026-12-01', 'online', 'shipped', array($left('2026-12-02', array('source' => 'carrier')), $left('2026-12-05')), $today), 'a label that did not move is no parcel');
+	pg_assert_same('2026-12-02', erp_order_shipment_day('2026-12-01', 'online', 'returned', array($left('2026-12-02', array('status' => 'returned'))), $today), 'it had left');
+	pg_assert_same('2026-12-01', erp_order_shipment_day('2026-12-01', 'marketplace', 'none', array(), $today), 'written when the marketplace says it left');
+	pg_assert_same('2026-12-01', erp_order_shipment_day('2026-12-01', 'local', 'none', array(), $today), 'handed over at the counter');
+}
+
+// An invoice that copied the estimate takes the day the goods really leave.
+function test_erp_shipment_date_replaces_an_estimate()
+{
+	pg_assert_same('2026-12-23', erp_invoice_ship_date_next('2026-12-20', '0000-00-00', '2026-12-23', '2026-12-20'), 'the goods left');
+	pg_assert_same(null, erp_invoice_ship_date_next('2026-12-20', '0000-00-00', '0000-00-00', '2026-12-20'), 'an issued invoice keeps its day until then');
+	pg_assert_same(null, erp_invoice_ship_date_next('2026-12-21', '0000-00-00', '2026-12-23', '2026-12-20'), 'another day stays');
+
+	$own = erp_shipment_date_test_invoice(array('shipment_date' => '2020-12-19'));
+	$parcel = array('ship_to_id' => '1', 'number' => 'T1', 'source' => 'panel', 'status' => 'created', 'shipped_at' => (string) strtotime('2020-12-23 09:00:00'), 'delivered_at' => '0');
+	$call = array('erp_invoice_ship_date_follow', array(5, '0000-00-00', '2020-12-19'));
+	$run = erp_shipment_date_test_run($call, $own, array('2020-12-19'), 1, 0, array($parcel));
+
+	if ($run === null) {
+		return;
+	}
+
+	pg_assert_contains("SET shipment_date = '2020-12-23'", (string) ($run['writes'][0] ?? json_encode($run)));
+
+	$run = erp_shipment_date_test_run($call, $own, array('2020-12-19'), 1, 0, array($parcel), true);
+	pg_assert_same(array(), $run['writes'], 'a delivery note\'s own day stays');
 }

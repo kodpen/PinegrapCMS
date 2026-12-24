@@ -553,6 +553,8 @@ function pg_designer_screen_render($ctx)
         // The site's languages, source first: what the language switcher
         // component lists on the canvas (pg_language_switcher_editor_languages()).
         'siteLanguages' => $sd_site_languages,
+        // The stylesheet of a page read from right to left (_sdRtlSheet()).
+        'rtlSheet'      => pg_rtl_sheet_url(),
         'autoImport'    => !empty($ctx['auto_import']),
         // The Canva start: the Prototype view opens with the Sketch switch on.
         'autoSketch'    => !empty($ctx['auto_sketch']),
@@ -862,6 +864,7 @@ function pg_designer_screen_render($ctx)
             var sdDesign = ' . $design_js . ';
             // How the site writes money and dates, for the canvas placeholders.
             var software_money_format = ' . (function_exists('pg_money_format_json') ? pg_money_format_json() : 'null') . ';
+            var software_metric_units = ' . (pg_site_metric_units() ? 'true' : 'false') . ';
             var software_date_samples = ' . (function_exists('pg_sw_default_date_format')
                 ? json_encode(array(
                     'date'     => date(pg_sw_default_date_format('date')),

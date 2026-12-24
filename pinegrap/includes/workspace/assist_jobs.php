@@ -148,6 +148,8 @@ function ws_assist_gate($job, $record_type, $action, $record_id, $fields = array
         // Line seven: publishing and "May publish" (assist_page_new.php).
         'publishes'    => $change && function_exists('ws_assist_pn_publishes') && ws_assist_pn_publishes($type),
         'may_publish'  => !empty($config['publish']),
+        // A new product put on sale waits for a person (assist_record_new.php).
+        'person'       => $change && function_exists('ws_assist_rn_on_sale') && ws_assist_rn_on_sale($type, $action, array_map('strval', (array) $fields)),
     );
 
     // An app agent's job: no more than the lower of its tier and this.

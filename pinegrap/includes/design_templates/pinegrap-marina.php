@@ -219,7 +219,7 @@ $marina_css = implode("\n", array(
 
 return array(
     'name'        => lang('Marina'),
-    'version'     => '2.2.6',
+    'version'     => '2.2.7',
     // Switched on at the first Publish where they are off: the forms the
     // request, contact and staff pages are, the map of the arriving page
     // and the calendars the calendar page shows.

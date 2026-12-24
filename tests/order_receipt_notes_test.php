@@ -146,14 +146,23 @@ function test_order_receipt_layout_messages()
 	pg_assert_same(array('member_line'), array_keys(pg_order_receipt_layout_messages($member, 'an older layout')));
 	pg_assert_contains($words, pg_order_receipt_layout_messages($member, 'an older layout')['member_line']);
 	pg_assert_same(array('no_renewal'), array_keys(pg_order_receipt_layout_messages(array('members' => array(), 'no_renewal' => true), 'an older layout')));
+	pg_assert_same(array('no_renewal' => '<p>Saved &lt;4242&gt;.</p>'), pg_order_receipt_layout_messages(array('members' => array(), 'no_renewal' => false, 'card_saved' => 'Saved <4242>.'), null), 'the saved card, on any layout');
+}
+
+function test_order_receipt_says_one_thing_about_the_renewals()
+{
+	pg_assert_same('Saved.', pg_order_receipt_renewal_text(array('no_renewal' => false, 'card_saved' => 'Saved.')));
+	pg_assert_same(lang('The subscription in this order will not renew by itself.'), pg_order_receipt_renewal_text(array('no_renewal' => true, 'card_saved' => '')));
+	pg_assert_same('', pg_order_receipt_renewal_text(array('no_renewal' => false, 'card_saved' => '')));
 }
 
 function test_order_receipt_card_saved_is_kept_for_the_order()
 {
-	pg_assert_same(false, pg_order_receipt_card_saved(900001));
-	pg_assert_same(true, pg_order_receipt_card_saved('900001', true));
-	pg_assert_same(true, pg_order_receipt_card_saved(900001));
-	pg_assert_same(false, pg_order_receipt_card_saved(900002));
+	pg_assert_same(null, pg_order_receipt_card_saved(900001));
+	pg_assert_same('4242', pg_order_receipt_card_saved('900001', true, '4242'));
+	pg_assert_same('4242', pg_order_receipt_card_saved(900001));
+	pg_assert_same('', pg_order_receipt_card_saved(900003, true, 'x4242'), 'saved, its digits not known');
+	pg_assert_same(null, pg_order_receipt_card_saved(900002));
 }
 
 // Each receipt reads the notes, My Account's order does not; the store is
@@ -163,7 +172,7 @@ function test_order_receipt_notes_are_read_where_they_belong()
 	foreach (array('get_order_receipt.php', 'get_order_receipt_in_plain_text.php') as $file) {
 		$source = order_receipt_notes_test_source($file);
 		pg_assert_same(1, substr_count($source, 'pg_order_receipt_notes($order_id)'), $file);
-		pg_assert_same(1, substr_count($source, 'pg_order_receipt_no_renewal_text($receipt_notes)'), $file);
+		pg_assert_same(1, substr_count($source, 'pg_order_receipt_renewal_text($receipt_notes)'), $file);
 	}
 
 	pg_assert_same(2, substr_count(order_receipt_notes_test_source('includes/templates/order_receipt.php'), "\$item['member_line']"));
@@ -172,7 +181,7 @@ function test_order_receipt_notes_are_read_where_they_belong()
 	$completion = order_receipt_notes_test_source('includes/fn/order_completion.php');
 	$start = (int) strpos($completion, 'function pg_order_complete(');
 	$lock = (int) strpos($completion, 'if (mysqli_affected_rows(db::$con) < 1) {', $start);
-	$saved = (int) strpos($completion, 'pg_order_receipt_card_saved($order_id, true);', $lock);
+	$saved = (int) strpos($completion, 'pg_order_receipt_card_saved($order_id, true, ', $lock);
 	$receipt = (int) strpos($completion, 'pg_order_complete_receipt($order_id, $order_number, $context', $lock);
 
 	pg_assert_true(($lock > 0) && ($saved > $lock) && ($receipt > $saved), 'known before the e-mail is drawn');

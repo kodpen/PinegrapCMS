@@ -435,9 +435,7 @@ function erp_edoc_invoice_redate_allowed($invoice)
         return array('ok' => false, 'reason' => $refusal);
     }
 
-    // A continuous number is filed under year 0 (erp_next_number()): it
-    // belongs to no year, so it moves with the date.
-    if (((int) $invoice['issue_year'] !== 0) && ((int) $invoice['issue_year'] !== (int) date('Y'))) {
+    if (!erp_number_year_holds($invoice, $today)) {
         return array('ok' => false, 'reason' => lang('The invoice number belongs to another year, so the invoice cannot be moved into this one. Cancel it and issue it again.'));
     }
 
@@ -1120,7 +1118,7 @@ function erp_edoc_invoice_provider_cancel($invoice_id, $reason = '', $user_id = 
             updated_at = '" . time() . "'
         WHERE id = '" . $invoice_id . "'");
 
-    log_activity(lang(array('string' => 'erp invoice ({var:1}) was taken back at {var:2}', 'vars' => array((string) $invoice['full_number'], (string) erp_edoc_info($provider)['label']))));
+    log_activity(pg_log_lang(array('string' => 'erp invoice ({var:1}) was taken back at {var:2}', 'vars' => array((string) $invoice['full_number'], (string) erp_edoc_info($provider)['label']))));
 
     if (function_exists('erp_event_invoice')) {
         erp_event_invoice($invoice_id, 'erp.invoice.edoc_changed');
@@ -1282,7 +1280,7 @@ function erp_edoc_invoice_send($invoice_id, $user_id = 0)
     erp_query("UPDATE erp_invoices SET " . implode(', ', $set) . " WHERE id = '" . $invoice_id . "'");
 
     if (function_exists('log_activity')) {
-        log_activity(lang(array('string' => 'erp invoice ({var:1}) was sent to {var:2} as an e-document', 'vars' => array((string) $invoice['full_number'], erp_edoc_info($provider)['label']))),
+        log_activity(pg_log_lang(array('string' => 'erp invoice ({var:1}) was sent to {var:2} as an e-document', 'vars' => array((string) $invoice['full_number'], erp_edoc_info($provider)['label']))),
             (string) ($_SESSION['sessionusername'] ?? ''));
     }
 
@@ -1430,7 +1428,7 @@ function erp_edoc_invoice_submit($invoice_id, $user_id = 0)
         WHERE id = '" . $invoice_id . "'");
 
     if (function_exists('log_activity')) {
-        log_activity(lang(array('string' => 'erp invoice ({var:1}) was handed to GİB through {var:2}', 'vars' => array((string) $invoice['full_number'], erp_edoc_info($provider)['label']))),
+        log_activity(pg_log_lang(array('string' => 'erp invoice ({var:1}) was handed to GİB through {var:2}', 'vars' => array((string) $invoice['full_number'], erp_edoc_info($provider)['label']))),
             (string) ($_SESSION['sessionusername'] ?? ''));
     }
 

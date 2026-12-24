@@ -48,7 +48,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
 $q = is_string($_GET['q'] ?? null) ? mb_substr(trim($_GET['q']), 0, 100) : '';
 
-if (mb_strlen($q) < 2) {
+if (pg_search_text_length($q) < 2) {
     $answer(array());
 }
 

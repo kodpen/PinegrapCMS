@@ -99,8 +99,8 @@ function test_order_page_list_advanced_choices()
 
 	$shipped = pg_test_order_page_list_advanced(array('shipping_status' => 'shipped'), '');
 	$unshipped = pg_test_order_page_list_advanced(array('shipping_status' => 'unshipped'), '');
-	pg_assert_same(' = 0)', substr($shipped['where'], -5), 'no line left to ship');
-	pg_assert_same(' > 0)', substr($unshipped['where'], -5), 'a line left to ship');
+	pg_assert_same(' AND ' . pg_order_list_quick_sql('sent', '', false, pg_shipment_rows_ready()), $shipped['where'], 'every address sent, as the quick filters read it');
+	pg_assert_same(' AND ' . pg_order_list_quick_sql('unshipped', '', false, pg_shipment_rows_ready()), $unshipped['where'], 'the shipping half of To ship');
 }
 
 function test_order_page_list_screen_reads_the_shared_filters()

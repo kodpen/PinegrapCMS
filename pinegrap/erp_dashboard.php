@@ -483,6 +483,7 @@ echo pg_page_shell(array(
                         </tbody>
                     </table>
                 </div>
+                ' . erp_on_road_line_html($receivables['on_road_count']) . '
             </section>
         </div>
     </div>

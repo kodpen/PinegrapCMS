@@ -292,7 +292,7 @@ function pg_booking_pay_start($booking_id, $customer, $page, $now)
     $order_id = pg_booking_deposit_order_write($booking_id);
 
     if ($order_id <= 0) {
-        log_activity('The deposit order of booking #' . (int) $booking_id . ' could not be written.');
+        log_activity(pg_log_lang(array('string' => 'The deposit order of booking #{var:1} could not be written.', 'vars' => array((int) $booking_id))));
         return $failed;
     }
 
@@ -446,7 +446,7 @@ function pg_booking_pay_charge($method, $token, $now)
         $done = is_array($booking) ? pg_booking_confirm($booking, 'requested', $now) : array('answer' => 'expired');
 
         if ($done['answer'] !== 'ok') {
-            log_activity('Booking #' . (int) $pending['booking_id'] . ' to be paid on arrival was no longer held; its order ' . (int) $order['id'] . ' was completed.', 'SYSTEM');
+            log_activity(pg_log_lang(array('string' => 'Booking #{var:1} to be paid on arrival was no longer held; its order {var:2} was completed.', 'vars' => array((int) $pending['booking_id'], (int) $order['id']))), 'SYSTEM');
         }
 
         return $outcome;

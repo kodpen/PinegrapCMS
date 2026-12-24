@@ -301,8 +301,9 @@ function pg_reseal_value(array $entry, $stored, $iv, $old_key, $new_key)
     switch (isset($entry['kind']) ? $entry['kind'] : '') {
         case 'card':
             // A value up to 16 characters is a plain number from before
-            // encryption, sealed for the first time.
-            if (mb_strlen($stored) > 16) {
+            // encryption, sealed for the first time; so is a longer one of
+            // digits alone (some cards have 19).
+            if ((mb_strlen($stored) > 16) && !ctype_digit($stored)) {
                 // The card cipher stops the request on a key over 32
                 // characters, so no card was sealed with one; stopping here
                 // would leave every later area under a key that is gone.
@@ -657,6 +658,7 @@ function pg_reseal_run($old_key, $new_key, $registry = null)
     }
 
     $counts['erp_signatures'] = pg_reseal_erp_signatures($old_key, $new_key);
+    $counts['form_signatures'] = pg_reseal_form_signatures($old_key, $new_key);
 
     return array('areas' => $counts, 'seconds' => round(microtime(true) - $started, 3));
 }
@@ -678,14 +680,15 @@ if (!defined('PG_RESEAL_ERP_SIGNATURE_COLUMNS')) {
  * already under the new key, and stays as it is, so the document still
  * shows it as not intact.
  *
- * Pure but for erp_signature_seal().
+ * Pure but for the function that computes the seal.
  *
- * @param array  $record  an erp_signatures row
+ * @param array  $record  an erp_signatures row, or a form_signatures row
  * @param string $old_key
  * @param string $new_key
+ * @param string $seal    the function that computes the record's seal
  * @return array status ('done' or 'skipped'), seal
  */
-function pg_reseal_erp_signature(array $record, $old_key, $new_key)
+function pg_reseal_erp_signature(array $record, $old_key, $new_key, $seal = 'erp_signature_seal')
 {
     $old_key = (string) $old_key;
     $new_key = (string) $new_key;
@@ -696,11 +699,11 @@ function pg_reseal_erp_signature(array $record, $old_key, $new_key)
         return $skipped;
     }
 
-    if (!hash_equals(erp_signature_seal($record, $old_key), $stored)) {
+    if (!hash_equals(call_user_func($seal, $record, $old_key), $stored)) {
         return $skipped;
     }
 
-    return array('status' => 'done', 'seal' => erp_signature_seal($record, $new_key));
+    return array('status' => 'done', 'seal' => call_user_func($seal, $record, $new_key));
 }
 
 /**
@@ -715,15 +718,16 @@ function pg_reseal_erp_signature(array $record, $old_key, $new_key)
  * @param string   $new_key
  * @param callable $write   (record, new seal) => rows changed, false on a failed query
  * @param callable $reread  (record) => the record now, null when gone
+ * @param string   $seal    the function that computes a record's seal
  * @return array done, skipped, failed
  */
-function pg_reseal_erp_signature_records(array $records, $old_key, $new_key, $write, $reread)
+function pg_reseal_erp_signature_records(array $records, $old_key, $new_key, $write, $reread, $seal = 'erp_signature_seal')
 {
     $counts = array('done' => 0, 'skipped' => 0, 'failed' => 0);
 
     foreach ($records as $record) {
         for ($try = 1; ; $try++) {
-            $result = pg_reseal_erp_signature($record, $old_key, $new_key);
+            $result = pg_reseal_erp_signature($record, $old_key, $new_key, $seal);
 
             if ($result['status'] !== 'done') {
                 $counts['skipped']++;
@@ -780,33 +784,65 @@ function pg_reseal_erp_signatures($old_key, $new_key)
         require_once(PG_FUNCTIONS_DIR . '/includes/erp/signatures.php');
     }
 
-    $rows = db_q("SELECT " . PG_RESEAL_ERP_SIGNATURE_COLUMNS . " FROM erp_signatures WHERE seal <> ''");
+    return pg_reseal_signature_table('erp_signatures', PG_RESEAL_ERP_SIGNATURE_COLUMNS, 'erp_signature_seal', $old_key, $new_key);
+}
 
-    if (!($rows instanceof mysqli_result)) {
-        error_log('Pinegrap: the key re-seal could not read erp_signatures.seal');
-        $counts['failed']++;
+/**
+ * The columns of a form_signatures row its seal is computed over
+ * (pg_signature_seal()), with the id and the seal.
+ */
+if (!defined('PG_RESEAL_FORM_SIGNATURE_COLUMNS')) {
+    define('PG_RESEAL_FORM_SIGNATURE_COLUMNS', 'id, form_id, form_field_id, file_id, page_id, document_hash, consent_text, strokes, signed_at, ip_address, user_agent, user_id, image_hash, stamp_digest, stamp_time, stamp_authority, stamp_token, seal');
+}
 
-        return $counts;
+/**
+ * Carries the seal of every signature drawn on a form over to the new key, by
+ * the same rule as an ERP document signature's: one that does not check with
+ * the old key stays as it is.
+ *
+ * @param string $old_key
+ * @param string $new_key
+ * @return array done, skipped, failed
+ */
+function pg_reseal_form_signatures($old_key, $new_key)
+{
+    // stamp_token is the last column the table was given.
+    if (!pg_schema_has('form_signatures', 'seal') || !pg_schema_has('form_signatures', 'stamp_token')) {
+        return array('done' => 0, 'skipped' => 0, 'failed' => 0);
     }
 
-    $records = array();
+    return pg_reseal_signature_table('form_signatures', PG_RESEAL_FORM_SIGNATURE_COLUMNS, 'pg_signature_seal', $old_key, $new_key);
+}
 
-    while ($row = mysqli_fetch_assoc($rows)) {
-        $records[] = $row;
-    }
+/**
+ * Reads a signature table's records and writes their seals under the new key.
+ *
+ * Read a page at a time: a form's record holds its strokes, so a site with
+ * years of signed forms would not fit in memory at once.
+ *
+ * @param string $table
+ * @param string $columns the sealed columns, the id and the seal
+ * @param string $seal    the function that computes a record's seal
+ * @param string $old_key
+ * @param string $new_key
+ * @return array done, skipped, failed
+ */
+function pg_reseal_signature_table($table, $columns, $seal, $old_key, $new_key)
+{
+    $counts = array('done' => 0, 'skipped' => 0, 'failed' => 0);
+    $page = 200;
+    $after = 0;
 
-    mysqli_free_result($rows);
-
-    $write = function ($record, $seal) {
-        if (!db_q("UPDATE erp_signatures SET seal = ? WHERE id = ? AND seal = ?", array((string) $seal, (int) $record['id'], (string) $record['seal']))) {
+    $write = function ($record, $value) use ($table) {
+        if (!db_q("UPDATE " . $table . " SET seal = ? WHERE id = ? AND seal = ?", array((string) $value, (int) $record['id'], (string) $record['seal']))) {
             return false;
         }
 
         return max(0, (int) mysqli_affected_rows(db::$con));
     };
 
-    $reread = function ($record) {
-        $result = db_q("SELECT " . PG_RESEAL_ERP_SIGNATURE_COLUMNS . " FROM erp_signatures WHERE id = ? LIMIT 1", array((int) $record['id']));
+    $reread = function ($record) use ($table, $columns) {
+        $result = db_q("SELECT " . $columns . " FROM " . $table . " WHERE id = ? LIMIT 1", array((int) $record['id']));
 
         if (!($result instanceof mysqli_result)) {
             return null;
@@ -818,7 +854,31 @@ function pg_reseal_erp_signatures($old_key, $new_key)
         return is_array($fresh) ? $fresh : null;
     };
 
-    return pg_reseal_erp_signature_records($records, $old_key, $new_key, $write, $reread);
+    do {
+        $rows = db_q("SELECT " . $columns . " FROM " . $table . " WHERE seal <> '' AND id > ? ORDER BY id LIMIT " . $page, array($after));
+
+        if (!($rows instanceof mysqli_result)) {
+            error_log('Pinegrap: the key re-seal could not read ' . $table . '.seal');
+            $counts['failed']++;
+
+            return $counts;
+        }
+
+        $records = array();
+
+        while ($row = mysqli_fetch_assoc($rows)) {
+            $records[] = $row;
+            $after = (int) $row['id'];
+        }
+
+        mysqli_free_result($rows);
+
+        foreach (pg_reseal_erp_signature_records($records, $old_key, $new_key, $write, $reread, $seal) as $status => $count) {
+            $counts[$status] += $count;
+        }
+    } while (count($records) === $page);
+
+    return $counts;
 }
 
 /**
@@ -948,6 +1008,9 @@ function pg_reseal_daily_advance(array $state, $count, $full, $last_key, array $
  */
 function pg_reseal_daily($limit = null)
 {
+    // What a first key left to do comes before the daily share.
+    pg_encryption_key_first_daily();
+
     $key = defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
 
     if (($key === '') || !function_exists('openssl_encrypt') || !pg_schema_has('config_text')) {

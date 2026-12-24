@@ -226,7 +226,7 @@ $request_pages[] = array(
 
 // One prescription request: the request, its status and the messages.
 $request_pages[] = $request_view('prescription_view', lang('prescription-request'), lang('Prescription Request'),
-    'prescription_detail', 'prescription_messages', lang('There is a new message about your prescription request'));
+    'prescription_detail', 'prescription_messages', pg_comment_mail_subject(lang('There is a new message about your prescription request'), 'preferred_date'));
 
 // My Prescriptions: the customer's own requests (for the staff, everybody's).
 $request_pages[] = $my_list_page('my_prescriptions', lang('my-prescriptions'), lang('My Prescriptions'),
@@ -281,7 +281,7 @@ $request_pages[] = array(
 
 // One question: the question, its status and the private replies.
 $request_pages[] = $request_view('ask_view', lang('question-to-the-pharmacist'), lang('Question to the Pharmacist'),
-    'question_detail', 'question_messages', lang('There is a new answer to your question'));
+    'question_detail', 'question_messages', pg_comment_mail_subject(lang('There is a new answer to your question'), 'reference_code'));
 
 $request_pages[] = $my_list_page('my_questions', lang('my-questions'), lang('My Questions'),
     lang('Your questions to our pharmacists and their answers, newest first.'),

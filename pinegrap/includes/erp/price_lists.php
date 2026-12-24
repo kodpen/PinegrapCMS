@@ -401,6 +401,49 @@ function erp_account_price_pointer_save($account_id, $target_id)
 }
 
 /**
+ * Why an account's price rows are not to be written, or '' when they may be:
+ * it never buys at them. The account's own screen warns of both and leaves
+ * the list open, as a person reads the warning; a program is refused, or it
+ * would go on filling a list nobody buys at. Pure.
+ *
+ * @param array $account id, kind and, where the site has it, price_account_id
+ * @return string
+ */
+function erp_account_price_list_refusal(array $account)
+{
+    if ((string) ($account['kind'] ?? '') === 'supplier') {
+        return lang('This account is a supplier only. Account prices apply to sales only (invoices, quotes and the store), never to purchases.');
+    }
+
+    $account_id = (int) ($account['id'] ?? 0);
+    $source_id = erp_account_price_source_id($account_id, (int) ($account['price_account_id'] ?? 0));
+
+    if ($source_id !== $account_id) {
+        return lang(array(
+            'string' => 'This account buys at the prices of account #{var:1}. Change the prices there, or let this account use its own prices first.',
+            'vars'   => array($source_id),
+        ));
+    }
+
+    return '';
+}
+
+/**
+ * The start of the query of an account's price rows, for the screen's list
+ * and the API's pages: every caller adds the account and its own order. id
+ * is the product's.
+ *
+ * @return string
+ */
+function erp_account_price_rows_select()
+{
+    return "SELECT e.product_id AS id, e.product_id, e.price, e.discount_rate, e.updated_at,
+            p.name AS product_sku, p.short_description AS product_name, p.price AS list_price, p.enabled
+        FROM erp_account_prices e
+        INNER JOIN products p ON p.id = e.product_id";
+}
+
+/**
  * An account's per-product terms, with the products' names and list prices:
  * every row, as the store and the documents use every row.
  *
@@ -413,17 +456,61 @@ function erp_account_price_rows($account_id)
         return array();
     }
 
-    return (array) db_items("SELECT e.product_id, e.price, e.discount_rate, e.updated_at,
-            p.name AS product_sku, p.short_description AS product_name, p.price AS list_price, p.enabled
-        FROM erp_account_prices e
-        INNER JOIN products p ON p.id = e.product_id
+    return (array) db_items(erp_account_price_rows_select() . "
         WHERE e.account_id = '" . (int) $account_id . "'
         ORDER BY p.short_description ASC, p.name ASC");
 }
 
 /**
- * Save the terms typed for an account's products. A product left with no
- * price and no discount is taken off the list.
+ * One product's terms as text, read: the price as an amount, the discount as
+ * the account's discount on everything else is (erp_account_discount_rate_parse()),
+ * either one empty for none. Pure but for lang().
+ *
+ * @param array $value ['price' => text, 'discount' => text]
+ * @return array ['price' => int minor units, 'discount_rate' => float, 'error' => string]
+ */
+function erp_account_price_terms_read($value)
+{
+    $value = (array) $value;
+    $price = erp_kurus(trim((string) ($value['price'] ?? '')));
+    $rate = erp_account_discount_rate_parse((string) ($value['discount'] ?? ''));
+
+    if (($price < 0) || ($rate === null)) {
+        return array('price' => 0, 'discount_rate' => 0.0, 'error' => lang('A price cannot be negative, and a discount runs from 0 to 100.'));
+    }
+
+    // The column is a BIGINT; a price is held to what a product's own price
+    // can be (products.price, a signed INT).
+    if ($price > 2147483647) {
+        return array('price' => 0, 'discount_rate' => 0.0, 'error' => lang(array('string' => '{var:1} is too large.', 'vars' => array(lang('Account price')))));
+    }
+
+    return array('price' => (int) $price, 'discount_rate' => round($rate, 3), 'error' => '');
+}
+
+/**
+ * Terms held as numbers, as the text erp_account_price_terms_read() reads
+ * back exactly: a point before the cents, three places for the rate, and
+ * nothing for none. Pure.
+ *
+ * @param int          $price minor units
+ * @param float|string $rate
+ * @return array ['price' => text, 'discount' => text]
+ */
+function erp_account_price_terms_text($price, $rate)
+{
+    $price = (int) $price;
+
+    return array(
+        'price'    => ($price > 0) ? intdiv($price, 100) . '.' . str_pad((string) ($price % 100), 2, '0', STR_PAD_LEFT) : '',
+        'discount' => ((float) $rate > 0) ? number_format((float) $rate, 3, '.', '') : '',
+    );
+}
+
+/**
+ * Save the terms given for an account's products, all of them or none. A
+ * product left with no price and no discount is taken off the list; one whose
+ * terms are the ones it has is left as it is and not counted.
  *
  * @param int   $account_id
  * @param array $values  product_id => ['price' => text, 'discount' => text]
@@ -432,38 +519,108 @@ function erp_account_price_rows($account_id)
  */
 function erp_account_prices_save($account_id, $values, $user_id)
 {
+    $account_id = (int) $account_id;
+    $failed = function ($error) {
+        return array('success' => false, 'changed' => 0, 'error' => $error);
+    };
+
     if (!erp_price_lists_ready()) {
-        return array('success' => false, 'changed' => 0, 'error' => lang('Account prices come with the software update; run the update to use them.'));
+        return $failed(lang('Account prices come with the software update; run the update to use them.'));
+    }
+
+    $wanted = array();
+
+    foreach ((array) $values as $product_id => $value) {
+        if ((int) $product_id <= 0) {
+            continue;
+        }
+
+        $terms = erp_account_price_terms_read($value);
+
+        if ($terms['error'] !== '') {
+            return $failed($terms['error']);
+        }
+
+        $wanted[(int) $product_id] = $terms;
+    }
+
+    if (empty($wanted)) {
+        return array('success' => true, 'changed' => 0, 'error' => '');
+    }
+
+    if (!erp_tx_begin()) {
+        return $failed(erp_tx_error());
     }
 
     $changed = 0;
 
-    foreach ((array) $values as $product_id => $value) {
-        $product_id = (int) $product_id;
-        $value = (array) $value;
+    // In parts, so a long list stays inside the server's packet size.
+    foreach (array_chunk($wanted, 500, true) as $part) {
+        $stored = array();
+        $result = erp_query("SELECT product_id, price, discount_rate FROM erp_account_prices
+            WHERE account_id = '" . $account_id . "' AND product_id IN (" . implode(',', array_keys($part)) . ") FOR UPDATE");
 
-        if ($product_id <= 0) {
-            continue;
+        if ($result === false) {
+            $error = erp_db_error();
+            erp_tx_rollback();
+
+            return $failed($error);
         }
 
-        $price_text = trim((string) ($value['price'] ?? ''));
-        $discount_text = trim((string) ($value['discount'] ?? ''));
-        $price = ($price_text === '') ? 0 : erp_kurus($price_text);
-        $discount = ($discount_text === '') ? 0.0 : erp_fx_rate_in($discount_text);
-
-        if (($price < 0) || ($discount < 0) || ($discount > 100)) {
-            return array('success' => false, 'changed' => $changed, 'error' => lang('A price cannot be negative, and a discount runs from 0 to 100.'));
+        while ($row = mysqli_fetch_assoc($result)) {
+            $stored[(int) $row['product_id']] = $row;
         }
 
-        if (($price === 0) && ($discount <= 0)) {
-            db("DELETE FROM erp_account_prices WHERE account_id = '" . (int) $account_id . "' AND product_id = '" . $product_id . "'");
-        } else {
-            db("INSERT INTO erp_account_prices (account_id, product_id, price, discount_rate, updated_by, updated_at)
-                VALUES ('" . (int) $account_id . "', '" . $product_id . "', '" . (int) $price . "', '" . escape(number_format($discount, 3, '.', '')) . "', '" . (int) $user_id . "', UNIX_TIMESTAMP())
-                ON DUPLICATE KEY UPDATE price = VALUES(price), discount_rate = VALUES(discount_rate), updated_by = VALUES(updated_by), updated_at = VALUES(updated_at)");
+        $off = array();
+        $rows = array();
+
+        foreach ($part as $product_id => $terms) {
+            $has = $stored[$product_id] ?? null;
+
+            if (($terms['price'] === 0) && ($terms['discount_rate'] <= 0)) {
+                if ($has !== null) {
+                    $off[] = $product_id;
+                }
+
+                continue;
+            }
+
+            $rate = number_format($terms['discount_rate'], 3, '.', '');
+
+            if (($has !== null) && ((int) $has['price'] === $terms['price']) && (number_format((float) $has['discount_rate'], 3, '.', '') === $rate)) {
+                continue;
+            }
+
+            $rows[] = "('" . $account_id . "', '" . $product_id . "', '" . $terms['price'] . "', '" . $rate . "', '" . (int) $user_id . "', UNIX_TIMESTAMP())";
         }
 
-        $changed++;
+        $done = true;
+
+        if ($off) {
+            $done = (erp_query("DELETE FROM erp_account_prices WHERE account_id = '" . $account_id . "' AND product_id IN (" . implode(',', $off) . ")") !== false);
+        }
+
+        if ($done && $rows) {
+            $done = (erp_query("INSERT INTO erp_account_prices (account_id, product_id, price, discount_rate, updated_by, updated_at)
+                VALUES " . implode(', ', $rows) . "
+                ON DUPLICATE KEY UPDATE price = VALUES(price), discount_rate = VALUES(discount_rate), updated_by = VALUES(updated_by), updated_at = VALUES(updated_at)") !== false);
+        }
+
+        if (!$done) {
+            $error = erp_db_error();
+            erp_tx_rollback();
+
+            return $failed($error);
+        }
+
+        $changed += count($off) + count($rows);
+    }
+
+    if (!erp_tx_commit()) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+
+        return $failed($error);
     }
 
     return array('success' => true, 'changed' => $changed, 'error' => '');
@@ -535,7 +692,11 @@ function erp_account_discount_save($account_id, $text)
         return array('success' => false, 'error' => lang(array('string' => 'Enter a discount from 0 to 100, such as {var:1}.', 'vars' => array(pg_format_number(12.5, 1)))));
     }
 
-    db("UPDATE erp_accounts SET discount_rate = '" . escape(number_format($rate, 3, '.', '')) . "' WHERE id = '" . (int) $account_id . "'");
+    // The card changed too: who reads the accounts changed since a moment
+    // has to see it.
+    if (erp_query("UPDATE erp_accounts SET discount_rate = '" . escape(number_format($rate, 3, '.', '')) . "', updated_at = '" . time() . "' WHERE id = '" . (int) $account_id . "'") === false) {
+        return array('success' => false, 'error' => erp_db_error());
+    }
 
     return array('success' => true, 'error' => '');
 }
@@ -608,7 +769,7 @@ function erp_account_rate_shown($rate, $decimal)
  * The account price list's columns that change in place
  * (pg_list_edit_table()): the product's price and its discount, either one
  * left empty for none. Both are read as amounts here and by the screen's own
- * readers on save (erp_kurus(), erp_fx_rate_in()).
+ * reader on save (erp_account_price_terms_read()).
  *
  * @return array field => definition
  */
@@ -745,23 +906,18 @@ function erp_account_price_quick_save($account_id, $product_id, $field, $value, 
         return array('ok' => false, 'code' => 'not_found', 'message' => lang('Product not found.'));
     }
 
-    // The stored terms as erp_account_prices_save() reads them back exactly:
-    // a point before the cents, three places for the rate.
+    // The stored terms, with the typed one in its place.
     $stored_price = (int) $before['price'];
-    $terms = array(
-        'price'    => ($stored_price > 0) ? intdiv($stored_price, 100) . '.' . str_pad((string) ($stored_price % 100), 2, '0', STR_PAD_LEFT) : '',
-        'discount' => ((float) $before['discount_rate'] > 0) ? number_format((float) $before['discount_rate'], 3, '.', '') : '',
-    );
+    $terms = erp_account_price_terms_text($stored_price, $before['discount_rate']);
     $terms[$field] = trim((string) $value);
+    $read_terms = erp_account_price_terms_read($terms);
 
-    $price = ($terms['price'] === '') ? 0 : erp_kurus($terms['price']);
-    $rate = ($terms['discount'] === '') ? 0.0 : erp_fx_rate_in($terms['discount']);
-
-    // The column is a BIGINT; a price is held to what a product's own price
-    // can be (products.price, a signed INT).
-    if ($price > 2147483647) {
-        return array('ok' => false, 'code' => 'invalid', 'message' => lang(array('string' => '{var:1} is too large.', 'vars' => array($columns['price']['label']))));
+    if ($read_terms['error'] !== '') {
+        return array('ok' => false, 'code' => 'invalid', 'message' => $read_terms['error']);
     }
+
+    $price = $read_terms['price'];
+    $rate = $read_terms['discount_rate'];
 
     // The same terms again write nothing and log nothing; neither does
     // clearing a product that is already off the list.

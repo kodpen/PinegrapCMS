@@ -26,7 +26,7 @@ description: Customer.affiliate and GET /customers?affiliate=: how an applicatio
 - The commissions routes and the approval already send a client to `GET /customers/{id}` for the affiliate's record, an affiliate is a contact with these columns, and a second list would repeat the row rule, the search and the cursor and add an MCP tool to every tool list.
 
 ## Is an application announced?
-- No. `affiliate.approved` is the only event; an automatic approval of the sign-up form is not announced either.
+- Yes, by `affiliate.applied`; the form's automatic approval is `affiliate.approved` (`api-affiliate-events.md`).
 
 ## Tested?
 - `tests/api_customer_affiliate_test.php`. The select and the filter ran on MariaDB with the installer's contacts table: each value lists the contacts whose part says the same.

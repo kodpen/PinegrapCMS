@@ -19,8 +19,8 @@ module: report_view, store_lookups
 ## Who else reads these figures?
 - Nobody: the report has no Excel, print, scheduled or API form, and the assistants do not read it. `shipping-today.md` and the scorecard count other things.
 
-## Why is the heading plain text?
-- The orders list filters by a range of ship dates and cannot ask for "no ship date". The "Before", "After" and "Total" links are ranges too, so the list "Total" opens leaves these orders out.
+## What does the heading open?
+- All Orders with the orders the column counts (`orders-without-ship-date.md`). The "Before", "After" and "Total" links are ranges of ship dates, so the list "Total" opens leaves these orders out.
 
 ## Where are the rules?
 - The rows and the Grand Total: `pg_shipping_report_count()`; which column a ship date belongs to: `pg_shipping_report_column()` (`includes/fn/store_lookups.php`), a date that is empty or `0000-00-00` is "no_date". A line whose address row is gone is not counted, as before.

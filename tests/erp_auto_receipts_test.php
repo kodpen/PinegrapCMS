@@ -74,11 +74,12 @@ function test_erp_auto_receipts_map_reads_only_whole_entries()
 
 function test_erp_auto_receipts_order_method()
 {
-	pg_assert_same('Credit/Debit Card', erp_auto_receipt_method('Credit/Debit Card', 0, true), 'a card');
-	pg_assert_same('Offline Payment', erp_auto_receipt_method('Offline Payment', 0, false), 'a bank transfer');
-	pg_assert_same('#cod', erp_auto_receipt_method('Offline Payment', '0', true), 'paid at the door');
-	pg_assert_same('', erp_auto_receipt_method('Offline Payment', '1', true), 'on the account nothing was paid');
-	pg_assert_same('', erp_auto_receipt_method('', 0, false), 'an order without a payment method');
+	pg_assert_same('Credit/Debit Card', erp_auto_receipt_method('Credit/Debit Card', 0, true, true), 'a card');
+	pg_assert_same('Offline Payment', erp_auto_receipt_method('Offline Payment', 0, false, true), 'a bank transfer');
+	pg_assert_same('#cod', erp_auto_receipt_method('Offline Payment', '0', true, true), 'paid at the door');
+	pg_assert_same('Offline Payment', erp_auto_receipt_method('Offline Payment', '0', true, false), 'no goods: a bank transfer');
+	pg_assert_same('', erp_auto_receipt_method('Offline Payment', '1', true, true), 'on the account nothing was paid');
+	pg_assert_same('', erp_auto_receipt_method('', 0, false, true), 'an order without a payment method');
 }
 
 function test_erp_auto_receipts_till_picked_by_method_and_currency()

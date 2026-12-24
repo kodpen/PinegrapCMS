@@ -148,7 +148,7 @@ function pg_assistant_permission_labels($scopes, $groups, $part = 'label')
  */
 function pg_assistant_permission_load()
 {
-    if (!function_exists('ws_claude_app') && defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
+    if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
     }
 

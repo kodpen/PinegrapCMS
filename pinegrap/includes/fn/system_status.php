@@ -2378,12 +2378,13 @@ function get_system_status_checks()
     //   terminal  → PHP version           database → database health
     //   puzzle    → PHP extensions        sliders  → php.ini directives
     //   patch     → CA certificate bundle  bell     → operations alerts
+    //   crossed shield → encryption key
     //   cone      → maintenance mode       rss      → product feeds
     //   bug       → PHP security fixes    link     → certificate chain
     //   globe     → CORS preflight         hdd-network → unlisted proxy
     //   cart      → card orders without a payment
     //   credit-card → payment mode       arrow-left-right → post-quantum key exchange
-    //   mailbox   → automatic e-mails
+    //   mailbox   → automatic e-mails      gift     → gift cards that carry tax
     //
     // Where the family offers a natural negative form (unlock, shield-slash,
     // database-x) use it for the failing state: it reinforces the colour instead
@@ -2408,6 +2409,7 @@ function get_system_status_checks()
         'Strong Password'          => 'Strong password',
         'CAPTCHA Protection'       => 'CAPTCHA',
         'Web Application Firewall' => 'WAF',
+        'Encryption Key'           => 'Key',
         'Unknown Bot Filtering'    => 'Bots',
         'IndexNow'                 => 'IndexNow',
         'PHP Version'              => 'PHP',
@@ -2415,6 +2417,7 @@ function get_system_status_checks()
         'Database Health'          => 'Database',
         'PHP Extensions'           => 'Extensions',
         'PHP Directives'           => 'php.ini',
+        'PHP Memory'               => 'Memory',
         // The file's own name would be the clearest label, but it is not the
         // same name on every server and the tile is built before the answer is
         // known. The value line carries it instead.
@@ -2447,9 +2450,12 @@ function get_system_status_checks()
         'Canvas Drawing'           => 'Canvas',
         'Unlisted Proxy'           => 'Proxy',
         'Payment Mode'             => 'Payments',
+        'Tax Zone'                 => 'Tax zone',
+        'Marketplace Prices'       => 'Marketplace prices',
         'Unpaid Transfers'         => 'Transfers',
         'Card Orders'              => 'Card orders',
         'Automatic E-mails'        => 'Auto E-mails',
+        'Taxed Gift Cards'         => 'Gift cards',
     );
 
     // The three checks that answer "can someone get in": files that have been
@@ -2462,6 +2468,7 @@ function get_system_status_checks()
         'Directory File Integrity',
         'SSL Status',
         'Web Application Firewall',
+        'Encryption Key',
     );
 
     // The checks that are a job rather than a reading. Each of these has a
@@ -2474,6 +2481,7 @@ function get_system_status_checks()
         'Web Server Rules',
         'CORS Preflight',
         'Write Permissions',
+        'Encryption Key',
         'Session Storage',
         'Shop Prices',
         'Last Backup',
@@ -2492,9 +2500,12 @@ function get_system_status_checks()
         'Object Storage',
         'Unlisted Proxy',
         'Payment Mode',
+        'Tax Zone',
+        'Marketplace Prices',
         'Unpaid Transfers',
         'Card Orders',
         'Automatic E-mails',
+        'Taxed Gift Cards',
     );
 
     // Records one check. Named $makeIcon still, and still called as
@@ -3550,6 +3561,26 @@ function get_system_status_checks()
         $score -= $weights['directives'] * pg_system_status_cost_share('fg-danger');
     }
 
+    // OPcache and memory_limit, only when there is something to ask the host
+    // for. Reported and not scored: the panel works under PHP's defaults. A
+    // command-line run reads the settings of another PHP and says nothing.
+    if (PHP_SAPI !== 'cli') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/memory_limit.php');
+
+        $memory_raised = pg_memory_limit_raise();
+        $memory_advice = pg_memory_limit_advice(pg_lang_cache_useful(), pg_memory_limit_given(), $memory_raised);
+
+        if ($memory_advice !== '') {
+            $output .= $makeIcon(
+                'bi-memory',
+                $memory_raised ? 'fg-secondary' : 'fg-warning',
+                'PHP Memory',
+                $memory_advice,
+                lang('OPcache off')
+            );
+        }
+    }
+
     // 🧾 Web server rules — the web.config / .htaccess in the web root
     //
     // That file belongs to the site, not to the software: it is outside the
@@ -3799,6 +3830,22 @@ function get_system_status_checks()
             )),
             '',
             array()
+        );
+    }
+
+    // Encryption key
+    //
+    // Only while the site has none of its own (pg_encryption_key_first_status()).
+    if (pg_encryption_key_own() === '') {
+        $encryption_key_status = pg_encryption_key_first_status(pg_encryption_key_now(), pg_encryption_key_first_held(), pg_encryption_key_config_writable());
+
+        $output .= $makeIcon(
+            'bi-shield-x',
+            'fg-danger',
+            'Encryption Key',
+            $encryption_key_status['text'],
+            $encryption_key_status['value'],
+            pg_settings_link('security', 'pgset-encryption')
         );
     }
 
@@ -4984,6 +5031,60 @@ function get_system_status_checks()
         }
     }
 
+    // 🧾 The shop's own tax zone (includes/fn/tax_shop_rate.php)
+    //
+    // A tile only while the shop charges tax and its own country is in no tax
+    // zone and not on the EU list in use: buyers there pay no tax and nothing
+    // else says so. Reported, not scored, like Product Feeds.
+    $tax_shop_on = defined('ECOMMERCE') && (ECOMMERCE === true) && pg_tax_switched_on();
+    $tax_shop = $tax_shop_on ? pg_shop_own_tax_state() : null;
+
+    if ($tax_shop_on && pg_shop_tax_zone_missing(true, true, $tax_shop, pg_shop_country_in_tax_zone($tax_shop['country']))) {
+
+        $output .= $makeIcon(
+            'bi-receipt',
+            'fg-warning',
+            'Tax Zone',
+            'Tax is on, but no tax zone has the shop\'s own country, so buyers there pay no tax. Add a tax zone for it.',
+            lang('Missing'),
+            OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_tax_zones.php',
+            array(array(
+                'label' => (string) db_value("SELECT name FROM countries WHERE code = '" . e($tax_shop['country']) . "' LIMIT 1"),
+                'state' => 'warn',
+                'when'  => lang('No tax zone'),
+            ))
+        );
+    }
+
+    // 🏷️ Marketplace prices that take the EU list's VAT for the first time
+    // (mp_pricing_tax_notes()): the note of the account's card, for a seller
+    // who does not open the Marketplaces screen. Gone after 14 days.
+    if ($tax_shop_on && ((string) $tax_shop['list_country'] !== '')) {
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketplace_pricing_settings.php');
+
+        $price_notes = mp_pricing_tax_notes();
+
+        if ($price_notes) {
+
+            $price_detail = array();
+
+            foreach ($price_notes as $price_note) {
+                $price_detail[] = array('label' => $price_note['name'] . ': ' . $price_note['text'], 'state' => 'warn', 'when' => '');
+            }
+
+            $output .= $makeIcon(
+                'bi-shop',
+                'fg-warning',
+                'Marketplace Prices',
+                'From now on the prices sent to the marketplaces hold the VAT the checkout adds.',
+                lang('Changed'),
+                OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/marketplace_settings.php' . ((count($price_notes) === 1) ? '?account=' . key($price_notes) : ''),
+                $price_detail
+            );
+        }
+    }
+
     // 📨 Incoming e-mail (ws_mail_fetch_health() in includes/workspace/mail_settings.php)
     //
     // A tile only while a Workspace mailbox with a server is on. Mail that
@@ -5231,6 +5332,28 @@ function get_system_status_checks()
             pg_automatic_mail_status_text($automatic_mail['state'], $automatic_mail['kinds']),
             lang('Not sent'),
             pg_settings_link('mail_sending', 'pgset-mail-campaign')
+        );
+    }
+
+    // Gift card products that carry tax (includes/fn/gift_card_product_tax.php)
+    //
+    // A grey tile, never a fault: a card that buys goods of one known rate may
+    // be taxed at its sale. Only in a shop that charges tax and sells cards,
+    // and only while there is such a product. Its rows lead to the products;
+    // nothing here changes them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_product_tax.php');
+
+    $gift_card_taxed = pg_gift_card_taxed_status();
+
+    if ($gift_card_taxed !== null) {
+        $output .= $makeIcon(
+            'bi-gift',
+            'fg-secondary',
+            'Taxed Gift Cards',
+            'Tax is taken when the card is spent, so a gift card product that carries tax is taxed at its sale too. Keep the tax only on a card that buys goods of one known rate.',
+            lang(array('string' => '{var:1} taxed', 'vars' => pg_format_number($gift_card_taxed['count'], 0))),
+            '',
+            $gift_card_taxed['rows']
         );
     }
 

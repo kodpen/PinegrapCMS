@@ -470,7 +470,10 @@
                     return;
                 }
                 box.setAttribute('max', String(limit));
-                if (Number(box.value) > limit) box.value = String(limit);
+                // "1.250" and "1,250" are both 1250 in a text box.
+                var held = String(box.value).trim();
+                if (/^\d{1,3}(?:[.,\s]\d{3})+$/.test(held)) held = held.replace(/\D/g, '');
+                if (Number(held) > limit) box.value = String(limit);
             });
         }
 

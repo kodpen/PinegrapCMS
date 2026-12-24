@@ -52,6 +52,39 @@ function api_status_text($code) {
 
 }
 
+// What a write has to say beside its answer, as plain sentences: a handler
+// notes them before api_dry_run_stop(), and the success or the rehearsal
+// carries them in warnings; a refusal does not. A handler that notes an empty
+// list has the field in every answer. null for a request that noted nothing.
+function api_answer_warnings($add = null) {
+
+	static $noted = null;
+
+	if ($add !== null) {
+
+		$noted = array_merge(($noted === null) ? array() : $noted, array_values((array)$add));
+
+	}
+
+	return $noted;
+
+}
+
+// An answer with those sentences after the ones the handler wrote itself.
+function api_answer_warned($body, $warnings) {
+
+	if (($warnings === null) || !is_array($body) || (!empty($body) && (array_values($body) === $body))) {
+
+		return $body;
+
+	}
+
+	$body['warnings'] = array_merge((isset($body['warnings']) && is_array($body['warnings'])) ? $body['warnings'] : array(), $warnings);
+
+	return $body;
+
+}
+
 // The single exit. Everything that answers a request comes through here, which
 // is what guarantees the log line is written exactly once and that no handler
 // can return without one.
@@ -62,6 +95,12 @@ function api_send($status_code, $body, $error_code = '') {
 	if (api_send_capture()) {
 
 		throw new ApiAnswerCaptured($status_code, $body);
+
+	}
+
+	if (($status_code >= 200) && ($status_code < 300)) {
+
+		$body = api_answer_warned($body, api_answer_warnings());
 
 	}
 

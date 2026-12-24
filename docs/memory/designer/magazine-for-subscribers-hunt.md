@@ -12,7 +12,7 @@ module: order_access_account
 - A reader who holds a folder without an end was not told at the checkout that a product for a folder inside it adds nothing: `commerce/order-access-account.md`.
 
 ## How are free and paid articles of one form kept apart?
-- Two story pages, one in the private folder, each with a filter on a field of the form, and a list for each: a list has one detail page. Comments, views and the address belong to the story page, so an article that changes sides loses them (#19424). An article that is a page of its own keeps them when its folder changes.
+- Two story pages, one in the private folder, each with a filter on a field of the form, and a list for each: a list has one detail page. Comments and views belong to the story page, so an article that changes sides loses them (#19424); its old address leads to the other page ([[record-view-moved-record]]). An article that is a page of its own keeps them when its folder changes.
 
 ## What read clean?
 - The feed (title, link, date, category), sitemap, search results, list pages, PDF and feed addresses of a paid article for a visitor and for a reader without access.

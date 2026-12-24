@@ -275,13 +275,7 @@ function pg_import_shopify_stock($row)
  */
 function pg_import_shopify_weight($row)
 {
-    $grams = (string) ($row['variant grams'] ?? '');
-
-    if (!is_numeric($grams)) {
-        return '';
-    }
-
-    return pg_import_weight_pounds((float) $grams, 'g');
+    return pg_import_measure($row['variant grams'] ?? '', 'g', 'weight');
 }
 
 /**
@@ -389,7 +383,7 @@ function pg_import_shopify_product($rows)
                 continue;
             }
 
-            unset($variant['error'], $variant['weight']);
+            unset($variant['error']);
             $data['variants'][] = $variant;
         }
 

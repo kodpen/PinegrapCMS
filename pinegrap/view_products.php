@@ -41,6 +41,10 @@ if (pg_list_edit_requested()) {
 
     $saved = pg_pb_quick_update($edit['id'], $edit['field'], $edit['value'], $edit['user'], $edit['was'], $_GET['filter'] ?? null);
 
+    // Shippable and the allowed zones decide the row's "No zone" pill.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
+    $saved = pg_product_list_edit_answer($saved, $edit['field'], $edit['id'], $edit['user'], $_GET['filter'] ?? ($_SESSION['software']['view_products']['filter'] ?? ''));
+
     $off_sale_warning = $saved['ok'] ? pg_product_switched_off_sentence($on_sale_before) : '';
 
     if ($off_sale_warning !== '') {
@@ -262,6 +266,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Products') {
                 ' . $liveform->output_errors() . '
                 ' . $liveform->get_warnings() . '
                 ' . $liveform->output_notices() . '
+                ' . pg_product_list_store_no_zone_notice() . '
             </div>
         </div>' . $output . $barcode_print_js . ($view['show_image'] ? _pg_lightbox_assets_once() : '') . '</main>
     <script>

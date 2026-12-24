@@ -28,15 +28,15 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `carrier-label-*`: 21 files; start at `carrier-label-overview.md`.
 - `carrier-webhook-*`: 6 files; start at `carrier-webhook.md`.
 - `cart-recovery-*`: 6 files.
-- `counter-sale-*`: 15 files; start at `counter-sale-overview.md`.
+- `counter-sale-*`: 16 files; start at `counter-sale-overview.md`.
 - `customer-rhythm-*`: 11 files; start at `customer-rhythm.md`.
 - `customer-value-*`: 6 files.
 - `delivery-tower-*`: 9 files; start at `delivery-tower.md`.
 - `event-tickets-*`: 12 files; start at `event-tickets.md`.
 - `express-order-*`: 21 files; start at `express-order-overview.md`.
-- `gift-card-*`: 16 files; start at `gift-card-overview.md`.
+- `gift-card-*`: 17 files; start at `gift-card-overview.md`.
 - `marketplace-order-*`: 6 files.
-- `order-cancel-*`: 14 files; start at `order-cancel-overview.md`.
+- `order-cancel-*`: 15 files; start at `order-cancel-overview.md`.
 - `order-completion-*`: 12 files; start at `order-completion.md`.
 - `order-report-*`: 9 files.
 - `order-returns-*`: 20 files; start at `order-returns.md`.
@@ -55,7 +55,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `sales-watch-*`: 6 files; start at `sales-watch.md`.
 - `shipment-label-*`: 10 files; start at `shipment-labels.md`.
 - `shop-off-*`: 6 files.
-- `stock-locations-*`: 9 files.
+- `stock-locations-*`: 11 files; start at `stock-locations-overview.md`.
 - `store-credit-*`: 9 files.
 - `supplier-feed-*`: 12 files; start at `supplier-feed.md`.
 - `tiktok-shop-*`: 9 files.
