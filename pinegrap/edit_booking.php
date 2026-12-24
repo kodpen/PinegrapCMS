@@ -58,6 +58,10 @@ if ($booking_id !== 0) {
     if (!$booking) {
         output_error(lang('Record not found.') . ' <a href="view_bookings.php">' . h(lang('Go back')) . '</a>.', 404);
     }
+
+    // Opening the booking reads its bell rows for the person who opened it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+    pg_notification_record_opened('booking', $booking_id, $user);
 }
 
 // The staff members a new booking may be made for: the enabled ones with an

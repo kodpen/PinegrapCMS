@@ -18,6 +18,7 @@
 - api-panel-gate.md: How panel code loads a gated includes/api/ file (keys.php, scopes.php) after init.php: pg_api_panel_require(), the empty page it fixed, the test that refuses a bare require
 - api-php-credentials-in-body.md: api.php accepting username/password in the request body: API_USERNAME vs API_AUTHENTICATED, CSRF skip, remember-me, login throttle, WAF rate buckets.
 - api-php-role-gate-and-actions.md: api.php general role gate before handlers, the exempt column, the designer endpoint's content-role allowlist, read vs write gates on shared_component, and the role numbers to compare against.
+- application-closed-form-and-incomplete-record.md: Outside its application programme's period a form's page shows the "Text outside the period" in place of the form; a record turned back to Incomplete is no entry until it is completed again [decision: here]
 - application-entries-hunt.md: Code bug hunt of the application review desk's Entries, Decisions and Report tabs, Excel, API and events (2026-12-19): two faults fixed, what read clean, what was left open [decision: decisions-made-product-262.md]
 - application-entry-paths.md: Which paths write a completed record's entry in the form's open application programme (site form, Edit, Status, Publish, Add, API, Import), and how the entry follows an answer changed later [decision: here]
 - application-jurors-hunt.md: Code bug hunt of the application review desk's outside jurors, correction link and Reviewers tab (2026-12-19): what was fixed, what read clean, what was left
@@ -69,6 +70,7 @@
 - auto-registration-set-password-link.md: Accounts a form auto-registers or an administrator creates (add user, import) get a single-use set password link, not the password; who sees it, what $auto_registration_password holds.
 - boxpacker-embedding.md: The bundled BoxPacker (includes/boxpacker, 1.x): which code loads it, and the local patch that keeps it quiet on PHP 8.5 (#10323)
 - build-url-host-parts.md: build_url() keeps the port and user information of the URL it is given unless a hostname property replaces the host.
+- built-in-text-settings-save.md: A settings form that draws a built-in text (SMS Messages, Type Label) and stores it empty while untouched - what the save compares with after the panel changed its language
 - campaign-bcc-copy.md: A campaign e-mail's BCC (campaign BCC field, flow e-mail box Sender BCC) gets its own message: no personal unsubscribe link, no web version link, no List-Unsubscribe headers [decision: here]
 - campaign-profile-flow-chain-stays.md: When the converter keeps a whole campaign profile chain as profiles: fields, page, limits, an off follower, far reservations, a send time before the action, a cut text, a refused publish
 - campaign-profile-flow-converter.md: Campaign profiles into flows, the converter and dry-run report (MA9d, #9458): profile to boxes, when a chain stays, owner, limits, tools/campaign_profile_flow_report.php
@@ -206,6 +208,7 @@
 - form-double-opt-in.md: Double opt-in for custom forms that add to a contact group (11.0.27): the switch, the signed stateless link, confirm_subscription.php, consent_log pending/granted, contacts.opt_in switched on [decision: decisions-made-product-148.md]
 - form-item-view-edit-access.md: Who may edit or delete a submitted form from a site's form item view page: the page must be one the person may open, then its own settings (pg_submitted_form_item_view_edit_refusal())
 - form-item-view-hunt.md: Bug hunt of the classic form item view, its Edit Form Item View screen and the form view directory (2026-12-06): what was fixed, read clean and left
+- form-rich-answer-in-plain-text.md: How a form's rich text answer reads in a plain text e-mail, a subject line and a flow's value (tags gone, links with the site's whole address), and which other plain texts carry one
 - form-saved-again-after-back.md: Sent again after Back, a submitted form, invoice, quote, delivery note or comment is stored once; how a comment is recognised without a key, what counts as a change, how to drive it
 - form-single-opt-in-resubscribe.md: A signed-in visitor's sign-up through a single opt-in form: the group's opt_in row 1 again after leaving, contacts.opt_in switched on for a mailing list, consent_log [decision: decisions-made-product-330.md]
 - functions-php-split-rules.md: Why functions.php became a manifest over includes/fn/ modules (2026-09-12), what it loads, and the rules for adding a function or a module, paths, PHPMailer use and old line references.
@@ -471,6 +474,7 @@
 - two-step-sign-in.md: Two-step sign-in (TOTP + recovery codes, 2026.4.8 step 8.40): where the gate sits in every sign-in path, storage, API and ShipWorks behaviour, recovery, encryption key risk [decision: decisions-made-product-232.md]
 - unsubscribe-old-link.md: An e-mail's preferences link opens the whole page only for the contact it was sent to: how it is signed, who builds it, the unsubscribe card in every other case, what the card may do and never tells [decision: decisions-made-product-304.md]
 - user-delete-question.md: What the question before a user is deleted or disabled names - running subscriptions, store credit, reward points, and for disabling also flows, scheduled messages, applications and bookings (#19651) [decision: here]
+- user-disabled-notice.md: What the notice says once "Account enabled" is switched off on Edit User - what stops, bookings ahead, where the address is still a recipient - and the recipients in the Delete question (#19032)
 - user-disabled.md: Disabled users (2026.11.0, 11.0.160): user.user_disabled_at, the helpers every sign-in path asks, the gates, the Account enabled switch and its guards (#6186) [decision: decisions-made-product-263.md]
 - user-number.md: A new account never takes a number used before: pg_user_insert() is the only INSERT INTO user, the kept value in config_text user_number_highest, its lock, its first value (11.0.345) [decision: decisions-made-product-291.md]
 - user-write.md: Creating, saving and deleting a panel account goes through includes/fn/user_write.php, shared by add_user.php, edit_user.php, delete_users.php and the /users API writes [decision: decisions-made-product-291.md]

@@ -248,7 +248,7 @@ function pg_application_scores_refresh(array $program)
             application_entries.score_raw, application_entries.score_adjusted, application_entries.spread, application_entries.consensus, application_entries.shortlisted,
             application_entries.decision, forms.reference_code
         FROM application_entries LEFT JOIN forms ON forms.id = application_entries.form_id
-        WHERE application_entries.program_id = ? AND application_entries.round = ? ORDER BY application_entries.id", array((int) $program['id'], $round)) as $row) {
+        WHERE application_entries.program_id = ? AND application_entries.round = ? AND " . pg_application_entry_counts_sql() . " ORDER BY application_entries.id", array((int) $program['id'], $round)) as $row) {
         $entries[(int) $row['id']] = $row;
     }
 
@@ -320,7 +320,7 @@ function pg_application_cut_apply(array $program, array $cut)
  * @param int    $entry_id
  * @param string $note
  * @return bool false for an empty note or an entry of this programme that
- *              does not need consensus
+ *              does not need consensus or does not count as one now
  */
 function pg_application_consensus_settle(array $program, $entry_id, $note)
 {
@@ -330,7 +330,7 @@ function pg_application_consensus_settle(array $program, $entry_id, $note)
         return false;
     }
 
-    $ok = db_q("UPDATE application_entries SET consensus = 2, updated_at = UNIX_TIMESTAMP() WHERE id = ? AND program_id = ? AND consensus = 1", array((int) $entry_id, (int) $program['id']));
+    $ok = db_q("UPDATE application_entries SET consensus = 2, updated_at = UNIX_TIMESTAMP() WHERE id = ? AND program_id = ? AND consensus = 1 AND " . pg_application_entry_counts_sql(), array((int) $entry_id, (int) $program['id']));
 
     if (!$ok || (mysqli_affected_rows(db::$con) < 1)) {
         return false;
@@ -410,7 +410,7 @@ function pg_application_round_stay_text($stay)
  */
 function pg_application_round_move_rows(array $program)
 {
-    return pg_application_round_move_set(_pg_application_rows("SELECT id, shortlisted, decision FROM application_entries WHERE program_id = ? AND round = ? ORDER BY id", array((int) $program['id'], max(1, (int) $program['round']))));
+    return pg_application_round_move_set(_pg_application_rows("SELECT id, shortlisted, decision FROM application_entries WHERE program_id = ? AND round = ? AND " . pg_application_entry_counts_sql() . " ORDER BY id", array((int) $program['id'], max(1, (int) $program['round']))));
 }
 
 /**

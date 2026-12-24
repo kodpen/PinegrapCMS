@@ -45,6 +45,7 @@
 - aras-sendcloud-drivers-hunt.md: Bug hunt of the Aras Kargo and Sendcloud label drivers (2026-12-20, #17120): three faults fixed, what was read clean, what was left
 - arrival-date-blank-as-soon-as-possible.md: A blank arrival date (stored 0000-00-00, the starter AT-ONCE row) means deliver as soon as possible; the arrival date screen, the list's quick edit and the API accept and keep it
 - arrival-dates-hunt.md: Bug hunt of the arrival dates (2026-12-06, PR #13926): screens, list, quick edit, the checkout's offer and cut-offs; what was fixed, read clean, left
+- arrived-goods-waiting-orders.md: Goods that come in go to the orders that already wait for them (stock_taken below the quantity), oldest line first; the rest goes on sale and only that is announced [decision: here]
 - association-dues-hunt.md: Bug hunt along an association's year: dues sold at the counter that reached nobody, the ending e-mail to a disabled account, what read clean, what is left
 - back-in-stock-hunt.md: Bug hunt of back-in-stock notices (PR #17065, includes/fn/stock_notify.php, stock_notify.php): what was fixed, what read clean, what was left
 - back-in-stock-leftover-pass.md: Back-in-stock rows left waiting on a product that is back (past one announcement's limit, mail failed): the send plan per source, the general job's pass, the limit without the job (#15090) [decision: here]
@@ -171,7 +172,7 @@
 - cart-product-form-answer-name.md: Designer cart product form answers keep their field name in form_data.name; readers fall back to form_fields.name for older rows (#10541, PR #10574)
 - cart-product-form-file-field.md: A product form's File Upload field in the cart: the save paths (cart_action.php, shopping_cart.php, express_order.php), the kept file, refusals, the required check, how each cart draws it [decision: decisions-made-product-80.md]
 - cart-quantity-limits-offer-gift.md: A gift line's quantity follows only its offer: no product minimum or maximum (pg_cart_line_quantity_limit()) and no quantity posted from a cart screen (pg_cart_line_takes_posted_quantity()) changes it [decision: here]
-- cart-quick-add-nameless-product.md: Classic cart and Express Order: Payment Schedule box on a phone, quick add names of a product with only a SKU, payment period of a recurring product saved without one
+- cart-quick-add-nameless-product.md: Cart and Express Order: Payment Schedule box on a phone, quick add names of a product with only a SKU, payment period of a recurring product saved without one
 - cart-quotes-api.md: Cart quotes in the external API (PR #3298): the five routes, orders scopes, dry run, the shared *_check() functions with the screens, the link answered once, the cart_quote.* webhook events
 - cart-quotes-hunt.md: Bug hunts of cart quotes (PR #15070, #15313, 2026-12-18): the link page says a refused press once, the form names its columns, a user-role maker reaches only their contact groups; what read clean
 - cart-quotes-screens.md: Cart quote list and new-quote form details: the products cell, New link confirmation, a deleted contact, quantity checks and redraw
@@ -248,6 +249,7 @@
 - counter-sale-returns.md: How staff record a return of a counter sale (order type local): which lines are goods, received at once with ship_to_id 0, the refund, its till and date, Collect later, who may not record one
 - counter-sale-site-line-stages.md: A counter sale (Create Order, POST /orders) runs the site checkout's line stages for the buyer's account; rights follow pg_order_rights_user_id(); gift cards are refused at the counter (#10376)
 - counter-sale-tax-switched-off.md: With the Commerce tax off a counter sale charges the price and no VAT, as the site's checkout does; one rate rule for both doors, pg_order_line_tax_rate() (#10377)
+- counter-sale-whole-units.md: Create Order, the counter sale and POST /orders in a shop whose currency has no decimals (JPY, KRW, CLP, ISK, VND): prices, tax, total and payment parts in whole units (#19751) [decision: here]
 - countries-hunt.md: Bug hunt of the Countries list (All Countries, Create / Edit Country, the states screens) and where a country is read elsewhere (2026-12-18): what was fixed, what read clean, what was left
 - country-names-display.md: Country names on screen through pg_geo_country_label() and pg_geo_sort_by_label() in the current language; the starter dumps' corrected country rows (#2522) [decision: decisions-made-product-20.md]
 - country-names-in-addresses.md: The order view's address blocks and the address book name the stored country code in the site language; the country tokens keep the code
@@ -329,12 +331,13 @@
 - eu-vat-reverse-charge-lines.md: The reverse charge of a VIES-confirmed VAT id is decided per line: goods delivered in the shop's own country are taxed, other lines stay exempt; the box still exempts the whole order (#16096) [decision: here]
 - event-changed-after-sale-hunt.md: Bug hunt of an event moved, made smaller, removed or deleted after its tickets were sold (2026-12-23, #18555): waiting reminders cancelled or moved, ticket and door, places per date, what staff read [decision: decisions-made-product-301.md]
 - event-changed-notice.md: "Notify the people who reserved": the e-mail to those holding places when an event is moved, deleted or one of its dates is removed; the switch, who gets it, when, what it says, how it is sent
+- event-check-in-list.md: Ticket check-in lists who reserved the picked date (#19623): the filters All, Not checked in and Checked in, Load more, the row's Check in and Undo, the file, the link on Edit Event
 - event-date-back-notice.md: Unremove of a cancelled date offers "Notify the people who reserved": who held a place when it was cancelled, what the e-mail says of their reservation now, why nobody gets it twice
 - event-day-door-hunt.md: Bug hunt of an event's day at its door (#19207): two phones, a lost connection, a guest without a code, a wrong check-in, the numbers and the survey
 - event-refunded-places-read.md: One read of the units of an event's order lines that refunds took (pg_calendar_event_returned_sql()): returns and the order screen's refunds by lines, who reads it, which refunds free no place
 - event-reservations-hunt.md: Bug hunt of calendar event reservations and tickets (2026-12-12): the oversold place count, the removed date left in the cart, the duplicate places row (#15309), what read clean
 - event-tickets-api.md: Event tickets (TK5): GET /calendars/events/{id}/tickets (orders:read), ticket.checked_in, the product's "Gives tickets" switch, the personal data export's tickets [decision: here]
-- event-tickets-check-in.md: Event ticket check-in at the door (TK3): event_check_in.php, the pick, the camera through BarcodeDetector or the typed code, one conditional UPDATE, the answers, rights, name search, counts, undo
+- event-tickets-check-in.md: Event ticket check-in at the door (TK3): event_check_in.php, the pick, the camera through BarcodeDetector or the typed code, one conditional UPDATE, the answers, rights, counts, undo
 - event-tickets-hunt-3.md: Third bug hunt of event tickets and check-in (2026-12-18, #16179): six faults of the door screen fixed, what read clean on a sandbox with real orders, what was left
 - event-tickets-hunt.md: Second bug hunt of event tickets (2026-12-02, #12927): the switch, tickets on payment, mail, key, the door, an event's tickets, the API; five faults fixed, what read clean
 - event-tickets-key.md: The event tickets' own key (sealed in config_text, made once when the switch is saved on, resealed on a key reset) and why an order's deletion removes its tickets [decision: here]
@@ -582,6 +585,7 @@
 - order-list-product-filter.md: All Orders' exact product filter (product_id=) beside the Product Name search; what Edit Product's Performance card links open (#13145)
 - order-long-words.md: A long product code, answer or address without a space breaks inside its cell on View Order, the receipt page, My Account's order and the receipt e-mail (PR #18537)
 - order-mail-button-account.md: The "View your order" button of an order's mails, drawn only when the order has an account; a visitor an order or a page refused signs in or signs up and comes back to it (pg_sign_in_refused())
+- order-mails-follow-its-state.md: A cancelled order's waiting automatic e-mails stop and start again on Restore Order with their own times; a restore tells the customer the order stands; an order paid at the door is asked for a review
 - order-mails-language.md: The language of a cancelled order's e-mail and of the four return e-mails, the customer's own request, orders that keep no language, and a figure's marks per language (#18827)
 - order-mark-shipped.md: "Mark as shipped" on View Order's shipment card (DW1, #12335): what it writes, where it is drawn, the line about the shipping e-mail, the bulk confirmation's text, pg_order_shipped_mail_status() [decision: here]
 - order-nothing-to-pay-hunt.md: Bug hunt of an order whose total is 0 (free product, whole discount, gift cards): paid_at stays 0, how it is told from an unpaid order, what was fixed, what read clean
@@ -802,6 +806,7 @@
 - product-own-picture.md: A product on sale without a picture of its own is said, never refused (AP4): what counts as a picture, the one condition, where the line stands, the products list's view "On Sale Without a Picture"
 - product-photos-renewed-hunt.md: Bug hunt (PR #19327), a shop renews all its product photos: broken uploads, gone pictures in feeds and marketplaces, original names in the import, stale small pictures
 - product-picture-deleted.md: Does a product picture count whose file was deleted from the File Manager? No: the SEO check, "On Sale Without a Picture" and the warnings say the file was deleted [decision: here]
+- product-picture-other-site-places.md: What do the cart, orders, structured data, RSS feed, API and counter sale do with a product picture whose address is on another site? The gallery, the share picture, a GET sent back as a PATCH
 - product-picture-other-site.md: How is a product picture given as an address on another site (a CDN) drawn and sent? As it is, through pg_product_picture_url(): feeds, marketplaces, API, e-mails, pages
 - product-preorder-hunt.md: Bug hunt of product pre-order (2026-12-04): what was fixed, what read clean, what was left
 - product-preorder.md: Product pre-order (11.0.151, PR #5550): columns, the date an order line keeps (11.0.313, #13255), back order path, when it runs, tokens and notes, arrival date bound, hourly end, API field [decision: decisions-made-schema-63.md]
@@ -887,6 +892,7 @@
 - shipment-labels-hunt.md: Bug hunt of shipment labels (2026-12-05, #13601): three faults fixed (sweep backlog, pickup of parcels handed over, Create Labels on shipped addresses), what read clean, what was left
 - shipment-labels.md: Carrier label storage and order actions (2026.11.0, PR #3117): shipment_labels table, data/shipping_labels/ files and retention sweep, Create Label and reprint on the order, erasure and order delete
 - shipment-mail-fields.md: Tracking mail-merge fields of the order_shipped and order_delivered e-mails, which addresses they cover, and step 11.0.42 widening email_campaigns.action
+- shipment-method-carrier.md: One reader (pg_shipment_methods) names the carrier of an address's shipping method for every place that shows a parcel; why the marketplace link differs
 - shipment-row-schema.md: The shipment row since 2026.11.0 (11.0.20): carrier, status, date, source and warning columns on shipping_tracking_numbers, the unique parcel key, shipping_methods.carrier, the order_delivered action
 - shipment-tracking-hunt.md: Bug hunt of the parcel status tracking (agent channel message 10333): files read, marketplace delivered notice fixed (#10661), fresh label "no status yet" stop fixed in the drivers (#10660) [decision: here]
 - shipment-tracking.md: Carrier status polling (2026.11.0, PR #3157): shipment_tracking_job hourly in the light lane, which parcels are open, track() answers written back through the shipment write path, budgets, places
@@ -919,6 +925,7 @@
 - shop-opened-on-old-site-hunt.md: Bug hunt of a two-year-old company site that starts to sell (#19040): first shipping zone, no tax zone, set-up card, Create Page; what read clean, what was left [decision: decisions-made-product-325.md]
 - shop-paid-at-the-door-hunt.md: Bug hunt (2026-12-24, #19390) of a shop paid at the door: returned parcel, half taken order, tracking number search, Payment Received's question; what read clean, what was left
 - shop-screens-keyboard-hunt.md: Bug hunt of the shop's panel screens by keyboard alone (2026-12-22, #17890): orders, returns, products, offers, gift cards, contacts; what was fixed, what is clean, what was left
+- shop-search-name-first.md: The order of the shop's own search (Catalog widget, classic catalog page): the typed text in the name comes before the text elsewhere; which name is read, what wins over it
 - short-link-binned-destination.md: A short link whose page or file is in the Recycle Bin (list, CSV, redirect), and a name held by a short link in the bin (the form's message)
 - short-link-designed-product-page.md: Which pages a short link to a product or product group may open (old catalog types, designed pages with the Catalog or Catalog Detail widget), the save check, the note when none fits
 - short-link-recycle-bin.md: How short links treat a product, product group, page or file in the Recycle Bin (lists, save checks on every entry point), where a deleted short link goes, and posted lists on the short link screens.
@@ -952,7 +959,7 @@
 - stock-quantity-column-bound.md: Panel stock writers refuse or skip a count past PG_INVENTORY_QUANTITY_MAX (the INT UNSIGNED top) instead of letting MySQL cut it (#4711)
 - stock-two-places-hunt.md: Bug hunt of goods moved between two warehouses while the shop sells (#18845): cancelled ERP sale, count of one shelf, short pick count, bundle units; what was left [decision: decisions-made-product-19.md, decisions-made-product-317.md]
 - store-credit-checkout.md: Store credit at checkout (PR #6234): open cards applied as applied_gift_cards rows before the totals, the "Use my store credit" box and per-order opt-out, the name on receipts
-- store-credit-mails.md: Store credit mails and expiry (11.0.171): credit_issued and credit_expiring actions, fields, the notice pass without a column, the job closing ended cards
+- store-credit-mails.md: Store credit mails and expiry (11.0.171): credit_issued and credit_expiring actions, fields, the notice pass without a column, the job closing ended cards [decision: decisions-made-schema-96.md]
 - store-credit-model.md: Store credit as a gift card bound to a customer (2026.11.0, 11.0.159): gift_cards user_id/kind/reason/issued_by/expires_at, pg_credit_* writer and readers, pick order, points value, void, audit line
 - store-credit-no-delete.md: Store credit (gift_cards.user_id > 0) has no Delete on edit_gift_card.php; it is voided on the customer's screen, and a posted delete is refused [decision: decisions-made-product-27.md, decisions-made-product-52.md]
 - store-credit-points-take-back.md: An order's reward points taken back on cancel, full refund and line refund (#6256, decision #6306): recomputed from the lines, balance first, the converted rest off the newest points cards [decision: decisions-made-product-25.md, decisions-made-product-296.md]

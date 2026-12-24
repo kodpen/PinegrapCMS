@@ -66,6 +66,7 @@ require_once($pg_api_directory . '/resources/supplier_feeds.php');
 require_once($pg_api_directory . '/resources/inventory.php');
 require_once($pg_api_directory . '/resources/product_groups.php');
 require_once($pg_api_directory . '/resources/orders.php');
+require_once($pg_api_directory . '/resources/order_payment_refund.php');
 require_once($pg_api_directory . '/resources/orders_create.php');
 require_once($pg_api_directory . '/resources/returns.php');
 require_once($pg_api_directory . '/resources/shipments.php');

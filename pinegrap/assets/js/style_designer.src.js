@@ -18702,6 +18702,7 @@ const StyleDesigner = (function () {
                     eo_address_book_shipping:  _sdT('Saved Addresses for shipping (the member\'s address book — hidden when empty)'),
                     eo_upsell_offers:          _sdT('Upsell Offers (notice strip, "only $100 to go")'),
                     eo_applied_offers:         _sdT('Applied Offers (from the offers of the order and its lines)'),
+                    eo_store_credit:           _sdT('Use my store credit (check box, shown to a customer who has credit)'),
                     eo_totals:                 _sdT('Order Totals (calculated by the backend — VAT, surcharge, total)'),
                     eo_submit_button:          _sdT('Complete the Order Button'),
                     eo_update_button:          _sdT('Update Button (for the cart quantities)')
@@ -48424,6 +48425,7 @@ const StyleDesigner = (function () {
                     eo_upsell_offers:          _sdT('Upsell Offers (alert strip)'),
                     eo_applied_offers:         _sdT('Applied Offers (promotions active in the cart)'),
                     eo_payment_periods:        _sdT('Recurring Totals (one line per payment period)'),
+                    eo_store_credit:           _sdT('Use my store credit'),
                     eo_totals:                 _sdT('Order Totals'),
                     eo_submit_button:          _sdT('Complete the Order button'),
                     eo_update_button:          _sdT('Update button')
@@ -48439,7 +48441,7 @@ const StyleDesigner = (function () {
                 // _bindings.eo_field='billing_country' — server injects options
                 // via the field-binding walker. No section anchor needed.
                 var _eoRequiredKeys  = ['eo_payment_methods'];
-                var _eoSectionsOrder = ['eo_errors_notices', 'eo_upsell_offers', 'eo_saved_cart_link', 'eo_shipping', 'eo_billing_country_select', 'eo_payment_methods', 'eo_installment', 'eo_applied_offers', 'eo_terms'];
+                var _eoSectionsOrder = ['eo_errors_notices', 'eo_upsell_offers', 'eo_saved_cart_link', 'eo_shipping', 'eo_billing_country_select', 'eo_payment_methods', 'eo_installment', 'eo_applied_offers', 'eo_store_credit', 'eo_terms'];
                 var _eoMissingReq    = _eoRequiredKeys.filter(function (k) { return !_eoPresent[k]; });
                 var _eoHasAnyBinding = Object.keys(_eoPresent).length > 0;
 
@@ -58591,6 +58593,7 @@ const StyleDesigner = (function () {
             ['password_not_set',    _sdT('The account has no password yet (signs in with Google)')],
             ['has_devices',         _sdT('There are remembered devices')],
             ['no_devices',          _sdT('There are no remembered devices')],
+            ['only_this_device',    _sdT('No device but this browser is signed in')],
             ['device_is_current',   _sdT('Row: this browser')],
             ['device_online',       _sdT('Row: used in the last five minutes')],
             ['device_offline',      _sdT('Row: not used in the last five minutes')],
@@ -79995,6 +79998,7 @@ const StyleDesigner = (function () {
                             sem('h2', 'h6 mb-0 fw-semibold', _sdT('Gift card code'))
                         ]),
                         sem('div', 'card-body', [
+                            bind('store_credit'),
                             sem('div', 'input-group', [
                                 input('gift_card_code', 'text', _sdT('Enter your code if you have one'), false, false, [
                                     { name: 'maxlength',    value: '50' },
@@ -82988,6 +82992,8 @@ const StyleDesigner = (function () {
                             createNode('content', { contentType: 'heading', tag: 'h6', text: _sdT('Remembered devices'), cssClass: 'mb-2' }),
                             createNode('content', { contentType: 'paragraph', text: _sdT('No remembered devices.'), cssClass: 'text-muted mb-0',
                                 _bindings: { eo_visible_if: 'no_devices' } }),
+                            createNode('content', { contentType: 'paragraph', text: _sdT('No other device is signed in to your account.'), cssClass: 'text-muted',
+                                _bindings: { eo_visible_if: 'only_this_device' } }),
                             asForm(_sdT('Devices Form'), 'has_devices', '', [
                                 createNode('semantic', { tag: 'div', cssClass: 'list-group mb-3', customName: _sdT('Device List') }, [asDevice]),
                                 asButton(_sdT('Sign out of all devices'), 'logout_all', 'btn btn-sm btn-outline-danger', _sdT('Sign Out All Button'))
@@ -97097,6 +97103,7 @@ const StyleDesigner = (function () {
                 eo_installment: _sdT('Instalment Picker'), eo_terms: _sdT('Terms Acceptance (LEGACY)'),
                 eo_saved_cart_link: _sdT('Saved Cart Link'), eo_address_book: _sdT('Address Book'),
                 eo_upsell_offers: _sdT('Upsell Offers'), eo_applied_offers: _sdT('Applied Offers'),
+                eo_store_credit: _sdT('Use my store credit'),
                 eo_totals: _sdT('Order Totals'), eo_submit_button: _sdT('Complete the Order button'),
                 eo_update_button: _sdT('Update button'), eo_errors_notices: _sdT('Error / Notice')
             };

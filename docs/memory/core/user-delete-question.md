@@ -31,7 +31,7 @@ module: user_left_behind
 - `view_users.php` answers a post of `ask_delete` (token, selection) with the sentences as JSON. The click on Delete Selected waits for it, at most five seconds, then the usual question opens (the page's own `pgConfirm()` when there is a switch, as the list's bulk click takes none); without an answer it opens without the sentence. The post never goes to `delete_users.php`, so a lost field cannot delete.
 
 ## What is not covered?
-- The e-mail settings that still name the address, on Edit User: #19032. The bookings of a leave entered on the Workspace calendar: #18994.
+- The save's notice after disabling, and the recipients in both: `user-disabled-notice.md`. The bookings of a leave entered on the Workspace calendar: #18994.
 
 ## Tests?
 - `tests/user_left_behind_test.php`, `tests/api_users_test.php`.

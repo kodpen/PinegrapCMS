@@ -71,13 +71,7 @@ function api_campaign_profile_owner_filter($owner) {
 // Every action a profile may have, as the import and the form accept them.
 function api_campaign_profile_actions() {
 
-	return array_merge(
-		array('calendar_event_reserved', 'custom_form_submitted', 'email_campaign_sent'),
-		pg_email_campaign_profile_commerce_actions(),
-		pg_email_campaign_profile_booking_actions(),
-		pg_email_campaign_profile_group_actions(),
-		pg_email_campaign_profile_credit_actions()
-	);
+	return pg_email_campaign_profile_actions();
 
 }
 

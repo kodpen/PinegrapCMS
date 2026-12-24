@@ -21,7 +21,7 @@ description: Stock per location in the external API and MCP: GET /inventory/loca
 - The dry-run stop comes after the product, the location check and the units at `from` (read without a lock; the writer checks again under `FOR UPDATE`).
 
 ## What do the events carry?
-- `inventory.changed` and `stock.low` add `location_id`, `location_name`, `location_quantity` when a location changed (`commerce/stock-locations-completion.md`); `quantity` stays the total, which marketplaces and ERP keep receiving. A transfer is not announced (the total is the same) and queues no marketplace; the event catalogue text says so.
+- `inventory.changed` and `stock.low` add `location_id`, `location_name`, `location_quantity` when a location changed (`commerce/stock-locations-completion.md`); `quantity` stays the total, which marketplaces and ERP keep receiving. A transfer is not announced (the total is the same) and queues no marketplace, unless a waiting order takes units there (`commerce/arrived-goods-waiting-orders.md`); the event catalogue text says so.
 
 ## What guards it?
 - `tests/stock_locations_api_test.php`: the presenters, the refusal map, the route rows (paths, scopes, dry run, the note's bound, MCP offer). `tests/stock_moves_api_test.php`: StockMove, the WHERE for every reason, the moves route row.

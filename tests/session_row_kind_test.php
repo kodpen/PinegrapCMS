@@ -120,11 +120,14 @@ function test_session_row_kind_screens_ask_for_website_sessions()
 	// application's name and never as locked, so each can be ended there.
 	foreach (array('includes/fn/auth.php' => '($r)', 'includes/fn/widgets_account.php' => '($d)', 'edit_user.php' => '($edit_user_session)') as $file => $row) {
 		$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file);
-		pg_assert_contains('(pg_auth_tokens_have_kind() ? ", kind" : "")', $source, $file . ' reads the kind');
+		// My Account's two lists share pg_account_devices().
+		$reads_kind = ($file === 'edit_user.php') ? '(pg_auth_tokens_have_kind() ? ", kind" : "")' : '= pg_account_devices($user_id, $current_selector);';
+		pg_assert_contains($reads_kind, $source, $file . ' reads the kind');
 		pg_assert_contains('pg_account_session_label' . $row, $source, $file . ' names it');
 		pg_assert_contains('pg_auth_token_row_is_web' . $row, $source, $file . ' locks browsers only');
 	}
 
+	pg_assert_contains("'kind'       => pg_auth_tokens_have_kind(),", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/auth.php'), 'the shared list reads the kind once the column is there');
 	pg_assert_contains('Shop A', pg_account_session_label(array('kind' => 'customer', 'user_agent' => 'Shop A')));
 	pg_assert_same(pg_user_agent_label('Firefox/130'), pg_account_session_label(array('user_agent' => 'Firefox/130')), 'a row from before the step is a browser');
 

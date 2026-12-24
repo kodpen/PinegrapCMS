@@ -58,6 +58,10 @@ if (!$return) {
     output_error(lang('The return could not be found.') . ' <a href="view_returns.php">' . h(lang('All Returns')) . '</a>');
 }
 
+// Opening the return reads its bell rows for the person who opened it.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+pg_notification_record_opened('return', $return['id'], $user);
+
 $return_id = (int) $return['id'];
 $here = PATH . SOFTWARE_DIRECTORY . '/view_return.php?id=' . $return_id;
 

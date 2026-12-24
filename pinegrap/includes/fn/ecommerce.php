@@ -1696,7 +1696,7 @@ function pg_order_gift_card_short_paid(int $order_id, int $user_id = 0): int
     }
 
     // Written over the amount read: a second click changes nothing.
-    db("UPDATE orders SET gift_card_short = 0 WHERE id = '" . $order_id . "' AND gift_card_short = '" . $amount . "'");
+    db("UPDATE orders SET gift_card_short = 0, " . pg_order_touch_sql() . " WHERE id = '" . $order_id . "' AND gift_card_short = '" . $amount . "'");
 
     if (mysqli_affected_rows(db::$con) <= 0) {
         return 0;
@@ -1755,15 +1755,23 @@ function pg_order_record_payment_plan(array $order): string
  *
  * @param int $order_id
  * @param int $user_id the operator recording the payment
+ * @param string $only 'gift_card_short' or 'payment': record this one alone,
+ *                     and nothing when another path recorded it since the
+ *                     caller read the order and the order now waits for the
+ *                     other; '' records what the plan names
  * @return bool whether anything was recorded
  */
-function pg_order_record_payment(int $order_id, int $user_id = 0): bool
+function pg_order_record_payment(int $order_id, int $user_id = 0, string $only = ''): bool
 {
     $order = db_item("SELECT payment_method, transaction_id, paid_at, status, order_date, type"
         . (pg_order_gift_card_short_ready() ? ', gift_card_short' : '')
         . " FROM orders WHERE id = '" . $order_id . "'");
 
     $plan = is_array($order) ? pg_order_record_payment_plan($order) : '';
+
+    if (($only !== '') && ($plan !== $only)) {
+        return false;
+    }
 
     if ($plan === 'gift_card_short') {
         return pg_order_gift_card_short_paid($order_id, $user_id) > 0;
@@ -1975,8 +1983,9 @@ function pg_order_mark_paid(int $order_id, int $user_id = 0): bool
 /**
  * What waits for an order to be paid, run once it is: the invoice a store
  * issues on its own (pg_erp_auto_invoice()), the designed form's record whose
- * fee the order charged, the booking whose deposit it charged, and the sale
- * and its payment for the connected accounting service.
+ * fee the order charged, the booking whose deposit it charged, the sale
+ * and its payment for the connected accounting service, and the review
+ * request of an order shipped before it was paid.
  *
  * @param int $order_id
  * @return void
@@ -1993,6 +2002,11 @@ function pg_order_paid_steps(int $order_id)
     // The sale and its payment wait for the connected accounting service.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync.php');
     pg_accounting_sync_order_paid($order_id);
+
+    // An order shipped before it was paid (cash on delivery) is asked for
+    // its review now.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_state_mails.php');
+    pg_order_state_review_on_payment($order_id);
 }
 
 /**
@@ -3417,6 +3431,10 @@ function pg_product_out_of_stock_sql($tracked, $quantity, $was_flagged)
  * The stock API, the Workspace and the ERP keep their own writers: each
  * stamps and announces inside its own statement already.
  *
+ * A panel write, a barcode scan, a bulk edit or a count that raised the stock
+ * is goods that came in: the orders that already wait take their units first
+ * (pg_stock_give_waiting()), and what is left is announced and returned.
+ *
  * Called once per product, after the row is written. $before is the stock as
  * the caller read it before its write, or null when the product did not
  * track stock until now. $after is what the write left; null reads it back
@@ -3445,6 +3463,18 @@ function pg_product_stock_changed($product_id, $before, $after, $source, $locati
     }
 
     db("UPDATE products SET timestamp = UNIX_TIMESTAMP() WHERE id = '" . $product_id . "' LIMIT 1");
+
+    if (in_array((string) $source, array('panel', 'barcode', 'bulk_edit', 'count'), true) && ($before !== null)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
+
+        if (pg_stock_give_waiting($product_id, $before) > 0) {
+            $after = null;
+
+            if (is_array($location) && !empty($location['id'])) {
+                $location['quantity'] = (int) (pg_stock_rows($product_id)[(int) $location['id']] ?? 0);
+            }
+        }
+    }
 
     $row = db_item("SELECT name, inventory, inventory_quantity FROM products WHERE id = '" . $product_id . "' LIMIT 1");
 
@@ -14326,6 +14356,11 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
     $subscriptions = pg_order_subscriptions_cancel_step($order_id, $order_log_number, $cancel_subscriptions, $is_admin, $user_id);
 
+    // ── Withdraw the order's waiting automatic e-mails ─────────────────
+    // A restore starts them again at the times they had.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_state_mails.php');
+    pg_order_state_mails_withdraw($order_id, $now);
+
     // ── Void the affiliate commissions of this order ───────────────────
     // Only the request that cancelled the order (the guarded write above)
     // gets here, so two cancellations at once void them once.
@@ -15017,6 +15052,11 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
     if ($stock_line !== '') {
         log_activity($stock_line);
     }
+
+    // The automatic e-mails the cancellation withdrew start again, and the
+    // customer it wrote to hears that the order stands.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_state_mails.php');
+    pg_order_state_mails_restored($order_id, $cancelled_order['cancelled_at'] ?? 0);
 
     log_activity(pg_log_lang(array('string' => 'Restored cancelled order #{var:1} to {var:2}.', 'vars' => array(pg_order_log_number($cancelled_order), pg_order_log_status($status)))));
 

@@ -660,11 +660,10 @@
         return node;
     }
 
-    // "2026-10-16" as people write it: 16.10.2026.
+    // "2026-10-16" in the site's date order: 16.10.2026 or 10/16/2026. The
+    // day is read at noon UTC and written in UTC, so no time zone moves it.
     function dmy(value) {
-        var parts = String(value || '').split('-');
-
-        return (parts.length === 3) ? (parts[2] + '.' + parts[1] + '.' + parts[0]) : '';
+        return window.PGWsDates.text(Date.parse(String(value || '') + 'T12:00:00Z') / 1000, 'date', 'UTC');
     }
 
     // Server-rendered markup: escaped on the PHP side before it got here.
@@ -5207,12 +5206,51 @@
         return !active || (active === document.body) || !active.isConnected;
     }
 
+    // Whether the last input was a press (a finger, a pen or the mouse) and
+    // not a key: a focus that a press moved opens no row of tools.
+    var pressedLast = false;
+
+    window.addEventListener('pointerdown', function () { pressedLast = true; }, { capture: true, passive: true });
+    window.addEventListener('keydown', function () { pressedLast = false; }, { capture: true, passive: true });
+
+    // Runs change(), which opens or folds rows of tools, and leaves the
+    // message where it stands on the screen: on a phone the row takes its
+    // place in the conversation.
+    function keepPlace(node, change) {
+        var pane = node.closest('.ws-pane');
+        var top = node.getBoundingClientRect().top;
+
+        change();
+
+        var moved = node.getBoundingClientRect().top - top;
+
+        if (pane && moved) {
+            pane.scrollTop += moved;
+        }
+    }
+
     // One Tab stop over the messages of a pane, the newest until another is
     // focused: Up and Down move between messages, Home and End go to the
-    // first and the last. A focused message shows its tools (:focus-within)
-    // and opens its menu with ContextMenu or Shift+F10 (onContext()). Keys
-    // act only on the message itself, so a control inside keeps its own.
+    // first and the last. A focused message shows its tools and opens its
+    // menu with ContextMenu or Shift+F10 (onContext()). Keys act only on
+    // the message itself, so a control inside keeps its own.
+    // On a phone the row of tools moves what is under it. A press moves the
+    // focus before its click is made, so there the row does not follow
+    // :focus-within but a class (.ws-msg-keyed): set by a focus without a
+    // press, taken away by the click, when what was pressed is settled.
     function messageKeys(pane) {
+        function keyed(target) {
+            Array.prototype.forEach.call(pane.querySelectorAll('.ws-msg-keyed'), function (node) {
+                if (node !== target) {
+                    node.classList.remove('ws-msg-keyed');
+                }
+            });
+
+            if (target) {
+                target.classList.add('ws-msg-keyed');
+            }
+        }
+
         function messages() {
             return Array.prototype.slice.call(pane.querySelectorAll('.ws-msg:not(.ws-msg-folded)'));
         }
@@ -5237,7 +5275,34 @@
             if (node && pane.contains(node) && node.tabIndex !== 0) {
                 moveStop(node);
             }
+
+            if (node && !pressedLast) {
+                keyed(node);
+            }
         });
+
+        pane.addEventListener('focusout', function (event) {
+            var inside = event.relatedTarget && pane.contains(event.relatedTarget);
+
+            if (!inside && (!pressedLast || event.relatedTarget)) {
+                keyed(null);
+            }
+        });
+
+        pane.addEventListener('click', function (event) {
+            var node = event.target.closest ? event.target.closest('.ws-msg') : null;
+
+            // Enter on a control clicks it too: its message keeps its row.
+            if (!pane.querySelector('.ws-msg-keyed') || (node && node.classList.contains('ws-msg-keyed'))) {
+                return;
+            }
+
+            if (node) {
+                keepPlace(node, function () { keyed(null); });
+            } else {
+                keyed(null);
+            }
+        }, true);
 
         pane.addEventListener('keydown', function (event) {
             if (!event.target.classList || !event.target.classList.contains('ws-msg') || event.altKey || event.ctrlKey || event.metaKey) {
@@ -8560,8 +8625,10 @@
             return !!(rule && rule.frequency && rule.frequency !== 'none');
         }
 
-        function pad(number) {
-            return (number < 10 ? '0' : '') + number;
+        // The hands of a clock face in the site's date order and clock: what
+        // was typed is the site's time already, so no zone is applied.
+        function faceText(date, parts) {
+            return window.PGWsDates.text(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), date.getHours(), date.getMinutes()) / 1000, parts, 'UTC');
         }
 
         function draw() {
@@ -8609,10 +8676,10 @@
 
             note.appendChild(document.createTextNode(at.getTime() <= now
                 ? t('remind_goes_now')
-                : t('remind_goes_at', pad(at.getDate()) + '.' + pad(at.getMonth() + 1) + '.' + at.getFullYear() + ' ' + pad(at.getHours()) + ':' + pad(at.getMinutes()))));
+                : t('remind_goes_at', faceText(at))));
 
             if (!time.value) {
-                note.appendChild(el('div', 'fg-secondary', t('remind_day_time', dayTime)));
+                note.appendChild(el('div', 'fg-secondary', t('remind_day_time', faceText(due, 'time'))));
             }
         }
 
@@ -20064,17 +20131,19 @@
                         return;
                     }
 
-                    if (event.target.closest('a, button, input, label, .ws-task-card, .ws-poll, .ws-approval, .ws-ack, .ws-checkin')) {
+                    if (event.target.closest('a, button, input, select, textarea, label, summary, [role="button"], [contenteditable="true"], .ws-task-card')) {
                         return;
                     }
 
-                    Array.prototype.forEach.call(self.pane.querySelectorAll('.ws-msg-active'), function (other) {
-                        if (other !== node) {
-                            other.classList.remove('ws-msg-active');
-                        }
-                    });
+                    keepPlace(node, function () {
+                        Array.prototype.forEach.call(self.pane.querySelectorAll('.ws-msg-active'), function (other) {
+                            if (other !== node) {
+                                other.classList.remove('ws-msg-active');
+                            }
+                        });
 
-                    node.classList.toggle('ws-msg-active');
+                        node.classList.toggle('ws-msg-active');
+                    });
                 });
             }
 
@@ -25868,11 +25937,20 @@
         },
 
         // Applies followEnd() to the pane: goes down when it says so and
-        // draws the arrow.
+        // draws the arrow. Under a finger nothing goes down: a new line
+        // waits until the finger is off and its tap is made (watchEnd()).
         followEvent: function (type) {
             var pane = this.pane;
 
             if (!pane) {
+                return;
+            }
+
+            if (this.fingerOn && (type === 'scroll')) {
+                // The finger's own scroll, whatever has grown meanwhile.
+                this.endHeight = pane.scrollHeight;
+            } else if (this.fingerOn && (type !== 'leave')) {
+                this.grewUnderFinger = true;
                 return;
             }
 
@@ -25900,10 +25978,51 @@
             self.atEnd = true;
             self.endHeight = 0;
             self.unseenBelow = 0;
+            self.fingerOn = false;
+            self.grewUnderFinger = false;
 
             if (!pane) {
                 return;
             }
+
+            var fingerTimer = null;
+
+            // The finger is off: down to what came meanwhile, for a reader
+            // who still follows the end.
+            function fingerOff() {
+                clearTimeout(fingerTimer);
+
+                if ((self.pane !== pane) || !self.fingerOn) {
+                    return;
+                }
+
+                self.fingerOn = false;
+
+                if (self.grewUnderFinger) {
+                    self.grewUnderFinger = false;
+                    self.followEvent('grow');
+                }
+            }
+
+            // The click of a tap comes after the touch has ended; a scroll or
+            // a long press has none.
+            function fingerOffSoon(event) {
+                if (!event.touches.length) {
+                    clearTimeout(fingerTimer);
+                    fingerTimer = setTimeout(fingerOff, 400);
+                }
+            }
+
+            pane.addEventListener('touchstart', function () {
+                clearTimeout(fingerTimer);
+
+                if (self.pane === pane) {
+                    self.fingerOn = true;
+                }
+            }, { passive: true });
+            pane.addEventListener('touchend', fingerOffSoon, { passive: true });
+            pane.addEventListener('touchcancel', fingerOffSoon, { passive: true });
+            pane.addEventListener('click', function () { setTimeout(fingerOff, 0); }, true);
 
             function grown() {
                 if (self.pane === pane) {
@@ -40605,7 +40724,7 @@
                         main.appendChild(el('div', 'fw-semibold text-truncate', page.title || t('notes_notion_untitled')));
 
                         if (page.when) {
-                            main.appendChild(el('div', 'ws-nb-import-path', new Date(page.when * 1000).toLocaleDateString(CFG.locale || undefined)));
+                            main.appendChild(el('div', 'ws-nb-import-path', window.PGWsDates.text(page.when, 'date', CFG.timezone)));
                         }
 
                         row.appendChild(box);
@@ -40870,7 +40989,7 @@
                         main.appendChild(el('div', 'fw-semibold text-truncate', page.title || t('notes_notion_untitled')));
 
                         if (page.when) {
-                            main.appendChild(el('div', 'ws-nb-import-path', new Date(page.when * 1000).toLocaleDateString(CFG.locale || undefined)));
+                            main.appendChild(el('div', 'ws-nb-import-path', window.PGWsDates.text(page.when, 'date', CFG.timezone)));
                         }
 
                         row.appendChild(box);

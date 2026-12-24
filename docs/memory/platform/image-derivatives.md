@@ -23,7 +23,7 @@ description: Image derivatives (PR #589) made by get_file.php for ?w=&f=: fixed 
 - Made after the session and DB connection are closed, with `ignore_user_abort` and a 120 s limit; sent with `readfile()`, never X-Sendfile.
 
 ## Which files get none?
-- ERP documents and form/comment attachments (personal data). Access checks for the original hold for its derivatives.
+- ERP documents and attachments (personal data), but a form's image field: `form-photo-small-copies.md`. The original's access check holds for its copies.
 - A workspace file gets only its 320 px copy in its own format, for any `?w=` (`workspace/workspace-channel-files-tab.md`).
 
 ## Why is the engine outside functions.php?

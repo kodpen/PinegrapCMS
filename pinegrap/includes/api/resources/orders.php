@@ -248,6 +248,8 @@ function api_order_shipments($order_id) {
 
 	$labels = api_order_labels($order_id);
 
+	$methods = pg_shipment_methods(array_column($rows, 'id'));
+
 	$shipments = array();
 
 	foreach ($rows as $row) {
@@ -278,7 +280,7 @@ function api_order_shipments($order_id) {
 			'tracking_numbers' => isset($numbers[$key]) ? $numbers[$key] : array(),
 			// Each number with the carrier, link, status and dates the order
 			// screen shows for it; tracking_numbers stays for older clients.
-			'parcels'          => pg_shipment_api_parcels($key, (string)$row['shipping_method_code']),
+			'parcels'          => pg_shipment_api_parcels($key, $methods[$key]),
 			// The carrier labels made for the address, newest first.
 			'labels'           => isset($labels[$key]) ? $labels[$key] : array(),
 			'answers'          => api_order_shipment_answers($key)
