@@ -620,7 +620,7 @@ function pg_page_cache_apply($content, array $context)
     $running_unserved = ($served === null) && !empty($context['page_id']) && function_exists('pg_experiment_for_page')
         && (pg_experiment_for_page((int) $context['page_id']) !== null);
 
-    foreach (pg_page_cache_headers(pg_page_cache_life_left($ttl, time(), pg_page_cache_day_end(pg_page_cache_drawn_at())),
+    foreach (pg_page_cache_headers(pg_page_cache_life_left($ttl, time(), pg_page_cache_ends(pg_page_cache_drawn_at())),
         pg_page_cache_shared_private($served, $running_unserved, pg_audience_cache_vary())) as $line) {
         header($line);
     }
@@ -897,6 +897,40 @@ function pg_page_cache_serve_check(array $r)
 function pg_page_cache_day_end($drawn)
 {
     return (int) strtotime('tomorrow', (int) $drawn);
+}
+
+/**
+ * Names a moment inside the day at which the page being drawn changes by the
+ * clock alone (a form's period opens or closes): no stored copy of it is
+ * shown from then on. The earliest one named counts.
+ *
+ * @param int|null $moment 0 names none; null only reads
+ * @return int the earliest moment named in this request, 0 for none
+ */
+function pg_page_cache_ends_by($moment = null)
+{
+    static $earliest = 0;
+
+    if (((int) $moment > 0) && (($earliest === 0) || ((int) $moment < $earliest))) {
+        $earliest = (int) $moment;
+    }
+
+    return $earliest;
+}
+
+/**
+ * When a stored copy of the page drawn at $drawn ends: with its day, or at
+ * the earlier moment the page named (pg_page_cache_ends_by()).
+ *
+ * @param int $drawn
+ * @return int
+ */
+function pg_page_cache_ends($drawn)
+{
+    $day = pg_page_cache_day_end($drawn);
+    $named = pg_page_cache_ends_by();
+
+    return ($named > 0) ? min($day, $named) : $day;
 }
 
 /**
@@ -1643,7 +1677,7 @@ function pg_page_cache_store_page($content, $page_id, $page_name, $stored_name =
     pg_page_cache_write(
         pg_page_cache_file_path(pg_page_cache_directory(), $generation, $store['key']),
         pg_page_cache_pack(array('created' => time(), 'headers' => headers_list(), 'page_id' => (int) $page_id,
-            'exp' => $store['exp'], 'aud' => $store['aud'], 'ends' => pg_page_cache_day_end(pg_page_cache_drawn_at())), $body));
+            'exp' => $store['exp'], 'aud' => $store['aud'], 'ends' => pg_page_cache_ends(pg_page_cache_drawn_at())), $body));
 
     pg_page_cache_unlock();
 }

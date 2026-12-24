@@ -19,7 +19,7 @@ module: application_programs
 ## When does the form refuse an entry?
 - Status 0 (draft): never, the form works as before. Status 1: before `opens_at` and from `closes_at` on. Status 2 (closed): always (`pg_application_period_state()`).
 - `custom_form.php` refuses a new entry or a new draft with the programme's `texts.outside`.
-- A draft saved for later is completed in `edit_submitted_form.php`; the submitter may finish it until the close, a forms manager always.
+- A draft saved for later is completed in `edit_submitted_form.php`; the submitter may finish it from the opening time until the close, a forms manager always. The form's page shows the text in place of the form (`application-closed-form-and-incomplete-record.md`).
 
 - The status pill says "Planned" before the opening time and "Closed" past the closing time (`pg_application_program_status_pill()`); the stored status stays 1.
 

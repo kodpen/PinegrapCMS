@@ -284,7 +284,7 @@ function pg_application_decision_rows(array $program, $filter)
     $round = max(1, (int) $program['round']);
     $rank_by = pg_application_round_settings($program['rounds'][$round - 1] ?? array())['rank_by'];
     $score = ($rank_by === 'corrected') ? 'application_entries.score_adjusted' : 'application_entries.score_raw';
-    $where = 'application_entries.program_id = ?';
+    $where = 'application_entries.program_id = ? AND ' . pg_application_entry_counts_sql();
     $params = array((int) $program['id']);
 
     if ($filter !== 'all') {
@@ -334,7 +334,7 @@ function pg_application_decide(array $program, array $entry_ids, $decision, $use
     $result = array('changed' => 0, 'called' => array());
 
     foreach ($entry_ids as $entry_id) {
-        $rows = _pg_application_rows("SELECT id, decision FROM application_entries WHERE id = ? AND program_id = ?", array((int) $entry_id, (int) $program['id']));
+        $rows = _pg_application_rows("SELECT id, decision FROM application_entries WHERE id = ? AND program_id = ? AND " . pg_application_entry_counts_sql(), array((int) $entry_id, (int) $program['id']));
 
         if (!$rows || !pg_application_decision_allowed((int) $rows[0]['decision'], $decision)) {
             continue;

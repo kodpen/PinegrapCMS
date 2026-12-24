@@ -10825,6 +10825,11 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
         return '';
     }
 
+    // Outside its application programme's period custom_form.php refuses the
+    // entry: the programme's text takes the form's place.
+    $cf_outside = pg_cf_form_outside_text($form_page_id, $mode);
+    if ($cf_outside !== '') return '<div class="alert alert-secondary mb-0" role="status">' . nl2br(h($cf_outside)) . '</div>';
+
     // Staff view: the page in edit mode, seen by someone who may edit it. The
     // same gate custom_form.php applies before it reads an office-use-only
     // field from the POST, so what is shown is what will be stored.
@@ -10982,6 +10987,15 @@ function pg_cf_form_closed($form, $mode)
 {
     if (!is_array($form) || !isset($form['enabled']) || $mode === 'edit' || $mode === 'background') return false;
     return (int)$form['enabled'] !== 1;
+}
+
+// The application programme's "Text outside the period" where a designed form
+// would refuse the entry, '' where the form is drawn; the editor and its
+// Preview always draw the form.
+function pg_cf_form_outside_text($form_page_id, $mode)
+{
+    if ((int)$form_page_id <= 0 || $mode === 'edit' || $mode === 'background') return '';
+    return pg_application_form_outside_text($form_page_id);
 }
 
 // ============================================================================
