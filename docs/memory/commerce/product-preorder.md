@@ -29,6 +29,9 @@ module: preorder
 - `get_shipping_methods()` (shipping.php) answers `code => 'arrival_date'` when a real requested arrival date (custom or fixed choice) falls before the latest running pre-order date of the order's active lines (`pg_preorder_order_earliest_arrival()`).
 - The classic checkout's Shipping Address and Arrival step (`shipping_address_and_arrival.php`, classic page and widget) refuses the same day where it is chosen (`pg_sa_preorder_arrival_message()`).
 
+## When is an advance order sent?
+- An address with nothing but running pre-orders is in no pick wave and gets no automatic label until the product's day, a moved day or early stock (#19349: `pick-pack-waves.md`, `shipment-label-auto.md`). One line that ships now lets the whole address through.
+
 ## What does the API carry?
 - `products.preorder_date`: the running pre-order's day or null; a write with a date after today starts it (back order on), null or '' ends it, 422 otherwise, 503 before the step.
 

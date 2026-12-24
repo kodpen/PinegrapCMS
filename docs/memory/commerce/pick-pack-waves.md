@@ -10,7 +10,8 @@ module: pick_waves
 
 ## Which addresses wait to be picked?
 - `pg_pick_waiting_addresses()`: an address (`ship_tos`) of an order placed in the last 90 days (`PG_PICK_WAITING_DAYS`; `order_date` is indexed), `complete` or `exported`, paid or unpaid cash on delivery (`cash-on-delivery-pick-pack.md`), with an active line. The rule (`pick-pack-rules.md`) then leaves out shipped (a tracking number or a shipped unit), packed and in an open wave.
-- Carrier: the method's `carrier`; marketplace: `marketplace_order_map.account_id`; location: `orders.stock_location_id`, 0 as the default; ship-by: `ship_tos.ship_date`, else paid day (unpaid COD: order date) plus `handle_days`.
+- Advance orders (#19349): an address whose every line is a running pre-order is left out (`pg_preorder_address_waits_sql()`), though a scanned one still opens in Pack. Once out, it counts from that day, however long ago it was placed (`PG_PREORDER_ORDER_DAYS`, 365).
+- Carrier: the method's `carrier`; marketplace: `marketplace_order_map.account_id`; location: `orders.stock_location_id`, 0 as the default; ship-by: `ship_tos.ship_date`, else paid day (unpaid COD: order date) plus `handle_days`; neither before the day its advance orders came out (`pg_pick_waiting_ship_by()`).
 
 ## How is a wave made?
 - "Make a wave" drawer: Carrier, Marketplace, Stock location (each only when there is a choice), Ship-by day (Due today or late, Due by tomorrow), "Single-item addresses only". Live line "N addresses, M units match" from `view_pick_waves.php?preview=1`; "Make the wave" waits while nothing matches.
