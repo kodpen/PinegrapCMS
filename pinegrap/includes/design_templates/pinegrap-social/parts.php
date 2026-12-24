@@ -858,15 +858,24 @@ $messages = function ($class = '') {
 // Allow buttons. A part under a flag shows only while it holds for the
 // visitor. $w: the words (title, empty, heading, label, sign_in, submit,
 // watch_box, follow, unfollow, close, reopen), reply (each comment can be
-// answered and shared), watch (the boxes to follow the thread).
+// answered and shared), watch (the boxes to follow the thread), own_edit
+// (the writer's own Edit and Delete and the edited mark, set with the
+// widget's own switch).
 $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, $bind, $show_when, $loop, $widget_root, $messages) {
     $actions = array();
     if ($w['reply']) {
         $actions[] = $link(lang('Reply'), '#', 'link-primary', array(), array('_bindings' => array('action' => 'comment_reply')));
         $actions[] = $link(lang('Share'), '#', 'link-secondary', array(), array('_bindings' => array('action' => 'comment_share')));
     }
-    // Bound to the comment's edit screen, so the list adds no pencil of its own.
-    $actions[] = $link(lang('Edit'), '#', 'link-secondary', array(), array('_bindings' => array('href' => '__comment_edit_url', 'eo_visible_if' => 'comment_can_edit')));
+    $own_edit = !empty($w['own_edit']);
+    if ($own_edit) {
+        $actions[] = $link(lang('Edit'), '#', 'link-secondary', array(), array('_bindings' => array('action' => 'comment_edit_own')));
+        $actions[] = $link(lang('Delete'), '#', 'link-secondary', array(), array('_bindings' => array('action' => 'comment_delete_own')));
+    }
+    // Bound to the comment's edit screen, so the list adds no pencil of its
+    // own; under another word beside the writer's own Edit, since a
+    // moderator's own comment carries both.
+    $actions[] = $link($own_edit ? lang('Moderate') : lang('Edit'), '#', 'link-secondary', array(), array('_bindings' => array('href' => '__comment_edit_url', 'eo_visible_if' => 'comment_can_edit')));
 
     $badges = array(
         $span(lang('Jane Cooper'), 'fw-semibold', lang('Name'), $bind('__comment_name')),
@@ -882,7 +891,12 @@ $comment_thread = function ($w) use ($el, $heading, $para, $link, $span, $attr, 
                 array('text' => lang('Awaiting approval'), '_bindings' => array('text' => '__comment_status', 'eo_visible_if' => 'comment_is_pending'))),
             $el('div', 'text-warning mb-1', lang('Stars'), pg_sw_part_comment_stars(), $show_when('comment_has_rating')),
             $el('div', 'd-flex flex-wrap align-items-center gap-2', lang('Name Line'), $badges),
-            $span(lang('2 days ago'), 'd-block small text-body-secondary pg-hide-if-empty', lang('Time'), $bind('__comment_date')),
+            $own_edit
+                ? $el('div', 'd-flex flex-wrap column-gap-2 small text-body-secondary', lang('Time'), array(
+                    $span(lang('2 days ago'), 'pg-hide-if-empty', lang('Time'), $bind('__comment_date')),
+                    $span(lang('edited'), '', lang('Edited'), $show_when('comment_is_edited')),
+                ))
+                : $span(lang('2 days ago'), 'd-block small text-body-secondary pg-hide-if-empty', lang('Time'), $bind('__comment_date')),
             $el('blockquote', 'border-start border-3 ps-3 my-2 small text-body-secondary', lang('Quote'), array(
                 $el('p', 'mb-1', lang('In reply to'), array(
                     $span(lang('In reply to'), 'me-1', lang('Label')),

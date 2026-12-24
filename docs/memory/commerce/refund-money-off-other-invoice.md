@@ -24,7 +24,7 @@ module: refund_money_elsewhere
 
 ## And when nobody could be asked?
 - Nothing is undone. The other invoice and its account carry a note, "€40.00 on invoice INV-7 went back to the customer with the refund of order #1002", with the same button. After a customer's own cancel it says the refund is still to be made.
-- A refund the payment service reports by itself shows the note once the ERP knows that the money went out: the order records the refund, or a payment out with the order's id exists. Until then the alert and the Site Log line name the invoice and say that the payment has to be recorded on the order's "Invoice and delivery documents" card. No list of such refunds is stored.
+- A refund the payment service reports by itself shows the note once the ERP knows that the money went out: the order records the refund, or a payment out with the order's id exists. Until then the alert and the Site Log line name the invoice and say that the payment has to be recorded on the order's "Invoice and delivery documents" card. An order with an automatic receipt gets that payment by itself, before the alert is written, so its note stands at once.
 - Worked out when the screen is read (`erp_refund_elsewhere_notes()`), so an old case shows it too. A note goes when the money is taken off.
 - A press after the figure changed is refused with "Look at the amount again".
 
@@ -36,4 +36,4 @@ module: refund_money_elsewhere
 
 Tests: `tests/erp_refund_elsewhere_test.php`, `tests/refund_money_elsewhere_test.php`.
 
-Related: refund-money-used-elsewhere.md, docs/memory/erp/erp-free-over-allocated.md, docs/memory/erp/erp-fx-difference-date.md
+Related: refund-money-used-elsewhere.md, docs/memory/erp/erp-free-over-allocated.md, docs/memory/erp/erp-auto-receipt-taken-back.md

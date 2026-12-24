@@ -5100,6 +5100,13 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                             }
                         }
                         
+                        // Who the comment is e-mailed to is read before it is sent.
+                        $output_mail_note = $comments_for_search_index ? '' : pg_comment_box_mail_note($system_region_properties, $item_type, $item_id, USER_LOGGED_IN ? (int) USER_ID : 0, USER_LOGGED_IN ? USER_EMAIL_ADDRESS : '');
+
+                        if ($output_mail_note !== '') {
+                            $output_mail_note = '<div ' . ($cm_bs ? 'class="small text-body-secondary mb-3"' : 'style="margin-bottom: 1em"') . '>' . h($output_mail_note) . '</div>';
+                        }
+
                         // display the comment form
 						$added_form_by_label ='';
 						$comment_add_button_value ='';
@@ -5160,6 +5167,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                     ' . str_replace('<div style="margin-bottom: 1em">', '<div class="mb-3 small">', $output_publish) . '
                                     ' . $output_watcher_check_box . '
                                     ' . $output_captcha_fields . '
+                                    ' . $output_mail_note . '
                                     <div><input type="submit" id="submit_add_comment" name="submit" value="' . $comment_add_button_value . '" class="software_input_submit_primary add_comment_button btn btn-primary" /></div>
                                 </form>
                                 <script>software.init_add_comment({comment_label: \'' . escape_javascript($comment_label_lowercase) . '\'})</script>';
@@ -5181,6 +5189,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                     ' . $output_publish . '
                                     ' . $output_watcher_check_box . '
                                     ' . $output_captcha_fields . '
+                                    ' . $output_mail_note . '
                                     <input type="submit" id="submit_add_comment" name="submit" value="'.$comment_add_button_value.'" class="software_input_submit_primary add_comment_button" />
                                 </form>
                                 <script>software.init_add_comment({comment_label: \'' . escape_javascript($comment_label_lowercase) . '\'})</script>';

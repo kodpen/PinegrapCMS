@@ -157,12 +157,13 @@ function test_shipment_label_shipment_shape()
 // the event is off collect nothing.
 function test_shipment_label_collect()
 {
-	$cod = array('payment_method' => 'Offline Payment', 'erp_on_account' => 0, 'paid_at' => 0, 'total' => 15000, 'gift_card_short' => 0);
+	$cod = array('hands_over' => 1, 'payment_method' => 'Offline Payment', 'erp_on_account' => 0, 'paid_at' => 0, 'total' => 15000, 'gift_card_short' => 0);
 
 	pg_assert_same(15000, pg_shipment_label_collect($cod, true, 0, false));
 	pg_assert_same(0, pg_shipment_label_collect($cod, true, 1, false), 'another active label of the order collects it');
 	pg_assert_same(0, pg_shipment_label_collect($cod, true, 0, true), 'a return label');
 	pg_assert_same(0, pg_shipment_label_collect($cod, false, 0, false), 'event off');
+	pg_assert_same(0, pg_shipment_label_collect(array('hands_over' => 0) + $cod, true, 0, false), 'no goods');
 	pg_assert_same(0, pg_shipment_label_collect(array('erp_on_account' => 1) + $cod, true, 0, false), 'on account');
 	pg_assert_same(0, pg_shipment_label_collect(array('paid_at' => 1765000000) + $cod, true, 0, false), 'marked paid');
 	pg_assert_same(0, pg_shipment_label_collect(array('payment_method' => 'Credit/Debit Card') + $cod, true, 0, false), 'card');

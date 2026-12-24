@@ -2466,7 +2466,7 @@ function ws_ai_finish_answer($row, $state, $text, $steps, $content = '', $call_i
         $result = array('ok' => false, 'error' => 'The server checked the page as the proposal leaves it and found: ' . implode(' ', $checked) . ' Fix what should be fixed with the page tools, then call answer again; what is meant to stay (an address the site gets later) stays, and is shown on the proposal for the person to see.');
         $state['check_nudged'] = 1;
     } elseif (empty($state['proposals']['tasks']) && empty($state['proposals']['scheduled']) && empty($state['proposals']['flows']) && empty($state['task_nudged']) && ((int) ($row['note_id'] ?? 0) === 0) && ((int) ($row['task_id'] ?? 0) === 0) && ((int) ($row['assist_job_id'] ?? 0) === 0) && empty($state['design'])
-        && !in_array('task', ws_ai_new_names((array) ($state['proposals'] ?? array())), true) && ws_ai_asks_for_task($state) && ($steps < WS_AI_MAX_STEPS - 2)) {
+        && !in_array('task', ws_ai_new_names((array) ($state['proposals'] ?? array())), true) && !in_array('task', array_column((array) ($state['proposals']['changes'] ?? array()), 'type'), true) && ws_ai_asks_for_task($state) && ($steps < WS_AI_MAX_STEPS - 2)) {
         $result = array('ok' => false, 'error' => 'The request asks for a task: call propose_task for it first, then call answer again.');
         $state['task_nudged'] = 1;
     } elseif (empty($state['proposals']['changes']) && empty($state['proposals']['pages']) && empty($state['proposals']['scheduled']) && empty($state['proposals']['flows']) && empty($state['canvas_done']) && empty($state['live_page_done']) && empty($state['screen_filled']) && empty($state['done_nudged']) && ((int) ($row['note_id'] ?? 0) === 0) && empty($state['design'])
@@ -3752,7 +3752,7 @@ function ws_ai_propose_bulk($row, &$state, $args)
     $asker = ws_ai_viewer((int) $row['requested_by']);
     $bulk = array();
 
-    foreach (array('type', 'action', 'scope', 'group_id', 'search', 'ids', 'only_empty', 'field', 'operation', 'value', 'instruction', 'values', 'round', 'rows') as $key) {
+    foreach (array('type', 'action', 'scope', 'group_id', 'search', 'ids', 'only_empty', 'field', 'operation', 'value', 'instruction', 'values', 'round', 'rows', 'filter', 'fields', 'from') as $key) {
         if (isset($args[$key]) && ($args[$key] !== '')) {
             $bulk[$key] = $args[$key];
         }
@@ -3764,6 +3764,17 @@ function ws_ai_propose_bulk($row, &$state, $args)
     }
 
     $bulk['type'] = strtolower(trim((string) ($bulk['type'] ?? '')));
+
+    // Tasks and plan items: the permissions, and ids that were read
+    // (bulk_work.php).
+    if (ws_bulk_work_is($bulk)) {
+        $bulk = ws_bulk_work_sent($row, $bulk);
+        $refused = ws_bulk_work_refusal($bulk, (array) ($state['seen'] ?? array()), (array) (ws_ai_app()['scopes'] ?? array()));
+
+        if ($refused !== '') {
+            return array('error' => $refused);
+        }
+    }
 
     // E-mail conversations: the permission, and only ones that were read
     // (ai_mail_kinds.php).
@@ -3792,6 +3803,10 @@ function ws_ai_propose_bulk($row, &$state, $args)
         'bulk'   => $bulk,
         'reason' => trim(mb_substr((string) ($args['reason'] ?? ''), 0, 400)),
     );
+
+    if (ws_bulk_work_is($bulk)) {
+        return ws_bulk_work_told($checked);
+    }
 
     return array(
         'ok'      => true,
@@ -4441,8 +4456,8 @@ function ws_ai_changes_guide($asker, $channel_id)
                 . ws_ai_variant_attributes_guide();
         }
 
-        // Which of its two names is which, its pictures, and what waits
-        // until it is made (product_reach.php).
+        // Which of its two names is which, its pictures, and what a new one
+        // needs in a variant set (product_reach.php).
         if (($key === 'product') || ($key === 'product_new')) {
             $line .= '. ' . ws_pr_guide($key, $type['fields']);
         }
@@ -4582,7 +4597,7 @@ function ws_ai_system_prompt($row, $asker, $readable)
         $lines[] = '- Finish with answer: what you did and found, what you propose, and what you need from ' . $name . ' to go on. Your answer is shown on the task, to ' . $name . '; write to them.';
     } else {
         $lines[] = '- You cannot create, change or delete anything yourself. Never write that something was created, changed or deleted: write that you propose it.';
-        $lines[] = '- When the request asks for tasks, call propose_task once for each task (at most 10; assignees are user ids from the list of people), whole in that call: its steps in checklist, its labels, column, times and the rest where the request names them. A task written only in the text cannot be opened. A proposed task is opened with one click.';
+        $lines[] = '- When the request asks for one or two tasks, call propose_task for each (assignees are user ids from the list of people); three or more, a week\'s plan or a team\'s work go into one propose_bulk_change, type task, action create, a row each. Each whole in that call: its steps in checklist, its labels, column, times and the rest where the request names them. A task written only in the text cannot be opened. A proposed task is opened with one click.';
         $lines[] = '- A change to a record is proposed with propose_change, whose description says how and which records it takes.';
     }
 
@@ -5601,18 +5616,21 @@ function ws_ai_tools($row)
 
     if (!$note && !$task) {
         if (function_exists('ws_bulk_ready') && ws_bulk_ready()) {
-            $tools[] = $tool('propose_bulk_change', 'Propose one change for many records at once (every product, the products of a group, the pages whose meta description is empty...), or many new products at once (action create with rows). The person who asked sees how many records it reaches and applies it.', array(
+            $tools[] = $tool('propose_bulk_change', 'Propose one change for many records at once (every product, the products of a group, the pages whose meta description is empty, the tasks of a person...), or many new products, tasks or plan items at once (action create with rows): a week\'s plan or a team\'s work is one call of this, never one a task. The person who asked sees how many records it reaches and applies it.', array(
                 'type'        => array('type' => 'string', 'enum' => ws_bulk_types()),
                 'action'      => array('type' => 'string', 'enum' => array('update', 'delete', 'create')),
-                'rows'        => array('type' => 'string', 'description' => 'create (type product): a JSON list of objects, one per new product, of the fields a new product takes (name: the Product ID / SKU, short_description: the Product Name, price in minor units, images...), or placeholder: true in place of images; at most ' . WS_BULK_CREATE_MAX . '. pictures (type product, action update): a JSON list of {"id", "images"}, one per product; at most ' . WS_BULK_PICTURES_MAX . '.'),
+                'rows'        => array('type' => 'string', 'description' => 'create of tasks or plan items: a JSON list of objects of the fields a new one takes. create of products: a JSON list of objects, one per new product, of the fields a new product takes (name: the Product ID / SKU, short_description: the Product Name, price in minor units, images...), or placeholder: true in place of images; at most ' . WS_BULK_CREATE_MAX . '. pictures (type product, action update): a JSON list of {"id", "images"}, one per product; at most ' . WS_BULK_PICTURES_MAX . '.'),
+                'filter'      => array('type' => 'string', 'description' => 'type task: which tasks, a JSON object of person, channel_id, department_id, status, from, to, label, column, priority, search.'),
+                'fields'      => array('type' => 'string', 'description' => 'type task or plan_item, operation set: a JSON object of field => value, in place of field and value.'),
+                'from'        => array('type' => 'integer', 'description' => 'hand_over: the user id of who has the tasks.'),
                 'scope'       => array('type' => 'string', 'enum' => array('all', 'group', 'search', 'ids')),
                 'group_id'    => array('type' => 'integer', 'description' => 'For scope group: a product group id.'),
                 'search'      => array('type' => 'string', 'description' => 'For scope search: a word of the name.'),
                 'ids'         => array('type' => 'string', 'description' => 'For scope ids: record ids separated by commas.'),
                 'only_empty'  => array('type' => 'string', 'description' => 'A text field the records must have empty, to fill in only the missing ones.'),
                 'field'       => array('type' => 'string', 'description' => 'The field to change; for generate up to three text fields separated by commas.'),
-                'operation'   => array('type' => 'string', 'enum' => array_keys(ws_bulk_operations())),
-                'value'       => array('type' => 'string', 'description' => 'set: the value; percent: such as 50 or -10; add: the amount (money in minor units); pictures: add or replace.'),
+                'operation'   => array('type' => 'string', 'enum' => array_merge(array_keys(ws_bulk_operations()), array('hand_over'))),
+                'value'       => array('type' => 'string', 'description' => 'set: the value; percent: such as 50 or -10; add: the amount (money in minor units); pictures: add or replace; hand_over: the user id of who takes the tasks.'),
                 'instruction' => array('type' => 'string', 'description' => 'generate: what to write for each record.'),
                 'values'      => array('type' => 'string', 'description' => 'values: a JSON object of record id => new value.'),
                 'round'       => array('type' => 'string', 'enum' => array('', 'whole'), 'description' => 'whole rounds money to whole units.'),
@@ -5721,7 +5739,7 @@ function ws_ai_change_tool_guide($asker, $channel_id, $task)
  * words call for them, in groups: the tools, the word stems that call for
  * the group (Turkish and English, lower case, matched anywhere in the
  * request) and what it is for, for the line of load_tools. A tool in no
- * group is always given. Pure.
+ * group is always given, one in two groups when either is called for. Pure.
  *
  * @return array key => tools, words, about
  */
@@ -5737,7 +5755,7 @@ function ws_ai_tool_groups()
             'words' => array('değiş', 'degis', 'güncelle', 'guncelle', 'ekle', 'sil', 'kaldır', 'kaldir', 'oluştur', 'olustur', 'yeni', 'ayarla', 'düzelt', 'duzelt', 'yayınla', 'yayinla', 'gizle', 'fiyat', 'stok', 'stoğ', 'indirim', 'iptal', 'kargo', 'fatura', 'teklif', 'adını', 'ismini', 'yanıtla', 'yanitla', 'yerleştir', 'yerlestir', 'eşleştir', 'eslestir', 'change', 'update', 'add', 'delete', 'remove', 'create', 'new', 'set', 'rename', 'fix', 'publish', 'hide', 'price', 'stock', 'discount', 'cancel', 'ship', 'invoice', 'quote', 'reply', 'işaretle', 'isaretle', 'kapat', 'devret', 'mark ', 'close', 'reopen', 'hand over'),
         ),
         'task' => array(
-            'tools' => array('propose_task', 'add_task_note'),
+            'tools' => array('propose_task', 'add_task_note', 'propose_bulk_change'),
             'about' => 'propose tasks, add a note to a task',
             'words' => array('görev', 'gorev', 'task', 'atay', 'atan', 'yapılacak', 'yapilacak', 'todo', 'to-do', 'to do', 'assign', 'not ekle', 'not düş', 'note'),
         ),
@@ -5858,7 +5876,7 @@ function ws_ai_tools_pick($tools, $called)
 
     foreach (ws_ai_tool_groups() as $key => $group) {
         foreach ($group['tools'] as $name) {
-            $grouped[$name] = $key;
+            $grouped[$name][] = $key;
         }
     }
 
@@ -5868,10 +5886,10 @@ function ws_ai_tools_pick($tools, $called)
     foreach ((array) $tools as $tool) {
         $name = (string) ($tool['function']['name'] ?? '');
 
-        if (!isset($grouped[$name]) || in_array($grouped[$name], (array) $called, true)) {
+        if (!isset($grouped[$name]) || array_intersect($grouped[$name], (array) $called)) {
             $offered[] = $tool;
         } else {
-            $left[$grouped[$name]][] = $name;
+            $left[$grouped[$name][0]][] = $name;
         }
     }
 
@@ -6552,7 +6570,11 @@ function ws_ai_record_present($asker, $type, $id)
 
             // The names of the ids stock_by_location and shelf are given by.
             if (($type === 'product') && pg_stock_has_locations()) {
-                $fields['stock_locations'] = array_column(pg_stock_locations(), 'name', 'id');
+                $fields['stock_locations'] = array();
+
+                foreach (pg_stock_locations() as $location) {
+                    $fields['stock_locations'][(int) $location['id']] = pg_stock_location_label($location);
+                }
             }
 
             if (($type === 'file') && isset($record['content']) && ($record['content'] !== '')) {

@@ -5,7 +5,7 @@ module: core
 ---
 
 ## Which function writes a short date in digits?
-- `pg_short_time_text($timestamp, $parts)` (`includes/fn/core.php`): "24.12.2026 16:00" with the day first and the 24-hour clock, "12/24/2026 4:00 PM" with the month first and the 12-hour clock. Each setting is read on its own. Plain text, escaped where it is printed.
+- `pg_short_time_text($timestamp, $parts)` (`includes/fn/core.php`; its `date()` pattern alone: `pg_short_time_pattern()`): "24.12.2026 16:00" with the day first and the 24-hour clock, "12/24/2026 4:00 PM" with the month first and the 12-hour clock. Each setting is read on its own. Plain text, escaped where it is printed.
 - `$parts`: `date_and_time` (default), `date_and_seconds`, `date`, `day` (no year), `day_and_time`, `time`.
 - It is for a row, a message's head or small print. `get_absolute_time()` ("Thu Dec 24 2026 4:00 PM +03") is for a date that has room: `panel-dates-site-order.md`.
 
@@ -32,7 +32,7 @@ module: core
 
 ## What still prints a fixed d.m pattern?
 - Under `includes/workspace/`: `workspace/workspace-dates-site-format.md` names what stays.
-- A design's own format, stored with it (`%%d.m.Y%%` of a new form's pages, a template's bound date): the designer changes it there.
-- `toLocaleDateString()` in the designer's and the panel's scripts follows the panel's language, not the site's setting.
+- A design's own format, stored with it by the person who typed it. The shipped templates give a full date none, so it follows the site (`designer/template-date-format.md`).
+- Scripts: `core/script-dates-site-format.md`.
 
 Tests: `tests/workspace_quote_invoice_dates_test.php`, `tests/workspace_dates_site_format_test.php` (the installer too).

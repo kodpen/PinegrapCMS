@@ -243,7 +243,7 @@ function test_refund_elsewhere_every_door_asks()
 		'add_erp_receipt.php' => 'pg_refund_elsewhere_asks($refund_elsewhere, pg_refund_elsewhere_posted($_POST))',
 		'includes/fn/store_credit_refunds.php' => 'pg_refund_elsewhere_asks($elsewhere, $money_elsewhere)',
 		'includes/fn/order_refund_processed.php' => 'pg_refund_elsewhere_asks($elsewhere, $money_elsewhere)',
-		'includes/payments/callback.php' => 'pg_payment_notify_elsewhere($outcome, $answer, $order)',
+		'includes/payments/callback.php' => 'pg_payment_notify_elsewhere($outcome, $answer, $order, $back)',
 	);
 
 	foreach ($doors as $file => $question) {
@@ -393,4 +393,42 @@ PHP
 	$notice = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/payments/callback.php');
 	pg_assert_contains('pg_refund_elsewhere_text($elsewhere, false)', $notice);
 	pg_assert_contains('The payment to the customer has to be recorded on the order', $notice);
+}
+
+function test_refund_elsewhere_reported_refund_and_the_till()
+{
+	$root = dirname(__DIR__) . '/pinegrap/includes/';
+	$source = (string) file_get_contents($root . 'payments/callback.php');
+	$start = strpos($source, 'function pg_payment_notify_elsewhere(');
+	$function = substr($source, $start, strpos($source, "\n}\n", $start) + 3 - $start);
+
+	// The reader is stood in for: 60.00 of a new refund, 40.00 of what went back.
+	$run = pg_test_php_run('define(\'PG_FUNCTIONS_DIR\', sys_get_temp_dir() . \'/pg_elsewhere_\' . getmypid());
+mkdir(PG_FUNCTIONS_DIR . \'/includes/fn\', 0700, true);
+touch(PG_FUNCTIONS_DIR . \'/includes/fn/refund_money_elsewhere.php\');
+function lang($text) { return $text; }
+function pg_staff_lang($call) { return $call(); }
+function pg_refund_elsewhere($id, $amount) { return array(\'amount\' => ($amount > 0) ? 6000 : 0); }
+function pg_refund_elsewhere_gone($id, $made) { return array(\'amount\' => 4000); }
+function pg_refund_elsewhere_text($found, $frees) { return \'[\' . $found[\'amount\'] . \']\'; }
+' . $function . '
+$answers = array();
+foreach (array(null, array(\'done\' => true, \'skipped\' => \'\'), array(\'done\' => false, \'skipped\' => \'nothing\'), array(\'done\' => false, \'skipped\' => \'no_receipt\'), array(\'done\' => false, \'skipped\' => \'\', \'error\' => \'x\')) as $back) {
+	$answers[] = pg_payment_notify_elsewhere(array(\'alert\' => \'A\', \'log\' => array(\'L\')), array(\'amount\' => 6000), array(\'id\' => 1, \'total\' => 9000), $back)[\'alert\'];
+}
+unlink(PG_FUNCTIONS_DIR . \'/includes/fn/refund_money_elsewhere.php\');
+rmdir(PG_FUNCTIONS_DIR . \'/includes/fn\');
+rmdir(PG_FUNCTIONS_DIR . \'/includes\');
+rmdir(PG_FUNCTIONS_DIR);
+echo json_encode($answers);');
+
+	foreach (array(0, 3, 4) as $by_hand) {
+		pg_assert_contains('[6000] The payment to the customer has to be recorded', $run[$by_hand] ?? json_encode($run), 'no till paid it out');
+	}
+
+	foreach (array(1, 2) as $by_till) {
+		pg_assert_contains('[4000] The payment to the customer is recorded in the ERP', $run[$by_till] ?? '', 'the till paid it out by itself');
+	}
+
+	pg_assert_true(strpos($source, '$back = pg_order_auto_receipt_back(') < strpos($source, 'pg_payment_notify_elsewhere($outcome, $answer, $order, $back)'), 'the till first');
 }

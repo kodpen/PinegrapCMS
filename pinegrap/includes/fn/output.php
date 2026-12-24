@@ -322,6 +322,7 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
             software_update_check_needed = ' . ((defined('SOFTWARE_UPDATE_CHECK_NEEDED') && SOFTWARE_UPDATE_CHECK_NEEDED) ? 'true' : 'false') . ',
             help_url = "' . escape_javascript($help_url) . '",
             translate = ' . encode_json($translate) . ';
+        ' . pg_site_dates_js() . '
         (function() {
           let storedTheme = null;
           // Reading localStorage throws where the browser refuses storage;

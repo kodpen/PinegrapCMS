@@ -178,23 +178,20 @@ function test_assistant_picture_ai_routing()
 	pg_assert_same('Drew a picture', ws_talk_work_label('draw_picture'));
 }
 
-// A new product may carry its pictures; the rest is set once it is made.
+// A new product may carry its pictures.
 // A talk's picture of the person counts as a picture they may use, and
 // applying the change copies it first, writing nothing when it cannot.
 function test_assistant_picture_product()
 {
 	$check = assistant_picture_card_test_source('includes/workspace/product_reach.php', 'ws_pr_check');
 
-	pg_assert_contains('ws_pr_create_names()', $check, 'what passes on a create');
-	pg_assert_true(in_array('images', ws_pr_create_names(), true), 'pictures pass on a create');
 	pg_assert_contains('ws_talk_picture_named(', $check);
-	pg_assert_same('Options, prices by market and the catalog name are set once the product is made.',
-		ws_pr_check(array('id' => 1), 'create', null, array('options' => array(1))));
 
 	$write = assistant_picture_card_test_source('includes/workspace/changes.php', 'ws_change_write_product');
 
 	pg_assert_true(strpos($write, 'ws_talk_picture_publish(') < strpos($write, 'pg_pb_create_product('), 'copied before anything is written');
-	pg_assert_contains("ws_pr_write(array('id' => \$id), array('images'", $write, 'a new product gets its pictures');
+	pg_assert_contains("ws_pr_write(array('id' => \$id), ", $write, 'a new product gets its pictures');
+	pg_assert_true(in_array('images', ws_pr_field_names(), true));
 }
 
 // The panel: the card's words and its drawing under the answer.

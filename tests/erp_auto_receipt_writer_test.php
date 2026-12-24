@@ -61,6 +61,14 @@ function test_erp_auto_receipt_never_covers_what_a_gift_card_paid()
 	pg_assert_same(0, erp_auto_receipt_amount($transfer, 2000, 9000), 'never below nothing');
 }
 
+// A paid download goes into the bank transfer's till, not the door's.
+function test_erp_auto_receipt_asks_whether_goods_are_handed_over()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/auto_receipt_writer.php');
+
+	pg_assert_contains('pg_cod_event_on(), pg_order_hands_over($order_id))', $source);
+}
+
 function test_erp_auto_receipt_words_how_the_money_came()
 {
 	pg_assert_same('cash', erp_auto_receipt_cash_method('#cod', 'cash'));
@@ -120,7 +128,7 @@ $pdo->exec("CREATE TABLE applied_gift_cards (order_id INTEGER, amount INTEGER)")
 $pdo->exec("CREATE TABLE erp_accounts (id INTEGER, contact_id INTEGER)");
 $pdo->exec("CREATE TABLE erp_invoices (id INTEGER, order_id INTEGER, account_id INTEGER, direction TEXT DEFAULT 'sales', doc_type TEXT DEFAULT 'invoice', status TEXT DEFAULT 'issued', grand_total INTEGER)");
 $pdo->exec("CREATE TABLE erp_cash_accounts (id INTEGER, name TEXT, kind TEXT, currency TEXT, is_active INTEGER, sort_order INTEGER DEFAULT 0)");
-$pdo->exec("CREATE TABLE erp_cash_transactions (id INTEGER PRIMARY KEY, cash_account_id INTEGER, account_id INTEGER, order_id INTEGER DEFAULT 0, direction TEXT, doc_type TEXT, doc_id INTEGER DEFAULT 0, amount INTEGER, amount_base INTEGER, currency TEXT, payment_method TEXT, description TEXT, created_by INTEGER DEFAULT 0)");
+$pdo->exec("CREATE TABLE erp_cash_transactions (id INTEGER PRIMARY KEY, cash_account_id INTEGER, account_id INTEGER, order_id INTEGER DEFAULT 0, direction TEXT, doc_type TEXT, doc_id INTEGER DEFAULT 0, amount INTEGER, amount_base INTEGER, currency TEXT, exchange_rate TEXT DEFAULT '1', exchange_rate_date TEXT DEFAULT '', exchange_rate_source TEXT DEFAULT 'base', payment_method TEXT, description TEXT, created_by INTEGER DEFAULT 0)");
 $pdo->exec("CREATE TABLE erp_account_transactions (id INTEGER PRIMARY KEY, doc_type TEXT, doc_id INTEGER, amount INTEGER)");
 $pdo->exec("CREATE TABLE erp_settlements (id INTEGER PRIMARY KEY, invoice_id INTEGER, account_txn_id INTEGER, amount INTEGER, amount_base INTEGER)");
 $pdo->exec("INSERT INTO orders (id, order_number, status, type, payment_method, transaction_id, paid_at, order_date, total, contact_id) VALUES (9, '1009', 'complete', 'online', 'Offline Payment', '', 1766000000, 1766000000, 5000, 4)");
@@ -139,6 +147,7 @@ function db_value($sql) { $value = $GLOBALS['pdo']->query($sql)->fetchColumn(); 
 function pg_config_text($name) { return ($name === 'erp_auto_receipts') ? '1' : json_encode($GLOBALS['tills']); }
 function pg_schema_has() { return true; }
 function pg_cod_event_on() { return $GLOBALS['cod']; }
+function pg_order_hands_over($order_id) { return true; }
 function pg_order_is_cod($method, $on_account, $on) { return $on && ($method === 'Offline Payment'); }
 function pg_order_gift_card_redeemed_sql($id) { return "(SELECT COALESCE(SUM(amount), 0) FROM applied_gift_cards WHERE order_id = " . $id . ")"; }
 function pg_order_erp_returned($id) { return 0; }
@@ -176,7 +185,7 @@ foreach (array('erp_order_billable_statuses', 'erp_invoice_for_order', 'erp_orde
 	eval($m[0]);
 }
 // The module's own files are read without what they load at their head.
-foreach (array('auto_receipts.php', 'auto_receipt_writer.php') as $file) {
+foreach (array('auto_receipts.php', 'auto_receipt_writer.php', 'auto_receipt_back.php') as $file) {
 	eval('?>' . preg_replace('/^\s*require_once\(.*?\);$/m', '', file_get_contents($pg_dir . '/includes/erp/' . $file)));
 }
 $rows = function () { return array_map(function ($r) { return implode('|', $r); }, db_items("SELECT cash_account_id, account_id, order_id, amount, currency, payment_method, description, created_by FROM erp_cash_transactions ORDER BY id")); };

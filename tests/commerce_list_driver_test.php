@@ -26,6 +26,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/forms/key_code_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/key_code_list_edit.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/gift_card_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_list_edit.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/price_lists.php');
 
 function commerce_list_driver_test_source($file)
 {
@@ -124,6 +125,59 @@ function test_commerce_lists_sort_codes_are_columns()
 		pg_assert_contains($call, $source, $file . ' prints the first batch of its source');
 		pg_assert_contains("pg_js_bundle_tags('assets/js/pg_list_table.min.js')", $source, $file . ' loads the driver');
 	}
+}
+
+// A quick edit column drawn as a percentage or a rate gets a number input by
+// itself; a column the screen gives no definition for, as a reader's list
+// does, stays text.
+function test_commerce_list_specs_draw_a_decimal_as_a_number_input()
+{
+	$columns = array('product' => array('heading' => 'Product'), 'price' => array('heading' => 'Price', 'kind' => 'money'), 'discount' => array('heading' => 'Discount %', 'kind' => 'number'), 'net' => array('heading' => 'Net', 'kind' => 'money'));
+	$specs = pg_commerce_list_specs($columns, array(), erp_account_price_edit_columns());
+
+	pg_assert_same('number', $specs['discount']['editable'] ?? null, 'the discount of an account price opens as a number');
+	pg_assert_same('money', $specs['price']['editable'] ?? null, 'the price stays an amount');
+	pg_assert_false(isset($specs['product']['editable']) || isset($specs['net']['editable']), 'the columns without a field stay text');
+
+	foreach (pg_commerce_list_specs($columns, array(), array()) as $key => $spec) {
+		pg_assert_false(isset($spec['editable']), $key . ' is text for a reader');
+	}
+}
+
+// Every quick edit definition of the panel that takes a decimal: its list
+// either goes through pg_commerce_list_specs() or marks the column itself,
+// so none is a field the list never opens.
+function test_every_decimal_quick_edit_column_opens_as_a_field()
+{
+	$found = array();
+	$files = array_merge(glob(PG_FUNCTIONS_DIR . '/*.php'), glob(PG_FUNCTIONS_DIR . '/includes/fn/*.php'), glob(PG_FUNCTIONS_DIR . '/includes/erp/*.php'), glob(PG_FUNCTIONS_DIR . '/includes/forms/*.php'));
+
+	foreach ($files as $file) {
+		// The label tells a quick edit definition from an API parameter.
+		if (preg_match_all("/'([a-z_]+)'\\s*=>\\s*(?:\\\$field\\([^,]*,[^,]*,\\s*)?array\\('type' => 'decimal', 'label'/", (string) file_get_contents($file), $matches)) {
+			$found[basename($file)] = $matches[1];
+		}
+	}
+
+	ksort($found);
+	$lists = array(
+		'container_list_edit.php' => array('length', 'width', 'height', 'weight'),
+		'currency_list_edit.php'  => array('exchange_rate'),
+		'price_lists.php'         => array('discount'),
+		'product_builder.php'     => array('weight'),
+		'tax_zone_list_edit.php'  => array('tax_rate'),
+	);
+	pg_assert_same($lists, $found, 'a new decimal column is looked at here');
+
+	foreach (array('container_list_edit.php', 'currency_list_edit.php', 'tax_zone_list_edit.php') as $file) {
+		$source = commerce_list_driver_test_source('includes/fn/' . $file);
+
+		foreach ($lists[$file] as $key) {
+			pg_assert_same(1, preg_match("/'" . $key . "' => array\\('heading' => .*'editable' => 'number'\\)/", $source), $file . ': ' . $key);
+		}
+	}
+
+	pg_assert_contains("'columns' => pg_commerce_list_specs(array(", commerce_list_driver_test_source('erp_account_prices.php'), 'the account prices take theirs from the specs');
 }
 
 function test_orders_bulk_actions_post_the_selected_ids()

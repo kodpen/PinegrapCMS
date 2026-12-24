@@ -65,6 +65,27 @@ function pg_local_order_unit_gross($price, $rate)
 }
 
 /**
+ * Whether a sale made here now to this contact is without tax
+ * (pg_contact_tax_exempt()): goods handed over at the counter are taxed where
+ * the shop stands. The state is known while the ERP is on, as it is for the
+ * sale's rate (local_sale_line_rate()).
+ *
+ * @param int       $contact_id the buyer's contact, 0 for a walk-in sale
+ * @param bool|null $switched   what the operator or the call said, null for nothing
+ * @return bool
+ */
+function pg_local_order_tax_exempt($contact_id, $switched)
+{
+    if (!pg_tax_exempt_offered()) {
+        return false;
+    }
+
+    $state = (local_sale_erp_on() && function_exists('erp_store_tax_state')) ? (string) erp_store_tax_state() : '';
+
+    return pg_contact_tax_exempt($contact_id, (string) pg_erp_store_country(), $state, date('Y-m-d'), $switched, true);
+}
+
+/**
  * Order lines with their figures worked out: the counter's cart rows
  * (local_sale_lines()) or the rows an API call is about to write. In a
  * currency without decimals every figure is a whole unit.
@@ -75,15 +96,16 @@ function pg_local_order_unit_gross($price, $rate)
  * @param array $rows  id, product_id, quantity, price, and the product's
  *                     name, short_description, enabled, inventory,
  *                     inventory_quantity, taxable, tax_rate
+ * @param bool  $exempt the sale is without tax (pg_local_order_tax_exempt())
  * @return array
  */
-function pg_local_order_lines($rows)
+function pg_local_order_lines($rows, $exempt = false)
 {
     $lines = array();
     $taxed = array();
 
     foreach ($rows as $row) {
-        $rate = local_sale_line_rate($row);
+        $rate = $exempt ? 0.0 : local_sale_line_rate($row);
         $row['price'] = pg_local_order_round($row['price']);
         $net = $row['price'] * (int) $row['quantity'];
 
@@ -678,7 +700,9 @@ function pg_local_order_stock_lock_held($answer)
  * @param array|null $customer  contact_id, account_id, label; null for a walk-in
  * @param array      $input     pay_method, pay_till, received (kuruş, display only), pay_parts,
  *                              price_account_id (the account whose agreed
- *                              prices the lines take; none given, the list)
+ *                              prices the lines take; none given, the list),
+ *                              tax_exempt (bool: what the operator or the call
+ *                              said, null for nothing)
  * @return array  local_sale_ok() with result, or a refusal; code 'completed'
  *                when the order was no longer incomplete
  */
@@ -692,7 +716,10 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
         return local_sale_fail(lang('Another sale is being completed. Try again.'), array('code' => 'busy', 'level' => 'warning'));
     }
 
-    $lines = local_sale_lines($order_id, (int) ($input['price_account_id'] ?? 0));
+    // Asked again here: the setting may have been switched off meanwhile, and
+    // the total then differs from the one the screen showed.
+    $tax_exempt = pg_local_order_tax_exempt(is_array($customer) ? (int) ($customer['contact_id'] ?? 0) : 0, $input['tax_exempt'] ?? null);
+    $lines = local_sale_lines($order_id, (int) ($input['price_account_id'] ?? 0), $tax_exempt);
     $checked = pg_local_order_check($user, $order_id, $lines, $input);
 
     if (!$checked['ok']) {
@@ -759,6 +786,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
             subtotal = '" . (int) $totals['net'] . "',
             tax = '" . (int) $totals['tax'] . "',
             total = '" . (int) $totals['gross'] . "',
+            tax_exempt = '" . ($tax_exempt ? 1 : 0) . "',
             contact_id = '" . (int) $contact_id . "',
             " . $sql_account . "
             user_id = '" . (int) $user['id'] . "',
@@ -838,7 +866,8 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
 
     // 6. Tell whoever is subscribed, the same event a web order raises.
     if (function_exists('pg_announce')) {
-        pg_announce('order.created', array('id' => $order_id, 'order_number' => (string) $order_number));
+        // The till takes no note.
+        pg_announce('order.created', array('id' => $order_id, 'order_number' => (string) $order_number, 'notes' => ''));
     }
 
     // The purchase for the ad services with "Send counter sales" on: only
@@ -861,6 +890,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
         'receipt' => null,
         'receipts' => array(),
         'rest' => 0,
+        'tax_exempt' => $tax_exempt,
         'warnings' => pg_local_order_rights_warnings($contact_id, $buyer_id, $site_lines),
         'retry_invoice' => false,
     );
@@ -868,6 +898,9 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
     if (!$erp) {
         return local_sale_ok('', array('result' => $result, 'level' => empty($result['warnings']) ? 'success' : 'warning'));
     }
+
+    // The receipts of this sale are written while the buyer stands at the till.
+    pg_order_paid_mail_at_till($order_id, true);
 
     // 7. The invoice, for every counter sale.
     $made = erp_invoice_from_order($order_id, array('created_by' => (int) $user['id']));
@@ -880,6 +913,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
             $result['warnings'][] = $unrecorded;
         }
         $result['retry_invoice'] = true;
+        pg_order_paid_mail_at_till($order_id, false);
         return local_sale_ok('', array('result' => $result, 'level' => 'warning'));
     }
 
@@ -971,6 +1005,8 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
             }
         }
     }
+
+    pg_order_paid_mail_at_till($order_id, false);
 
     return local_sale_ok('', array('result' => $result, 'level' => empty($result['warnings']) ? 'success' : 'warning'));
 }

@@ -9,6 +9,7 @@ description: form_item_view filters (opt-in record visibility, e.g. Status = Pub
 
 ## Where do the filters apply?
 - One check, `pg_sw_record_passes_filters()`: own `COUNT(*)` (standard-field joins use fixed aliases), kept per request. Strict (`pg_sw_record_filter_clause(..., true)` → `closed`): a failed query, a field the form lacks (`missing`) or an operator outside the list (`invalid`) shows no record; a list closes on the last two (`form-list-filters-fail-closed.md`). Operators are the English constants, never `lang()`.
+- Shown by another page: sent there (`record-view-moved-record.md`).
 - Renderer: an outside `?r=` takes the not-found path (404 + noindex).
 - `pg_sw_record_comment_context()['visible']`: title, description, OG, canonical, JSON-LD, comments, watchers, `seo.php` breadcrumbs.
 - `pg_sw_route_record_address()`: a filtered-out name leaves `?r=` empty; no 301 from a list page to it.

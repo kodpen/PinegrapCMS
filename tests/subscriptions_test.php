@@ -414,14 +414,17 @@ function test_subscription_checkout_later_start_is_let_through_where_the_card_ca
 	pg_assert_true(pg_subscription_checkout_starts_later_only($later, 'store', false, '2027-01-31'), 'a checkout that does not ask for a saved card refuses as before');
 }
 
-// The checkout does not ask for a saved card yet, so an order goes as before
-// whatever a driver defines.
-function test_subscription_checkout_goes_as_before_until_it_asks_for_a_saved_card()
+// The checkout asks the one rule, refuses a later start only where the driver
+// cannot save the card, and keeps no whole number of a card that was saved.
+function test_subscription_checkout_saves_the_card_of_an_order_that_charges_nothing()
 {
 	$submit = file_get_contents(PG_FUNCTIONS_DIR . '/submit_order.php');
 
-	pg_assert_same(false, strpos($submit, 'save_card'), 'the checkout never calls the operation');
-	pg_assert_contains('pg_subscription_checkout_starts_later_only($products, pg_payment_recurring_mode($later_start_driver), ($nonrecurring_transaction == TRUE), date(\'Y-m-d\'))', $submit);
+	pg_assert_same(1, substr_count($submit, 'pg_subscription_checkout_card_step($products,'), 'the one rule');
+	pg_assert_same(1, substr_count($submit, "pg_payment_call(\$payment_driver, 'save_card', array(\$payment_order, \$payment_request))"));
+	pg_assert_same(1, preg_match("/pg_subscription_checkout_starts_later_only\\([^;]+pg_payment_can\\(\\\$later_start_driver, 'save_card'\\)\\)/", $submit));
+	pg_assert_contains("'card_saved' => (\$payment_status === 'saved'),", $submit, 'the receipt e-mail knows it');
+	pg_assert_contains("if ((\$transaction_id != '') || (\$payment_status === 'saved')) {\n            \$processed_card_number = protect_credit_card_number(\$card_number);", str_replace("\r", '', $submit), 'only the last four digits stay on the order');
 }
 
 function test_subscription_driver_saves_a_card_without_a_payment()

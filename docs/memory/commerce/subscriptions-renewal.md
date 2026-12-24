@@ -10,7 +10,6 @@ module: subscription_renewal
 
 ## How is a double charge kept out?
 - `pg_subscription_renewal_run_row()`: `GET_LOCK('pg_subscription_renewal_<id>', 0)`, the row read again and charged only while due; the update is conditional on the status and `next_charge_at` read. The row moves before the order is written, so a run dying there leaves it not due. A run cut short before the update keeps the date: Stripe's key repeats the attempt.
-- DB and service calls: `$io`.
 
 ## What does each answer do?
 - `pg_subscription_renewal_outcome()`: paid, pending, confirm (redirect with a link), unclear, failed; `pg_subscription_renewal_plan()` (pure): columns and event.
@@ -23,7 +22,8 @@ module: subscription_renewal
 - First order or its line gone: not charged, a ladder step as for a refusal.
 
 ## What is the renewal order?
-- `pg_subscription_renewal_order_write()`: an `incomplete` online order with the first order's customer, billing and currency (new `reference_code`), its recipient with the shipping method and the form answers (`monthly-box-year-hunt.md`), one line with its payment schedule, and its tax making up the amount (`subscriptions-renewal-tax-rate.md`); then `pg_order_complete()` with the checkout page's receipt and `pg_erp_auto_invoice()`.
+- `pg_subscription_renewal_order_write()`: an `incomplete` online order with the first order's customer, billing and currency and the account's current e-mail; the recipient, method and answers: `subscriptions-delivery-address.md`, `monthly-box-year-hunt.md`.
+- One line with its payment schedule, its tax making up the amount (`subscriptions-renewal-tax-rate.md`); then `pg_order_complete()` with the checkout page's receipt and `pg_erp_auto_invoice()`.
 - All else as for any order; no shipping cost or discount; commission: `subscriptions-affiliate-commission.md`. Marked only through `subscription_events.order_id`.
 - `charge_renewal` gets the first order as `order` (iyzico's buyer and address).
 

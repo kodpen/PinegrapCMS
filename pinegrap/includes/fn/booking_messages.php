@@ -724,8 +724,75 @@ function pg_booking_message_send($row, $event, $hours = 0)
             'date'       => $values['date'],
             'time'       => $values['time'],
             'manage_url' => $values['manage_url'],
-        ), pg_booking_sms_reference($row, $event, $hours));
+        ), pg_booking_sms_reference($row, $event, $hours), ($event === 'reminder') ? (int) $row['start_at'] : 0);
     }
+}
+
+/**
+ * The customer's messages that a change of the booking leaves without a
+ * meaning while they still wait to go out (pure). A cancelled booking takes
+ * back everything that says it stands, a moved one its reminder; the waiting
+ * e-mails are written again from the booking as it is at the send
+ * (campaign_present_text.php), a text message keeps its earlier time.
+ *
+ * @param string $event the booking event
+ * @return array mail and sms, each a list of booking message actions
+ */
+function pg_booking_messages_outdated($event)
+{
+    $standing = array('booking_confirmed', 'booking_reminder', 'booking_rescheduled');
+
+    if ($event === 'cancelled') {
+        return array('mail' => $standing, 'sms' => $standing);
+    }
+
+    return ($event === 'rescheduled')
+        ? array('mail' => array('booking_reminder'), 'sms' => $standing)
+        : array('mail' => array(), 'sms' => array());
+}
+
+/**
+ * Takes back a booking's messages that wait (the mail server refused them for
+ * now, the job stood still, the profile sends later) and that the change has
+ * made untrue. Without it a refused reminder went out after the mail that
+ * the booking is cancelled. One already sent or on its way is left.
+ *
+ * @param int    $id
+ * @param string $event
+ * @return int how many were taken back
+ */
+function pg_booking_messages_withdraw($id, $event)
+{
+    $outdated = pg_booking_messages_outdated($event);
+    $withdrawn = 0;
+
+    if ($outdated['mail']) {
+        $result = db_q(
+            "UPDATE email_campaigns
+            SET status = 'cancelled', last_modified_user_id = 0, last_modified_timestamp = UNIX_TIMESTAMP()
+            WHERE (type = 'automatic') AND (status IN ('ready', 'paused')) AND (action_item_id = ?)
+                AND (action IN ('" . implode("', '", $outdated['mail']) . "'))
+                AND NOT EXISTS (
+                    SELECT 1 FROM email_recipients
+                    WHERE (email_recipients.email_campaign_id = email_campaigns.id)
+                        AND ((email_recipients.complete = '1')" . (pg_email_retry_ready() ? " OR (email_recipients.claimed_at > 0)" : '') . "))",
+            array((string) (int) $id));
+        $withdrawn += $result ? max(0, (int) mysqli_affected_rows(db::$con)) : 0;
+    }
+
+    if ($outdated['sms'] && pg_schema_has('sms_outbox', 'reference')) {
+        // pg_booking_sms_reference(): booking:<id>:<event>..., a reminder's
+        // with its hours.
+        $events = array_map(function ($action) {
+            return substr($action, strlen('booking_'));
+        }, $outdated['sms']);
+        $result = db_q(
+            "DELETE FROM sms_outbox WHERE (status = 'queued') AND (reference REGEXP ?)",
+            array('^booking:' . (int) $id . ':(' . implode('|', $events) . ')[:-]'));
+        $withdrawn += $result ? max(0, (int) mysqli_affected_rows(db::$con)) : 0;
+    }
+
+    return $withdrawn;
 }
 
 /**
@@ -765,6 +832,9 @@ function pg_booking_changed($id, $event, $tell = true, $before = array())
         }
 
         pg_announce('booking.' . $event, pg_booking_event_payload($row, $before));
+
+        // Also when the customer is not told: what waits is no longer true.
+        pg_booking_messages_withdraw($id, $event);
 
         if ($tell) {
             pg_booking_message_send($row, $event);

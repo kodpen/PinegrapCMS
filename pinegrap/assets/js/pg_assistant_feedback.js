@@ -63,11 +63,10 @@
         return node;
     }
 
-    // "15:24", for a card whose decision the server could not keep.
+    // "15:24", or "3:24 PM" on a 12-hour site, for a card whose decision the
+    // server could not keep.
     function clock() {
-        var now = new Date();
-
-        return ("0" + now.getHours()).slice(-2) + ":" + ("0" + now.getMinutes()).slice(-2);
+        return window.PGWsDates.text(Date.now() / 1000, "time");
     }
 
     // The card in its new state, the focus moved to its line.

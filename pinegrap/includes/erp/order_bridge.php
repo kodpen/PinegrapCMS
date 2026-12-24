@@ -690,12 +690,14 @@ function erp_payment_method_code($order_payment_method)
  * their account (orders.erp_on_account, 10.60) is stored as an offline
  * payment, but no transfer is made for it: it is a sale on account, which
  * the vocabulary knows only as DIGER. A marketplace order is paid through
- * the marketplace, an intermediary (ODEMEARACISI).
+ * the marketplace, an intermediary (ODEMEARACISI). An offline payment
+ * collected at the door is KAPIDAODEME, not a transfer.
  *
- * @param array $order  The orders row
+ * @param array     $order   The orders row
+ * @param bool|null $cod_on  pg_cod_event_on(), read when null
  * @return string  Code, or '' when the method is unknown
  */
-function erp_order_payment_method_code($order)
+function erp_order_payment_method_code($order, $cod_on = null)
 {
     if (!empty($order['erp_on_account'])) {
         return 'DIGER';
@@ -706,6 +708,10 @@ function erp_order_payment_method_code($order)
     // of the store's gateways charged it).
     if ((string) ($order['type'] ?? '') === 'marketplace') {
         return 'ODEMEARACISI';
+    }
+
+    if (pg_order_row_is_cod($order, $cod_on)) {
+        return 'KAPIDAODEME';
     }
 
     return erp_payment_method_code($order['payment_method'] ?? '');
@@ -1368,7 +1374,7 @@ function erp_invoice_from_order_locked($order_id, $options = array())
         'exchange_rate_date' => $rate_date,
         'exchange_rate_source' => $money['source'],
         'doc_date' => $issue_date,
-        'description' => $numbered['full'] . ' - ' . lang('Gift Card'),
+        'description' => $numbered['full'] . ' - ' . pg_log_lang(array('string' => 'Gift Card')),
         'created_by' => (int) ($options['created_by'] ?? 0),
     ))) {
         $error = erp_db_error();
@@ -1993,11 +1999,14 @@ function erp_auto_invoice_refused($order, $reason)
  * reverse charge of a VAT id VIES confirmed at checkout, with the id, the
  * time of the check and the consultation number (pg_vat_order_note()), or
  * "Tax-Exempt", as the receipt says it, for an order sold with the checkout's
- * box ticked; '' for any other order. A Turkish store's document names its
- * reason by the lines' exemption code, and the note goes to GİB as the reason
- * of two of them, so there the store writes it.
+ * box ticked, or the countries outside the shop's tax area it was delivered
+ * to (pg_vat_outside_note()); '' for any other order. The note is written in
+ * the language the invoice is printed in, the order's. A Turkish store's
+ * document names its reason by the lines' exemption code, and the note goes
+ * to GİB as the reason of two of them, so there the store writes it.
  *
- * @param array     $order   a row of orders
+ * @param array     $order   a row of orders; vat_lines and outside_countries
+ *                           are read when it does not hold them
  * @param bool|null $turkish the store writes Turkish documents; null asks erp_turkish_features()
  * @return string
  */
@@ -2013,12 +2022,27 @@ function erp_order_invoice_notes($order, $turkish = null)
         $order['vat_lines'] = pg_vat_order_lines((int) $order['id']);
     }
 
-    if ((pg_vat_order_tax_mode($order['tax_exempt'] ?? '', (string) ($order['vat_id'] ?? '')) === 'exempt')
-        && !(($turkish === null) ? erp_turkish_features() : $turkish)) {
-        return lang('Tax-Exempt');
+    $exempt = pg_vat_order_tax_mode($order['tax_exempt'] ?? '', (string) ($order['vat_id'] ?? '')) === 'exempt';
+    $outside = $exempt ? array() : ($order['outside_countries'] ?? pg_vat_order_outside_countries((int) ($order['id'] ?? 0)));
+
+    if (($exempt || $outside) && (($turkish === null) ? erp_turkish_features() : $turkish)) {
+        $exempt = false;
+        $outside = array();
     }
 
-    return pg_vat_order_note($order);
+    if (!$exempt && !$outside && (trim((string) ($order['vat_id'] ?? '')) === '')) {
+        return '';
+    }
+
+    return (string) pg_order_mail_lang($order, function () use ($order, $exempt, $outside) {
+        if ($exempt) {
+            return lang('Tax-Exempt');
+        }
+
+        $note = pg_vat_order_note($order);
+
+        return ($note !== '') ? $note : pg_vat_outside_note($outside);
+    });
 }
 
 /**

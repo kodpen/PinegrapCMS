@@ -61,7 +61,7 @@ function test_reader_language_site_lang()
 function test_reader_language_comment_mails()
 {
 	foreach (array('send_comment_email_to_custom_form_submitter', 'send_comment_email_to_watchers') as $function) {
-		reader_language_test_inside($function, '= pg_site_lang(function () use ($page_id, $item_id,', 'get_variable_submitted_form_data_for_content(', $function . ': the subject');
+		reader_language_test_inside($function, '= pg_site_lang(function () use ($page_id, $item_id,', 'pg_comment_mail_subject_filled(', $function . ': the subject');
 		reader_language_test_inside($function, '$extra_system_content = pg_site_lang(', "lang('Added by')", $function . ': the comment');
 		reader_language_test_inside($function, '$body = pg_staff_lang(', ' = get_page_content(', $function . ': the page');
 	}

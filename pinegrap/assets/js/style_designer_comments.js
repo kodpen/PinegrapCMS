@@ -72,21 +72,11 @@ StyleDesigner.definePart('comments', function (K) {
     }
 
     function when(unix) {
-        if (!(unix > 0)) return '';
-        try {
-            return new Date(unix * 1000).toLocaleString(document.documentElement.lang || undefined, { dateStyle: 'medium', timeStyle: 'short' });
-        } catch (e) {
-            return new Date(unix * 1000).toLocaleString();
-        }
+        return window.PGWsDates.text(unix);
     }
 
     function whenDay(unix) {
-        if (!(unix > 0)) return '';
-        try {
-            return new Date(unix * 1000).toLocaleDateString(document.documentElement.lang || undefined, { dateStyle: 'medium' });
-        } catch (e) {
-            return new Date(unix * 1000).toLocaleDateString();
-        }
+        return window.PGWsDates.text(unix, 'date');
     }
 
     // ── What the server holds ─────────────────────────────────────────────

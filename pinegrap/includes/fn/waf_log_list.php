@@ -253,6 +253,25 @@ function pg_waf_log_list_search_spec()
 }
 
 /**
+ * What an event matched, for the reader: the text as stored (a payload, a
+ * crawler's name), or the firewall's own sentence in the panel's language.
+ *
+ * @param array $event rule_id, target, matched
+ * @return string plain text
+ */
+function pg_waf_log_matched_text(array $event)
+{
+    if ($event['rule_id'] === 'bot-signature') {
+        return lang(array(
+            'string' => 'The signature of {var:1} did not fit. If a proxy stands before the site, it may be changing the host name, the method or the path.',
+            'vars'   => $event['target'],
+        ));
+    }
+
+    return (string) $event['matched'];
+}
+
+/**
  * One event of the list.
  *
  * @param array $event a waf_log row
@@ -286,7 +305,7 @@ function pg_waf_log_list_row(array $event, $now)
     $request = '<span class="fg-secondary">' . h($event['method']) . '</span> ' . h(waf_mask_request_url($event['request_url']))
         . '<div class="fg-secondary" style="font-size:.75rem;">' . h(mb_substr((string) $event['user_agent'], 0, 90)) . '</div>';
 
-    $match = '<span class="fg-secondary">' . h($event['target']) . '</span><div><code>' . h($event['matched']) . '</code></div>';
+    $match = '<span class="fg-secondary">' . h($event['target']) . '</span><div><code>' . h(pg_waf_log_matched_text($event)) . '</code></div>';
 
     // What "Export this view to Excel" writes: the first hit's moment (the
     // last hit and its age are not in the file), the counts as numbers.

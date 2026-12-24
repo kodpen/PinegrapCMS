@@ -14,12 +14,12 @@ description: The marketing SMS kind (PR #3820, #3570): sender identity and type 
 
 ## Who may get one?
 - `pg_sms_marketing_permission($number)` (database), in `pg_sms_enqueue()` and again in `pg_sms_send()`, so a refusal given after queueing stops the queued message. Contacts of the number: `contacts.mobile_phone` matched through `pg_sms_number_variants()` / `pg_sms_number_sql()` (also used by the İYS pull). The SQL side drops every character `pg_sms_number()` drops (`pg_sms_number_separators()`: brackets, dots, slashes, dashes and each Unicode white space, the no-break space, tab and line breaks included; a test keeps the list equal to the reader's pattern), and the variants include `+9005…` and `009005…`, so every stored form the campaign audience reads as the number is found (#7707: before, a number kept with a no-break space or as `0090 0532…` was missed, so a consented contact was refused and a refusal kept on such a row was ignored), plus contacts whose latest order's billing phone is the number and who answered at a checkout (as `pg_iys_push_number()`).
-- `pg_sms_marketing_refusal()` (pure): any contact's latest `sms:marketing` row `refused` → refused; any `iys_sms_status` `refused` → refused; no `granted` row → not consented. İYS's approval alone is no consent (#2430: İYS never widens or narrows beyond the site's answers, only its refusal stops).
+- `pg_sms_marketing_refusal()` (pure): any contact's latest `sms:marketing` row `refused` → refused; any `iys_sms_status` `refused` → refused, for a Turkish mobile number (90 5…) only: İYS is Turkey's register and stops no other country's number; no `granted` row → not consented. İYS's approval alone is no consent (#2430: İYS never widens or narrows beyond the site's answers, only its refusal stops).
 - The drivers get `$commercial` true for this kind: Netgsm `iysfilter` 11, İleti Merkezi `iys` 1 with list BIREYSEL; Twilio ignores it.
 
 ## What is not done?
 - Senders: SMS campaigns (`sms-campaigns.md`) and a flow's Send an SMS box with purpose marketing (`workspace/workspace-flows-sms-box.md`). Not sent through a live provider.
-- The lookup scans contacts and orders with `REPLACE()` per message; a campaign of many numbers may want the contact id passed in (step 10).
+- The lookup scans contacts and orders with `REPLACE()` per message; `pg_sms_marketing_permissions()` reads 1,000 numbers at a time, used by a campaign's dry run only.
 
 ## Tests?
 - `tests/sms_marketing_test.php`; `tests/sms_test.php` (the kind refused without identity).

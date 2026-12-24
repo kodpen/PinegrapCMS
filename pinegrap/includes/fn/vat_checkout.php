@@ -449,15 +449,152 @@ function pg_vat_order_note(array $order)
 }
 
 /**
- * The tax-exempt line and the reverse-charge note the customer's order
- * preview, receipt and receipt e-mail print in the billing block. The
+ * The foreign countries an order's lines went to without tax because no tax
+ * zone of the shop covers the address, each named once in the order of the
+ * lines. A line counts when tax was worked out for it and came to nothing,
+ * the product is taxed and has no rate of 0 of its own, and $in_area says the
+ * address is in no zone. A line collected at the shop, a line that costs
+ * nothing, and a product deleted since say nothing. Pure.
+ *
+ * @param array    $lines        rows: price, taxable, product_rate, tax_class,
+ *                               tax_rate and tax_total (as stored on the
+ *                               line), tax_country, pickup, ship_to_id,
+ *                               ship_country, ship_state
+ * @param array    $billing      country, state: a line without a recipient
+ *                               is taxed on this address
+ * @param string   $site_country ISO code of the seller
+ * @param callable $in_area      (country, state) => bool, a rate stands for it
+ * @return array ISO codes
+ */
+function pg_tax_outside_countries(array $lines, array $billing, $site_country, callable $in_area)
+{
+    $site_country = strtoupper(trim((string) $site_country));
+    $countries = array();
+
+    if ($site_country === '') {
+        return array();
+    }
+
+    foreach ($lines as $line) {
+        // No stored rate: the tax was off, or the line is older than the
+        // column. A zero-rate product in the EU may owe its 0 to its class.
+        if (!isset($line['tax_rate']) || ((float) $line['tax_rate'] != 0) || ((int) $line['tax_total'] !== 0)
+            || ((int) $line['price'] <= 0) || empty($line['taxable']) || !empty($line['pickup'])
+            || ((string) ($line['product_rate'] ?? '') !== '' && ((float) $line['product_rate'] == 0))
+            || (((string) ($line['tax_class'] ?? '') === 'zero') && (trim((string) ($line['tax_country'] ?? '')) !== ''))) {
+            continue;
+        }
+
+        $shipped = ((int) $line['ship_to_id'] > 0);
+        $country = strtoupper(trim((string) ($shipped ? $line['ship_country'] : ($billing['country'] ?? ''))));
+        $state = (string) ($shipped ? $line['ship_state'] : ($billing['state'] ?? ''));
+
+        if (($country === '') || ($country === $site_country) || in_array($country, $countries, true) || $in_area($country, $state)) {
+            continue;
+        }
+
+        $countries[] = $country;
+    }
+
+    return $countries;
+}
+
+/**
+ * pg_tax_outside_countries() of an order on the site. The zones are those of
+ * now, and an order does not keep the zone it was in: one placed before a
+ * zone last lost a place (pg_store_tax_area_shrunk()) may have been taxed at
+ * a zone's 0 and answers nothing. A counter sale and a marketplace order are
+ * not taxed on the buyer's address, an exempt one has its own reason.
+ *
+ * @param int $order_id
+ * @return array ISO code => the country's name as the site stores it
+ */
+function pg_vat_order_outside_countries($order_id)
+{
+    $order_id = (int) $order_id;
+
+    if (($order_id < 1) || !pg_schema_has('order_items', 'tax_rate') || !pg_schema_has('config_text')) {
+        return array();
+    }
+
+    $order = db_item("SELECT status, tax_exempt, order_date, billing_country, billing_state, " . (pg_schema_has('orders', 'type') ? 'type' : "'online' AS type") . "
+        FROM orders WHERE id = '" . $order_id . "'");
+
+    if (!is_array($order) || !empty($order['tax_exempt']) || ((string) $order['type'] !== 'online')) {
+        return array();
+    }
+
+    // An open order was taxed for the page being drawn.
+    if (((string) $order['status'] === 'incomplete')
+        ? !pg_tax_switched_on()
+        : ((int) $order['order_date'] <= (int) pg_config_text(PG_TAX_AREA_SHRUNK))) {
+        return array();
+    }
+
+    $pickup = pg_schema_has('shipping_methods', 'stock_location_id');
+    $lines = (array) db_items(
+        "SELECT order_items.price, order_items.tax_rate, order_items.tax_total, order_items.ship_to_id,
+            " . (pg_schema_has('order_items', 'tax_country') ? 'order_items.tax_country' : "'' AS tax_country") . ",
+            products.taxable, products.tax_rate AS product_rate,
+            " . (pg_schema_has('products', 'tax_class') ? 'products.tax_class' : "'' AS tax_class") . ",
+            ship_tos.country AS ship_country, ship_tos.state AS ship_state,
+            " . ($pickup ? 'shipping_methods.stock_location_id' : '0') . " AS pickup
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        LEFT JOIN ship_tos ON ship_tos.id = order_items.ship_to_id" . ($pickup ? "
+        LEFT JOIN shipping_methods ON shipping_methods.id = ship_tos.shipping_method_id" : '') . "
+        WHERE order_items.order_id = '" . $order_id . "'" . pg_order_item_active_sql() . "
+        ORDER BY order_items.id");
+
+    $names = array();
+
+    foreach (pg_tax_outside_countries(
+        $lines,
+        array('country' => $order['billing_country'], 'state' => $order['billing_state']),
+        (string) pg_erp_store_country(),
+        function ($country, $state) {
+            return pg_tax_rate_for_buyer_address($country, $state, date('Y-m-d')) !== false;
+        }
+    ) as $code) {
+        $names[$code] = (string) db_value("SELECT name FROM countries WHERE code = '" . e($code) . "'");
+    }
+
+    return $names;
+}
+
+/**
+ * Why an order, or a part of it, went out without tax: its address is in no
+ * tax zone. Neutral: the sentence a country's law asks for is the shop's own.
+ *
+ * Pure.
+ *
+ * @param array $countries pg_vat_order_outside_countries()
+ * @return string plain text, not escaped; '' for none
+ */
+function pg_vat_outside_note(array $countries)
+{
+    if (!$countries) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => 'No tax: delivered to {var:1}, outside the shop\'s tax area.',
+        'vars' => array(implode(', ', array_map('pg_geo_country_label', $countries, array_keys($countries)))),
+    ));
+}
+
+/**
+ * The tax-exempt line and the note on the tax the customer's order
+ * preview, receipt and receipt e-mail print in the billing block: the
+ * reverse charge, or that the order left the shop's tax area. The
  * "Tax-Exempt" line follows the tax-exempt box only where the store offers
  * it ($exempt_offered), but a VIES-confirmed VAT id makes the order
  * tax-exempt whatever that setting is, so its note and the line always show:
  * without them the customer sees a total without VAT and no reason. Pure.
  *
  * @param array $order          tax_exempt, and vat_id, vat_checked_at,
- *                              vat_request_id when the columns exist
+ *                              vat_request_id when the columns exist,
+ *                              outside_countries when read
  * @param bool  $exempt_offered the store offers the tax-exempt box
  * @return array ('tax_exempt' => bool, 'note' => string)
  */
@@ -469,13 +606,14 @@ function pg_vat_customer_billing(array $order, $exempt_offered)
 
     return array(
         'tax_exempt' => ($note !== '') || ($exempt_offered && $flag),
-        'note' => $note,
+        'note' => ($note !== '') ? $note : pg_vat_outside_note($order['outside_countries'] ?? array()),
     );
 }
 
 /**
- * An order's VAT check columns (vat_id, vat_checked_at, vat_request_id), or
- * an empty array on a site whose orders table does not have them yet.
+ * What pg_vat_customer_billing() reads beside the exemption: the order's VAT
+ * check columns (vat_id, vat_checked_at, vat_request_id), where the orders
+ * table has them, and the countries outside the shop's tax area it went to.
  *
  * @param int $order_id
  * @return array
@@ -484,11 +622,17 @@ function pg_vat_order_columns($order_id)
 {
     $order_id = (int) $order_id;
 
-    if (($order_id < 1) || !pg_vat_order_ready()) {
+    if ($order_id < 1) {
         return array();
     }
 
-    $columns = (array) db_item(
+    $outside = array('outside_countries' => pg_vat_order_outside_countries($order_id));
+
+    if (!pg_vat_order_ready()) {
+        return $outside;
+    }
+
+    $columns = $outside + (array) db_item(
         "SELECT vat_id, vat_checked_at, vat_request_id
         FROM orders
         WHERE id = '" . $order_id . "'");

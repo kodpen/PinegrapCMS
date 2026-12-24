@@ -719,16 +719,19 @@ function pg_comment_record_id($item_type, $item_id)
  * e-mail page, and someone other than the submitter wrote the comment: nobody
  * is mailed about their own comment. 0 is anonymous on both sides, and two
  * anonymous people are not the same person. add_comment.php applies the same
- * writer rule to the visitor who posts.
+ * writer rule to the visitor who posts. A form staff filled in for a customer
+ * carries the staff member's id, so their answer is due to the customer
+ * ($filled_for_other, pg_comment_form_filled_for_other()).
  *
  * @param mixed $item_type               comments.item_type
  * @param mixed $item_id                 comments.item_id
  * @param mixed $submitter_email_page_id page.comments_submitter_email_page_id
  * @param mixed $writer_user_id          comments.created_user_id
  * @param mixed $submitter_user_id       forms.user_id of the record
+ * @param bool  $filled_for_other        the writer filled the form in for somebody else
  * @return bool
  */
-function pg_comment_submitter_mail_due($item_type, $item_id, $submitter_email_page_id, $writer_user_id, $submitter_user_id)
+function pg_comment_submitter_mail_due($item_type, $item_id, $submitter_email_page_id, $writer_user_id, $submitter_user_id, $filled_for_other = false)
 {
     if (pg_comment_record_id($item_type, $item_id) <= 0) {
         return false;
@@ -741,7 +744,22 @@ function pg_comment_submitter_mail_due($item_type, $item_id, $submitter_email_pa
     $writer = is_scalar($writer_user_id) ? (int) $writer_user_id : 0;
     $submitter = is_scalar($submitter_user_id) ? (int) $submitter_user_id : 0;
 
-    return !(($writer > 0) && ($writer === $submitter));
+    return $filled_for_other || !(($writer > 0) && ($writer === $submitter));
+}
+
+/**
+ * Whether a page mails its comments to somebody who may not open it: its
+ * folder is not public and it has a submitter e-mail page. The help beside
+ * the setting and the line in the comment box are drawn from it. Pure.
+ *
+ * @param mixed $access                  get_access_control_type() of the page's folder
+ * @param mixed $submitter_email_page_id page.comments_submitter_email_page_id
+ * @return bool
+ */
+function pg_comment_mails_past_access($access, $submitter_email_page_id)
+{
+    return !in_array((string) $access, array('', 'public'), true)
+        && ((is_scalar($submitter_email_page_id) ? (int) $submitter_email_page_id : 0) > 0);
 }
 
 /**
@@ -2179,6 +2197,122 @@ function pg_comment_watchers_without($watchers, $address)
 }
 
 /**
+ * Whether a form belongs to somebody other than the account that sent it: it
+ * is not the account's own (pg_comment_author_sql()) and its address is
+ * another one. The address alone does not say so: a member may type a second
+ * address of their own. Pure.
+ *
+ * @param bool  $own            the account sent the form for itself
+ * @param mixed $address        the address of the record's sender
+ * @param mixed $writer_address the account's address
+ * @return bool
+ */
+function pg_comment_filled_for_other($own, $address, $writer_address)
+{
+    $address = mb_strtolower(trim((string) $address));
+    $writer_address = mb_strtolower(trim((string) $writer_address));
+
+    return !$own && ($address !== '') && ($writer_address !== '') && ($address !== $writer_address);
+}
+
+/**
+ * Whether the writer sent this record in for somebody else, as staff do for a
+ * customer on the phone. False for a record another account sent.
+ *
+ * @param int   $form_id
+ * @param mixed $writer_user_id
+ * @return bool
+ */
+function pg_comment_form_filled_for_other($form_id, $writer_user_id)
+{
+    $form_id = (int) $form_id;
+    $writer_user_id = is_scalar($writer_user_id) ? (int) $writer_user_id : 0;
+
+    if (($form_id <= 0) || ($writer_user_id <= 0)) {
+        return false;
+    }
+
+    $sender = db_item(
+        "SELECT u.user_email, IF(" . pg_comment_author_sql() . ", 1, 0) AS own
+        FROM forms f
+        INNER JOIN user u ON u.user_id = f.user_id
+        WHERE (f.id = '" . $form_id . "') AND (f.user_id = '" . $writer_user_id . "')");
+
+    return is_array($sender) && $sender
+        && pg_comment_filled_for_other((int) $sender['own'] === 1, pg_comment_submitter_address($form_id), $sender['user_email']);
+}
+
+/**
+ * Whether the comment box says that the comment is e-mailed to the record's
+ * sender: the page mails past its access, a mail is due, and there is an
+ * address that is not the writer's own. Pure.
+ *
+ * @param mixed $access                  see pg_comment_mails_past_access()
+ * @param mixed $submitter_email_page_id
+ * @param bool  $due                     pg_comment_submitter_mail_due()
+ * @param mixed $address                 pg_comment_submitter_address()
+ * @param mixed $writer_address          '' for a guest
+ * @return bool
+ */
+function pg_comment_box_mail_told($access, $submitter_email_page_id, $due, $address, $writer_address)
+{
+    $address = mb_strtolower(trim((string) $address));
+
+    return $due && pg_comment_mails_past_access($access, $submitter_email_page_id)
+        && ($address !== '') && ($address !== mb_strtolower(trim((string) $writer_address)));
+}
+
+/**
+ * The line the comment box shows to the person about to write, or ''. A
+ * comment that waits for approval is mailed once it is published, so the
+ * line is true for it too. The author of a public thread is an ordinary
+ * follower and a guest who sent the form in this session is its sender: no
+ * line for either.
+ *
+ * @param array  $page           page_id, page_folder, comments_submitter_email_page_id
+ * @param string $item_type
+ * @param int    $item_id
+ * @param int    $writer_user_id 0 for a guest
+ * @param string $writer_address '' for a guest
+ * @return string
+ */
+function pg_comment_box_mail_note($page, $item_type, $item_id, $writer_user_id, $writer_address)
+{
+    $form_id = pg_comment_record_id($item_type, $item_id);
+    $email_page_id = (int) ($page['comments_submitter_email_page_id'] ?? 0);
+
+    if (($form_id <= 0) || ($email_page_id <= 0)) {
+        return '';
+    }
+
+    $access = get_access_control_type($page['page_folder']);
+
+    if (!pg_comment_mails_past_access($access, $email_page_id)) {
+        return '';
+    }
+
+    $form = db_item("SELECT user_id, reference_code FROM forms WHERE id = '" . $form_id . "'");
+
+    if (!is_array($form) || !$form) {
+        return '';
+    }
+
+    $guest_sender = ((int) $writer_user_id <= 0)
+        && in_array((string) $form['reference_code'], (array) ($_SESSION['software']['submitted_form_reference_codes'] ?? array()), true);
+
+    $due = !$guest_sender
+        && pg_comment_submitter_mail_due($item_type, $form_id, $email_page_id, $writer_user_id, $form['user_id'],
+            ((int) $form['user_id'] === (int) $writer_user_id) && pg_comment_form_filled_for_other($form_id, $writer_user_id))
+        && !pg_comment_author_follows($page['page_id'], $form_id, false);
+
+    if (!$due || !pg_comment_box_mail_told($access, $email_page_id, $due, pg_comment_submitter_address($form_id), $writer_address)) {
+        return '';
+    }
+
+    return lang('Your comment is e-mailed to the person who sent this form.');
+}
+
+/**
  * The address a comment's submitter e-mail goes to, or '' when it sends none.
  *
  * @param int    $page_id
@@ -2198,7 +2332,9 @@ function pg_comment_submitter_mail_address($page_id, $item_type, $item_id, $writ
     $email_page_id = (int) db_value("SELECT comments_submitter_email_page_id FROM page WHERE page_id = '" . (int) $page_id . "'");
     $submitter_user_id = (int) db_value("SELECT user_id FROM forms WHERE id = '" . $form_id . "'");
 
-    if (!pg_comment_submitter_mail_due($item_type, $item_id, $email_page_id, $writer_user_id, $submitter_user_id) || pg_comment_author_follows($page_id, $form_id)) {
+    $filled_for_other = ($submitter_user_id === (int) $writer_user_id) && pg_comment_form_filled_for_other($form_id, $writer_user_id);
+
+    if (!pg_comment_submitter_mail_due($item_type, $item_id, $email_page_id, $writer_user_id, $submitter_user_id, $filled_for_other) || pg_comment_author_follows($page_id, $form_id)) {
         return '';
     }
 

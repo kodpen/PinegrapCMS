@@ -4298,6 +4298,7 @@ function ws_api_message_read_receipts_schema()
         'listed' => 'boolean',
         'read'   => 'WorkspaceMessageReadReceipt[]',
         'unread' => 'WorkspacePerson[]',
+        'joined_later' => 'integer[]',
     );
 }
 
@@ -4342,12 +4343,12 @@ function ws_api_message_reader_agent($agent)
  *
  * @param array|null $people ws_ack_people() when it answered, null when the
  *                           owner may not list them
- * @return array listed, read, unread
+ * @return array listed, read, unread, joined_later (ids of unread)
  */
 function ws_api_message_read_receipts($people)
 {
     if (!is_array($people)) {
-        return array('listed' => false, 'read' => array(), 'unread' => array());
+        return array('listed' => false, 'read' => array(), 'unread' => array(), 'joined_later' => array());
     }
 
     $brief = function ($entry) {
@@ -4360,6 +4361,9 @@ function ws_api_message_read_receipts($people)
             return $brief($entry) + array('read_at' => api_time($entry['at'] ?? 0), 'before_change' => !empty($entry['before_change']));
         }, (array) ($people['read'] ?? array())),
         'unread' => array_map($brief, (array) ($people['unread'] ?? array())),
+        'joined_later' => array_map('intval', array_column(array_filter((array) ($people['unread'] ?? array()), function ($entry) {
+            return !empty($entry['joined_later']);
+        }), 'id')),
     );
 }
 
@@ -7679,6 +7683,17 @@ function ws_api_change_fields_present($row, $action, $entry = array())
     if (($type === 'scheduled') || ($type === 'flow')) {
         foreach ((array) ($entry['fields'] ?? array()) as $item) {
             $out[] = array('name' => (string) $item['name'], 'label' => (string) $item['label'], 'from_shown' => null, 'to_shown' => (string) $item['to']);
+        }
+
+        return $out;
+    }
+
+    // Many tasks or plan items (bulk_work.php): a row each, one that is not
+    // proposed or was not written with the reason.
+    if (ws_bulk_work_is($fields)) {
+        foreach ((array) ($entry['fields'] ?? array()) as $item) {
+            $out[] = array('name' => (string) $item['state'], 'label' => (string) $item['label'], 'from_shown' => ((string) $item['from'] !== '') ? (string) $item['from'] : null,
+                'to_shown' => (string) $item['to'] . ((((string) $item['why'] !== '') && ($item['state'] !== 'refused')) ? ' (' . $item['why'] . ')' : ''));
         }
 
         return $out;

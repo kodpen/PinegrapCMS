@@ -5,7 +5,7 @@ module: product_parts
 ---
 
 ## Which fields, and in what shape?
-- Fields of the `product` kind in `ws_change_types()`, update only but for `images` and `zone_ids` (`ws_pr_create_names()`), which a create may carry too (AC3, `assistant-picture-card.md`); a create carrying another one is refused: "set once the product is made". A job's `product_new` answers the same (`ws_assist_rn_check()`, #17838).
+- Fields of the `product` kind in `ws_change_types()`, on an update and on a create (`new-product-options-prices-address.md`; pictures: `assistant-picture-card.md`).
 - `images` (kind images, [30, 100], `__images`): the whole list of file names, the main picture first; a site address is read as its file name; the empty list takes every picture off.
 - `options` (kind options, 20, `__options`): a list of {attribute_id, option_id} or an object attribute => option; one per attribute, written in that order.
 - `compare_at_price` (money, column `compare_at_price`): 0 takes the "was" price off (`pg_compare_at_price_value()`); offered only where `pg_compare_at_price_ready()`.

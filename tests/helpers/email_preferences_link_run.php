@@ -24,6 +24,7 @@ define('HOSTNAME_SETTING', 'example.com');
 define('PATH', '/');
 define('SOFTWARE_DIRECTORY', 'pinegrap');
 
+require(PG_FUNCTIONS_DIR . '/includes/fn/encryption_key.php');
 require(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
 require(PG_FUNCTIONS_DIR . '/includes/fn/mail_queue.php');
 
