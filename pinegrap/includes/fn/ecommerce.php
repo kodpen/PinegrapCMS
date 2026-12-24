@@ -7997,12 +7997,15 @@ function pg_session_offer_code_step($code, $order_id, $running)
  * Moves the special offer code a link left in the session onto the
  * visitor's order (pg_session_offer_code_step()). Every cart view calls it
  * before apply_offers_to_cart(): the classic cart and express order pages
- * and the designer's cart and express order widgets.
+ * and the designer's cart and express order widgets. The classic pages open a
+ * cart that comes back by itself here, before they read it; the widgets have
+ * done so by now (pg_cart_link_note_add()).
  *
  * @return void
  */
 function pg_cart_take_session_offer_code()
 {
+    pg_cart_saved_on_page(new liveform(empty($_SESSION['ecommerce']['express_order_page_id']) ? 'shopping_cart' : 'express_order'));
     $code = $_SESSION['ecommerce']['special_offer_code'] ?? '';
     $order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
     $code = is_string($code) ? trim($code) : '';
@@ -9905,6 +9908,8 @@ function add_pending_offers($liveform, $redirect = true)
 }
 function initialize_order()
 {
+    // A visit without a cart goes on with the one the visitor left.
+    pg_cart_saved_before_write();
     // If the visitor already has an order in the session, then use it. We have already verified
     // the status of the order in init.php, to make sure it is still incomplete, so we don't need
     // to do that here.
@@ -9922,6 +9927,7 @@ function initialize_order()
             // as text the order was rewritten (with '', warning 1366) on every change.
             if ($order && (((int) $order['user_id'] !== (int) USER_ID) || ((int) $order['contact_id'] !== (int) USER_CONTACT_ID))) {
                 db_q("UPDATE orders SET user_id = ?, contact_id = ? WHERE id = ?", array((int) USER_ID, (int) USER_CONTACT_ID, (int) $_SESSION['ecommerce']['order_id']));
+                pg_cart_saved_remember();
             }
         }
         // Otherwise the visitor does not have an active order in session, so create order.
@@ -10019,6 +10025,7 @@ function initialize_order()
             $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) $_SESSION['software']['visitor_id'])) or output_error(lang('Query failed.'));
         }
     }
+    pg_cart_saved_after_write();
 }
 function get_price_range($product_group_id, $discounted_product_prices)
 {
