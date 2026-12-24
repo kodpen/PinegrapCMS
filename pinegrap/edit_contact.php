@@ -136,6 +136,7 @@ if (!$_POST) {
             contacts.website,
             contacts.lead_source,
             contacts.opt_in,
+            " . (pg_contact_unasked_ready() ? 'contacts.opt_in_unasked,' : '') . "
             contacts.description,
             contacts.member_id,
             contacts.expiration_date,
@@ -163,6 +164,7 @@ if (!$_POST) {
     }
 
     $stored_opt_in = $row['opt_in'];
+    $contact_unasked = ((int) ($row['opt_in_unasked'] ?? 0) === 1);
 
     // Told beside the Approved switch before a contact is approved.
     if ((AFFILIATE_PROGRAM == true) && ($row['affiliate_approved'] != 1)) {
@@ -270,9 +272,10 @@ if (!$_POST) {
                                         </div>
                                         <div class="col-12 my-3">
                                             <div class="d-flex align-items-center gap-3">
-                                                <input type="checkbox" class="pg-switch" id="opt_in" name="opt_in" value="1"' . ($row['opt_in'] ? ' checked="checked"' : '') . '>
+                                                <input type="checkbox" class="pg-switch" id="opt_in" name="opt_in" value="1"' . ($contact_unasked ? ' aria-describedby="opt_in_hint"' : '') . ($row['opt_in'] ? ' checked="checked"' : '') . '>
                                                 <label class="pg-text-2" for="opt_in">' . lang('Opt-In Status') . '</label>
-                                            </div>
+                                            </div>' . ($contact_unasked ? '
+                                            <div class="pg-field-help" id="opt_in_hint">' . h(lang('This person has not been asked yet.')) . '</div>' : '') . '
                                         </div>' . pg_mail_bounce_contact_badge(pg_mail_bounce_row($row['email_address'])))
                             . pg_contact_form_detail_cards($row, $output_parasut, pg_contact_form_group_cells($contact_groups, pg_contact_form_sent_group_states($contact_groups, $stored_group_states, $sent)))
                             . pg_lead_journey_contact_card($id, $user)
@@ -383,6 +386,8 @@ if (!$_POST) {
         // Nobody answered the opt-in here, so its status is not written.
         if (!$opt_in_moved) {
             unset($columns['opt_in']);
+        } elseif (pg_contact_unasked_ready()) {
+            $columns['opt_in_unasked'] = '0';
         }
 
         $assignments = array();

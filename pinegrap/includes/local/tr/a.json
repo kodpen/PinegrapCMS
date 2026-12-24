@@ -2235,6 +2235,7 @@
     "A new comment waits here until it is published or deleted.": "Yeni bir yorum yayımlanana ya da silinene kadar burada bekler.",
     "A new consultation request": "Yeni bir danışmanlık talebi",
     "A new contact is added": "Yeni kişi eklendi",
+    "A new contact who has not been asked about campaign e-mail no longer counts as a refusal of its address. The contacts already there are not changed.": "Kampanya e-postası sorulmamış yeni bir kişi artık adresi için ret sayılmaz. Kayıtlı kişiler değişmez.",
     "A new conversation in a support box is checked against its rules in order; the first that fits gives it to a person or closes it.": "Bir destek kutusundaki yeni konuşma kurallarına sırayla bakılarak denetlenir; uyan ilk kural onu bir kişiye verir ya da kapatır.",
     "A new conversation written to one of these addresses goes to its channel instead; the first route that fits wins. A tag such as +billing stands for the mailbox's address with that tag (support+billing@…). Answers stay in their conversation's channel.": "Bu adreslerden birine yazılan yeni bir konuşma kutunun kanalı yerine buradaki kanala gider; uyan ilk yönlendirme geçerlidir. +billing gibi bir etiket, kutunun adresinin o etiketli hâlidir (support+billing@…). Yanıtlar konuşmalarının kanalında kalır.",
     "A new copy of the CSS file has been created.": "CSS dosyasının yeni bir kopyası oluşturuldu.",

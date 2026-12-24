@@ -6135,6 +6135,12 @@ function ws_change_write_contact($viewer, $action, $record, $values)
         }
     }
 
+    // Switched on, a contact nobody had asked has its answer. A 0 written over
+    // a 0 is one only for its address (ws_change_contact_address_kept()).
+    if (!empty($values['opt_in']) && pg_contact_unasked_ready()) {
+        $set[] = "opt_in_unasked = '0'";
+    }
+
     $set[] = "timestamp = '" . time() . "'";
 
     if ($action === 'create') {

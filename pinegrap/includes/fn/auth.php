@@ -515,7 +515,7 @@ function pg_member_consent_answers($form, array $opts, $opt_in, $contact_id)
 //                     contacts with this address and recorded in
 //                     consent_log. Without it the new contact starts at 0
 //                     and the others keep their opt_in
-//                     (pg_consent_contact_opt_in()).
+//                     (pg_contact_opt_in_columns()).
 //   sms_opt_in_asked  the same for the SMS question (opt_in_sms); recorded
 //                     only when the contact has a mobile number after the
 //                     save.
@@ -654,8 +654,7 @@ function pg_member_register($form, $opts = array())
         'first_name'    => (string) $form->get_field_value('first_name'),
         'last_name'     => (string) $form->get_field_value('last_name'),
         'email_address' => $email,
-        'opt_in'        => pg_consent_contact_opt_in(!empty($opts['opt_in_asked']), true, $opt_in),
-    );
+    ) + pg_contact_opt_in_columns(!empty($opts['opt_in_asked']), true, $opt_in);
     if (!empty($opts['contact_fields']) && is_array($opts['contact_fields'])) {
         $allowed = function_exists('pg_cf_contact_fields') ? pg_cf_contact_fields() : array();
         foreach ($opts['contact_fields'] as $column => $value) {
@@ -680,11 +679,11 @@ function pg_member_register($form, $opts = array())
     // Every contact with this address carries the answer the screen asked
     // for. Without the box the contacts already there keep theirs.
     pg_audit_site_record('create', 'contacts', $contact_id);
-    $same_address_opt_in = pg_consent_contact_opt_in(!empty($opts['opt_in_asked']), false, $opt_in);
-    if ($same_address_opt_in !== null) {
+    $same_address_opt_in = pg_contact_opt_in_sql(!empty($opts['opt_in_asked']), false, $opt_in);
+    if ($same_address_opt_in !== '') {
         $audit_same_address = pg_audit_fetch_by('contacts', 'email_address', $email);
         unset($audit_same_address[$contact_id]);
-        db("UPDATE contacts SET opt_in = '" . $same_address_opt_in . "' WHERE email_address = '" . e($email) . "' AND id <> '" . (int) $contact_id . "'");
+        db("UPDATE contacts SET " . $same_address_opt_in . " WHERE email_address = '" . e($email) . "' AND id <> '" . (int) $contact_id . "'");
         pg_audit_site_record_many('update', 'contacts', $audit_same_address);
     }
 
@@ -960,8 +959,8 @@ function pg_member_activate_write($form, array $opts, $contact_id, $email)
 
     // The box's answer where the screen asked it; without the box the
     // member's contact and the others with this address keep theirs.
-    $contact_opt_in = pg_consent_contact_opt_in(!empty($opts['opt_in_asked']), false, $opt_in);
-    $opt_in_set = ($contact_opt_in !== null) ? (", opt_in = '" . $contact_opt_in . "'") : '';
+    $contact_opt_in = pg_contact_opt_in_sql(!empty($opts['opt_in_asked']), false, $opt_in);
+    $opt_in_set = ($contact_opt_in !== '') ? (', ' . $contact_opt_in) : '';
 
     if ($contact_id > 0) {
         db("UPDATE contacts
@@ -972,10 +971,10 @@ function pg_member_activate_write($form, array $opts, $contact_id, $email)
         pg_audit_site_record('update', 'contacts', $contact_id, $audit_before);
     }
 
-    if ($contact_opt_in !== null) {
+    if ($contact_opt_in !== '') {
         $audit_same_address = pg_audit_fetch_by('contacts', 'email_address', $email);
         unset($audit_same_address[$contact_id]);
-        db("UPDATE contacts SET opt_in = '" . $contact_opt_in . "' WHERE email_address = '" . e($email) . "' AND id <> '" . (int) $contact_id . "'");
+        db("UPDATE contacts SET " . $contact_opt_in . " WHERE email_address = '" . e($email) . "' AND id <> '" . (int) $contact_id . "'");
         pg_audit_site_record_many('update', 'contacts', $audit_same_address);
     }
 

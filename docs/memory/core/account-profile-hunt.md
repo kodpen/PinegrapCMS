@@ -9,7 +9,7 @@ module: widgets_account
 
 ## What did it fix? (#13982, tests/my_account_profile_hunt_test.php)
 - Both files found the account by `$_SESSION['sessionusername']`, the username of the sign-in. After the address (and username) changed on another device, a save wrote an orphan contact and said "Your profile has been updated", or wrote to the account that took the old username. They now read `user_id = (int) $_SESSION['sessionuserid']`, which `pg_session_signed_in()` checks.
-- A member without a contact got one with no e-mail address and the column's default `opt_in` 1, not announced. The INSERT now writes `user_email`, the opt-in other contacts of that address have (`pg_my_account_profile_new_contact_opt_in()`: an opt-out wins, none means 0), and calls `pg_announce_contact_created()`.
+- A member without a contact got one with no e-mail address and the column's default `opt_in` 1, not announced. The INSERT now writes `user_email`, the opt-in other contacts of that address have (`pg_my_account_profile_new_contact_opt_in()`: a refusal wins, none means 0 with the mark `opt_in_unasked`), and calls `pg_announce_contact_created()`.
 - A post without `pg_controls` (default screen, custom layout) wrote every column, so a layout leaving out a field (fax, time zone) emptied it on each save. `pg_my_account_profile_columns()` lists what was sent; a widget post still writes the controls it drew.
 
 ## What read clean?
