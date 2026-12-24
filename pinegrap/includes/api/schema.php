@@ -205,7 +205,7 @@ function api_schema() {
 				'custom_field_4' => '',
 				'tax_class' => '',
 				'vat_exemption_code' => '',
-				'market_prices' => 'Market id to minor units of its currency; null removes.',
+				'market_prices' => 'store_markets id to minor units of its currency; null removes.',
 				'weight_unit' => '',
 				'dimension_unit' => ''
 			),
@@ -272,7 +272,7 @@ function api_schema() {
 				array('name' => 'custom_field_4',    'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Needs its label in Site Settings.'),
 				array('name' => 'tax_class',         'in' => 'body', 'type' => 'enum', 'values' => array('standard', 'reduced', 'zero'), 'description' => 'VAT rate class. Needs Rates by the buyer\'s country on.'),
 				array('name' => 'vat_exemption_code','in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 10, 'description' => 'Why it is sold without VAT, for e-documents; null or empty: none.'),
-				array('name' => 'market_prices',     'in' => 'body', 'type' => 'object', 'description' => 'Market id to a price in minor units of the market\'s currency; null, empty or 0 removes it.')
+				array('name' => 'market_prices',     'in' => 'body', 'type' => 'object', 'description' => 'Market id (GET /store/markets) to a price in minor units of the market\'s currency; null, empty or 0 removes it.')
 			)
 		),
 
@@ -321,7 +321,7 @@ function api_schema() {
 				'custom_field_4' => '',
 				'tax_class' => '',
 				'vat_exemption_code' => '',
-				'market_prices' => 'Market id to minor units; null removes.',
+				'market_prices' => 'store_markets id to minor units; null removes.',
 				'weight_unit' => '',
 				'dimension_unit' => ''
 			),
@@ -391,7 +391,7 @@ function api_schema() {
 				array('name' => 'custom_field_4',    'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Needs its label in Site Settings.'),
 				array('name' => 'tax_class',         'in' => 'body', 'type' => 'enum', 'values' => array('standard', 'reduced', 'zero'), 'description' => 'VAT rate class. Needs Rates by the buyer\'s country on.'),
 				array('name' => 'vat_exemption_code','in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 10, 'description' => 'Why it is sold without VAT, for e-documents; null or empty: none.'),
-				array('name' => 'market_prices',     'in' => 'body', 'type' => 'object', 'description' => 'Market id to a price in minor units of the market\'s currency; null, empty or 0 removes it.')
+				array('name' => 'market_prices',     'in' => 'body', 'type' => 'object', 'description' => 'Market id (GET /store/markets) to a price in minor units of the market\'s currency; null, empty or 0 removes it.')
 			)
 		),
 
@@ -1084,6 +1084,7 @@ function api_schema() {
 				array('name' => 'cancellation_reason', 'in' => 'body', 'type' => 'string', 'max_length' => 500),
 				array('name' => 'put_stock_back',      'in' => 'body', 'type' => 'bool', 'description' => 'With status cancelled: put the units the sale took back in stock. Left out: yes unless the order has a tracking number.'),
 				array('name' => 'cancel_subscriptions', 'in' => 'body', 'type' => 'bool', 'description' => 'With status cancelled: cancel the running subscriptions this order started too, so the card is not charged again; a dry run lists them. Left out: yes. false leaves them running. One whose renewal is being charged at that moment keeps running: read GET /subscriptions?order_id=. A restore starts none again.'),
+				array('name' => 'confirm_money_elsewhere', 'in' => 'body', 'type' => 'bool', 'description' => 'With status cancelled: true once the person confirmed the refund of money that already pays another ERP invoice, after a 409 refund_money_elsewhere, whose message names the invoice and the amount. Left out, that cancel is refused and nothing is written; a dry run refuses it the same way.'),
 				array('name' => 'notes',               'in' => 'body', 'type' => 'string', 'max_length' => 2000)
 			)
 		),
@@ -1156,13 +1157,14 @@ function api_schema() {
 			'returns' => 'OrderRefund',
 			'summary' => 'Record a cancelled order\'s refund',
 			'description' => 'For a cancelled order that still owes money (refund_status manual_required, failed or pending), as Mark refund as processed on the order screen. method manual records that you gave the money back outside the store, with your reference: it moves no money and mails nobody. method store_credit gives what is owed to the customer\'s account and mails them; it is closed to an app connected by sign-in over MCP (403 moves_money_closed). A repeat answers changed false. Another amount than the owed one is refused with 409 amount_mismatch.',
-			'details' => 'owed_before and owed_after name what the order owes: payment (payment money not given back yet), gift_card (what its gift cards paid) and total. Everything owed is recorded at once; there is no part record. refunded_amount of the order keeps counting only money the store itself gave back, so the manual record does not change it. store_credit is the card made: its amount is in the store\'s base currency and holds the site\'s bonus on refunds given as store credit. The refund through the payment service is made when the order is cancelled, or on the order screen before that, never here. customer_notice: email, none or nothing_new. 409 no_refund_waiting (the order owes no refund), 409 store_credit_unavailable (a guest order, or the exchange rate of the order\'s currency is not known), 409 refund_refused (the reason is in the message), 409 currency_mismatch. For a return use POST /returns/{id}.',
+			'details' => 'owed_before and owed_after name what the order owes: payment (payment money not given back yet), gift_card (what its gift cards paid) and total. Everything owed is recorded at once; there is no part record. refunded_amount of the order keeps counting only money the store itself gave back, so the manual record does not change it. store_credit is the card made: its amount is in the store\'s base currency and holds the site\'s bonus on refunds given as store credit. The refund through the payment service is made when the order is cancelled, or on the order screen before that, never here. customer_notice: email, none or nothing_new. 409 refund_money_elsewhere (part of the money already pays another ERP invoice, named in message: ask the person, then send confirm_money_elsewhere true), 409 no_refund_waiting (the order owes no refund), 409 store_credit_unavailable (a guest order, or the exchange rate of the order\'s currency is not known), 409 refund_refused (the reason is in the message), 409 currency_mismatch. For a return use POST /returns/{id}.',
 			'params'  => array(
 				array('name' => 'id',        'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'method',    'in' => 'body', 'type' => 'enum', 'values' => array('manual', 'store_credit'), 'required' => true, 'description' => 'manual: the money went back outside the store, recorded. store_credit: given to the customer\'s account now.'),
 				array('name' => 'reference', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'manual: a reference of the transfer, kept on the order.'),
 				array('name' => 'amount',    'in' => 'body', 'type' => 'money', 'min' => 1, 'max' => 2147483647, 'description' => 'What went back, to be checked against what the order owes; left out, everything owed is recorded. In hundredths, as totals.total of the order, whatever decimals the currency has.'),
-				array('name' => 'currency',  'in' => 'body', 'type' => 'string', 'max_length' => 3, 'description' => 'The currency of amount, such as EUR, to be checked against the order\'s.')
+				array('name' => 'currency',  'in' => 'body', 'type' => 'string', 'max_length' => 3, 'description' => 'The currency of amount, such as EUR, to be checked against the order\'s.'),
+				array('name' => 'confirm_money_elsewhere', 'in' => 'body', 'type' => 'bool', 'description' => 'true once the person confirmed the refund of money that already pays another ERP invoice, after a 409 refund_money_elsewhere, whose message names the invoice and the amount. Left out, nothing is recorded; a dry run refuses it the same way.')
 			)
 		),
 
@@ -1291,7 +1293,7 @@ function api_schema() {
 			'params'  => array(
 				array('name' => 'status',   'in' => 'query', 'type' => 'enum', 'values' => array('open', 'closed', 'all'), 'default' => 'open'),
 				array('name' => 'kind',     'in' => 'query', 'type' => 'enum', 'values' => array('stuck', 'not_handed_over', 'problem', 'returned')),
-				array('name' => 'carrier',  'in' => 'query', 'type' => 'string', 'max_length' => 20, 'description' => 'Only the parcels of this carrier key.'),
+				array('name' => 'carrier',  'in' => 'query', 'type' => 'string', 'max_length' => 20, 'description' => 'Only the parcels that answer with this carrier: its own or the shipping method\'s, as the order shows it.'),
 				array('name' => 'order_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only the problems of this order.'),
 				array('name' => 'limit',    'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
 				array('name' => 'cursor',   'in' => 'query', 'type' => 'string', 'max_length' => 200)
@@ -1471,8 +1473,8 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'OrderReturn',
 			'summary' => 'Move a return request',
-			'description' => 'A move of the return\'s panel screen. approve (from requested) mails the customer the carrier and code; reject (from requested) needs note; ship (from approved) takes tracking_number; receive (from approved or shipped); close (from any open status or refunded); give_back (goods received, not refunded); refund (from received) needs amount and method, never more than is left to refund. 409 return_not_movable, return_changed, return_in_progress (retry), refund_driver_unavailable (use manual), refund_order_cancelled, refund_refused.',
-			'details' => 'The move is made by the application\'s owner, with what the screen does after it. A field the action does not read is refused. approve without carrier and carrier_code uses the screen\'s suggestion: the delivery\'s carrier, else the site\'s default, else the latest approval\'s, and that carrier\'s latest code; a carrier sent without its code takes that carrier\'s latest code. reject mails the customer the note. ship with an empty carrier keeps the approval\'s. close settles the case outside these steps; a request closed before the goods were sent frees its lines to be asked for again, one closed after they were received holds them. give_back says that received goods went back to the customer with no refund, a repaired piece: the return ends as given_back and its lines can be returned again. refund: driver gives the money back through the order\'s payment service (more than 0), manual records money given back another way (0 marks it refunded when the order screen already paid it back), with an optional reference; the customer is mailed for an amount over 0; the return invoice of an ERP order is issued on the panel. Announced: order.return.approved, order.return.received, order.return.refunded. 409 return_not_movable: the action does not start from the return\'s status. 409 return_changed: another move came first, or status_was is not the return\'s status. 409 return_in_progress: another return of the order is being saved; send the call again in a moment. 409 refund_driver_unavailable: the order\'s payment cannot be refunded through its service; refund it another way and record it with manual. 409 refund_order_cancelled: the order is no longer complete or exported; a cancelled order\'s money goes back with the cancellation, not with the return. 409 refund_refused: the payment service refused the refund, the return stays received; message has the service\'s words. A driver refund whose answer was unclear (no answer in time, an unreadable one) keeps the return refunded with refund.unclear true and answers 200: the money may have gone back, so check the payment service\'s own screen before anything else.',
+			'description' => 'A move of the return\'s panel screen. approve (from requested) mails the customer the carrier and code; reject (from requested) needs note; ship (from approved) takes tracking_number; receive (from approved or shipped); close (from any open status or refunded); give_back (goods received, not refunded); refund (from received) needs amount and method, never more than is left to refund. 409 return_not_movable, return_changed, return_in_progress (retry), refund_driver_unavailable (use manual), refund_order_cancelled, refund_money_elsewhere, refund_refused.',
+			'details' => 'The move is made by the application\'s owner, with what the screen does after it. A field the action does not read is refused. approve without carrier and carrier_code uses the screen\'s suggestion: the delivery\'s carrier, else the site\'s default, else the latest approval\'s, and that carrier\'s latest code; a carrier sent without its code takes that carrier\'s latest code. reject mails the customer the note. ship with an empty carrier keeps the approval\'s. close settles the case outside these steps; a request closed before the goods were sent frees its lines to be asked for again, one closed after they were received holds them. give_back says that received goods went back to the customer with no refund, a repaired piece: the return ends as given_back and its lines can be returned again. refund: driver gives the money back through the order\'s payment service (more than 0), manual records money given back another way (0 marks it refunded when the order screen already paid it back), with an optional reference; the customer is mailed for an amount over 0; the return invoice of an ERP order is issued on the panel. Announced: order.return.approved, order.return.received, order.return.refunded. 409 return_not_movable: the action does not start from the return\'s status. 409 return_changed: another move came first, or status_was is not the return\'s status. 409 return_in_progress: another return of the order is being saved; send the call again in a moment. 409 refund_driver_unavailable: the order\'s payment cannot be refunded through its service; refund it another way and record it with manual. 409 refund_order_cancelled: the order is no longer complete or exported; a cancelled order\'s money goes back with the cancellation, not with the return. 409 refund_money_elsewhere: part of the money already pays another ERP invoice of the customer, named with its amount in message; nothing moves until the call carries confirm_money_elsewhere true. That invoice still reads paid afterwards. 409 refund_refused: the payment service refused the refund, the return stays received; message has the service\'s words. A driver refund whose answer was unclear (no answer in time, an unreadable one) keeps the return refunded with refund.unclear true and answers 200: the money may have gone back, so check the payment service\'s own screen before anything else.',
 			'params'  => array(
 				array('name' => 'id',              'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'action',          'in' => 'body', 'type' => 'enum', 'values' => array('approve', 'reject', 'ship', 'receive', 'close', 'give_back', 'refund'), 'required' => true, 'description' => 'The move to make.'),
@@ -1483,7 +1485,8 @@ function api_schema() {
 				array('name' => 'tracking_number', 'in' => 'body', 'type' => 'string', 'max_length' => 100, 'nullable' => true, 'description' => 'ship: the tracking number of the parcel sent back.'),
 				array('name' => 'amount',          'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'refund: required, minor units (1999 is 19.99). driver needs more than 0; manual 0 marks a refund the order screen already made.'),
 				array('name' => 'method',          'in' => 'body', 'type' => 'enum', 'values' => array('driver', 'manual'), 'description' => 'refund: required. driver: through the order\'s payment service (an unclear answer keeps it refunded with refund.unclear true: check the service before anything else); manual: money given back another way, recorded.'),
-				array('name' => 'reference',       'in' => 'body', 'type' => 'string', 'max_length' => 255, 'nullable' => true, 'description' => 'refund with manual: a reference of the transfer. A driver refund keeps the service\'s own refund id.')
+				array('name' => 'reference',       'in' => 'body', 'type' => 'string', 'max_length' => 255, 'nullable' => true, 'description' => 'refund with manual: a reference of the transfer. A driver refund keeps the service\'s own refund id.'),
+				array('name' => 'confirm_money_elsewhere', 'in' => 'body', 'type' => 'bool', 'description' => 'refund: true once the person confirmed that money which already pays another ERP invoice is given back, after a 409 refund_money_elsewhere. Left out, that refund is refused; a dry run refuses it the same way.')
 			)
 		),
 
@@ -2078,6 +2081,18 @@ function api_schema() {
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
+		),
+
+		array(
+			'id'      => 'store.markets',
+			'method'  => 'GET',
+			'path'    => '/store/markets',
+			'scope'   => 'orders:read',
+			'handler' => 'api_store_markets_list',
+			'returns' => array('list' => 'StoreMarket'),
+			'summary' => 'Markets with their currency and countries',
+			'description' => 'The shop\'s markets, in the order of the Markets screen: the countries that share a currency and prices of their own. id is the market id market_prices on a product takes. rounding (none, whole or end99) is how a converted price ends. A market that is off (enabled false) is listed too: its countries buy at the shop\'s own prices. Empty when the shop has no market. One page. Markets are made and changed in the panel.',
+			'params'  => array()
 		),
 
 		array(
@@ -3004,7 +3019,7 @@ function api_schema() {
 			'handler' => 'api_contact_groups_list',
 			'returns' => array('list' => 'ContactGroup'),
 			'summary' => 'Contact groups',
-			'description' => 'The lists campaigns are sent to, by id, cursor paged, each with how many contacts it holds. email_subscription says whether campaigns may go to it. by_rule says its rules alone fill it, so its members cannot be changed by hand (POST /contact-groups/{id}/refresh runs the rules now). A user-role account sees only the groups given to it.',
+			'description' => 'The lists campaigns are sent to, by id, cursor paged, each with how many contacts it holds. email_subscription says whether campaigns may go to it. by_rule says its rules alone fill it, so its members cannot be changed by hand (POST /contact-groups/{id}/refresh runs the rules now); rules are its conditions, null for an account with the user role. A user-role account sees only the groups given to it.',
 			'details' => 'With email_subscription its members also choose whether they get campaigns. subscription_type open offers the group to every contact on the e-mail preferences page, closed only to its members. computed_at is when the rules last ran to the end. The user-role limit applies to an account with the contacts right, as on the contact screens.',
 			'params'  => array(
 				array('name' => 'email_subscription', 'in' => 'query', 'type' => 'bool', 'description' => 'Only the groups that take e-mail subscriptions, or only the ones that do not.'),
@@ -3038,12 +3053,15 @@ function api_schema() {
 			'returns' => 'ContactGroup',
 			'status'  => 201,
 			'summary' => 'Create a contact group',
-			'description' => 'An empty group, as the contact group screen makes it. The name has to be free, whatever its case (409 name_taken names the group that has it). Only an account from the manager role up may create one (403 forbidden otherwise), as on the contact group screens. Put contacts in with POST /contact-groups/{id}/members.',
+			'description' => 'An empty group, as the contact group screen makes it. The name has to be free, whatever its case (409 name_taken names the group that has it). Only an account from the manager role up may create one (403 forbidden otherwise). Put contacts in with POST /contact-groups/{id}/members, or send by_rule true with rules: they fill it within about an hour, at once with POST /contact-groups/{id}/refresh. A dry run answers matching_contacts, how many contacts the rules select now.',
+			'details' => 'The rules are checked as the contact group screen checks them: at least one condition while by_rule is true, no condition that needs the shop while the shop is off, else 422. A condition that cannot be read is 422 with its place, never left out.',
 			'params'  => array(
 				array('name' => 'name',               'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true),
 				array('name' => 'description',        'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'Shown with the group on the e-mail preferences page when it takes subscriptions.'),
 				array('name' => 'email_subscription', 'in' => 'body', 'type' => 'bool', 'description' => 'Campaigns may be sent to it, and its members choose whether they get them. Off when left out.'),
-				array('name' => 'subscription_type',  'in' => 'body', 'type' => 'enum', 'values' => array('open', 'closed'), 'description' => 'open offers the group to every contact on the e-mail preferences page, closed only to its members. open when left out.')
+				array('name' => 'subscription_type',  'in' => 'body', 'type' => 'enum', 'values' => array('open', 'closed'), 'description' => 'open offers the group to every contact on the e-mail preferences page, closed only to its members. open when left out.'),
+				array('name' => 'by_rule',            'in' => 'body', 'type' => 'bool', 'description' => 'Filled by its rules instead of by hand. Off when left out, also with rules sent.'),
+				array('name' => 'rules',              'in' => 'body', 'type' => 'object', 'description' => 'Which contacts the group is filled with: {match: all or any, conditions: [{key, op, value}]}; a condition may itself be one {match, conditions}. key (op): country, city (eq, neq); lead_source, field with field a contact column (eq, neq, contains, empty, not_empty); email_opt_in (yes, no); consent (granted, not_granted), value such as email:marketing; membership (member, active, expired, expiring with days, not_member); customer (yes, no); order_count (gte, lte, eq); order_total in minor units (gte, lte); last_order, returned, visited, feedback_answered in days (within, not_within); left_cart in days (within); bought_product, bought_product_group, submitted_form, interest_folder, interest_product_group by id (yes, no); rhythm_stage, subscription, feedback_band (eq, neq); form_field with field its id (eq, contains); landing_page, utm_source, utm_campaign with days (eq); interest_score (gte, lte); group by id (in, not_in). At most 20 a level.')
 			)
 		),
 
@@ -3057,13 +3075,17 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'ContactGroup',
 			'summary' => 'Rename or change a contact group',
-			'description' => 'Only what is sent is changed. A new name has to be free (409 name_taken). Switching email_subscription off keeps the members\' choices for the group\'s e-mail, so switching it back on finds them again; subscription_type is kept while it is off. An account with the user role may change the groups given to it, as on the group screen. PATCH is accepted as well, but do not send it to an IIS server. Use POST.',
+			'description' => 'Only what is sent is changed; rules replace all the group\'s rules. A new name has to be free (409 name_taken). Switching email_subscription off keeps the members\' choices for the group\'s e-mail; subscription_type is kept while it is off. A dry run with by_rule or rules answers matching_contacts, how many contacts the rules select now. An account with the user role may change the groups given to it, but not their rules (403). Use POST, not PATCH, on IIS.',
+			'details' => 'The rules are checked as the contact group screen checks them: at least one condition while by_rule is true, no rule that reaches the group itself (directly or through another group filled by rules), no added condition that needs the shop while the shop is off, else 422. A condition that cannot be read is 422 with its place, never left out. New rules run within about an hour, or at once with POST /contact-groups/{id}/refresh. by_rule false keeps the rules and the members they put in, who can then be changed by hand. PATCH is accepted as well, but not on an IIS server.',
 			'params'  => array(
 				array('name' => 'id',                 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'name',               'in' => 'body', 'type' => 'string', 'max_length' => 100),
 				array('name' => 'description',        'in' => 'body', 'type' => 'string', 'max_length' => 255),
 				array('name' => 'email_subscription', 'in' => 'body', 'type' => 'bool'),
-				array('name' => 'subscription_type',  'in' => 'body', 'type' => 'enum', 'values' => array('open', 'closed'))
+				array('name' => 'subscription_type',  'in' => 'body', 'type' => 'enum', 'values' => array('open', 'closed')),
+				array('name' => 'by_rule',            'in' => 'body', 'type' => 'bool', 'description' => 'Filled by its rules instead of by hand; false keeps the rules for later.'),
+				array('name' => 'rules',              'in' => 'body', 'type' => 'object', 'description' => 'Which contacts the group is filled with: {match: all or any, conditions: [{key, op, value}]}; a condition may itself be one {match, conditions}. key (op): country, city (eq, neq); lead_source, field with field a contact column (eq, neq, contains, empty, not_empty); email_opt_in (yes, no); consent (granted, not_granted), value such as email:marketing; membership (member, active, expired, expiring with days, not_member); customer (yes, no); order_count (gte, lte, eq); order_total in minor units (gte, lte); last_order, returned, visited, feedback_answered in days (within, not_within); left_cart in days (within); bought_product, bought_product_group, submitted_form, interest_folder, interest_product_group by id (yes, no); rhythm_stage, subscription, feedback_band (eq, neq); form_field with field its id (eq, contains); landing_page, utm_source, utm_campaign with days (eq); interest_score (gte, lte); group by id (in, not_in). At most 20 a level.'),
+				array('name' => 'existing_members',   'in' => 'body', 'type' => 'enum', 'values' => array('keep', 'remove', 'to_rule'), 'description' => 'Only when by_rule turns on: the members put in before stay for good (keep, the default), leave now, or stay only while the rules select them (to_rule).')
 			)
 		),
 
@@ -3839,7 +3861,7 @@ function api_schema() {
 			'status'  => 201,
 			'summary' => 'Subscribe to events',
 			'description' => 'The signing secret is returned once, here. Each delivery carries X-Pinegrap-Signature: t=<unix>,v1=HMAC-SHA256(t + "." + body) - check it, and refuse a timestamp older than a few minutes. With channel_group_id the subscription hears only the workspace events of the channels in that group of channels and in the groups inside it, with the same body, signature and retries as any other.',
-			'details' => 'Answer a delivery with a 2xx status. Without an answer, or with 408, 429 or a 5xx, it is sent again, six times in all over about nine hours; any other status ends it. X-Pinegrap-Delivery is the id of a delivery and stays the same when it is sent again: keep it and drop one you have already handled. A repeated delivery can arrive after newer events, so go by created_at in the body, or read the record again. Each event is sent only while the application holds the read scope of its data (order.* orders:read, customer.* customers:read, and so on): naming one it lacks is refused with 403 insufficient_scope, naming the scope, and a subscription whose application later loses it is sent nothing of that event. Look at GET /webhooks before subscribing, and send an Idempotency-Key so that a retry gets the first answer, its secret included. A subscription the application holds already, with the same url, the same events in any order and the same channel_group_id, is refused with 409 webhook_exists, whose error.id is its id, to go on with; one that is disabled does not count.',
+			'details' => 'Answer a delivery with a 2xx status. Without an answer, or with 408, 429 or a 5xx, it is sent again, seven times in all: after 1, 5 and 30 minutes, then 2, 6 and 24 hours, about 33 hours in all. Any other status ends it. X-Pinegrap-Delivery is the id of a delivery and stays the same when it is sent again: keep it and drop one you have already handled. A repeated delivery can arrive after newer events, so go by created_at in the body, or read the record again. Each event is sent only while the application holds the read scope of its data (order.* orders:read, customer.* customers:read, and so on): naming one it lacks is refused with 403 insufficient_scope, naming the scope, and a subscription whose application later loses it is sent nothing of that event. Look at GET /webhooks before subscribing, and send an Idempotency-Key so that a retry gets the first answer, its secret included. A subscription the application holds already, with the same url, the same events in any order and the same channel_group_id, is refused with 409 webhook_exists, whose error.id is its id, to go on with; one that is disabled does not count.',
 			'params'  => array(
 				array('name' => 'url',    'in' => 'body', 'type' => 'string', 'max_length' => 500, 'required' => true, 'description' => 'https address to call. It is checked now, not at delivery time.'),
 				array('name' => 'events', 'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 20, 'required' => true, 'description' => 'Event names. GET this endpoint to see the list.'),
@@ -4513,7 +4535,7 @@ function api_schema() {
 			'returns' => 'DeliveryReport',
 			'summary' => 'The carrier scorecard: parcels, on time, median days, problems and returns per carrier',
 			'description' => 'The Carrier Scorecard of one month (period=month: a carrier a row with its provinces) or of the twelve months ending with it (period=year: a carrier a row with its months). Figures: parcels, on_time (percent delivered by the checkout estimate), median (days shipped to delivered), problem and returned (percent). arrival lists the shipping methods whose typed transit days differ by a day or more from what their carrier measured. Read only.',
-			'details' => 'A parcel counts in the month it was shipped, in the site\'s time zone; parcels of incomplete or cancelled orders are left out. on_time counts only delivered parcels that had a checkout estimate; problem counts parcels with a delivery problem found, open or closed. A carrier or a province with fewer than min_parcels parcels has enough false and null figures but parcels, as the screen\'s "Too few parcels". carrier is null for parcels with no known carrier; a province is the address\'s state, else its city, as first written. arrival compares with the carrier\'s median over the last 90 days, worked out nightly (measured_at). shipping false is a site whose shipping is off: empty figures, not an error. A month in the future reads as the current month.',
+			'details' => 'A parcel counts in the month it was shipped, in the site\'s time zone; parcels of incomplete or cancelled orders are left out. on_time counts only delivered parcels that had a checkout estimate; problem counts parcels with a delivery problem found, open or closed. A carrier or a province with fewer than min_parcels parcels has enough false and null figures but parcels, as the screen\'s "Too few parcels". carrier is the one the order shows for the parcel: its own, else the one chosen on the shipping method or named by its code, the site\'s default or the number\'s shape; null when none is known. A province is the address\'s state, else its city, as first written. arrival compares with the carrier\'s median over the last 90 days, worked out nightly (measured_at). shipping false is a site whose shipping is off: empty figures, not an error. A month in the future reads as the current month.',
 			'params'  => array(
 				array('name' => 'month',  'in' => 'query', 'type' => 'string', 'max_length' => 7, 'description' => 'The month as YYYY-MM; with period=year, the last of the twelve. Defaults to the current month.'),
 				array('name' => 'period', 'in' => 'query', 'type' => 'enum', 'values' => array('month', 'year'), 'default' => 'month')
@@ -6413,7 +6435,8 @@ function api_schema() {
 			'handler' => 'api_design_bundles_get',
 			'returns' => 'DesignBundle',
 			'summary' => 'One release bundle with its pages',
-			'description' => 'As in the list, with pages: each page\'s id (the item id the publish and take-back lists take), kind new (a draft that becomes a page of its own) or replacement (a copy of the live page live_page_id, whose design, title and description are written onto that page), and status waiting, written (on the site by this bundle), left_out (left out of the publish) or kept (not taken back). changed_since is true for a waiting replacement whose live page was published by hand since it was copied, null for the others.',
+			'description' => 'As in the list, with pages: each page\'s id (the item id the publish and take-back lists take), kind new (a draft that becomes a page of its own) or replacement (a copy of the live page live_page_id, whose design, title and description are written onto that page), and status waiting, written (on the site by this bundle), left_out (left out of the publish) or kept (not taken back). changed_since is true for a waiting replacement whose live page was changed since it was copied, null for the others; changes then names who changed what.',
+			'details' => 'changes, for a page whose changed_since is true, newest first: user, changed_at, parts (layout, page_title, page_meta_description or another page setting) and the revision, null for a change made without one. compare_revision is the revision the copy was made from. live_state is the page\'s state now: send it to the carried-over route. tried_again_in names the bundle one taken back was tried again in. notes is null here.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
@@ -6497,11 +6520,46 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'DesignBundle',
 			'summary' => 'Take a release bundle back',
-			'description' => 'As the Bundles screen\'s Take back: a replaced page returns to its earlier revision (a new publish, source restore) and a new page goes back to Drafts. A page published since, gone, made the home page or with a trimmed revision stays, and its id must be sent in kept (else 409 bundle_pages_kept, listed in error.errors). 409 bundle_state unless published or partial; also 409 page_open_in_editor, bundle_busy, or bundle_take_back_failed (it stays published; try again). The dry run answers detail.can and detail.kept.',
-			'details' => 'A page comes back only while it is as the bundle wrote it, so nothing is kept silently. bundle_pages_kept gives each page\'s reason as code: gone, home, unfinished, changed, swept. page_open_in_editor: somebody has one of the pages to take back open in the editor. bundle_busy: the bundle is being published. bundle_take_back_failed: a page could not be written back; the bundle stays published, to be tried again. detail.can lists the bundle page ids that come back. 422 for an id in kept that is not a published page of this bundle. When a page changes or the bundle is taken back by somebody else while the request waits, 409 bundle_pages_kept or bundle_state as above.',
+			'description' => 'As the Bundles screen\'s Take back: a replaced page returns to its earlier revision (a new publish, source restore) and a new page goes back to Drafts, where the used drafts return too. A page published since, gone, made the home page or with a trimmed revision stays, and its id must be sent in kept (else 409 bundle_pages_kept, listed in error.errors). 409 bundle_state unless published or partial; also 409 page_open_in_editor, bundle_busy, or bundle_take_back_failed (it stays published; try again). The dry run answers detail.can and detail.kept.',
+			'details' => 'A page comes back only while it is as the bundle wrote it, so nothing is kept silently. bundle_pages_kept gives each page\'s reason as code: gone, home, unfinished, changed, swept. page_open_in_editor: somebody has one of the pages to take back open in the editor. bundle_busy: the bundle is being published. bundle_take_back_failed: a page could not be written back; the bundle stays published, to be tried again. detail.can lists the bundle page ids that come back. 422 for an id in kept that is not a published page of this bundle. When a page changes or the bundle is taken back by somebody else while the request waits, 409 bundle_pages_kept or bundle_state as above. notes in the answer: a draft that is no longer in the recycle bin, or came back under another name.',
 			'params'  => array(
 				array('name' => 'id',   'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'kept', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 250, 'description' => 'The bundle page ids that cannot be taken back, acknowledged.')
+			)
+		),
+
+		array(
+			'id'      => 'design.bundles.try_again',
+			'method'  => 'POST',
+			'path'    => '/design/bundles/{id}/try-again',
+			'scope'   => 'design:write',
+			'handler' => 'api_design_bundles_try_again',
+			'dry_run' => true,
+			'status'  => 201,
+			'returns' => 'DesignBundle',
+			'summary' => 'Try a bundle that was taken back again',
+			'description' => 'As the Bundles screen\'s Try again: a new open bundle with the same pages. A replacement stands for the same live page, and what changed there after the take-back is changed_since; a new page keeps its address. Answers the new bundle; its notes name each page left behind and why. A second call answers 200 with the bundle the first one made. 409 bundle_state unless reverted, bundle_empty when no page can be tried again, bundle_busy.',
+			'details' => 'A page is left behind when its draft was deleted for good or published by itself, its live page is no longer on the site, one of them is in an open experiment, or an open bundle holds it. A draft whose name was taken while it was in the recycle bin gets another one, said in notes. The dry run answers detail.pages (the ids of this bundle\'s pages that go along) and detail.notes.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		array(
+			'id'      => 'design.bundles.pages.carried_over',
+			'method'  => 'POST',
+			'path'    => '/design/bundles/{id}/pages/{page_id}/carried-over',
+			'scope'   => 'design:write',
+			'handler' => 'api_design_bundles_pages_carried_over',
+			'dry_run' => true,
+			'returns' => 'DesignBundle',
+			'summary' => 'Say that a page\'s changes are in its draft',
+			'description' => 'As the Bundles screen\'s "I have carried the changes over", for a page whose changed_since is true: the page as it is now no longer holds the bundle, so a planned release goes out. Call it only once the changes (pages[].changes) are in the draft: publishing replaces them. live_state is pages[].live_state as read; when the page changed again since, 409 bundle_changed_since and nothing is saved. A later change holds the bundle again. Answers the bundle.',
+			'details' => 'page_id is the bundle page\'s id. 404 for a page that is not a waiting replacement of this bundle; 409 bundle_page_refused when its live page is no longer on the site, bundle_state unless the bundle is open, scheduled or partial, bundle_busy while it is being published. A page with nothing left to answer is answered as it is. A publish time that has passed is not given back: set a new one on the Bundles screen.',
+			'params'  => array(
+				array('name' => 'id',         'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'page_id',    'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The bundle page\'s id.'),
+				array('name' => 'live_state', 'in' => 'body', 'type' => 'string', 'max_length' => 40, 'required' => true, 'description' => 'pages[].live_state as read with the changes.')
 			)
 		),
 

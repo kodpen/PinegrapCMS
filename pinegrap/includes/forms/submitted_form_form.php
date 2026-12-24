@@ -84,7 +84,9 @@ function pg_submitted_form_photo_html($file)
  * "(not in the list)". Its value is the stored one, so the save writes it back
  * unchanged unless staff choose another. An answer given in the field's
  * "Other" option ("<label>: <text>", pg_cf_other_text()) is no stray value:
- * it is shown as it was given, unmarked.
+ * it is shown as it was given, unmarked. One given before its option was
+ * renamed is that option, which sends the stored value for this submission,
+ * so the save leaves the answer as it was written.
  *
  * @param array $options   form_field_options rows: id, label, value, default_selected
  * @param mixed $stored    The stored value, a string or a list
@@ -95,6 +97,16 @@ function pg_submitted_form_photo_html($file)
 function pg_submitted_form_keep_stored_options($options, $stored, $field_id, $field = array())
 {
     $outside = pg_cf_values_outside_options($stored, array_column($options, 'value'));
+
+    foreach ($outside as $index => $value) {
+        $place = array_search(pg_cf_option_today($field, $value), array_column($options, 'value'), true);
+
+        // Beside the option's value of today a second answer stays apart.
+        if (($place !== false) && !in_array($options[$place]['value'], array_map('strval', (array) $stored), true)) {
+            $options[$place]['value'] = $value;
+            unset($outside[$index]);
+        }
+    }
 
     foreach ($outside as $index => $value) {
         $other = $field ? pg_cf_other_text($field, $value) : null;

@@ -29,11 +29,13 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-// Seconds to wait before attempt number $attempts + 1. Six attempts over
-// about a day and a half: long enough to ride out an SMTP outage or a full
-// mailbox, short enough that a dead address stops being retried. 0 means no
-// further attempt. The same ladder as api_webhook_backoff(), kept as a
-// separate function so mail does not depend on the API module being loaded.
+// Seconds to wait before attempt number $attempts + 1. Six attempts
+// (pg_mail_max_attempts()) over about eight and a half hours: long enough to
+// ride out an SMTP outage, short enough that a dead address stops being
+// retried. The sixth attempt is the last, so the day's wait after it is not
+// used. 0 means no further attempt. The waits are api_webhook_backoff()'s,
+// kept as a separate function so mail does not depend on the API module
+// being loaded.
 function pg_mail_backoff($attempts)
 {
     $schedule = array(60, 300, 1800, 7200, 21600, 86400);
@@ -94,7 +96,7 @@ function pg_mail_failure_sentence($fallback, $test = false)
 // later attempt can change: the message as stored has no content, no
 // recipient, or an address PHPMailer refuses. Set next to
 // pg_mail_last_error(); the queue gives such a message up at once instead of
-// trying it again over a day and a half.
+// trying it again for hours.
 function pg_mail_last_error_permanent($set = null)
 {
     static $permanent = false;

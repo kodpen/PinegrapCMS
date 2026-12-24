@@ -663,7 +663,7 @@ function test_page_bundle_take_back_returns_the_settings()
 	pg_assert_same(array('page_noindex' => '0'), pg_page_bundle_settings_changed($live, $written, $before, false), 'the later change on the site stays');
 
 	pg_assert_contains('pg_page_bundle_settings_changed(', pg_test_function_source('pg_page_bundle_save_fields'), 'the save takes them');
-	pg_assert_contains('$save[\'conflict\']', pg_test_function_source('pg_page_bundle_check_item'), 'the check asks');
+	pg_assert_contains('pg_page_bundle_settings_conflict(', pg_test_function_source('pg_page_bundle_item_changed'), 'the check asks');
 	$source = pg_test_function_source('pg_page_bundle_write_item');
 	pg_assert_true(strpos($source, 'pg_page_bundle_record_before(') < strpos($source, 'MAX(revision_no)'),
 		'settings changed on another screen are in the revision the page goes back to');

@@ -11,6 +11,7 @@ module: widgets_cart
 
 ## What does the site build them with?
 - Pure builders in `includes/fn/widgets_cart.php`: `pg_cart_applied_offers_html($labels)`, `pg_cart_pending_offer_recipient_html()`, `pg_cart_pending_offer_row_html()`, `pg_cart_pending_offers_html()`, `pg_cart_quick_add_option_html()`, `pg_cart_quick_add_html()` (the CSRF field passed in). The database and session reads stay in `_render_system_widget_shopping_cart()`, `_pg_render_pending_offers()` and `_pg_render_quick_add()`; the quick add's small script stays after the box.
+- The gifts and the quick add box are built by the finish pass, only where they are seen ([[widget-own-boxes-once]]).
 
 ## What does the canvas draw?
 - Twins in `style_designer.src.js` (`_sdCartAppliedOffersHtml()`, `_sdCartPendingRecipientHtml()`, `_sdCartPendingRowHtml()`, `_sdCartPendingOffersHtml()`, `_sdCartQuickAddOptionHtml()`, `_sdCartQuickAddHtml()`), composed by `_sdCartSectionHtml(section, cfg)` with two sample offers, a sample tote bag gift with its recipient picker and two sample products.

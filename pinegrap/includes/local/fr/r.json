@@ -3082,6 +3082,7 @@
     "release": "version",
     "release bundle \"{var:1}\" was made": "le lot de publication « {var:1} » a été créé",
     "release bundle \"{var:1}\": {var:2}": "lot de publication « {var:1} » : {var:2}",
+    "release bundle ({var:1}) is tried again in ({var:2})": "le lot de publication ({var:1}) est réessayé dans ({var:2})",
     "release bundle ({var:1}) was not published at its scheduled time": "le lot de publication ({var:1}) n’a pas été publié à l’heure prévue",
     "release bundle ({var:1}) was published": "le lot de publication ({var:1}) a été publié",
     "release bundle ({var:1}) was published at its scheduled time": "le lot de publication ({var:1}) a été publié à l’heure prévue",

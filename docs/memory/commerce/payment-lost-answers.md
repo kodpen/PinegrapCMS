@@ -6,6 +6,7 @@ module: payments
 
 ## What happens when the shopper pays again after a lost answer?
 - An order still `incomplete` keeps the payment it was sent away with (`transaction_id`). `authorize()` asks the service about it first.
+- What happens when the money cannot be given back, and the other doors: `payment-asked-before-close.md`.
 - Stripe (`pg_payment_stripe_earlier_with()`): succeeded, held or processing for the total now → that payment completes the order. For another total → voided, then the new charge. Still at the bank (`requires_action`) → cancelled, so it cannot be paid later in another tab. Refunded (`latest_charge.amount_refunded`), declined, or not this order's → a new charge.
 - PayPal (`pg_payment_paypal_earlier_with()`): a COMPLETED order whose capture is COMPLETED or PENDING pays the order; for another total it is refunded in full. An order never captured took nothing: a new one.
 - iyzico: `payment-iyzico-earlier-payment.md`. Another provider or method chosen for the second try: the first one's service is asked (`pg_payment_earlier()`).
@@ -22,7 +23,7 @@ module: payments
 - Stripe and PayPal at `complete()`: the same sentence, the alert, and the wait kept (`payment-provider-of-order.md`). Before: "The payment could not be verified. Please try again."
 
 ## What do staff see of a second payment?
-- `pg_payment_notify_second_payment()`: a taken payment whose order keeps another one, told from another shop's order by `reference_code` in Stripe's metadata → a log line and the `payment_notice` alert that name both payments. The order is not changed. PayPal and PayTR messages carry no code and stay `unknown_order`.
+- `pg_payment_notify_second_payment()`: a taken payment whose order keeps another one → a log line and the `payment_notice` alert. The order is not changed. What each driver does and how another shop's order is told apart: `payment-no-payment-unheard.md`.
 - `pg_payment_notify_wait_placed()`: a message for an incomplete order with no payment id waits up to 10 s for the checkout that is still writing it. Before, a card charged without the bank's page could raise a false "not completed" alert.
 
 ## What read clean?
