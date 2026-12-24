@@ -7362,6 +7362,8 @@ function pg_set_password_no_way_in_html($set_password_url, $sent)
         return '';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_settings.php');
+
     if (($sent !== false) && pg_mail_settings_ready() && (get_page_type_url('set password') !== false)) {
         return '';
     }

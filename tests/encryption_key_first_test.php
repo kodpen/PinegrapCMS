@@ -410,8 +410,49 @@ function test_encryption_key_first_set_password_link()
 	}
 
 	pg_assert_same('', pg_set_password_no_way_in_html('https://example.com/set-password?k=abc', false), 'a link is a way');
+	// The screens call it without the module that knows whether mail works.
+	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_settings.php');\n\n    if ((\$sent !== false) && pg_mail_settings_ready()", file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/auth.php'));
 
 	foreach (array('add_user.php', 'reset_password.php', 'import_users.php', 'includes/erp/accountant.php') as $place) {
 		pg_assert_contains('pg_set_password_no_way_in_html(', file_get_contents(PG_FUNCTIONS_DIR . '/' . $place), $place);
 	}
+}
+
+// The hash kept of a link is made under the new key: the link the site writes
+// again opens by it, one made with the value before does not.
+function test_encryption_key_first_links_are_made_with_the_new_key()
+{
+	$dir = PG_FUNCTIONS_DIR . '/includes/fn/';
+
+	foreach (array('bookings', 'walk_in_queue', 'volunteer_shifts', 'application_jurors') as $module) {
+		require_once($dir . $module . '.php');
+	}
+
+	$row = array('id' => 7, 'end_at' => 2000, 'joined_at' => 1000, 'link_issued_at' => 1000, 'created_at' => 1000);
+	$old = str_repeat('o', 32);
+	$new = str_repeat('n', 32);
+	$opens = array(
+		'booking'   => function ($token, $hash) {
+			return pg_booking_manage_token_valid($token, $hash, 2000, 1500);
+		},
+		'waiting'   => 'pg_waiting_ticket_token_valid',
+		'volunteer' => 'pg_volunteer_link_token_valid',
+		'juror'     => 'pg_application_link_token_valid',
+	);
+	$kinds = pg_encryption_key_link_kinds(1500);
+
+	pg_assert_same(array_keys($opens), array_keys($kinds));
+
+	foreach ($kinds as $name => $kind) {
+		$hash = hash('sha256', $kind[4]($row, $new));
+
+		pg_assert_true($opens[$name]($kind[4]($row, $new), $hash), $name . ': the link under the new key opens');
+		pg_assert_false($opens[$name]($kind[4]($row, $old), $hash), $name . ': one from before does not');
+	}
+
+	// Before the file is written, so a save that ends there leaves none open.
+	$save = file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/security.save.php');
+
+	pg_assert_true(strpos($save, 'pg_encryption_key_links_remake(') < strpos($save, 'pg_write_config_file($config_content)'));
+	pg_assert_contains('pg_encryption_key_links_remake(', $save);
 }

@@ -616,6 +616,93 @@ function pg_encryption_key_first_set(array $io)
 }
 
 /**
+ * The links kept as a hash of their token, by kind: table, column of the
+ * hash, its empty value (NULL where the column is unique), the rows whose
+ * link still leads somewhere, and the token of a row
+ * under a key. A set password link and the launch summary's are remade beside
+ * them (pg_encryption_key_links_remake()). Pure.
+ *
+ * @param int $now
+ * @return array kind => array(table, column, empty value, where, token: (row, key) => string)
+ */
+function pg_encryption_key_link_kinds($now)
+{
+    return array(
+        'booking' => array('bookings', 'manage_token', "''", 'end_at >= ' . (int) $now, function ($row, $key) {
+            return pg_booking_manage_token((int) $row['id'], (int) $row['end_at'], $key);
+        }),
+        'waiting' => array('waiting_tickets', 'token_hash', "''", "cleared_at = 0 AND state IN ('waiting', 'called')", function ($row, $key) {
+            return pg_waiting_ticket_token((int) $row['id'], (int) $row['joined_at'], $key);
+        }),
+        'volunteer' => array('volunteers', 'link_hash', 'NULL', "link_issued_at > 0 AND link_hash <> ''", function ($row, $key) {
+            return pg_volunteer_link_token((int) $row['id'], (int) $row['link_issued_at'], $key);
+        }),
+        'juror' => array('application_reviewers', 'token_hash', 'NULL', "user_id = 0 AND token_hash <> ''", function ($row, $key) {
+            return pg_application_juror_token((int) $row['id'], (int) $row['created_at'], $key);
+        }),
+    );
+}
+
+/**
+ * Makes the stored hashes of the links under a new key: a link the site
+ * writes again (a reminder, My Account) opens, and one made with the value
+ * the key takes the place of does not. For a first key and for a reset from a
+ * value that is not the site's own, before that key is written; making them
+ * twice gives the same.
+ *
+ * @param string $old_key '' for none
+ * @param string $new_key
+ */
+function pg_encryption_key_links_remake($old_key, $new_key)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/application_jurors.php');
+
+    $old_key = (string) $old_key;
+    $new_key = (string) $new_key;
+
+    foreach (pg_encryption_key_link_kinds(time()) as $kind) {
+        list($table, $column, $none, $where, $token) = $kind;
+
+        // The files arrive before the upgrade step makes the tables.
+        if (!pg_schema_has($table, $column)) {
+            continue;
+        }
+
+        $rows = db_q("SELECT * FROM " . $table . " WHERE " . $where);
+        $rows = is_object($rows) ? mysqli_fetch_all($rows, MYSQLI_ASSOC) : array();
+
+        if ($old_key !== '') {
+            db_q("UPDATE " . $table . " SET " . $column . " = " . $none . " WHERE " . $column . " <> ''");
+        }
+
+        foreach ($rows as $row) {
+            db_q("UPDATE " . $table . " SET " . $column . " = ? WHERE id = ?", array(hash('sha256', $token($row, $new_key)), (int) $row['id']));
+        }
+    }
+
+    if ($old_key === '') {
+        return;
+    }
+
+    // An account's "Forgot password" token is a random one and stays.
+    $rows = db_q("SELECT user_id, token, token_timestamp FROM user WHERE token <> '' AND token_timestamp > ?", array(time() - 86400));
+
+    foreach (is_object($rows) ? mysqli_fetch_all($rows, MYSQLI_ASSOC) : array() as $row) {
+        $signed = pg_set_password_link_token((int) $row['user_id'], (int) $row['token_timestamp'], $old_key);
+
+        if (hash_equals((string) $row['token'], hash('sha256', $signed))) {
+            db_q("UPDATE user SET token = ? WHERE user_id = ? AND token = ?", array(hash('sha256', pg_set_password_link_token((int) $row['user_id'], (int) $row['token_timestamp'], $new_key)), (int) $row['user_id'], (string) $row['token']));
+        }
+    }
+
+    $link = pg_launch_summary_link();
+
+    if ($link['hash'] !== '') {
+        pg_launch_summary_link_store(array('hash' => hash('sha256', pg_launch_summary_token($link['issued_at'], $new_key))) + $link);
+    }
+}
+
+/**
  * The text kept for a state. Pure.
  *
  * @param string     $state
@@ -712,6 +799,8 @@ function pg_encryption_key_first_run()
             ));
             log_activity(lang('The site was given its own encryption key.'), 'SYSTEM');
 
+            pg_encryption_key_links_remake('', $new_key);
+
             return pg_reseal_run('', $new_key);
         },
     ));
@@ -721,6 +810,10 @@ function pg_encryption_key_first_run()
     if ($answer === 'held') {
         pg_encryption_key_first_tell();
     }
+
+    // The tile names the key as it is now, not as it was minutes ago.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/system_status.php');
+    pg_system_status_forget();
 
     return $answer;
 }
@@ -811,6 +904,8 @@ function pg_encryption_key_first_daily()
     }
 
     $failed = 0;
+
+    pg_encryption_key_links_remake('', pg_encryption_key_own());
 
     foreach (pg_reseal_run('', pg_encryption_key_own())['areas'] as $count) {
         $failed += (int) $count['failed'];

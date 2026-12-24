@@ -190,16 +190,14 @@ $sent = (bool) email(array(
 log_activity(lang(array('string' => 'password was reset for user ({var:1})', 'vars' => array($user_username))), $_SESSION['sessionusername']);
 // A failed delivery leaves an account nobody can sign in to until someone
 // acts, so it is a warning, not a success notice.
-if ($sent) {
-    $liveform_view_users->add_notice(h(pg_reset_password_notice($set_password_url, $sent)));
-} else {
-    $liveform_view_users->add_warning(h(pg_reset_password_notice($set_password_url, $sent)));
-}
-
 $no_way_in = pg_set_password_no_way_in_html($set_password_url, $sent);
 
 if ($no_way_in !== '') {
-    $liveform_view_users->add_warning($no_way_in);
+    $liveform_view_users->add_warning(h(lang('The user\'s password has been reset.')) . ' ' . $no_way_in);
+} elseif ($sent) {
+    $liveform_view_users->add_notice(h(pg_reset_password_notice($set_password_url, $sent)));
+} else {
+    $liveform_view_users->add_warning(h(pg_reset_password_notice($set_password_url, $sent)));
 }
 
 // If there is a send to value then send user back to that screen

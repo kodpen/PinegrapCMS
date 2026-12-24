@@ -1178,7 +1178,9 @@ if (!$_POST) {
         $liveform_view_users->add_warning($no_way_in);
     }
 
-    if ($unsent_users) {
+    if ($unsent_users && ($no_way_in !== '')) {
+        $liveform_view_users->add_warning(h(lang(array('string' => 'The e-mail could not be sent to these users: {var:1}', 'vars' => array(implode(', ', $unsent_users))))));
+    } elseif ($unsent_users) {
         $liveform_view_users->add_warning(h(lang(array('string' => 'The e-mail could not be sent to these users, who can set a password with "Forgot password" on the sign-in page: {var:1}', 'vars' => array(implode(', ', $unsent_users))))));
     }
 
