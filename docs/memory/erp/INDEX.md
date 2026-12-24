@@ -75,6 +75,7 @@
 - erp-dev-environment-traps.md: Traps when developing ERP code on the dev setup: orders writes a test rollback misses, device_commit_files overwrite, long lint runs, strict sql_mode on migrations, PHP via Python heredoc.
 - erp-discounted-order-vat.md: Order VAT at checkout and on the ERP invoice (per rate, again after a discount), which lines they carry, and why header amounts are not line items.
 - erp-document-archive.md: ERP documents kept as issued (4.65, includes/erp/archive.php): what is kept, where and under which name, the deferred render, get_file.php's ERP gate, the file manager's ERP folders. [decision: decisions-made-product-14.md]
+- erp-document-language.md: The language an ERP document and its e-mail are written in: the account's "Document language", else the site's; an order's invoice keeps the order's; which readers and holder to ask [decision: here]
 - erp-document-lines-one-field.md: The ERP editor sends its lines as one JSON field (lines_packed) with a lines_end mark, so max_input_vars never cuts them; Minimum stock posts its ticked ids and offers the next order past 200
 - erp-document-numbering.md: ERP document numbers: erp_next_number() inside the transaction, the three number styles (4.72), what issue_year holds and why, the series of each document kind, the doc_kind ENUM trap.
 - erp-document-template-css.md: CSS of the ERP document templates that dompdf reads its own way: overflow-wrap anywhere for long words (#11434), never text-transform uppercase

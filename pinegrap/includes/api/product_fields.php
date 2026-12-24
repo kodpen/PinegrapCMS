@@ -527,32 +527,34 @@ function api_product_market_prices_read($sent, $stored, $markets) {
 
 }
 
-// api_product_fields_read() for a request: the stored row and the site's
-// settings are read here, and a refusal ends the request. $id is 0 for a new
-// product.
-function api_product_fields_or_fail($params, $id = 0) {
+// A product as api_product_fields_read() compares with it: its row over the
+// defaults, and its prices by market. $id is 0 for a new product.
+function api_product_fields_stored($id = 0) {
 
-	$id = (int)$id;
 	$stored = api_product_field_defaults();
 
-	if (!array_intersect_key($params, api_product_field_kinds())) {
+	if ((int)$id > 0) {
 
-		return array('columns' => array(), 'market_prices' => array(), 'sent' => false, 'stored' => $stored);
+		$row = db_item("SELECT * FROM products WHERE id = '" . (int)$id . "' LIMIT 1");
+
+		$stored = array_merge($stored, is_array($row) ? $row : array());
+		$stored['market_prices'] = pg_market_prices_for_product((int)$id);
 
 	}
+
+	return $stored;
+
+}
+
+// The site's settings api_product_fields_read() asks, for one product (0 for
+// a new one).
+function api_product_fields_site($id = 0) {
+
+	$id = (int)$id;
 
 	require_once(dirname(dirname(dirname(__FILE__))) . '/product_builder.php');
 
-	if ($id > 0) {
-
-		$row = api_row("SELECT * FROM products WHERE id = '" . $id . "' LIMIT 1");
-
-		$stored = array_merge($stored, ($row !== null) ? $row : array());
-		$stored['market_prices'] = pg_market_prices_for_product($id);
-
-	}
-
-	$read = api_product_fields_read($params, $stored, array(
+	return array(
 		'shipping'         => (defined('ECOMMERCE_SHIPPING') && (ECOMMERCE_SHIPPING == true)),
 		'labels'           => pg_pb_custom_product_field_labels(),
 		'tax_class'        => pg_product_tax_class_drawn(),
@@ -563,17 +565,42 @@ function api_product_fields_or_fail($params, $id = 0) {
 		'component'        => ($id > 0) && pg_bundles_ready() && pg_bundle_is_component($id),
 		'slug_taken'       => function ($slug) use ($id) {
 
-			return (bool)api_rows("SELECT id FROM products WHERE address_name = '" . escape($slug) . "' AND id != '" . $id . "'
+			return (bool)db_items("SELECT id FROM products WHERE address_name = '" . escape($slug) . "' AND id != '" . $id . "'
 				UNION ALL SELECT id FROM product_groups WHERE address_name = '" . escape($slug) . "' LIMIT 1");
 
 		}
-	));
+	);
 
-	if (isset($read['refused'])) {
+}
+
+// What a reader answered, for a request: a refusal
+// (api_product_field_refusal()) ends it, anything else is given back.
+function api_product_read_or_fail($read) {
+
+	if (is_array($read) && isset($read['refused'])) {
 
 		api_fail($read['refused']['status'], $read['refused']['code'], $read['refused']['message'], $read['refused']['field']);
 
 	}
+
+	return $read;
+
+}
+
+// api_product_fields_read() for a request: the stored row and the site's
+// settings are read here, and a refusal ends the request. $id is 0 for a new
+// product.
+function api_product_fields_or_fail($params, $id = 0) {
+
+	if (!array_intersect_key($params, api_product_field_kinds())) {
+
+		return array('columns' => array(), 'market_prices' => array(), 'sent' => false, 'stored' => api_product_field_defaults());
+
+	}
+
+	$site = api_product_fields_site($id);
+	$stored = api_product_fields_stored($id);
+	$read = api_product_read_or_fail(api_product_fields_read($params, $stored, $site));
 
 	$read['stored'] = $stored;
 

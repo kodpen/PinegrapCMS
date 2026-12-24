@@ -26,7 +26,7 @@ module: product_parts
 - The record drawer draws no input for pictures, options, prices by market or zones (`ws_quick_edit_fields()`); a bulk change skips them (`__` columns) but pictures (`product-pictures-card.md`); no condition reads them (`ws_scheduled_record_types()`), a flow's change box writes them whole.
 - The card shows a list as one row ("3 pictures: a.jpg, …").
 - What the assistants are told of these fields: `assistant-product-guide.md`. No tool lists the markets, so a market id is known only from the prices a product already has.
-- Bundle, stock by location, order form, subscription, gift card, customs, feed and Merchant Center switches stay the product screen's.
+- Order form, subscription, gift card, feed and Merchant Center switches stay the product screen's. The rest: `product-change-all-fields.md`.
 
 ## What guards it?
 - tests/workspace_product_reach_test.php; tests/workspace_product_reach_pictures_test.php (pictures via `pg_product_more_images()`, #16868); tests/workspace_change_limits_test.php (address against products.address_name); tests/workspace_flows_parity_test.php.

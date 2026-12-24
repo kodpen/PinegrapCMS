@@ -222,6 +222,7 @@ function erp_api_account_present($row)
         'payment_days' => (int) ($row['payment_days'] ?? 0),
         'credit_limit' => api_money($row['credit_limit'] ?? 0),
         'invoice_email' => (string) ($row['invoice_email'] ?? ''),
+        'language' => erp_account_language_known($row['language'] ?? ''),
         'price_account_id' => (int) ($row['price_account_id'] ?? 0),
         'discount_rate' => (float) ($row['discount_rate'] ?? 0),
         'status' => (string) $row['status'],
@@ -229,6 +230,26 @@ function erp_api_account_present($row)
         'created_at' => api_time($row['created_at']),
         'updated_at' => api_time($row['updated_at']),
     );
+}
+
+/**
+ * The document language a caller sent, as the site writes the code. A
+ * language the site does not have is refused rather than dropped: the
+ * documents would go out in another one than the caller asked for.
+ *
+ * @param mixed $value
+ * @return string  '' for the site's own language
+ */
+function erp_api_account_language($value)
+{
+    $value = trim((string) $value);
+    $language = erp_account_language_known($value);
+
+    if (($value !== '') && ($language === '')) {
+        api_fail_validation(lang('The site does not have this language.'), 'language');
+    }
+
+    return $language;
 }
 
 // What erp_api_account_present() returns, declared for the OpenAPI document.
@@ -258,6 +279,7 @@ function erp_api_account_schema()
         'payment_days' => 'integer',
         'credit_limit' => 'integer',
         'invoice_email' => 'string',
+        'language' => 'string',
         'price_account_id' => 'integer',
         'discount_rate' => 'number',
         'status' => 'string',
@@ -487,6 +509,10 @@ function erp_api_accounts_create($params)
         $data['invoice_email'] = (string) $params['invoice_email'];
     }
 
+    if (isset($params['language'])) {
+        $data['language'] = erp_api_account_language($params['language']);
+    }
+
     if (isset($params['country_code']) && (trim((string) $params['country_code']) !== '')) {
         $data['country_code'] = strtoupper(trim((string) $params['country_code']));
     }
@@ -657,7 +683,7 @@ function erp_api_accounts_update($params)
 
     $writable = array('title', 'kind', 'is_person', 'tax_number', 'tax_office', 'email', 'phone',
         'address', 'district', 'city', 'state', 'country_code', 'postcode', 'payment_days', 'status', 'notes',
-        'credit_limit', 'invoice_email');
+        'credit_limit', 'invoice_email', 'language');
 
     $changed = array();
 
@@ -678,6 +704,10 @@ function erp_api_accounts_update($params)
 
         if (($name === 'invoice_email') && ($value !== '') && !filter_var($value, FILTER_VALIDATE_EMAIL)) {
             api_fail_validation(lang('That is not an e-mail address.'), 'invoice_email');
+        }
+
+        if ($name === 'language') {
+            $value = erp_api_account_language($value);
         }
 
         if ($name === 'country_code') {
