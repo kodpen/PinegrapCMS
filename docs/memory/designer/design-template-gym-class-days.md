@@ -4,7 +4,7 @@ description: Gym template's class booking request (class_booking, class_booking_
 ---
 
 ## How does the visitor know which days a class runs?
-- The Class list of the request writes them beside each class, "HIIT Burn (Monday, Wednesday, Friday)", in the order of the week. `$class_choices` in `pinegrap-gym/parts.php` makes the words from `$timetable`, so a changed timetable changes them.
+- The Class list of the request writes them beside each class, "HIIT Burn (Mon, Wed, Fri)", in the order of the week; short names, as full ones were cut off in the closed list on a phone (390 px). `$class_choices` in `pinegrap-gym/parts.php` makes the words from `$timetable`, so a changed timetable changes them.
 - The answer kept is the class's name alone (the option's `value`): `?class=`, the lists, the record page and the e-mails read the name.
 - The line under Day, Time and Date asks for a date that falls on one of the class's days.
 
