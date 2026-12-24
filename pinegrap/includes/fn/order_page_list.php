@@ -566,14 +566,17 @@ function pg_order_page_list_amount_term($term, array $separators, $symbol)
  * @param string $short      the condition of a part the gift cards left unpaid
  * @param string $awaiting   the condition that the payment is awaited
  * @param string $cod        pg_order_is_cod_sql(), '' while no order is one
+ * @param string $received   pg_counter_sale_received_sql(), '' while the
+ *                           payment of counter sales is not recorded
  * @return string a CASE; '' for no pill
  */
-function pg_order_page_list_payment_word_sql($paid_known, $on_account, $refunded, $short, $awaiting, $cod = '')
+function pg_order_page_list_payment_word_sql($paid_known, $on_account, $refunded, $short, $awaiting, $cod = '', $received = '')
 {
     $unknown = $paid_known ? pg_transfer_payment_unknown_sql() : '';
 
     return 'CASE WHEN ' . $short . " THEN 'short'"
         . " WHEN orders.status = 'incomplete' OR orders.total <= 0 THEN ''"
+        . (($received !== '') ? " WHEN orders.type = 'local' AND orders.status <> 'cancelled' AND " . $received . " < orders.total THEN CASE WHEN " . $received . " > 0 THEN 'part' ELSE 'unpaid' END" : '')
         . ' WHEN ' . $awaiting . ' THEN CASE WHEN ' . $on_account . " <> 0 THEN 'account_waits' WHEN " . pg_order_card_uncharged_sql() . " THEN 'card' WHEN orders.payment_method = 'Credit/Debit Card' THEN 'stripe'"
         . (($cod !== '') ? ' WHEN ' . $cod . " THEN 'cod'" : '')
         . " WHEN orders.payment_method = 'Offline Payment' THEN 'offline' ELSE 'paypal' END"
@@ -598,7 +601,8 @@ function pg_order_page_list_pill_search(array $filter)
     };
 
     $payment = pg_order_page_list_payment_word_sql($filter['paid_known'], $on_account, $refunded, $short, $quick('awaiting_payment'),
-        pg_cod_event_on() ? pg_order_is_cod_sql(true, pg_schema_has('orders', 'erp_on_account')) : '');
+        pg_cod_event_on() ? pg_order_is_cod_sql(true, pg_schema_has('orders', 'erp_on_account')) : '',
+        pg_counter_sale_payment_recorded() ? pg_counter_sale_received_sql() : '');
 
     // An address counts as begun with a parcel that left the shop or a counted
     // line partly sent.
@@ -625,6 +629,8 @@ function pg_order_page_list_pill_search(array $filter)
             'account' => lang('Put on account'),
             'not_received' => lang('No payment received'),
             'paid' => lang('Paid'),
+            'part' => lang('Partially paid'),
+            'unpaid' => lang('Unpaid'),
         )),
         array('expr' => $shipping, 'labels' => array(
             'returned' => lang('Returned to sender'),
