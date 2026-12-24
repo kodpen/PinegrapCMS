@@ -1696,6 +1696,7 @@
     "{var:1} is already matched to {var:2}, which is in the Recycle Bin. Remove its match on the marketplace screen, or restore it.": "{var:1} zaten Geri Dönüşüm Kutusu'ndaki {var:2} ile eşleşmiş. Eşleşmesini pazaryeri ekranında kaldırın ya da ürünü geri yükleyin.",
     "{var:1} is already split into monthly partitions": "{var:1} zaten aylık bölümlere ayrılmış",
     "{var:1} is already used by another contact, so nothing was changed. The e-mails sent to {var:1} can be managed through the link below.": "{var:1} başka bir kişi tarafından kullanılıyor, bu yüzden hiçbir şey değiştirilmedi. {var:1} adresine gönderilen e-postalar aşağıdaki bağlantıdan yönetilebilir.",
+    "{var:1} is already used on an e-document. Enter {var:2} or a higher number.": "{var:1} bir e-belgede kullanılmış. {var:2} veya daha büyük bir numara girin.",
     "{var:1} is already wide enough": "{var:1} zaten yeterince geniş",
     "{var:1} is already {var:2}.": "{var:1} zaten {var:2}.",
     "{var:1} is also the second pair of eyes and did the job itself; a person decides on its proposals.": "{var:1} aynı zamanda ikinci göz ve işi kendisi yaptı; önerilerine bir kişi karar verir.",

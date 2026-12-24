@@ -55,15 +55,17 @@ function erp_purchase_orders_ready()
  * it. S is the delivery notes' (erp_waybill_series()), and two documents
  * printed with the same number are the one thing a numbering must not do.
  *
+ * @param string|null $invoice_series  the invoice series to work it out for;
+ *                                     null for the one that is set
  * @return string
  */
-function erp_purchase_order_series()
+function erp_purchase_order_series($invoice_series = null)
 {
     if (defined('ERP_PURCHASE_ORDER_SERIES') && (trim((string) ERP_PURCHASE_ORDER_SERIES) !== '')) {
         return trim((string) ERP_PURCHASE_ORDER_SERIES);
     }
 
-    return (defined('ERP_DEFAULT_SERIES') ? trim((string) ERP_DEFAULT_SERIES) : 'PGF') . 'P';
+    return erp_invoice_series('sales', $invoice_series) . 'P';
 }
 
 /**

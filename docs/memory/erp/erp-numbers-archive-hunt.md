@@ -14,7 +14,7 @@ description: The bug hunt of ERP document numbers, kept copies, VAT withholding 
 
 ## What read clean?
 - Withholding: line sums against the header, the ledger row and its base amount, over several VAT rates, discounts, sales and purchases, home and foreign currency; the returns of an invoice add up to it to the kurus in every figure. Quote, purchase order and repeat carry code and share over; the order's invoice carries none.
-- Numbers: the date's year decides the yearly counter, PHP's date in the site time zone; every caller refuses before it takes a number and rolls it back on a failure; a cancelled document keeps its number; no screen sets a next number.
+- Numbers: the date's year decides the yearly counter, PHP's date in the site time zone; every caller refuses before it takes a number and rolls it back on a failure; a cancelled document keeps its number; Settings sets a next number only before a series' first document (`erp-next-number-typed.md`).
 - Threshold: the year's bounds in the site time zone, 31 December and 1 January, foreign and marketplace orders, the cache of a finished year.
 - `get_file.php`: the name is read back from the database before the `erp-` test, so another spelling of the address does not get round the gate.
 
