@@ -1427,18 +1427,37 @@ function pg_privacy_erase_labels()
 
 /**
  * The condition that finds a person's rows of one table: each find column
- * matched against its list of the scope, joined with OR. Pure.
+ * matched against its list of the scope, joined with OR. Pure, unless
+ * several people share the address: a row found by an address, a number or a
+ * key of one is then read and taken only when it is about the people meant
+ * (pg_privacy_address_where()).
  *
- * @param array $find   column => scope key (pg_privacy_erase_tables())
- * @param array $scope  see pg_privacy_erase_scope()
+ * @param array  $find   column => scope key (pg_privacy_erase_tables())
+ * @param array  $scope  see pg_privacy_erase_scope()
+ * @param string $table  the table; without it nothing is found by a shared
+ *                       address
  * @return string  '' when the scope has nothing to match, so no statement is
  *                 run: a condition left out would match every row
  */
-function pg_privacy_erase_where(array $find, array $scope)
+function pg_privacy_erase_where(array $find, array $scope, $table = '')
 {
     $conditions = array();
+    $meant = isset($scope['meant']) ? $scope['meant'] : null;
 
     foreach ($find as $column => $key) {
+        if (is_array($meant)) {
+            if (isset($scope['own'][$key])) {
+                $conditions[] = ($table === '') ? '' : pg_privacy_address_where($table, $column, (array) $scope[$key], array('own' => $scope['own'][$key]) + $meant);
+                continue;
+            }
+
+            // A request is tied to a contact by its address, and a rhythm is
+            // worked out over every order of one.
+            if (($column === 'contact_id') && (($table === 'privacy_requests') || (($table === 'customer_rhythm') && !$meant['address_only']))) {
+                continue;
+            }
+        }
+
         $conditions[] = _pg_privacy_export_in($column, isset($scope[$key]) ? (array) $scope[$key] : array());
     }
 
@@ -1537,7 +1556,14 @@ function pg_privacy_erase_scope(array $found)
 {
     $person = $found['person'];
 
+    // Several people share the address: who is meant, and the addresses that
+    // stand for them alone where a record says nothing else.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_people.php');
+    $meant = isset($found['meant']) ? $found['meant'] : null;
+    $plain = (is_array($meant) && !$meant['address_only']) ? $meant['own'] : $person['emails'];
+
     $scope = array(
+        'meant'            => $meant,
         'user_ids'         => $person['user_ids'],
         'contact_ids'      => $person['contact_ids'],
         'emails'           => $person['emails'],
@@ -1563,15 +1589,20 @@ function pg_privacy_erase_scope(array $found)
 'prototype_link_ids' => array(),
         'document_mail_ids' => array(),
         'erp_audit_ids'    => array(),
-        'customer_keys'    => pg_privacy_customer_keys($person['emails'], $person['contact_ids']),
+        'customer_keys'    => pg_privacy_customer_keys($plain, $person['contact_ids']),
         // The bounce record keys an IDN domain in punycode; an old row may
         // hold the Unicode spelling.
-        'bounce_keys'      => function_exists('pg_mail_bounce_spellings_of') ? pg_mail_bounce_spellings_of($person['emails']) : $person['emails'],
+        'bounce_keys'      => function_exists('pg_mail_bounce_spellings_of') ? pg_mail_bounce_spellings_of($plain) : $plain,
+        'plain_emails'     => $plain,
     );
+
+    if (is_array($meant)) {
+        $scope['own'] = array('emails' => $meant['own'], 'tokens' => array_values(array_filter(array_map('pg_privacy_person_token', $meant['own']), 'strlen')), 'phones' => array(), 'feedback_hashes' => array());
+    }
 
     // A counter sale keeps the cashier in user_id and its buyer in contact_id,
     // so the person's account finds only the orders it placed itself.
-    $mine = pg_privacy_erase_where(array('contact_id' => 'contact_ids', 'billing_email_address' => 'emails'), $scope);
+    $mine = pg_privacy_erase_where(array('contact_id' => 'contact_ids', 'billing_email_address' => 'emails'), $scope, 'orders');
     $by_user = _pg_privacy_export_in('user_id', $scope['user_ids']);
 
     if (($by_user !== '') && pg_schema_has('orders', 'type')) {
@@ -1612,7 +1643,7 @@ function pg_privacy_erase_scope(array $found)
             $not_own .= $scope[$key] ? " AND NOT (" . _pg_privacy_export_in($column, $scope[$key]) . ")" : '';
         }
 
-        $scope['cell_ids'] = _pg_privacy_export_ids(db_values("SELECT id FROM form_data WHERE " . _pg_privacy_export_in('data', $scope['emails']) . $not_own));
+        $scope['cell_ids'] = pg_privacy_address_cell_ids(_pg_privacy_export_ids(db_values("SELECT id FROM form_data WHERE " . _pg_privacy_export_in('data', $scope['emails']) . $not_own)), $meant);
     }
 
     // Revisions go with the records deleted and with those that lose a
@@ -1631,7 +1662,7 @@ function pg_privacy_erase_scope(array $found)
         }
 
         if ($likes) {
-            $cell_form_ids = array_merge((array) $cell_form_ids, (array) db_values("SELECT DISTINCT form_id FROM record_revisions WHERE " . implode(' OR ', $likes)));
+            $cell_form_ids = array_merge((array) $cell_form_ids, pg_privacy_address_form_ids((array) db_values("SELECT DISTINCT form_id FROM record_revisions WHERE " . implode(' OR ', $likes)), $meant));
         }
     }
 
@@ -1647,7 +1678,7 @@ function pg_privacy_erase_scope(array $found)
             $linked = array_merge($linked, db_values("SELECT DISTINCT erp_account_id FROM orders WHERE " . _pg_privacy_export_in('id', $scope['order_ids']) . " AND " . $mine));
         }
 
-        $where = _pg_privacy_export_any(array(_pg_privacy_export_in('id', _pg_privacy_export_ids($linked)), pg_privacy_erase_where(array('contact_id' => 'contact_ids', 'email' => 'emails'), $scope)));
+        $where = _pg_privacy_export_any(array(_pg_privacy_export_in('id', _pg_privacy_export_ids($linked)), pg_privacy_erase_where(array('contact_id' => 'contact_ids', 'email' => 'emails'), $scope, 'erp_accounts')));
         $walkin = defined('ERP_WALKIN_ACCOUNT_ID') ? (int) ERP_WALKIN_ACCOUNT_ID : 0;
 
         if ($where !== '') {
@@ -1661,7 +1692,7 @@ function pg_privacy_erase_scope(array $found)
 
     if (pg_schema_has('chat_conversations', 'party_email')) {
         $where = _pg_privacy_export_any(array(
-            _pg_privacy_export_in('party_email', $scope['emails']),
+            pg_privacy_address_where('chat_conversations', 'party_email', $scope['emails'], $meant),
             _pg_privacy_export_in('initiator_user_id', $scope['user_ids']),
         ));
 
@@ -1672,7 +1703,8 @@ function pg_privacy_erase_scope(array $found)
 
     // The prototype links naming the person as their approver, by address.
     if ($scope['emails'] && pg_schema_has('prototype_links', 'approver_email')) {
-        $scope['prototype_link_ids'] = _pg_privacy_export_ids(db_values("SELECT id FROM prototype_links WHERE " . _pg_privacy_export_in('approver_email', $scope['emails'])));
+        $where = pg_privacy_address_where('prototype_links', 'approver_email', $scope['emails'], $meant);
+        $scope['prototype_link_ids'] = ($where !== '') ? _pg_privacy_export_ids(db_values("SELECT id FROM prototype_links WHERE " . $where)) : array();
     }
 
     // The person's volunteer profiles, by their contacts.
@@ -1714,13 +1746,18 @@ function pg_privacy_erase_scope(array $found)
 
     $scope['phones'] = pg_privacy_export_phones($rows);
 
+    if (is_array($meant)) {
+        $scope['own']['phones'] = pg_privacy_people_own($scope['phones'], $meant['others_phones']);
+        $scope['own']['feedback_hashes'] = pg_feedback_person_hashes(array_merge($meant['own'], $scope['own']['phones']));
+    }
+
     // Satisfaction survey answers are found by the hash of the address or
     // number they went to, as well as by the contact.
     $scope['feedback_hashes'] = pg_feedback_person_hashes(array_merge($scope['emails'], $scope['phones']));
 
     // Lead and sign-up rows of the ad services have no order: they are found
     // by the person's e-mail hashed as the queue hashes it.
-    $by_email = pg_ad_conversion_person_where($scope['emails']);
+    $by_email = pg_ad_conversion_person_where($scope['plain_emails']);
 
     if (($by_email !== '') && pg_schema_has('ad_conversion_events', 'ids')) {
         $scope['ad_conversion_ids'] = _pg_privacy_export_ids(db_values("SELECT id FROM ad_conversion_events WHERE " . $by_email));
@@ -1737,14 +1774,16 @@ function pg_privacy_erase_scope(array $found)
     if (pg_audit_ready()) {
         $conditions = array();
 
-        foreach (array('user' => 'user_ids', 'order' => 'order_ids', 'order_return' => 'return_ids', 'contact' => 'contact_ids', 'person' => 'emails', 'application_entry' => 'application_entry_ids') as $type => $key) {
+        foreach (array('user' => 'user_ids', 'order' => 'order_ids', 'order_return' => 'return_ids', 'contact' => 'contact_ids', 'person' => 'plain_emails', 'application_entry' => 'application_entry_ids') as $type => $key) {
             if ($scope[$key]) {
                 $conditions[] = "((entity_type = '" . $type . "') AND " . _pg_privacy_export_in(($type === 'person') ? 'label' : 'entity_id', $scope[$key]) . ")";
             }
         }
 
-        if ($scope['emails']) {
-            $conditions[] = "((entity_type = 'contact') AND " . _pg_privacy_export_in('label', $scope['emails']) . ")";
+        if ($scope['plain_emails']) {
+            // Never the lines of a contact of somebody else who shares it.
+            $others = is_array($meant) ? " AND (entity_id NOT IN (SELECT id FROM contacts))" : '';
+            $conditions[] = "((entity_type = 'contact') AND " . _pg_privacy_export_in('label', $scope['plain_emails']) . $others . ")";
         }
 
         if ($conditions) {
@@ -1864,14 +1903,14 @@ function _pg_privacy_erase_document_mail_rows(array $scope)
     $own = $own ? '(' . implode(' OR ', $own) . ')' : '(1 = 0)';
     $where = array($own);
 
-    foreach ($scope['emails'] as $email) {
+    foreach ($scope['plain_emails'] as $email) {
         $where[] = "(LOCATE('" . e($email) . "', to_address) > 0)";
     }
 
     $rows = array();
 
     foreach (db_items("SELECT id, to_address, " . $own . " AS own FROM erp_document_mails WHERE " . implode(' OR ', $where) . " ORDER BY id") as $row) {
-        $change = pg_privacy_erase_document_mail($row['to_address'], $scope['emails'], (bool) (int) $row['own']);
+        $change = pg_privacy_erase_document_mail($row['to_address'], $scope['plain_emails'], (bool) (int) $row['own']);
 
         if ($change !== null) {
             $rows[] = array('id' => (int) $row['id'], 'own' => (bool) (int) $row['own'], 'change' => $change);
@@ -2549,7 +2588,7 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
             return pg_schema_has($table, $column);
         }, ARRAY_FILTER_USE_KEY);
 
-        $where = pg_privacy_erase_where($spec['find'], $scope);
+        $where = pg_privacy_erase_where($spec['find'], $scope, $table);
 
         // An entry may narrow the rows its find columns match.
         if (($where !== '') && isset($spec['where'])) {
@@ -2596,13 +2635,14 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
  * not been downloaded (status 'link', with those requests): the erasure
  * would delete the file the person was just sent.
  *
- * @param array $input        any of email, user_id, contact_id
+ * @param array $input        see pg_privacy_export_find()
  * @param array $operator     role, id
  * @param bool  $apply        false for the dry run
  * @param int   $let_through  the id of the request that asks for this
  *                            erasure, 0 for none
- * @return array  status (empty | refused | self | request | link |
- *                not_found | ok), found, tables (see pg_privacy_erase_run()),
+ * @return array  status (empty | refused | self | choose | request |
+ *                link | not_found | ok), found, left (records left out as
+ *                they name nobody), tables (see pg_privacy_erase_run()),
  *                wtables (the Data table rows linked to the submissions, see
  *                pg_privacy_wtable_form_tables()),
  *                requests (the open ones that hold the erasure), links (see
@@ -2632,11 +2672,23 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
         $result['status'] = 'self';
     }
 
+    // Several people share the address and nobody is ticked.
+    if (($result['status'] === 'ok') && !empty($found['choose'])) {
+        $result['status'] = 'choose';
+    }
+
     if ($result['status'] !== 'ok') {
         return $result;
     }
 
     $scope = pg_privacy_erase_scope($found);
+
+    // The request that asks for this erasure is the person's, whatever
+    // contact it was tied to.
+    if (is_array($scope['meant']) && ((int) $let_through > 0)) {
+        $scope['request_ids'] = array((int) $let_through);
+    }
+
     $result['requests'] = pg_privacy_erase_open_requests($scope, $let_through);
 
     if ($result['requests']) {
@@ -2662,6 +2714,7 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     $result['erp_audit_left'] = $trail['left'];
     $result['wtables'] = $scope['wtable_form_rows'];
     $result['tables'] = pg_privacy_erase_run($scope, false);
+    $result['left'] = pg_privacy_address_left();
 
     if (!$result['tables']) {
         $result['status'] = 'not_found';
@@ -2688,7 +2741,7 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
  */
 function pg_privacy_erase_open_requests_query(array $scope, $except = 0)
 {
-    $where = pg_privacy_erase_where(pg_privacy_erase_tables()['privacy_requests']['find'], $scope);
+    $where = pg_privacy_erase_where(pg_privacy_erase_tables()['privacy_requests']['find'], $scope, 'privacy_requests');
 
     if ($where === '') {
         return '';
@@ -2710,7 +2763,7 @@ function pg_privacy_erase_open_requests_query(array $scope, $except = 0)
  */
 function pg_privacy_erase_sibling_erasures_query(array $scope, $except)
 {
-    $where = pg_privacy_erase_where(pg_privacy_erase_tables()['privacy_requests']['find'], $scope);
+    $where = pg_privacy_erase_where(pg_privacy_erase_tables()['privacy_requests']['find'], $scope, 'privacy_requests');
 
     if (($where === '') || ((int) $except <= 0)) {
         return '';
@@ -2767,7 +2820,7 @@ function pg_privacy_erase_open_requests(array $scope, $except = 0)
  */
 function pg_privacy_erase_link_requests_query(array $scope)
 {
-    $where = pg_privacy_erase_where(pg_privacy_erase_tables()['privacy_requests']['find'], $scope);
+    $where = pg_privacy_erase_where(pg_privacy_erase_tables()['privacy_requests']['find'], $scope, 'privacy_requests');
 
     if ($where === '') {
         return '';
@@ -2930,7 +2983,7 @@ function _pg_privacy_erase_apply_privacy_requests($where, array $fields, array $
  */
 function _pg_privacy_erase_unproven_requests(array $scope)
 {
-    $where = pg_privacy_erase_where(pg_privacy_erase_tables()['privacy_requests']['find'], $scope);
+    $where = pg_privacy_erase_where(pg_privacy_erase_tables()['privacy_requests']['find'], $scope, 'privacy_requests');
 
     if (($where !== '') && pg_schema_has('privacy_requests', 'received_at')) {
         db("DELETE FROM privacy_requests WHERE (" . $where . ") AND (received_at = 0)");
@@ -3152,7 +3205,7 @@ function _pg_privacy_erase_gift_parts($table, array $fields, array $scope, $name
     );
 
     foreach ($parts as $part) {
-        $part_where = pg_privacy_erase_where($part[0], $scope);
+        $part_where = pg_privacy_erase_where($part[0], $scope, $table);
         $part_fields = array_intersect_key($fields, array_flip($part[1]));
 
         if (($part_where !== '') && $part_fields) {
