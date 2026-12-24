@@ -13,6 +13,8 @@
  * and link. Deleted messages and the ones the reader hid stay out
  * (ws_message_payloads()). It opens with the channel's name, the range, who
  * exported and when, then the channel's decisions, and ends with its files.
+ * Of a channel whose conversation was cleared it holds the current
+ * conversation only, in all three parts, and the range says so.
  *
  * The reading (ws_channel_export_collect()) touches the database; the
  * Markdown is built by pure functions over what it read, so the tests reach
@@ -78,13 +80,21 @@ function ws_channel_export_range($from, $to)
 }
 
 /**
- * The range as the export's head names it.
+ * The range as the export's head names it. Where the channel has earlier
+ * versions of its conversation, it says that they are left out.
  *
- * @param array $range ws_channel_export_range()
+ * @param array $range ws_channel_export_range(), marked with earlier by
+ *                     ws_channel_export_collect()
  * @return string
  */
 function ws_channel_export_range_label($range)
 {
+    if (!empty($range['earlier'])) {
+        return (($range['from_date'] === '') && ($range['to_date'] === ''))
+            ? lang('The current conversation; earlier versions are left out')
+            : lang(array('string' => '{var:1} (the current conversation; earlier versions are left out)', 'vars' => ws_channel_export_range_label(array('earlier' => false) + $range)));
+    }
+
     $show = function ($date) {
         return ($date === '') ? '' : date('d.m.Y', (int) strtotime($date));
     };
@@ -805,15 +815,22 @@ function ws_channel_export_tasks($viewer, $messages)
 }
 
 /**
- * Everything an export of a channel holds, for this reader.
+ * Everything an export of a channel holds, for this reader: its current
+ * conversation. A decision or a file belongs to the conversation its message
+ * stands in, so those of an earlier version stay out with its messages.
  *
  * @param array $viewer
  * @param array $channel
- * @param array $range ws_channel_export_range()
+ * @param array $range ws_channel_export_range(), by reference: earlier is
+ *                     set to whether the channel has earlier versions, for
+ *                     ws_channel_export_range_label()
  * @return array ok, error, messages, decisions, files, refs, count
  */
-function ws_channel_export_collect($viewer, $channel, $range)
+function ws_channel_export_collect($viewer, $channel, &$range)
 {
+    $floor = ws_channel_floor((int) $channel['id']);
+    $range['earlier'] = ($floor > 0);
+
     $too_many = lang(array('string' => 'This range holds more than {var:1} messages. Choose a shorter range.', 'vars' => number_format(WS_CHANNEL_EXPORT_MAX, 0, ',', '.')));
     $refused = array('ok' => false, 'error' => $too_many, 'messages' => array(), 'decisions' => array(), 'files' => array(), 'refs' => array(), 'count' => 0);
 
@@ -857,7 +874,7 @@ function ws_channel_export_collect($viewer, $channel, $range)
     $messages = ws_channel_export_tasks($viewer, $messages);
 
     // Oldest first, as the messages.
-    $decisions = array_reverse(ws_channel_export_keep(ws_channel_decisions($viewer, (int) $channel['id'], null, WS_CHANNEL_EXPORT_MAX), $range['from'], $range['to']));
+    $decisions = array_reverse(ws_channel_export_keep(ws_channel_decisions($viewer, (int) $channel['id'], null, WS_CHANNEL_EXPORT_MAX, $floor), $range['from'], $range['to']));
     $bodies = ws_channel_export_bodies(array_map(function ($decision) { return (int) $decision['id']; }, $decisions));
 
     foreach ($decisions as $index => $decision) {
@@ -865,8 +882,8 @@ function ws_channel_export_collect($viewer, $channel, $range)
     }
 
     $start = ws_channel_export_start((int) $channel['id'], $range['to']);
-    $files = ($start < 0) ? array() : ws_channel_export_keep(ws_channel_export_payloads($viewer, ws_channel_export_file_rows(function ($before, $limit) use ($channel) {
-        return ws_channel_file_rows((int) $channel['id'], $before, $limit);
+    $files = ($start < 0) ? array() : ws_channel_export_keep(ws_channel_export_payloads($viewer, ws_channel_export_file_rows(function ($before, $limit) use ($channel, $floor) {
+        return ws_channel_file_rows((int) $channel['id'], $before, $limit, $floor);
     }, $range['from'], $range['to'], $start)), $range['from'], $range['to']);
 
     // Every tag of the export resolved once, for this reader.
