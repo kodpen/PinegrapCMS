@@ -15,7 +15,7 @@ description: The single shipment write path (includes/fn/shipping.php): pg_shipm
 - New row: `status` created, `status_at`/`created_at` now, `shipped_at` now (or `$opts['shipped_at']`), `source`, `tracking_url` only an absolute http(s) address (`pg_shipment_tracking_url_clean()`).
 - `carrier` only when named: `$opts['carrier']` (key or name; with `carrier_chosen` an unknown name is kept as typed, #2715, others' unknown text dropped), else the row's own (not with `carrier_chosen`: Automatic), else `shipping_methods.carrier`, else one the method code spells. Site default and number shape stay read-time guesses.
 - An old row with `shipped_at` 0 takes the address's `ship_date` (noon) once that day comes.
-- Later `status`: a carrier service's `$opts['status']` (`pg_shipment_status_reported()`, not delivered) at `status_at`, on change, before arrival; `existing_only` (tracking job) adds no row, so a removed parcel stays removed.
+- Later `status`: a carrier service's `$opts['status']` (`pg_shipment_status_reported()`, not delivered) at `status_at`, on change, before arrival; the first one gives a bought label's parcel its `shipped_at` (`label-parcel-day-left.md`); `existing_only` (tracking job) adds no row, so a removed parcel stays removed.
 - `format_warning`: recomputed on each write against the carrier shown (named, else `pg_shipping_carrier()` with the default).
 
 ## What does the format warning check?
