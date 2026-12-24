@@ -365,6 +365,17 @@ function ws_ai_store_check($viewer, $type, $action, $record, $values)
             return lang('The return could not be found.');
         }
 
+        // A refund the order's currency cannot hold is refused here already.
+        if ((($values['status'] ?? '') === 'refunded') && (($record['status'] ?? '') === 'received') && isset($values['amount'])) {
+            $return = pg_return_load((int) $record['id']);
+            $plan = $return ? pg_return_refund_plan($return) : null;
+            $refusal = is_array($plan) ? pg_order_refund_amount_refusal($plan['order'], (int) round((float) $values['amount']), array($plan['remaining'], $plan['gift_card_owed'])) : '';
+
+            if ($refusal !== '') {
+                return $refusal;
+            }
+        }
+
         $status = (string) ($record['status'] ?? '');
 
         return ws_ai_store_return_refusal($status, (array) $values, pg_return_staff_actions($status, $record));

@@ -31,7 +31,7 @@ module: widgets_finish, widgets_cart, widgets_lists
 - An empty section takes its box along (`pg-hide-if-empty`), as `pg_cf_apply_section_bindings()` drops one: no empty card or margin.
 - Applied offers hidden by their own box are added above the design by the rule at the top, for the sizes they are hidden at.
 - The campaign gifts and Quick Add are read only where they are seen: `pg_sw_late()` leaves a marker, the finish pass builds the part once the conditions are decided. A cart showing neither runs 18 queries fewer.
-- The other widgets keep the box, but the product page's `product_lines`, `group_tree` and `keywords`, which keep a "Show only when" flag alone (#19927).
+- The product page's `product_lines`, `group_tree` and `keywords` do the same through the same function; before #19927 the box went, and `group_tree` printed nothing, as the widget looks for its name in the tree. The other widgets always kept the box.
 
 ## What does the canvas show?
 - The placed box, once, as the page. The box the widget adds by itself is not drawn on the canvas.
