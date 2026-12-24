@@ -66,8 +66,7 @@ function test_password_screens_hint_every_layout()
 			'new_password' => 'new-password', 'new_password_verify' => 'new-password'),
 		'get_set_password.php' => array('new_password' => 'new-password'),
 		'get_membership_entrance.php' => array(
-			'u' => 'username', 'p' => 'current-password', 'username' => 'username', 'email_address' => 'email',
-			'password' => 'new-password', 'password_verify' => 'new-password'),
+			'u' => 'username', 'p' => 'current-password', 'username' => 'username', 'email_address' => 'email'),
 	);
 
 	foreach ($hints as $file => $fields) {
@@ -82,8 +81,10 @@ function test_password_screens_hint_every_layout()
 	$source = password_manager_fields_source('get_membership_entrance.php');
 
 	foreach (array('password', 'password_verify') as $field) {
-		pg_assert_same(2, substr_count($source, "'type'=>'password', 'name'=>'$field', 'autocomplete'=>'new-password'"), "system layout: $field");
+		pg_assert_same(0, substr_count($source, "'type'=>'password', 'name'=>'$field'"), "system layout: $field is asked for after the link");
 	}
+
+	pg_assert_contains("'autocomplete' => 'new-password'", password_manager_fields_source('confirm_membership.php'), 'the page behind the link');
 }
 
 // A Set Password page's layout prints $system inside its form.

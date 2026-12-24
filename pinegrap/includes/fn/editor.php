@@ -23,7 +23,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // gets this editor too.
 // You can pass a $style_theme_name in order to override the activated theme that is loaded for the rich-text editor.
 // If a theme is currently being previewed, then that will be used instead of the style theme.
-// $media false leaves the media button (a player of another site) out, for a text whose printing drops every player.
+// $media false leaves the media button (a player of another site) out, for a text whose printing drops every player,
+// and with it the script its plugin loads from another site as soon as the editor opens.
 function get_wysiwyg_editor_code($editor_ids, $activate_editors = true, $folder_id = 0, $edit_region_dialog = false, $style_theme_name = '', $media = true)
 {
     // get values for page editor buttons from config table so that we will know which buttons to output
@@ -309,7 +310,7 @@ function get_wysiwyg_editor_code($editor_ids, $activate_editors = true, $folder_
                 image_previewText: " ",
                 removeButtons: "addFile,addImage",
                 removeDialogTabs: "image:Link",
-                removePlugins: "div,pagebreak,smiley,youtube' . $output_remove_sourcedialog_plugin . '",
+                removePlugins: "div,pagebreak,smiley,youtube' . ($media ? '' : ',oembed') . $output_remove_sourcedialog_plugin . '",
                 resize_dir: "vertical",
                 title: false,
                 ' . pg_ckeditor_safety_config() . '
@@ -981,9 +982,12 @@ function pg_rich_text_allow_list()
             'tr' => 1, 'td' => 1, 'th' => 1, 'colgroup' => 1, 'col' => 1,
         ),
 
-        // Attributes kept on every allowed element. Event handlers, id and name
-        // (DOM clobbering) and data-* hooks are not on the list and so are removed.
+        // Attributes kept on every allowed element. Event handlers, name and
+        // data-* hooks are not on the list and so are removed. An id is kept
+        // under a prefix of its own (_pg_rich_text_marks()), so a text never
+        // takes a name the page's scripts use (DOM clobbering).
         'attributes' => array(
+            'id' => 1,
             'class' => 1, 'style' => 1, 'title' => 1, 'dir' => 1, 'lang' => 1,
             'align' => 1, 'valign' => 1, 'width' => 1, 'height' => 1, 'border' => 1,
             'cellpadding' => 1, 'cellspacing' => 1, 'colspan' => 1, 'rowspan' => 1,
@@ -1044,6 +1048,12 @@ function pg_rich_text_allow_list()
  * user content (rel="nofollow ugc noopener"). An unknown profile is treated
  * as 'visitor'.
  *
+ * A mark (the editor's Anchor button, an old <a name>, an id typed in the
+ * source) is printed as id="t-<name>" by both, and the links to it inside
+ * the same text follow (_pg_rich_text_marks()). 'editor' is the staff
+ * allow-list with marks and their links as typed: for a text that goes into
+ * the staff's editor or is stored by them, never for one that is printed.
+ *
  * $removed, when passed, is filled with what was taken out, by name and
  * count, never the removed text itself: 'tags' (tag => count: dropped with
  * their content or unwrapped), 'attributes' (attribute => count; a style
@@ -1082,7 +1092,11 @@ function pg_sanitize_rich_text($content, $profile = 'visitor', &$removed = null)
     }
 
     $wrapper = $body->firstChild;
-    _pg_sanitize_rich_text_children($body, $profile !== 'staff', $removed);
+    _pg_sanitize_rich_text_children($body, ($profile !== 'staff') && ($profile !== 'editor'), $removed);
+
+    if ($profile !== 'editor') {
+        _pg_rich_text_marks($body, $removed);
+    }
 
     // A stray closing tag in the input ends the wrapper early and leaves the
     // rest as siblings of it; both parts are kept.
@@ -1096,6 +1110,20 @@ function pg_sanitize_rich_text($content, $profile = 'visitor', &$removed = null)
         } else {
             $output .= pg_dom_html($node);
         }
+    }
+
+    // libxml percent-encodes a link's name and address; the staff's editor
+    // gets a mark and the links to it back in the letters they were typed in.
+    if ($profile === 'editor') {
+        $output = _pg_rich_text_rewrite_names($output, function ($attribute, $value) {
+            if (($attribute === 'id') || (($attribute === 'href') && (substr($value, 0, 1) !== '#'))) {
+                return $value;
+            }
+
+            $typed = rawurldecode(html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+
+            return (preg_match('//u', $typed) === 1) ? htmlspecialchars($typed, ENT_COMPAT, 'UTF-8') : $value;
+        });
     }
 
     // libxml percent-encodes the {path} placeholder that
@@ -1197,6 +1225,9 @@ function _pg_sanitize_rich_text_children($parent, $visitor = true, &$removed = n
                         $removed['attributes']['style'] = (isset($removed['attributes']['style']) ? $removed['attributes']['style'] : 0) + 1;
                     }
                 }
+            } elseif (($name == 'id') || (($name == 'name') && ($tag == 'a'))) {
+                // The name of a mark; _pg_rich_text_marks() writes its printed form.
+                $keep = (pg_rich_text_mark_name($value) !== '');
             } elseif (isset($allowed_attributes[$name])) {
                 $keep = ($name != 'style') || _pg_rich_text_style_is_safe($value);
             } elseif (isset($rules['tag_attributes'][$tag][$name])) {
@@ -1218,6 +1249,195 @@ function _pg_sanitize_rich_text_children($parent, $visitor = true, &$removed = n
 
         _pg_sanitize_rich_text_children($child, $visitor, $removed);
     }
+}
+
+/**
+ * The one form of a mark's name, for the mark, for the links to it and for
+ * an address that names it: letters and digits of every alphabet, "-" and
+ * "_", any run of other characters one "-", at most 100 characters. The
+ * prefix a printed mark carries is taken off, so a text filtered twice reads
+ * the same. '' for a name without a letter or a digit. cleanName() in
+ * assets/js/pg_text_marks.js is its twin. Pure.
+ *
+ * @param string $name
+ * @return string
+ */
+function pg_rich_text_mark_name($name)
+{
+    $name = rawurldecode((string) $name);
+
+    if (preg_match('//u', $name) !== 1) {
+        return '';
+    }
+
+    // One letter typed in two ways (a composed and a decomposed one) is one
+    // name; without ext/intl each stays as typed.
+    if (class_exists('Normalizer')) {
+        $composed = Normalizer::normalize($name, Normalizer::FORM_C);
+        $name = is_string($composed) ? $composed : $name;
+    }
+
+    $name = preg_replace('/^[\s\p{Z}]+|[\s\p{Z}]+$/u', '', $name);
+    $name = preg_replace('/[^\p{L}\p{M}\p{N}_-]+/u', '-', (string) $name);
+    $name = preg_replace('/^t-(?=.*[\p{L}\p{N}])/u', '', (string) $name);
+
+    if (!preg_match('/^.{0,99}[\p{L}\p{N}]/u', (string) $name)) {
+        return '';
+    }
+
+    return preg_replace('/^(.{100}).*$/u', '$1', $name);
+}
+
+// The marks of a filtered text in their printed form: the first element of a
+// name gets id="t-<name>", a later one of the same name loses it, and a link
+// inside the text that names a mark follows. A link to anything the text does
+// not hold is left as typed. $removed counts the names that went.
+function _pg_rich_text_marks($body, &$removed)
+{
+    $elements = array();
+
+    // The live list is copied before attributes change.
+    foreach ($body->getElementsByTagName('*') as $element) {
+        $elements[] = $element;
+    }
+
+    $marks = array();
+    $other_names = array();
+
+    foreach ($elements as $element) {
+        if (!$element->hasAttribute('id') && !$element->hasAttribute('name')) {
+            continue;
+        }
+
+        $id = pg_rich_text_mark_name($element->getAttribute('id'));
+        $name = pg_rich_text_mark_name($element->getAttribute('name'));
+        $mark = ($id !== '') ? $id : $name;
+        $element->removeAttribute('id');
+        $element->removeAttribute('name');
+
+        if (($mark === '') || isset($marks['#' . $mark])) {
+            $removed['attributes']['id'] = (isset($removed['attributes']['id']) ? $removed['attributes']['id'] : 0) + 1;
+            continue;
+        }
+
+        $marks['#' . $mark] = $mark;
+        $element->setAttribute('id', 't-' . $mark);
+
+        if (($name !== '') && ($name !== $mark) && !isset($other_names['#' . $name])) {
+            $other_names['#' . $name] = $mark;
+        }
+    }
+
+    // A mark whose id and name differ is reached by both.
+    $marks += $other_names;
+
+    foreach ($marks ? $elements : array() as $element) {
+        $href = ($element->nodeName === 'a') ? trim($element->getAttribute('href')) : '';
+
+        if (($href === '') || ($href[0] !== '#')) {
+            continue;
+        }
+
+        $name = '#' . pg_rich_text_mark_name(substr($href, 1));
+
+        if (isset($marks[$name])) {
+            $element->setAttribute('href', '#t-' . $marks[$name]);
+        }
+    }
+}
+
+/**
+ * A text printed by pg_sanitize_rich_text() with the names of its marks as
+ * they are typed: the prefix off the marks and off the links to them. For a
+ * text changed where it is shown and stored from there. Pure.
+ *
+ * @param string $html
+ * @return string
+ */
+function pg_rich_text_marks_typed($html)
+{
+    $html = (string) $html;
+
+    $marks = array();
+
+    _pg_rich_text_rewrite_names($html, function ($attribute, $value) use (&$marks) {
+        if (($attribute === 'id') && (strncmp($value, 't-', 2) === 0)) {
+            $marks['#' . $value] = substr($value, 2);
+        }
+
+        return $value;
+    });
+
+    return !$marks ? $html : _pg_rich_text_rewrite_names($html, function ($attribute, $value) use ($marks) {
+        // libxml percent-encodes the address of a link.
+        $name = ($attribute === 'href') ? rawurldecode($value) : '#' . $value;
+
+        if (($attribute === 'name') || !isset($marks[$name])) {
+            return $value;
+        }
+
+        return (($attribute === 'href') ? '#' : '') . $marks[$name];
+    });
+}
+
+/**
+ * Rewrites the id, name and href values of a text the filter wrote. Every tag
+ * is read attribute by attribute, so what looks like one of them inside the
+ * value of another attribute is not taken for one. Only a value in double
+ * quotes is handed over, and $rewrite answers with a value escaped for them.
+ *
+ * @param string   $html
+ * @param callable $rewrite function ($attribute, $value): the new value
+ * @return string
+ */
+function _pg_rich_text_rewrite_names($html, $rewrite)
+{
+    $attribute = '\s+([^\s"\'<>\/=]++)(?:=(?:"([^"]*+)"|\'[^\']*+\'))?+';
+
+    $written = preg_replace_callback('/<[a-z][a-z0-9]*+(?:' . $attribute . ')++/i', function ($tag) use ($attribute, $rewrite) {
+        return preg_replace_callback('/' . $attribute . '/', function ($found) use ($rewrite) {
+            if (!isset($found[2]) || !in_array($found[1], array('id', 'name', 'href'), true)) {
+                return $found[0];
+            }
+
+            return ' ' . $found[1] . '="' . $rewrite($found[1], $found[2]) . '"';
+        }, $tag[0]);
+    }, $html);
+
+    return is_string($written) ? $written : $html;
+}
+
+/**
+ * The script that leads an address naming #name to the mark of a text
+ * (assets/js/pg_text_marks.js), for a page that prints one; any other page
+ * gets nothing. Asked in the page's last pass (pg_tr_finalize()), once every
+ * widget, region and shared component is drawn in.
+ *
+ * @param string      $content page HTML
+ * @param string|null $src     the script's address; null builds it from the
+ *                             software directory and the file's time
+ * @return string
+ */
+function pg_rich_text_marks_inject($content, $src = null)
+{
+    if ((strpos($content, ' id="t-') === false)
+        || !preg_match('/<[a-z][^<>]*\sid="t-[^"]/i', $content)
+        || (strpos($content, '/assets/js/pg_text_marks.js') !== false)) {
+        return $content;
+    }
+
+    if ($src === null) {
+        $src = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_text_marks.js?v='
+             . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_text_marks.js');
+    }
+
+    $file = '<script src="' . h($src) . '" defer></script>' . "\n";
+
+    // The last </body>: an earlier one can belong to markup the page shows
+    // as text or carries in an attribute.
+    $body = strripos($content, '</body>');
+
+    return ($body !== false) ? substr_replace($content, $file, $body, 0) : $content . $file;
 }
 
 // The declarations of a style attribute that have a property and a value.

@@ -2602,6 +2602,38 @@ function pg_order_card_data_sweep(): int
 }
 
 
+/**
+ * The zones of an address that every product allows, in the address's own
+ * order, so the zone charged does not follow the order a product's zones
+ * were stored in. Pure.
+ *
+ * @param array $destination_zones get_valid_zones_for_destination()
+ * @param array $product_zones     one list of zone ids for each cart line
+ * @return array zone ids; none without a line
+ */
+function pg_shipping_zones_shared(array $destination_zones, array $product_zones)
+{
+    if (!$product_zones) {
+        return array();
+    }
+
+    foreach ($product_zones as $zones) {
+        $destination_zones = array_intersect($destination_zones, $zones);
+    }
+
+    return array_values($destination_zones);
+}
+
+/**
+ * The shipping zones a recipient's cart lines may be sent by to an address,
+ * the first one being the one that is charged
+ * (pg_shipping_zones_shared()).
+ *
+ * @param int|string $ship_to_id
+ * @param string     $country_code
+ * @param string     $state_code
+ * @return int[] zone ids
+ */
 function get_valid_zones($ship_to_id, $country_code, $state_code)
 {
     // get all products in cart for this ship to
@@ -2618,7 +2650,7 @@ function get_valid_zones($ship_to_id, $country_code, $state_code)
     }
     $zones_for_order_items = array();
     // loop through all order items
-    foreach ($order_items as $key => $product_id) {
+    foreach ($order_items as $product_id) {
         $zones_for_order_item = array();
         // get all allowed zones for this order item
         $query = "SELECT zone_id
@@ -2630,23 +2662,10 @@ function get_valid_zones($ship_to_id, $country_code, $state_code)
         while ($row = mysqli_fetch_assoc($result)) {
             $zones_for_order_item[] = $row['zone_id'];
         }
-        // if this is the first order item, load $zones_for_order_items array with values
-        if ($key == 0) {
-            $zones_for_order_items = $zones_for_order_item;
-        }
-        // set zones for order items to only allowed zones from past order items and allowed zones for this order item
-        $zones_for_order_items = array_intersect($zones_for_order_items, $zones_for_order_item);
+        $zones_for_order_items[] = $zones_for_order_item;
     }
-    $zones_for_destination = get_valid_zones_for_destination($country_code, $state_code);
-    $zones = array();
-    // loop through all valid zones for order items
-    foreach ($zones_for_order_items as $zone_id) {
-        // if zone is also valid for destination, then zone is valid
-        if (in_array($zone_id, $zones_for_destination) == true) {
-            $zones[] = $zone_id;
-        }
-    }
-    return $zones;
+
+    return pg_shipping_zones_shared(get_valid_zones_for_destination($country_code, $state_code), $zones_for_order_items);
 }
 /**
  * The shipping zones an address falls in, in the order they apply
@@ -2741,11 +2760,95 @@ function pg_cart_restore_joins($line)
     return true;
 }
 
+/**
+ * The units a cart needs once a saved line is back in it: both lists added up
+ * by product. Pure.
+ *
+ * @param array $cart  product id => array('quantity', 'total') (pg_stock_pickup_cart_needs())
+ * @param array $saved the saved line's own (pg_stock_pickup_line_needs())
+ * @return array
+ */
+function pg_cart_restore_needs(array $cart, array $saved)
+{
+    foreach ($saved as $product_id => $need) {
+        if (isset($cart[$product_id])) {
+            $cart[$product_id]['quantity'] += $need['quantity'];
+        } else {
+            $cart[$product_id] = $need;
+        }
+    }
+
+    return $cart;
+}
+
+/**
+ * Whether a location covers the cart with a saved line back in it, as a
+ * function of the location id: pg_stock_pickup_cart_covers(), which reads the
+ * lines in the cart alone, with the saved line's units added.
+ *
+ * @param array $line the saved line: order_id, product_id, quantity,
+ *                    inventory, backorder, inventory_quantity
+ * @return callable function (int $location_id): bool
+ */
+function pg_cart_restore_covers(array $line)
+{
+    if (pg_bundles_ready() && pg_bundle_ids_among(array($line['product_id']))) {
+        $line['components'] = pg_bundle_items((int) $line['product_id']);
+    }
+
+    $order_id = (int) $line['order_id'];
+    $needs = pg_cart_restore_needs(pg_stock_pickup_cart_needs($order_id), pg_stock_pickup_line_needs(array($line)));
+    $rows_by_product = array();
+
+    foreach (array_keys($needs) as $product_id) {
+        $rows_by_product[$product_id] = pg_stock_rows($product_id);
+    }
+
+    return function ($location_id) use ($needs, $rows_by_product, $order_id) {
+        return pg_stock_pickup_covers($needs, $rows_by_product, (int) $location_id, pg_stock_default_location(),
+            pg_stock_hold_held_for(array_keys($needs), (int) $location_id, $order_id));
+    };
+}
+
+/**
+ * The location the cart check will count at once a saved line is back
+ * (pg_stock_pickup_cart_location()). A recipient whose every line is saved is
+ * not sent anything yet, so that function finds no shipping method left to
+ * choose; the line's return makes it a recipient again, and an open pickup
+ * place may cover the cart then.
+ *
+ * @param int      $order_id
+ * @param int      $ship_to_id the saved line's recipient, 0 for none
+ * @param callable $covers     pg_cart_restore_covers()
+ * @return int 0 without locations
+ */
+function pg_cart_restore_location($order_id, $ship_to_id, $covers)
+{
+    $order_id = (int) $order_id;
+    $location_id = pg_stock_pickup_cart_location($order_id, $covers);
+
+    if (($location_id <= 0) || ((int) $ship_to_id <= 0) || $covers($location_id)
+        || ((int) db_value("SELECT stock_location_id FROM orders WHERE id = '" . $order_id . "'") > 0)) {
+        return $location_id;
+    }
+
+    // The rule of pg_stock_pickup_method_open(): no recipient names a method
+    // that exists, and none is complete.
+    $chosen = (int) db_value(
+        "SELECT COUNT(*)
+        FROM ship_tos
+        LEFT JOIN shipping_methods ON ship_tos.shipping_method_id = shipping_methods.id
+        WHERE (ship_tos.order_id = '" . $order_id . "') AND ((shipping_methods.id IS NOT NULL) OR (ship_tos.complete = '1'))");
+
+    return ($chosen === 0) ? pg_stock_pickup_pick_place($location_id, pg_stock_pickup_open_places(), $covers) : $location_id;
+}
+
 // The name of a saved line's product when the stock left beside the lines in
-// the cart cannot cover it, '' when the line can come back.
+// the cart cannot cover it, '' when the line can come back. Counted where the
+// cart check counts, so a line only a pickup place holds comes back.
 function pg_cart_restore_unavailable($order_item_id)
 {
-    $line = db_item("SELECT order_items.order_id, order_items.product_id, order_items.product_name, order_items.quantity,
+    $line = db_item("SELECT order_items.order_id, order_items.ship_to_id, order_items.product_id, order_items.product_name, order_items.quantity,
             products.id AS found, products.short_description, products.enabled,
             products.inventory, products.inventory_quantity, products.backorder, products.minimum_quantity
         FROM order_items
@@ -2772,7 +2875,18 @@ function pg_cart_restore_unavailable($order_item_id)
         return '';
     }
 
-    $at_location = pg_stock_quantity_at($line['product_id'], pg_stock_order_location((int) $line['order_id']), $line['inventory_quantity']);
+    $location_id = 0;
+
+    if (pg_stock_has_locations()) {
+        $covers = pg_cart_restore_covers($line);
+        $location_id = pg_cart_restore_location($line['order_id'], $line['ship_to_id'], $covers);
+
+        if (($location_id > 0) && $covers($location_id)) {
+            return '';
+        }
+    }
+
+    $at_location = pg_stock_quantity_at($line['product_id'], $location_id, $line['inventory_quantity']);
     $stock = (int) (($at_location !== null) ? $at_location : $line['inventory_quantity']);
     $in_cart = (int) db_value("SELECT COALESCE(SUM(quantity), 0) FROM order_items
         WHERE (order_id = '" . (int) $line['order_id'] . "') AND (product_id = '" . (int) $line['product_id'] . "')" . pg_order_item_active_sql());
@@ -7866,17 +7980,17 @@ function pg_special_offer_code_running($special_offer_code)
 /**
  * What a cart view does with the special offer code a link left in the
  * session (?o=, an affiliate's or a referral link): 'none' without a code,
- * 'wait' while the visitor has no order (the code stays in the session),
- * 'write' when one of its offers runs today, 'drop' otherwise. A dropped
- * code is not written, so it never replaces the code already applied with
- * one that gives no discount and stops the checkout. Pure.
+ * 'write' when one of its offers runs today, 'wait' while the visitor has no
+ * order or the offer does not run yet, 'drop' otherwise. A dropped code is
+ * not written, so it never replaces the code already applied with one that
+ * gives no discount and stops the checkout. Pure.
  *
  * @param string $code     $_SESSION['ecommerce']['special_offer_code']
  * @param int    $order_id $_SESSION['ecommerce']['order_id']
- * @param bool   $running  pg_special_offer_code_running($code)
+ * @param string $state    pg_offers_state() of the code's offers
  * @return string 'none', 'wait', 'write' or 'drop'
  */
-function pg_session_offer_code_step($code, $order_id, $running)
+function pg_session_offer_code_step($code, $order_id, $state)
 {
     if (!is_string($code) || (trim($code) === '')) {
         return 'none';
@@ -7884,30 +7998,51 @@ function pg_session_offer_code_step($code, $order_id, $running)
     if ((int) $order_id <= 0) {
         return 'wait';
     }
-    return $running ? 'write' : 'drop';
+    if ($state === 'running') {
+        return 'write';
+    }
+    return ($state === 'later') ? 'wait' : 'drop';
 }
 
 /**
  * Moves the special offer code a link left in the session onto the
- * visitor's order (pg_session_offer_code_step()). Every cart view calls it
- * before apply_offers_to_cart(): the classic cart and express order pages
- * and the designer's cart and express order widgets.
+ * visitor's order (pg_session_offer_code_step()). A code whose offer does
+ * not run yet waits beside the cart, in a place of its own, so that a later
+ * link's code is taken meanwhile (pg_cart_waiting_offer_code_look()). The
+ * shopper is not told of it: no page shows an offer before it starts. Every
+ * cart view calls this before apply_offers_to_cart(): the classic cart and
+ * express order pages and the designer's cart and express order widgets. The
+ * classic pages open a cart that comes back by itself here, before they read
+ * it; the widgets have done so by now (pg_cart_link_note_add()).
  *
  * @return void
  */
 function pg_cart_take_session_offer_code()
 {
+    pg_cart_saved_on_page(new liveform(empty($_SESSION['ecommerce']['express_order_page_id']) ? 'shopping_cart' : 'express_order'));
     $code = $_SESSION['ecommerce']['special_offer_code'] ?? '';
     $order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
     $code = is_string($code) ? trim($code) : '';
-    $running = ($code !== '') && ($order_id > 0) && pg_special_offer_code_running($code);
-    $step = pg_session_offer_code_step($code, $order_id, $running);
+    if (($code === '') && !isset($_SESSION['ecommerce']['waiting_offer_code'])) {
+        unset($_SESSION['ecommerce']['special_offer_code']);
+        return;
+    }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_offer_code.php');
+    $step = pg_session_offer_code_step($code, $order_id, (($code !== '') && ($order_id > 0)) ? pg_special_offer_code_state($code) : '');
     if ($step == 'write') {
         db_q("UPDATE orders SET special_offer_code = ? WHERE id = ?", array($code, (string) $order_id)) or output_error(lang('Query failed.'));
+        unset($_SESSION['ecommerce']['waiting_offer_code']);
+    } else if (($step == 'wait') && ($order_id > 0)) {
+        $_SESSION['ecommerce']['waiting_offer_code'] = array(
+            'code'       => $code,
+            'order_id'   => $order_id,
+            'order_code' => (string) db_value("SELECT special_offer_code FROM orders WHERE id = '" . $order_id . "'")
+        );
     }
-    if (($step == 'write') || ($step == 'drop') || (($step == 'none') && isset($_SESSION['ecommerce']['special_offer_code']))) {
+    if (($step != 'wait') || ($order_id > 0)) {
         unset($_SESSION['ecommerce']['special_offer_code']);
     }
+    pg_cart_waiting_offer_code_look($order_id);
 }
 // Create function that is responsible for updating and applying offers to an order.
 function apply_offers_to_cart()
@@ -9799,6 +9934,8 @@ function add_pending_offers($liveform, $redirect = true)
 }
 function initialize_order()
 {
+    // A visit without a cart goes on with the one the visitor left.
+    pg_cart_saved_before_write();
     // If the visitor already has an order in the session, then use it. We have already verified
     // the status of the order in init.php, to make sure it is still incomplete, so we don't need
     // to do that here.
@@ -9816,6 +9953,7 @@ function initialize_order()
             // as text the order was rewritten (with '', warning 1366) on every change.
             if ($order && (((int) $order['user_id'] !== (int) USER_ID) || ((int) $order['contact_id'] !== (int) USER_CONTACT_ID))) {
                 db_q("UPDATE orders SET user_id = ?, contact_id = ? WHERE id = ?", array((int) USER_ID, (int) USER_CONTACT_ID, (int) $_SESSION['ecommerce']['order_id']));
+                pg_cart_saved_remember();
             }
         }
         // Otherwise the visitor does not have an active order in session, so create order.
@@ -9913,6 +10051,7 @@ function initialize_order()
             $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''), (string) $_SESSION['software']['visitor_id'])) or output_error(lang('Query failed.'));
         }
     }
+    pg_cart_saved_after_write();
 }
 function get_price_range($product_group_id, $discounted_product_prices)
 {
@@ -11496,6 +11635,30 @@ function check_inventory($liveform)
         }
     }
 }
+/**
+ * The places a cart line gets on an event's date, after the lines before it
+ * took theirs: two recipients who reserve one date are two lines, and the
+ * date's places are shared by them. What the line gets is added to $taken.
+ * Pure.
+ *
+ * @param array $taken    places the lines before took, kept between the calls
+ * @param mixed $event_id
+ * @param int   $date     the date the places are counted on
+ *                        (pg_stock_notify_event_date())
+ * @param mixed $wanted   the line's quantity
+ * @param mixed $spots    the date's places left before any line
+ * @return int 0 when none is left
+ */
+function pg_cart_reservation_take(array &$taken, $event_id, $date, $wanted, $spots)
+{
+    $key = (int) $event_id . ':' . (int) $date;
+    $before = isset($taken[$key]) ? $taken[$key] : 0;
+    $allowed = max(0, min((int) $wanted, (int) $spots - $before));
+    $taken[$key] = $before + $allowed;
+
+    return $allowed;
+}
+
 // create function for checking if calendar event reservations are still valid and available for all order items in order
 function check_reservations($liveform)
 {
@@ -11539,8 +11702,12 @@ function check_reservations($liveform)
 
                 (order_items.order_id = ?)" . pg_order_item_active_sql() . "
 
-                AND (order_items.calendar_event_id != '0')";
+                AND (order_items.calendar_event_id != '0')
+
+            ORDER BY order_items.id ASC";
         $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error(lang('Query failed.'));
+        // Places the lines before took, by event and date.
+        $taken = array();
         $reservation_order_items = array();
         // loop through reservation order items in order to add them to array
         while ($row = mysqli_fetch_assoc($result)) {
@@ -11590,17 +11757,24 @@ function check_reservations($liveform)
                 $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because it is no longer available.', 'vars' => array(h($product_description)))));
                 // else reservations are enabled so if reservations are limited, then check if there are available spots
             } else if ($calendar_event['limit_reservations'] == 1) {
+                $allowed_spots = pg_cart_reservation_take($taken, $reservation_order_item['calendar_event_id'],
+                    pg_stock_notify_event_date($calendar_event, $reservation_order_item['recurrence_number']),
+                    $reservation_order_item['quantity'], $calendar_event['number_of_remaining_spots']);
                 // if there are no remaining spots, then remove order item and add notice
                 if ($calendar_event['number_of_remaining_spots'] == 0) {
                     remove_order_item($reservation_order_item['id']);
                     $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because it is no longer available.', 'vars' => array(h($product_description)))) . ' ' . $calendar_event['no_remaining_spots_message']);
-                    // else there are remaining spots, so if the quantity is greater than the number of remaining spots,
+                    // else the lines before this one took every remaining spot, so remove order item and add notice
+                } else if (($allowed_spots == 0) && ($reservation_order_item['quantity'] > 0)) {
+                    remove_order_item($reservation_order_item['id']);
+                    $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because the availabilty of the item is currently limited.', 'vars' => h($product_description))));
+                    // else there are remaining spots, so if the quantity is greater than the number of spots left for this line,
                     // then adjust quantity for order item and add notice
-                } else if ($reservation_order_item['quantity'] > $calendar_event['number_of_remaining_spots']) {
+                } else if ($reservation_order_item['quantity'] > $allowed_spots) {
                     $query = "UPDATE order_items SET quantity = ? WHERE id = ?";
-                    $result = db_q($query, array((string) $calendar_event['number_of_remaining_spots'], (string) $reservation_order_item['id'])) or output_error(lang('Query failed.'));
+                    $result = db_q($query, array((string) $allowed_spots, (string) $reservation_order_item['id'])) or output_error(lang('Query failed.'));
                     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
-                    pg_pfu_quantity_lowered($reservation_order_item['id'], $reservation_order_item['quantity'], $calendar_event['number_of_remaining_spots']);
+                    pg_pfu_quantity_lowered($reservation_order_item['id'], $reservation_order_item['quantity'], $allowed_spots);
                     // if there is a ship to and it is complete, then update shipping cost for ship to
                     if (($reservation_order_item['ship_to_id'] != '') && ($reservation_order_item['ship_to_complete'] == 1)) {
                         require_once(PG_FUNCTIONS_DIR . '/shipping.php');
@@ -15204,6 +15378,9 @@ function _order_has_shipped($order_id)
  *                            'bookings' => bookings point at their deposit
  *                            order (pg_booking_deposit_ready());
  *                            'order_id' => ask about this order alone;
+ *                            'outside' => orders.erp_invoiced_outside
+ *                            exists: an order invoiced outside Pinegrap is
+ *                            left out as one invoiced here is;
  *                            'limit' => orders placed before it are left
  *                            out, 0 (not known) leaves out every order
  * @return string
@@ -15219,6 +15396,7 @@ function pg_offline_payment_cancel_sql($cancel_before, $on_account, $limit, $cod
             AND (orders.status = 'complete')
             AND (orders.order_date < '" . (int) $cancel_before . "')
             AND (COALESCE(orders.erp_invoice_id, 0) = 0)
+            " . (!empty($facts['outside']) ? 'AND (orders.erp_invoiced_outside = 0)' : '') . "
             " . ($on_account ? 'AND (orders.erp_on_account = 0)' : '') . "
             " . ($cod_event_on ? 'AND NOT ' . pg_order_is_cod_sql(true, $on_account) : '') . "
             AND NOT EXISTS (SELECT 1 FROM shipping_tracking_numbers WHERE (shipping_tracking_numbers.order_id = orders.id) AND (TRIM(shipping_tracking_numbers.number) != ''))

@@ -5261,8 +5261,9 @@ function pg_visitor_enum_lists($type, $value)
  * carries utm tags matches only a visit with the same source, medium and
  * campaign: the tags are written on the row it finds, so a second person
  * behind one address (an office, a phone operator) took the first one's visit
- * and gave it their own campaign. A request without tags is matched as
- * before. Pure.
+ * and gave it their own campaign. A medium beside a tracking code counts
+ * without a source too (pg_visitor_code_tags()). A request without tags is
+ * matched as before. Pure.
  *
  * @param string $ip_address
  * @param int    $since
@@ -5282,7 +5283,7 @@ function pg_visitor_same_visit_query($ip_address, $since, $tracking_code, $affil
             AND (affiliate_code = ?)";
     $values = array((string) $ip_address, (string) $since, (string) $tracking_code, (string) $affiliate_code);
 
-    if ((string) ($utm['utm_source'] ?? '') !== '') {
+    if (((string) ($utm['utm_source'] ?? '') !== '') || ((string) ($utm['utm_medium'] ?? '') !== '')) {
         foreach (array('utm_source', 'utm_medium', 'utm_campaign') as $tag) {
             $sql .= "
             AND (" . $tag . " = ?)";
@@ -5294,6 +5295,44 @@ function pg_visitor_same_visit_query($ip_address, $since, $tracking_code, $affil
     return array($sql . "
         ORDER BY stop_timestamp DESC
         LIMIT 1", $values);
+}
+
+/**
+ * The utm tags a request without utm_source gives its visit through its
+ * tracking code, null for none. A medium beside a code counts without a
+ * source: a campaign e-mail's links carry their code and utm_medium=email.
+ * That medium belongs to its code, so another code without one drops it, else
+ * a poster's visit after an e-mail's read as an e-mail one. Tags that came
+ * with a source stay. Pure.
+ *
+ * @param array  $get     the request's query
+ * @param array  $session the visit's tags so far, utm_source and utm_medium
+ * @param string $earlier the code the visitor carried before this request
+ * @return array|null the five tags
+ */
+function pg_visitor_code_tags(array $get, array $session, $earlier)
+{
+    $read = function ($name) use ($get) {
+        return (isset($get[$name]) && is_string($get[$name])) ? trim($get[$name]) : '';
+    };
+
+    if (($read('t') === '') || ($read('utm_source') !== '')) {
+        return null;
+    }
+
+    $tags = array('utm_source' => '', 'utm_medium' => '', 'utm_campaign' => '', 'utm_term' => '', 'utm_content' => '');
+
+    if ($read('utm_medium') !== '') {
+        foreach (array_keys($tags) as $name) {
+            $tags[$name] = $read($name);
+        }
+
+        return $tags;
+    }
+
+    $medium_of_code = ((string) ($session['utm_source'] ?? '') === '') && ((string) ($session['utm_medium'] ?? '') !== '');
+
+    return ($medium_of_code && ($read('t') !== (string) $earlier)) ? $tags : null;
 }
 
 // The visitor's row in visitors for this request: opened or found again, with
@@ -5314,10 +5353,18 @@ function init_tracking()
 	}
 
 	$referring_search_engine = '';
+	// The last campaign names the visit: a code in the address of a request
+	// that belongs to an open visit is written on that visit below. One that
+	// only comes back from the cookie is no new campaign.
+	$visit_is_open = !empty($_SESSION['software']['visitor_id']);
+	$code_arrived = false;
+	$code_tags = null;
 	// if there is a tracking code in the query string, then store tracking code in session and cookie (overwrite existing cookie, if there is one)
 	if (isset($_GET['t']) && $_GET['t'])
 	{
 		$tracking_code = trim($_GET['t']);
+		$code_arrived = ($tracking_code !== '');
+		$code_tags = pg_visitor_code_tags($_GET, $_SESSION['software'] ?? array(), (string) get_tracking_code());
 		$_SESSION['software']['tracking_code'] = $tracking_code;
 		// If we have not already retrieved the tracking code duration from the db, then get it.
 		// Tracking code duration is the number of days that tracking code should be stored.
@@ -5468,6 +5515,16 @@ function init_tracking()
 			}
 		}
 		$_SESSION['software']['cookie_id'] = $cookie_id;
+		$update_utm = true;
+	}
+	// The tags of a code alone stay out of the cookies table: a later visit
+	// that only brings the code back did not come by that e-mail.
+	else if ($code_tags !== null)
+	{
+		foreach ($code_tags as $tag => $value)
+		{
+			$_SESSION['software'][$tag] = $value;
+		}
 		$update_utm = true;
 		// Otherwise, there are no utm tags in the URL, so if we have not looked for utm tags in a
 		// cookie yet for this session and there is a cookie, then do that, so they will be available
@@ -5772,6 +5829,13 @@ function init_tracking()
 			pg_record_visitor_session();
 		}
 	}
+	// A visit found or opened by this request carries the code already.
+	if ($visit_is_open && $code_arrived)
+	{
+		// The column keeps 100 characters.
+		db_q("UPDATE visitors SET tracking_code = ?, stop_timestamp = UNIX_TIMESTAMP() WHERE id = ?", array(
+			mb_substr($tracking_code, 0, 100, 'UTF-8'), (string) $_SESSION['software']['visitor_id']));
+	}
 	// If the utm tags for the visitor or order should be updated, then do that.
 	if ($update_utm)
 	{
@@ -5819,6 +5883,12 @@ function init_tracking()
 	// page prints anything (its cookie is a header); the visit row follows
 	// in update_visitor_page_data().
 	pg_lead_request_browser();
+
+	// The journey keeps its own copy of the visit's channel and campaign.
+	if ($visit_is_open && ($code_arrived || !empty($_GET['utm_source'])))
+	{
+		pg_lead_visit_campaign($_SESSION['software']['visitor_id']);
+	}
 }
 
 function update_visitor_page_data($page_name, $page_id = 0)

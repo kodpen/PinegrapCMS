@@ -19,6 +19,19 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_link_owner.php');
 
+// The classic pages' link and what it runs: retrieve_order() opens the order
+// with pg_cart_link_open(), as a cart that comes back by itself does.
+function cart_link_open_source()
+{
+	$retrieve = file_get_contents(PG_FUNCTIONS_DIR . '/retrieve_order.php');
+	pg_assert_true(strpos($retrieve, 'pg_cart_link_open(') !== false, 'retrieve_order() opens the order');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/cart_link_owner.php');
+	$start = (int) strpos($source, 'function pg_cart_link_open(');
+
+	return substr($source, $start, (int) strpos($source, "\n}\n", $start) - $start);
+}
+
 // A signed-in opener takes the order over; the same account on another
 // device writes nothing.
 function test_cart_link_owner_signed_in_opener()
@@ -52,7 +65,7 @@ function test_cart_link_owner_wired_into_both_entry_points()
 	$ecommerce = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 	pg_assert_true(strpos($ecommerce, "db_q(\"UPDATE orders SET user_id = ?, contact_id = ? WHERE id = ?\"") !== false, 'initialize_order() rebinds a session order');
 
-	$retrieve = file_get_contents(PG_FUNCTIONS_DIR . '/retrieve_order.php');
+	$retrieve = cart_link_open_source();
 	pg_assert_true(strpos($retrieve, 'pg_cart_link_take_over(') !== false, 'retrieve_order() takes the order over');
 
 	$widget = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_express_order.php');
@@ -237,15 +250,17 @@ function test_cart_link_reset_billing_keeps_the_gift_cards_of_the_same_account()
 // Both entry points hand the take-over's answer to the reset.
 function test_cart_link_gift_cards_wired_into_both_entry_points()
 {
-	foreach (array('/retrieve_order.php', '/includes/fn/widgets_express_order.php') as $file) {
-		$code = file_get_contents(PG_FUNCTIONS_DIR . $file);
+	foreach (array(
+		'/retrieve_order.php'                    => cart_link_open_source(),
+		'/includes/fn/widgets_express_order.php' => file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_express_order.php'),
+	) as $file => $code) {
 		pg_assert_true((bool) preg_match('/\$own_cart = pg_cart_link_take_over\(([^()]+)\);.*pg_cart_link_reset_billing\(\1, \$own_cart\);/s', $code), $file . ' tells the reset whose cart it is');
 	}
 }
 
 function test_cart_link_reset_billing_wired_into_both_entry_points()
 {
-	$retrieve = file_get_contents(PG_FUNCTIONS_DIR . '/retrieve_order.php');
+	$retrieve = cart_link_open_source();
 	pg_assert_true(strpos($retrieve, 'pg_cart_link_reset_billing(') !== false, 'retrieve_order() clears the billing details');
 
 	$widget = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_express_order.php');
@@ -281,7 +296,7 @@ function test_cart_link_visit_columns()
 // e-mail kept the builder's address and the visit report missed it.
 function test_cart_link_visit_wired_into_both_entry_points()
 {
-	$retrieve = file_get_contents(PG_FUNCTIONS_DIR . '/retrieve_order.php');
+	$retrieve = cart_link_open_source();
 	pg_assert_true(strpos($retrieve, 'pg_cart_link_record_visit(') !== false, 'retrieve_order() records the visit');
 
 	$widget = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_express_order.php');

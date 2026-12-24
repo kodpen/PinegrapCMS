@@ -23,6 +23,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_content.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_test_send.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_words.php');
 $user = validate_user();
 validate_email_access($user);
 
@@ -330,20 +331,15 @@ if (!$_POST || $refusals) {
                 break;
         }
         
-        if (email_campaign_job_enabled()) {
-            $ready_label = lang('Scheduled');
-        } else {
-            $ready_label = lang('Ready to Send');
-        }
-        
-        $output_status_options = '<option value="ready"' . $ready_status . '>' . $ready_label . '</option>';
+        $output_status_options = '<option value="ready"' . $ready_status . '>' . h(get_email_campaign_status_name('ready')) . '</option>';
         
         $output_status_options .= '<option value="paused"' . $paused_status . '>' . lang('Paused') . '</option>';
         
         $output_status_options .= '<option value="cancelled"' . $cancelled_status . '>' . lang('Cancelled') . '</option>';
         
         $output_status = '<label class="form-label pg-field-label" for="status">' . lang('Status') . '</label>
-            <select id="status" name="status" class="pg-input">' .  $output_status_options . '</select>';
+            <select id="status" name="status" class="pg-input" aria-describedby="status_help">' .  $output_status_options . '</select>
+            <div class="pg-field-help" id="status_help">' . h(pg_email_campaign_status_help(email_campaign_job_enabled(), pg_messages_campaign_start_time($start_time), time())) . '</div>';
         
         $output_bcc_email_address = '<div class="row"><div class="col-12 md:col-auto"><input value="' . h($bcc_email_address) . '" type="text" class="pg-input" id="bcc_email_address" aria-label="' . h(lang('BCC E-mail Address')) . '" name="bcc_email_address" maxlength="100" inputmode="email" data-inputmask-alias="email"></div></div>';
 
@@ -681,6 +677,7 @@ if (!$_POST || $refusals) {
     
     // Only a checked send time is written ('' for as soon as possible).
     $sql_start_time = '';
+    $saved_start_time = ($start_time_check !== null) ? (string) $start_time_check['value'] : (string) $row['start_time'];
 
     if ($start_time_check !== null) {
         $sql_start_time = "start_time = '" . escape($start_time_check['value']) . "',";
@@ -689,11 +686,11 @@ if (!$_POST || $refusals) {
     // A paused or cancelled bulk campaign made ready with a start time more
     // than a day old goes now: the job would hold it again.
     if ($type == 'manual') {
-        $kept_start_time = ($start_time_check !== null) ? (string) $start_time_check['value'] : (string) $row['start_time'];
-        $released_start_time = pg_email_campaign_released_start($kept_start_time, $status, $new_status, time());
+        $released_start_time = pg_email_campaign_released_start($saved_start_time, $status, $new_status, time());
 
-        if ($released_start_time !== $kept_start_time) {
+        if ($released_start_time !== $saved_start_time) {
             $sql_start_time = "start_time = '" . escape($released_start_time) . "',";
+            $saved_start_time = $released_start_time;
         }
     }
 
@@ -775,14 +772,18 @@ if (!$_POST || $refusals) {
         exit;
     }
 
-    $liveform->add_notice(lang('The campaign has been saved.'));
+    $liveform->add_notice(pg_email_campaign_saved_html($new_status, $id, pg_messages_campaign_start_time($saved_start_time), time(), email_campaign_job_enabled()));
 
     if ($status_moved_text !== '') {
         $liveform->add_warning($status_moved_text);
     }
 
-    // If there is a send to set, then forward user to send to.
-    if ($_POST['send_to'] != '') {
+    // If there is a send to set, then forward user to send to. A campaign that
+    // waits for "Send Campaign" goes to the campaigns list instead of another
+    // screen: only there is the notice that says so shown.
+    $waits = (pg_email_campaign_waits_text($new_status, email_campaign_job_enabled()) !== '');
+
+    if (($_POST['send_to'] != '') && (!$waits || (strpos($_POST['send_to'], '/view_email_campaigns.php') !== false))) {
         header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($_POST['send_to']));
         
     // Otherwise there is not a send to set, so forward user to view e-mail campaigns screen.

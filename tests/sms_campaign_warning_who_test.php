@@ -15,11 +15,15 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once PG_FUNCTIONS_DIR . '/includes/fn/messages_campaigns.php';
+
 // The SMS warning on the campaigns list points a user, who cannot open
 // Settings, to who can.
 function test_sms_campaign_warning_says_who_sets_it_up()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_email_campaigns.php');
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_email_campaigns.php');
+	pg_assert_true(preg_match('/pg_messages_campaign_warnings\([^;]*\$user\[\'role\'\] < 3\s*\);/', $screen) === 1, 'the screen says who may open Settings');
 
-	pg_assert_true(preg_match('/under Settings, Communication\.\'\) \. \(\(\$user\[\'role\'\] < 3\) \? \'\' : \' \' \. lang\(\'A manager can fix this\.\'\)\)/', $source) === 1);
+	pg_assert_contains(lang('A manager can fix this.'), pg_messages_campaign_warnings(array('sms'), false, true, false), 'a user is pointed to a manager');
+	pg_assert_same(false, strpos(pg_messages_campaign_warnings(array('sms'), false, true, true), lang('A manager can fix this.')), 'a manager is not');
 }

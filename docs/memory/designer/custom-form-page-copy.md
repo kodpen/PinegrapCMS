@@ -15,6 +15,7 @@ module: custom_form
 - A page of another type whose copied tree has an owning form widget gets the original's `custom_form_pages` row first (`pg_cf_copy_form_settings()`), named `<name>[n]` like a classic copy, so the first sync keeps it. It used to start with the defaults: no notification e-mail, the default confirmation, no fee.
 - Then `pg_cf_copy_form_field_settings()` moves `schema_author` (`field:<id>`) and `share_image_field_id` to the copy's field of the same name (`pg_cf_copied_field_settings()`), else contact and none.
 - Both steps are in `pg_page_copy_designed_form()` (`includes/fn/page_copy_parts.php`), shared by Duplicate Page and a design's copy (`record-copy-hunt.md`).
+- Its choices take the original's e-mail addresses, upload folders and pick list targets (`pg_cf_copy_choice_settings()`, called from `pg_cf_copy_form_field_settings()` and `pg_cf_copy_page_fields()`): the first sync writes them from the design, which holds none (`custom-form-choice-settings.md`).
 - A widget set to "existing form" of another page owns no form on the copy: nothing is copied.
 
 ## Does the copy share the form widget?
