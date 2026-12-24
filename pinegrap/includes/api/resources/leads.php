@@ -207,12 +207,14 @@ function api_lead_first_touch_schema() {
 
 // The journey's rights for an application: forms with forms:read (for the
 // user role only on pages in folders the owner may edit, as the forms routes
-// read them), orders with orders:read on a commerce site.
+// read them), orders with orders:read on a commerce site, bookings with
+// bookings:read, narrowed to those the owner sees on the agenda.
 function api_lead_journey_rights($owner, $scopes, $commerce) {
 
 	$rights = array(
 		'orders' => $commerce && api_has_scope($scopes, 'orders:read'),
-		'forms'  => api_has_scope($scopes, 'forms:read')
+		'forms'  => api_has_scope($scopes, 'forms:read'),
+		'bookings' => pg_lead_journey_booking_right((array)$owner, api_has_scope($scopes, 'bookings:read'))
 	);
 
 	if ($rights['forms'] && ((int)$owner['role'] >= 3)) {

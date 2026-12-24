@@ -136,8 +136,8 @@ function test_translations_screen_record_view_forms()
 // search"; a record view's stay, as they keep the record's own page out.
 function test_translations_screen_blocking_records_sql()
 {
-	pg_assert_same("u.owner_type <> 'form_records'", pg_tr_screen_blocking_records_sql(array()), 'no record view');
-	pg_assert_same("(u.owner_type <> 'form_records' OR u.owner_id IN (14,30))", pg_tr_screen_blocking_records_sql(array(14, '30', 14, 0, -2)), 'record views');
+	pg_assert_same("u.owner_type <> 'form_records' AND u.owner_type <> 'campaign_profile'", pg_tr_screen_blocking_records_sql(array()), 'no record view');
+	pg_assert_same("(u.owner_type <> 'form_records' OR u.owner_id IN (14,30)) AND u.owner_type <> 'campaign_profile'", pg_tr_screen_blocking_records_sql(array(14, '30', 14, 0, -2)), 'record views');
 }
 
 // The owners a page's "Why?" counts: a list page loses the records its list

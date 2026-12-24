@@ -49,7 +49,7 @@ function pg_credit_staff_allowed(array $user)
  * @param mixed $reason_raw
  * @param int   $now
  * @return array amount (minor units), expires (unix time, 0 = never),
- *               reason, error ('' or amount, date, reason)
+ *               reason, error ('' or amount, fraction, date, reason)
  */
 function pg_credit_staff_issue_input($amount_raw, $last_day_raw, $reason_raw, $now)
 {
@@ -59,6 +59,12 @@ function pg_credit_staff_issue_input($amount_raw, $last_day_raw, $reason_raw, $n
 
     if (($amount <= 0) || ($amount > PG_CREDIT_STAFF_MAX)) {
         $out['error'] = 'amount';
+
+        return $out;
+    }
+
+    if (pg_money_fraction_refusal('', $amount, pg_shop_currency_code()) !== '') {
+        $out['error'] = 'fraction';
 
         return $out;
     }
@@ -131,6 +137,8 @@ function pg_credit_staff_issue_error($code)
     switch ((string) $code) {
         case 'amount':
             return lang('Enter the amount of store credit, such as 25 or 25.50.');
+        case 'fraction':
+            return pg_money_fraction_refusal(lang('Amount'), 1, pg_shop_currency_code());
         case 'date':
             return lang('The last day must be a date in the future, or left empty.');
         case 'reason':
@@ -148,7 +156,7 @@ function pg_credit_staff_issue_error($code)
  */
 function pg_credit_staff_issue_field($code)
 {
-    $fields = array('amount' => 'credit_amount', 'date' => 'credit_last_day', 'reason' => 'credit_reason');
+    $fields = array('amount' => 'credit_amount', 'fraction' => 'credit_amount', 'date' => 'credit_last_day', 'reason' => 'credit_reason');
 
     return $fields[(string) $code] ?? '';
 }
