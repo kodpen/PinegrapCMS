@@ -68,11 +68,11 @@ function ws_bulk_work_input($asker, $bulk, $for_proposal = false)
     $type = (string) $bulk['type'];
     $action = (string) ($bulk['action'] ?? 'update');
 
-    if (!in_array($action, array('create'), true)) {
+    if (!in_array($action, array('create', 'update'), true)) {
         return $fail(lang('Tasks and plan items are made or changed in bulk; delete one with a change of its own.'));
     }
 
-    $asked = ws_bulk_work_new($asker, $type, $bulk['rows'] ?? null);
+    $asked = ($action === 'create') ? ws_bulk_work_new($asker, $type, $bulk['rows'] ?? null) : ws_bulk_work_changes($asker, $type, $bulk);
 
     if ($asked['error'] !== '') {
         return $fail($asked['error']);
@@ -174,6 +174,254 @@ function ws_bulk_work_new($asker, $type, $rows)
     }
 
     return array('error' => '', 'rows' => $out);
+}
+
+/**
+ * The records a change of many names, and the fields each is given.
+ *
+ * @return array error, rows (id, fields), from, to (a hand-over's people)
+ */
+function ws_bulk_work_changes($asker, $type, $bulk)
+{
+    $fail = function ($error) {
+        return array('error' => $error, 'rows' => array());
+    };
+    $list = function ($value) {
+        return is_array($value) ? $value : (array) json_decode((string) (is_scalar($value) ? $value : ''), true);
+    };
+    $operation = (string) ($bulk['operation'] ?? 'set');
+    $field = trim((string) (is_scalar($bulk['field'] ?? '') ? ($bulk['field'] ?? '') : ''));
+    $out = array('error' => '', 'rows' => array());
+
+    if (!in_array($operation, array('set', 'values', 'hand_over'), true)) {
+        return $fail(lang(array('string' => 'operation is one of {var:1}.', 'vars' => 'set, values, hand_over')));
+    }
+
+    // Each its own value: the records are the ones it names.
+    if ($operation === 'values') {
+        $values = $list($bulk['values'] ?? null);
+
+        if (empty($values)) {
+            return $fail(lang('values is an object of record id => new value, or of record id => {field: value}.'));
+        }
+
+        foreach ($values as $id => $value) {
+            if (($field === '') && !is_array($value)) {
+                return $fail(lang('values is an object of record id => new value, or of record id => {field: value}.'));
+            }
+
+            $out['rows'][] = array('id' => (int) $id, 'fields' => ($field !== '') ? array($field => $value) : $value);
+        }
+
+        return (count($out['rows']) > WS_BULK_CREATE_MAX) ? $fail(ws_bulk_work_over(count($out['rows']))) : $out;
+    }
+
+    $filter = $list($bulk['filter'] ?? null);
+
+    if ((string) ($bulk['scope'] ?? '') === 'search') {
+        $filter['search'] = $bulk['search'] ?? '';
+    }
+
+    $ids = is_array($bulk['ids'] ?? null) ? $bulk['ids'] : preg_split('/[\s,;]+/', (string) ($bulk['ids'] ?? ''), -1, PREG_SPLIT_NO_EMPTY);
+    $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+
+    if (!empty($ids) && !empty($filter)) {
+        return $fail(lang('Name the records by ids or by filter, not by both.'));
+    }
+
+    if (empty($ids)) {
+        if (($type !== 'task') || empty($filter)) {
+            return $fail(($type === 'task') ? lang('Name the tasks with filter, or with ids.') : lang('Name the plan items with ids.'));
+        }
+
+        $found = ws_bulk_work_find($asker, $filter);
+
+        if ($found['error'] !== '') {
+            return $fail($found['error']);
+        }
+
+        $ids = $found['ids'];
+    }
+
+    if (count($ids) > WS_BULK_CREATE_MAX) {
+        return $fail(ws_bulk_work_over(count($ids)));
+    }
+
+    if ($operation === 'hand_over') {
+        $to = is_array($bulk['value'] ?? null) ? $bulk['value'] : preg_split('/[\s,;]+/', (string) ($bulk['value'] ?? ''), -1, PREG_SPLIT_NO_EMPTY);
+        $out['to'] = array_values(array_unique(array_filter(array_map('intval', $to))));
+        $out['from'] = (int) (!empty($bulk['from']) ? $bulk['from'] : ($filter['person'] ?? 0));
+
+        if (($type !== 'task') || empty($out['to']) || ($out['from'] <= 0)) {
+            return $fail(lang('hand_over gives tasks from one person to another: from is who has them (the filter\'s person when left out), value who takes them.'));
+        }
+
+        foreach ($ids as $id) {
+            $has = array_map('intval', (array) ws_task_assignee_ids($id));
+
+            // Whoever else is on the task stays on it.
+            if (in_array($out['from'], $has, true)) {
+                $out['rows'][] = array('id' => $id, 'fields' => array('assignees' => array_values(array_unique(array_merge(array_diff($has, array($out['from'])), $out['to'])))));
+            }
+        }
+
+        return empty($out['rows']) ? $fail(lang('No task named here is given to that person.')) : $out;
+    }
+
+    $fields = $list($bulk['fields'] ?? null);
+
+    if ($field !== '') {
+        $fields[$field] = $bulk['value'] ?? '';
+    }
+
+    if (empty($fields)) {
+        return $fail(lang('fields names at least one field and its new value.'));
+    }
+
+    foreach ($ids as $id) {
+        $out['rows'][] = array('id' => $id, 'fields' => $fields);
+    }
+
+    return $out;
+}
+
+/**
+ * Why a card cannot take this many rows.
+ *
+ * @return string
+ */
+function ws_bulk_work_over($count)
+{
+    return lang(array('string' => 'This reaches {var:1} records; one card takes at most {var:2}. Narrow it, by a due date or a channel, and propose it in parts.', 'vars' => array((int) $count, WS_BULK_CREATE_MAX)));
+}
+
+/**
+ * The tasks a filter names, of those the person sees. An unknown key refuses
+ * the whole: left unread, it would widen what is changed.
+ *
+ * @return array error, ids
+ */
+function ws_bulk_work_find($asker, $filter)
+{
+    $fail = function ($error) {
+        return array('error' => $error, 'ids' => array());
+    };
+    $known = array('person', 'channel_id', 'department_id', 'status', 'from', 'to', 'label', 'column', 'priority', 'search');
+    $unknown = array_diff(array_map('strval', array_keys($filter)), $known);
+
+    if (!empty($unknown)) {
+        return $fail(lang(array('string' => 'filter takes no {var:1}. It takes: {var:2}.', 'vars' => array(implode(', ', $unknown), implode(', ', $known)))));
+    }
+
+    foreach ($filter as $name => $value) {
+        $value = is_scalar($value) ? trim((string) $value) : '';
+
+        if ($value === '') {
+            return $fail(lang(array('string' => 'filter names no value for {var:1}.', 'vars' => $name)));
+        }
+
+        $filter[$name] = $value;
+    }
+
+    $asks = array('scope' => 'all', 'limit' => 250, 'status' => $filter['status'] ?? 'open');
+
+    if (!in_array($asks['status'], array_merge(array('open', 'closed', 'all'), array_keys(ws_task_statuses())), true)) {
+        return $fail(lang('That status is not known.'));
+    }
+
+    if (isset($filter['person'])) {
+        $asks['people'] = array(($filter['person'] === 'none') ? -1 : (int) $filter['person']);
+
+        if (($asks['people'][0] === 0) || (($asks['people'][0] < 0) && ($filter['person'] !== 'none'))) {
+            return $fail(lang('person is a user id, or none.'));
+        }
+    }
+
+    $channel = null;
+
+    if (isset($filter['channel_id'])) {
+        $channel = ws_channel((int) $filter['channel_id']);
+
+        if (!$channel || !ws_can_read_channel($asker, $channel)) {
+            return $fail(lang('That channel could not be found.'));
+        }
+
+        $asks['scope'] = 'channel';
+        $asks['channel_id'] = ws_task_whole_channel((int) $channel['id']);
+    }
+
+    foreach (array('from', 'to') as $name) {
+        if (isset($filter[$name])) {
+            $asks[$name] = ws_date_or_null($filter[$name]);
+
+            if (!is_string($asks[$name])) {
+                return $fail(lang('Write the date as YYYY-MM-DD.'));
+            }
+        }
+    }
+
+    if (isset($filter['priority'])) {
+        if (!isset(ws_task_priorities()[$filter['priority']])) {
+            return $fail(lang(array('string' => '{var:1} must be one of: {var:2}', 'vars' => array('priority', implode(', ', array_keys(ws_task_priorities()))))));
+        }
+
+        $asks['priority'] = $filter['priority'];
+    }
+
+    if (isset($filter['search'])) {
+        if (mb_strlen($filter['search']) < 2) {
+            return $fail(lang('scope search takes a word of at least two letters.'));
+        }
+
+        $asks['search'] = $filter['search'];
+    }
+
+    if (isset($filter['label'])) {
+        $offered = ws_labels_ready() ? ws_labels_offered($asker, (int) ($asks['channel_id'] ?? 0)) : array();
+        $asks['label'] = ws_task_whole_named($offered, $filter['label']);
+
+        if (!in_array($asks['label'], array_map('intval', array_column($offered, 'id')), true)) {
+            return $fail(lang(array('string' => 'There is no label “{var:1}” for this task. The labels are: {var:2}.', 'vars' => ws_task_whole_names($filter['label'], $offered))));
+        }
+    }
+
+    if (isset($filter['column'])) {
+        $stages = $channel ? ws_channel_stages_view(ws_channel($asks['channel_id'])) : array();
+        $asks['stage'] = null;
+
+        foreach (array_reverse($stages) as $stage) {
+            if (((int) $stage['id'] > 0) && (((string) (int) $stage['id'] === $filter['column']) || ws_label_names_same((string) $stage['name'], $filter['column']))) {
+                $asks['stage'] = $stage;
+                $asks['stages'] = $stages;
+            }
+        }
+
+        if ($asks['stage'] === null) {
+            return $fail(lang(array('string' => 'There is no column “{var:1}” on this task\'s board. Its columns are: {var:2}.', 'vars' => ws_task_whole_names($filter['column'], $stages))));
+        }
+    }
+
+    $ids = array();
+
+    // Page by page: the list reads a stretch of rows and gives those the
+    // person sees, so a short page is not the end.
+    do {
+        $more = null;
+
+        foreach (ws_tasks_list($asker, $asks, $more) as $brief) {
+            $ids[] = (int) $brief['id'];
+        }
+
+        $asks['after'] = $more;
+    } while (($more !== null) && (count($ids) <= WS_BULK_CREATE_MAX));
+
+    if (isset($filter['department_id'])) {
+        $ids = array_values(array_filter($ids, function ($id) use ($filter) {
+            return (int) (ws_task($id)['department_id'] ?? 0) === (int) $filter['department_id'];
+        }));
+    }
+
+    return empty($ids) ? $fail(lang('No record matches. Say so in the answer instead of proposing it.')) : array('error' => '', 'ids' => $ids);
 }
 
 /**
@@ -935,6 +1183,7 @@ function ws_bulk_work_undo($viewer, $change)
 function ws_bulk_work_guide()
 {
     return 'Work is one card: a week\'s plan, a team\'s work or any three or more tasks or plan items go into one propose_bulk_change with type task or plan_item, action create and rows, a JSON list of at most ' . WS_BULK_CREATE_MAX . ' objects of the fields a new one takes, each with its own title, people and day (task: title, assignees as user ids, due_date, due_time, checklist, priority, labels, column...; plan_item: title, start_date, start_time, end_time...), never one call or one answer for each. A task that names nobody is the asker\'s own; assignees [] leaves it to nobody. '
+        . 'To change many tasks, action update with filter, a JSON object of person (a user id, or none), channel_id, department_id, status (open when left out; closed, all or a status), from and to (due dates), label, column (with channel_id), priority, search; or with scope ids and ids. Then operation set with field and value, or with fields, a JSON object of field => value; values, a JSON object of id => value or id => {field: value}, for a day or a person of its own each; or hand_over, where value takes the tasks of from (the filter\'s person when left out) and whoever else is on them stays: "everything of Maya\'s goes to Lucas" is filter {"person": Maya\'s id}, operation hand_over, value Lucas\'s id. Plan items take only ids or values. '
         . 'A row the person may not give comes back in left_out and is named on the card with its reason: say it in the answer. ';
 }
 

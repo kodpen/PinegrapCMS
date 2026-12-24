@@ -75,6 +75,44 @@ function test_ws_bulk_work_new_rows()
 	pg_assert_contains((string) WS_BULK_CREATE_MAX, ws_bulk_work_new(array('id' => 7), 'task', array_fill(0, WS_BULK_CREATE_MAX + 1, array('title' => 'a')))['error']);
 }
 
+// What is written wrong never widens what is changed.
+function test_ws_bulk_work_changes_are_refused_when_unclear()
+{
+	$asker = array('id' => 7);
+
+	foreach (array(
+		'no records named'         => array('field' => 'status', 'value' => 'done'),
+		'every task'               => array('scope' => 'all', 'field' => 'status', 'value' => 'done'),
+		'ids and a filter'         => array('ids' => '1,2', 'filter' => array('person' => 3), 'field' => 'status', 'value' => 'done'),
+		'a filter it does not know' => array('filter' => array('who' => 3), 'field' => 'status', 'value' => 'done'),
+		'a filter with no value'   => array('filter' => array('person' => ''), 'field' => 'status', 'value' => 'done'),
+		'person 0'                 => array('filter' => array('person' => 0), 'field' => 'status', 'value' => 'done'),
+		'a status nobody knows'    => array('filter' => array('status' => 'soon'), 'field' => 'priority', 'value' => 'low'),
+		'an operation'             => array('ids' => '1', 'operation' => 'percent', 'field' => 'status', 'value' => '5'),
+		'nothing to set'           => array('ids' => '1'),
+		'a hand-over to nobody'    => array('ids' => '1', 'operation' => 'hand_over', 'from' => 3),
+		'a hand-over from nobody'  => array('ids' => '1', 'operation' => 'hand_over', 'value' => 3),
+		'no values'                => array('operation' => 'values', 'field' => 'due_date'),
+	) as $what => $bulk) {
+		$out = ws_bulk_work_changes($asker, 'task', $bulk);
+		pg_assert_true($out['error'] !== '', $what);
+		pg_assert_same(array(), $out['rows'], $what);
+	}
+
+	pg_assert_true(ws_bulk_work_changes($asker, 'plan_item', array('filter' => array('person' => 3), 'field' => 'title', 'value' => 'x'))['error'] !== '', 'plan items go by ids');
+}
+
+function test_ws_bulk_work_changes_by_ids_and_values()
+{
+	$set = ws_bulk_work_changes(array('id' => 7), 'task', array('ids' => '4, 5,4', 'fields' => '{"due_date":"2027-01-05","priority":"low"}'));
+	pg_assert_same(array(4, 5), array_column($set['rows'], 'id'), 'each once');
+	pg_assert_same(array('due_date' => '2027-01-05', 'priority' => 'low'), $set['rows'][1]['fields']);
+
+	$own = ws_bulk_work_changes(array('id' => 7), 'task', array('operation' => 'values', 'values' => '{"4":{"due_date":"2027-01-05"},"5":{"assignees":[9]}}'));
+	pg_assert_same(array('assignees' => array(9)), $own['rows'][1]['fields'], 'a value of its own each');
+	pg_assert_same(array('due_date' => '2027-01-06'), ws_bulk_work_changes(array('id' => 7), 'plan_item', array('operation' => 'values', 'field' => 'due_date', 'values' => array(4 => '2027-01-06')))['rows'][0]['fields']);
+}
+
 function test_ws_bulk_work_counts_one_and_many()
 {
 	pg_assert_same('Open 1 task', ws_bulk_work_count('task:create', 1));
@@ -171,6 +209,7 @@ function test_ws_bulk_work_tool_is_given_for_tasks()
 	pg_assert_false(in_array('propose_change', $names(array('task')), true));
 	pg_assert_true(in_array('propose_bulk_change', $names(array('change')), true));
 	pg_assert_same(array('load_tools'), $names(array()));
+	pg_assert_contains('hand_over', ws_bulk_work_guide());
 }
 
 function test_ws_bulk_work_told_names_the_rows_left_out()
