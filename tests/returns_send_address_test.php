@@ -2,8 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests for where a buyer sends an approved return that names no carrier and
- * no return code (includes/fn/returns.php): which address is told, where it
+ * Tests for where a buyer sends an approved return that names no return
+ * code (includes/fn/returns.php): which address is told, where it
  * is told, and the note asked for when the site has no address.
  *
  * @author      Erdal Güral (Kodpen)
@@ -42,7 +42,22 @@ function test_returns_send_address_which_one()
 	pg_assert_same('', pg_return_send_address_of(array(), array()), 'nothing kept');
 }
 
-// The mail names the address only while there is no carrier and no code.
+// The address an installation filled in as a sample is nowhere.
+function test_returns_send_address_sample()
+{
+	foreach (array('1234 Any Street', ' 1234 any street ', '1234 bir mahalle ve sokak') as $sample) {
+		$organization = array('name' => 'ACME', 'address_1' => $sample, 'address_2' => '', 'city' => 'Anytown', 'country' => 'USA');
+		pg_assert_same('', pg_return_send_address_of(array(), $organization), $sample);
+
+		$location = array('id' => 1, 'name' => 'Shop', 'address' => 'Dock Road 5', 'enabled' => 1, 'is_default' => 1);
+		pg_assert_same('Shop, Dock Road 5', pg_return_send_address_of(array($location), $organization), 'the location still counts');
+	}
+
+	pg_assert_same('ACME, Dock Road 5, Ankara', pg_return_send_address_of(array(), array('name' => 'ACME', 'address_1' => '1234 Any Street', 'address_2' => 'Dock Road 5', 'city' => 'Ankara')), 'a real second line, without the sample');
+	pg_assert_contains('12 Any Street', pg_return_send_address_of(array(), array('address_1' => '12 Any Street')), 'a real street of that name');
+}
+
+// The mail names the address while there is no code, a carrier or not.
 function test_returns_send_address_in_the_mail()
 {
 	$data = array('status' => 'approved', 'order_number' => '9', 'send_to' => 'Ware <house>, Dock Road 5');
@@ -51,8 +66,10 @@ function test_returns_send_address_in_the_mail()
 	pg_assert_contains('You can send the goods back now.', $mail);
 	pg_assert_contains('Send it to: Ware &lt;house&gt;, Dock Road 5', $mail, 'escaped');
 
-	foreach (array(array('carrier' => 'Aras Kargo'), array('carrier_code' => 'A1'), array('carrier' => 'Aras Kargo', 'carrier_code' => 'A1')) as $given) {
-		pg_assert_false(strpos(pg_return_decision_mail_body($data + $given), 'Send it to') !== false, 'a carrier or a code stays as it was');
+	pg_assert_contains('Send the parcel with Aras Kargo. Send it to: Ware &lt;house&gt;, Dock Road 5', pg_return_decision_mail_body($data + array('carrier' => 'Aras Kargo')), 'a carrier alone');
+
+	foreach (array(array('carrier_code' => 'A1'), array('carrier' => 'Aras Kargo', 'carrier_code' => 'A1')) as $given) {
+		pg_assert_false(strpos(pg_return_decision_mail_body($data + $given), 'Send it to') !== false, 'a code stays as it was');
 	}
 
 	pg_assert_false(strpos(pg_return_decision_mail_body(array('send_to' => '') + $data), 'Send it to') !== false, 'no address, no empty line');
@@ -70,7 +87,7 @@ function test_returns_send_address_on_the_order_page()
 	pg_assert_same(array('text' => 'Your return was approved. You can send the goods back now. Send it to: Warehouse, Dock Road 5', 'code' => ''), pg_return_how($return));
 	pg_assert_same(array('text' => 'Your return was approved. You can send the goods back now.', 'code' => ''), pg_return_how(array('send_to' => '') + $return), 'no address');
 	pg_assert_same(array('text' => 'Your return was approved. You can send the goods back now.', 'code' => ''), pg_return_how(array('carrier' => '', 'carrier_code' => '')), 'a row without the address');
-	pg_assert_same(array('text' => 'Send the parcel with Aras Kargo.', 'code' => ''), pg_return_how(array('carrier' => 'Aras Kargo') + $return));
+	pg_assert_same(array('text' => 'Send the parcel with Aras Kargo. Send it to: Warehouse, Dock Road 5', 'code' => ''), pg_return_how(array('carrier' => 'Aras Kargo') + $return));
 	pg_assert_same(array('text' => 'Give the carrier this return code:', 'code' => 'A1'), pg_return_how(array('carrier_code' => 'A1') + $return));
 
 	pg_assert_contains("\$shown['send_to'] = ", pg_test_function_source('pg_return_customer_view'), 'the order page is given the address');
@@ -79,9 +96,8 @@ function test_returns_send_address_on_the_order_page()
 // One rule says when the address is told.
 function test_returns_send_address_needed()
 {
-	pg_assert_true(pg_return_needs_address('', ' '), 'neither');
-	pg_assert_false(pg_return_needs_address('Aras Kargo', ''), 'a carrier');
-	pg_assert_false(pg_return_needs_address('', 'A1'), 'a code');
+	pg_assert_true(pg_return_needs_address(' '), 'no code');
+	pg_assert_false(pg_return_needs_address('A1'), 'a code');
 }
 
 // Without an address, a carrier, a code or a note there is nothing to tell.

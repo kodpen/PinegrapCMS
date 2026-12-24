@@ -1899,8 +1899,8 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
     foreach (pg_returns_of_order($order_id) as $return) {
         $shown = pg_return_present($return, $enabled, $format);
 
-        // Read once, and only for a return that names no other way back.
-        if (($shown['status'] === 'approved') && pg_return_needs_address($shown['carrier'], $shown['carrier_code'])) {
+        // Read once, and only for a return without a code.
+        if (($shown['status'] === 'approved') && pg_return_needs_address($shown['carrier_code'])) {
             $send_address = ($send_address === null) ? pg_return_send_address() : $send_address;
             $shown['send_to'] = $send_address;
         }
@@ -2105,11 +2105,24 @@ function pg_return_action_fields($form, $action, $return_id)
 }
 
 /**
+ * Whether an address line is the sample an installation wrote into the
+ * organization's settings and nobody has replaced: no real address. Pure.
+ *
+ * @param string $line organization_address_1
+ * @return bool
+ */
+function pg_return_sample_address_line($line)
+{
+    return in_array(strtolower(trim((string) $line)), array('1234 any street', '1234 bir mahalle ve sokak'), true);
+}
+
+/**
  * The address a customer is told to send a return to, on one line, when the
- * approval names no carrier and no return code: the default stock location's
- * when it has one (goods come back there, and the customers who pick up read
- * it already), else the organization's. An organization without a street line
- * has no address: a city or a country alone is nowhere to send a parcel.
+ * approval names no return code: the default stock location's when it has one
+ * (goods come back there, and the customers who pick up read it already),
+ * else the organization's. An organization without a street line has no
+ * address: a city or a country alone is nowhere to send a parcel, and the
+ * sample line of an installation (pg_return_sample_address_line()) is none.
  * Pure.
  *
  * @param array $locations    pg_stock_locations()
@@ -2130,14 +2143,16 @@ function pg_return_send_address_of(array $locations, array $organization)
         return trim((string) ($organization[$name] ?? ''));
     };
 
-    if (($part('address_1') === '') && ($part('address_2') === '')) {
+    $street = pg_return_sample_address_line($part('address_1')) ? '' : $part('address_1');
+
+    if (($street === '') && ($part('address_2') === '')) {
         return '';
     }
 
     return pg_stock_pickup_place(array(
         'name'    => $part('name'),
         'address' => pg_legal_document_address(array(
-            $part('address_1'),
+            $street,
             $part('address_2'),
             array($part('zip_code'), $part('city'), $part('state')),
             $part('country'),
@@ -2157,31 +2172,30 @@ function pg_return_send_address()
 
 /**
  * Whether an approval leaves open where the goods go, so that the customer is
- * told the address: it names neither a carrier nor a return code. The one
- * place of this rule; the approval form's script in view_return.php follows
- * it while the boxes are edited. Pure.
+ * told the address: it gives no return code. A code sends the parcel to the
+ * shop by itself; a carrier's name alone does not say where to. The one place
+ * of this rule; the approval form's script in view_return.php follows it
+ * while the box is edited. Pure.
  *
- * @param string $carrier
  * @param string $code
  * @return bool
  */
-function pg_return_needs_address($carrier, $code)
+function pg_return_needs_address($code)
 {
-    return (trim((string) $carrier) === '') && (trim((string) $code) === '');
+    return trim((string) $code) === '';
 }
 
 /**
  * The words that name the address after the sentence on how the goods go
  * back, with the space before them, as plain text. Pure.
  *
- * @param string $carrier
  * @param string $code
  * @param string $send_address pg_return_send_address()
  * @return string '' when the address is not needed or there is none
  */
-function pg_return_address_text($carrier, $code, $send_address)
+function pg_return_address_text($code, $send_address)
 {
-    if (((string) $send_address === '') || !pg_return_needs_address($carrier, $code)) {
+    if (((string) $send_address === '') || !pg_return_needs_address($code)) {
         return '';
     }
 
@@ -2189,9 +2203,8 @@ function pg_return_address_text($carrier, $code, $send_address)
 }
 
 /**
- * Whether an approval would tell the customer nothing about where the goods
- * go: it needs an address (pg_return_needs_address()), there is none to name
- * and no note says it. Pure.
+ * Whether an approval would tell the customer nothing about how the goods go
+ * back: no carrier, no return code, no note and no address to name. Pure.
  *
  * @param array  $options      note, carrier, carrier_code
  * @param string $send_address pg_return_send_address()
@@ -2201,7 +2214,8 @@ function pg_return_approval_needs_note($options, $send_address)
 {
     return (trim((string) $send_address) === '')
         && (trim((string) ($options['note'] ?? '')) === '')
-        && pg_return_needs_address($options['carrier'] ?? '', $options['carrier_code'] ?? '');
+        && (trim((string) ($options['carrier'] ?? '')) === '')
+        && (trim((string) ($options['carrier_code'] ?? '')) === '');
 }
 
 /**
@@ -2217,9 +2231,8 @@ function pg_return_approval_note_text()
 
 /**
  * How an approved return's goods go back: the sentence the customer reads
- * and the return code given after it ('' for none). Without a carrier and a
- * code the sentence names the address to send them to (send_to), when there
- * is one.
+ * and the return code given after it ('' for none). Without a code the
+ * sentence names the address to send them to (send_to), when there is one.
  *
  * @param array $return pg_return_present() row, with send_to
  * @return array text, code
@@ -2239,7 +2252,7 @@ function pg_return_how($return)
         $text = lang('Your return was approved. You can send the goods back now.');
     }
 
-    return array('text' => $text . pg_return_address_text($carrier, $code, $return['send_to'] ?? ''), 'code' => $code);
+    return array('text' => $text . pg_return_address_text($code, $return['send_to'] ?? ''), 'code' => $code);
 }
 
 /**
@@ -3248,7 +3261,7 @@ function pg_returns_bulk_approve($return_ids, $user_id = 0)
  * @param array $data status (approved or rejected), customer, order_number,
  *                    lines (name, quantity), carrier (its name), carrier_code,
  *                    send_to (pg_return_send_address(), told when there is
- *                    neither a carrier nor a code), decision_note,
+ *                    no code), decision_note,
  *                    can_mark_sent (the customer may say on the order page
  *                    that the parcel left), from_name
  * @return string HTML
@@ -3285,7 +3298,7 @@ function pg_return_decision_mail_body($data)
             $how = h(lang('You can send the goods back now.'));
         }
 
-        $how .= h(pg_return_address_text($carrier, $code, $data['send_to'] ?? ''));
+        $how .= h(pg_return_address_text($code, $data['send_to'] ?? ''));
     } else {
         $title = lang('About your return request');
         $intro = lang(array('string' => 'We could not accept your request to return items from order #{var:1}.', 'vars' => array($order_number)));

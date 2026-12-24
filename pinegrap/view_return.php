@@ -302,11 +302,13 @@ if (in_array('approved', $actions, true)) {
     $suggested = pg_return_suggested_approval($return, $state);
     $approval_codes = pg_return_approval_codes(pg_return_previous_approvals($return_id));
 
-    // What the customer is told when neither a carrier nor a code is given.
+    // What the customer is told when no code is given. Without an address a
+    // carrier's name is enough to approve.
     $send_address = pg_return_send_address();
-    $send_address_hidden = !pg_return_needs_address($field_value('carrier', $suggested['carrier']), $field_value('carrier_code', $suggested['carrier_code']));
+    $send_address_hidden = !pg_return_needs_address($field_value('carrier_code', $suggested['carrier_code']))
+        || (($send_address === '') && (trim($field_value('carrier', $suggested['carrier'])) !== ''));
     $send_address_text = ($send_address !== '')
-        ? lang(array('string' => 'Without a carrier and a return code the customer is told to send the goods to: {var:1}. Use the note only for what differs.', 'vars' => array($send_address)))
+        ? lang(array('string' => 'Without a return code the customer is told to send the goods to: {var:1}. Use the note only for what differs.', 'vars' => array($send_address)))
         : pg_return_approval_note_text();
 
     $output_forms .= '
@@ -333,7 +335,7 @@ if (in_array('approved', $actions, true)) {
                                 <div id="carrier_code_help" class="form-text">' . h(lang('The code the customer gives the carrier so that the shop pays for the parcel.')) . '</div>
                             </div>
                             <div class="col-12" aria-live="polite">
-                                <div id="send_address_help" class="form-text mt-0 text-break"' . ($send_address_hidden ? ' hidden' : '') . '>' . h($send_address_text) . '</div>
+                                <div id="send_address_help" class="form-text mt-0 text-break" data-pg-address="' . (($send_address !== '') ? '1' : '0') . '"' . ($send_address_hidden ? ' hidden' : '') . '>' . h($send_address_text) . '</div>
                             </div>
                         </div>
                         <div class="d-flex flex-wrap gap-3 mt-5">
@@ -370,11 +372,12 @@ if (in_array('approved', $actions, true)) {
                             var previous = carrier.value;
                             var address = document.getElementById("send_address_help");
 
-                            // The address is told only while both are empty,
-                            // as pg_return_needs_address() says.
+                            // The address is told while there is no code, as
+                            // pg_return_needs_address() says; that a note is
+                            // needed, while there is no carrier either.
                             var showAddress = function () {
                                 if (address) {
-                                    address.hidden = (carrier.value.trim() !== "") || (code.value.trim() !== "");
+                                    address.hidden = (code.value.trim() !== "") || ((address.getAttribute("data-pg-address") !== "1") && (carrier.value.trim() !== ""));
                                 }
                             };
 
