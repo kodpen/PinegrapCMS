@@ -31,7 +31,7 @@ function test_api_every_measure_names_its_unit()
 	$found = 0;
 
 	foreach (api_schema() as $route) {
-		if (!in_array($route['id'], array('products.create', 'products.update'), true)) {
+		if (!in_array($route['id'], array('products.create', 'products.update', 'product_groups.variant_sets_create'), true)) {
 			continue;
 		}
 
@@ -44,7 +44,7 @@ function test_api_every_measure_names_its_unit()
 		}
 	}
 
-	pg_assert_same(8, $found);
+	pg_assert_same(12, $found);
 }
 
 function test_api_unit_follows_the_description()
