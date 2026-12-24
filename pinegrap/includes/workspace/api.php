@@ -2791,7 +2791,7 @@ function ws_api_routes()
             'returns'     => 'WorkspacePlanItem',
             'status'      => 201,
             'summary'     => 'Add a plan item',
-            'description' => 'Puts a meeting, a customer visit, leave or another item on the planning board, as the calendar does; it takes its hours (a whole day for leave and holidays) from the people\'s capacity. scope people is about the people listed - the owner when nobody is - and the owner may plan only for themselves and the people of the departments they lead; department is the lead\'s or a settings holder\'s, company a settings holder\'s alone. A visit may name its customer (contact_id); the item answers with contact.',
+            'description' => 'Puts a meeting, a customer visit, leave or another item on the planning board, as the calendar does; it takes its hours (a whole day for leave and holidays) from the people\'s capacity. scope people is about the people listed - the owner when nobody is - and the owner may plan only for themselves and the people of the departments they lead; department is the lead\'s or a settings holder\'s, company a settings holder\'s alone. A visit may name its customer (contact_id); the item answers with contact. The bookings a leave or a holiday falls on are named in warnings when the owner and the key (bookings:read) may read them.',
             'details'     => 'Leave and holidays are whole days. Send an Idempotency-Key so a retried call does not add two items.',
             'params'      => array_merge(array(
                 array('name' => 'start_date', 'in' => 'body', 'type' => 'string', 'max_length' => 10, 'required' => true, 'description' => 'YYYY-MM-DD.'),
@@ -2808,7 +2808,7 @@ function ws_api_routes()
             'dry_run' => true,
             'returns'      => 'WorkspacePlanItem',
             'summary'      => 'Change a plan item',
-            'description'  => 'Changes only the fields sent, on an item the owner added, of a department they lead, or any item for a settings holder (can_edit). people replaces the list. contact_id names, changes or clears the customer of a visit; left out, the customer stays. A holiday read from a calendar address (from_calendar) is written over by the next reading of that calendar. PATCH is accepted beside POST.',
+            'description'  => 'Changes only the fields sent, on an item the owner added, of a department they lead, or any item for a settings holder (can_edit). people replaces the list. contact_id names, changes or clears the customer of a visit; left out, the customer stays. A holiday read from a calendar address (from_calendar) is written over by the next reading of that calendar. The bookings a leave or a holiday falls on are named in warnings when the owner and the key (bookings:read) may read them. PATCH is accepted beside POST.',
             'params'       => array_merge(array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'start_date', 'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'YYYY-MM-DD.'),

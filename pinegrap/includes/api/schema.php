@@ -4490,7 +4490,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'User',
 			'summary' => 'Change a panel user',
-			'description' => 'Only the fields you send are changed, with the Edit User screen\'s rules. An administrator\'s account and the owner\'s own are refused with 403; a role is given only below the owner\'s. disabled switches the account off (it can no longer sign in and its remembered devices are signed out) or back on. No password, password hint, second factor or folder access is written here. 409 username_taken or email_taken as on create. Sends user.updated.',
+			'description' => 'Only the fields you send are changed, with the Edit User screen\'s rules. An administrator\'s account and the owner\'s own are refused with 403; a role is given only below the owner\'s. disabled switches the account off (it can no longer sign in and its remembered devices are signed out) or back on; the bookings ahead that stay with it are named in warnings when the owner and the key (bookings:read) may read them. No password, password hint, second factor or folder access is written here. 409 username_taken or email_taken as on create. Sends user.updated.',
 			'params'  => array(
 				array('name' => 'id',            'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'username',      'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'Signs in, as the e-mail address does: neither may be another account\'s username or address (409 username_taken).'),
