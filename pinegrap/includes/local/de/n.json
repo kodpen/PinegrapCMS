@@ -2724,6 +2724,7 @@
     "No record chosen": "Kein Datensatz ausgewählt",
     "No record fits now.": "Derzeit passt kein Datensatz.",
     "No record found.": "Kein Datensatz gefunden.",
+    "No record has this value, but one has {var:1}. A spreadsheet drops the zeros in front of a number.": "Kein Datensatz hat diesen Wert, aber einer hat {var:1}. Eine Tabellenkalkulation entfernt die Nullen vor einer Zahl.",
     "No record is older than {var:1} days.": "Kein Datensatz ist älter als {var:1} Tage.",
     "No record matches “{var:1}”.": "Kein Datensatz passt zu „{var:1}“.",
     "No record matches.": "Kein passender Datensatz.",

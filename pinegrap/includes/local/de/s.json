@@ -3576,6 +3576,7 @@
     "Shop, Saturday": "Laden, Samstag",
     "Shop, Tuesday to Friday": "Laden, Dienstag bis Freitag",
     "Shopify products or customers (CSV)": "Shopify-Produkte oder -Kunden (CSV)",
+    "Shoppers do not choose by an attribute marked \"A product can have several of these\", so a product group or a variant set cannot use it. Leave it out here and give it to the products themselves:": "Käufer wählen nicht nach einem mit „Ein Produkt kann mehrere davon haben“ markierten Attribut, daher kann eine Produktgruppe oder ein Variantenset es nicht verwenden. Lassen Sie es hier weg und geben Sie es den Produkten selbst:",
     "Shoppers signed in through an application": "Über eine Anwendung angemeldete Käufer",
     "Shopping": "Einkaufen",
     "Shopping Cart": "Warenkorb",
