@@ -67,6 +67,19 @@ if ($list_source === null) {
     output_error(lang('Access denied'));
 }
 
+// Delete Selected asks here, before its question, what the selected people
+// still have with the shop. Nothing is deleted by it (delete_users.php does).
+if (isset($_POST['ask_delete'])) {
+    validate_token_field();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
+
+    $selected = pg_user_list_selected_ids($user, $_POST['selection'] ?? '', $_POST['list_params'] ?? '');
+
+    header('Content-Type: application/json; charset=utf-8');
+    echo encode_json(array('text' => $selected ? pg_user_delete_selected_question($user, $selected) : ''));
+    exit;
+}
+
 $list_page = pg_list_table_page($list_source, array(), null);
 
 if ($list_page === false) {
@@ -137,6 +150,62 @@ echo
             root.addEventListener(\'pg-list-table:selection\', function (event) {
                 document.form.selection.value = JSON.stringify(event.detail.payload);
             });
+
+            // Before its question, Delete Selected asks the server what the
+            // selected people still have, then the click is sent again. No
+            // answer within five seconds: the question is asked without it.
+            root.addEventListener(\'click\', function (event) {
+                var button = event.target.closest ? event.target.closest(\'button[value="Delete Selected"]\') : null;
+
+                if (!button) {
+                    return;
+                }
+
+                if (button.pgToldFor === document.form.selection.value) {
+                    button.pgToldFor = null;
+                    return;
+                }
+
+                event.preventDefault();
+                event.stopPropagation();
+
+                if (button.pgAsking) {
+                    return;
+                }
+
+                var selection = document.form.selection.value;
+                var warning = button.pgWarning || (button.pgWarning = button.getAttribute(\'data-confirm-content\'));
+                var done = false;
+                var ask = function (text) {
+                    if (done) {
+                        return;
+                    }
+
+                    done = true;
+                    button.pgAsking = false;
+
+                    // Another selection meanwhile: its own click asks again.
+                    if (document.form.selection.value !== selection) {
+                        return;
+                    }
+
+                    button.setAttribute(\'data-confirm-content\', text ? warning + \' \' + text : warning);
+                    button.pgToldFor = selection;
+                    button.click();
+                };
+                var body = new FormData(document.form);
+
+                body.append(\'ask_delete\', \'1\');
+                button.pgAsking = true;
+                window.setTimeout(ask, 5000, \'\');
+                fetch(\'view_users.php\', { method: \'POST\', body: body, credentials: \'same-origin\' }).then(function (response) {
+                    return response.json();
+                }).then(function (answer) {
+                    ask(String((answer && answer.text) || \'\'));
+                }).catch(function () {
+                    ask(\'\');
+                });
+            }, true);
         }
     }());
 </script>

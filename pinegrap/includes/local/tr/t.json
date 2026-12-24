@@ -15071,6 +15071,7 @@
     "the person who completed or moved the task or settled the request, tagged": "görevi tamamlayan ya da durumunu değiştiren veya isteği sonuçlandıran kişi, etiketiyle",
     "the person who joined the channel, tagged": "kanala katılan kişi, etiketiyle",
     "the person who signs in": "oturum açan kişi",
+    "the person's applications (Site API): {var:1}": "kişinin uygulamaları (Site API): {var:1}",
     "the placements there are left empty.": "oradaki yerleşimler boş kalır.",
     "the primary key of the table is not the one it can be split by": "tablonun birincil anahtarı bölmeye uygun değil",
     "the product was deleted after the card was made.": "kart hazırlandıktan sonra ürün silindi.",

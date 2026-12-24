@@ -495,12 +495,45 @@ if (!$_POST) {
         $delete_note  = pg_user_own_account_delete_message();
     }
 
-    // The question names what stops or stays closed with the account.
+    // The question names what stops or stays closed with the account, and what
+    // the person still has with the shop.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
+    $left_behind = pg_user_left_behind($id);
+    $still_has = pg_user_still_has($id);
     $output_delete_button = pg_user_form_delete_button($allow_delete, $delete_note);
 
     if ($allow_delete) {
-        $output_delete_button = pg_user_left_behind_button($output_delete_button, pg_user_left_behind_text(pg_user_left_behind($id)));
+        $output_delete_button = pg_user_left_behind_button($output_delete_button, trim(pg_user_left_behind_text($left_behind) . ' ' . pg_user_still_has_text($still_has, 'delete')));
+    }
+
+    // Save asks the same before it disables the account, when there is
+    // something to tell: the question is on the button only while the switch
+    // is off.
+    $output_disable_question_script = '';
+
+    if (($output_account_enabled_field !== '') && $account_enabled && $may_disable) {
+        $disable_question = pg_user_disable_question($left_behind, $still_has);
+
+        if ($disable_question !== '') {
+            $output_disable_question_script = '
+                <script>
+                    (function () {
+                        var box = document.getElementById("account_enabled");
+                        var save = document.getElementById("create_button");
+                        var question = ' . json_encode($disable_question, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) . ';
+                        var ask = function () {
+                            if (box.checked) {
+                                save.removeAttribute("data-confirm-content");
+                            } else {
+                                save.setAttribute("data-confirm-content", question);
+                            }
+                        };
+
+                        box.addEventListener("change", ask);
+                        ask();
+                    }());
+                </script>';
+        }
     }
 
     $output_password_hint_field = "";
@@ -1285,6 +1318,7 @@ if (!$_POST) {
 
                     ' . $permission_ui['panels'] . '
                 </form>
+                ' . $output_disable_question_script . '
                 ' . $output_sessions_panel . '
                 ' . (pg_credit_staff_allowed($user) ? pg_credit_staff_panel_html($id, isset($_REQUEST['send_to']) && is_string($_REQUEST['send_to']) ? $_REQUEST['send_to'] : '', time(), ($liveform_credit->get_field_value('id') === (string) $id) ? $liveform_credit : null) : '') . '
             </div>
