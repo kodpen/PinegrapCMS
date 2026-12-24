@@ -30,7 +30,7 @@ $pg_unasked_db = new PDO('sqlite::memory:');
 $pg_unasked_db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pg_unasked_db->sqliteCreateFunction('UNIX_TIMESTAMP', function () { return 500; }, 0);
 $pg_unasked_db->sqliteCreateFunction('IF', function ($is, $then, $else) { return $is ? $then : $else; }, 3);
-$pg_unasked_db->exec('CREATE TABLE contacts (id INTEGER PRIMARY KEY, email_address TEXT, opt_in INT NOT NULL DEFAULT 1, timestamp INT DEFAULT 0'
+$pg_unasked_db->exec('CREATE TABLE contacts (id INTEGER PRIMARY KEY, email_address TEXT, opt_in INT NOT NULL DEFAULT 1, user INT DEFAULT 0, timestamp INT DEFAULT 0'
 	. ($pg_unasked_input['ready'] ? ', opt_in_unasked INT NOT NULL DEFAULT 0' : '') . ')');
 $pg_unasked_db->exec('CREATE TABLE user (user_id INT, user_contact INT, user_email TEXT)');
 
@@ -41,11 +41,13 @@ function db_items($sql) { return db($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
 function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : null; }
 function fetch($result) { $row = $result->fetch(PDO::FETCH_ASSOC); return $row ? $row : null; }
+function insert_id() { global $pg_unasked_db; return $pg_unasked_db->lastInsertId(); }
 function output_error($message) { exit($message); }
 function pg_schema_has($table, $column = '') { global $pg_unasked_input; return ($table === 'contacts') && ($column === 'opt_in_unasked') && $pg_unasked_input['ready']; }
 function pg_audit_ready() { return false; }
 function pg_audit_fetch_by($table, $column, $value) { return array(4 => array(), 9 => array()); }
 function pg_audit_fetch_many($table, $ids) { return array(); }
+function pg_audit_record($action, $table, $id) { }
 function pg_audit_record_many($action, $table, $rows) { }
 function pg_audit_site_record_many($action, $table, $rows) { }
 function pg_consent_log_answers($person, $answers, $source) { }
@@ -66,13 +68,14 @@ foreach (array(
 	'includes/fn/custom_form.php' => array('pg_cf_new_contact_keeps_opt_out', 'pg_cf_new_contact_keep_opt_out'),
 	'includes/forms/contact_form.php' => array('pg_contact_form_sync_opt_in'),
 	'includes/api/resources/customers.php' => array('api_customer_sync_opt_in'),
+	'includes/fn/email_campaign_create.php' => array('pg_email_campaign_find_recipients', 'pg_email_campaign_pick_recipients'),
 	'includes/workspace/contact_opt_in_undo.php' => array('ws_contact_opt_in_set_sql', 'ws_contact_opt_in_others_back'),
 ) as $pg_unasked_file => $pg_unasked_names) {
 	$pg_unasked_source = str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $pg_unasked_file));
 
 	foreach ($pg_unasked_names as $pg_unasked_name) {
 		preg_match('/^function ' . $pg_unasked_name . '\(.*?^}/ms', $pg_unasked_source, $pg_unasked_found);
-		eval(str_replace('mysqli_fetch_assoc(', 'fetch(', $pg_unasked_found[0]));
+		eval(str_replace(array('mysqli_fetch_assoc(', 'mysqli_insert_id(db::$con)'), array('fetch(', 'insert_id()'), $pg_unasked_found[0]));
 	}
 }
 

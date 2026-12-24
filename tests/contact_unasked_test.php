@@ -108,6 +108,33 @@ function test_contact_unasked_answers_clear_the_mark()
 	pg_assert_same(array(array()), ($seen === null) ? array(array()) : $seen['answers'], 'the import counts only the contacts it switched off');
 }
 
+// An address typed into Create Campaign gets the campaign; the contact made
+// of it was asked nothing, and one that is there keeps its answer.
+function test_contact_unasked_typed_campaign_address()
+{
+	$pick = function ($typed, $role = 0) {
+		return array('pg_email_campaign_pick_recipients', array('id' => 7, 'role' => $role), 'commercial', array(), $typed);
+	};
+
+	_contact_unasked_after(array(1 => '0 unasked'), array(), array($pick('Ada@example.com')), 'a new contact');
+	_contact_unasked_after(array(1 => '0'), array(), array($pick('ada@example.com')), 'before the upgrade', false);
+	_contact_unasked_after(array(1 => '1'), array(_contact_unasked_row(1, 1, 0, 'other@example.com')), array($pick('ada@example.com', 3)), 'the user role adds none');
+
+	foreach (array(_contact_unasked_row(1, 1), _contact_unasked_row(1, 0), _contact_unasked_row(1, 0, 1)) as $row) {
+		_contact_unasked_after(array(1 => $row['opt_in'] . ($row['opt_in_unasked'] ? ' unasked' : '')), array($row), array($pick('ada@example.com')), 'a contact on file');
+	}
+
+	// The next contact of the address does not take the typed one's 0 for a no.
+	_contact_unasked_after(array(1 => '0 unasked', 2 => '1'), array(), array($pick('ada@example.com'), array('arrive', 2, 'ada@example.com')), 'no refusal');
+
+	$seen = _contact_unasked_run(array(), array($pick('Ada@example.com')));
+
+	if ($seen !== null) {
+		pg_assert_same(array('ada@example.com'), $seen['answers'][0]['recipients'], 'the campaign goes to it');
+		pg_assert_same(array(), $seen['answers'][0]['contact_ids'], 'as typed, not by the contact');
+	}
+}
+
 // Undo in the Workspace: an opt-in that stays 0 was not answered, one that
 // is switched was.
 function test_contact_unasked_after_an_undo()
