@@ -11,7 +11,8 @@
  * 2026-05-15 (testdata/countryinfo.txt: "require", "sub_keys", "sub_names",
  * "sub_lnames"). Copyright Google, licensed under CC-BY 4.0
  * (creativecommons.org/licenses/by/4.0). Changed here: only the countries
- * whose "require" holds S are kept, the Latin form stands in brackets after
+ * whose "require" holds S are kept, Taiwan, Hong Kong and Macau are left out
+ * of China's list as countries of their own, the Latin form stands in brackets after
  * the name, and a name written in capitals alone is written in small letters.
  *
  * @author      Erdal Güral (Kodpen)
@@ -92,7 +93,6 @@ return array(
     ),
     'CN' => array(
         '安徽省' => '安徽省 (Anhui Sheng)',
-        '澳门' => '澳门 (Macau)',
         '北京市' => '北京市 (Beijing Shi)',
         '重庆市' => '重庆市 (Chongqing Shi)',
         '福建省' => '福建省 (Fujian Sheng)',
@@ -118,10 +118,8 @@ return array(
         '陕西省' => '陕西省 (Shaanxi Sheng)',
         '上海市' => '上海市 (Shanghai Shi)',
         '四川省' => '四川省 (Sichuan Sheng)',
-        '台湾' => '台湾 (Taiwan)',
         '天津市' => '天津市 (Tianjin Shi)',
         '西藏自治区' => '西藏自治区 (Xizang Zizhiqu)',
-        '香港' => '香港 (Hong Kong)',
         '新疆维吾尔自治区' => '新疆维吾尔自治区 (Xinjiang Weiwuerzizhiqu)',
         '云南省' => '云南省 (Yunnan Sheng)',
         '浙江省' => '浙江省 (Zhejiang Sheng)',

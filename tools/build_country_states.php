@@ -30,6 +30,10 @@ const PG_COUNTRY_STATES_COMMIT = '81eb9628382b07d371d8ea0b11badf7de3857fd5';
 const PG_COUNTRY_STATES_COMMIT_DAY = '2026-05-15';
 const PG_COUNTRY_STATES_READ = '2026-12-24';
 
+// Entries of a country's list that are countries of their own in the software's
+// countries table (TW, HK, MO).
+const PG_COUNTRY_STATES_COUNTRIES = array('CN' => array('台湾', '香港', '澳门'));
+
 /**
  * The countries of the source: code => its JSON object. Their states' own
  * entries (data/JP/...) are left out. Pure.
@@ -92,6 +96,10 @@ function pg_country_states_list(array $country)
     $states = array();
 
     foreach ($codes as $i => $code) {
+        if (in_array($code, PG_COUNTRY_STATES_COUNTRIES[$country['key']] ?? array(), true)) {
+            continue;
+        }
+
         $name = pg_country_states_cased($names[$i]) . (($latin[$i] !== '') ? ' (' . pg_country_states_cased($latin[$i]) . ')' : '');
 
         // states.code and states.name hold 50 characters.
@@ -133,7 +141,8 @@ function pg_country_states_file(array $lists)
  * {$day} (testdata/countryinfo.txt: "require", "sub_keys", "sub_names",
  * "sub_lnames"). Copyright Google, licensed under CC-BY 4.0
  * (creativecommons.org/licenses/by/4.0). Changed here: only the countries
- * whose "require" holds S are kept, the Latin form stands in brackets after
+ * whose "require" holds S are kept, Taiwan, Hong Kong and Macau are left out
+ * of China's list as countries of their own, the Latin form stands in brackets after
  * the name, and a name written in capitals alone is written in small letters.
  *
  * @author      Erdal Güral (Kodpen)

@@ -30,7 +30,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_shipping_address.php');
 // Country => number of states in the source.
 function country_states_test_counts()
 {
-	return array('AD' => 7, 'AU' => 8, 'BR' => 27, 'CA' => 13, 'CN' => 34, 'ES' => 52, 'HK' => 3, 'IN' => 35, 'IT' => 113,
+	return array('AD' => 7, 'AU' => 8, 'BR' => 27, 'CA' => 13, 'CN' => 31, 'ES' => 52, 'HK' => 3, 'IN' => 35, 'IT' => 113,
 		'JM' => 14, 'JP' => 47, 'KN' => 2, 'KR' => 17, 'KY' => 3, 'NR' => 14, 'SO' => 18, 'SV' => 14, 'TW' => 22, 'US' => 62, 'VE' => 25);
 }
 
@@ -63,6 +63,7 @@ function test_country_states_data_file()
 	pg_assert_same('São Paulo', $lists['BR']['SP']);
 	pg_assert_same('東京都 (Tokyo)', $lists['JP']['東京都']);
 	pg_assert_same('서울 (Seoul)', $lists['KR']['서울특별시']);
+	pg_assert_false(isset($lists['CN']['台湾']) || isset($lists['CN']['香港']) || isset($lists['CN']['澳门']), 'countries of their own');
 	pg_assert_same('St. Kitts', $lists['KN']['ST. KITTS']);
 	pg_assert_same("L'Aquila", $lists['IT']['AQ']);
 
