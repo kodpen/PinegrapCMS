@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_staff_bell.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
 
 // The widget and the meeting link are the customer's; the panel, the API and
 // an unknown source are not.
@@ -82,6 +84,37 @@ function test_booking_staff_bell_callers()
 	pg_assert_contains("pg_booking_staff_bell((int) \$row['id'], 'cancelled');", pg_test_function_source('pg_booking_manage_cancel'), 'a cancel on the manage page');
 	pg_assert_contains("pg_booking_staff_bell(\$id, 'rescheduled');", pg_test_function_source('pg_booking_manage_move'), 'a move on the manage page');
 	pg_assert_contains('pg_booking_staff_bell_by_customer($source)', pg_test_function_source('pg_booking_created'), 'a new booking by its source');
+	pg_assert_contains('pg_booking_created($id, $status, $source);', pg_test_function_source('pg_booking_confirm'), 'a hold confirmed by a colleague is not the customer\'s');
 	pg_assert_false(strpos(pg_test_function_source('pg_booking_changed'), 'pg_booking_staff_bell') !== false, 'the event tells no staff');
 	pg_assert_false(strpos(pg_test_function_source('pg_booking_agenda_move_announce'), 'pg_booking_staff_bell') !== false, 'nor does the agenda');
+}
+
+// The shared line is for managers and above; a line of one person is theirs
+// alone; an application needs bookings:read.
+function test_booking_staff_bell_visible()
+{
+	$rights = array('id' => 5, 'role' => 2, 'manage_ecommerce' => false, 'manage_forms' => false, 'manage_erp' => false);
+	$row = array('action' => 'booking_customer', 'target_user_id' => 0, 'reference_id' => 12);
+
+	pg_assert_true(pg_notification_visible($row, $rights), 'a manager');
+	pg_assert_false(pg_notification_visible($row, array('role' => 3) + $rights), 'the user role');
+	pg_assert_true(pg_notification_visible(array('target_user_id' => 5) + $row, $rights), 'their own line');
+	pg_assert_false(pg_notification_visible(array('target_user_id' => 6) + $row, $rights), 'a colleague\'s line');
+	pg_assert_true(pg_notification_visible($row, $rights + array('bookings_read' => true)), 'an application with bookings:read');
+	pg_assert_false(pg_notification_visible($row, $rights + array('bookings_read' => false)), 'an application without it');
+	pg_assert_same('shop', pg_notification_module('booking_customer'), 'the module of the row');
+	pg_assert_true(in_array('booking_customer', pg_notification_record_kinds()['booking']['actions'], true), 'the row goes with its booking');
+}
+
+// The customer types their own name: the bell inserts the line as markup.
+function test_booking_staff_bell_display_escapes()
+{
+	$source = pg_test_function_source('pg_notification_display');
+	$start = strpos($source, "\$action == 'booking_customer'");
+
+	pg_assert_true($start !== false, 'the line has its words');
+
+	$branch = substr($source, (int) $start, 900);
+	pg_assert_contains("h(\$booking_words['title'])", $branch);
+	pg_assert_contains("h(\$booking_words['details'])", $branch);
 }

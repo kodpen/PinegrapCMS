@@ -879,7 +879,7 @@ function pg_booking_confirm($booking, $status, $now, $source = 'site')
     // booking.created (and booking.confirmed with its mail and text when it
     // is confirmed at once), after the row is complete.
     if (function_exists('pg_booking_created')) {
-        pg_booking_created($id, $status);
+        pg_booking_created($id, $status, $source);
     }
 
     // A signed-in person's own booking on the site makes its contact a lead
