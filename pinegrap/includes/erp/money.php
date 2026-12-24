@@ -20,6 +20,10 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+// pg_currency_decimals() and pg_money_decimals(): how many decimals an amount
+// prints in its currency.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
+
 // The largest line amount in kurus (ten trillion in the main unit) and the
 // bound on a line's quantity; erp_line_amount_fits() checks both. A quantity
 // must stay below the bound: 99,999,999,999.9999 is the most the DECIMAL(15,4)
@@ -1062,7 +1066,8 @@ function erp_money_out($kurus, $show_sign = true)
  * the character it stands for; plain text, for callers to escape.
  *
  * @param string $currency_code
- * @return array  array('symbol' => string, 'suffix' => string)
+ * @return array  array('symbol' => string, 'suffix' => string,
+ *                'decimals' => int), decimals as pg_currency_decimals() gives
  */
 function erp_currency_marks($currency_code)
 {
@@ -1096,7 +1101,7 @@ function erp_currency_marks($currency_code)
         $symbol = html_entity_decode($symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8');
     }
 
-    return array('symbol' => $symbol, 'suffix' => $suffix);
+    return array('symbol' => $symbol, 'suffix' => $suffix, 'decimals' => pg_currency_decimals($currency_code));
 }
 
 /**
@@ -1123,7 +1128,7 @@ function erp_money_out_currency($kurus, $currency_code, $show_sign = true)
     $suffix = $marks['suffix'];
 
     $separators = erp_number_separators();
-    $output = $symbol . number_format(abs($kurus) / 100, 2, $separators['decimal'], $separators['thousands']) . $suffix;
+    $output = $symbol . number_format(abs($kurus) / 100, pg_money_decimals($kurus / 100, $currency_code), $separators['decimal'], $separators['thousands']) . $suffix;
 
     return (($kurus < 0) && $show_sign) ? ('-' . $output) : $output;
 }

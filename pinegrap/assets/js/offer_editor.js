@@ -68,12 +68,13 @@
         });
     }
     // Cents to the site's money format (prepare_amount(): symbol, the site
-    // language's separators, two decimals).
+    // language's separators, two decimals; none for a whole amount in a
+    // currency without a smaller unit).
     function money(cents) {
         var n = (parseInt(cents, 10) || 0) / 100;
         var neg = n < 0; if (neg) { n = -n; }
         var seps = C.money_separators || { decimal: '.', thousands: ',' };
-        var parts = n.toFixed(2).split('.');
+        var parts = n.toFixed(((C.money_decimals === 0) && (n % 1 === 0)) ? 0 : 2).split('.');
         parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, seps.thousands);
         return (neg ? '-' : '') + C.currency + parts.join(seps.decimal);
     }

@@ -247,7 +247,7 @@ function pg_user_still_has($user_id)
 
     if (($id > 0) && pg_subscriptions_ready()) {
         foreach ((array) db_items("SELECT amount, currency FROM subscriptions WHERE user_id = '" . $id . "' AND " . pg_user_running_subscriptions_sql() . ' ORDER BY id') as $row) {
-            $subscriptions[] = trim(pg_format_number((int) $row['amount'] / 100, 2) . ' ' . $row['currency']);
+            $subscriptions[] = trim(pg_money_figure((int) $row['amount'] / 100, (string) $row['currency']) . ' ' . $row['currency']);
         }
     }
 

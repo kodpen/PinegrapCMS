@@ -1634,7 +1634,7 @@ function ws_order_money_out($order, $minor, $symbols = null)
 
     $parts = pg_order_money_parts($code, $base, defined('BASE_CURRENCY_SYMBOL') ? (string) BASE_CURRENCY_SYMBOL : '', (array) $symbols);
 
-    return pg_money_text(((int) $minor) / 100, $parts['symbol'], $parts['suffix']);
+    return pg_money_text(((int) $minor) / 100, $parts['symbol'], $parts['suffix'], $parts['code']);
 }
 
 /**

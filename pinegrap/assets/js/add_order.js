@@ -139,7 +139,9 @@
 
     function amountText(cents) {
         var parts = (Math.abs(cents) / 100).toFixed(2).split('.');
-        return parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, thousandsMark) + decimalMark + parts[1];
+        // A whole amount of a currency without decimals prints none.
+        var fraction = ((moneyStep > 1) && (cents % moneyStep === 0)) ? '' : (decimalMark + parts[1]);
+        return parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, thousandsMark) + fraction;
     }
 
     function money(cents) {

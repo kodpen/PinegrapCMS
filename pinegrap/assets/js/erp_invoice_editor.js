@@ -56,6 +56,8 @@
     var rateUrl = root.getAttribute('data-rate-url');
     var fxOn = root.getAttribute('data-fx') === '1';
     var baseCurrency = root.getAttribute('data-base-currency') || '';
+    // Codes of the select without a smaller unit (pg_currency_decimals()).
+    var wholeCurrencies = (root.getAttribute('data-whole-currencies') || '').split(' ');
     var dateFormat = root.getAttribute('data-date-format') || 'day_month';
     // How a single comma with three digits behind it is read (erp_decimal_comma()).
     var decimalComma = root.getAttribute('data-decimal-comma') !== '0';
@@ -382,13 +384,16 @@
     /* --------------------------------------------------------- formatting */
 
     var numberFormat = null;
+    var wholeFormat = null;
     try {
         numberFormat = new Intl.NumberFormat(document.documentElement.lang || undefined, {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2
         });
+        wholeFormat = new Intl.NumberFormat(document.documentElement.lang || undefined, { maximumFractionDigits: 0 });
     } catch (error) {
         numberFormat = null;
+        wholeFormat = null;
     }
 
     function currentCurrency() {
@@ -400,8 +405,11 @@
 
     function formatMoney(kurus, code) {
         var amount = kurus / 100;
-        var text = numberFormat ? numberFormat.format(amount) : amount.toFixed(2);
         code = (code === undefined) ? currentCurrency() : code;
+        // A whole amount of a currency without a smaller unit prints none.
+        var whole = (wholeCurrencies.indexOf(code) !== -1) && (kurus % 100 === 0);
+        var format = whole ? wholeFormat : numberFormat;
+        var text = format ? format.format(amount) : amount.toFixed(whole ? 0 : 2);
         return code ? (text + ' ' + code) : text;
     }
 

@@ -358,7 +358,7 @@ if (!$_POST) {
     $currency_code = ($charged_code !== '') ? $charged_code : $row['currency_code'];
     $order_money = pg_order_money_symbol($row);
     $order_amount = function ($amount) use ($order_money) {
-        return pg_format_money($amount, $order_money['symbol'], $order_money['suffix']);
+        return pg_format_money($amount, $order_money['symbol'], $order_money['suffix'], $order_money['code']);
     };
     $order_cents = function ($cents) use ($order_amount) {
         return $order_amount($cents / 100);

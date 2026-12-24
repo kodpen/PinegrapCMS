@@ -924,7 +924,7 @@ function pg_order_payments_script()
 
             var money = function (minor) {
                 var parts = (minor / 100).toFixed(2).split(".");
-                return input.getAttribute("data-sample").replace(look[0], parts[0].replace(/\B(?=(\d{3})+$)/g, look[1]) + look[2] + parts[1]);
+                return input.getAttribute("data-sample").replace(look[0], parts[0].replace(/\B(?=(\d{3})+$)/g, look[1]) + (((input.getAttribute("data-decimals") === "0") && (minor % 100 === 0)) ? "" : look[2] + parts[1]));
             };
 
             input.setCustomValidity(((kept > sum) || (input.value.indexOf("-") > -1)) ? input.getAttribute("data-over") : "");
@@ -1053,7 +1053,7 @@ function pg_order_payments_fee_html(array $sums)
             <div class="col-12">
                 <label class="pg-field-label" for="order_payments_fee">' . h(lang('Fee kept from the payment')) . ' <span class="fg-2 fw-normal">' . h(lang('optional')) . '</span></label>
                 <input type="text" class="pg-input text-end" id="order_payments_fee" name="payments_fee" maxlength="15" inputmode="decimal" autocomplete="off" aria-describedby="order_payments_fee_help"
-                    data-sum="' . $amount . '" data-sample="' . h(pg_order_money($order, 123456789)) . '" data-over="' . h(lang('The fee cannot be more than the sum of the payments.')) . '">
+                    data-sum="' . $amount . '" data-sample="' . h(pg_order_money($order, 123456789)) . '" data-decimals="' . pg_currency_decimals($currency !== '' ? $currency : (defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '')) . '" data-over="' . h(lang('The fee cannot be more than the sum of the payments.')) . '">
                 <p class="pg-text-meta mb-0" id="order_payments_fee_help">' . h(lang('What a carrier or a payment service took before paying you, tax included. The receipts stay in full; the fee is recorded as an expense paid from the same till.')) . '</p>
             </div>
             <div class="col-12 sm:col-7" data-payments-fee hidden>

@@ -486,7 +486,7 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
         $line = array(
             'id'           => $id,
             'product'      => (string) $row['product_name'],
-            'amount'       => trim(pg_format_number((int) $row['amount'] / 100, 2) . ' ' . (string) $row['currency']),
+            'amount'       => trim(pg_money_figure((int) $row['amount'] / 100, (string) $row['currency']) . ' ' . (string) $row['currency']),
             'status'       => $status,
             'status_label' => pg_subscription_customer_status_label($status),
             'tone'         => ($status === 'past_due') ? 'warning' : (($status === 'active') ? 'success' : 'secondary'),
@@ -508,7 +508,7 @@ function pg_subscription_customer_view_rows($rows, $action_url, $send_to, $token
         if (is_array($pending) && $running) {
             $line['price'] = lang(array(
                 'string' => 'New amount from {var:1}: {var:2}',
-                'vars'   => array(_pg_sw_short_date((int) strtotime($pending['date']), $date_format), trim(pg_format_number($pending['amount'] / 100, 2) . ' ' . (string) $row['currency'])),
+                'vars'   => array(_pg_sw_short_date((int) strtotime($pending['date']), $date_format), trim(pg_money_figure($pending['amount'] / 100, (string) $row['currency']) . ' ' . (string) $row['currency'])),
             ));
         }
 
