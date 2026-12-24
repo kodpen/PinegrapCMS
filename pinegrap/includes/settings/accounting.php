@@ -405,7 +405,7 @@ if (erp_late_fee_ready()) {
 }
 
 // ── Small Remainders ──
-// Drawn once the upgrade added its column; the save writes it only then.
+// Drawn once config_text is there; the save writes it only then.
 if (erp_remainder_ready()) {
     $accounting_parts['remainder'] = array('html' => '
     <div id="pgset-remainder" class="pg-set-card">

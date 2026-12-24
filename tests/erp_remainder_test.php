@@ -55,7 +55,8 @@ function lang($text) { if (!is_array($text)) { return (string) $text; } $out = $
 function pg_log_lang($text) { return lang($text); }
 function log_activity($text) { $GLOBALS['log'][] = $text; }
 function escape($value) { return (string) $value; }
-function waf_table_has_column($table, $column) { return true; }
+function pg_schema_has($table, $column = '') { return true; }
+function pg_config_text($name) { return ($name === 'erp_remainder_limit') ? (string) $GLOBALS['case']['limit'] : ''; }
 function pg_base_move_erp_carried($code) { return false; }
 function erp_lock_date() { return $GLOBALS['case']['locked']; }
 function erp_locked($date) { return ($GLOBALS['case']['locked'] !== '') && ($date <= $GLOBALS['case']['locked']); }
@@ -87,7 +88,6 @@ function erp_settlement_after_reopen($invoice_id, $currency, $by) { $GLOBALS['fx
 function erp_account_refresh_balance($id) { return true; }
 function db_value($sql)
 {
-	if (strpos($sql, 'erp_remainder_limit FROM config') !== false) { return $GLOBALS['case']['limit']; }
 	if (strpos($sql, 'SELECT account_id FROM erp_invoices') !== false) { return 3; }
 	if (strpos($sql, 'SELECT exchange_rate FROM erp_invoices') !== false) { return $GLOBALS['case']['rate']; }
 	return 0;
@@ -288,4 +288,15 @@ function test_erp_remainder_is_taken_back_with_its_allocation()
 	pg_assert_contains('return erp_remainder_take_back($settlement_id, $created_by);', $body, 'before the plain removal, which would leave the credit on the account');
 
 	pg_assert_contains('erp_remainder_after_return($parent_id, $created_by)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/returns.php'), 'a return asks');
+}
+
+function test_erp_remainder_earns_no_late_fee()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/late_fee.php');
+
+	pg_assert_contains('erp_remainder_late_fee_sql($ids)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/late_fee.php'));
+	pg_assert_contains("IF(t.doc_type = 'remainder', '1000-01-01', s.doc_date)", erp_remainder_late_fee_sql('5'));
+
+	$gone = array(array('date' => '2026-01-10', 'amount' => 99500), array('date' => '1000-01-01', 'amount' => 500));
+	pg_assert_same(0, erp_late_fee_for_invoice(100000, '2026-01-15', $gone, '', '2026-06-15', 5.0)['fee'], '5.00 given up in June costs nothing for the days before');
 }

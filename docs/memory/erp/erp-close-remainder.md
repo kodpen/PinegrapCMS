@@ -1,12 +1,13 @@
 ---
 name: erp-close-remainder
-description: Close the remainder: a few cents left on an ERP invoice given up, up to config.erp_remainder_limit; what it writes, foreign invoices, returns, the period lock, rights, the API (#19118)
+description: Close the remainder: a few cents left on an ERP invoice given up, up to a limit of the shop's own; what it writes, foreign invoices, returns, the period lock, rights, the API (#19118)
 ---
 
 ## How is a small remainder on an account closed?
-- "Close the remainder" under Outstanding on the invoice (`edit_erp_invoice.php`, `erp_remainder_close()` in `includes/erp/remainder.php`), for an issued invoice whose open amount is above 0 and at or under `config.erp_remainder_limit` (minor units of the base currency). 0, the default, shows no button. Nothing is closed by a job.
+- "Close the remainder" under Outstanding on the invoice (`edit_erp_invoice.php`, `erp_remainder_close()` in `includes/erp/remainder.php`), for an issued invoice whose open amount is above 0 and at or under `erp_remainder_limit` of `config_text` (minor units of the base currency). No row, the default, shows no button. Nothing is closed by a job.
 - Before (#19118) 0.03 stayed in the balance, the aging report, the overdue list and the reminder e-mail for good.
-- Owner (2026-12-24, polls 428 and 431): a button with a limit of its own column, not silence of the reminders alone.
+- Owner (2026-12-24, polls 428 and 431): a button with a limit the shop sets, not silence of the reminders alone.
+- The limit is no `config` column: `config-table-no-varchar.md`.
 
 ## What does it write?
 - One ledger row dated today, `kind = 'writeoff'`, `doc_type = 'remainder'`, `doc_id` = the invoice, allocated to it in `erp_settlements`. A sales invoice is credited, a purchase invoice debited. No till moves.

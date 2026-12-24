@@ -1357,7 +1357,6 @@ CREATE TABLE `config` (
   `review_photos` tinyint(1) unsigned NOT NULL DEFAULT 0,
   `speculation_prefetch` tinyint(1) unsigned NOT NULL DEFAULT 1,
   `erp_auto_invoice_marketplace` tinyint(1) NOT NULL DEFAULT 0,
-  `erp_remainder_limit` int(10) unsigned NOT NULL DEFAULT 0,
   `erp_quote_expiry_followup` tinyint(1) NOT NULL DEFAULT 0,
   `image_upload_max_dimension` smallint(5) unsigned NOT NULL DEFAULT 0,
   `ws_claude_summary_hour` tinyint(3) unsigned NOT NULL DEFAULT 255,

@@ -13,8 +13,8 @@
  * invoice is the mirror image, and what the supplier lets go is income.
  *
  * It is always somebody's press, never a job's, and only up to the limit the
- * store set (config.erp_remainder_limit, minor units of the base currency, 0
- * for never). An amount above the limit is a debt, not a remainder.
+ * store set (erp_remainder_limit in config_text, minor units of the base
+ * currency, no row for never). An amount above the limit is a debt, not a remainder.
  *
  * An invoice is never overpaid: an allocation takes no more than the invoice
  * is short of and the rest stays on the account. That money is the
@@ -30,19 +30,19 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
-// What an INT UNSIGNED column holds.
+// The highest limit taken, in minor units.
 define('ERP_REMAINDER_LIMIT_MAX', 4294967295);
 
 /* ----------------------------------------------------------------- the limit */
 
 /**
- * Whether the upgrade added the limit's column.
+ * Whether the table that holds the limit is there.
  *
  * @return bool
  */
 function erp_remainder_ready()
 {
-    return function_exists('waf_table_has_column') && waf_table_has_column('config', 'erp_remainder_limit');
+    return pg_schema_has('config_text');
 }
 
 /**
@@ -53,7 +53,7 @@ function erp_remainder_ready()
  */
 function erp_remainder_limit()
 {
-    return erp_remainder_ready() ? max(0, (int) db_value("SELECT erp_remainder_limit FROM config LIMIT 1")) : 0;
+    return max(0, (int) pg_config_text('erp_remainder_limit'));
 }
 
 /**
@@ -174,7 +174,7 @@ function erp_remainder_limit_save($text)
     $limit = erp_remainder_limit_read($text, erp_base_currency(), erp_number_separators());
 
     if ($limit !== $before) {
-        if (erp_query("UPDATE config SET erp_remainder_limit = '" . $limit . "'") === false) {
+        if (!pg_config_text_save('erp_remainder_limit', ($limit > 0) ? (string) $limit : '')) {
             return array('success' => false, 'field' => 'erp_remainder_limit', 'error' => lang('The settings could not be saved.'));
         }
 

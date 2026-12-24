@@ -289,7 +289,7 @@ function erp_settings_late_fee_fields()
 /**
  * The small remainders card's field: the largest remainder of an invoice
  * that may be closed (includes/erp/remainder.php). Empty before the upgrade
- * added the column.
+ * added config_text.
  *
  * @return string
  */

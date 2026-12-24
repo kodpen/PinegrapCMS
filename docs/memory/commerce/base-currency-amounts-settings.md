@@ -30,7 +30,7 @@ Minor units, no currency beside them, relabelled by a move, unless said. Marks: 
 | 19 | `erp_invoice_recurrences` grand_total, form_data JSON | invoice → next invoices | own currency, as 18; a draft is made without a rate [R] |
 | 20 | `erp_quote_templates.form_data` JSON | quote template → new quote | own currency or none; with none its prices fill as the new base [R] |
 | 21 | `ws_wtables` money columns (`ws_wtable_rows.cells`) | tables → tables, flows | own currency in the column's options, or none: printed without a code, so nothing changes [R] |
-| 22 | `config.erp_remainder_limit` | Accounting settings → invoice | 0 = none [R] |
+| 22 | `config_text` `erp_remainder_limit` | Accounting → invoice | 0 = none [R] |
 
 ## Which settings only name a currency?
 - `config.erp_fx_currencies`: a list of codes; the base is taken out when it is read, so the old base is offered only when it is in the list. `markets.currency_code`: a market in the new base stays a market [R].
