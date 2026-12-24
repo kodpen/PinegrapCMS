@@ -48755,6 +48755,22 @@ const StyleDesigner = (function () {
                         row(_sdT('Message after submission'),
                             '<input type="text" class="form-control form-control-sm sd-cf-s" data-s="confirmation_message" value="' + esc(_cfFS.confirmation_message || '') + '" maxlength="255" placeholder="' + esc(_sdT('Thank you. Your message reached us.')) + '">'
                         ) +
+                        row(_sdT('If User has already submitted form in the past, then show'),
+                            '<select class="form-control form-control-sm sd-cf-s" data-s="return_type" aria-label="' + esc(_sdT('If User has already submitted form in the past, then show')) + '">' +
+                                [['custom_form', _sdT('Custom Form')], ['message', _sdT('Message')], ['page', _sdT('Page')]].map(function (o) {
+                                    return '<option value="' + o[0] + '"' + ((_cfFS.return_type || 'custom_form') === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+                                }).join('') +
+                            '</select>' +
+                            (_cfFS.return_type === 'message'
+                                ? '<input type="text" class="form-control form-control-sm mt-1 sd-cf-s" data-s="return_message" value="' + esc(_cfFS.return_message || '') + '" maxlength="255" aria-label="' + esc(_sdT('Message')) + '" placeholder="' + esc(_sdT('Message')) + '">'
+                                : '') +
+                            (_cfFS.return_type === 'page'
+                                ? '<select class="form-control form-control-sm mt-1 sd-cf-sn" data-s="return_page_id" aria-label="' + esc(_sdT('Page')) + '">' +
+                                      _swPageOptions(_cfFS.return_page_id, _allPagesCache, { none: _sdT('— Choose a page —') }) +
+                                  '</select>'
+                                : '') +
+                            '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('Only a signed-in visitor is recognised. The form is shown while the message is empty or no page is chosen.')) + '</div>'
+                        ) +
                         // Shows the rule's answer until it is changed; a
                         // change is a choice the save stores (1 or 0).
                         (_cfAwaitsReplyOn(_cfFS, _cfTree) === null ? '' : row(_sdT('Replies'),
@@ -51072,6 +51088,8 @@ const StyleDesigner = (function () {
             el.addEventListener('change', function () {
                 _cfPageSettings()[el.dataset.s] = ('' + el.value).slice(0, 255);
                 if (el.dataset.s === 'form_name' && el.dataset.cfShared) _cfShareFormName(el.dataset.cfShared, el.value);
+                // The choice shows the message box or the page picker under it.
+                if (el.dataset.s === 'return_type') renderProperties();
                 var warn = (el.dataset.s === 'notify_email') ? document.getElementById('sd-cf-silent-warn') : null;
                 if (warn) warn.style.display = _cfSettingsSilent(_cfPageSettings()) ? '' : 'none';
                 var shareWarn = (el.dataset.s === 'share_image_field') ? document.getElementById('sd-cf-share-warn') : null;
@@ -51082,7 +51100,7 @@ const StyleDesigner = (function () {
             el.addEventListener('change', function () {
                 // The next-page picker may name an unsaved tab (`tab:<key>`);
                 // the save turns that into the page id it hands out.
-                _cfPageSettings()[el.dataset.s] = (['confirmation_page_id', 'notify_page_id', 'confirm_page_id'].indexOf(el.dataset.s) !== -1)
+                _cfPageSettings()[el.dataset.s] = (['confirmation_page_id', 'notify_page_id', 'confirm_page_id', 'return_page_id'].indexOf(el.dataset.s) !== -1)
                     ? _swPageVal(el) : (parseInt(el.value, 10) || 0);
             });
         });

@@ -10593,7 +10593,9 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
     $cf_folder   = 0;
     if ($form_page_id > 0) {
         $cf_page_row = db_item(
-            "SELECT form_name, enabled, confirmation_type, confirmation_message, confirmation_page_id
+            "SELECT form_name, enabled, confirmation_type, confirmation_message, confirmation_page_id,
+                return_type, return_message, return_page_id, return_alternative_page,
+                return_alternative_page_contact_group_id, return_alternative_page_id
              FROM custom_form_pages WHERE page_id = '" . e($form_page_id) . "' LIMIT 1"
         );
         if (!is_array($cf_page_row)) $cf_page_row = array();
@@ -10642,6 +10644,20 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
     // still sees the form, in edit mode and in the Preview.
     if (pg_cf_form_closed($cf_page_row, $mode)) {
         return '<div class="alert alert-secondary mb-0" role="status">' . h(lang('This form does not take entries at the moment.')) . '</div>';
+    }
+
+    // Sent before by this signed-in visitor ("If User has already submitted
+    // form in the past, then show"): the message or the page takes the form's
+    // place, by the rule of the classic page and of custom_form.php.
+    $cf_answered = pg_cf_answered_screen($form_page_id, $cf_page_row,
+        $mode === 'edit' || $mode === 'background' || pg_seo_rendering() || ($_GET['from'] ?? '') === 'control_panel');
+    if ($cf_answered['show'] === 'message') {
+        return '<div class="return_message alert alert-info">' . $cf_page_row['return_message'] . '</div>';
+    }
+    if ($cf_answered['show'] === 'page') {
+        // The form may stand on that very page as well: nothing in its place.
+        if ($cf_answered['page_id'] !== (int)$rendered_page_id) go($cf_answered['url']);
+        return '';
     }
 
     // Staff view: the page in edit mode, seen by someone who may edit it. The
