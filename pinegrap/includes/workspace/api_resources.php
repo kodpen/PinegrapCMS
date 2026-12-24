@@ -6364,8 +6364,9 @@ function ws_api_task_input($params)
                 }
 
                 // A message shows the tasks made from it, so only one the
-                // caller reads is named.
-                $unread = ($ref['type'] === 'message') ? ws_task_whole_refs_refusal(ws_api_viewer(), array('message:' . (int) ($ref['id'] ?? 0))) : '';
+                // caller reads is named, or one the task holds already.
+                $unread = (($ref['type'] === 'message') && !ws_task_has_source((int) ($params['id'] ?? 0), (int) ($ref['id'] ?? 0)))
+                    ? ws_task_whole_refs_refusal(ws_api_viewer(), array('message:' . (int) ($ref['id'] ?? 0))) : '';
 
                 if ($unread !== '') {
                     api_fail_validation($unread, 'refs');

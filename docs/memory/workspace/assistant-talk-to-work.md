@@ -1,6 +1,6 @@
 ---
 name: assistant-talk-to-work
-description: From a talk to work (AA6): decisions read, a message marked, its checklist item made a task, an approval asked about a task, a task's source message in refs and the task under the message; checks, Undo
+description: From a talk to work (AA6): decisions read, a message marked, its checklist item made a task, an approval asked on a task, a task's source message in refs; checks, Undo
 ---
 
 ## What can an assistant do out of a conversation?

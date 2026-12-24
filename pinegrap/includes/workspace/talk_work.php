@@ -526,6 +526,19 @@ function ws_task_ref_kinds()
 }
 
 /**
+ * Whether a task names a message as its source already.
+ *
+ * @param int $task_id 0 for a new task
+ * @param int $message_id
+ * @return bool
+ */
+function ws_task_has_source($task_id, $message_id)
+{
+    return ((int) $task_id > 0) && (bool) db_value("SELECT 1 FROM ws_refs WHERE source_type = 'task' AND source_id = '" . (int) $task_id . "'
+        AND ref_type = 'message' AND ref_id = '" . (int) $message_id . "' LIMIT 1");
+}
+
+/**
  * The tasks that name each message as a source, of those the reader may see,
  * for the chips under it: the newest WS_MESSAGE_MADE_TASKS_MAX.
  *
