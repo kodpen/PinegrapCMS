@@ -11,8 +11,8 @@ module: comments
 - A user made with Create User has no contact either (`user_contact` NULL), so the same rule covers them.
 
 ## What does the customer's e-mail open with?
-- Store, Boutique, Bookshop and Hello send the conversation's e-mail from `email_reply` ("We have answered your message…") and a blog post's from `email_comment` ("Something new was written on a page you follow…"), one page for both before; each page has a comment widget of its own (`email_comment`, `email_post_comment`), as the site kit keeps a widget only with the page it names. Playground already had two pages; its `email_reply` says "Your message has an answer…".
-- The opening is text on the page of a design: a site already installed keeps its own, changed in the design studio. The other templates still share one page and name the conversation in its sentence.
+- Hello sends the conversation's e-mail from `email_reply` ("We have answered your message…") and a blog post's from `email_comment` ("Something new was written on a page you follow…"), one page for both before; each page has a comment widget of its own (`email_comment`, `email_post_comment`), as the site kit keeps a widget only with the page it names. Playground already had two pages; its `email_reply` says "Your message has an answer…".
+- The opening is text on the page of a design: a site already installed keeps its own, changed in the design studio. The other templates, Store, Boutique and Bookshop among them, still share one page (#19302).
 
 ## Who is not mailed about their own answer?
 - The moderators' e-mail about a published comment leaves out the writer's address: `pg_comment_admin_addresses()`, fourth argument, from `add_comment.php` and `send_comment_email_to_administrators()`. A held or scheduled comment still mails them: that e-mail carries the link to publish it.
