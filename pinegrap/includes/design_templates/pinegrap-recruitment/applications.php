@@ -217,7 +217,7 @@ $rc_record_list = function ($page_key, $form_key, $view_key, $staff, $empty, $se
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => $search_fields,
+            'search_fields'  => array_merge($search_fields, array('reference_code')),
             'search_width'   => 'half',
             'search_label'   => $search_label,
         );

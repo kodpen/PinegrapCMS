@@ -5,7 +5,9 @@ module: email_campaign_create
 ---
 
 ## Which write path does POST /campaigns use?
-- `includes/fn/email_campaign_create.php`, shared with `add_email_campaign.php`. `pg_email_campaign_pick_recipients($user, $purpose, $groups, $entered)` takes the included groups' addresses (opted-in contacts only for a commercial campaign, `pg_email_campaign_recipient_query()`), removes every address of the excluded groups, adds the entered address, and keeps each address once with its first contact. It skips a group the user may not reach. For roles below 3 it makes an entered address that nobody has into a contact and audits it. `pg_email_campaign_insert($values, $picked, $user_id)` writes the campaign (body wrapped at 900, status `ready` or `paused`), its recipients and the group xref.
+- `includes/fn/email_campaign_create.php`, shared with `add_email_campaign.php`. `pg_email_campaign_pick_recipients($user, $purpose, $groups, $entered)` takes the included groups' addresses (opted-in contacts only for a commercial campaign, `pg_email_campaign_recipient_query()`), removes every address of the excluded groups, adds the entered address, and keeps each address once with its first contact.
+- It skips a group the user may not reach. For roles below 3 it makes an entered address that nobody has into a contact, not opted in and marked as not asked (`core/new-contact-keeps-opt-out.md`), and audits it.
+- `pg_email_campaign_insert($values, $picked, $user_id)` writes the campaign (body wrapped at 900, status `ready` or `paused`), its recipients and the group xref.
 - The checks are the screen's `pg_email_campaign_field_errors()` (subject, from address, reply-to). On top of those, the API refuses with 422 a group id that does not exist or that a role-3 owner was not given; the screen silently passes over such a group.
 
 ## What does a call do?

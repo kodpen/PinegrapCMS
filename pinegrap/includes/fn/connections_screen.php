@@ -1708,7 +1708,7 @@ function pg_connections_disconnect_leftovers($running, $refunds)
     $words = '';
 
     if ((int) $running > 0) {
-        $words .= ' ' . lang(array('string' => 'Running subscriptions charged through it: {var:1}. Their next payments will fail, and the customers will be told so.', 'vars' => pg_format_number((int) $running, 0)));
+        $words .= ' ' . lang(array('string' => 'Running subscriptions charged through it: {var:1}. Their next payments wait until the keys are entered again; the customers are not told.', 'vars' => pg_format_number((int) $running, 0)));
     }
 
     if ($refunds) {

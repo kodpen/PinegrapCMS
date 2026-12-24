@@ -249,7 +249,7 @@ $eq_list = function ($page_key, $staff, $empty) use ($widget_root, $el, $loop, $
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => array('first_name', 'last_name', 'email', 'destination', 'trip_kind', 'status'),
+            'search_fields'  => array('first_name', 'last_name', 'email', 'destination', 'trip_kind', 'status', 'reference_code'),
             'search_width'   => 'half',
             'search_label'   => lang('Search by traveller, e-mail, destination, kind of trip or status...'),
         );

@@ -387,7 +387,7 @@ function test_affiliate_sign_up_address_change_keeps_an_unsubscribe()
 
 	pg_assert_contains($keep, $source, 'the opt-out holds');
 	pg_assert_contains("pg_email_move_waiting_mail(\$current_contact_email, \$liveform->get_field_value('email_address')); pg_audit_site_record('update', 'contacts', (int) \$contact_id, \$audit_before);", $source, 'the waiting e-mails, then the audit line');
-	pg_assert_contains("\$contact_id = mysqli_insert_id(db::\$con); // The form asks for no opt-in, so an opt-out of the address stays. pg_email_keep_opt_out((int) \$contact_id, \$liveform->get_field_value('email_address'), true);", $source, 'a contact made here');
+	pg_assert_contains("\$contact_id = mysqli_insert_id(db::\$con); // An opt-out of the address holds for the new contact as well; its // own 0 is none. pg_email_keep_opt_out((int) \$contact_id, \$liveform->get_field_value('email_address'), true, false);", $source, 'a contact made here');
 	pg_assert_contains("pg_email_move_bookings((int) \$user_id, \$current_user_email, \$liveform->get_field_value('email_address'));", $source, 'the account\'s coming bookings');
 	pg_assert_contains('contacts.email_address AS contact_email,', $source, 'the contact\'s own address, not the account\'s');
 }

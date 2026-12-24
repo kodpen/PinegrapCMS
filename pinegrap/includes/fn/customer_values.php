@@ -165,7 +165,7 @@ function pg_customer_value_order_unit($order, $base)
  * no address is kept; an order with no e-mail goes by its contact. '' when
  * the order has neither. Worked out again at every rebuild, where an order
  * that goes by its contact joins the address that contact gives
- * (pg_customer_value_add_rows()). Pure.
+ * (pg_customer_value_place()). Pure.
  *
  * @param array $order  billing_email_address, contact_id
  * @return string
@@ -261,11 +261,48 @@ function _pg_customer_value_orders_join($a, $b)
 }
 
 /**
+ * Whose order it is when a contact's orders are read in date order: an
+ * order with an address is that address's customer, one without goes to the
+ * address its contact gave last, or waits under the contact while it gave
+ * none. The contact's first address takes over the orders waiting there:
+ * the caller moves them. Only an order in the base currency's unit tells an
+ * address. The one place this rule is written: the Customers Report and
+ * customer rhythm both ask it. Pure.
+ *
+ * @param array  $links  contact id => the key of the address given last
+ * @param array  $order  billing_email_address, contact_id, type,
+ *                       currency_code; one that counts
+ * @param string $base   BASE_CURRENCY_CODE
+ * @return array  array(key, the waiting key it takes over); '' for none
+ */
+function pg_customer_value_place(&$links, $order, $base)
+{
+    $key = pg_customer_value_key($order);
+    $contact = isset($order['contact_id']) ? (int) $order['contact_id'] : 0;
+
+    if (($key === '') || ($contact <= 0)) {
+        return array($key, '');
+    }
+
+    $waiting = 'c' . $contact;
+
+    if ($key === $waiting) {
+        return array(isset($links[$contact]) ? $links[$contact] : $key, '');
+    }
+
+    if (pg_customer_value_order_unit($order, $base) !== strtoupper((string) $base)) {
+        return array($key, '');
+    }
+
+    $links[$contact] = $key;
+
+    return array($key, $waiting);
+}
+
+/**
  * Add a page of order rows, read in date order, to the state and move its
- * place to the last row. A contact's orders with no address wait under the
- * contact; when the contact gives an address they join that address's
- * customer, and a later order with none goes to the address given last.
- * Pure.
+ * place to the last row. An order without an address goes where
+ * pg_customer_value_place() puts it. Pure.
  *
  * @param array  $state
  * @param array  $rows
@@ -300,29 +337,18 @@ function pg_customer_value_add_rows(&$state, $rows, $base)
             continue;
         }
 
-        $key = pg_customer_value_key($order);
+        list($key, $waiting) = pg_customer_value_place($state['links'], $order, $base);
 
         if ($key === '') {
             $state['unplaced']++;
             continue;
         }
 
-        $contact = isset($order['contact_id']) ? (int) $order['contact_id'] : 0;
-        $waiting = 'c' . $contact;
-
-        if ($contact > 0) {
-            if ($key !== $waiting) {
-                $state['links'][$contact] = $key;
-
-                if (isset($state['customers'][$waiting])) {
-                    $state['customers'][$key] = isset($state['customers'][$key])
-                        ? _pg_customer_value_orders_join($state['customers'][$key], $state['customers'][$waiting])
-                        : $state['customers'][$waiting];
-                    unset($state['customers'][$waiting]);
-                }
-            } elseif (isset($state['links'][$contact])) {
-                $key = $state['links'][$contact];
-            }
+        if (($waiting !== '') && isset($state['customers'][$waiting])) {
+            $state['customers'][$key] = isset($state['customers'][$key])
+                ? _pg_customer_value_orders_join($state['customers'][$key], $state['customers'][$waiting])
+                : $state['customers'][$waiting];
+            unset($state['customers'][$waiting]);
         }
 
         $text = (int) $order['order_date'] . ',' . $amount . ',' . (int) $order['order_number'];

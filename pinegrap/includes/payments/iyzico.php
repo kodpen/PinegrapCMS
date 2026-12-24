@@ -2907,6 +2907,21 @@ function pg_payment_iyzico_card_ref_parts($card_ref)
 }
 
 /**
+ * Whether iyzico refused the site's keys rather than the request signed with
+ * them: its error codes 1000 to 1009 are the authentication group (an invalid
+ * signature, API details not found, which is also what keys of the sandbox
+ * get at the live address and the other way round, no such merchant, a
+ * missing key). A bank's codes have five digits. Pure.
+ *
+ * @param mixed $error_code iyzico's errorCode
+ * @return array raw.keys for the answer: 'refused'; empty when not
+ */
+function pg_payment_iyzico_keys_raw($error_code)
+{
+    return (preg_match('/^100\d$/D', is_scalar($error_code) ? (string) $error_code : '') === 1) ? array('keys' => 'refused') : array();
+}
+
+/**
  * Reads iyzico's answer to a request that moves no money back: success, a
  * refusal in iyzico's words, or unclear when the body is not iyzico's or
  * cURL lost the request after it may have gone out
@@ -2927,7 +2942,7 @@ function pg_payment_iyzico_refusal($status, $error_code, $error_message)
         return null;
     }
 
-    $raw = array('message' => $error_message, 'code' => $error_code);
+    $raw = array('message' => $error_message, 'code' => $error_code) + pg_payment_iyzico_keys_raw($error_code);
     $curl_errno = preg_match('/^curl_(\d{1,4})$/', $error_code, $match) ? (int) $match[1] : 0;
 
     if (($curl_errno === 0) && ($status !== '')) {
@@ -3197,7 +3212,7 @@ function pg_payment_iyzico_charge_renewal_with($subscription, $settings)
         $message = (string) $list->getErrorMessage();
 
         return pg_payment_failure(($message !== '') ? $message : lang('The stored card could not be read at the payment service.'),
-            array('message' => $message, 'code' => (string) $list->getErrorCode()));
+            array('message' => $message, 'code' => (string) $list->getErrorCode()) + pg_payment_iyzico_keys_raw($list->getErrorCode()));
     }
 
     $tokens = array();

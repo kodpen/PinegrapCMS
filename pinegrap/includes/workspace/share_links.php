@@ -1453,7 +1453,7 @@ function ws_share_link_page($answer, $html)
     $until = lang(array('string' => 'Shared by link until {var:1}', 'vars' => pg_short_time_text((int) $answer['link']['expires_at'])));
 
     return '<!DOCTYPE html>
-<html lang="' . h(lang(array('info' => ''))) . '">
+<html' . pg_guest_page_html_attrs() . '>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

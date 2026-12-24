@@ -22,6 +22,7 @@
  */
 
 include('init.php');
+pg_guest_page_language();
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_landing.php');
 
 // Nothing of the quote is kept by a proxy, indexed, framed by another site
@@ -48,7 +49,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if ($result['ok']) {
         $cart = pg_sw_cart_url();
 
-        header('Location: ' . (($cart !== '') ? $cart : $self . '?t=' . rawurlencode($token) . '&added=1'), true, 303);
+        header('Location: ' . (($cart !== '') ? $cart : pg_tr_script_url($self . '?t=' . rawurlencode($token) . '&added=1')), true, 303);
         exit;
     }
 
@@ -95,7 +96,7 @@ if ($view['state'] === 'open') {
     }
 
     if ($view['lines']) {
-        $card .= '<form method="post" action="' . h($self) . '">'
+        $card .= '<form method="post" action="' . h(pg_tr_script_url($self)) . '">'
             . get_token_field()
             . '<input type="hidden" name="t" value="' . h($token) . '">'
             . '<button type="submit" class="btn btn-solid theme-primary"><i class="bi bi-cart-plus me-1" aria-hidden="true"></i>' . h(lang('Add to Cart')) . '</button>'
@@ -119,7 +120,7 @@ if ($view['state'] === 'open') {
 $title = h(lang('Cart quote') . (($site !== '') ? ' · ' . $site : ''));
 
 echo '<!DOCTYPE html>
-<html lang="' . h(lang(array('info' => ''))) . '">
+<html' . pg_guest_page_html_attrs() . '>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">

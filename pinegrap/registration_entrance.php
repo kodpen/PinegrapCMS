@@ -287,7 +287,10 @@ if (!$_POST) {
             // widget's confirmation message or the default sentence. The
             // legacy screen: the registration confirmation page.
             if ($return_to !== '') {
-                $done_url = pg_safe_redirect_path(($_POST['send_to'] ?? ''), '/__none__');
+                // A page that refused the visitor is followed only when the
+                // new account may open it.
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
+                $done_url = pg_safe_redirect_path(pg_sign_in_landing($_POST['send_to'] ?? '', $registered['user_id']), '/__none__');
                 if ($done_url === '/__none__') {
                     $register_form->add_notice(pg_member_confirmation_notice(
                         pg_member_widget_cfg($_POST['pg_widget_id'] ?? 0, 'registration'),
