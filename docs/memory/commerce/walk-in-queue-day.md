@@ -16,8 +16,8 @@ module: walk_in_queue
 - The day never changes before the closing time given; a test walks whole weeks for it.
 
 ## What of a place open 24 hours for several days?
-- Architect (2026-12-24): the calendar day, as before. A day open from 00:00 to 24:00 is an opening of its own: joined to the evening before, the place would stay on one day for ever and its count and cap would never start again.
-- So at midnight it starts again at 001 and who waits then is not called: a bug issue of its own, waiting for a decision (#19443).
+- Owner (2026-12-24, #19443): whoever waits or is called at 00:00 stays in the queue and is called first; the new day's first number of a service is one more than the highest still waiting or called, 001 with nobody left, so no two people in the place hold the same number.
+- Each calendar day stays a day of its own: the daily cap and the report count the numbers taken on it. A day open from 00:00 to 24:00 is not joined to the evening before, or the count and the cap would never start again.
 
 ## Which symptom was it?
 - At 23:50 a place open until 02:00 refused numbers as closing; at 00:00 everybody waiting left the desk, the lobby screen and the count, and their page said they had left.
