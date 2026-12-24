@@ -765,7 +765,9 @@ function _pg_sa_state_controls(&$tree, $value, $country_states, $name = 'state')
 {
     $use_list = !empty($country_states);
     $chosen = pg_sa_state_pick((string)$value, (array)$country_states);
-    _pg_member_edit_control($tree, $name, function (&$node) use ($value, $country_states, $use_list, $chosen, $name) {
+    $ids = array();
+    _pg_member_edit_control($tree, $name, function (&$node) use ($value, $country_states, $use_list, $chosen, $name, &$ids) {
+        $ids[] = _pg_sa_control_id($node);
         $is_list = strtolower((string)$node['props']['tag']) === 'select';
         _pg_member_set_attr($node, 'data-pg-sa-state', $is_list ? 'list' : 'text');
         _pg_member_set_attr($node, 'data-pg-sa-for', (string)$name);
@@ -791,6 +793,56 @@ function _pg_sa_state_controls(&$tree, $value, $country_states, $name = 'state')
             if (!$is_list) _pg_member_set_attr($node, 'required', null);
         }
     });
+    _pg_sa_label_star($tree, $ids, $use_list);
+}
+
+/**
+ * The zip code box as the address's country asks for it: where the country
+ * asks for none ("Zip Code Required" off) the box is not required and its
+ * label's star is hidden, so the page is right before pg_sa_state_script()
+ * runs, and without it. Pure.
+ *
+ * @param array  $tree
+ * @param bool   $asked whether the country the form starts with asks for one
+ * @param string $name  the box's name ('zip_code', 'billing_zip_code')
+ * @return bool whether the tree holds the box
+ */
+function _pg_sa_zip_control(&$tree, $asked, $name = 'zip_code')
+{
+    $ids = array();
+    _pg_member_edit_control($tree, $name, function (&$node) use ($asked, &$ids) {
+        $ids[] = _pg_sa_control_id($node);
+        if (!$asked) _pg_member_set_attr($node, 'required', null);
+    });
+    if (!$ids) return false;
+    _pg_sa_label_star($tree, $ids, $asked);
+    return true;
+}
+
+// The id a control is drawn with, '' without one.
+function _pg_sa_control_id($node)
+{
+    if (!empty($node['props']['id'])) return (string)$node['props']['id'];
+    $attrs = _pg_cf_node_attrs($node);
+    return isset($attrs['id']) ? (string)$attrs['id'] : '';
+}
+
+// Show or hide the star of the labels that point at a control of $ids, as
+// pg_sa_state_script()'s star() does: a <span> in the label that holds the
+// star alone. A star written into the label's own words is left as it is.
+function _pg_sa_label_star(&$tree, array $ids, $on, $in_label = false)
+{
+    if (!is_array($tree)) return;
+    $tag = strtolower((string)($tree['props']['tag'] ?? ''));
+    if ($tag === 'label') {
+        $attrs = _pg_cf_node_attrs($tree);
+        $in_label = isset($attrs['for']) && (string)$attrs['for'] !== '' && in_array((string)$attrs['for'], $ids, true);
+    } elseif ($in_label && $tag === 'span' && empty($tree['children']) && trim((string)($tree['props']['text'] ?? '')) === '*') {
+        _pg_member_set_attr($tree, 'hidden', $on ? null : '');
+    }
+    if (empty($tree['children']) || !is_array($tree['children'])) return;
+    foreach ($tree['children'] as &$c) _pg_sa_label_star($c, $ids, $on, $in_label);
+    unset($c);
 }
 
 /**
@@ -1015,6 +1067,7 @@ function _render_system_widget_shipping_address_and_arrival($tree_json, $widget_
             pg_ship_to_district_tree_mark($tree, $named('district'), 'country', pg_ship_to_district_tr_codes(), $district_asks);
         }
         _pg_sa_state_controls($tree, $values['state'], isset($states[$values['country']]) ? $states[$values['country']] : array());
+        _pg_sa_zip_control($tree, in_array((string)$values['country'], $zip, true));
         if ($type_on) {
             _pg_acct_check_value($tree, 'address_type', $values['address_type']);
             _pg_member_edit_control($tree, 'address_type', function (&$node) { _pg_member_set_attr($node, 'required', ''); });

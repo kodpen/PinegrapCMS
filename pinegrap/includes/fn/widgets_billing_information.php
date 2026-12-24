@@ -360,6 +360,7 @@ function _render_system_widget_billing_information($tree_json, $widget_id, $cfg 
     _pg_acct_fill_values($tree, $fill, $selects);
     _pg_sa_state_controls($tree, $values['billing_state'],
         isset($states[$values['billing_country']]) ? $states[$values['billing_country']] : array(), 'billing_state');
+    _pg_sa_zip_control($tree, in_array((string)$values['billing_country'], $zip, true), 'billing_zip_code');
     foreach (array('opt_in', 'opt_in_sms', 'tax_exempt', 'update_contact') as $name) {
         _pg_member_fill_control($tree, $name, '1', $values[$name] === '1');
     }

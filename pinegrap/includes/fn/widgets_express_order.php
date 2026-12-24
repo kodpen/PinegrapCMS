@@ -1384,8 +1384,9 @@ function _eo_fit_state_list(&$tree, $name, $value, $country_states)
  * Gives the checkout's shipping state (the recipient's, or the one recipient
  * of a layout without a recipient list) and billing state their pick list
  * (_eo_fit_state_list()) for the country each address starts with: the
- * posted or stored one, else the shop's default. Each address that holds a
- * state control is noted for _eo_state_list_scripts().
+ * posted or stored one, else the shop's default. The zip code's star follows
+ * the same country (_pg_sa_zip_control()). Each address that holds one of
+ * them is noted for _eo_state_list_scripts().
  *
  * @param array  $tree
  * @param object $lf       the express order liveform
@@ -1400,9 +1401,9 @@ function _eo_fit_state_lists(&$tree, $lf, $ship_rid = 0)
         $country = (string)$lf->get_field_value($prefix . 'country');
         if ($country === '') $country = _eo_default_country();
         $states = isset($place['states'][$country]) ? $place['states'][$country] : array();
-        if (_eo_fit_state_list($tree, $prefix . 'state', (string)$lf->get_field_value($prefix . 'state'), $states)) {
-            _eo_state_list_prefixes($prefix);
-        }
+        $has_state = _eo_fit_state_list($tree, $prefix . 'state', (string)$lf->get_field_value($prefix . 'state'), $states);
+        $has_zip = _pg_sa_zip_control($tree, _eo_zip_asked($country), $prefix . 'zip_code');
+        if ($has_state || $has_zip) _eo_state_list_prefixes($prefix);
     }
 }
 
@@ -1435,17 +1436,46 @@ function _eo_state_list_prefixes($add = null, $take = false)
     return $out;
 }
 
-// The state script (pg_sa_state_script()) of every checkout address noted by
-// _eo_fit_state_lists(), for the form $form_id: each switches its own text
-// box and pick list with its own country control.
-function _eo_state_list_scripts($form_id)
+// Whether the country with code $country asks for a zip code.
+function _eo_zip_asked($country)
 {
-    $prefixes = _eo_state_list_prefixes(null, true);
-    if (!$prefixes) return '';
+    $place = _eo_state_list_place();
+    return in_array((string)$country, $place['zip'], true);
+}
+
+// The star of the zip code in the checkout's own address rows, hidden where
+// the address's country asks for none; its mark asks for the address's
+// script (_eo_state_list_script_addresses()).
+function _eo_zip_star_html($prefix, $asked)
+{
+    return ' <span class="text-danger" data-pg-sa-zip="' . h((string)$prefix) . '"' . ($asked ? '' : ' hidden') . '>*</span>';
+}
+
+// The addresses of a drawn checkout that need the state script: name prefix
+// => whether the script switches the state too. Those noted by
+// _eo_fit_state_lists() do (taken from the note), the checkout's own rows in
+// $html have a state control of their own and need the zip code alone.
+function _eo_state_list_script_addresses($html)
+{
+    $out = array_fill_keys(_eo_state_list_prefixes(null, true), true);
+    preg_match_all('/ data-pg-sa-zip="([a-z0-9_]+)"/', (string)$html, $m);
+    foreach ($m[1] as $prefix) {
+        if (!isset($out[$prefix])) $out[$prefix] = false;
+    }
+    return $out;
+}
+
+// The state script (pg_sa_state_script()) of every address of the checkout
+// $html, for the form $form_id: each switches its own controls with its own
+// country control.
+function _eo_state_list_scripts($form_id, $html = '')
+{
+    $addresses = _eo_state_list_script_addresses($html);
+    if (!$addresses) return '';
     $place = _eo_state_list_place();
     $out = '';
-    foreach ($prefixes as $prefix) {
-        $out .= pg_sa_state_script((string)$form_id, $place['states'], $place['zip'], $prefix);
+    foreach ($addresses as $prefix => $switches_state) {
+        $out .= pg_sa_state_script((string)$form_id, $switches_state ? $place['states'] : array(), $place['zip'], $prefix);
     }
     return $out;
 }
@@ -3287,10 +3317,11 @@ function _eo_render_billing_address($lf, $totals, $cfg)
     // Two-column row helper
     // A city or state row ($slot) takes the country's words, İlçe and İl
     // for Turkey (pg_address_labels_html()).
-    $row = function ($label, $name, $type = 'text', $value = '', $required = false, $extra = '', $slot = '') use ($get) {
-        $req = $required ? ' <span class="text-danger">*</span>' : '';
+    $country = ($get('billing_country') !== '') ? $get('billing_country') : _eo_default_country();
+    $row = function ($label, $name, $type = 'text', $value = '', $required = false, $extra = '', $slot = '', $star = null) use ($country) {
+        $req = ($star !== null) ? $star : ($required ? ' <span class="text-danger">*</span>' : '');
         $req_attr = $required ? ' required' : '';
-        $lab = ($slot !== '') ? pg_address_labels_html($label, $slot, 'billing_country', ($get('billing_country') !== '') ? $get('billing_country') : _eo_default_country())
+        $lab = ($slot !== '') ? pg_address_labels_html($label, $slot, 'billing_country', $country)
                               : array('text' => h($label), 'attrs' => '');
         return '<div class="col-12 col-md-6 mb-3">'
              . '<label class="form-label small fw-semibold" for="' . h($name) . '"' . $lab['attrs'] . '>' . $lab['text'] . $req . '</label>'
@@ -3320,14 +3351,14 @@ function _eo_render_billing_address($lf, $totals, $cfg)
            . $country_options
            . '</select>'
            . '</div>';
-    // State / Zip / Phone — server requires these when the picked country has
-    // states in DB (TR has 81 il, US has 50 states, etc.) and when
-    // countries.zip_code_required is set. submit_order.php:445-468 enforces
-    // this. Marking them visually-required up front avoids the silent "form
-    // looks fine but submit redirects back with state error" symptom — visitor
-    // sees the * and HTML5 catches the missing field before POST.
+    // The server asks for the state when the picked country has states, and
+    // for the zip code when countries.zip_code_required is set
+    // (submit_order.php). Marked here, so the visitor sees the * and the
+    // browser catches the missing field before the post. The zip code's mark
+    // follows the country (_eo_state_list_scripts()).
     $html .= $row(lang('State / Province'), 'billing_state', 'text', $get('billing_state'), true, '', 'state');
-    $html .= $row(lang('Zip / Postal Code'), 'billing_zip_code', 'text', $get('billing_zip_code'), true);
+    $zip_asked = _eo_zip_asked($country);
+    $html .= $row(lang('Zip / Postal Code'), 'billing_zip_code', 'text', $get('billing_zip_code'), $zip_asked, '', '', _eo_zip_star_html('billing_', $zip_asked));
     $html .= $row(lang('Phone'), 'billing_phone_number', 'tel', $get('billing_phone_number'), true);
     $html .= '</div>';
 
@@ -5073,12 +5104,13 @@ function _eo_render_shipping_section($recipients, $lf, $form_id, $widget_id, $in
                   . '<select class="form-select pg-eo-state-select" id="shipping_' . $rid . '_state_pick_list" name="shipping_' . $rid . '_state" style="display:none" disabled>' . $state_sel_html . '</select>'
                   . '</div>';
 
-            // Zip + phone
+            // Zip + phone. The star follows the country (_eo_state_list_scripts()).
+            $zip_asked = _eo_zip_asked($ship_country);
             $out .= '<div class="col-12 col-md-6 mb-3">'
                   . '<label class="form-label small fw-semibold" for="shipping_' . $rid . '_zip_code">' . h(lang('Zip / Postal Code'))
-                  . ' <span class="text-danger pg-eo-zip-required" data-pg-eo-rid="' . $rid . '">*</span>'
+                  . _eo_zip_star_html('shipping_' . $rid . '_', $zip_asked)
                   . '</label>'
-                  . '<input type="text" class="form-control" id="shipping_' . $rid . '_zip_code" name="shipping_' . $rid . '_zip_code" value="' . h($get('zip_code')) . '">'
+                  . '<input type="text" class="form-control" id="shipping_' . $rid . '_zip_code" name="shipping_' . $rid . '_zip_code" value="' . h($get('zip_code')) . '"' . ($zip_asked ? ' required' : '') . '>'
                   . '</div>';
             $out .= $row(lang('Phone'), 'phone_number', 'tel', false);
 

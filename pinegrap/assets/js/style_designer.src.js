@@ -51140,9 +51140,15 @@ const StyleDesigner = (function () {
                 var _mkLabel = function (forId, text, required) {
                     return createNode('semantic', {
                         tag: 'label', cssClass: 'form-label small fw-semibold',
-                        text: required ? (text + ' *') : text,
+                        text: text,
                         _attrs: [{ name: 'for', value: forId }]
-                    }, []);
+                    // The star is a node of its own, as in the default layout:
+                    // the page hides it where the country asks for no state or
+                    // zip code (pg_sa_state_script()).
+                    }, required ? [createNode('semantic', {
+                        tag: 'span', cssClass: 'text-danger ms-1', text: '*',
+                        _attrs: [{ name: 'aria-hidden', value: 'true' }]
+                    }, [])] : []);
                 };
                 var _mkField = function (col, label, eoField, type, ph, required) {
                     return createNode('semantic', { tag: 'div', cssClass: col }, [

@@ -613,6 +613,7 @@ function _render_system_widget_affiliate_sign_up_form($tree_json, $widget_id, $c
     pg_sa_address_labels($tree, '', $values['country']);
     _pg_acct_fill_values($tree, $fill, array('country' => _pg_acct_country_options()));
     _pg_sa_state_controls($tree, $values['state'], isset($states[$values['country']]) ? $states[$values['country']] : array());
+    _pg_sa_zip_control($tree, in_array((string)$values['country'], $zip, true));
     _pg_member_edit_control($tree, 'submit', function (&$node) use ($label) {
         _pg_member_set_attr($node, 'value', $label);
     });

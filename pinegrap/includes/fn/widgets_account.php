@@ -929,6 +929,7 @@ function _render_system_widget_account_profile($tree_json, $widget_id, $cfg = ar
     ));
     _pg_sa_state_controls($tree, $values['business_state'], isset($place['states'][$values['business_country']])
         ? $place['states'][$values['business_country']] : array(), 'business_state');
+    _pg_sa_zip_control($tree, in_array((string)$values['business_country'], $place['zip'], true), 'business_zip_code');
 
     $account_url = _pg_acct_page_url(isset($cfg['my_account_page_id']) ? $cfg['my_account_page_id'] : 0, 'my account');
     $send_to     = _pg_member_page_url(isset($cfg['redirect_page_id']) ? $cfg['redirect_page_id'] : 0);
@@ -1325,6 +1326,7 @@ function _render_system_widget_address_book($tree_json, $widget_id, $cfg = array
     ));
     _pg_sa_state_controls($tree, $values['state'], isset($place['states'][$values['country']])
         ? $place['states'][$values['country']] : array());
+    _pg_sa_zip_control($tree, in_array((string)$values['country'], $place['zip'], true));
     if ($type_on) _pg_acct_check_value($tree, 'address_type', $type_value);
     else          _pg_member_drop_control($tree, 'address_type');
 

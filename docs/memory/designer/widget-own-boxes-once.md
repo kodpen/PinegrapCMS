@@ -32,7 +32,7 @@ module: widgets_finish, widgets_cart, widgets_lists, widgets_catalog
 - Applied offers hidden by their own box are added above the design by the rule at the top, for the sizes they are hidden at.
 - The campaign gifts and Quick Add are read only where they are seen: `pg_sw_late()` leaves a marker, the finish pass builds the part once the conditions are decided.
 - The product page's `product_lines`, `group_tree` and `keywords` do the same through the same function (#19927; `group_tree` printed nothing, the widget looks for its name in the tree). The other widgets always kept the box.
-- So do its two lists, "Recipient picker" and the pick list of a group's products: each stays the design's own `<select>`. Before, the recipient list was drawn whatever its conditions said, and the pick list kept only "Show only when".
+- So do its two lists, "Recipient picker" and the pick list of a group's products: each stays the design's own `<select>`. Before, the recipient list was drawn whatever its conditions said, and the pick list kept only "Show only when". They carry no `required`: a node holding a required control ignores its conditions.
 
 ## What does the canvas show?
 - The placed box, once, as the page. The box the widget adds by itself is not drawn on the canvas.
