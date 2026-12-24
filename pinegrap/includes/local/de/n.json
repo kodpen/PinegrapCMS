@@ -3835,7 +3835,7 @@
     "Not tried again: sending it again would fail the same way.": "Nicht erneut versucht: Ein erneutes Senden würde auf dieselbe Weise fehlschlagen.",
     "Not tried in a browser": "Nicht im Browser ausprobiert",
     "Not tried yet": "Noch nicht versucht",
-    "Not undone": "Nicht rückgängig gemacht",
+    "Not undone": "Nicht zurückgenommen",
     "Not updated since {var:1}": "Nicht aktualisiert seit {var:1}",
     "Not uploaded": "Nicht hochgeladen",
     "Not uploaded, files of that type are not allowed: {var:1}": "Nicht hochgeladen, Dateien dieses Typs sind nicht erlaubt: {var:1}",
