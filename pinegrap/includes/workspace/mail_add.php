@@ -463,7 +463,7 @@ function ws_mail_add_test_run($input)
     $probe['connection_id'] = 0;
     $probe['reply_via'] = 'site';
     $user = trim((string) ($input['user'] ?? ''));
-    $address = trim((string) ($input['address'] ?? ''));
+    $address = pg_email_address_pasted(trim((string) ($input['address'] ?? '')));
     $address = filter_var($address, FILTER_VALIDATE_EMAIL) ? $address : (filter_var($user, FILTER_VALIDATE_EMAIL) ? $user : '');
     $probe['address'] = ($address !== '') ? $address : 'mailbox@example.com';
     $checked = ws_mail_box_input($probe);

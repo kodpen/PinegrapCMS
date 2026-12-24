@@ -66,6 +66,11 @@ function db_items($sql)
 	return array();
 }
 function db($sql) { return true; }
+function pg_preorder_wanted_refusal($product_id, $wanted) { return ''; }
+
+// No product here is a bundle.
+function pg_bundles_ready() { return false; }
+function pg_bundle_quantity_at($product_id, $location_id) { return null; }
 
 function lang($text)
 {

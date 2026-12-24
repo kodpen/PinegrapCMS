@@ -358,7 +358,7 @@ function pg_contact_of_person($address, $name = '', $user_id = 0)
             "SELECT contacts.id, contacts.first_name, contacts.last_name, contacts.company, user.user_id
             FROM contacts
             LEFT JOIN user ON user.user_contact = contacts.id
-            WHERE contacts.email_address = '" . e($address) . "'
+            WHERE " . pg_email_address_sql('contacts.email_address', $address) . "
             ORDER BY contacts.id
             LIMIT 200"),
         $name,

@@ -1127,7 +1127,7 @@ function erp_waybill_data_from_invoice($invoice_id, $created_by = 0, $open_accou
         'driver_name' => '',
         'driver_tckn' => '',
         'ship_to_title' => is_array($account) ? (string) $account['title'] : '',
-        'ship_to_address' => is_array($account) ? (string) $account['address'] : '',
+        'ship_to_address' => is_array($account) ? erp_waybill_account_address($account) : '',
         'ship_to_district' => is_array($account) ? (string) $account['district'] : '',
         'ship_to_city' => is_array($account) ? (string) $account['city'] : '',
         'ship_to_state' => is_array($account) ? (string) ($account['state'] ?? '') : '',
@@ -1624,6 +1624,26 @@ function erp_waybill_place_line($parts, $country_code)
 }
 
 /**
+ * The street of an account's own address as a delivery note takes it: with
+ * the postcode behind it, as erp_waybill_recipient_address() writes an
+ * order's; the note has no field for one. Pure.
+ *
+ * @param array $account  erp_accounts row: address, postcode
+ * @return string
+ */
+function erp_waybill_account_address($account)
+{
+    $address = trim((string) ($account['address'] ?? ''));
+    $postcode = trim((string) ($account['postcode'] ?? ''));
+
+    if (($postcode === '') || preg_match('/(?<![\p{L}\p{N}])' . preg_quote($postcode, '/') . '(?![\p{L}\p{N}])/iu', $address)) {
+        return $address;
+    }
+
+    return trim($address . ' ' . $postcode);
+}
+
+/**
  * Fill an empty recipient from the account. Pure.
  *
  * The account's street, district, city and state are taken only when none of
@@ -1634,7 +1654,7 @@ function erp_waybill_place_line($parts, $country_code)
  *
  * @param array  $data             See erp_waybill_header_build()
  * @param array  $account          erp_accounts row: title, address,
- *                                 district, city, state, country_code
+ *                                 district, city, state, postcode, country_code
  * @param string $default_country  The country the form starts with
  * @return array
  */
@@ -1659,7 +1679,7 @@ function erp_waybill_ship_to_fill($data, $account, $default_country = '')
     }
 
     foreach ($parts as $key => $column) {
-        $data[$key] = (string) ($account[$column] ?? '');
+        $data[$key] = ($column === 'address') ? erp_waybill_account_address($account) : (string) ($account[$column] ?? '');
     }
 
     $country = strtoupper(trim((string) ($data['ship_to_country'] ?? '')));

@@ -240,6 +240,86 @@ function pg_product_attribute_form_label_keys($label)
 }
 
 /**
+ * Whether the switch "A product can have several of these" is drawn on: as
+ * posted when the form is drawn again after a refused save, else as stored.
+ *
+ * @param liveform $liveform
+ * @param bool     $stored
+ * @return bool
+ */
+function pg_product_attribute_form_several_on($liveform, $stored)
+{
+    return $liveform->field_in_session('several_shown')
+        ? ((string) $liveform->get_field_value('several') === '1')
+        : (bool) $stored;
+}
+
+/**
+ * The mark the posted form asks for, null when it asks for none: the switch
+ * was not drawn, or stands as it was drawn. So a form open since before
+ * another person changed the mark does not change it back.
+ *
+ * @param liveform $liveform
+ * @return bool|null
+ */
+function pg_product_attribute_form_several_posted($liveform)
+{
+    if (!$liveform->field_in_session('several_shown')) {
+        return null;
+    }
+
+    $on = ((string) $liveform->get_field_value('several') === '1');
+
+    return ($on === ((string) $liveform->get_field_value('several_shown') === '1')) ? null : $on;
+}
+
+/**
+ * What giving the mark takes off the shop's pages, said before the save: the
+ * variant sets whose products are told apart without the attribute lose its
+ * selector. '' when there is none.
+ *
+ * @param string[] $losing the sets' names
+ * @return string
+ */
+function pg_product_attribute_form_several_losing($losing)
+{
+    return $losing
+        ? '
+                                            <div class="pg-field-help">' . h(lang('Turned on, the selector of this attribute leaves the product pages of these variant sets, whose products are told apart without it:') . ' ' . pg_product_attribute_several_names($losing)) . '</div>'
+        : '';
+}
+
+/**
+ * The switch of the Name and label card, '' on a site whose database has no
+ * such mark.
+ *
+ * @param liveform $liveform
+ * @param bool     $stored the mark as stored
+ * @param string[] $losing the variant sets that lose the attribute's selector
+ *                         once it is marked
+ * @return string
+ */
+function pg_product_attribute_form_several($liveform, $stored, $losing = array())
+{
+    if (!pg_product_attribute_several_ready()) {
+        return '';
+    }
+
+    // What the switch stood at when the form was first drawn.
+    $shown = $liveform->field_in_session('several_shown') ? ((string) $liveform->get_field_value('several_shown') === '1') : (bool) $stored;
+
+    return '
+                                        <div class="col-12">
+                                            <input type="hidden" name="several_shown" value="' . ($shown ? '1' : '0') . '">
+                                            <div class="d-flex align-items-center gap-3">
+                                                <input type="checkbox" class="pg-switch" id="several" name="several" value="1" aria-describedby="several_hint"' . ($liveform->check_field_error('several') ? ' aria-invalid="true"' : '') . (pg_product_attribute_form_several_on($liveform, $stored) ? ' checked' : '') . '>
+                                                <label class="pg-text-2" for="several">' . h(lang('A product can have several of these')) . '</label>
+                                            </div>
+                                            <div class="pg-field-help" id="several_hint">' . h(lang('For a quality of the product, such as the models a part fits or the materials it is made of. Shoppers do not choose by it on the product page. Leave it off for a choice such as size or color.')) . '</div>' . pg_product_attribute_form_several_losing($losing) . '
+                                        </div>';
+}
+
+/**
  * The form column (Name and label card, Options card
  * with the option list script) and the status column: a sticky Summary of
  * the option count and, on the edit screen, how many products and product
@@ -249,9 +329,11 @@ function pg_product_attribute_form_label_keys($label)
  * @param array|null $usage  list of (products, product groups) on edit, null on create
  * @param array $option_products  option id => products that have it, for the
  *                                question Save asks when such an option was removed
+ * @param bool $several  the mark "A product can have several of these" as stored
+ * @param string[] $losing the variant sets that lose the selector with the mark
  * @return string
  */
-function pg_product_attribute_form_cards($liveform, $usage = null, $option_products = array())
+function pg_product_attribute_form_cards($liveform, $usage = null, $option_products = array(), $several = false, $losing = array())
 {
     $output_options = pg_product_attribute_form_output_options($liveform->get_field_value('options'));
     $option_count = count(pg_product_attribute_form_clean_options(json_decode((string) $liveform->get_field_value('options'), true)));
@@ -279,28 +361,30 @@ function pg_product_attribute_form_cards($liveform, $usage = null, $option_produ
                                 <div class="card-body pt-0">
                                     <div class="row g-5">
                                         <div class="col-12">
-                                            <label for="name" class="form-label">' . lang('Name') . '</label>
+                                            <label for="name" class="form-label pg-field-label">' . lang('Name') . '</label>
                                             ' . $liveform->output_field(array(
                                                 'type' => 'text',
                                                 'name' => 'name',
                                                 'id' => 'name',
                                                 'placeholder'=>lang('Attribute Name'),
-                                                'class'=>'form-control',
+                                                'class'=>'pg-input',
+                                                'aria-describedby' => 'name_hint',
                                                 'maxlength' => '100',
                                                 'required' => 'required')) . '
-                                            <div class="form-text">' . h(lang('Shown in the panel only.')) . '</div>
+                                            <div class="pg-field-help" id="name_hint">' . h(lang('Shown in the panel only.')) . '</div>
                                         </div>
                                         <div class="col-12">
-                                            <label for="label" class="form-label">' . lang('Label') . '</label>
+                                            <label for="label" class="form-label pg-field-label">' . lang('Label') . '</label>
                                             ' . $liveform->output_field(array(
                                                 'type' => 'text',
                                                 'name' => 'label',
                                                 'id' => 'label',
                                                 'placeholder'=>lang('Attribute Label'),
-                                                'class'=>'form-control',
+                                                'class'=>'pg-input',
+                                                'aria-describedby' => 'label_hint',
                                                 'maxlength' => '255')) . '
-                                            <div class="form-text">' . h(lang('Shown to the customer on the product page. Left empty, the name is shown.')) . '</div>
-                                        </div>
+                                            <div class="pg-field-help" id="label_hint">' . h(lang('Shown to the customer on the product page. Left empty, the name is shown.')) . '</div>
+                                        </div>' . pg_product_attribute_form_several($liveform, $several, $losing) . '
                                     </div>
                                 </div>
                             </div>
@@ -311,7 +395,7 @@ function pg_product_attribute_form_cards($liveform, $usage = null, $option_produ
                                 <div class="card-body pt-0">
                                     <div class="options">
                                         <div class="option_list d-flex flex-column gap-3" role="list" aria-label="' . h(lang('Attribute Options')) . '"></div>
-                                        <div class="form-text">' . h(lang('Turn on \'No Thanks\' Option for the choice that means none of the others, such as "No gift wrap". The shop offers it when a product of the group has no option of this attribute.')) . '</div>
+                                        <div class="pg-field-help">' . h(lang('Turn on \'No Thanks\' Option for the choice that means none of the others, such as "No gift wrap". The shop offers it when a product of the group has no option of this attribute.')) . '</div>
                                         <button type="button" class="add_option btn btn-outline theme-primary mt-5"><span class="bi bi-plus-circle me-3" aria-hidden="true"></span>' . lang('Add Option') . '</button>
                                     </div>
                                     <script>
@@ -376,8 +460,8 @@ function pg_product_attribute_form_layout($cards, $buttons)
 
 /**
  * Checks the posted name is free, the name, label and option labels fit
- * their columns, at least one option has a label and no label is given
- * twice; errors are marked on the form. The required check stays in the
+ * their columns, at least one option has a label, no label is given twice
+ * and the mark can change as asked; errors are marked on the form. The required check stays in the
  * screens, which word it differently.
  *
  * @param liveform $liveform
@@ -411,6 +495,16 @@ function pg_product_attribute_form_check($liveform, $id)
 
         if ((int) $row['count'] != 0) {
             $liveform->mark_error('name', lang('Sorry, the name that you entered is already in use, so please enter a different name.'));
+        }
+    }
+
+    $several = pg_product_attribute_form_several_posted($liveform);
+
+    if (($several !== null) && ($id !== null)) {
+        $refusal = pg_product_attribute_several_refusal((int) $id, $several);
+
+        if ($refusal !== '') {
+            $liveform->mark_error('several', h($refusal));
         }
     }
 

@@ -44,7 +44,7 @@ function pg_stock_move_reason_labels()
         'checkout'    => lang('Order'),
         'local_sale'  => lang('Store sale'),
         'cancel'      => lang('Cancellation'),
-        'return'      => lang('Return'),
+        'return'      => lang('Customer return'),
         'barcode'     => lang('Barcode scan'),
         'api'         => lang('API'),
         'transfer'    => lang('Stock transfer'),
@@ -273,7 +273,9 @@ function pg_stock_transfer_ref($product_id, $from_id, $to_id, $now)
  * Move $quantity units of a product from one location to another: two
  * pg_stock_change() calls in one transaction, so both rows change or
  * neither does. The product's total is the same afterwards, so nothing is
- * announced and no marketplace is queued (they read the total); between a
+ * announced and no marketplace is queued (they read the total); only the
+ * bundles it is in are worked out again, whose stock is what one location
+ * can give. Between a
  * location closed to sale and an open one the total changes, and the change
  * is announced as any other. An order that waits at the receiving location
  * takes its units first; one announcement follows, with what is left.
@@ -374,6 +376,8 @@ function pg_stock_transfer($product_id, $from_id, $to_id, $quantity, $note = '',
             'name'     => pg_stock_location_name($open['location_id']),
             'quantity' => (int) $open['after'],
         ));
+    } else {
+        pg_bundle_refresh_for($product_id);
     }
 
     return array('ok' => true, 'error' => '', 'ref' => $ref, 'from' => $taken, 'to' => $given);
@@ -961,6 +965,9 @@ function pg_stock_locations_save(array $plan)
 
     pg_stock_has_locations(true);
 
+    // A location turned on or off, or another default, moves no total.
+    pg_stock_web_places_changed();
+
     return $ok;
 }
 
@@ -1062,8 +1069,9 @@ function pg_stock_move_ref_ids(array $refs)
 }
 
 /**
- * What the ERP marks among the references stand for. A user without the
- * right to the ERP reads what kind of record it is, not its name.
+ * What the marks of the ERP and of a return (pg_return_stock_ref()) among the
+ * references stand for. A user without the right to the ERP reads what kind
+ * of record it is, not its name.
  *
  * @param array $refs
  * @param array $user
@@ -1074,6 +1082,25 @@ function pg_stock_move_refs(array $refs, $user)
     $ids = pg_stock_move_ref_ids($refs);
     $may = defined('ERP_ENABLED') && ERP_ENABLED && (((int) $user['role'] < 3) || !empty($user['manage_erp']));
     $out = array();
+    $returns = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+
+    foreach ($refs as $ref) {
+        $return = pg_return_stock_ref_read($ref);
+
+        if ($return !== null) {
+            $returns[(string) $ref] = $return['return_id'];
+        }
+    }
+
+    // A return goes with its order when that is deleted: then no link.
+    $there = $returns ? db_values("SELECT id FROM order_returns WHERE id IN (" . implode(',', array_unique($returns)) . ")") : array();
+
+    foreach ($returns as $ref => $return_id) {
+        $out[$ref] = array(
+            'text' => lang(array('string' => 'Return request #{var:1}', 'vars' => array($return_id))),
+            'url'  => in_array($return_id, array_map('intval', $there), true) ? 'view_return.php?id=' . $return_id : '');
+    }
 
     if ($ids['counts']) {
         foreach ((array) db_items("SELECT id, title FROM erp_stock_counts WHERE id IN (" . implode(',', $ids['counts']) . ")") as $row) {

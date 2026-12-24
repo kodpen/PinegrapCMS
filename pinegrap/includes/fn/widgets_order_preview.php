@@ -16,7 +16,7 @@
  * The page's settings are its order_preview_pages row: a page of the
  * classic type keeps its own, any other page gets one written from the
  * widget's settings, and the handler takes a page that has one
- * (pg_order_page_known()).
+ * (pg_page_for_visitor()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com

@@ -49,6 +49,45 @@ function test_order_receipt_subscription_without_a_card_will_not_renew()
 	pg_assert_same(false, pg_order_receipt_will_not_renew(array(array('price' => '0') + $sold), 'store', false, false), 'nothing to charge later');
 	pg_assert_same(false, pg_order_receipt_will_not_renew(array(array('recurring' => '0') + $sold), 'store', false, false), 'no subscription');
 	pg_assert_same(false, pg_order_receipt_will_not_renew(array(), 'store', false, false));
+
+	// A card gateway on which nothing runs renewals.
+	pg_assert_same(true, pg_order_receipt_will_not_renew(array($sold), '', false, false, true));
+	pg_assert_same(false, pg_order_receipt_will_not_renew(array($sold), '', true, false, true), 'a subscription or a profile was made all the same');
+	pg_assert_same(false, pg_order_receipt_will_not_renew(array($sold), '', false, true, true), 'something was charged');
+	pg_assert_same(false, pg_order_receipt_will_not_renew(array(array('recurring' => '0') + $sold), '', false, false, true), 'no subscription');
+}
+
+function test_order_receipt_gateways_on_which_nothing_renews()
+{
+	$card = 'Credit/Debit Card';
+
+	pg_assert_same(true, pg_order_receipt_gateway_renews_nothing($card, 'Stripe', '', ''), 'Stripe (classic) makes no profile');
+	pg_assert_same(true, pg_order_receipt_gateway_renews_nothing($card, 'Iyzipay', 'iyzico', ''), 'iyzico with stored-card renewals off');
+	pg_assert_same(false, pg_order_receipt_gateway_renews_nothing($card, 'Iyzipay', 'iyzico', 'store'), 'the store charges the renewals');
+	pg_assert_same(false, pg_order_receipt_gateway_renews_nothing($card, 'Stripe PaymentIntents', 'stripe', 'psp'), 'the service does');
+	pg_assert_same(false, pg_order_receipt_gateway_renews_nothing($card, '', '', ''), 'no gateway: the store charges the card by hand');
+	pg_assert_same(false, pg_order_receipt_gateway_renews_nothing('Offline Payment', 'Stripe', '', ''), 'collected each time');
+
+	foreach (array('Authorize.Net', 'ClearCommerce', 'First Data Global Gateway', 'PayPal Payflow Pro', 'PayPal Payments Pro', 'Sage') as $gateway) {
+		pg_assert_same(false, pg_order_receipt_gateway_renews_nothing($card, $gateway, '', ''), $gateway . ' keeps a profile of its own');
+	}
+
+	// The checkout has recurring code for each of those and none for Stripe (classic).
+	$submit = order_receipt_notes_test_source('submit_order.php');
+	$recurring = substr($submit, (int) strpos($submit, '$recurring_gateway = '));
+	pg_assert_contains("case 'Sage':", $recurring);
+	pg_assert_same(false, strpos($recurring, "case 'Stripe':"));
+}
+
+// The shop hears once, at its one log line and mail, that the card has to be asked for.
+function test_order_receipt_failed_profile_says_to_ask_for_the_card()
+{
+	$submit = order_receipt_notes_test_source('submit_order.php');
+	$sentence = "pg_log_lang(array('string' => 'The order keeps only the last four digits of the card, so please ask the customer for the card.'))";
+	$at = strpos($submit, $sentence);
+
+	pg_assert_same(1, substr_count($submit, $sentence));
+	pg_assert_true(($at !== false) && ($at < strpos($submit, 'log_activity($payment_gateway_error_message')) && ($at < strpos($submit, "'body' => \$payment_gateway_error_message")), 'in the log line and in the mail');
 }
 
 function test_order_receipt_member_line_only_under_a_membership()

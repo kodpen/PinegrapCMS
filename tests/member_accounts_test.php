@@ -90,7 +90,7 @@ function test_admin_email_change_clears_pending_reset_link()
 {
 	$body = member_accounts_test_body('includes/fn/user_write.php', 'pg_user_update');
 	$clear = strpos($body, "pg_user_reset_link_clear_sql(\$fields['email'] ?? '')");
-	$write = strpos($body, "user_email = '\" . escape(\$fields['email'] ?? '')");
+	$write = strpos($body, "user_email = '\" . escape(pg_email_one_spelling(\$fields['email'] ?? ''))");
 
 	pg_assert_true($clear !== false, 'Edit User clears the link');
 	pg_assert_true(($clear !== false) && ($write !== false) && ($clear < $write), 'before the address is written');

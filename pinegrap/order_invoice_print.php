@@ -168,6 +168,7 @@ $fmt = function ($cents) use ($currency_symbol, $order_charged, $order_own_curre
 
 // Order date — int unix timestamp, same as widget.
 $order_date_ts = (int)$order['order_date'];
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
 $order_date_str = $order_date_ts > 0 ? pg_short_time_text($order_date_ts) : '';
 
 // Billing one-liner blocks
@@ -229,6 +230,7 @@ header('Content-Type: text/html; charset=utf-8');
     .totals{margin-inline-start:auto;width:50%;max-width:320px;font-size:.95rem}
     .totals .row{display:flex;justify-content:space-between;padding:.4rem 0}
     .totals .grand{border-top:2px solid #212529;margin-top:.25rem;padding-top:.6rem;font-weight:700;font-size:1.1rem}
+    .note{margin-bottom:1.5rem;font-size:.95rem;overflow-wrap:anywhere}
     h3.later{font-size:.85rem;text-transform:uppercase;color:#6c757d;letter-spacing:.05em;margin:1.5rem 0 .5rem}
     .meta-row{font-size:.85rem;color:#6c757d;margin-top:1.5rem;border-top:1px solid #dee2e6;padding-top:1rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:.5rem 1.5rem}
     .actions{max-width:820px;margin:0 auto 1rem;text-align:end}
@@ -308,6 +310,8 @@ header('Content-Type: text/html; charset=utf-8');
             <?php endif; ?>
         <?php endforeach; ?>
     </div>
+
+    <?= pg_order_note_print_html(pg_order_note($order_id), '<h3 class="later">' . h(lang('Your note')) . '</h3>', 'note') ?>
 
     <table>
         <thead>

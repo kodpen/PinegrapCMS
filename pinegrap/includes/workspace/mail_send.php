@@ -67,7 +67,7 @@ function ws_mail_send_addresses($value)
             $words = preg_match_all('/<([^<>]*)>/', $entry, $match) ? $match[1] : preg_split('/\s+/', $entry, -1, PREG_SPLIT_NO_EMPTY);
 
             foreach ($words as $word) {
-                $address = strtolower(trim((string) $word, " \t\r\n<>\"'"));
+                $address = strtolower(pg_email_one_spelling(trim((string) $word, " \t\r\n<>\"'")));
 
                 if (($address !== '') && !in_array($address, $out, true)) {
                     $out[] = $address;

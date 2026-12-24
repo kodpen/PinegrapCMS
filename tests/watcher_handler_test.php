@@ -70,7 +70,7 @@ function test_watcher_manager_add_refuses_an_empty_box()
 	$source = pg_test_watcher_handler_source();
 	$blank = strpos($source, "if (trim((string) \$username_or_email_address) === '') {");
 	pg_assert_true($blank !== false, 'an empty box is refused');
-	pg_assert_true($blank < strpos($source, 'OR (user_email = ?)'), 'before the account lookup');
+	pg_assert_true($blank < strpos($source, "OR (\" . pg_email_address_sql('user_email', \$username_or_email_address)"), 'before the account lookup');
 }
 
 // A manager adding a member by username or address who already follows the

@@ -6,7 +6,8 @@
  * assets/js/workspace.js asks this file for its parts and lends it its own
  * helpers (api, ask, t, el, ...):
  *   PGWsTaskDelegate.drawer(task, helpers, onChange) the Assistant part of the
- *                                                    drawer: { node, update(delegation) }
+ *                                                    drawer: { node, update(delegation),
+ *                                                    underHeading() }
  *   PGWsTaskDelegate.rowTag(container, task, helpers) the assistant on a task row
  *
  * The server keeps the runs and decides who may start, stop or take back
@@ -302,6 +303,9 @@
         var state = task.delegation;
         var timer = null;
         var busy = false;
+        // Where Stop stands when the place that draws the part has a heading
+        // of its own (underHeading()); null: the part draws its own head.
+        var bar = null;
 
         // Read again only while the drawer that holds the part is open: a
         // drawer drawn again for another task leaves this part behind.
@@ -582,9 +586,16 @@
         function draw() {
             h.clear(wrap);
 
-            var head = h.el('div', 'ws-task-delegate-head');
-            head.appendChild(h.icon('bi-stars', 'me-1'));
-            head.appendChild(h.el('span', 'fw-semibold ws-grow', h.t('dg_title')));
+            var head = bar;
+
+            if (head) {
+                h.clear(head);
+            } else {
+                head = h.el('div', 'ws-task-delegate-head');
+                head.appendChild(h.icon('bi-stars', 'me-1'));
+                head.appendChild(h.el('span', 'fw-semibold ws-grow', h.t('dg_title')));
+                wrap.appendChild(head);
+            }
 
             if (state.can_stop) {
                 var stop = lookButton(h, 'pg-button pg-button-ghost pg-button-sm', h.t('dg_stop'), 'bi-stop-circle');
@@ -597,8 +608,6 @@
                 });
                 head.appendChild(stop);
             }
-
-            wrap.appendChild(head);
 
             if (state.delegate) {
                 var badge = h.el('div', 'ws-task-delegate-with');
@@ -661,10 +670,22 @@
             schedule();
         }
 
+        // The part stands under a heading that already names it: its own head
+        // is left out, and Stop is drawn into the element answered here, for
+        // the heading's row.
+        function underHeading() {
+            if (!bar) {
+                bar = h.el('span', 'ws-task-delegate-bar');
+                draw();
+            }
+
+            return bar;
+        }
+
         draw();
         schedule();
 
-        return { node: wrap, update: update };
+        return { node: wrap, update: update, underHeading: underHeading };
     }
 
     // ── A task row ─────────────────────────────────────────────────────
