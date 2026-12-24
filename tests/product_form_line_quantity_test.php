@@ -185,3 +185,35 @@ function test_every_door_checks_the_line_limits()
 		pg_assert_true(($forms !== false) && ($stock !== false) && ($forms < $stock), $file . ' names the forms before a larger stock');
 	}
 }
+
+/**
+ * The rows the designed order page draws for a line of cups, each of the
+ * answered pieces with its own text.
+ */
+function pg_test_form_line_designed_rows($quantity, $answered, array $item = array())
+{
+	$data = array();
+
+	for ($piece = 1; $piece <= $answered; $piece++) {
+		$data[] = array('form_field_id' => 41, 'name' => 'engraving', 'type' => 'standard', 'data' => 'Text ' . $piece, 'quantity_number' => $piece);
+	}
+
+	return pg_sw_list_order_item_form_rows(
+		$item + array('id' => 5, 'qty' => $quantity, 'form_name' => '', 'form_quantity_type' => 'One Form per Quantity'),
+		array(array('id' => 41, 'name' => 'engraving', 'label' => 'Engraving', 'type' => 'text box', 'information' => '', 'wysiwyg' => 0)), $data);
+}
+
+function test_the_designed_order_page_leaves_a_line_within_the_limit_as_it_was()
+{
+	$rows = pg_test_form_line_designed_rows(100, 100);
+
+	pg_assert_same(100, count($rows['order.item_forms'][5]), 'a form a piece');
+	pg_assert_same(1, count($rows['order.item_form_fields']['5100']), 'the last form holds its field alone');
+
+	$once = pg_test_form_line_designed_rows(130, 1, array('form_quantity_type' => 'One Form per Product'));
+	pg_assert_same(1, count($once['order.item_forms'][5]), 'one form speaks for the line');
+	pg_assert_same(1, count($once['order.item_form_fields']['5001']), 'and says nothing more');
+
+	pg_assert_same(array('order.item_forms' => array(), 'order.item_form_fields' => array()), pg_test_form_line_designed_rows(130, 0),
+		'an order that was asked nothing shows no form');
+}
