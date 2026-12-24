@@ -892,3 +892,52 @@ function test_currency_step_points()
 	pg_assert_same(4, substr_count($source, "\$settings['smallest'], pg_shop_money_step())"));
 	pg_assert_contains("pg_money_step_kept(pg_shop_money_step(), array_column(\$cards, 'balance'))", $source);
 }
+
+// A typed unit price of 19.99 or 333.33 yen: the invoice's line is whole
+// yen, and so is every return of a part of it; the last one takes the rest.
+function test_currency_step_return_of_typed_price()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/returns.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_manual.php');
+	$typed = array(array('description' => 'Screws', 'quantity' => 7, 'unit_price' => 33333, 'tax_rate' => 10, 'discount_rate' => 5));
+
+	$returns = function ($step, $order) use ($typed) {
+		$invoice = erp_manual_lines_build($typed, $step);
+		$line = array('id' => 1, 'returned_qty' => 0, 'remaining_qty' => 7.0, 'returned_line_total' => 0, 'returned_discount' => 0, 'returned_tax' => 0, 'money_step' => $step) + $invoice['lines'][0];
+		$totals = array();
+
+		foreach ($order as $count) {
+			$built = erp_return_build(array($line), array(1 => $count));
+			pg_assert_same('', $built['error']);
+			pg_assert_same(33333, $built['lines'][0]['unit_price'], 'the price as typed');
+			$totals[] = $built['totals']['grand_total'];
+			$line['returned_qty'] += $count;
+			$line['remaining_qty'] -= $count;
+			$line['returned_line_total'] += $built['lines'][0]['line_total'];
+			$line['returned_discount'] += $built['lines'][0]['discount_amount'];
+			$line['returned_tax'] += $built['lines'][0]['tax_total'];
+		}
+
+		return array($invoice['totals']['grand_total'], $totals);
+	};
+
+	foreach (array('JPY', 'KRW', 'CLP') as $code) {
+		foreach (array(array(1, 6), array(2, 2, 3), array(1, 1, 1, 1, 1, 1, 1)) as $order) {
+			list($charged, $given) = $returns(pg_currency_minor_step($code), $order);
+			pg_assert_same($charged, array_sum($given), $code . ': the returns are the invoice');
+			foreach ($given as $total) {
+				pg_assert_same(0, $total % 100, $code . ' ' . json_encode($given));
+			}
+		}
+	}
+
+	pg_assert_same(array(243800, array(34800, 209000)), $returns(100, array(1, 6)));
+
+	foreach (array('USD', 'EUR', 'KWD') as $code) {
+		pg_assert_same(array(243830, array(34833, 208997)), $returns(pg_currency_minor_step($code), array(1, 6)), $code);
+	}
+
+	// Half a piece at 1 yen is rounded once, on the exact product.
+	$cheap = array('id' => 1, 'product_id' => 0, 'description' => '', 'unit_code' => 'C62', 'quantity' => 1, 'unit_price' => 101, 'line_total' => 100, 'discount_amount' => 0, 'tax_rate' => 0, 'tax_total' => 0, 'returned_qty' => 0, 'remaining_qty' => 1);
+	pg_assert_same(0, erp_return_build(array($cheap), array(1 => 0.495), 100)['totals']['grand_total'], '0.49995 yen');
+}
