@@ -615,25 +615,34 @@ function pg_product_feed_market_for($market_id, $markets, $rates, $base)
         'currency' => $code,
         'rate'     => $rate,
         'rounding' => function_exists('pg_market_rounding_code') ? pg_market_rounding_code($markets[$market_id]['rounding']) : 'none',
-        // The currency's smallest unit in hundredths; a market in the base
-        // currency keeps its prices as typed, as the cart does.
-        'step'     => ($code === $base) ? 1 : pg_currency_minor_step($code),
+        // The currency's smallest unit in hundredths, as the cart counts.
+        'step'     => pg_currency_minor_step($code),
     );
 }
 
 // A product's price and sale price (base minor units, sale null for none) as
-// the feed's market charges them. No market: as they are. In a market the
+// the feed's market charges them. No market: as they are, in whole units
+// where the shop's own currency has no decimals. In a market the
 // price is the product's fixed price there, else the base price at the rate
 // rounded by the market's rule (pg_market_price_minor(), as the cart and the
 // site print it). An offer's saving is converted at the rate, as the cart
 // converts an offer's amount, and taken off that price; it is a sale price
-// only while it stays above 0 and below the price. Pure.
+// only while it stays above 0 and below the price.
 function pg_product_feed_market_prices($price, $sale_price, $fixed, $market)
 {
     $price = (int) $price;
 
     if (!is_array($market)) {
-        return array('price' => $price, 'sale_price' => ($sale_price === null) ? null : (int) $sale_price);
+        $own_step = pg_currency_minor_step(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
+        $own_price = (int) pg_round_to_step($price, $own_step);
+        $own_sale = ($sale_price === null) ? null : (int) pg_round_to_step((int) $sale_price, $own_step);
+
+        // Rounding may leave nothing of the saving.
+        if (($own_step > 1) && ($own_sale !== null) && (($own_sale <= 0) || ($own_sale >= $own_price))) {
+            $own_sale = null;
+        }
+
+        return array('price' => $own_price, 'sale_price' => $own_sale);
     }
 
     $step = (int) ($market['step'] ?? 1);
