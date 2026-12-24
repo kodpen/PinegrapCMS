@@ -19596,7 +19596,6 @@ const StyleDesigner = (function () {
         '__error_message': _sdT('Sorry, the item could not be found.'),
         '__requested_url': '/old-page',
         '__group_name': _sdT('Newsletter'),
-        '__group_description': _sdT('News and campaigns, once a month.'),
         '__opt_in_sms_label': _sdT('Yes, you may send me text messages.'),
         '__recipient_full_name': _sdT('Jane Doe'),
         '__recipient_address': _sdT('Sample Street 1, 34000 Istanbul, Türkiye'),
@@ -53243,8 +53242,7 @@ const StyleDesigner = (function () {
         ]},
         { label: _sdT('Mailing List (loop_area)'), tokens: [
             ['__group_id',          _sdT('List ID')],
-            ['__group_name',        _sdT('List name')],
-            ['__group_description', _sdT('List description')]
+            ['__group_name',        _sdT('List name')]
         ]},
         { label: _sdT('Links (href)'), tokens: [
             ['__my_account_url',    _sdT('My account page address (the link drops when there is none)')],
@@ -58528,8 +58526,7 @@ const StyleDesigner = (function () {
             ['is_signed_out',      _sdT('The visitor is signed out and has no campaign link')],
             ['has_contact_groups', _sdT('There are mailing lists to choose')],
             ['no_contact_groups',  _sdT('There are no mailing lists to choose')],
-            ['shows_opt_in_sms',   _sdT('The SMS box is offered (SMS is on and the contact has a mobile number)')],
-            ['group_has_description', _sdT('Row: the mailing list has a description')]
+            ['shows_opt_in_sms',   _sdT('The SMS box is offered (SMS is on and the contact has a mobile number)')]
         ],
         address_book: [
             ['is_signed_in',   _sdT('The visitor is signed in')],
@@ -82565,9 +82562,7 @@ const StyleDesigner = (function () {
                             _attrs: [{ name: 'type', value: 'checkbox' }, { name: 'name', value: 'contact_group' },
                                      { name: 'value', value: '1' }] }),
                         createNode('semantic', { tag: 'label', cssClass: 'form-check-label', text: _sdT('List name'), customName: _sdT('Label'),
-                            _attrs: [{ name: 'for', value: 'contact_group' }], _bindings: { text: '__group_name' } }),
-                        createNode('content', { contentType: 'paragraph', text: _sdT('List description'), cssClass: 'small text-muted mb-0',
-                            _bindings: { text: '__group_description' } })
+                            _attrs: [{ name: 'for', value: 'contact_group' }], _bindings: { text: '__group_name' } })
                     ])
                 ]);
                 return _swAcctPage(_sdT('Email Preferences Card'), '8', '6', [

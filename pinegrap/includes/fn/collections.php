@@ -339,7 +339,7 @@ function pg_coll_ref_product_fields($row, $detail_prefix, $base_path)
         'url'   => ($detail_prefix !== '' && $address !== '') ? $detail_prefix . encode_url_path($address) : '',
         'price' => ($market !== null) ? pg_shown_money_text($market) : pg_money_text(pg_visitor_price($price / 100), null,
             defined('VISITOR_CURRENCY_CODE_FOR_OUTPUT') ? VISITOR_CURRENCY_CODE_FOR_OUTPUT : ''),
-        'image' => ($image !== '') ? $base_path . encode_url_path($image) : '',
+        'image' => pg_product_picture_url($image, $base_path),
     );
 }
 
@@ -545,6 +545,32 @@ function pg_coll_address_field($rows)
         if ($title === null && isset($row['rss']) && $row['rss'] === 'title') $title = array('id' => $id, 'data' => $data);
     }
     return $title;
+}
+
+/**
+ * Whether the address a record's text gives (its Title, or a typed address)
+ * is another record's of the form, so the save asks for another text. No when
+ * the text gives no name: a title in Cyrillic, Greek, Arabic or Chinese, or
+ * of signs alone, and its record is opened by its reference code. No either
+ * when the name leaves letters of the text out ("Зима 2026" and "Лето 2026"
+ * are both "2026"): the texts differ, and update_submitted_form_address_name()
+ * numbers the second name.
+ *
+ * @param string        $text
+ * @param int|string    $page_id the custom form's page
+ * @param int|string    $form_id the record itself, '' for a new one
+ * @param callable|null $held    whether another record has a name; asks the
+ *                               database when null
+ * @return bool
+ */
+function pg_record_address_taken($text, $page_id, $form_id = '', $held = null)
+{
+    $name = create_address_name($text);
+    if ($name === '' || preg_match('/[^\x00-\x7F]/u', (string)preg_replace('/[^\p{L}]+/u', '', pg_transliterate_to_ascii($text)))) return false;
+    if ($held !== null) return (bool)$held($name);
+    return db_value("SELECT COUNT(*) FROM forms
+        WHERE page_id = '" . (int)$page_id . "' AND address_name = '" . e($name) . "'"
+        . (((string)$form_id !== '') ? " AND id != '" . (int)$form_id . "'" : '')) > 0;
 }
 
 /**

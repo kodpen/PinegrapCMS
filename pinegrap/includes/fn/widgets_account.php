@@ -974,11 +974,12 @@ function _render_system_widget_account_profile($tree_json, $widget_id, $cfg = ar
 // the row's checkbox, named contact_group, becomes contact_group_<list id>
 // and is checked by the server. Trees saved before that carry the name
 // contact_group_^^__group_id^^, read the same way. Row tokens:
-// ^^__group_id^^, ^^__group_name^^, ^^__group_description^^.
+// ^^__group_id^^, ^^__group_name^^. A list's description is the owner's own
+// note and is never shown: what an older tree binds to it prints nothing.
 //
 // Visibility flags: show_form (whose preferences is known), is_signed_in,
 // is_signed_out, has_contact_groups, no_contact_groups, shows_opt_in_sms
-// (the SMS box is offered); a row's group_has_description. Tokens:
+// (the SMS box is offered). Tokens:
 // ^^__site_name^^, ^^__email_address^^, ^^__opt_in_label^^,
 // ^^__opt_in_sms_label^^, ^^__my_account_url^^, ^^__login_url^^,
 // ^^__not_logged_in^^.
@@ -1032,13 +1033,13 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
     $lists = array();
     if (!$viewer['sample'] || !$signed_in) {
         $opt_in = (int)pg_email_opt_in_shown($contact_id, $email, $proven);
-        $lists  = pg_email_lists_shown($contact_id, $email, $proven);
+        $lists  = pg_email_lists_drawn(pg_email_lists_shown($contact_id, $email, $proven), $opt_in);
     }
 
     // The lists the person may see, and whether they are on each.
     $groups = array();
     foreach ((array)db_items(
-        "SELECT id, name, description, email_subscription_type FROM contact_groups
+        "SELECT id, name, email_subscription_type FROM contact_groups
          WHERE email_subscription = '1' ORDER BY name") as $g) {
         if ($g['email_subscription_type'] !== 'open' && !isset($lists[(int)$g['id']])) continue;
         $g['on'] = !empty($lists[(int)$g['id']]);
@@ -1069,7 +1070,6 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
     }
 
     $account_url = $signed_in ? _pg_acct_page_url(isset($cfg['my_account_page_id']) ? $cfg['my_account_page_id'] : 0, 'my account') : '';
-    // group_has_description is a row's: kept here, decided per row below.
     $vis = array(
         'show_form'          => true,
         'is_signed_in'       => $signed_in,
@@ -1078,13 +1078,15 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
         'no_contact_groups'  => count($groups) === 0,
         'shows_opt_in_sms'   => $sms_offered,
     );
-    _eo_apply_visibility_bindings($tree, $vis + array('group_has_description' => true));
+    _eo_apply_visibility_bindings($tree, $vis);
     _pg_member_drop_empty_links($tree, array('__my_account_url' => $account_url, '__login_url' => ''));
     pg_cf_link_labels($tree);
     _pg_inject_messages_node($tree, 'email_preferences');
 
     $split = _split_widget_tree($tree);
     $controls = _pg_acct_control_names($split['static_tree']);
+    // The boxes drawn, and which of them stand ticked, for the save.
+    $drawn = in_array('opt_in', explode(',', $controls), true) ? array('opt_in' => $opt_in === 1) : array();
     $rows = '';
     if ($split['loop_children'] !== null) {
         $row_tree = array('type' => 'root', 'props' => array(), 'children' => $split['loop_children']);
@@ -1093,7 +1095,6 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
             $gid = (int)$g['id'];
             $checked = $submitted ? (bool)$lf->get_field_value('contact_group_' . $gid) : $g['on'];
             $t = $row_tree;
-            _eo_apply_visibility_bindings($t, array('group_has_description' => trim((string)$g['description']) !== '') + $vis);
             _pg_email_preferences_name_box($t, 'contact_group_' . $gid);
             _pg_member_fill_control($t, 'contact_group_' . $gid, '1', $checked);
             if (!$has_box) {
@@ -1106,14 +1107,17 @@ function _render_system_widget_email_preferences($tree_json, $widget_id, $cfg = 
             $html = _pg_sw_fill_tokens($html, array(
                 '__group_id'          => (string)$gid,
                 '__group_name'        => h((string)$g['name']),
-                '__group_description' => h((string)$g['description']),
             ));
             $rows .= pg_sw_uniquify_row_ids($html, $widget_id, $gid);
-            if ($has_box) $controls .= ($controls !== '' ? ',' : '') . 'contact_group_' . $gid;
+            if ($has_box) {
+                $controls .= ($controls !== '' ? ',' : '') . 'contact_group_' . $gid;
+                $drawn['contact_group_' . $gid] = $g['on'];
+            }
         }
     }
     $rendered = str_replace('<!--pg-loop-slot-->', $rows, trim(_render_tree_node($split['static_tree'], 0, 0)));
     $lf->remove();
+    $rendered .= pg_email_preferences_drawn_field($drawn) . pg_email_preferences_script();
     $rendered = _pg_member_form_wrap($rendered, _pg_acct_software_path() . '/email_preferences.php', array(
         'id'          => $signed_in ? '' : $link_id,
         'sig'         => $signed_in ? '' : $link_sig,
@@ -1791,11 +1795,7 @@ function _render_system_widget_account_security($tree_json, $widget_id, $cfg = a
     $connect_buttons     = pg_signin_connect_buttons($user_id, $self);
 
     // This browser's own token, to mark "this device".
-    $current_selector = '';
-    if (isset($_COOKIE['software']['auth']) && is_string($_COOKIE['software']['auth'])) {
-        $auth_parts = explode(':', (string)$_COOKIE['software']['auth'], 2);
-        $current_selector = (string)$auth_parts[0];
-    }
+    $current_selector = pg_sign_in_cookie_selector();
     $pin_column = function_exists('pg_auth_tokens_have_pin') && pg_auth_tokens_have_pin();
     $current_selector = pg_account_current_selector($current_selector);
     $devices = pg_account_devices($user_id, $current_selector);

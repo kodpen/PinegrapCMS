@@ -2852,7 +2852,7 @@ function ws_api_routes()
             'description' => 'The search box of the workspace screens (Ctrl+K): channels, messages, decisions, tasks, notes, files posted in channels and panel records, a few hits of each group in that order, from what the owner of the application may see. Starting q with # looks only among records (#order 1045 among one kind); with @, among the people of the team. Tasks are searched only with tasks:read, and each kind of record only with the scope that reads it (orders:read for orders, customers:read for contacts and so on).',
             'details'     => 'url opens the hit on the panel; for a file, the file itself.',
             'params'      => array(
-                array('name' => 'q', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'required' => true, 'description' => 'At least two characters, or one after # with a kind.'),
+                array('name' => 'q', 'in' => 'query', 'type' => 'string', 'max_length' => 200, 'required' => true, 'description' => 'At least two characters, or one after # with a kind. Every word is looked for, in any order; words in double quotes as one phrase.'),
                 array('name' => 'type', 'in' => 'query', 'type' => 'enum', 'values' => array('channels', 'messages', 'decisions', 'tasks', 'notes', 'files', 'records'), 'description' => 'Only this group.'),
                 array('name' => 'channel_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'Only what was written in this channel: messages, decisions, tasks and files.'),
                 array('name' => 'limit', 'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 20, 'default' => 8, 'description' => 'Hits per group.'),

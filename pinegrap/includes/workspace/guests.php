@@ -1084,7 +1084,7 @@ function ws_guest_claim($token)
     // For the rest of this request, which reads the room it just opened.
     $GLOBALS['ws_guest_claimed_secret'] = $secret;
 
-    ws_message_system($channel['id'], lang(array('string' => '{var:1} joined the conversation', 'vars' => (string) $guest['name'])));
+    ws_message_system($channel['id'], pg_log_lang(array('string' => '{var:1} joined the conversation', 'vars' => (string) $guest['name'])));
 
     return array('ok' => true, 'error' => '', 'csrf' => $csrf);
 }

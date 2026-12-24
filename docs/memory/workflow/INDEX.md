@@ -342,6 +342,7 @@
 - decisions-made-product-328.md: Decisions made, product part 328 (2026-12-24): global first; an assistant asks for a permission it lacks in every window; a gift card counts when spent (poll 437); no item condition (poll 440)
 - decisions-made-product-329.md: Decisions made, product part 329 (2026-12-24): owner polls 430 (next invoice number), 443 (trial box), 447 (24-hour queue), 461 (search order), 462 (password hint), 463 (list tick is consent)
 - decisions-made-product-33.md: Decisions list, product part 33 (2026-11-05 night on): the new flow boxes and starts (AI box, wait until a date, web address start, e-mail to the record's person, channel mention) and #7015
+- decisions-made-product-330.md: Decisions made, product part 330 (2026-12-24), owner: a tick on a mailing list counts as consent to marketing e-mail, on E-mail Preferences and at the newsletter form
 - decisions-made-product-34.md: Decisions list, product part 34 (2026-11-05 night on): a review hides while its order is cancelled or its item refunded; folder access taken back on cancel; no private access in a bundle
 - decisions-made-product-35.md: Decisions list, product part 35 (2026-11-05 on): live pictures of templates and designs, the installer's design step and 1440 px width, the ACP Bearer credential, a shopper's MCP consent
 - decisions-made-product-36.md: Decisions list, product part 36 (2026-11-06 on): one card per submitter in a form list (the Social template's People list)
@@ -503,7 +504,7 @@
 - decisions-made-schema-88.md: Decisions made, schema part 88 (2026-12-23): subscriptions gains the nullable column address_book_id, the delivery address chosen for a subscription's renewals
 - decisions-made-schema-89.md: Decisions made, schema part 89 (2026-12-23): erp_waybills gains nine account columns, the customer's name, tax details and address as they were when the delivery note was made
 - decisions-made-schema-9.md: Decisions list, schema part 9 (2026-11-03 on): columns of the external API coverage steps, the designer form fee, the booking slot key, the disabled user stamp
-- decisions-made-schema-90.md: Decisions made, schema part 90 (2026-12-23): config gains cookie_consent_players, the switch that holds known video players until the visitor answers the cookie notice
+- decisions-made-schema-90.md: Decisions made, schema part 90 (2026-12-23): the switch that holds known video players until the visitor answers is the config_text row cookie_consent_players, no column
 - decisions-made-schema-91.md: Decisions made, schema part 91 (2026-12-23): contacts gains opt_in_unasked, the mark of a contact that starts not subscribed because nobody was asked
 - decisions-made-schema-92.md: Decisions made, schema part 92 (2026-12-23): the three level columns of order_reports gain the value offer, so a saved order report holds the grouping by offer
 - decisions-made-schema-95.md: Decisions made, schema part 95 (2026-12-24): owner poll 468, a fixed-list (ENUM) column whose kinds the code checks is turned to plain text on the architect's word; two e-mail columns first

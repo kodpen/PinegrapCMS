@@ -22,10 +22,10 @@ module: consent
 - A withdrawal reloads the page, as for a script, and the player waits again. The player's cookies on its own domain cannot be deleted from the site.
 
 ## What is not held?
-- A player nobody marked: holding known players by themselves is a job of its own (issue #18901). The starter designs' players are not marked.
+- A player nobody marked, unless it is YouTube's or Vimeo's and the switch is on: `cookie-consent-held-players.md`.
 - A page with the notice off, a crawler's page and a page built for an e-mail: `pg_consent_inject()` returns before anything is held.
-
-- A player (or script) in a page region, a common region, an ad or a System region: `get_page_content()` fills those in after `pg_consent_inject()`, so nothing in them is held or listed (issue #18921). A mark in the page's layout works.
+- A tag in a comment, a script's text, `<template>`, `<noscript>`, `<textarea>` or `<style>` (`pg_consent_walk()`).
+- What stands in page regions, common regions, ads and System regions is held and listed since #18921: `cookie-consent-held-players.md`.
 
 ## Where are the tests?
 - `tests/consent_test.php` (`test_consent_holds_marked_players_written_to_load`, `test_consent_holds_one_player_for_a_category`, `test_consent_leaves_unmarked_players_as_they_are`, `test_consent_page_services_lists_marked_players`), `tests/consent_js_revoke_test.php` (`test_consent_js_starts_a_held_player_in_place`).

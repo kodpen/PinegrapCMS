@@ -413,7 +413,7 @@ $enquiry_list = function ($page_key, $staff, $empty) use ($widget_root, $el, $lo
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => array('first_name', 'last_name', 'partner_name', 'email', 'package', 'space', 'season', 'status'),
+            'search_fields'  => array('first_name', 'last_name', 'partner_name', 'email', 'package', 'space', 'season', 'status', 'reference_code'),
             'search_width'   => 'half',
             'search_label'   => lang('Search by name, e-mail, package, space, season or status...'),
         );

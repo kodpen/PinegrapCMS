@@ -4,9 +4,9 @@
  *
  * Workspace - a staged board (board_import.php) written as a new channel:
  * the person's choices checked, the board's columns laid out over the five
- * task statuses, then the channel, its columns and labels in the first
- * request and the cards as tasks in batches of a few seconds, each with its
- * labels, people and comments (as task notes). The progress is kept in a
+ * task statuses, then the channel, its columns, labels and task fields in
+ * the first request and the cards as tasks in batches of a few seconds, each
+ * with its labels, people, field values and comments (as task notes). The progress is kept in a
  * small write.json beside the stage after every card, so a request that
  * ends half way is taken up where it stopped and no card is written twice.
  * The last step writes the summary line into the new channel.
@@ -300,10 +300,67 @@ function ws_board_import_progress_save($stage, $progress)
 }
 
 /**
+ * Makes the board's custom fields the channel's task fields, each as the
+ * window "Task fields" adds one (ws_task_field_write()). A refused field
+ * stops nothing else.
+ *
+ * @param array   $viewer
+ * @param array   $channel
+ * @param array[] $fields the reader's fields
+ * @return array ids (the reader's key => the field's id), failed (how many)
+ */
+function ws_board_import_fields_make($viewer, $channel, $fields)
+{
+    $ids = array();
+    $failed = 0;
+
+    foreach ((array) $fields as $field) {
+        $made = ws_task_field_write($viewer, $channel, 'add', null, array('name' => $field['name'], 'type' => $field['type'], 'options' => $field['options'], 'on_card' => $field['on_card']));
+
+        // A refused insert answers without an id.
+        if ($made['ok'] && ((int) $made['id'] > 0)) {
+            $ids[(string) $field['key']] = (int) $made['id'];
+        } else {
+            $failed++;
+        }
+    }
+
+    return array('ids' => $ids, 'failed' => $failed);
+}
+
+/**
+ * A card's values as its task keeps them: each checked on its own against
+ * the channel's fields as they are now, so one whose field was not made, or
+ * was deleted since, costs the task no other value. Pure.
+ *
+ * @param array[] $fields the channel's fields (ws_task_fields())
+ * @param array   $ids    the reader's field key => the field's id
+ * @param array   $asked  the reader's field key => value
+ * @return array values (field id => value), left (how many were not kept)
+ */
+function ws_board_import_task_values($fields, $ids, $asked)
+{
+    $values = array();
+    $left = 0;
+
+    foreach ((array) $asked as $key => $value) {
+        $one = isset($ids[(string) $key]) ? ws_task_field_values_rules($fields, $values, array((string) $ids[(string) $key] => $value), array()) : array('ok' => false);
+
+        if ($one['ok']) {
+            $values = $one['values'];
+        } else {
+            $left++;
+        }
+    }
+
+    return array('values' => $values, 'left' => $left);
+}
+
+/**
  * The first import request: checks the choices, makes the channel with the
  * New channel window's fields (the board's name and description where the
- * person typed none), writes its columns and the board's labels, and keeps
- * the progress. Answers the progress, or the refusal.
+ * person typed none), writes its columns, the board's labels and its task
+ * fields, and keeps the progress. Answers the progress, or the refusal.
  *
  * @param array $viewer
  * @param array $stage
@@ -371,6 +428,8 @@ function ws_board_import_begin($viewer, $stage, $request)
         }
     }
 
+    $fields = ws_board_import_fields_make($viewer, $channel, $board['fields'] ?? array());
+
     $progress = array(
         'channel_id'    => (int) $channel['id'],
         'choices'       => $choices,
@@ -378,6 +437,9 @@ function ws_board_import_begin($viewer, $stage, $request)
         'stage_ids'     => $stage_ids,
         'labels'        => $labels,
         'labels_failed' => $labels_failed,
+        'fields'        => $fields['ids'],
+        'fields_failed' => $fields['failed'],
+        'values_left'   => 0,
         'order'         => ws_board_import_card_order($board, $choices['archived']),
         'next'          => 0,
         'tasks'         => 0,
@@ -397,12 +459,12 @@ function ws_board_import_begin($viewer, $stage, $request)
 /**
  * Writes one card as a task of the new channel, as a bulk import: no event
  * is announced for it (ws_events_hush()), so no webhook, flow or channel
- * line hears the task, its labels or its notes one card at a time.
+ * line hears the task, its labels, values or notes one card at a time.
  *
  * @param array $viewer
  * @param array $card
  * @param array $progress
- * @return array ok, comments (how many notes were written)
+ * @return array ws_board_import_card_write_quiet()
  */
 function ws_board_import_card_write($viewer, $card, $progress)
 {
@@ -419,12 +481,14 @@ function ws_board_import_card_write($viewer, $card, $progress)
 /**
  * Writes one card: the task by ws_task_create() as the importer, its column
  * (and, for a done card, when it was finished) written as a template's task
- * is placed, its labels, then its comments as task notes that ask nobody.
+ * is placed, its labels, its field values, then its comments as task notes
+ * that ask nobody.
  *
  * @param array $viewer
  * @param array $card
  * @param array $progress
- * @return array ok, comments (how many notes were written)
+ * @return array ok, comments (how many notes were written), values_left
+ *               (how many field values were not kept)
  */
 function ws_board_import_card_write_quiet($viewer, $card, $progress)
 {
@@ -432,7 +496,7 @@ function ws_board_import_card_write_quiet($viewer, $card, $progress)
     $created = ws_task_create($viewer, $planned['data']);
 
     if (!$created['ok']) {
-        return array('ok' => false, 'comments' => 0);
+        return array('ok' => false, 'comments' => 0, 'values_left' => 0);
     }
 
     $task_id = (int) $created['task_id'];
@@ -456,6 +520,16 @@ function ws_board_import_card_write_quiet($viewer, $card, $progress)
         ws_task_labels_write($task, $label_ids);
     }
 
+    $kept = array('values' => array(), 'left' => 0);
+
+    if (!empty($card['fields'])) {
+        $kept = ws_board_import_task_values(ws_task_fields((int) $progress['channel_id']), $progress['fields'] ?? array(), $card['fields']);
+    }
+
+    if (!empty($kept['values'])) {
+        ws_task_fields_write($task, $kept['values']);
+    }
+
     $notes = 0;
 
     foreach ((array) $card['comments'] as $comment) {
@@ -467,7 +541,7 @@ function ws_board_import_card_write_quiet($viewer, $card, $progress)
         }
     }
 
-    return array('ok' => true, 'comments' => $notes);
+    return array('ok' => true, 'comments' => $notes, 'values_left' => $kept['left']);
 }
 
 /**
@@ -508,6 +582,7 @@ function ws_board_import_batch($viewer, $stage, $progress)
         if ($written['ok']) {
             $progress['tasks']++;
             $progress['comments'] += $written['comments'];
+            $progress['values_left'] = (int) ($progress['values_left'] ?? 0) + $written['values_left'];
         } else {
             $progress['failed']++;
         }
@@ -544,12 +619,24 @@ function ws_board_import_finish($viewer, $stage, $progress)
         (string) $stage['board']['name'], ws_board_import_done_text($progress), count((array) $progress['labels']), (int) $progress['comments'],
     ))));
 
+    if (!empty($progress['fields'])) {
+        $parts[] = lang(array('string' => 'Custom fields brought in as task fields: {var:1}.', 'vars' => count($progress['fields'])));
+    }
+
     if ((int) $progress['failed'] > 0) {
         $parts[] = lang(array('string' => 'Cards that could not be written: {var:1}.', 'vars' => (int) $progress['failed']));
     }
 
     if ((int) $progress['labels_failed'] > 0) {
         $parts[] = lang(array('string' => 'Labels that could not be made: {var:1}.', 'vars' => (int) $progress['labels_failed']));
+    }
+
+    if ((int) ($progress['fields_failed'] ?? 0) > 0) {
+        $parts[] = lang(array('string' => 'Custom fields that could not be made: {var:1}.', 'vars' => (int) $progress['fields_failed']));
+    }
+
+    if ((int) ($progress['values_left'] ?? 0) > 0) {
+        $parts[] = ws_board_import_warning_text('field_values_left', (int) $progress['values_left']);
     }
 
     $archived = (int) ($stage['board']['counts']['archived'] ?? 0);
@@ -586,6 +673,7 @@ function ws_board_import_js_strings()
         'bi_lists'          => ws_js_template('{var:1} lists', 1),
         'bi_cards'          => ws_js_template('{var:1} cards', 1),
         'bi_labels'         => ws_js_template('{var:1} labels', 1),
+        'bi_fields'         => ws_js_template('{var:1} fields', 1),
         'bi_people'         => ws_js_template('{var:1} people', 1),
         'bi_part_lists'     => lang('Lists'),
         'bi_part_people'    => lang('People'),

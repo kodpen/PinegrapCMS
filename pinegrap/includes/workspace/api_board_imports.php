@@ -46,7 +46,7 @@ function ws_board_import_api_routes()
             'status'      => 201,
             'summary'     => 'Stage a Trello board to import as a new channel',
             'description' => 'Reads a Trello board\'s JSON export (board) with the choices "From a Trello board" in the New channel window asks for, keeps it for a day and answers the preview and the import\'s id; nothing is written to the workspace yet. POST /workspace/board-imports/{id}/run then makes the channel and writes the cards. lists gives each list a status and members each board member a team member; one left out keeps the status or the person the preview guessed (status and user_id in the answer). Refused with 422 on board: not a Trello export, over 2000 cards or 12 open lists; with 413 file_too_large when larger than the upload limit (GET /meta); with 422 on lists when the lists make more than 12 columns; with 409 name_taken when another open channel has the name.',
-            'details'     => 'The export is the file Trello\'s Print, export and share > Export as JSON gives, sent as the value of board. A list takes todo, doing, waiting or done (cancelled is the one column of its own every board gets); a status no list takes gets a column of its own name. A board member maps to a person the owner may give tasks to (people in the answer) or 0 for nobody. archived true brings archived cards as cancelled tasks. name and topic left out take the board\'s. A new import discards this application\'s earlier one that was never run. A dry run makes every check and stages nothing.',
+            'details'     => 'The export is the file Trello\'s Print, export and share > Export as JSON gives, sent as the value of board. A list takes todo, doing, waiting or done (cancelled is the one column of its own every board gets); a status no list takes gets a column of its own name. A board member maps to a person the owner may give tasks to (people in the answer) or 0 for nobody. archived true brings archived cards as cancelled tasks. name and topic left out take the board\'s. The board\'s custom fields come as the channel\'s task fields (fields in the answer), a list as a status with its choices. A new import discards this application\'s earlier one that was never run. A dry run makes every check and stages nothing.',
             'params'      => array(
                 array('name' => 'board', 'in' => 'body', 'type' => 'object', 'required' => true, 'description' => 'The board\'s JSON export, as Trello writes it.'),
                 array('name' => 'file', 'in' => 'body', 'type' => 'string', 'max_length' => 200, 'description' => 'The export\'s file name, kept for the preview only.'),
@@ -73,8 +73,8 @@ function ws_board_import_api_routes()
             'mcp'         => false,
             'returns'     => 'WorkspaceBoardImportRun',
             'summary'     => 'Write the next cards of a staged Trello board',
-            'description' => 'Call it until done is true. The first call makes the channel with the fields given to POST /workspace/board-imports, its columns and the board\'s labels; every call writes cards as tasks for about five seconds and answers how far it got (next of total). The call that writes the last card writes the summary line in the channel and lets the import go: a later call answers 404. An import of another application, or one made in the panel, answers 404; a call while another call of the same import runs answers 409 import_running.',
-            'details'     => 'A card becomes a task with its labels, people, dates and its comments as task notes; nothing is announced card by card. A call that dies writes at most one card half and none twice; call again to go on. A name another channel took meanwhile answers 409 name_taken on the first call, nothing written. A dry run says whether the call would make the channel (begins) and how far the import is.',
+            'description' => 'Call it until done is true. The first call makes the channel with the fields given to POST /workspace/board-imports, its columns, the board\'s labels and its custom fields as task fields; every call writes cards as tasks for about five seconds and answers how far it got (next of total). The call that writes the last card writes the summary line in the channel and lets the import go: a later call answers 404. An import of another application, or one made in the panel, answers 404; a call while another call of the same import runs answers 409 import_running.',
+            'details'     => 'A card becomes a task with its labels, people, dates, custom field values and its comments as task notes; nothing is announced card by card. A call that dies writes at most one card half and none twice; call again to go on. A name another channel took meanwhile answers 409 name_taken on the first call, nothing written. A dry run says whether the call would make the channel (begins) and how far the import is.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'string', 'max_length' => 32, 'required' => true, 'description' => 'The id POST /workspace/board-imports answered.'),
             ),
@@ -99,6 +99,7 @@ function ws_api_board_import_schema()
         'members'  => array(array('key' => 'string', 'name' => 'string', 'username' => 'string', 'user_id' => 'integer', 'cards' => 'integer')),
         'people'   => array(array('id' => 'integer', 'name' => 'string')),
         'labels'   => array(array('key' => 'string', 'name' => 'string', 'tone' => 'string')),
+        'fields'   => array(array('key' => 'string', 'name' => 'string', 'type' => 'string', 'on_card' => 'boolean')),
         'warnings' => 'string[]',
     );
 }
@@ -199,6 +200,7 @@ function ws_api_board_import_present($preview, $choices, $columns)
     $lists = array();
     $members = array();
     $labels = array();
+    $fields = array();
 
     foreach ((array) $preview['lists'] as $list) {
         $lists[] = array(
@@ -223,6 +225,10 @@ function ws_api_board_import_present($preview, $choices, $columns)
         $labels[] = array('key' => (string) $label['key'], 'name' => (string) $label['name'], 'tone' => (string) $label['tone']);
     }
 
+    foreach ((array) ($preview['fields'] ?? array()) as $field) {
+        $fields[] = array('key' => (string) $field['key'], 'name' => (string) $field['name'], 'type' => (string) $field['type'], 'on_card' => !empty($field['on_card']));
+    }
+
     return array(
         'id'       => (string) $preview['stage'],
         'file'     => (string) $preview['file'],
@@ -236,6 +242,7 @@ function ws_api_board_import_present($preview, $choices, $columns)
         'members'  => $members,
         'people'   => array_values((array) $preview['people']),
         'labels'   => $labels,
+        'fields'   => $fields,
         'warnings' => array_values(array_map('strval', (array) $preview['warnings'])),
     );
 }
@@ -373,6 +380,7 @@ function ws_api_board_imports_create($params)
         'cards'    => count(ws_board_import_card_order($board, $choices['archived'])),
         'columns'  => (int) $layout['count'],
         'labels'   => count((array) $board['labels']),
+        'fields'   => count((array) $board['fields']),
         'warnings' => count((array) $preview['warnings']),
     ));
 

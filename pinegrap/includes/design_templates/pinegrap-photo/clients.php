@@ -343,7 +343,7 @@ $sel_list = function ($page_key, $staff, $empty) use ($widget_root, $el, $loop, 
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => array('first_name', 'last_name', 'email', 'gallery', 'frames', 'status'),
+            'search_fields'  => array('first_name', 'last_name', 'email', 'gallery', 'frames', 'status', 'reference_code'),
             'search_width'   => 'half',
             'search_label'   => lang('Search by client, e-mail, gallery, frame or status...'),
         );

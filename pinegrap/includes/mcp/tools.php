@@ -195,6 +195,30 @@ function pg_mcp_param_schema($param) {
 
 }
 
+// A parameter of a route with very many of them, cut to fit the tool's size
+// budget: its bounds are left to the router's refusal, and the route's
+// mcp_brief gives its words where the document's are long ('' for none). The
+// OpenAPI document keeps the bounds and the full description. Pure.
+function pg_mcp_param_brief($schema, $name, $brief) {
+
+	$schema = array_diff_key($schema, array('minimum' => 0, 'maximum' => 0, 'maxLength' => 0, 'maxItems' => 0));
+
+	if (isset($brief[$name])) {
+
+		unset($schema['description']);
+
+		if ($brief[$name] !== '') {
+
+			$schema['description'] = $brief[$name];
+
+		}
+
+	}
+
+	return $schema;
+
+}
+
 // The tool for a route.
 //
 // The hints tell the application how careful to be (MCP ToolAnnotations): a
@@ -212,6 +236,12 @@ function pg_mcp_tool_from_route($route) {
 	foreach ((isset($route['params']) ? $route['params'] : array()) as $param) {
 
 		$properties[$param['name']] = pg_mcp_param_schema($param);
+
+		if (isset($route['mcp_brief'])) {
+
+			$properties[$param['name']] = pg_mcp_param_brief($properties[$param['name']], $param['name'], $route['mcp_brief']);
+
+		}
 
 		if (!empty($param['required'])) {
 

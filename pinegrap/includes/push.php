@@ -232,12 +232,7 @@ function pg_push_subscription_save($user_id, $endpoint, $p256dh, $auth, $user_ag
 	// Which browser this is, in the software's own terms: the selector half of
 	// the remember-me cookie. Stored so that signing out here - or an operator
 	// ending this session from the list - can take the subscription with it.
-	$selector = '';
-
-	if (isset($_COOKIE['software']['auth']) && is_string($_COOKIE['software']['auth'])) {
-		$parts = explode(':', (string) $_COOKIE['software']['auth'], 2);
-		$selector = (string) $parts[0];
-	}
+	$selector = pg_sign_in_cookie_selector();
 
 	$selector_column = (pg_push_has_selector()) ? ', auth_selector' : '';
 	$selector_value = (pg_push_has_selector()) ? ", '" . escape($selector) . "'" : '';

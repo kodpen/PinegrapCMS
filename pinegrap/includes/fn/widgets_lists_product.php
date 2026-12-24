@@ -201,7 +201,7 @@ function pg_sw_list_product_bundle_rows($items, $url_prefix)
             '__bundle_item_short_description' => pg_product_store_name($it['short_description'] ?? '', $it['name'] ?? ''),
             '__bundle_item_quantity'          => (string)max(1, (int)(isset($it['quantity']) ? $it['quantity'] : 1)),
             '__bundle_item_url'               => ((string)$url_prefix !== '' && $address !== '') ? $url_prefix . encode_url_path($address) : '#',
-            '__bundle_item_image_url'         => (trim($image) !== '') ? $base . encode_url_path($image) : '',
+            '__bundle_item_image_url'         => pg_product_picture_url($image, $base),
         );
     }
     return $out;
