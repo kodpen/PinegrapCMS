@@ -5218,6 +5218,11 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
         ws_contact_opt_in_keep((int) $change['id'], $fields, ws_contact_opt_in_journal($opt_in_watch, $record_id));
     }
 
+    // The cancelled dates a moved event lost, for its Undo.
+    if (($by_kind !== '') && isset($done['dates_was'])) {
+        ws_change_calendar_event_dates_keep((int) $change['id'], $fields, $done['dates_was']);
+    }
+
     if ($channel === null) {
         db("UPDATE ws_ai_changes SET status = 'applied', error = '', record_id = '" . $record_id . "',
                 decided_by = '" . (int) $viewer['id'] . "', decided_at = '" . time() . "'
@@ -7597,22 +7602,135 @@ function ws_change_calendar_event_dates_warning($event_id, $values)
         return '';
     }
 
-    $dates = (int) db_value("SELECT COUNT(DISTINCT recurrence_number) FROM calendar_event_exceptions WHERE calendar_event_id = '" . (int) $event_id . "'");
+    return ws_change_calendar_event_dates_words(count((array) ws_change_calendar_event_dates_cancelled($event_id)));
+}
 
-    if ($dates === 0) {
+/**
+ * The sentence on the cancelled dates a move clears. Pure.
+ *
+ * @param int $dates how many
+ * @return string '' for none
+ */
+function ws_change_calendar_event_dates_words($dates)
+{
+    if ((int) $dates <= 0) {
         return '';
     }
 
-    return ($dates === 1)
+    return ((int) $dates === 1)
         ? lang('This moves a repeating event to another day. Its one cancelled date is no longer cancelled: every date takes place.')
         : lang(array('string' => 'This moves a repeating event to another day. Its {var:1} cancelled dates are no longer cancelled: every date takes place.', 'vars' => $dates));
+}
+
+/**
+ * The cancelled dates of an event, by their number in the series.
+ *
+ * @param int  $event_id
+ * @param bool $lock read inside a transaction that writes them, so none is
+ *                   cancelled or put back before it ends
+ * @return int[]|null null when they could not be read
+ */
+function ws_change_calendar_event_dates_cancelled($event_id, $lock = false)
+{
+    $result = db_q("SELECT recurrence_number FROM calendar_event_exceptions WHERE calendar_event_id = '" . (int) $event_id . "' ORDER BY recurrence_number" . ($lock ? " FOR UPDATE" : ""));
+
+    if (!$result) {
+        return null;
+    }
+
+    $numbers = array();
+
+    while ($row = mysqli_fetch_row($result)) {
+        $numbers[(int) $row[0]] = (int) $row[0];
+    }
+
+    return array_values($numbers);
+}
+
+/**
+ * The repeat pattern the numbers of an event's dates count in. Pure.
+ *
+ * @param array $record calendar_events row
+ * @return array recurrence, and the pattern as pg_calendar_event_exceptions_moved() takes it
+ */
+function ws_change_calendar_event_repeat($record)
+{
+    $days = array();
+
+    foreach (array('sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat') as $day) {
+        $days[$day] = (int) ($record['recurrence_day_' . $day] ?? 0);
+    }
+
+    return array(
+        'recurrence'            => (int) ($record['recurrence'] ?? 0),
+        'recurrence_type'       => (string) ($record['recurrence_type'] ?? ''),
+        'recurrence_month_type' => (string) ($record['recurrence_month_type'] ?? ''),
+        'recurrence_days'       => $days,
+    );
+}
+
+/**
+ * Keeps the cancelled dates a move cleared with the change, beside its start.
+ * None is kept as none, so that a date cancelled later is told apart.
+ *
+ * @param int   $change_id ws_ai_changes
+ * @param array $fields    the change's items
+ * @param array $dates     numbers, repeat (ws_change_calendar_event_repeat())
+ * @return void
+ */
+function ws_change_calendar_event_dates_keep($change_id, $fields, $dates)
+{
+    foreach ($fields as $at => $item) {
+        if (($item['name'] ?? '') === 'start_time') {
+            $fields[$at]['dates_was'] = $dates;
+            db_q("UPDATE ws_ai_changes SET fields = ? WHERE id = ?", array(json_encode($fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), (int) $change_id));
+
+            return;
+        }
+    }
+}
+
+/**
+ * The dates the Undo of a move cancels again. Pure.
+ *
+ * @param array $fields the change's items
+ * @param array $record calendar_events row as it is now
+ * @return int[]|false|null null when the change kept none (it cleared none,
+ *                          or was applied before they were kept); false when
+ *                          the event repeats another way since, so that the
+ *                          numbers name other days
+ */
+function ws_change_calendar_event_dates_back($fields, $record)
+{
+    foreach ((array) $fields as $item) {
+        $dates = $item['dates_was'] ?? null;
+
+        if (!is_array($dates) || !is_array($dates['numbers'] ?? null) || !is_array($dates['repeat'] ?? null)) {
+            continue;
+        }
+
+        $numbers = array_map('intval', $dates['numbers']);
+        $repeat = ws_change_calendar_event_repeat($record);
+
+        if ($numbers && (((int) ($dates['repeat']['recurrence'] ?? 0) !== $repeat['recurrence']) || pg_calendar_event_exceptions_moved($dates['repeat'], $repeat))) {
+            return false;
+        }
+
+        return $numbers;
+    }
+
+    return null;
 }
 
 /**
  * A calendar event: a new one on the calendars named, a change to one, or
  * one deleted with what goes with it, as the event screens do.
  *
- * @return array ok, error, id
+ * The Undo of a move gives the dates to cancel again in $values['__dates_back']
+ * (ws_change_calendar_event_dates_back()).
+ *
+ * @return array ok, error, id; for a move to another day also dates_was (the
+ *               cancelled dates it cleared) and notice (what to say of them)
  */
 function ws_change_write_calendar_event($viewer, $action, $record, $values)
 {
@@ -7702,15 +7820,36 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
     // The new times and the cancelled dates they clear are written together.
     $clears = ws_change_calendar_event_clears_dates($record, $values);
 
+    $dates = array();
+    $dates_back = $values['__dates_back'] ?? null;
+    $saved = true;
+
     if ($clears) {
         db_q("START TRANSACTION");
+
+        $dates = ws_change_calendar_event_dates_cancelled($id, true);
+        $saved = ($dates !== null);
+
+        // A date cancelled since the move is not written over by its Undo.
+        if ($dates && ($dates_back !== null)) {
+            db_q("ROLLBACK");
+
+            return array('ok' => false, 'error' => lang('The record changed after this change, so it cannot be undone.'), 'id' => $id);
+        }
     }
 
-    $saved = db_q("UPDATE calendar_events SET " . implode(', ', $parts) . ", last_modified_user_id = '" . (int) $viewer['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP()
+    $saved = $saved && db_q("UPDATE calendar_events SET " . implode(', ', $parts) . ", last_modified_user_id = '" . (int) $viewer['id'] . "', last_modified_timestamp = UNIX_TIMESTAMP()
         WHERE id = '" . $id . "' LIMIT 1", array_values($set));
 
     if ($saved && $clears) {
         $saved = db_q("DELETE FROM calendar_event_exceptions WHERE calendar_event_id = '" . $id . "'");
+    }
+
+    if ($saved && $clears && $dates_back) {
+        $saved = db_q("INSERT INTO calendar_event_exceptions (calendar_event_id, recurrence_number) VALUES "
+            . implode(', ', array_map(function ($number) use ($id) {
+                return "('" . $id . "', '" . (int) $number . "')";
+            }, $dates_back)));
     }
 
     if ($clears) {
@@ -7728,7 +7867,14 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
 
     ws_change_log(lang(array('string' => 'Calendar event ({var:1}) was changed in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['name'])));
 
-    return array('ok' => true, 'error' => '', 'id' => $id);
+    $done = array('ok' => true, 'error' => '', 'id' => $id);
+
+    if ($clears) {
+        $done['dates_was'] = array('numbers' => $dates, 'repeat' => ws_change_calendar_event_repeat($record));
+        $done['notice'] = ((int) ($record['recurrence'] ?? 0) === 1) ? ws_change_calendar_event_dates_words(count($dates)) : '';
+    }
+
+    return $done;
 }
 
 /**
