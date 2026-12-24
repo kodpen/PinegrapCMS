@@ -3,8 +3,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The words that follow the store's country (includes/fn/country_words.php):
- * the tax's name, the invoice's title, an address's place line, and a design
- * template's tax row and sample telephone number.
+ * the tax's name, the invoice's title, and a design template's tax row and sample telephone number.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -53,24 +52,6 @@ function test_country_words_invoice_title()
 	foreach (array('TR', 'US', 'CA', 'DE', '') as $country) {
 		pg_assert_same('', pg_country_invoice_title($country, 'invoice', 1290, '1'), $country);
 	}
-}
-
-function test_country_words_place_line()
-{
-	pg_assert_same('Montréal, QC H2X 1Y4', _pg_sw_list_order_city_line('H2X 1Y4', 'Montréal', 'QC', '', 'CA'));
-	pg_assert_same('Melbourne, VIC 3000', _pg_sw_list_order_city_line('3000', 'Melbourne', 'VIC', '', 'AU'));
-	pg_assert_same('Bengaluru, KA 560001', _pg_sw_list_order_city_line('560001', 'Bengaluru', 'KA', '', 'IN'));
-	pg_assert_same('London SW1A 1AA', _pg_sw_list_order_city_line('SW1A 1AA', 'London', '', '', 'GB'));
-	pg_assert_same('Auckland 1010', _pg_sw_list_order_city_line('1010', 'Auckland', '', '', 'NZ'));
-	pg_assert_same('34710 Moda Kadıköy İstanbul', _pg_sw_list_order_city_line('34710', 'Kadıköy', 'İstanbul', 'Moda', 'TR'));
-	pg_assert_same('3011 Bern', _pg_sw_list_order_city_line('3011', 'Bern', '', '', 'CH'));
-	pg_assert_same('Austin', _pg_sw_list_order_city_line('', 'Austin', '', '', 'US'));
-	pg_assert_same('78701 Austin TX', _pg_sw_list_order_city_line('78701', 'Austin', 'TX'), 'no country known');
-
-	$row = array('id' => 1, 'city' => 'Montréal', 'state' => 'QC', 'zip_code' => 'H2X 1Y4', 'country' => 'CA', 'country_label' => 'Canada');
-	pg_assert_same('Montréal, QC H2X 1Y4, Canada', pg_sw_list_order_shipment_row($row, null)['__shipping_full_address']);
-	pg_assert_same('Montréal, QC H2X 1Y4, Canada', pg_sw_list_order_item_ship_to(array('st_city' => 'Montréal', 'st_state' => 'QC',
-		'st_zip' => 'H2X 1Y4', 'st_country' => 'CA', 'st_country_label' => 'Canada')));
 }
 
 function test_country_words_template()

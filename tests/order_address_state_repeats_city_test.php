@@ -48,6 +48,5 @@ function test_order_address_billing_city_line_uses_the_shared_comparison()
 	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/widgets.php');
 
 	pg_assert_true(strpos($source, "mb_strtolower(trim((string)\$order['billing_state']))") === false, 'no plain lower-case comparison of the billing province');
-	pg_assert_true(strpos($source, '$billing_city_line = _pg_sw_list_order_city_line(') !== false, 'the billing line is the shipping one\'s');
-	pg_assert_same('35210 IZMIR', _pg_sw_list_order_city_line('35210', 'IZMIR', 'İzmir', '', 'TR'), 'the billing province is compared the Turkish way');
+	pg_assert_true(strpos($source, "pg_order_view_same_place(\$order['billing_state'], \$order['billing_city'])") !== false, 'the billing province is compared the Turkish way');
 }

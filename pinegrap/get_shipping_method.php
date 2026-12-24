@@ -179,7 +179,7 @@ function get_shipping_method_content($properties) {
         // "zip district city state", the district and the state left out when
         // they repeat the city, as the Shipping Method widget and the order
         // documents print it.
-        $city_line = _pg_sw_list_order_city_line($zip_code, $recipient['city'], $recipient['state'], $recipient['district'] ?? '', $country_code);
+        $city_line = _pg_sw_list_order_city_line($zip_code, $recipient['city'], $recipient['state'], $recipient['district'] ?? '');
 
         if ($city_line !== '') {
             $address .= h($city_line) . '<br />';

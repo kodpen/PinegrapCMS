@@ -42,7 +42,7 @@ function pg_sm_address_lines($recipient, $country_name = '')
         $get('company'),
         $get('address_1'),
         $get('address_2'),
-        _pg_sw_list_order_city_line($get('zip_code'), $get('city'), $get('state'), $get('district'), $get('country')),
+        _pg_sw_list_order_city_line($get('zip_code'), $get('city'), $get('state'), $get('district')),
         $country_name !== '' ? $country_name : $get('country'),
     ), 'strlen'));
 }

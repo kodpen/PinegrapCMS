@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The words that follow the store's country: what its sales tax is called,
- * what its invoice is titled, the order of an address's place line, and the
- * sample telephone number of a design template.
+ * what its invoice is titled, and the sample telephone number of a design
+ * template.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -115,52 +115,6 @@ function pg_country_invoice_title($country, $doc_type, $tax, $number)
     }
 
     return '';
-}
-
-/**
- * Where a country writes the postcode after the city: 'state' for "Austin,
- * TX 78701", 'city' for "London SW1A 1AA", '' for the postcode first ("34710
- * Kadıköy İstanbul", "10115 Berlin"). Pure.
- *
- * @param string $country ISO code
- * @return string
- */
-function pg_country_place_order($country)
-{
-    $country = strtoupper(trim((string) $country));
-
-    if (in_array($country, array('US', 'CA', 'AU', 'IN'), true)) {
-        return 'state';
-    }
-
-    return in_array($country, array('GB', 'IE', 'NZ', 'SG'), true) ? 'city' : '';
-}
-
-/**
- * The place line of an address with its postcode where the country writes
- * it. Empty parts are left out. Pure.
- *
- * @param string $zip
- * @param string $district
- * @param string $city
- * @param string $state
- * @param string $country ISO code; '' for the postcode first
- * @return string
- */
-function pg_country_place_line($zip, $district, $city, $state, $country)
-{
-    $join = function ($parts, $glue) {
-        return implode($glue, array_filter(array_map('trim', array_map('strval', $parts)), 'strlen'));
-    };
-
-    switch (pg_country_place_order($country)) {
-        case 'state':
-            return $join(array($join(array($district, $city), ', '), $join(array($state, $zip), ' ')), ', ');
-        case 'city':
-            return $join(array($district, $city, $state, $zip), ' ');
-    }
-
-    return $join(array($zip, $district, $city, $state), ' ');
 }
 
 /**
