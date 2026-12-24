@@ -5,7 +5,7 @@ description: docker/ compose stack (PR #565): app (PHP-FPM 8.3), web (nginx), Ma
 
 ## What is in docker/?
 - `Dockerfile`, two targets built from the repository root: `app` (php:8.3-fpm-alpine plus mysqli, pdo_mysql, gd with JPEG/PNG/WebP/AVIF, imagick, zip, intl, exif, opcache, ftp; `docker/php-settings.conf`, named .conf as `.gitignore` drops `*.ini`) and `web` (nginx:stable-alpine with `docker/nginx.conf` and a copy of the same files for static assets).
-- `docker-compose.yml`: app and web log every request and keep 3 × 10 MB of log, cron 3 × 1 MB (#14272; without a limit the json-file log filled the disk). `db` (mariadb:10.11, not published), `app`, `cron` (app image, `pinegrap-cron`), `install` (app image, `docker/install.sh` as www-data, after `app`; the unattended install, platform/install-command-line.md), `web` on `PG_HTTP_PORT` (8080). Volumes `data` (`pinegrap/data/`: config.php, uploads, layouts, backups) and `db`.
+- `docker-compose.yml`: app and web log every request and keep 3 × 10 MB of log, cron 3 × 1 MB (#14272; without a limit the json-file log filled the disk). `db` (mariadb:10.11, not published), `app`, `cron` (app image, `pinegrap-cron`), `install` (app image, `docker/install.sh` as www-data, after `app`; the unattended install, platform/install-command-line.md; every `PG_INSTALL_*` variable of the help but the path and the web server is passed through), `web` on `PG_HTTP_PORT` (8080). Volumes `data` (`pinegrap/data/`: config.php, uploads, layouts, backups) and `db`.
 - The folder ships in the release tree (release-status.md).
 - README "Try it with Docker" (EN, TR) repeats the compose header's commands, variables, URLs, volumes.
 
