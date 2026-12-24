@@ -998,6 +998,7 @@
     "Refund due by": "Para iadesi son günü",
     "Refund for order {var:1}": "Sipariş {var:1} iadesi",
     "Refund in progress": "İade işleniyor",
+    "Refund it on the provider's own screen ({var:1}). For goods that came back, then record it on the order's return request with \"Record a refund made another way\".": "İadeyi sağlayıcının kendi ekranından yapın ({var:1}). Geri gelen ürünler için ardından siparişin iade talebinde \"Başka bir yolla yapılan iadeyi kaydet\" ile kaydedin.",
     "Refund marked as processed by operator for order #{var:1}": "#{var:1} numaralı sipariş için iade operatör tarafından işlendi olarak işaretlendi",
     "Refund marked as processed by operator for order #{var:1}. Reference: {var:2}": "#{var:1} numaralı sipariş için iade operatör tarafından işlendi olarak işaretlendi. Referans: {var:2}",
     "Refund method": "İade yolu",

@@ -563,7 +563,9 @@ if ($refund_plan !== null) {
         $output_methods .= '
                         <p class="small fg-secondary">' . h(!empty($state['counter'])
                             ? lang('This order was paid at the counter. Give the money back there, from the till or on the card terminal, then record it here.')
-                            : lang('The payment of this order cannot be refunded from here. Give the money back another way (a bank transfer, for example), then record it here.')) . '</p>';
+                            : (($refund_plan['elsewhere'] !== '')
+                                ? lang(array('string' => 'The keys of the provider that took this payment ({var:1}) are no longer stored on this site. Refund it on that provider\'s own screen, then record it here.', 'vars' => array($refund_plan['elsewhere'])))
+                                : lang('The payment of this order cannot be refunded from here. Give the money back another way (a bank transfer, for example), then record it here.'))) . '</p>';
     }
 
     // The return invoice opens after the refund only for whoever may use the

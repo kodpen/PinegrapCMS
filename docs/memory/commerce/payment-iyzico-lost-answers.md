@@ -16,6 +16,9 @@ module: payments
 - 3-D Secure return: iyzico's payment id must be the posted one, and the price the started one. The posted id is the browser's, so it is never looked up alone: a paid payment of another order would answer to it.
 - A payment that does not match is never cancelled, as it may belong to another order.
 
+## What becomes of a 3-D Secure return nobody answered?
+- Its row is given back and the wait kept: the same return sent again reads the payment first and finishes the order (`payment-provider-of-order.md`). A request that never left the server, and keys iyzico refuses (1000, 1001), count as not answered here.
+
 ## What if the Pay With Iyzico result cannot be read?
 - `pg_payment_pay_with_iyzico_read()` reads it twice (reading takes no money). Then `unclear` with the session state kept, so the same return sent again can still finish the order.
 

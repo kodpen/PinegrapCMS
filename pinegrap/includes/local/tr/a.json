@@ -77,6 +77,7 @@
     "A PIN is 4 to 8 digits.": "PIN 4 ila 8 rakamdan oluşur.",
     "A PO number was given": "Bir satın alma siparişi numarası verildi",
     "A Path to Adult Football": "Yetişkin Futboluna Giden Yol",
+    "A PayPal Express Checkout return for order (id: {var:1}) was not charged: the cart is not the one the payment was started for.": "Siparişin (id: {var:1}) PayPal Express Checkout dönüşünde tahsilat yapılmadı: sepet, ödemenin başlatıldığı sepet değil.",
     "A Pinegrap Premium licence is needed to use this feature. Contact us at {var:1}.": "Bu özellikten faydalanmak için Pinegrap Premium lisansı gerekir. {var:1} adresinden bizimle irtibata geçin.",
     "A Pinegrap site is already installed on this server": "Bu sunucuda bir Pinegrap sitesi kurulu",
     "A Place at the Cooking Class": "Yemek Atölyesinde Bir Yer",
