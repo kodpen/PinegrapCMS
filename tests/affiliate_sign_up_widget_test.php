@@ -39,7 +39,7 @@ function test_affiliate_sign_up_widget_prefill()
 	$approved = pg_aff_prefill(array('affiliate_code' => 'ADA01', 'affiliate_approved' => '1'));
 	pg_assert_same('ADA01', $approved['affiliate_code'], 'an approved affiliate opens with the code it has');
 	$pending = pg_aff_prefill(array('affiliate_code' => 'ADA01', 'affiliate_approved' => '0'));
-	pg_assert_same('', $pending['affiliate_code'], 'a pending request chooses again');
+	pg_assert_same('ADA01', $pending['affiliate_code'], 'a waiting applicant opens with the code that was sent');
 	$blank = pg_aff_prefill(null);
 	pg_assert_same('', $blank['email_address'], 'no contact, blank fields');
 	pg_assert_same(14, count($blank), 'every control of the form');
