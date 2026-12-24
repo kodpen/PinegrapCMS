@@ -92,6 +92,36 @@ function test_country_words_template()
 	pg_assert_same($tpl, pg_design_template_country_words($tpl, 'VAT', 'VAT', '90'), 'a Turkish store');
 }
 
+// The installer reads the chosen template before a database is connected.
+function test_country_words_template_without_database()
+{
+	pg_assert_same(array('text' => 'VAT'), pg_design_template_for_store(array('text' => 'VAT')));
+	pg_assert_same(null, pg_design_template_for_store(null));
+}
+
+// The installer's browser builds the checkout without the store's data.
+function test_country_words_starter_layout()
+{
+	$box = function ($field) {
+		return array('type' => 'semantic', 'props' => array('tag' => 'div'), 'children' => array(
+			array('type' => 'semantic', 'props' => array('tag' => 'label', 'text' => 'Tax Office'), 'children' => array()),
+			array('type' => 'semantic', 'props' => array('tag' => 'input', '_bindings' => array('eo_field' => $field)), 'children' => array()),
+		));
+	};
+	$text = function ($text) {
+		return array('type' => 'semantic', 'props' => array('text' => $text), 'children' => array());
+	};
+	$row = function ($children) {
+		return array(array('type' => 'semantic', 'props' => array('tag' => 'div'), 'children' => $children));
+	};
+	$tree = $row(array($box('tax_number'), $box('tax_office'), $text('VAT'), $text('Tax (VAT)'), $text('Total')));
+
+	pg_assert_same($row(array($box('tax_number'), $text('GST'), $text('GST'), $text('Total'))),
+		pg_design_starter_country_words($tree, array('VAT', 'Tax (VAT)'), 'GST', false));
+	pg_assert_same($tree, pg_design_starter_country_words($tree, array('VAT', 'Tax (VAT)'), '', true), 'a Turkish store');
+	pg_assert_false(pg_design_starter_is_tax_office($row(array($box('tax_office')))[0]), 'the row around the box stays');
+}
+
 // The coin of one country is no measure for the others.
 function test_country_words_return_form_names_no_coin()
 {

@@ -212,16 +212,21 @@ function pg_design_template_country_words($node, $vat, $tax_word, $code)
 
 /**
  * pg_design_template_country_words() for this store. A store that has not
- * chosen a country keeps the template as it was read.
+ * chosen a country, or has no database yet, keeps the template as it was read.
  *
  * @param array $tpl
  * @return array
  */
 function pg_design_template_for_store($tpl)
 {
+    // The installer reads a template before it has a database to ask.
+    if (!is_array($tpl) || empty(db::$con)) {
+        return $tpl;
+    }
+
     $country = strtoupper(pg_address_default_country());
 
-    if (!is_array($tpl) || ($country === '')) {
+    if ($country === '') {
         return $tpl;
     }
 
@@ -235,6 +240,95 @@ function pg_design_template_for_store($tpl)
     }
 
     return pg_design_template_country_words($tpl, $vat, $word, $code);
+}
+
+/**
+ * A widget layout the editor built without knowing the store, as the
+ * installer hands it in: a text that is VAT, or "Tax (VAT)", becomes the
+ * store's word, and the tax office box goes with its label where no order
+ * asks it. Pure.
+ *
+ * @param mixed  $node       the layout, or a part of it
+ * @param array  $vat_texts  the texts to change
+ * @param string $tax_word   '' to leave them
+ * @param bool   $tax_office false to take the box out
+ * @return mixed
+ */
+function pg_design_starter_country_words($node, array $vat_texts, $tax_word, $tax_office)
+{
+    if (!is_array($node)) {
+        return $node;
+    }
+
+    if (($tax_word !== '') && isset($node['props']['text']) && in_array($node['props']['text'], $vat_texts, true)) {
+        $node['props']['text'] = $tax_word;
+    }
+
+    if (isset($node['children']) && is_array($node['children'])) {
+        $children = array();
+
+        foreach ($node['children'] as $child) {
+            if ($tax_office || !pg_design_starter_is_tax_office($child)) {
+                $children[] = pg_design_starter_country_words($child, $vat_texts, $tax_word, $tax_office);
+            }
+        }
+
+        $node['children'] = $children;
+    } elseif (!isset($node['type'])) {
+        foreach ($node as $key => $child) {
+            $node[$key] = pg_design_starter_country_words($child, $vat_texts, $tax_word, $tax_office);
+        }
+    }
+
+    return $node;
+}
+
+/**
+ * Whether a node is the column that holds the tax office's box and nothing
+ * else to fill in. Pure.
+ *
+ * @param mixed $node
+ * @return bool
+ */
+function pg_design_starter_is_tax_office($node)
+{
+    if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) {
+        return false;
+    }
+
+    $found = false;
+
+    foreach ($node['children'] as $child) {
+        $props = (isset($child['props']) && is_array($child['props'])) ? $child['props'] : array();
+        $name = isset($props['_bindings']['eo_field']) ? (string) $props['_bindings']['eo_field'] : '';
+
+        foreach ((isset($props['_attrs']) && is_array($props['_attrs'])) ? $props['_attrs'] : array() as $attr) {
+            if (isset($attr['name'], $attr['value']) && ($attr['name'] === 'name') && ($name === '')) {
+                $name = (string) $attr['value'];
+            }
+        }
+
+        if (($name === 'tax_office') && empty($child['children'])) {
+            $found = true;
+        } elseif (($name !== '') || !empty($child['children'])) {
+            return false;
+        }
+    }
+
+    return $found;
+}
+
+/**
+ * pg_design_starter_country_words() for this store.
+ *
+ * @param array $tree
+ * @return array
+ */
+function pg_design_starter_for_store($tree)
+{
+    $words = pg_country_words_editor_config();
+
+    return pg_design_starter_country_words($tree, array('VAT', 'Tax (VAT)', lang('VAT'), lang('Tax (VAT)')), $words['vat'] ? '' : $words['tax'], $words['tax_office']);
 }
 
 /**

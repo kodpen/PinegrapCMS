@@ -11247,7 +11247,7 @@ function pg_design_template_install($template_id, $user, $opts = array())
         $cfg  = json_decode((string)$w['system_region_config'], true);
         $kind = pg_sw_widget_kind($cfg);
         $tree = ($kind !== '' && isset($starters[$kind]))
-            ? _pg_tpl_clean_starter(pg_design_template_starter_add($starters[$kind], isset($w['starter_add']) ? $w['starter_add'] : null), 'tpl_' . substr(md5(uniqid('', true)), 0, 6) . '_')
+            ? _pg_tpl_clean_starter(pg_design_template_starter_add(pg_design_starter_for_store($starters[$kind]), isset($w['starter_add']) ? $w['starter_add'] : null), 'tpl_' . substr(md5(uniqid('', true)), 0, 6) . '_')
             : null;
         $json = is_array($tree) ? pg_designer_tree_encode($tree) : '';
         if ($json === '') {
