@@ -41,6 +41,7 @@ function lang($text) { return is_array($text) ? (string) $text['string'] : (stri
 function escape($value) { return addslashes((string) $value); }
 function waf_table_has_column($table, $column) { return true; }
 function erp_base_currency() { return 'TRY'; }
+function pg_currency_minor_step($code) { return 1; }
 function erp_fx_enabled() { return false; }
 function erp_aging_invoices($direction, $today) { return array(); }
 function erp_expenses_ready() { return false; }

@@ -198,7 +198,7 @@ function ws_talk_leave_kinds()
  * Whether a proposed change may be applied at once under a leave: its kind
  * is classed "may" and ws_change_tier() keeps it below tier 3 (a deletion,
  * an invoice, a money field, an order's status, a field it does not know).
- * Pure but for the catalogue.
+ * A new product put on sale is asked. Pure but for the catalogue.
  *
  * @param string     $type   a kind of ws_change_types()
  * @param string     $action
@@ -211,6 +211,10 @@ function ws_talk_leave_may($type, $action, $fields = array(), $types = null)
     $kinds = ws_talk_leave_kinds();
 
     if (($kinds[(string) $type] ?? 'asks') !== 'may') {
+        return false;
+    }
+
+    if (function_exists('ws_assist_rn_on_sale') && ws_assist_rn_on_sale($type, $action, $fields)) {
         return false;
     }
 
@@ -232,6 +236,11 @@ function ws_talk_leave_may($type, $action, $fields = array(), $types = null)
  */
 function ws_talk_leave_row_may($row, $types = null)
 {
+    // Many tasks or plan items: undone together, so held to what one is.
+    if (ws_bulk_work_row_is($row)) {
+        return ws_bulk_work_leave_may($row, $types);
+    }
+
     $fields = json_decode((string) ($row['fields'] ?? ''), true);
     $names = array();
 

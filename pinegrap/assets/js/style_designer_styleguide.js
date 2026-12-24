@@ -169,8 +169,7 @@ StyleDesigner.definePart('styleguide', function (K) {
 
     // The day the sheet is drawn, as the sheet and the printed pages say it.
     function today() {
-        try { return new Date().toLocaleDateString(document.documentElement.lang || undefined, { day: 'numeric', month: 'long', year: 'numeric' }); }
-        catch (e) { return new Date().toDateString(); }
+        return window.PGWsDates.words(Date.now() / 1000, { day: 'numeric', month: 'long', year: 'numeric' });
     }
 
     // Closes the sheet for somewhere else in the designer: focus goes there,

@@ -320,7 +320,7 @@ $event_page_list[] = array(
 
 // One sign-up: the sign-up, its status and the messages.
 $event_page_list[] = $request_view('signup_view', lang('event-sign-up-request'), lang('Event Sign-up'),
-    'signup_detail', 'signup_messages', lang('There is a new message about your event sign-up'));
+    'signup_detail', 'signup_messages', pg_comment_mail_subject(lang('There is a new message about your event sign-up'), 'event'));
 
 // My Sign-ups: the visitor's own sign-ups (for the staff, everybody's).
 $event_page_list[] = array(

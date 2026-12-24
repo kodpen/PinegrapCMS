@@ -323,11 +323,13 @@ function erp_invoice_recurring_short($text)
 function erp_invoice_recurrences_today($rows)
 {
     $lines = array();
+    $steps = array();
     $ids = array();
 
     foreach ($rows as $key => $row) {
         $data = ((string) $row['status'] === 'active') ? json_decode((string) ($row['form_data'] ?? ''), true) : null;
         $lines[$key] = (is_array($data) && is_array($data['lines'] ?? null)) ? $data['lines'] : array();
+        $steps[$key] = pg_currency_minor_step((is_array($data) && is_string($data['currency'] ?? null)) ? $data['currency'] : erp_base_currency());
         $ids = array_merge($ids, erp_invoice_recurring_product_ids($lines[$key]));
     }
 
@@ -350,7 +352,7 @@ function erp_invoice_recurrences_today($rows)
             $today[] = $taken;
         }
 
-        $built = $moved ? erp_manual_lines_build($today) : null;
+        $built = $moved ? erp_manual_lines_build($today, $steps[$key]) : null;
         $rows[$key]['rate_differs'] = $differs;
         $rows[$key]['next_total'] = (is_array($built) && ($built['error'] === '')) ? (int) $built['totals']['grand_total'] : (int) $row['grand_total'];
     }

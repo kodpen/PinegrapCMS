@@ -1272,6 +1272,14 @@ function router_output_error($error_message) {
         define('EDITION', 'CE');
     }
 
+    // Before the code is read, as init.php does.
+    if (!defined('PG_FUNCTIONS_DIR')) {
+        define('PG_FUNCTIONS_DIR', dirname(__FILE__));
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/memory_limit.php');
+    pg_memory_limit_raise();
+
     require (dirname(__FILE__) . '/functions.php');
     require_once(dirname(__FILE__) . '/includes/fn/not_installed.php');
     if(

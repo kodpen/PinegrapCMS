@@ -30,37 +30,21 @@
 // pg_upload_memory_ceiling(), which is what the file manager quotes as its limit; if you change
 // one, change the other.  ini_set is allowed to fail: a host that forbids it simply keeps the
 // behaviour we had before.
+if (!defined('PG_FUNCTIONS_DIR')) {
+    define('PG_FUNCTIONS_DIR', dirname(__FILE__));
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/memory_limit.php');
+
 $request_content_length = isset($_SERVER['CONTENT_LENGTH']) ? (int) $_SERVER['CONTENT_LENGTH'] : 0;
 
 if ($request_content_length > (4 * 1024 * 1024)) {
 
-    $memory_setting = trim((string) @ini_get('memory_limit'));
-    $memory_unit    = strtolower(substr($memory_setting, -1));
-    $memory_current = (float) $memory_setting;
-
-    if ($memory_unit == 'g') { $memory_current = $memory_current * 1024 * 1024 * 1024; }
-    elseif ($memory_unit == 'm') { $memory_current = $memory_current * 1024 * 1024; }
-    elseif ($memory_unit == 'k') { $memory_current = $memory_current * 1024; }
-
-    $memory_ceiling = defined('UPLOAD_MEMORY_CEILING') ? trim((string) UPLOAD_MEMORY_CEILING) : '512M';
-    $ceiling_unit   = strtolower(substr($memory_ceiling, -1));
-    $ceiling_bytes  = (float) $memory_ceiling;
-
-    if ($ceiling_unit == 'g') { $ceiling_bytes = $ceiling_bytes * 1024 * 1024 * 1024; }
-    elseif ($ceiling_unit == 'm') { $ceiling_bytes = $ceiling_bytes * 1024 * 1024; }
-    elseif ($ceiling_unit == 'k') { $ceiling_bytes = $ceiling_bytes * 1024; }
-
     // Two copies of the body, plus room for the software itself and the work around it.
     $memory_needed = (2 * $request_content_length) + (48 * 1024 * 1024);
+    $memory_ceiling = pg_memory_limit_bytes(defined('UPLOAD_MEMORY_CEILING') ? UPLOAD_MEMORY_CEILING : '512M');
 
-    if ($memory_needed > $ceiling_bytes) {
-        $memory_needed = $ceiling_bytes;
-    }
-
-    // -1 (unlimited) reads as 0 here, and there is nothing to raise in that case.
-    if (($memory_current > 0) && ($memory_needed > $memory_current)) {
-        @ini_set('memory_limit', (int) $memory_needed);
-    }
+    pg_memory_limit_raise(min($memory_needed, $memory_ceiling));
 
 }
 

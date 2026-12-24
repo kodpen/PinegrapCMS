@@ -1029,6 +1029,19 @@ function pg_sw_part_comment_stars($cfg = array())
     ), $stars));
 }
 
+// The line of a comment e-mail that says what the comment is about: the
+// record, product or page by its name, left out when it has none
+// (pg_comment_mail_item_name()). Its style is inline, as mail programs drop
+// the stylesheet.
+function pg_sw_part_comment_mail_about()
+{
+    return pg_sw_part_el('p', 'fw-semibold mb-3 pg-hide-if-empty', 'About', array(
+        'text'      => lang('Title'),
+        '_bindings' => array('text' => '__comments_item_name'),
+        '_attrs'    => array(array('name' => 'style', 'value' => 'margin:0 0 12px;font-weight:600;overflow-wrap:break-word;word-break:break-word')),
+    ));
+}
+
 // The star at place $place, filled or empty: an SVG drawing node, the one
 // _pg_comments_star_svg() draws, shown by the comment's rating.
 function pg_sw_part_comment_star($filled, $place)

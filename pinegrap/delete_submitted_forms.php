@@ -53,8 +53,8 @@ if ($form_ids === false) {
 }
 
 // The question Delete Selected asks, with the rows of Record rows fields
-// that go with the selected forms the user may delete, and the contacts the
-// forms made (asked as the button is pressed, data-confirm-ask). Nothing is
+// that go with the selected forms the user may delete, the other forms that
+// name one of them, and the contacts the forms made (asked as the button is pressed, data-confirm-ask). Nothing is
 // deleted.
 if (!empty($_POST['rows_count'])) {
     $rows_form_ids = array();
@@ -72,7 +72,8 @@ if (!empty($_POST['rows_count'])) {
     $question = pg_coll_rows_delete_question(
         lang(array('string'=>'WARNING: Selected {var:1} will be permanently deleted.','vars'=>array(lang('submitted form(s)')))),
         is_array($rows_held) ? count($rows_held) : 0,
-        true);
+        true,
+        pg_coll_reference_named_count(array_merge($rows_form_ids, is_array($rows_held) ? $rows_held : array())));
 
     // Who may delete no contact reads how many stay and gets no switch.
     $rows_contacts = pg_submitted_form_contacts_read($rows_form_ids);

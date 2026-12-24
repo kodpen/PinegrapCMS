@@ -588,6 +588,7 @@
     function view(name) {
         views.intro.hidden = (name !== 'intro');
         views.prefs.hidden = (name !== 'prefs');
+        make_room();
     }
 
     function sync() {
@@ -639,7 +640,9 @@
         view('intro');
         card.hidden = false;
         fab.hidden = true;
+        front(focus);
         fab.setAttribute('aria-expanded', 'true');
+        make_room();
 
         if (focus) {
             var first = card.querySelector('.pg-cc-btn');
@@ -657,6 +660,7 @@
         rest();
         fab.setAttribute('aria-expanded', 'false');
         edge(false);
+        front(false);
 
         if (had_focus) {
             var back = !fab.hidden ? fab : ((opener && document.contains(opener)) ? opener : settings_link());
@@ -684,6 +688,85 @@
         return null;
     }
 
+    // ── Beside the site chat ────────────────────────────────────────────
+
+    // The chat's round button (chat.php) stands in the page's other lower
+    // corner, which the open notice reaches on a phone. The button then
+    // stands above the notice, and is hidden while there is no room for it
+    // there. Its own rules read the two marks set here.
+    var chat = document.getElementById('pg-chat-site');
+    var lifted = 0;
+    var had_room = true;
+
+    function in_chat(node) {
+        return !!chat && chat.contains(node);
+    }
+
+    function make_room() {
+        var button = chat ? chat.querySelector('.pinegrap-chat-bubble') : null;
+        var lift = 0;
+        var room = true;
+
+        if (button && !card.hidden && !chat.classList.contains('pinegrap-chat-open')) {
+            // The notice's box, not the card's: the card slides in.
+            var notice = root.getBoundingClientRect();
+            var box = button.getBoundingClientRect();
+            var rest = { left: box.left - 8, right: box.right + 8, top: box.top + lifted - 8, bottom: box.bottom + lifted + 8 };
+
+            if (covers(notice, rest)) {
+                // A kiosk's Exit button goes between the two.
+                lift = Math.ceil(box.bottom + lifted - notice.top + 12
+                    + (parseFloat(window.getComputedStyle(chat).getPropertyValue('--pinegrap-chat-exit')) || 0));
+                room = !root.classList.contains('pg-cc-top') && (rest.top - lift >= 0);
+            }
+        }
+
+        if (!room) {
+            lift = 0;
+        }
+
+        if (chat && lift !== lifted) {
+            chat.style.setProperty('--pinegrap-chat-lift', lift + 'px');
+            lifted = lift;
+        }
+
+        // Only when it changes: taking off a class that is not there counts as
+        // a change of the attribute too, and the observer below would call
+        // this again without an end.
+        if (chat && room !== had_room) {
+            had_room = room;
+            chat.classList[room ? 'remove' : 'add']('pinegrap-chat-no-room');
+        }
+    }
+
+    // The open chat and the open notice can overlap on a window of middle
+    // width: the one the visitor turned to last lies on top.
+    function front(on) {
+        root.classList[on ? 'add' : 'remove']('pg-cc-front');
+    }
+
+    function touched(node) {
+        if (in_chat(node)) {
+            front(false);
+        } else if (root.contains(node)) {
+            front(!card.hidden);
+        }
+    }
+
+    if (chat) {
+        // The button is drawn by the chat's script, which runs after this one.
+        if (window.MutationObserver) {
+            new MutationObserver(make_room).observe(chat, { attributes: true, attributeFilter: ['class'], childList: true });
+        }
+
+        // A cookie list opened in the settings, a text size.
+        if (window.ResizeObserver) {
+            new ResizeObserver(make_room).observe(card);
+        }
+
+        window.addEventListener('resize', make_room);
+    }
+
     // ── Out of the way of the keyboard ──────────────────────────────────
 
     // The open notice lies over the page's lower corner, and Tab goes on in
@@ -696,12 +779,13 @@
 
     function edge(top) {
         root.classList[top ? 'add' : 'remove']('pg-cc-top');
+        make_room();
     }
 
     function clear_focus() {
         var focused = document.activeElement;
 
-        if (!by_keys || card.hidden || !focused || focused === document.body || root.contains(focused)) {
+        if (!by_keys || card.hidden || !focused || focused === document.body || root.contains(focused) || in_chat(focused)) {
             return;
         }
 
@@ -737,10 +821,12 @@
             by_keys = true;
         }
     }, true);
-    document.addEventListener('pointerdown', function () {
+    document.addEventListener('pointerdown', function (event) {
         by_keys = false;
+        touched(event.target);
     }, true);
-    document.addEventListener('focusin', function () {
+    document.addEventListener('focusin', function (event) {
+        touched(event.target);
         clear_focus();
         check_focus();
     });

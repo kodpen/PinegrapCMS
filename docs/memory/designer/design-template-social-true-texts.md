@@ -14,7 +14,7 @@ description: Social Community 1.1.7: the staff page says a report's notes stay w
 ## What is the subject of the e-mail about a new comment?
 - `New comment on a photo[[: ^^caption^^]]` (page `post`, `comments.email_subject`): the caption is the post's title. A post without one gets the words before the colon (`[[…]]` prints nothing while its field is empty).
 - "a photo", not "a photo you saved": one subject serves the post's sender and those who saved it (`pg_designer_save_page()` writes both columns).
-- The caption goes in as typed: quotes and an ampersand stay characters, never entities. The form sets it no length: the list of queued mails cuts its copy to 255, the e-mail carries it whole. A line break in it is dropped by the mailer, so the words around it run together; no header can be added that way.
+- The caption goes in as typed; a line break in it is a space and a long one is cut at a word ([[comment-email-subject-names-record]]).
 - Sites already made keep their stored pages and subject.
 
 ## Which tests cover it?

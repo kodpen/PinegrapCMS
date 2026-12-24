@@ -1944,7 +1944,7 @@ $pages[] = array(
     'meta_description' => lang('An article from the newsroom.'),
     'sitemap'          => false,
     'comments'         => array('label' => lang('Comment'), 'allow_new' => true, 'auto_publish' => false, 'show_date' => true, 'login' => true,
-                                'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new comment on an article you follow'),
+                                'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new comment on an article you follow'), 'title'),
                                 'notify_email' => '{{site_email}}'),
     'tree'             => $page(array(
         $widget('blog_post'),
@@ -2372,7 +2372,7 @@ $pages[] = array(
     'search'   => false,
     'sitemap'  => false,
     'comments' => array('label' => lang('reply'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new reply to your conversation'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new reply to your conversation'), 'topic'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('conversation'),
@@ -2426,7 +2426,7 @@ $pages[] = array(
     'sitemap'  => false,
     'noindex'  => true,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
-                        'email_page' => '{{tab:email_desk_message}}', 'email_subject' => lang('New message about an article on the desk'),
+                        'email_page' => '{{tab:email_desk_message}}', 'email_subject' => pg_comment_mail_subject(lang('New message about an article on the desk'), 'title'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('submission_view'),
@@ -2948,6 +2948,7 @@ foreach ($mail_pages as $m) {
 // inside var().
 $mail_comment_tree = $widget_root(array(
     $el('div', '', lang('Comment List'), array(
+        pg_sw_part_comment_mail_about(),
         $loop(array(
             $mail_box(array(
                 $el('p', 'mb-1', lang('Name Line'), array(
@@ -4597,7 +4598,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('News Portal'),
-    'version'     => '1.6.1',
+    'version'     => '1.6.2',
     'framework'   => 'bootstrap5',
     'order'       => 70,
     'icon'        => 'bi-newspaper',

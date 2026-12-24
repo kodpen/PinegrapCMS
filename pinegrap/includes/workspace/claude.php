@@ -2261,13 +2261,12 @@ Work through the queue:
           custom_field_1 to custom_field_4, notes, images (the whole list of
           file names, the main picture first), zone_ids (the whole list of
           shipping zone ids; an empty list ships nowhere, and a new product
-          without it ships to every zone), and on a product already made
-          options (the whole list of {attribute_id, option_id}, one per
-          attribute), compare_at_price (minor units, the "was" price; 0 takes it
-          off), market_prices (an object of market id => minor units, only the
-          markets to change; null takes one off) and address (the last part of
-          its page's address, which no other product or product group has).
-          On a new product and on one already made alike: barcode (only added,
+          without it ships to every zone), options (the whole list of
+          {attribute_id, option_id}, one per attribute), compare_at_price
+          (minor units, the "was" price; 0 takes it off), market_prices (an
+          object of market id => minor units, only the markets to change; null
+          takes one off), address (the last part of its page's address, which
+          no other product or product group has), barcode (only added,
           never taken off), hs_code, origin_country (2-letter code),
           preorder_date (YYYY-MM-DD, the day it ships from; "" ends the
           pre-order), stock_by_location (an object of stock location id =>
@@ -2287,8 +2286,9 @@ Work through the queue:
           it is saved into Files; nothing is fetched from another site. Asked
           for products with no picture named, offer the choice in your answer
           (no pictures, or files already on the site) and add none on your own.
-          A new product also takes quantity and group_ids (a list), needs name
-          and is not on sale unless enabled is true. A deleted one goes to the
+          A new product also takes quantity and group_ids (a list; in a variant
+          set it needs one option of each attribute the set varies on), needs
+          name and is not on sale unless enabled is true. A deleted one goes to the
           Recycle Bin.
         stock (update): quantity (the new count)
         order (update, ship): status (incomplete|complete|exported|cancelled), notes,

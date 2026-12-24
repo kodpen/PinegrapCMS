@@ -112,3 +112,18 @@ function api_product_measure_weight($stored, $metric = null) {
 	return (float)($metric ? pg_pb_measure_for_screen($stored, 'weight', true) : $stored);
 
 }
+
+// A stored length, width or height as the answer gives it, null for none: in
+// inches as it is kept, or in the site's unit in the figure Edit Product
+// shows. $metric as in api_product_measure_unit_names(). Pure.
+function api_product_measure_size($stored, $metric = null) {
+
+	if ((float)$stored <= 0) {
+
+		return null;
+
+	}
+
+	return (float)($metric ? pg_pb_measure_for_screen($stored, 'length', true) : $stored);
+
+}

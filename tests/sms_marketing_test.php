@@ -171,7 +171,7 @@ function test_sms_number_variants()
 		pg_assert_same('905321234567', pg_sms_number($variant), $variant);
 	}
 
-	pg_assert_same(array('+4915112345678', '004915112345678'), pg_sms_number_variants('4915112345678'));
+	pg_assert_same(array('+4915112345678', '004915112345678', '4915112345678', '49015112345678', '+49015112345678', '0049015112345678', '15112345678', '015112345678'), pg_sms_number_variants('4915112345678'));
 	pg_assert_same(array(), pg_sms_number_variants('abc'));
 	pg_assert_same(pg_sms_number_variants('905321234567'), pg_iys_number_variants('905321234567'));
 	pg_assert_same(array(), pg_iys_number_variants('4915112345678'));
@@ -258,4 +258,22 @@ function test_sms_marketing_settings_decide_numeric_looking_name_is_a_change()
 
 	$same = pg_sms_marketing_settings_decide(sms_marketing_test_post(array('sms_mkt_trade_name' => '100')), $before);
 	pg_assert_false($same['changed']);
+}
+
+// İYS is Turkey's register: a refusal it holds for a contact stops the
+// contact's Turkish mobile number, not a number of another country the
+// contact has now or gave at a checkout.
+function test_sms_marketing_iys_stops_a_turkish_number_only()
+{
+	$row = function ($phone) {
+		return array(array('id' => '7', 'phone' => $phone, 'iys' => 'refused'));
+	};
+
+	pg_assert_same(array(7 => 'refused'), pg_sms_marketing_contacts_pick($row('0532 111 22 33'), '905321112233'));
+	pg_assert_same(array(7 => ''), pg_sms_marketing_contacts_pick($row('+44 7911 123456'), '447911123456'), 'a UK number');
+	pg_assert_same(array(7 => ''), pg_sms_marketing_contacts_pick($row('+49 176 12345678'), '4917612345678'), 'a German number');
+
+	$uk = pg_sms_marketing_contacts_pick($row('+44 7911 123456'), '447911123456');
+	pg_assert_same('', pg_sms_marketing_refusal(array(7 => 'granted'), $uk), 'a yes on the site is enough there');
+	pg_assert_same(lang('The recipient refused marketing messages by SMS.'), pg_sms_marketing_refusal(array(7 => 'refused'), $uk), 'a no on the site stops every number');
 }

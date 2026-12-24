@@ -809,7 +809,7 @@ function erp_product_offer($product_id, $price)
             }
 
             if ((int) $row['discount_product_amount'] > 0) {
-                $discount = min($price, (int) $row['discount_product_amount']);
+                $discount = min($price, (int) pg_round_to_step((int) $row['discount_product_amount'], pg_shop_money_step()));
                 $rate = round(($discount * 100) / $price, 3);
             } else {
                 $rate = round((float) $row['discount_product_percentage'], 3);

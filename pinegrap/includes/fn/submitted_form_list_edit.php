@@ -111,12 +111,13 @@ function pg_submitted_form_quick_cells(array $row, array $record, array $quick_e
  *
  * @param array $fields form_fields rows (id, name, label, type, required)
  * @param array $stored form_field_id => stored value (file id for an upload)
+ * @param array $hidden pg_submitted_form_rule_hidden(): not asked, so not missing
  * @return string the message, '' when nothing is missing
  */
-function pg_submitted_form_quick_missing(array $fields, array $stored)
+function pg_submitted_form_quick_missing(array $fields, array $stored, array $hidden = array())
 {
     foreach ($fields as $field) {
-        if (empty($field['required']) || (($field['type'] ?? '') === 'information')) {
+        if (empty($field['required']) || isset($hidden[(string) $field['id']]) || (($field['type'] ?? '') === 'information')) {
             continue;
         }
 
@@ -210,7 +211,7 @@ function pg_submitted_form_complete(array $form, $user_id, $source = 'edit')
 
     $id = (int) $form['id'];
     $data = pg_submitted_form_quick_stored_fields($id, $form['page_id']);
-    $missing = pg_submitted_form_quick_missing($data['fields'], $data['stored']);
+    $missing = pg_submitted_form_quick_missing($data['fields'], $data['stored'], pg_submitted_form_rule_hidden($form['page_id'], $id));
 
     if ($missing !== '') {
         return $missing;

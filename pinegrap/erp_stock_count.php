@@ -167,7 +167,12 @@ $locations_text = erp_stock_count_locations_text($stock_locations);
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
 $waiting_ids = $open ? array_flip(array_column(pg_stock_waiting_lines(array_column($items, 'product_id')), 'product_id')) : array();
 
+// The pieces orders hold on the shelf, read once for the lines whose note
+// names them.
+$held = $open ? pg_stock_count_held(array_column($items, 'product_id')) : array();
+
 $output_rows = '';
+$value_lines = array();
 $total_diff = 0;
 $unkept = 0;
 
@@ -200,7 +205,7 @@ foreach ($items as $item) {
 
     if ($open && ($skip === '')) {
         $places = ($locations_text !== '') ? erp_stock_count_places_text($stock_locations, pg_stock_rows((int) $item['product_id']), $system) : '';
-        $note = erp_stock_count_line_note((int) $item['counted'], $scan_stock, $system, (($scan_stock === null) || ($scan_stock === $system)) ? 0 : pg_pack_held_total((int) $item['product_id']));
+        $note = erp_stock_count_line_note((int) $item['counted'], $scan_stock, $system, $held[(int) $item['product_id']]);
         $unkept += ($scan_stock === null) ? 1 : 0;
 
         // Pieces the apply brings in go to the orders that already wait.
@@ -209,6 +214,9 @@ foreach ($items as $item) {
             $waiting_note = erp_stock_count_waiting_note($given, $system + $diff);
         }
     }
+
+    $value = erp_stock_count_value(erp_stock_cost((int) $item['product_id']), $diff, BASE_CURRENCY_CODE);
+    $value_lines[] = array('diff' => $diff, 'value' => $value);
 
     $output_rows .= '
         <tr>
@@ -219,6 +227,7 @@ foreach ($items as $item) {
                     . '<input type="hidden" name="counted_shown[' . (int) $item['product_id'] . ']" value="' . (int) $item['counted'] . '" />'
                 : '<span class="d-block text-end">' . h(erp_quantity_text((int) $item['counted'])) . '</span>') . '</td>
             <td class="text-end fw-semibold ' . (($diff < 0) ? 'fg-danger' : (($diff > 0) ? 'fg-success' : 'fg-secondary')) . '" data-sort="' . $diff . '">' . (($skip !== '') ? '&ndash;' : (($diff > 0) ? '+' : '') . h(erp_quantity_text($diff))) . '</td>
+            ' . erp_stock_count_value_cell($diff, $value) . '
         </tr>';
 }
 
@@ -229,20 +238,25 @@ $gone = erp_stock_count_gone_items($count_id);
 foreach ($gone as $item) {
     $row = erp_stock_count_gone_row($item, (string) $count['status'], $moved);
     $total_diff += abs($row['diff']);
+    $value = erp_stock_count_value(erp_stock_cost((int) $item['product_id']), $row['diff'], BASE_CURRENCY_CODE);
+    $value_lines[] = array('diff' => $row['diff'], 'value' => $value);
     $output_rows .= '
         <tr>
             <td class="text-wrap text-break fg-secondary" style="max-width:14rem">' . h($row['name']) . '</td>
             <td class="text-end" data-sort="' . (int) $row['system'] . '">' . (($row['system'] === null) ? '&ndash;' : h(erp_quantity_text($row['system']))) . (($row['note'] !== '') ? '<div class="pg-text-2 fg-secondary">' . h($row['note']) . '</div>' : '') . '</td>
             <td style="width:6rem" data-sort="' . $row['counted'] . '"><span class="d-block text-end">' . h(erp_quantity_text($row['counted'])) . '</span></td>
             <td class="text-end fw-semibold ' . (($row['diff'] < 0) ? 'fg-danger' : (($row['diff'] > 0) ? 'fg-success' : 'fg-secondary')) . '" data-sort="' . $row['diff'] . '">' . ($applied ? (($row['diff'] > 0) ? '+' : '') . h(erp_quantity_text($row['diff'])) : '&ndash;') . '</td>
+            ' . erp_stock_count_value_cell($row['diff'], $value) . '
         </tr>';
 }
 
 if ($output_rows === '') {
     // Only an open count the user can change has the scan form above.
-    $output_rows = '<tr data-pg-sort-fixed><td colspan="4" class="text-center fg-secondary py-7">'
+    $output_rows = '<tr data-pg-sort-fixed><td colspan="5" class="text-center fg-secondary py-7">'
         . ($open ? lang('Nothing counted yet. Scan a barcode or type a product code above.') : lang('There is no product on this count.')) . '</td></tr>';
 }
+
+$values = erp_stock_count_value_totals($value_lines);
 
 // The dates the Summary shows; a count not applied has no applied date.
 $created_at = prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $count['created_at']), 'date and time');
@@ -312,7 +326,7 @@ pg_page_shell([
                         <button type="submit" class="btn btn-solid theme-primary w-100">' . lang('Add to the count') . '</button>
                     </div>
                     </div>
-                    <p class="form-text mt-3 mb-0">' . lang('Count the pieces of paid orders waiting to be sent too: they stay reserved for those orders.') . '</p>
+                    <p class="form-text mt-3 mb-0">' . lang('Count the pieces of orders waiting to be sent or for their payment too: they stay reserved for those orders.') . '</p>
                 </div>
             </form>' : '') . '
 
@@ -327,6 +341,7 @@ pg_page_shell([
                                     <th class="text-end">' . lang('Stock') . '</th>
                                     <th class="text-end">' . lang('Counted') . '</th>
                                     <th class="text-end">' . lang('Difference') . '</th>
+                                    <th class="text-end">' . lang('Value') . '</th>
                                 </tr>
                             </thead>
                             <tbody>' . $output_rows . '</tbody>
@@ -356,6 +371,7 @@ pg_page_shell([
                                 <dt class="fw-normal">' . lang('Difference') . '</dt>
                                 <dd class="mb-0 fw-bold text-end">' . h(erp_quantity_text($total_diff)) . '</dd>
                             </div>
+                            ' . erp_stock_count_value_summary($values, $applied, $total_diff > 0) . '
                             <div class="d-flex justify-content-between gap-3 py-2' . ($applied_at ? ' border-bottom' : '') . '">
                                 <dt class="fw-normal">' . lang('Created') . '</dt>
                                 <dd class="mb-0 text-end">' . h($created_at) . ((string) $count['created_by_name'] !== '' ? '<div class="pg-text-2">' . h((string) $count['created_by_name']) . '</div>' : '') . '</dd>

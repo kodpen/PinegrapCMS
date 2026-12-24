@@ -358,9 +358,7 @@ function pg_comment_list_cells(array $comment, array $quick_edit, array $bin_fol
         ? '<span aria-hidden="true">' . str_repeat('★', $rating) . '</span><span class="visually-hidden">' . h(lang(array('string' => 'Rated {var:1} out of 5', 'vars' => array((string) $rating)))) . '</span>'
         : '';
 
-    $photo = pg_comment_file_is_image($comment['file_name'] ?? '')
-        ? '<img src="' . h(OUTPUT_PATH . encode_url_path($comment['file_name'])) . '" alt="' . h(lang('Photo')) . '" loading="lazy" class="img-thumbnail float-start me-2" style="width: 50px; height: 50px; object-fit: cover">'
-        : '';
+    $photo = pg_comment_image_thumbnail_html($comment['file_name'] ?? '', 50, 'float-start me-2', 'width: 50px; height: 50px; object-fit: cover', 320);
 
     return array(
         'name' => pg_list_cell_export(pg_list_cell('<a href="edit_comment.php?id=' . $id . '" data-pg-open>' . $name . '</a>' . $about, 'align-middle', $attributes('name')), 'text', html_entity_decode(strip_tags($name), ENT_QUOTES, 'UTF-8')),

@@ -213,3 +213,41 @@ function test_custom_form_default_email_body_hidden_fields()
 	pg_assert_contains('^^reference_code^^', $body, 'only hidden fields');
 	pg_assert_true(strpos($body, 'internal_note') === false, 'hidden field not named');
 }
+
+// The sender's copy of a form holds only the fields the visitor sees: a list
+// of the form's fields is told from a body somebody wrote.
+function test_custom_form_default_sender_list_is_recognised()
+{
+	$fields = array(
+		array('name' => 'email', 'label' => 'E-mail', 'office_use_only' => '0'),
+		array('name' => 'result', 'label' => 'Result', 'office_use_only' => true),
+		array('name' => 'phone', 'label' => 'Phone', 'office_use_only' => false),
+		array('name' => 'desk', 'label' => 'Desk', 'office_use_only' => '1'),
+	);
+	$all = pg_cf_default_email_body($fields);
+
+	pg_assert_same('staff', pg_cf_sender_list_kind($all, $fields), 'every field');
+	pg_assert_same('staff', pg_cf_sender_list_kind(str_replace("\n", "\r\n", $all) . "\r\n", $fields), 'as a text box posts it');
+	pg_assert_same('staff', pg_cf_sender_list_kind("E-mail: ^^email^^\nResult: ^^result^^\nPhone: ^^phone^^", $fields), 'one staff field of two');
+	pg_assert_same('visitor', pg_cf_sender_list_kind("E-mail: ^^email^^\nPhone: ^^phone^^", $fields), 'the visitor\'s fields');
+
+	foreach (array('', "Hello\n" . $all, $all . "\nBye", "E-mail: ^^email^^\nResult: ^^result^^", "Phone: ^^phone^^\nE-mail: ^^email^^") as $written) {
+		pg_assert_same('', pg_cf_sender_list_kind($written, $fields), 'a body somebody wrote: ' . $written);
+	}
+
+	pg_assert_same('', pg_cf_sender_list_kind('', array()), 'no field, no list');
+}
+
+function test_custom_form_default_sender_list_at_save_and_sending()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
+	$save = substr($source, strpos($source, 'function pg_cf_write_form_settings('), 9000);
+	$send = substr($source, strpos($source, 'function pg_cf_email_body_or_default('), 2600);
+
+	pg_assert_contains("pg_cf_sender_list_kind(\$row['submitter_email_body'], \$old_fields)", $save, 'the save writes the list anew');
+	foreach (array('$old_list[] = ', '$written_list[] = ') as $list) {
+		pg_assert_contains("'office_use_only' =>", substr($source, strpos($source, $list), 160), 'the save knows the staff-only fields: ' . $list);
+	}
+	pg_assert_contains('rss_field, office_use_only"', $source, 'and reads which ones they were');
+	pg_assert_contains("SELECT submitter_email_body FROM custom_form_pages", $send, 'the stored body is read, not its translation');
+}

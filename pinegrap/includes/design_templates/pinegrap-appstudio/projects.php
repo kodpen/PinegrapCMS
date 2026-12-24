@@ -150,7 +150,7 @@ $project_pages[] = array(
     'sitemap'  => false,
     'comments' => array('label' => lang('Message'), 'allow_new' => true, 'auto_publish' => true, 'show_date' => true, 'login' => true,
                         'attachments' => true,
-                        'email_page' => '{{tab:email_reply}}', 'email_subject' => lang('There is a new message about your project'),
+                        'email_page' => '{{tab:email_reply}}', 'email_subject' => pg_comment_mail_subject(lang('There is a new message about your project'), 'app_name', 'project_type'),
                         'notify_email' => '{{site_email}}'),
     'tree'     => $page(array(
         $widget('project_detail'),
@@ -217,7 +217,7 @@ $project_row = function ($staff = false) use ($el, $span, $icon, $bind, $project
     $items = array();
     foreach (array(
         array('bi-box-seam', lang('Package'), $project_sample_package, 'package'),
-        array('bi-wallet2', lang('Budget'), $budget_choices[2], 'budget'),
+        array('bi-wallet2', lang('Budget'), $budget_choices[1], 'budget'),
         array('bi-flag', lang('Start'), $start_choices[1], 'start'),
     ) as $d) {
         $items[] = $el('span', 'd-inline-flex align-items-center gap-1', $d[1], array($icon($d[0]), $span($d[2], '', $d[1], $bind($d[3]))));
@@ -348,7 +348,7 @@ $project_view_tree = function () use ($el, $heading, $para, $link, $span, $icon,
                                     $project_detail_line(lang('App name'), '', lang('App name'), $project_bound(lang('Studio Pass'), 'app_name')),
                                     $project_detail_line(lang('Package'), '', lang('Package'), $project_bound($project_sample_package, 'package')),
                                     $project_detail_line(lang('Designs'), '', lang('Designs'), $project_bound($design_choices[1][0], 'design')),
-                                    $project_detail_line(lang('Budget'), '', lang('Budget'), $project_bound($budget_choices[2], 'budget')),
+                                    $project_detail_line(lang('Budget'), '', lang('Budget'), $project_bound($budget_choices[1], 'budget')),
                                     $project_detail_line(lang('Start'), '', lang('Start'), $project_bound($start_choices[1], 'start')),
                                     $project_detail_line(lang('Best way to reach you'), '', lang('Contact by'), $project_bound(lang('E-mail'), 'contact_method')),
                                     $project_detail_line(lang('Client'), '', lang('Client'), $project_person(), true),
@@ -385,7 +385,7 @@ $project_mail_lines = function () use ($mail_box, $mail_line, $span, $bind, $pro
         $mail_line(lang('Kind of app'), array($span($project_sample_type, '', lang('Project Type'), $bind('project_type')))),
         $mail_line(lang('App name'), array($span(lang('Studio Pass'), '', lang('App name'), $bind('app_name')))),
         $mail_line(lang('Package'), array($span($project_sample_package, '', lang('Package'), $bind('package')))),
-        $mail_line(lang('Budget'), array($span($budget_choices[2], '', lang('Budget'), $bind('budget')))),
+        $mail_line(lang('Budget'), array($span($budget_choices[1], '', lang('Budget'), $bind('budget')))),
         $mail_line(lang('Start'), array($span($start_choices[1], '', lang('Start'), $bind('start')))),
         $mail_line(lang('Contact by'), array($span(lang('E-mail'), '', lang('Contact by'), $bind('contact_method')))),
     ), lang('Project'));

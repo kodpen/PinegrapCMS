@@ -689,11 +689,12 @@ function pg_feedback_report_comments(array $scope, $touchpoint, array $bounds, $
  * @param int    $contact_id
  * @param string $email
  * @param string $phone
+ * @param string|array $country the contact's, as pg_sms_number() takes it
  * @return array[] answered_at, survey, kind, score, band
  */
-function pg_feedback_contact_scores($contact_id, $email, $phone)
+function pg_feedback_contact_scores($contact_id, $email, $phone, $country = '')
 {
-    $hashes = pg_feedback_person_hashes(array_filter(array((string) $email, pg_sms_number((string) $phone))));
+    $hashes = pg_feedback_person_hashes(array_filter(array((string) $email, pg_sms_number((string) $phone, $country))));
     $params = array((int) $contact_id);
     $match = 'r.contact_id = ?';
 
@@ -732,7 +733,7 @@ function pg_feedback_contact_card($contact_id, array $contact)
         return '';
     }
 
-    $scores = pg_feedback_contact_scores($contact_id, (string) ($contact['email_address'] ?? ''), (string) ($contact['mobile_phone'] ?? ''));
+    $scores = pg_feedback_contact_scores($contact_id, (string) ($contact['email_address'] ?? ''), (string) ($contact['mobile_phone'] ?? ''), pg_sms_contact_countries($contact));
 
     if (!$scores) {
         return '';

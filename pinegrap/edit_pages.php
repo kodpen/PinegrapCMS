@@ -443,6 +443,7 @@ if (!$_POST) {
                                 
                                 // delete file on file system
                                 @unlink(FILE_DIRECTORY_PATH . '/' . $attachment['name']);
+                                pg_image_derivative_forget(array($attachment['id']));
                                 
                                 // log that the file was deleted
                                 log_activity(lang(array('string' => 'file attachment ({var:1}) for a comment was deleted because the page ({var:2}) was deleted', 'vars' => array($attachment['name'], $page_name))), $_SESSION['sessionusername']);

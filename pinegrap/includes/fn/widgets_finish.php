@@ -237,7 +237,7 @@ function pg_sw_finish_resolve($html, $nonce, &$cut)
             $c0 = strrpos($body, $cv_open);
             $c1 = ($c0 === false) ? false : strpos($body, $cv_close, $c0);
             if ($c1 !== false) {
-                $value = pg_sw_cond_text(pg_sw_sweep_tokens(substr($body, $c0 + strlen($cv_open), $c1 - $c0 - strlen($cv_open))));
+                $value = pg_sw_cond_text(pg_sw_late_fill(pg_sw_sweep_tokens(substr($body, $c0 + strlen($cv_open), $c1 - $c0 - strlen($cv_open))), $nonce));
                 $body  = substr($body, 0, $c0) . substr($body, $c1 + strlen($cv_close));
             }
             $tests[] = array($op, $value, _pg_sw_finish_operand($operand));
@@ -628,6 +628,45 @@ function _pg_sw_finish_tag_add_classes($open, $classes)
     return preg_replace('#(\sclass="[^"]*)"#', '$1 ' . $classes . '"', $open, 1);
 }
 
+// ── A part built only where it is seen ─────────────────────────────────────
+// A renderer fills its tokens before the conditions are decided, so a part
+// that costs queries (the cart's quick add box) would be read for a box no
+// visitor gets. pg_sw_late() writes a marker in its place and keeps the
+// builder; the finish pass builds the parts whose marker is still standing
+// (pg_sw_late_fill()).
+
+// The parts of this request by number: a builder, its text once it ran.
+function &_pg_sw_late_store()
+{
+    static $store = array();
+    return $store;
+}
+
+// The part $build returns, or its marker while a widget is being rendered.
+function pg_sw_late($build)
+{
+    if (!pg_sw_finish_active()) return (string)$build();
+    static $n = 0;
+    $store = &_pg_sw_late_store();
+    $store[++$n] = $build;
+    return '<!--pg-late:' . pg_sw_marker_nonce() . ':' . $n . '-->';
+}
+
+// $html with every part whose marker stands built, each once. A condition on
+// the part's own value builds it too (pg_sw_finish_resolve()).
+function pg_sw_late_fill($html, $nonce)
+{
+    if (!is_string($html) || strpos($html, '<!--pg-late:' . $nonce . ':') === false) return $html;
+    $out = preg_replace_callback('/<!--pg-late:' . preg_quote($nonce, '/') . ':(\d+)-->/', function ($m) {
+        $store = &_pg_sw_late_store();
+        $n = (int)$m[1];
+        if (!isset($store[$n])) return '';
+        if (!is_string($store[$n])) $store[$n] = (string)$store[$n]();
+        return $store[$n];
+    }, $html);
+    return ($out === null) ? $html : $out;
+}
+
 // ── A box the widget adds by itself ────────────────────────────────────────
 // A renderer prints some boxes on its own while the design shows them
 // nowhere (the applied offers of a cart). What the design shows is known
@@ -776,7 +815,8 @@ function pg_sw_box_settle($html, $nonce)
 //      a condition in a list's row reads that row;
 //   3. conditions (pg_sw_finish_resolve()), then the values in attributes
 //      (pg_sw_attr_resolve(), widgets_attrs.php) of the elements kept, and
-//      a link waiting for a list row no row filled (pg_sw_page_link_settle());
+//      a link waiting for a list row no row filled (pg_sw_page_link_settle()),
+//      and the parts built only where they are seen (pg_sw_late_fill());
 //   4. pg-hide-if-empty: in the kinds whose renderer judges it
 //      (pg_sw_finish_judged_kinds()), again when a span was cut or a list
 //      came out empty, on the elements around a cut point only, so a row
@@ -814,6 +854,7 @@ function pg_sw_finish_widget_html($html, $scope)
     $html = pg_sw_finish_resolve($html, $nonce, $cut);
     $html = pg_sw_attr_resolve($html, $nonce);
     $html = pg_sw_page_link_settle($html, $nonce);
+    $html = pg_sw_late_fill($html, $nonce);
 
     if ($judged) {
         if ($cut) $html = pg_sw_hide_empty_fields($html, pg_sw_finish_cut_mark($nonce));

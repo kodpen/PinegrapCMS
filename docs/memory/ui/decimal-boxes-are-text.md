@@ -25,7 +25,7 @@ module: ecommerce
 - Tax Rate and a variant's Unit Price on Create / Edit Product (`commerce/product-screen-typed-figures.md`).
 - Cost, sizes and weight of a container; Quantity of Create Key Code (`2,5` made 25 codes, a Turkish `1.500` was refused).
 - "Quantity for the next product" of Create Order (`0,385` added 385 pieces, #19486); the page steps it with the arrow keys, which a text box does not do itself.
-- Quantity of a designed cart's row (`numeric`, #19487), with its steppers and arrow keys: `commerce/cart-refused-quantity-designed.md`. The quantity boxes of the classic cart, Express Order, order form and product page are still number boxes.
+- Quantity of a designed cart's row (`numeric`, #19487), with its steppers and arrow keys: `commerce/cart-refused-quantity-designed.md`. The other storefront quantity boxes: `commerce/storefront-quantity-boxes-text.md`.
 - Refund Amount of View Order (`5,00` gave 500 back); an unreadable amount is refused before the payment service is asked.
 - The tax rate of a task time invoice was a text box already, but letters in it made a draft at 0%: refused now.
 

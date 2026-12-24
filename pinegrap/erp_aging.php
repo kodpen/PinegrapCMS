@@ -198,7 +198,7 @@ pg_page_shell(array(
                     <span class="pg-report-frame-note">' . h(prepare_form_data_for_output($as_of, 'date', false)) . '</span>
                 </div>
                 <div class="pg-report-frame-body">' . $output_table . '</div>
-                ' . $output_unallocated_note . $output_openings_note . $output_fx_note . '
+                ' . erp_on_road_line_html(($is_today && ($direction === 'sales')) ? $folded['totals']['on_road'] : 0) . $output_unallocated_note . $output_openings_note . $output_fx_note . '
             </section>
         </div>
     </div>
