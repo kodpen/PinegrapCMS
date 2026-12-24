@@ -121,7 +121,8 @@ function pg_country_invoice_title($country, $doc_type, $tax, $number)
  * A shipped design template in the words of the store's country: the tax row
  * says $tax_word in place of VAT, and the sample telephone numbers, written
  * with Turkey's +90, take the country's calling code. Only a whole text or
- * link of its own is changed, never a word inside a sentence. Pure.
+ * link of its own is changed, and the number that ends an "address · number"
+ * line (the e-mails' footer), never a word inside a sentence. Pure.
  *
  * @param mixed  $node     the template, or a part of it
  * @param string $vat      the word the template was read with (lang('VAT'))
@@ -152,8 +153,8 @@ function pg_design_template_country_words($node, $vat, $tax_word, $code)
     }
 
     if (($code !== '') && ($code !== '90')) {
-        if (preg_match('/^\+90(( \d+)+)\z/', $node, $match)) {
-            return '+' . $code . $match[1];
+        if (preg_match('/^(.* · )?\+90(( \d+)+)\z/su', $node, $match)) {
+            return $match[1] . '+' . $code . $match[2];
         }
 
         if (preg_match('/^tel:\+90(\d+)\z/', $node, $match)) {
