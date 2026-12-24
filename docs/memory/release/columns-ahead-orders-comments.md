@@ -21,7 +21,7 @@ description: The columns of 2026.11.0 on orders, comments and order reports and 
 - Its code stamps a comment as it is published. With the step alone in place, a comment published by the old code would keep 0 and be announced a second time once the job lands.
 
 ## What must land before the levels become plain text?
-- The save's gate, a level outside the code's list refused with a sentence (PR #19644 or #19038): without the ENUM nothing else stops a wrong level.
+- The save's gate, a level outside the code's list refused with a sentence (PR #19644): without the ENUM nothing else stops a wrong level. `pg_report_levels_refused()` (PR #19038) refuses only what an ENUM does not list, so a text column takes any level past it.
 
 ## Why do the three columns of `orders` not share one ALTER?
 - Where the server adds a column in place they take no time; elsewhere the helpers copy the table for each column, and a step pauses between two copies (`migration-long-steps.md`). Each step stands alone, so a dropped job takes out its own.
