@@ -696,8 +696,9 @@ function api_ok_list($rows, $limit, $next_cursor = null, $total = null, $extra =
 // The only way to fail. $code is the stable machine identifier, $message the
 // translated sentence, $field the offending input when there is one, $errors
 // every refused field when the router found more than one way the call was
-// wrong (api_fail_field_errors()).
-function api_fail($status_code, $code, $message, $field = null, $errors = null) {
+// wrong (api_fail_field_errors()), $id the record already there that a conflict
+// is about, for a client that goes on with it.
+function api_fail($status_code, $code, $message, $field = null, $errors = null, $id = null) {
 
 	$error = array(
 		'code'       => $code,
@@ -714,6 +715,12 @@ function api_fail($status_code, $code, $message, $field = null, $errors = null) 
 	if (is_array($errors) && !empty($errors)) {
 
 		$error['errors'] = array_values($errors);
+
+	}
+
+	if ($id !== null) {
+
+		$error['id'] = (int)$id;
 
 	}
 

@@ -72,5 +72,30 @@ function test_api_webhook_hold_before_every_store()
 
 	pg_assert_true(strpos($source, 'GET_LOCK(') < strpos($source, 'FROM api_webhooks'), 'the lock comes first');
 	pg_assert_contains("WHERE app_id = '", $source, 'only the application\'s own subscriptions');
-	pg_assert_contains("409, 'webhook_exists'", $source);
+	pg_assert_contains('api_webhook_exists_refusal(', $source);
+	pg_assert_false((strpos($source, 'DELETE') !== false) || (strpos($source, 'UPDATE') !== false), 'pairs that exist are left as they are');
+}
+
+// An application that subscribes at every start reads the id of the one it has
+// from the answer, not out of a translated sentence.
+function test_api_webhook_exists_answer_carries_the_first_id()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/response.php');
+
+	$refusal = api_webhook_exists_refusal(7);
+
+	pg_assert_same(array(409, 'webhook_exists', 7), array($refusal['status'], $refusal['code'], $refusal['id']));
+	pg_assert_contains('7', $refusal['message']);
+
+	api_send_capture(true);
+
+	try {
+		api_webhook_fail($refusal);
+		pg_assert_true(false, 'the refusal answers');
+	} catch (ApiAnswerCaptured $answer) {
+		pg_assert_same(409, $answer->status);
+		pg_assert_same(7, $answer->body['error']['id']);
+	} finally {
+		api_send_capture(false);
+	}
 }

@@ -2642,7 +2642,6 @@
     "The application API: the master switch, HTTPS, the public description, log retention and the upload folder.": "Uygulama API'si: ana anahtar, HTTPS, herkese açık tanım, günlük saklama ve yükleme klasörü.",
     "The application Claude works through": "Claude'un çalıştığı uygulama",
     "The application Pinegrap AI writes through": "Pinegrap AI'ın yazdığı uygulama",
-    "The application already holds this subscription: number {var:1} has the same address and events.": "Uygulamanın bu aboneliği zaten var: {var:1} numaralı abonelik aynı adrese ve aynı olaylara sahip.",
     "The application asking to connect is not known to this site. Start again from the application.": "Bağlanmak isteyen uygulama bu sitede kayıtlı değil. Uygulamadan yeniden başlayın.",
     "The application asking to connect is not known to this site. Start again from the application; if this keeps happening, remove the server there and add it again.": "Bağlanmak isteyen uygulama bu sitede tanınmıyor. Uygulamadan yeniden başlayın; tekrar olursa sunucuyu orada kaldırıp yeniden ekleyin.",
     "The application chosen for Claude is not active.": "Claude için seçilen uygulama etkin değil.",

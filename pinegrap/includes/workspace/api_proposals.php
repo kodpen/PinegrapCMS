@@ -74,6 +74,11 @@ function ws_api_changes_param($applier, $required = false, $scheduled = false, $
         }
     }
 
+    // Where a flow draft's data is read without being named here.
+    if (!$scheduled) {
+        $param['more_fields'] = true;
+    }
+
     if ($required) {
         $param['required'] = true;
     }

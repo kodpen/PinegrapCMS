@@ -6946,6 +6946,7 @@
     "Subscription renewals are waiting": "Abonelik yenilemeleri bekliyor",
     "Subscription renewals: {var:1} paid, {var:2} failed, {var:3} waiting for the customer, {var:4} waiting for the payment service.": "Abonelik yenilemeleri: {var:1} ödendi, {var:2} başarısız, {var:3} müşterinin onayını bekliyor, {var:4} ödeme hizmetinin yanıtını bekliyor.",
     "Subscription request not found": "Abonelik talebi bulunamadı",
+    "Subscription {var:1} of this application already has the same address and events.": "Bu uygulamanın {var:1} numaralı aboneliği zaten aynı adrese ve aynı olaylara sahip.",
     "Subscription {var:1} was renewed and paid, but its order could not be written. Payment: {var:2}": "{var:1} numaralı abonelik yenilendi ve ödendi, ancak siparişi yazılamadı. Ödeme: {var:2}",
     "Subscriptions": "Abonelikler",
     "Subscriptions (filled by the backend — the member's subscriptions with pause, resume, cancel and card update)": "Abonelikler (sunucu doldurur — üyenin abonelikleri; duraklatma, devam ettirme, iptal ve kart güncelleme ile)",

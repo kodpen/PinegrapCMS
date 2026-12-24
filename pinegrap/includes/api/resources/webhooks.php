@@ -266,10 +266,12 @@ function api_webhook_held_count($app_id) {
 }
 
 // One refusal: the status and code the route answers, the field it names
-// (null for none) and the message.
-function api_webhook_refusal($status, $code, $field, $message) {
+// (null for none), the message, and the id of the subscription it is about when
+// there is one (error.id of the answer).
+function api_webhook_refusal($status, $code, $field, $message, $id = null) {
 
-	return array('status' => (int)$status, 'code' => (string)$code, 'field' => $field, 'message' => (string)$message);
+	return array('status' => (int)$status, 'code' => (string)$code, 'field' => $field, 'message' => (string)$message)
+		+ (($id !== null) ? array('id' => (int)$id) : array());
 
 }
 
@@ -277,7 +279,7 @@ function api_webhook_refusal($status, $code, $field, $message) {
 // api_webhook_test_refusal().
 function api_webhook_fail($refusal) {
 
-	api_fail($refusal['status'], $refusal['code'], $refusal['message'], $refusal['field']);
+	api_fail($refusal['status'], $refusal['code'], $refusal['message'], $refusal['field'], null, isset($refusal['id']) ? $refusal['id'] : null);
 
 }
 
@@ -415,6 +417,18 @@ function api_webhook_same_id($rows, $url, $events, $group_id) {
 
 }
 
+// The refusal of a subscription the application holds as number $id. The id goes
+// out as error.id too, so an application that subscribes at every start goes on
+// with the one it has without reading a sentence.
+function api_webhook_exists_refusal($id) {
+
+	return api_webhook_refusal(409, 'webhook_exists', 'url', lang(array(
+		'string' => 'Subscription {var:1} of this application already has the same address and events.',
+		'vars'   => $id
+	)), $id);
+
+}
+
 // Why a subscription that passed api_webhook_create_check() is not made after
 // all, or null: the application holds it already (409, naming that one - only
 // ever one of its own). For both callers, directly above api_webhook_store().
@@ -441,10 +455,7 @@ function api_webhook_hold_new($app_id, $url, $events, $group_id = 0) {
 
 	}
 
-	return api_webhook_refusal(409, 'webhook_exists', 'url', lang(array(
-		'string' => 'The application already holds this subscription: number {var:1} has the same address and events.',
-		'vars'   => $same
-	)));
+	return api_webhook_exists_refusal($same);
 
 }
 
