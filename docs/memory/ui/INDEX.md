@@ -202,7 +202,7 @@
 - connections-shipping-services-page.md: The shipping services on Connections (CX11g3): the label services' keys and UPS's, FedEx's, USPS's client ID and secret on their pages; the Shipping card keeps switches, choices, environment
 - connections-sms-providers-page.md: Netgsm's, İleti Merkezi's and Twilio's pages on Connections (CX11d2): each account typed there under the Communication gate; the SMS card keeps the switch, the Provider select and the connection [decision: here]
 - connections-stripe-page.md: Stripe's page on Connections (#13058): fields in the Dashboard's order, Stripe's own labels, the four webhook events, API keys and Webhooks links for the keys' mode [decision: here]
-- contact-call-number.md: Calling a customer from the panel: "Call this number" on Edit Contact and a booking, linked numbers in the Contacts list, on an order and Record a return; what pg_phone_call_address() dials
+- contact-call-number.md: Calling a customer from the panel: "Call this number" on Edit Contact and a booking, linked numbers in lists, on orders, returns, ERP accounts, volunteers; what pg_phone_call_address() dials
 - contact-campaign-hunt.md: Bug hunt of Create/Edit Contact, the user rights rows on a phone and Create/Edit Campaign (PR #15301): what was fixed, what read clean, what was left
 - contact-delete-notice-groups.md: The contact list's Delete All Contacts notice names the groups through pg_contact_list_deleted_groups_label(): escaped, only the user's groups.
 - contact-ease-round.md: The Contact screen's ease rounds (ER3 #15037, ES2 second round, Create and Edit Contact): what stopped adding a customer, how the form is laid out now, the posted names pinned, what is left [decision: here]
@@ -539,7 +539,7 @@
 - image-editor-assistant-picture-hunt.md: The bug hunt of the Artifact Canvas Assistant's picture (2026-12-21): what was fixed, what read clean, what was left
 - image-editor-assistant-picture.md: The canvas picture a line from the Artifact Canvas's Assistant tab carries (#17190's builder): drawn ahead, its limits, kept as a file, shown to Pinegrap AI with the first turn
 - image-editor-assistant-steps.md: The assistant's steps on the open Artifact Canvas: an answer's operations run at once, one undo step each, rows under the answer, the quiet line with Undo [decision: here]
-- image-editor-assistant.md: The Artifact Canvas's Assistant tab: the panel's tab holder Layers | Assistant, the talk in it, the scope Selection or Canvas, the outline a line carries
+- image-editor-assistant.md: The Artifact Canvas's Assistant tab: the panel's tab holder Layers | Assistant, the talk in it, the scope Selection or Canvas, the outline a line carries [decision: decisions-made-product-335.md]
 - image-editor-attach.md: Artifact Canvas Attach to and Detach: l.att on the follower, the target's motion under its own keys, the rest carry, circles refused; menu, More, Path tab first, layers list mark [decision: decisions-made-product-80.md]
 - image-editor-blend-photo.md: A blend mode over a photo on the Artifact Canvas (ML4): blendHere(), the base fetched before the save, the premixed overlay, the measured differences [decision: decisions-made-product-251.md]
 - image-editor-blend.md: Artifact Canvas blend modes (ML3; over a photo ML4): l.blend and a group's gfx blend, M.blendTree(), stage mix-blend-mode, canvas globalCompositeOperation, the Blend row, the server
@@ -562,7 +562,7 @@
 - image-editor-clip-timeline.md: Editing clips on the tracks (V3): one row per source cut, trim, split, move, snapping, ripple, the length following the clips but never cutting another layer's motion (V3b) [decision: decisions-made-product-42.md]
 - image-editor-clip.md: The video layer (V2): type video, source in and out, start, speed, the frame at the playhead, its sound, Import of videos, the clip panel, video_files and video_upload
 - image-editor-colour-control.md: The Artifact Canvas's colour control in every panel (X.swatches, CP3): site and palette dots in two rows, the colour input dot, none, the code typed in the head
-- image-editor-content-sources.md: The Artifact Canvas's ready content: each source and licence (own, OFL, MIT, Unsplash, CC0), what Canva and others give, what was left out (illustrations, AI, Canva) [decision: decisions-made-product-114.md, decisions-made-product-251.md]
+- image-editor-content-sources.md: The Artifact Canvas's ready content: each source and licence (own, OFL, MIT, Unsplash, CC0), what Canva and others give, what was left out (illustrations, AI, Canva) [decision: decisions-made-product-114.md, decisions-made-product-251.md, decisions-made-product-336.md]
 - image-editor-content.md: The Artifact Canvas's ready content (AC4 to AC13): Site colours, text styles, Elements, Start from a design, Resize, frames, Unsplash, Tabler, Openverse; the rules and files [decision: decisions-made-product-114.md]
 - image-editor-crop.md: The Artifact Canvas's crop tool: geometry in the document, the rotated space, cover scale, crop mode with its undo and Cancel, ratios, handles, turns and flips, shape, output size, keys
 - image-editor-data-column-gone.md: A data layer whose table lost a column, or every column (#11353): what the layer's panel and the Data picker show
@@ -712,6 +712,7 @@
 - launch-journey-mail-line.md: The set-up card's mail line "SPF record found, DKIM record missing, DMARC record needs a look": its four keys of its own and why it does not use "{var:1} found" (#13080)
 - launch-journey-purpose-dialog.md: The dialog "What is this site for?" of the set-up card: its choice cards, how long "Later" keeps it away, "Choose" with nothing picked, a failed save, and the card head's own "steps done" key [decision: here]
 - launch-journey-setup-card.md: Dashboard card "Set up your site" (cards/launch.php): the launch_journey config_text row, the facts reader, "Do it", "Not for this site", "Hide set-up", the purpose dialog, General's purpose field [decision: here]
+- launch-journey-taxes-shipping.md: "Set up your site" and the go-live check: the step "Taxes and shipping" of a shop with no tax zone or shipping method, when it is listed, how it is finished; the sample methods' sentence
 - launch-journey.md: The site set-up journey as a whole: "Set up your site" card by purpose, go-live check, First week, Start here, hint lines, agency summary, GET /launch; its decisions and which file holds each part [decision: decisions-made-product-122.md, decisions-made-product-93.md, decisions-made-schema-46.md]
 - launch-summary-agency.md: The agency summary (SJ5): the "Agency summary" drawer (set-up card, Site Settings › General, bell), the customer's signed page launch_summary.php, text answers, the launch_answer bell line, withdraw [decision: here]
 - launch-summary-file-lines.md: An agency summary line asking for files (LS2): the drawer's "Answer" select, the customer's file field, upload checks, the private "From the customer" folder, remove, the bell's count
@@ -983,6 +984,7 @@
 - page-button-bar.md: The #button_bar strip under a screen's heading is the .pg-toolbar component: buttons as direct children, allowed wrappers, fields, the list filter select; Workspace screens' .ws-bar
 - page-ease-round.md: Create Page and Edit Page ease rounds (ER2, ES10, #15031): what stopped a first-time user, the type groups, card and group names, Layout Type under Advanced, one-line SEO help, what is left
 - page-edit-layout.md: Create Page and Edit Page: wide layout (form, sticky status and save bar columns, Summary card), rows hidden with d-none via pg_page_row(), bindPageTypePicker(), no fake popovers
+- page-form-button-labels.md: Page form: an empty button label (cart, express order, order form, affiliate sign up) stays empty; the placeholder names the words the site prints, in the site's language
 - page-form-count-defaults.md: Create/Edit Page and the designer's Page Type pane save an emptied or zero Photo Gallery column count or Form View Directory summary box as the form's default (4 / 30 / 5), not 0
 - page-form-group-names.md: Create/Edit Page type properties and the ERP accounts import: radio questions are legends, the custom form's two e-mail blocks are named by their switch
 - page-form-number-ranges.md: Page form Page Type Settings number boxes refused out of range by pg_page_form_number_errors() instead of cut by their columns; whole-number boxes use the integer mask [decision: here]
@@ -1083,6 +1085,7 @@
 - pg-fields-speech.md: Screen readers and panel combobox/chip fields (pg_fields.js v6): toggle name and value, listbox options, no-match line, hidden select out of Tab, focused chip deleted, named remove buttons
 - pg-ui-adapter.md: pgUI (assets/js/pg_ui.js), the panel's one door to Bootstrap's JavaScript on 5.3 and 6: kinds, promises, both event names, dialog markup, overlay host, readiness, the Bootstrap 6 bridge
 - phone-bars-one-row.md: Below 768 px a screen's buttons never pile: back arrow on the name line, a one-row head, one tools row that scrolls sideways, the rest behind ⋯; who walks the screens [decision: decisions-made-product-163.md]
+- phone-search-places.md: Every place that compares a phone number a person typed with a stored one: what each compares, whether any country's spelling finds the same number, and the one reader they share
 - phone-walk-2026-12-04.md: The walk of the main menu's 157 screens at 360 px (2026-12-04): what piles (the screen toolbar on 72), the tables, the issue holding each fault, what is left to walk
 - phone-width-rows.md: Phone-width fixes: v6 .input-group and .btn do not wrap (rate tiers, documents card, sign-in rows, product group default option), Login Region fields, inner clusters wrap, marketplace grid
 - picker-all-list-dialog.md: The picker dialog's All (PA2, #9201): opens on every item of the kind, paged on scroll, the All row and total, its own sort, Upload into, Show in its folder, the phone [decision: decisions-made-panel-7.md, decisions-made-panel-8.md, decisions-made-product-48.md]
@@ -1124,6 +1127,7 @@
 - product-group-ease-round.md: Ease round ER6 of Create and Edit Product Group: "Products to Include" searched by name, All / Chosen, the chosen products as tags; what stopped the job, what was left
 - product-group-screen-hunt.md: Bug hunt of the Product group screen (#17257): a long ID widening the products table, Edit's refused name not marked, Create's notice running markup; what read clean, what was left
 - product-group-shared-form.md: The product group create and edit screens share includes/forms/product_group_form.php: what it holds, what stays in the screens
+- product-list-no-zone.md: Products list: the No zone pill on a shippable product with no allowed zone, the view "Shippable Without a Zone", the one sentence of a store with no shipping zone at all [decision: here]
 - product-list-paging.md: The products list (view_products.php): views and their columns, the list table driver source, quick edit columns, bulk actions, search, barcode button, export
 - product-list-stock-views.md: Products list stock views: Inventory Quantity on out of stock, the "Running low" view and its threshold, "Add stock" opening them with quick edit on (?quick=1)
 - product-modify-dialog.md: Products list and product group Modify Selected is an in-page pgUI dialog (no popup); its fields belong to the page form, edit_products.php only takes the post
@@ -1179,8 +1183,9 @@
 - search-boxes-merge-census.md: Census (2026-12-22) of the two Ctrl+K searches, the panel's and the Workspace's: doors, finds, parts, access, what is built twice, what differs for a reason or none [decision: decisions-made-product-279.md]
 - search-boxes-merge-proposal.md: Proposal of the search boxes census (2026-12-22): one window for the panel's and the Workspace's Ctrl+K, one server list of record kinds, what stays apart, what the owner decided [decision: decisions-made-product-279.md]
 - search-window.md: The panel's search window (pg_search_window.js, pgSearchWindow()): what its caller hands in, the answer's shape, keys and states, how words are marked, its colour, who stands on it
+- secure-screens-forced-colours.md: The visitor screens of output_header_secure() in forced colours (high contrast) and in print with scripts off: what was seen, and why a full-page screenshot shows them in the wrong colours
 - secure-screens-without-script.md: The visitor screens of output_header_secure() (sign-in, confirm an address, a booking's page) with scripts off: light in a light and in a dark system, data-bs-theme="light" written by the server
-- segment-strip-phone.md: A segmented control (.pg-seg) with many or long buttons on a phone: wrap or scroll inside the page; the Rhythm part's stage buttons, the Order rhythm pill
+- segment-strip-phone.md: A segmented control (.pg-seg) by finger and on a phone: 44 px high segments by one shared rule, wrap or scroll inside the page; the Rhythm part's stage buttons, the Order rhythm pill
 - select-commit-on-pick.md: Selects that save, ask or move focus on change (AI tone, list quick edit, Edit Comment Publish) wait for a keyboard pick; the AI panel gives focus back after a request
 - send-once-screens.md: The panel screens that send once for longer than the window guard's 3 s (stock scans, refunds, exports, imports, SVG copies, ERP e-mails), and the symptom each one fixed.
 - sends-calendar-hunt.md: Bug hunt of Communication › Sends › Calendar (area 84, 2026-12-04): no fault found, what was read clean and why the pointers given were not faults
@@ -1308,6 +1313,7 @@
 - short-link-shared-form.md: The short link create and edit screens share includes/forms/short_link_form.php: what it holds, what stays in the screens
 - single-email-address-boxes.md: Panel boxes that hold one e-mail address refuse a broken one before the save writes anything, through pg_email_field_errors()
 - single-home-page.md: The site keeps one home page: Edit Page and the visual designer take the flag from every other page when they set it (pg_page_home_claim), page_home is written 'yes' or 'no', never ''
+- site-bottom-corner.md: What stands at the bottom of a site page (cookie window, round chat button, a kiosk's Exit button, short notices) and which gives way, so that each button can be tapped (#20024)
 - site-button-box-without-storage.md: The page editing box over a site page (get_page.php) where the browser refuses sessionStorage: the arrow holds its answer for the open page (#18045); how unguarded storage uses are searched
 - site-button-box.md: Editing buttons over a site page (get_page.php): top-right corner box in the page's colours (#3316), collapse arrow, open by default at every width (#11187), SEO panel and save pair under it [decision: decisions-made-panel.md]
 - site-by-touch.md: The public site under a finger (#18388): a classic Pop-up menu's first tap opens the sub-items, fields an iPhone does not zoom in on, a pop-up's close button, pinch zoom on sign-in screens

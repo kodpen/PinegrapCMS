@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php');
 
 function cart_saved_lines_test_source($file)
 {
@@ -78,4 +79,18 @@ function test_cart_saved_lines_recipient_leaves_the_placed_order()
 	$from = strpos($source, 'function pg_order_drop_saved_lines(');
 
 	pg_assert_contains('DELETE FROM ship_tos', substr($source, $from, strpos($source, "\n}\n", $from) - $from));
+}
+
+// A saved line of a product that was switched off was refused with one
+// message and then taken off with a second one by the pricing after it.
+function test_cart_saved_lines_outlive_a_product_that_is_switched_off()
+{
+	pg_assert_same(false, pg_cart_line_gone('9', '1', '0'), 'on sale, in the cart');
+	pg_assert_same(true, pg_cart_line_gone('9', '0', '0'), 'switched off, in the cart');
+	pg_assert_same(false, pg_cart_line_gone('9', '0', '1'), 'switched off, saved for later');
+	pg_assert_same(true, pg_cart_line_gone(null, null, '1'), 'deleted: a saved line cannot come back');
+	pg_assert_same(true, pg_cart_line_gone(null, null, '0'), 'deleted, in the cart');
+
+	pg_assert_contains("pg_cart_line_gone(\$order_items[\$key]['product_id'], \$order_items[\$key]['product_enabled'], \$order_items[\$key]['saved'])", cart_saved_lines_test_source('includes/fn/ecommerce.php'), 'the pricing asks it');
+	pg_assert_contains("pg_cart_line_gone(\$line['product_id'], \$line['enabled'], \$line['saved'])", cart_saved_lines_test_source('includes/fn/cart_product_changes.php'), 'and the check every cart page starts with');
 }

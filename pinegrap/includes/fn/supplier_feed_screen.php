@@ -953,7 +953,7 @@ function pg_supplier_feed_pull_button($feed, $mapping, $class)
  */
 function pg_supplier_feed_money_text($minor, $code)
 {
-    return trim(pg_format_number((int) $minor / 100, 2) . ' ' . $code);
+    return trim(pg_money_figure((int) $minor / 100, $code) . ' ' . $code);
 }
 
 /**

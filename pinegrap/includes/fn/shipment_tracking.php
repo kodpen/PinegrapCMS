@@ -402,6 +402,10 @@ function pg_shipment_tracking_apply($row, $decision)
         return false;
     }
 
+    // A bought label has left once the carrier reports on it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_correction.php');
+    $invoice_ship_date = pg_shipment_correction_invoice_date((int) $row['order_id']);
+
     $recorded = pg_shipment_record((int) $row['order_id'], (int) $row['ship_to_id'], (string) $row['number'], array(
         'source'        => 'carrier',
         'status'        => $decision['status'],
@@ -414,6 +418,8 @@ function pg_shipment_tracking_apply($row, $decision)
     }
 
     if (!$decision['delivered']) {
+        pg_shipment_correction_invoice_follow((int) $row['order_id'], $invoice_ship_date);
+
         return true;
     }
 
@@ -423,6 +429,7 @@ function pg_shipment_tracking_apply($row, $decision)
         : (string) db_value("SELECT type FROM orders WHERE id = '" . (int) $row['order_id'] . "'");
 
     pg_shipment_delivered((int) $row['ship_to_id'], $decision['at'], array('notify' => pg_shipment_tracking_notify($type)));
+    pg_shipment_correction_invoice_follow((int) $row['order_id'], $invoice_ship_date);
 
     log_activity(lang(array(
         'string' => '{var:1}: {var:2}',

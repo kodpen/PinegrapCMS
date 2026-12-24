@@ -31,11 +31,13 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/unspaced_text.php');
+
 /**
  * The scripts written without blanks between words: a name is looked for
  * anywhere in them, and one letter of them is a word.
  */
-define('WS_SEARCH_UNSPACED', '\p{Han}\p{Hiragana}\p{Katakana}\p{Thai}\p{Lao}\p{Khmer}\p{Myanmar}');
+define('WS_SEARCH_UNSPACED', PG_UNSPACED_LETTERS);
 
 /**
  * What is typed, as the words and quoted phrases that all have to be found.

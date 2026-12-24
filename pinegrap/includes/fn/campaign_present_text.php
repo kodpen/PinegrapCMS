@@ -21,6 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/access_ending_mails.php');
 
 /** Seconds a saved profile spends on its waiting campaigns; the send takes the rest. */
 define('PG_CAMPAIGN_PRESENT_SECONDS', 10);
@@ -65,7 +66,7 @@ function pg_campaign_present_fields_lost($action)
  */
 function pg_campaign_present_page_from_record($action)
 {
-    return in_array((string) $action, array('order_abandoned', 'order_review_request', 'email_campaign_sent', 'credit_issued', 'credit_expiring'), true)
+    return in_array((string) $action, array('order_abandoned', 'order_review_request', 'email_campaign_sent', 'credit_issued', 'credit_expiring', 'access_ending'), true)
         || (strncmp((string) $action, 'booking_', 8) === 0);
 }
 
@@ -165,6 +166,11 @@ function pg_campaign_present_language(array $row)
 
     $code = pg_tr_request_language(pg_campaign_present_body_language($row['format'], $row['body']));
 
+    // The order that sold the access names the language, whatever the body shows.
+    if ($row['action'] === 'access_ending') {
+        return pg_access_ending_language(db_value("SELECT legal_acceptance FROM orders WHERE id = '" . (int) $row['order_id'] . "'"));
+    }
+
     if (($code !== '') || ($row['format'] === 'html') || (strncmp($row['action'], 'booking_', 8) !== 0) || !($languages = pg_tr_served_languages())) {
         return $code;
     }
@@ -251,7 +257,7 @@ function pg_campaign_present_rows($condition, $limit)
  * from the record as it is now. Null when the record is gone.
  *
  * @param array $row
- * @return array|null fields, data
+ * @return array|null fields, data, person (a booking's: pg_booking_message_person())
  */
 function pg_campaign_present_action_data(array $row)
 {
@@ -261,6 +267,12 @@ function pg_campaign_present_action_data(array $row)
         $content = pg_credit_mail_content((int) $row['action_item_id']);
 
         return $content ? array('fields' => $content['fields'], 'data' => array('store_credit' => $content['card'])) : null;
+    }
+
+    if ($action === 'access_ending') {
+        $fields = pg_access_ending_present_fields((int) $row['order_id'], (int) $row['action_item_id']);
+
+        return $fields ? array('fields' => $fields, 'data' => array()) : null;
     }
 
     if (strncmp($action, 'booking_', 8) === 0) {
@@ -273,7 +285,11 @@ function pg_campaign_present_action_data(array $row)
         $values = pg_booking_message_values($booking, pg_booking_message_context($booking));
         $values['service'] = pg_tr_data_text($values['service']);
 
-        return array('fields' => pg_booking_mail_fields($values), 'data' => array('booking' => $booking));
+        return array(
+            'fields' => pg_booking_mail_fields($values),
+            'data'   => array('booking' => $booking),
+            'person' => pg_booking_message_person($booking),
+        );
     }
 
     if ($action === 'order_review_request') {
@@ -304,7 +320,7 @@ function pg_campaign_present_page_body(array $row, array $data)
     require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
 
     $script_base = URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY;
-    $body = (string) get_page_content($row['profile_page_id'], '', '', 'preview', true, $data);
+    $body = pg_mail_decode_merge_fields(get_page_content($row['profile_page_id'], '', '', 'preview', true, $data));
     // Drawn in a member of staff's request it carries nothing of their session.
     $body = pg_email_campaign_without_token($body, (string) ($_SESSION['software']['token'] ?? ''));
     $body = pg_auto_campaign_page_translated(pg_mail_merge_address_hrefs($body));
@@ -374,7 +390,7 @@ function pg_campaign_present_text(array $row, array &$drawn)
             return null;
         }
 
-        $subject = (string) $row['profile_subject'];
+        $subject = isset($action['person']) ? pg_booking_mail_subject($row['profile_subject'], $action['person']) : (string) $row['profile_subject'];
         $body = (string) $row['profile_body'];
 
         if ($html) {

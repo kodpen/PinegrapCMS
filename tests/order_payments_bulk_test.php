@@ -116,6 +116,8 @@ function pg_order_amount_currency($order, $base) { return $order['charged_curren
 function pg_order_cod_remainder($order) { return $order['total'] + $order['gift_card_short']; }
 function pg_order_erp_received($id) { return 0; }
 function pg_order_erp_returned($id) { return 0; }
+function pg_order_record_payment_plan(array $order) { return ($order['gift_card_short'] > 0) ? 'gift_card_short' : (($order['paid_at'] === 0) ? 'payment' : ''); }
+function pg_order_paid_mail_notice(array $order, $part, $sender = null) { return ($order['id'] === 4) ? 'none' : (($part === 'payment') ? 'email' : 'still_awaiting'); }
 function pg_audit_fetch($table, $id) { return array('id' => $id); }
 function pg_audit_record($action, $table, $id, $before) { $GLOBALS['audit'][] = $id; }
 function pg_order_record_payment($id, $user_id) {
@@ -253,6 +255,7 @@ function test_order_payments_bulk_review_writes_nothing()
 				'sums' => array('EUR' => array('count' => 1, 'amount' => 600), 'USD' => array('count' => 2, 'amount' => 500)),
 				'left' => array('cancelled' => array('1003'), 'gone' => array('99')),
 				'no_invoice' => array('1004'),
+				'mailed' => 2,
 			),
 			true,
 		), 'an order named twice is counted once');
@@ -321,4 +324,23 @@ function test_order_payments_bulk_fee_names_a_carrier_only_when_all_share_it()
 			$out[] = pg_order_payments_carrier(array(1, 2));
 		}'),
 		array('UPS', '', '', '', ''), 'one order without a parcel, two carriers, an unknown one, no parcel');
+}
+
+// The dialog counts the buyers a run e-mails: the run records a gift card
+// part and the order's own payment, so an order waiting for both gets one.
+function test_order_payments_bulk_says_who_is_told()
+{
+	$order = array('status' => 'complete', 'type' => '', 'total' => 5000, 'paid_at' => 0, 'gift_card_short' => 0, 'order_date' => time(),
+		'payment_method' => 'Offline Payment', 'transaction_id' => '', 'billing_email_address' => 'ada@example.test');
+	$sender = 'shop@example.test';
+
+	pg_assert_same(true, pg_order_payments_mails($order, $sender));
+	pg_assert_same(true, pg_order_payments_mails(array('gift_card_short' => 700) + $order, $sender), 'both parts are recorded');
+	pg_assert_same(false, pg_order_payments_mails(array('billing_email_address' => '') + $order, $sender));
+	pg_assert_same(false, pg_order_payments_mails(array('type' => 'marketplace') + $order, $sender));
+	pg_assert_same(false, pg_order_payments_mails($order, ''));
+
+	pg_assert_contains('its customer is told by e-mail', pg_order_payments_mail_text(3, 3));
+	pg_assert_contains('of 2 of these 3 orders', pg_order_payments_mail_text(3, 2));
+	pg_assert_contains('No customer is told by e-mail.', pg_order_payments_mail_text(3, 0));
 }

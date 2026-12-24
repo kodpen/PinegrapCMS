@@ -493,6 +493,9 @@ if (!$_POST) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketplace_pricing_settings.php');
     $marketplace_columns_in_file = pg_products_import_marketplace_columns($column_names) || mp_pricing_tax_columns($column_names) || $stock_positions;
     $marketplace_product_ids = array();
+    // The products of the file that were on sale before it, for what those
+    // it takes off sale go on being sold in.
+    $on_sale_before = array();
 
     $rows_not_amounts = array();
     $rows_price_too_large = array();
@@ -1130,6 +1133,10 @@ if (!$_POST) {
                     } else {
                         $product_rows[(int) $product_id] = $row_number;
 
+                        if ($enabled_column_exists && ((string) $row_2['enabled'] === '1')) {
+                            $on_sale_before[] = (int) $product_id;
+                        }
+
                         if ($row_changed) {
                             $product_updated_count ++;
                         } else {
@@ -1612,12 +1619,32 @@ if (!$_POST) {
         $liveform_view_products->add_warning(h(lang(array('string' => 'These columns were not recognised and were left out: {var:1}', 'vars' => array(pg_csv_headings_text($unknown_headings))))));
     }
 
+    $stock_forgotten = pg_stock_closed_forgotten_text();
+
+    if ($stock_forgotten !== '') {
+        $liveform_view_products->add_warning(h($stock_forgotten));
+    }
+
     if ($rows_left_alone) {
         $liveform_view_products->add_warning(implode('<br>', array_map('h', pg_csv_problem_list($rows_left_alone))));
     }
 
     if ($product_unchanged_count > 0) {
         $liveform_view_products->add_notice(lang(array('string' => '{var:1} {var:2} already held what the file says and were left as they are.', 'vars' => array($product_unchanged_count, lang('product(s)')))));
+    }
+
+    // Products the file took off sale that go on being sold: one sentence for
+    // the whole file, the bundles counted and never named.
+    if ($on_sale_before) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+        $off_sale_facts = pg_product_switched_off_facts($on_sale_before);
+        $off_sale_warning = pg_product_off_sale_sentence($off_sale_facts, true, true);
+
+        if ($off_sale_warning !== '') {
+            $liveform_view_products->add_warning((($off_sale_facts['products'] === 1)
+                ? lang('1 product was taken off sale.')
+                : lang(array('string' => '{var:1} products were taken off sale.', 'vars' => $off_sale_facts['products']))) . ' ' . $off_sale_warning);
+        }
     }
 
     // Display notices to tell the user what has been done. Redirect them to proper page.

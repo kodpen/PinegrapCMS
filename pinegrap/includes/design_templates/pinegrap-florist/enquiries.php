@@ -149,7 +149,7 @@ $enquiry_pages[] = array(
     'title'    => lang('Event Enquiry'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $record_comments(lang('There is a new message about your event enquiry')),
+    'comments' => $record_comments(pg_comment_mail_subject(lang('There is a new message about your event enquiry'), 'event', 'reference_code')),
     'tree'     => $page(array(
         $widget('event_detail'),
         $comments_section(lang('Messages'), 'event_messages'),
@@ -217,7 +217,7 @@ $enquiry_pages[] = array(
     'title'    => lang('Subscription Request'),
     'search'   => false,
     'sitemap'  => false,
-    'comments' => $record_comments(lang('There is a new message about your subscription')),
+    'comments' => $record_comments(pg_comment_mail_subject(lang('There is a new message about your subscription'), 'plan')),
     'tree'     => $page(array(
         $widget('subscription_detail'),
         $comments_section(lang('Messages'), 'subscription_messages'),

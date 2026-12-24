@@ -680,14 +680,7 @@
     }
 
     function formatDate(seconds) {
-        if (!seconds) {
-            return '';
-        }
-        try {
-            return new Intl.DateTimeFormat(doc.documentElement.lang || undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(seconds * 1000));
-        } catch (e) {
-            return new Date(seconds * 1000).toLocaleString();
-        }
+        return window.PGWsDates.text(seconds);
     }
 
     function hasFiles(event) {

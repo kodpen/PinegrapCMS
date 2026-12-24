@@ -36,7 +36,7 @@ $pg_sc_id = (isset($pg_sc_source['s']) && is_string($pg_sc_source['s'])) ? (int)
 $pg_sc_row = (($pg_sc_id > 0) && pg_subscriptions_ready())
     ? db_item("SELECT * FROM subscriptions WHERE id = '" . e($pg_sc_id) . "'")
     : null;
-$pg_sc_state = pg_subscription_card_link_state($pg_sc_source, defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '', $pg_sc_row ?: null, time());
+$pg_sc_state = pg_subscription_card_link_state($pg_sc_source, pg_encryption_key_own(), $pg_sc_row ?: null, time());
 
 // The site has no keys to ask the service with, or cannot open the stored
 // card: a second try would answer the same, so no button is shown.

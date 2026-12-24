@@ -21,6 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(__DIR__ . '/helpers/php_run.php');
 
 // The lists, each with a box that chooses from it: kind, setting, settings.
 function workspace_flow_box_lists_test_boxes()
@@ -35,6 +36,8 @@ function workspace_flow_box_lists_test_boxes()
 		'agents'      => array('agent', 'agent_id', array('prompt' => 'Look.')),
 		'mcp'         => array('mcp', 'server_id', array()),
 		'targets'     => array('start_action', 'target_id', array()),
+		'flows'       => array('start_flow', 'flow_id', array()),
+		'channels'    => array('post', 'channel_id', array('body' => 'Hello.')),
 	);
 }
 
@@ -53,11 +56,13 @@ function test_workspace_flow_box_lists_reasons()
 		'tables_edit' => array(array('none', 'data', array()), array('fit', 'data', array('misfit' => 'access')), array('fit', 'data', array('misfit' => 'columns'))),
 		'groups'      => array(array('person', '', array('may' => false)), array('person', '', array('staff' => false)), array('fit', 'groups', array('misfit' => 'rules')), array('none', 'groups', array())),
 		'mail_groups' => array(array('none', 'groups', array()), array('person', '', array('staff' => false))),
-		'list_pages'  => array(array('none', 'studio', array()), array('fit', 'studio', array('misfit' => 'pages'))),
+		'list_pages'  => array(array('none', 'studio', array()), array('fit', 'studio', array('misfit' => 'pages')), array('fit', 'studio', array('misfit' => 'record'))),
 		'reads'       => array(array('person', '', array())),
 		'agents'      => array(array('none', 'ws-agents', array()), array('fit', 'channels', array('misfit' => 'channel'))),
 		'mcp'         => array(array('none', 'ws-mcp', array()), array('fit', 'ws-mcp', array('misfit' => 'tools')), array('person', 'mcp', array('misfit' => 'account')), array('person', '', array('may' => false))),
 		'targets'     => array(array('none', '', array()), array('person', '', array('may' => false))),
+		'flows'       => array(array('none', 'flows', array())),
+		'channels'    => array(array('none', 'channels', array())),
 	);
 
 	pg_assert_same(array_keys(workspace_flow_box_lists_test_boxes()), array_keys($cases));
@@ -94,6 +99,13 @@ function test_workspace_flow_box_lists_choice()
 		pg_assert_same('12', ws_flow_box_choice(array('kind' => $box[0], 'config' => array($box[1] => 12) + $box[2]))['chosen']);
 	}
 
+	foreach (array('checkin', 'approval', 'mention') as $kind) {
+		pg_assert_same('channels', ws_flow_box_choice(array('kind' => $kind))['list'], $kind);
+	}
+
+	pg_assert_same('channels', ws_flow_box_choice(array('kind' => 'task_digest', 'config' => array('mode' => 'channel')))['list']);
+	pg_assert_same(null, ws_flow_box_choice(array('kind' => 'task_digest', 'config' => array('mode' => 'mine'))), 'each person their own tasks: no channel is needed');
+
 	foreach (array('row' => 'tables', 'row_get' => 'tables', 'row_set' => 'tables_edit') as $kind => $list) {
 		pg_assert_same($list, ws_flow_box_choice(array('kind' => $kind))['list'], $kind);
 	}
@@ -129,13 +141,23 @@ function test_workspace_flow_box_lists_problems()
 			})), $box[0]);
 
 			foreach ($texts as $text) {
-				pg_assert_false((bool) preg_match('/needs (the table|the contact group|the list page|the kind of record|the agent|the channel|the MCP server|the scheduled action)/', $text), $box[0] . ': ' . $text);
+				pg_assert_false((bool) preg_match('/needs (the table|the contact group|the list page|the kind of record|the agent|the channel|the MCP server|the scheduled action|the flow to start|a channel)/', $text), $box[0] . ': ' . $text);
 			}
 
 			pg_assert_same($plain, ws_flow_list_problems($plain, $graph, $viewer, function () {
 				return '';
 			}, true), $box[0] . ': nothing wrong, nothing changed');
 		}
+	}
+
+	// The boxes that need a channel each have a sentence of their own.
+	foreach (array('checkin', 'approval', 'mention') as $kind) {
+		$graph = ws_flow_graph_normalize(array('nodes' => array(array('id' => 'c', 'kind' => $kind)), 'edges' => array()));
+		$texts = array_column(ws_flow_list_problems(ws_flow_graph_check($graph), $graph, $viewer, function () {
+			return 'The reason.';
+		}, true), 'text');
+		pg_assert_false((bool) preg_grep('/needs (the|a) channel/', $texts), $kind);
+		pg_assert_same(1, count(preg_grep('/The reason\./', $texts)), $kind);
 	}
 
 	$graph = ws_flow_graph_normalize(array('nodes' => array(array('id' => 's', 'kind' => 'row')), 'edges' => array()));
@@ -169,6 +191,62 @@ function test_workspace_flow_box_lists_problems_left_out()
 	ws_flow_list_problems(array(), $graph, array('id' => 4, 'role' => 3, 'member' => true), $refusal, true);
 	ws_flow_list_problems(array(), $graph, null, $refusal, true);
 	pg_assert_same(array(), $asked);
+}
+
+// The flow a box is in is no choice of its own: its number goes along to
+// what is asked, from each place that lists a draft's problems.
+function test_workspace_flow_box_lists_own_flow()
+{
+	$graph = ws_flow_graph_normalize(array('nodes' => array(array('id' => 'b', 'kind' => 'start_flow')), 'edges' => array()));
+	$asked = null;
+
+	ws_flow_list_problems(array(), $graph, array('id' => 3, 'role' => 1, 'member' => true), function ($viewer, $list, $chosen, $flow_id) use (&$asked) {
+		$asked = array($list, $flow_id);
+
+		return '';
+	}, true, 41);
+	pg_assert_same(array('flows', 41), $asked);
+
+	foreach (array('ws_flow_draft_checks', 'ws_flow_save_check', 'ws_flow_publish_check') as $function) {
+		pg_assert_same(1, preg_match("/'ws_flow_list_refusal', null, \\(int\\) \\(?\\\$flow\\['id'\\]/", pg_test_function_source($function)), $function);
+	}
+
+	pg_assert_contains("(int) \$flow['id'] !== (int) \$flow_id", pg_test_function_source('ws_flow_list_items'));
+}
+
+// Started by somebody who joins a channel, a flow writes in the channel
+// joined: nothing is missing there.
+function test_workspace_flow_box_lists_channel_joined()
+{
+	$post = array('id' => 'p', 'kind' => 'post', 'config' => array('channel_id' => 0, 'body' => 'Welcome.'));
+	$asked = function ($start) use ($post) {
+		$lists = array();
+		$graph = ws_flow_graph_normalize(array('nodes' => array(array('id' => 's', 'kind' => $start), $post), 'edges' => array()));
+		ws_flow_list_problems(array(), $graph, array('id' => 3, 'role' => 1, 'member' => true), function ($viewer, $list) use (&$lists) {
+			$lists[] = $list;
+
+			return '';
+		}, true);
+
+		return $lists;
+	};
+
+	pg_assert_same(array(), $asked('join'));
+	pg_assert_same(array('channels'), $asked('manual'));
+}
+
+// A page that shows a single record beside its list: its feed is the
+// record's, so it is not offered; one whose record view has no feed is.
+function test_workspace_flow_box_lists_page_with_a_record()
+{
+	$out = pg_test_php_run(pg_test_function_source('ws_flow_records_pages') . "\n" . pg_test_function_source('ws_flow_records_pages_beside') . "\n" . <<<'PHP'
+function ws_flow_records_pages_found($fits = true) { return array_map(function ($id) { return array('id' => $id, 'name' => 'p' . $id, 'title' => ''); }, array(4, 9, 2, 7)); }
+function pg_sw_widget_pages($type) { return ($type === 'form_item_view') ? array(array('page_id' => '9'), array('page_id' => '2'), array('page_id' => '7'), array('page_id' => '30')) : array(); }
+function pg_sw_page_form_feed_widget($id) { return array(9 => array('type' => 'form_item_view'), 2 => array('type' => 'form_list_view'), 7 => null)[$id]; }
+echo json_encode(array(array_column(ws_flow_records_pages(), 'id'), array_column(ws_flow_records_pages(false), 'id'), array_column(ws_flow_records_pages_beside(), 'id')));
+PHP
+	);
+	pg_assert_same('[[4,2],[4,9,2,7],[9,7]]', trim(is_array($out) ? json_encode($out) : (string) $out));
 }
 
 // A table with no column that keeps what is written is no choice of a box
@@ -211,7 +289,7 @@ function test_workspace_flow_box_lists_notes()
 function test_workspace_flow_box_lists_one_wording()
 {
 	foreach (array('ws_step_row_check' => 'tables_edit', 'ws_step_row_get_check' => 'tables', 'ws_step_rows_get_check' => 'tables', 'ws_flow_row_check' => 'tables', 'ws_step_contact_group_check' => 'groups',
-		'ws_flow_mail_group_refusal_for' => 'mail_groups', 'ws_step_list_records_check' => 'list_pages', 'ws_step_record_get_check' => 'reads', 'ws_step_agent_check' => 'agents', 'ws_step_mcp_check' => 'mcp', 'ws_scheduled_action_input' => 'targets') as $function => $list) {
+		'ws_flow_mail_group_refusal_for' => 'mail_groups', 'ws_step_list_records_check' => 'list_pages', 'ws_step_record_get_check' => 'reads', 'ws_step_agent_check' => 'agents', 'ws_step_mcp_check' => 'mcp', 'ws_scheduled_action_input' => 'targets', 'ws_flow_chain_check' => 'flows') as $function => $list) {
 		pg_assert_contains("ws_flow_list_refusal(\$viewer, '" . $list . "',", pg_test_function_source($function), $function);
 	}
 
@@ -264,8 +342,59 @@ console.log(JSON.stringify([listWhere([], 0, empty, "Pick"), listWhere([], 12, e
 	// Every list the canvas draws is one the server speaks for.
 	preg_match_all("/listChoice\\('([a-z_]+)'|tableChoice\\(node, '([a-z_]+)'/", $js, $drawn);
 	$drawn = array_unique(array_filter(array_merge($drawn[1], $drawn[2])));
-	$lists = array_keys(workspace_flow_box_lists_test_boxes());
+	// The channel selects have a field of their own (channelChoice()).
+	$lists = array_values(array_diff(array_keys(workspace_flow_box_lists_test_boxes()), array('channels')));
 	sort($drawn);
 	sort($lists);
 	pg_assert_same($lists, $drawn);
+}
+
+// A channel select with nothing to choose: the reason in its place where a
+// channel is needed, under it where the box goes on without, and nothing
+// where "any channel" is an answer or a channel is chosen or offered.
+function test_workspace_flow_box_lists_channel_field()
+{
+	$js = str_replace("\r\n", "\n", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js'));
+	$parts = '';
+
+	foreach (array('noChannels', 'channelChoice') as $name) {
+		$part = preg_match('/\n    function ' . $name . '\([^)]*\) \{\n.*?\n    \}\n/s', $js, $match) ? $match[0] : '';
+		pg_assert_true($part !== '', $name . '() is in workspace_flow.js');
+		$parts .= $part;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgchan');
+	file_put_contents($file, $parts . '
+var BOOT = {}, lists = {};
+function stepLists() { return { lists: lists }; }
+function emptyList(label, why) { return "reason: " + why.text; }
+function field() { return { note: "" }; }
+function listNote(wrap, pick, text) { wrap.note = text; }
+function draw(options, chosen, optional) { var made = channelChoice("Channel", { options: { length: options } }, { channel_id: chosen }, optional); return (typeof made === "string") ? made : "select: " + made.note; }
+var out = [];
+function all() { out.push([draw(1, 0), draw(1, 0, true), draw(1, 0, "any"), draw(2, 0), draw(2, 5)]); }
+all();
+lists = { channels: { why: { text: "None." } } };
+all();
+BOOT = { channels: [{ kind: "public", archived: true }, { kind: "direct" }] };
+all();
+BOOT = { channels: [{ kind: "private" }] };
+all();
+console.log(JSON.stringify(out));');
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out);
+	@unlink($file);
+	$read = json_decode(implode('', $out), true);
+	$plain = array_fill(0, 5, 'select: ');
+	$said = array('reason: None.', 'select: None.', 'select: ', 'select: ', 'select: ');
+
+	pg_assert_same(array($plain, $said, $said, $plain), $read, implode("\n", array_slice($out, 0, 6)));
 }

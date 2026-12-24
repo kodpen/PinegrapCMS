@@ -183,6 +183,20 @@ function pg_install_region_build($country)
     ));
 }
 
+// A region with the word its documents name the tax by, where the country's tax
+// is not VAT, whether the region has a file or was built. A word the file holds
+// itself stays.
+function pg_install_region_tax_named($data)
+{
+    $name = isset($data['country'], $data['config']) ? pg_country_tax_name($data['country']) : '';
+
+    if (($name !== '') && !isset($data['config']['erp_tax_name'])) {
+        $data['config']['erp_tax_name'] = array('string' => $name);
+    }
+
+    return $data;
+}
+
 // The region a site in this country starts with: the country's own file, else
 // one built for it, in the time zone given. Without a time zone a file keeps
 // the one it has, letter for letter. An empty array for a country the table
@@ -196,7 +210,7 @@ function pg_install_region_for_country($country, $timezone = '')
     }
 
     $region = pg_install_region_name($country);
-    $data = ($region !== '') ? pg_install_region_data($region) : pg_install_region_build($country);
+    $data = pg_install_region_tax_named(($region !== '') ? pg_install_region_data($region) : pg_install_region_build($country));
 
     if (isset($data['config']['timezone']) && (($region === '') || (is_string($timezone) && (trim($timezone) !== '')))) {
         $data['config']['timezone'] = pg_install_region_timezone($timezone, $data['config']['timezone']);

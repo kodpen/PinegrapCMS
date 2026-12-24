@@ -800,14 +800,7 @@ function pg_customer_rhythm_stage_strip($stage, array $labels)
         $items .= '<a class="pg-seg-item' . (($stage === $key) ? ' is-active" aria-current="true"' : '"') . ' href="' . h('view_customer_report.php?part=rhythm' . (($key !== '') ? '&stage=' . $key : '')) . '#pg_rhythm_list_title">' . h($label) . '</a>';
     }
 
-    return '<style>@layer custom {
-        @media (hover: none), (pointer: coarse) {
-            .pg-rhythm-stages > .pg-seg-item {
-                min-height: 44px;
-            }
-        }
-    }</style>
-            <div class="pg-seg pg-seg-wrap pg-rhythm-stages mb-3" role="group" aria-label="' . h(lang('Stage')) . '">' . $items . '</div>';
+    return '<div class="pg-seg pg-seg-wrap mb-3" role="group" aria-label="' . h(lang('Stage')) . '">' . $items . '</div>';
 }
 
 /**

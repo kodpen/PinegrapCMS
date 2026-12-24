@@ -48,7 +48,7 @@ function test_address_book_remove_question_page()
 	$html = pg_address_book_remove_question('/pinegrap/remove_recipient.php?id=7&send_to=%2Fa', 'O\'Hara & <b>Co</b>', '/a?x=1&y=2');
 
 	pg_assert_contains('<form method="post" action="/pinegrap/remove_recipient.php?id=7&amp;send_to=%2Fa"', $html);
-	pg_assert_contains('<noscript><style>:root{color-scheme:light}', $html, 'readable in a dark browser without scripts');
+	pg_assert_same(false, strpos($html, '<noscript>'), 'the secure page is light without scripts by itself');
 	pg_assert_contains('name="token"', $html);
 	pg_assert_contains('O&#039;Hara &amp; &lt;b&gt;Co&lt;/b&gt;', $html);
 	pg_assert_contains('href="/a?x=1&amp;y=2"', $html);

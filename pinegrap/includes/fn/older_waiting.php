@@ -45,12 +45,7 @@ function pg_older_orders_sql($since, $to_ship)
  */
 function pg_older_orders_url($oldest, $since)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
-
-    return pg_dashboard_list_url('view_orders.php', array(
-        'reset' => 'true',
-        'type'  => 'any',
-        'quick' => 'to_ship'), (int) $oldest, (int) $since - 1);
+    return pg_order_to_ship_list_url((int) $oldest, (int) $since - 1);
 }
 
 /**
@@ -80,7 +75,7 @@ function pg_older_orders_line($since)
         if (is_array($kept) && (($kept['since'] ?? 0) === $since) && (($kept['at'] ?? 0) > (time() - 60)) && (($kept['at'] ?? 0) <= time())) {
             $read[$since] = array('count' => (int) ($kept['count'] ?? 0), 'oldest' => (int) ($kept['oldest'] ?? 0));
         } else {
-            $row = db_item(pg_older_orders_sql($since, pg_order_list_quick_sql('to_ship', date('Y-m-d'), pg_schema_has('orders', 'paid_at'), pg_shipment_rows_ready())));
+            $row = db_item(pg_older_orders_sql($since, pg_order_quick_to_ship_sql()));
             $read[$since] = array('count' => (int) ($row['n'] ?? 0), 'oldest' => (int) ($row['oldest'] ?? 0));
 
             if (isset($_SESSION)) {

@@ -135,6 +135,10 @@ function test_install_country_field_sentence()
 	pg_assert_same(array(), $said(pg_install_country_sentence($tax, 1)));
 	pg_assert_contains(pg_install_country_rate('19.000'), pg_install_country_sentence($tax, 1));
 	pg_assert_contains(lang('sample shipping methods'), pg_install_country_sentence($tax, 3));
+	pg_assert_contains(pg_install_country_rate('19.000') . ' GST', pg_install_country_sentence($tax, 1, 'AU'));
+	pg_assert_true(strpos(pg_install_country_sentence($tax, 1, 'AU'), lang('VAT')) === false, 'GST is not called VAT');
+	pg_assert_same(pg_install_country_sentence($tax, 1), pg_install_country_sentence($tax, 1, 'DE'));
+	pg_assert_contains('GST', pg_install_country_sentence(array('where' => 'part') + $tax, 1, 'IN'));
 	pg_assert_contains('Bland', pg_install_country_sentence(array('rate' => '8.250', 'where' => 'state', 'state' => 'Bland'), 1));
 }
 
@@ -149,7 +153,7 @@ function test_install_country_field_line_follows_the_region_files()
 		$region = pg_install_region_data(basename($file, '.php'));
 		$row = $starts['countries'][$region['country']];
 
-		pg_assert_same(pg_install_country_sentence(pg_install_country_tax($region), pg_install_country_shipping($region)), $starts['sentences'][$row[2]], basename($file) . ': its tax and shipping');
+		pg_assert_same(pg_install_country_sentence(pg_install_country_tax($region), pg_install_country_shipping($region), $region['country']), $starts['sentences'][$row[2]], basename($file) . ': its tax and shipping');
 
 		if ($region['tax_zones']) {
 			pg_assert_true(pg_install_country_tax($region) !== null, basename($file) . ': a tax the file holds is named');

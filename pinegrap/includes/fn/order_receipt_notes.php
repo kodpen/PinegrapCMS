@@ -5,7 +5,8 @@
  * What an order's receipt adds to its lines, on the receipt page, in its
  * plain text and in the receipt e-mail: for a line that sells a membership
  * the member number and where the membership is opened, and for a
- * subscription no card was saved for, that it will not renew by itself; for a
+ * subscription no card was saved for, that it will not renew by itself, or
+ * whose card was saved without a payment, when it is first charged; for a
  * booking's deposit the service, day and hour it holds, and for a bundle the
  * products it held when it was sold. The second is told to the store too: a bell row, an activity log line and the
  * order screen's notice.
@@ -23,6 +24,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
 
 /**
  * Whether the subscription an order sold will not renew: the store charges
@@ -155,19 +157,43 @@ function pg_order_receipt_member_after($contact, array $lines, $reference_code, 
  * Remembers that this request kept a card for an order without a payment,
  * or asks it: the subscription rows are written after the receipt e-mail.
  *
- * @param int  $order_id
- * @param bool $saved    true to set it
- * @return bool
+ * @param int    $order_id
+ * @param bool   $saved      true to set it
+ * @param string $card_last4 the card's last four digits, '' when not known
+ * @return string|null the digits kept with it, null for no such card
  */
-function pg_order_receipt_card_saved($order_id, $saved = false)
+function pg_order_receipt_card_saved($order_id, $saved = false, $card_last4 = '')
 {
     static $orders = array();
 
     if ($saved) {
-        $orders[(int) $order_id] = true;
+        $orders[(int) $order_id] = (preg_match('/^[0-9]{4}$/', (string) $card_last4) === 1) ? (string) $card_last4 : '';
     }
 
-    return isset($orders[(int) $order_id]);
+    return $orders[(int) $order_id] ?? null;
+}
+
+/**
+ * What the receipt says of a card the order saved without a payment: that
+ * nothing was charged, the card, and what its first renewals will charge.
+ *
+ * @param int $order_id
+ * @return string plain text, '' for an order that saved none
+ */
+function pg_order_receipt_card_saved_text($order_id)
+{
+    $now_saved = pg_order_receipt_card_saved($order_id);
+    $saved = ($now_saved !== null) ? array('last4' => $now_saved, 'rows' => array()) : pg_subscription_card_saved_of_order($order_id);
+
+    if ($saved === null) {
+        return '';
+    }
+
+    list($money, $date) = pg_subscription_card_saved_formats($order_id);
+
+    return pg_subscription_card_saved_receipt_words(
+        pg_subscription_card_saved_renewals($order_id, pg_subscription_card_saved_lines($order_id), $saved['rows'], time()),
+        $saved['last4'], $money, $date);
 }
 
 /**
@@ -223,7 +249,7 @@ function pg_order_receipt_no_renewal($order_id, $lines = null)
 
     $driver = pg_payment_order_driver((string) $order['payment_method']);
 
-    $card_saved = pg_order_receipt_card_saved($order_id)
+    $card_saved = (pg_order_receipt_card_saved($order_id) !== null)
         || (pg_subscriptions_ready() && ((int) db_value("SELECT COUNT(*) FROM subscriptions WHERE order_id = '$order_id'") > 0))
         || ((int) db_value("SELECT COUNT(*) FROM order_items WHERE (order_id = '$order_id') AND (recurring_profile_id <> '')") > 0);
 
@@ -235,6 +261,7 @@ function pg_order_receipt_no_renewal($order_id, $lines = null)
  *
  * @param int $order_id
  * @return array members (pg_order_receipt_member_lines()), no_renewal (bool),
+ *               card_saved (pg_order_receipt_card_saved_text()),
  *               booking (pg_booking_deposit_of_order(), null for none),
  *               contents (pg_bundle_order_contents())
  */
@@ -242,13 +269,14 @@ function pg_order_receipt_notes($order_id)
 {
     $order_id = (int) $order_id;
     $lines = pg_order_receipt_note_lines($order_id);
-    $notes = array('members' => array(), 'no_renewal' => false, 'booking' => pg_booking_deposit_of_order($order_id), 'contents' => pg_bundle_order_contents($order_id));
+    $notes = array('members' => array(), 'no_renewal' => false, 'card_saved' => '', 'booking' => pg_booking_deposit_of_order($order_id), 'contents' => pg_bundle_order_contents($order_id));
 
     if ($lines === array()) {
         return $notes;
     }
 
     $notes['no_renewal'] = pg_order_receipt_no_renewal($order_id, $lines);
+    $notes['card_saved'] = pg_subscription_checkout_priced_lines($lines) ? pg_order_receipt_card_saved_text($order_id) : '';
 
     if (pg_order_access_membership_units($lines) === 0) {
         return $notes;
@@ -418,7 +446,7 @@ function pg_order_receipt_member_words(array $note)
 function pg_order_receipt_layout_messages(array $notes, $own_code)
 {
     $messages = array();
-    $text = pg_order_receipt_no_renewal_text($notes);
+    $text = pg_order_receipt_renewal_text($notes);
 
     if ($text !== '') {
         $messages['no_renewal'] = '<p>' . h($text) . '</p>';
@@ -454,12 +482,24 @@ function pg_order_receipt_page_messages(array $notes, $page_id)
         return pg_order_receipt_layout_messages($notes, null);
     }
 
+    return pg_order_receipt_layout_messages($notes, pg_order_receipt_page_layout($page_id));
+}
+
+/**
+ * The layout file of its own that render_layout() is about to include for a
+ * page.
+ *
+ * @param int $page_id
+ * @return string|null null when the generated layout draws the page
+ */
+function pg_order_receipt_page_layout($page_id)
+{
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
 
     $modified = (int) db_value("SELECT layout_modified FROM page WHERE page_id = '" . (int) $page_id . "'");
     $file = pg_layout_own_file(LAYOUT_DIRECTORY_PATH, $page_id, $modified, pg_hosted());
 
-    return pg_order_receipt_layout_messages($notes, ($file === '') ? null : (string) file_get_contents($file));
+    return ($file === '') ? null : (string) file_get_contents($file);
 }
 
 /**
@@ -471,6 +511,21 @@ function pg_order_receipt_page_messages(array $notes, $page_id)
 function pg_order_receipt_no_renewal_text(array $notes)
 {
     return !empty($notes['no_renewal']) ? lang('The subscription in this order will not renew by itself.') : '';
+}
+
+/**
+ * What the receipt says about the renewals of an order that charged nothing:
+ * that there are none, or the card that was saved for them and when it is
+ * charged.
+ *
+ * @param array $notes pg_order_receipt_notes()
+ * @return string plain text, '' for none
+ */
+function pg_order_receipt_renewal_text(array $notes)
+{
+    $text = pg_order_receipt_no_renewal_text($notes);
+
+    return ($text !== '') ? $text : (string) ($notes['card_saved'] ?? '');
 }
 
 /**

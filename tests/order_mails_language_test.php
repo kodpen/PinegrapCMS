@@ -46,11 +46,55 @@ function test_order_mails_language_order_cancellation()
 
 	pg_assert_contains("db_value(\"SELECT legal_acceptance FROM orders WHERE id = '\" . \$order_id . \"'\")", pg_test_function_source($function), 'the kept language is read');
 
-	foreach (array('$amount_str = ', '$subject = lang(', '$parts_rows = ', "lang('Cancellation reason')", "lang('Order Cancelled')") as $inside) {
+	foreach (array('$amount_str = ', '$subject = lang(', '$parts_rows = ', '$reason_text = pg_order_cancel_reason_text($reason);', "lang('Cancellation reason')", "lang('Order Cancelled')") as $inside) {
 		order_mails_language_test_inside($function, $holder, $inside, $inside);
 	}
 
 	order_mails_language_test_inside($function, "return array('subject' => \$subject, 'body' => \$body);\n    });", 'return email(', 'sent after the request has its language back');
+}
+
+// A reason of the software's own is worded in the language held, a typed one
+// is never touched, not even when it is a function's name.
+function test_order_mails_language_cancellation_reason_text()
+{
+	$own = function () {
+		return trim(lang('The full amount was refunded.') . ' ' . 'Bitte entschuldigen Sie.');
+	};
+	$read = function ($language, $reason) {
+		return pg_tr_hold_language($language, function () use ($reason) {
+			return pg_order_cancel_reason_text($reason);
+		});
+	};
+
+	pg_assert_same('Der gesamte Betrag wurde erstattet. Bitte entschuldigen Sie.', $read('de', $own), 'the buyer\'s e-mail');
+	pg_assert_same('Tutarın tamamı iade edildi. Bitte entschuldigen Sie.', $read('tr', $own), 'the order\'s record');
+	pg_assert_same('Tutarın tamamı iade edildi.', $read('de', ' Tutarın tamamı iade edildi. '), 'a typed text');
+	pg_assert_same('phpversion', $read('de', 'phpversion'), 'a typed word is not run');
+	pg_assert_same('', $read('de', ''));
+	pg_assert_same(500, mb_strlen($read('de', function () {
+		return str_repeat('ü', 600);
+	})), 'as long as the column');
+}
+
+// The record takes the panel's words, and every caller with a sentence of its
+// own hands over its builder, not the finished text.
+function test_order_mails_language_cancellation_reason_callers()
+{
+	$cancel = pg_test_function_source('process_order_cancellation_locked');
+
+	pg_assert_contains("\$reason = pg_staff_lang(function () use (\$mail_reason) {\n        return pg_order_cancel_reason_text(\$mail_reason);", $cancel, 'the panel\'s language');
+	pg_assert_contains('_send_order_cancellation_email($order, $mail_reason, $refund_status_outcome)', $cancel, 'the e-mail words it itself');
+
+	$callers = array(
+		'view_order.php' => "/function \(\) use \(\\\$refund_mail\) \{\s+return trim\(lang\('The full amount was refunded\.'\)/",
+		'job.php' => "/\\\$cancel_reason = function \(\) use \(\\\$cancel_days\) \{\s+return lang\(array\('string' => 'Cancelled automatically: bank transfer/",
+		'includes/api/resources/orders.php' => "/: function \(\) use \(\\\$app\) \{\s+return lang\(array\('string' => 'Cancelled through the API by/",
+		'includes/workspace/changes.php' => "/\\\$reason = function \(\) \{\s+return ws_change_sentence\('Cancelled in the Workspace, on/",
+	);
+
+	foreach ($callers as $file => $pattern) {
+		pg_assert_same(1, preg_match($pattern, (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file)), $file);
+	}
 }
 
 // The four e-mails about a return: words, reason, amount and product names.

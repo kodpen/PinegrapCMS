@@ -635,6 +635,12 @@ if (!$_POST) {
                         if ($off_sale_warning !== '') {
                             $liveform->add_warning($off_sale_warning);
                         }
+
+                        $stock_forgotten = pg_stock_closed_forgotten_text();
+
+                        if ($stock_forgotten !== '') {
+                            $liveform->add_warning(h($stock_forgotten));
+                        }
                     }
                 } elseif (!$price_value_refused) {
                     // Nothing was chosen: the list comes back with a word

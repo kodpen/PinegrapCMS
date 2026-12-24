@@ -13,7 +13,9 @@
  *   GET volunteer_certificate.php?code=<code>
  *       the public check of a code, typed in the form or scanned from the QR
  *
- * Both are limited per address by the volunteer page's rate.
+ * Both are limited per address by the volunteer page's rate. The firm is
+ * named as it was called when the period's last day ended
+ * (pg_company_name_at()); the logo is today's.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -25,6 +27,7 @@ include('init.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_signup.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/volunteer_certificate.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_volunteer_hours.php');
 
 // A code in the address is not passed on as the referrer, kept by a proxy
@@ -78,6 +81,7 @@ if ($vf_throttled) {
         if ($vf_note !== '') {
             $vf_body = '<div class="pg-certificate-tools">' . $vf_form . '</div>' . $vf_box(lang('Certificate'), '<p class="mb-0">' . h($vf_note) . '</p>');
         } else {
+            $vf_site = pg_company_name_at(pg_company_day_end($vf_period['to']));
             $vf_logo = (defined('ORGANIZATION_LOGO') && function_exists('pg_resolve_config_image')) ? pg_resolve_config_image(ORGANIZATION_LOGO) : null;
             $vf_body = '<div class="pg-certificate-tools">' . $vf_form . '</div>'
                 . pg_volunteer_certificate_html(array(
@@ -101,6 +105,7 @@ if ($vf_throttled) {
             $vf_status = 404;
             $vf_result = '<div class="alert theme-warning" role="alert">' . h(lang('No certificate has this code.')) . '</div>';
         } else {
+            $vf_site = pg_company_name_at(pg_company_day_end($vf_found['to']));
             $vf_result = '<div class="alert theme-success" role="status">' . h(lang('This certificate is valid.')) . '</div>'
                 . '<dl class="pg-certificate-found">'
                 . '<dt>' . h(lang('Name')) . '</dt><dd>' . h($vf_found['name']) . '</dd>'

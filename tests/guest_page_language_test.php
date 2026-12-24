@@ -436,7 +436,7 @@ function test_guest_page_language_what_others_read()
 	}
 
 	pg_assert_contains('pg_site_lang(', pg_test_function_source('pg_proto_verdict_receipt'));
-	pg_assert_contains('pg_site_lang(', pg_test_function_source('pg_privacy_link_resend'));
+	pg_assert_contains('pg_tr_hold_language(pg_privacy_request_language(', pg_test_function_source('pg_privacy_link_resend'));
 }
 
 // A page opened in one of the site's other languages posts to itself and

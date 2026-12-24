@@ -460,14 +460,15 @@ function ws_assist_never_has($never, $type, $id)
  * 6. A change of tier 3 (a deletion, a money field, an order's status) is
  *    read only unless the box's "Changes that cannot be undone" is on, and
  *    proposed unless the site's is on too.
- * 7. Publishing is proposed at most unless the box's "May publish" is on.
+ * 7. Publishing is proposed at most unless the box's "May publish" is on;
+ *    what only a person applies (a new product put on sale) always is.
  * 8. Outside "Hours changes may be applied": proposed at most.
  *
  * @param array $facts may_read, may_change, never (bool), kind_level,
  *                     action_level, inside (bool), ceiling, action, tier
  *                     (int; not given: 3 for a deletion, else 2),
  *                     tier3_box, tier3_site, hours_open (bool; not given:
- *                     open), publishes, may_publish (bool)
+ *                     open), publishes, may_publish, person (bool)
  * @return string off | read | propose | apply
  */
 function ws_assist_gate_answer($facts)
@@ -503,6 +504,11 @@ function ws_assist_gate_answer($facts)
 
     // Line seven: publishing waits for a person unless "May publish" is on.
     if (!empty($facts['publishes']) && empty($facts['may_publish'])) {
+        $level = ws_assist_level_min($level, 'propose');
+    }
+
+    // And what only a person applies, whatever the box allows.
+    if (!empty($facts['person'])) {
         $level = ws_assist_level_min($level, 'propose');
     }
 

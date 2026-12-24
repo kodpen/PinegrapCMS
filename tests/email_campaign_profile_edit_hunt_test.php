@@ -42,7 +42,7 @@ function test_email_campaign_profile_group_options_use_the_label()
 // import and the API refused them, the form saved them.
 function test_email_campaign_profile_credit_actions_need_commerce()
 {
-	foreach (array('order_completed', 'product_ordered', 'subscription_renewed', 'credit_issued', 'credit_expiring') as $action) {
+	foreach (array('order_completed', 'product_ordered', 'subscription_renewed', 'credit_issued', 'credit_expiring', 'access_ending') as $action) {
 		pg_assert_same(true, pg_email_campaign_profile_action_needs_commerce($action), $action);
 	}
 

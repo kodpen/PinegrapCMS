@@ -370,8 +370,7 @@ function test_picture_line_is_carried_to_the_cards()
 	pg_assert_same(null, ws_talk_change_card(array('id' => 1, 'type' => 'product', 'action' => 'update', 'status' => 'pending'), '')['picture']);
 }
 
-// The new product's form: no input for what the drawer cannot draw or what
-// a create refuses ("set once the product is made").
+// The new product's form: no input for what the drawer cannot draw.
 function test_quick_create_leaves_out_what_a_new_product_does_not_take()
 {
 	pg_assert_same(array_merge(ws_pr_field_names(), ws_pf_all_names()), ws_quick_create_left_out('product'));

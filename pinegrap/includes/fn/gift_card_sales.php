@@ -103,8 +103,9 @@ function pg_gift_card_order_sold($order, $items)
  * read the subtotal; 0 where the rate is not known).
  *
  * @param string $orders_sql a SELECT of the picked orders' ids
- * @return array order id => array order_date (unix time), sold; only the
- *               orders that hold a gift card line
+ * @return array order id => array order_date (unix time), sold, and
+ *               sold_charged, the same in minor units of the order's own
+ *               currency; only the orders that hold a gift card line
  */
 function pg_gift_card_sales($orders_sql)
 {
@@ -136,10 +137,12 @@ function pg_gift_card_sales($orders_sql)
 
         foreach ((array) db_items("SELECT orders.* FROM orders WHERE orders.id IN (" . $in . ") ORDER BY orders.id ASC") as $order) {
             $id = (int) $order['id'];
+            $sold = pg_gift_card_order_sold($order, $items[$id] ?? array());
 
             $sales[$id] = array(
                 'order_date' => (int) $order['order_date'],
-                'sold' => pg_order_base_amount(pg_gift_card_order_sold($order, $items[$id] ?? array()), $order),
+                'sold' => pg_order_base_amount($sold, $order),
+                'sold_charged' => $sold,
             );
         }
     }
