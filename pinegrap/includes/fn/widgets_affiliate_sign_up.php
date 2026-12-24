@@ -191,7 +191,9 @@ function pg_aff_sign_up_mail($automatic, $was_approved)
  * code it has: its links, the group offer's key code and its commissions
  * carry that code, and a new one would leave them with no affiliate. So
  * does an affiliate who was switched off and applies again, when the code
- * has earned. A pending or new applicant writes the posted code. Pure.
+ * has earned. An applicant who waits for approval may post another code; an
+ * empty box keeps the stored one. A new applicant writes the posted code.
+ * Pure.
  *
  * @param mixed $posted   the posted affiliate_code
  * @param mixed $stored   contacts.affiliate_code, null without a contact
@@ -201,7 +203,66 @@ function pg_aff_sign_up_mail($automatic, $was_approved)
  */
 function pg_aff_kept_code($posted, $stored, $approved, $earned = false)
 {
-    return pg_aff_code_is_kept($stored, $approved, $earned) ? trim((string) $stored) : (string) $posted;
+    $stored_code = trim((string) $stored);
+
+    if (pg_aff_code_is_kept($stored, $approved, $earned) || (($stored_code !== '') && (trim((string) $posted) === ''))) {
+        return $stored_code;
+    }
+
+    return (string) $posted;
+}
+
+/**
+ * Whether the contact's affiliate application waits for the staff: it has an
+ * affiliate name and a code and is not approved. A code that has earned
+ * belongs to an affiliate who was switched off, not to an applicant. Pure.
+ *
+ * @param array|null $contact contacts columns and affiliate_earned
+ *                            (pg_aff_code_earned()), null without a contact
+ * @return bool
+ */
+function pg_aff_is_waiting($contact)
+{
+    return is_array($contact)
+        && (trim((string) ($contact['affiliate_name'] ?? '')) !== '')
+        && (trim((string) ($contact['affiliate_code'] ?? '')) !== '')
+        && ((int) ($contact['affiliate_approved'] ?? 0) !== 1)
+        && empty($contact['affiliate_earned']);
+}
+
+// What the form says above itself to an applicant who waits for approval.
+function pg_aff_waiting_notice()
+{
+    return lang('We received your application. We will write to you when it is approved.');
+}
+
+/**
+ * Whether a sent form holds the application the contact already has, box by
+ * box: such a send asks the staff nothing new. Pure.
+ *
+ * @param array|null $contact contacts columns before the save
+ * @param array      $posted  control name => posted value
+ * @return bool
+ */
+function pg_aff_same_application($contact, $posted)
+{
+    if (!is_array($contact)) {
+        return false;
+    }
+
+    foreach (pg_aff_prefill($contact) as $name => $value) {
+        $sent = (string) ($posted[$name] ?? '');
+
+        if ($name === 'affiliate_website') {
+            $sent = pg_aff_website_box($sent);
+        }
+
+        if (trim($value) !== trim($sent)) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 /**
@@ -499,23 +560,29 @@ function _render_system_widget_affiliate_sign_up_form($tree_json, $widget_id, $c
         return _pg_member_apply_tokens($rendered, array('__submit_button_label' => '', '__terms_url' => ''));
     }
     $names = array_keys(pg_aff_prefill(null));
+    // The viewer's own contact: nobody's in an e-mail body or for a
+    // signed-out visitor (a Preview's included), the sample account's in
+    // a Preview, else the account of the session's user id. The session's
+    // username is a copy taken at sign-in that a rename leaves stale.
+    $contact = null;
+    if ($mode !== 'background' && _pg_acct_signed_in()) {
+        if (pg_preview_as_viewer()['sample']) {
+            $contact = pg_preview_as_sample_account()['contact'];
+        } elseif (($user_id = pg_session_user_id(isset($_SESSION) ? $_SESSION : null)) > 0) {
+            $contact = db_item("SELECT contacts.* FROM user LEFT JOIN contacts ON contacts.id = user.user_contact
+                WHERE user.user_id = '" . (int)$user_id . "'");
+        }
+    }
+    if (is_array($contact)) {
+        $contact['affiliate_earned'] = pg_aff_code_earned($contact['affiliate_code'] ?? '');
+    }
+    // An application that waits is told so, and its button changes it.
+    $waiting = pg_aff_is_waiting($contact);
+    if ($waiting) {
+        $label = lang('Update application');
+        if (!$lf->check_form_errors()) $lf->add_notice(pg_aff_waiting_notice());
+    }
     if (!$lf->field_in_session('submit')) {
-        // The viewer's own contact: nobody's in an e-mail body or for a
-        // signed-out visitor (a Preview's included), the sample account's in
-        // a Preview, else the account of the session's user id. The session's
-        // username is a copy taken at sign-in that a rename leaves stale.
-        $contact = null;
-        if ($mode !== 'background' && _pg_acct_signed_in()) {
-            if (pg_preview_as_viewer()['sample']) {
-                $contact = pg_preview_as_sample_account()['contact'];
-            } elseif (($user_id = pg_session_user_id(isset($_SESSION) ? $_SESSION : null)) > 0) {
-                $contact = db_item("SELECT contacts.* FROM user LEFT JOIN contacts ON contacts.id = user.user_contact
-                    WHERE user.user_id = '" . (int)$user_id . "'");
-            }
-        }
-        if (is_array($contact)) {
-            $contact['affiliate_earned'] = pg_aff_code_earned($contact['affiliate_code'] ?? '');
-        }
         $values = pg_aff_prefill($contact);
     } else {
         $values = array();

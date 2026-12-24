@@ -13,6 +13,7 @@
 - address-line-widths-step.md: Upgrade step that widens Address 1 and Address 2 of orders, recipients, address book and contacts from 50 to 255; pg_address_line_length() says the limit, 50 until all ten are wide; measured times [decision: decisions-made-schema-80.md]
 - address-not-shipped-to-hunt.md: Bug hunt of a buyer whose address no shipping method covers (2026-12-23): checks on a finished recipient, the recipient asked next, the arrival date blamed, the designer cart's Checkout
 - address-text-lengths.md: How long a name, address or phone may be on the checkout, the address book and the profile, who checks it, and what a marketplace address longer than 50 characters does [decision: decisions-made-schema-80.md]
+- affiliate-application-waiting.md: An affiliate application waiting for approval: the form says it was received, its button changes the application, the stored code stays in the box, an unchanged send mails nobody
 - affiliate-approval-and-commission-edit.md: approve_affiliate.php checks the contact's groups and does not approve twice; the commission and recurring profile edit screens print a summary of the record
 - affiliate-code-on-order.md: Which affiliate code an order is credited to: the visitor's session/cookie code, else the code the cart stored on the order; pg_order_submit_affiliate_code()
 - affiliate-commission-base-currency.md: A market order's affiliate commission and recurring commission profile are written in base minor units, converted at the order's charged rate (pg_order_commission_base())
@@ -180,6 +181,7 @@
 - cart-recovery-touches.md: Recovered carts record (cart_recovery_touch, PR #9778): the touch row, its writers, the 6-hour left and 7-day recovered rule, the no-touch row, readiness, what was left out [decision: decisions-made-product-56.md, decisions-made-schema-21.md]
 - cart-recovery-weak.md: What weakens cart recovery (CR3): the five rules over a period's left carts, their shares and minimums, where the facts come from, the block in the Recovered carts section
 - cart-recovery-whatsapp-page.md: Recovered carts: a WhatsApp single-use offer key as a touch and its use as clicked/restored, a pop-up taken up on a page (channel page, source popup), the left-cart test of 6 hours to 30 days [decision: here]
+- cart-recurring-period-sums.md: Which name a recurring charge without a Payment Period has in the cart and on Express Order, and how its amount is added to the period's sums
 - cart-remove-link-name.md: The name of the link that takes a row out of the cart: pg_sw_remove_label(), "Remove (product) from the cart", the icon hidden from screen readers (#18292), saved designs included
 - cart-save-for-later.md: Opt-in Save for Later: cart_action.php endpoint, pg_order_item_active_sql() in every cart and checkout reader, what still counts a saved line, lines dropped when the order is placed (#732).
 - cart-saved-line-return.md: Bringing a saved-for-later line back into the cart (joins the cart's line, stays saved while sold out), its subscription schedule, and recipients whose every line is saved (#17589)
@@ -207,7 +209,7 @@
 - checkout-account-name.md: The name a signed-in buyer's shipping address starts with when their address book is empty: First Name and Last Name of the account's contact, pg_checkout_account_name(), and what goes before it
 - checkout-arrival-date-offered.md: Which arrival dates the checkout offers (pg_arrival_dates_offered_sql()): status, Start and End Date, the arrival day itself; who reads it; which shipping cut-off counts
 - checkout-cart-and-order-next-page.md: Classic cart, placed order and the cart's Remove link: where they go when the next page is not set, deleted or in the Recycle Bin (next live step, receipt page, cart)
-- checkout-contact-card-update.md: What a checkout writes on the contact card: the "Update my contact info" box, tax fields only when on the form, a typed tax number filling an empty card [decision: here]
+- checkout-contact-card-update.md: What a checkout writes on the contact card: the "Update my contact info" box, tax fields only when on the form, a typed tax number or phone filling an empty card [decision: here]
 - checkout-driver-keys-required.md: The checkout offers a redirect payment driver (PayTR, PayPal Checkout) only while it is switched on with every required key stored; Disconnect takes it off the checkout (#13893)
 - checkout-form-fields-form-type.md: The custom billing and shipping form readers take only the form_fields rows of their own form_type, so a page type change cannot turn a custom form's fields into checkout fields (#13895). [decision: decisions-made-product-173.md]
 - checkout-incomplete-step-page.md: Order preview sent back because shipping or billing information is incomplete: which page opens when the one kept in the session was deleted or lies in the Recycle Bin
@@ -509,7 +511,7 @@
 - one-complaint-five-doors-hunt.md: Bug hunt of one unhappy customer through form, e-mail, review, return and phone: the submission not naming its support request, the return without the contact; what was left
 - one-day-sale-hunt.md: Bug hunt of a shop's one-day sale (2026-12-23, #18939): offer, code, gift, page schedule and SMS from the week before to a later sale; what was fixed, what read clean, what was left [decision: decisions-made-product-324.md]
 - one-hour-sale-hunt.md: Bug hunt (2026-12-23) of a sale that lasts one hour, from the day before to the unpaid order: what was fixed, what read clean, what was left
-- one-piece-shop-hunt.md: Bug hunt (2026-12-24, #19346) of a shop whose every product exists once (an antique dealer): what a sold piece leaves behind in left carts and cart quotes, what read clean, what was not walked
+- one-piece-shop-hunt.md: Bug hunt (2026-12-24, #19346) of a shop whose every product exists once (an antique dealer): what a sold piece leaves behind in left carts and cart quotes, what read clean, what was not walked [decision: here]
 - one-sale-same-figures-hunt.md: Bug hunt (2026-12-22, PR #17981): one sale's count, total, tax, refund and profit read in every report, screen, export and API answer; what was fixed, what differs on purpose, what was not tried
 - online-talk-hunt.md: Bug hunt of an online talk from the sign-up to the recording (2026-12-23): who still gets a reminder, by campaign or by flow, the calendar file, what was left
 - only-required-fields-hunt.md: Bug hunt of records saved with only their required fields (#18528): names shown for a product with only its SKU, an offer without a message, an order without a name; what was left
@@ -558,7 +560,7 @@
 - order-discount-donation.md: An order discount is not taken off a donation: what it is worked out from, which lines share it for the tax, how an order placed before the rule is told apart, the functions to call (#18750) [decision: here]
 - order-documents-address.md: How the site's order documents (Order Summary widget, its e-mail, the recipients list, the legal documents) print the district and the country, and the starter's payment and arrival date labels
 - order-emails-hunt.md: The bug hunt of the e-mails an order sends its customer (2026-12-02, PR #12964): eight faults fixed, the e-mails rendered on a sandbox at 600 and 390 px, what read clean, what was left
-- order-export-filter-joins.md: Order exports of view_orders.php select DISTINCT while a product name or shipping filter joins order_items or ship_tos, so no row is written twice (PR #5210)
+- order-export-filter-joins.md: The order exports read their order ids with DISTINCT while a product name or shipping filter joins order_items or ship_tos, so no row is written twice (PR #5210)
 - order-form-hunt.md: Bug hunt of the Order Form page and widget (2026-12-17): number of payments checked, drop-down donation priced after the market sync and refused at 0; what read clean, what was left
 - order-form-posted-quantity.md: The order form's drop-down layout refuses quantity 0; a donation falls back to the default quantity
 - order-gift-card-owed.md: The gift card part an order owes back is what the cards gave (applied_gift_cards.amount) less gift card returns, never gift_card_discount; pg_order_gift_card_owed*() and the ERP settlement (#10260)
@@ -581,6 +583,7 @@
 - order-page-stored-figures.md: Order view (My Account) and receipt page/e-mail show a placed order's own orders.discount, tax and total (pg_order_page_figures), never the session cart's order_discount; what an unplaced order shows
 - order-paid-mail.md: The e-mail that tells a buyer their awaited payment was received (Payment Received, an ERP receipt, a service that pays later): when it goes and when not, its amount and link [decision: here]
 - order-paid-three-ways-hunt.md: Bug hunt of an order paid by gift card, store credit and transfer, in USD and EUR, returned, cancelled, restored; a return's refund moves modified_at, GET /orders names refunded_amount
+- order-part-refund-mail.md: A refund from View Order tells the buyer by e-mail (#19492): the box "Tell the buyer by e-mail" and the shop's sentence in the refund dialog, what the mail names, when none is sent [decision: here]
 - order-payment-method-normalization.md: submit_order.php payment_method normalization to the four constants, the Pay With Iyzico ENUM addition (4.48) and the old Turkish layout cause.
 - order-places-taken.md: order_items.places_taken: the event places an order line has got so far, written under the date's lock; a cancel or a refund opens only those, View Order says "Event places: 3 asked, 1 free" [decision: decisions-made-product-292.md]
 - order-preview-later-recipient-shipping.md: The classic Order Preview shows and counts the shipping of a recipient whose lines all start later, as submit_order.php charges it
@@ -592,12 +595,14 @@
 - order-receipt-unshipped-recipient.md: Items that are not shipped (ship to 0) have no recipient row; the HTML order receipt reads an empty one instead of writing 21 PHP warnings a copy (#17994)
 - order-reference-code-link.md: How the cart, quote and express order pages read the ?r= / ?reference_code= saved-cart link (one string, list = not given), and the order history screens' translated messages.
 - order-refunded-amount-writes.md: How orders.refunded_amount is written: every writer adds to the column (pg_order_refunded_add_expr()) under the order's payment refund lock, a return's refund after its return lock
+- order-report-by-offer.md: Order Reports' "Offer" level: an order stands under every offer that changed it, by the marks of the offer's use count; names, order, shares, the Discount column [decision: decisions-made-product-324.md]
 - order-report-default-period.md: Order Report: the period it opens on is 31 calendar days ago to today (pg_order_report_default_range()), also across a clock change; the screen reads the clock once
 - order-report-empty-and-sort.md: Order Report: a period with no order says so in place of the table, a share of a zero whole is a dash, the sort choice "Name or date" (stored as alphabet)
 - order-report-filters.md: Order Report filters: each Field's column, a filter with no field skipped and refused, "does not contain" on Product Name and Shipping fields (no line may match)
 - order-report-hunt.md: Bug hunt of the Order Report, its ready reports and GET /reports/sales, 2026-12-12: what was fixed, what was left, what read clean
+- order-report-level-storage.md: A new "Summarize by" level of Order Reports needs a schema step (order_reports.summarize_by_1..3 are ENUMs, an unknown level is saved as ''); which stored rows tell what an offer brought
 - order-report-ready-reports.md: Ready reports: the registry in includes/fn/ready_reports.php, view_order_report.php?ready=<key> opening one as a new unsaved report, sales by region counted as the Sales map card counts (#8691) [decision: decisions-made-panel-5.md]
-- order-report-ready-strip.md: The order report's ready reports strip and entries (region, over time, payment method, source), the &days= period, the Ecommerce summary card's See all (#8724)
+- order-report-ready-strip.md: The order report's ready reports strip and entries (region, over time, payment method, source, offer), the &days= period, the Ecommerce summary card's See all (#8724)
 - order-report-screen.md: view_order_report.php: default filters (no carts, no cancelled orders), one group row per name, cart figures and shipping, form state after a save error, order date filter parsing.
 - order-restore.md: Restore Order of a cancelled order: the one path pg_order_restore_cancelled(), what it gives back, and its refusal of an order refunded in full (#17076) [decision: here]
 - order-returns-api-timing.md: Returns over the API and the customer's timing rules (owner 2026-10-24): staff-like by default, customer_rules and its 409s, repeat before timing, OrderReturn.withdrawal, pg_return_timing() [decision: here]
@@ -645,7 +650,10 @@
 - order-view-tracking-block.md: The order page's "Shipment Tracking" block (order view default layout): which flag shows the numbers and which the carrier's button, how templates get it, what sites made earlier keep
 - order-view-tracking-link.md: How a parcel's carrier, name and tracking link are found (pg_shipping_carrier: method code, site default, number shape; Turkish capitals), the order view tokens, and how to add a carrier
 - order-withdrawal-deadline.md: Last day of an order's right of withdrawal: latest delivery's window with parcel arrivals, estimate rules, none for a dateless delivery, order view token, fallback card, panel row
+- orders-bulk-payment-fee.md: Fee kept from the payment in the Orders list's Payment Received dialog: a carrier or payment service that pays out less than the orders cost, the expense it becomes, tax rate, supplier, refusals [decision: here]
+- orders-bulk-payment-received.md: Payment Received for many selected orders on the Orders list (bulk bar): which orders it takes, the review before it records, the till, date and receipts with the ERP on, what one failure does
 - orders-cart-screens-hunt.md: Bug hunt of the order and cart screens (visitor cart and checkout, panel order list and view): five faults fixed in #12685, what was read clean and left [decision: here]
+- orders-export-portions.md: Orders › Export reads and writes the orders in portions of 500, for the single file, the Excel file and the multiple files; time limit, when an order is marked exported, the zip on disk
 - orders-filters-one-module.md: The Orders list's filters as SQL live in one module (includes/fn/order_page_list.php) that the figures, the list and the exports read; what the filter array holds and its traps
 - orders-list-amount-column.md: Orders list amount cell: an incomplete order shows its cart total (muted, titled "Cart total"), never added to the filter totals; one GROUP BY query per page
 - orders-list-bulk-actions.md: Orders list bulk actions and exports: Paraşüt export (scope, end, refusals), Cancel Selected (open carts, refunds), CSV empty cells, Country and Product Name filters, phone bar
@@ -961,6 +969,7 @@
 - subscriptions-operator-words-errors.md: Operator Subscriptions screen: staff event words, the Event type column, 404 and the not_found move error, the one-line next-charge range on a phone (#5744, #5745, #5746)
 - subscriptions-price-notice.md: Subscription price change (decided in #3311, PR #3495): price_notice event 14 days ahead, subscription_price_changed mail, applied from the first renewal on or after its date, step 11.0.132 [decision: decisions-made-product-302.md, decisions-made-product-316.md, decisions-made-product-6.md]
 - subscriptions-product-name.md: Which product name a subscription shows (panel, My Account, e-mails): pg_subscription_product_name_sql(), the short description before the code; the panel keeps the code under it (#19219)
+- subscriptions-renewal-keeps.md: What a subscription's renewal keeps: an announced price decrease on its date whatever the price does in between, the first order's language and tax details; what it does not keep [decision: here]
 - subscriptions-renewal-tax-rate.md: Which tax rate a subscription renewal takes: today's, as the cart would for the first order's address, told 14 days ahead as a price change; how the renewal order's line is split [decision: decisions-made-product-316.md]
 - subscriptions-renewal.md: Renewals of store-run subscriptions (PR #3290, decided in #3183): job branch, per-row lock, renewal order, next date, 1/3/7 ladder, held rows and Stripe's paid report [decision: decisions-made-product-316.md, decisions-made-product-5.md]
 - subscriptions-resume-charge-date.md: Resuming a paused store-run subscription whose charge date passed moves next_charge_at to the next series date; no charge on resume (PR #11447, #11426) [decision: here]
@@ -1041,7 +1050,7 @@
 - walk-in-desk-report-hunt.md: Bug hunt of the walk-in queue desk at work and the queue's report, 2026-12-06: one fault fixed (Call next at a desk closed meanwhile), what was left and why, what read clean
 - walk-in-overview.md: Start file for the walk-in-queue-* files: the walk-in queue (Calendars › Queue), its decisions, its screens by label, which file holds each part, adding one
 - walk-in-queue-arrivals.md: Walk-in queue arrivals (WQ5): priority from staff, the kiosk and the desk row; I have a booking (today's booking by phone or e-mail); I'm on my way; where a moved-back number stands
-- walk-in-queue-day.md: Which day a walk-in queue number belongs to: the day its opening began, kept until the next opening for a place open past midnight, so its numbers, cap and waiting people outlive 00:00 (#19136) [decision: here]
+- walk-in-queue-day.md: Which day a walk-in queue number belongs to: the day its opening began, past midnight too (#19136); at a place open 24 hours the people waiting at 00:00 stay in the queue (#19443) [decision: here]
 - walk-in-queue-decisions.md: Walk-in queue decisions: owner polls 201 and 207, the architect's tables, place, roles and screen parts, the words on screen, what binds the code, what was left out [decision: here]
 - walk-in-queue-desk-services.md: Walk-in queue Desks tab: a desk's Edit (name and services, in any state), the "No desk calls" warning, the Set-up save's notice, and why a place with an uncovered service still opens (#14342) [decision: here]
 - walk-in-queue-desk.md: Walk-in queue desk (WQ4, queue_desk.php): Today tab, My desk, place staff, Open this desk, Call next, Call again, Not here, Send to another service, Finish, Pause

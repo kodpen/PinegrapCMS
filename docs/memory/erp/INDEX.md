@@ -150,6 +150,7 @@
 - erp-local-sale.md: Counter sale (add_order.php) and the ERP: customer in the session, walk-in account opened on first need, VAT per rate, invoice from the order screen, waybill from an invoice and its write-back.
 - erp-lock-order.md: The one order in which ERP writes lock their rows (tills, invoices, series, account), why the balance updates name their index, what a wait that runs out says, and the deadlocks still open (#17603)
 - erp-long-lists-hunt.md: Bug hunt of a site ten years old (2026-12-22): 50,000 contacts, 20,000 orders, 18,000 invoices; what was slow or cut without a word in the ERP and was fixed, what read clean, what was left
+- erp-mail-failed-bell.md: The bell notice (mail_failed) of automatic ERP invoice e-mails that did not leave: one names its customer, several ring once with their number, and who sees it [decision: here]
 - erp-manual-invoice-draft-issue.md: Manual ERP invoices: files and endpoints, the draft boundary (_D series, no number), the issue transaction and its refusals, what may change after issue, invoice_manual.php functions, FX drafts.
 - erp-manual-invoice-form-and-snapshot.md: Manual invoice form mechanics (lines[n][field] arrays, template row, JS vs PHP totals), the account snapshot columns (4.51, 4.64 district and postcode) and extra document data.
 - erp-manual-invoice-hunt.md: The bug hunt of the ERP invoice typed by hand (PR #16167): a purchase order or late fee draft switched side, a due date left on the old account's term; what read clean, what was left [decision: here]
@@ -313,7 +314,7 @@
 - erp-stock-planning.md: Stock Planning (Accounting › Stock Planning): what it is, the owner's and architect's decisions, its parts and which file holds each, the defaults, what is left out; PRs #10612, #10654, #10693, #10687 [decision: decisions-made-product-80.md, decisions-made-schema-30.md]
 - erp-stock-return-cost-rounding.md: A line returned in parts takes back exactly the cost and quantity its stock move recorded: each return's share is the difference of rounded running totals.
 - erp-stock-shortage-message.md: A return or a cancel that takes goods out of the stock says, per product, how many pieces the stock no longer held and names Stock counts; the stock is not corrected by itself (#18859) [decision: decisions-made-product-317.md]
-- erp-stock-undo.md: A cancelled or returned ERP invoice changes the stock by no more than the invoice's own move did; where that figure is kept and the site that has none
+- erp-stock-undo.md: A cancelled or returned ERP invoice changes the stock by no more than its own move did; where that figure is kept (stock history, or stock_changed on the move)
 - erp-store-credit-receipt-tie.md: Store credit given for a cancelled order whose receipt names no order: the warning after the refund, and the receipts offered on the order card's "Refund of the money" step (#18594)
 - erp-storefront-hunt.md: Bug hunt of My Invoices (storefront.php) and the ERP code read beside it (2026-12-15): a future-dated invoice read Paid; what read clean, what was left
 - erp-supplier-invoice-wrong-after-payment.md: A supplier's invoice found wrong after it was paid, followed from the order to the reports (bug hunt, 2026-12-23, PR #18843): how it is corrected, what was fixed, what read clean, what was left

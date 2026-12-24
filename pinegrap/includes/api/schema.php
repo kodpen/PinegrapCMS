@@ -4190,11 +4190,13 @@ function api_schema() {
 			'scope'   => 'users:write',
 			'handler' => 'api_users_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'running_subscriptions' => 'integer[]'),
 			'summary' => 'Delete a panel user',
-			'description' => 'Closes an account as the users screen does: its sign-in tokens, second factor, passkeys, linked identities, favourites, access records and address book go with it. It cannot be undone; switch the account off with disabled to keep it. An administrator\'s account and the owner\'s own are refused with 403. The customer record the account was linked to stays. Sends user.deleted. POST /users/{id}/delete does the same for servers that refuse DELETE.',
+			'description' => 'Closes an account as the users screen does: its sign-in tokens, passkeys, linked identities, access records and address book go with it. It cannot be undone; switch the account off with disabled to keep it. An administrator\'s account and the owner\'s own are refused with 403. Running subscriptions do not stop it: they go on being charged, and running_subscriptions names their ids, in the dry run too; cancel_subscriptions cancels them first.',
+			'details' => 'When a subscription cannot be cancelled the answer is 409 subscription_move_refused and the account stays. The second factor and the favourites go with the account; the customer record it was linked to stays. Sends user.deleted. POST /users/{id}/delete does the same for servers that refuse DELETE.',
 			'params'  => array(
-				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'cancel_subscriptions', 'in' => 'query', 'type' => 'bool', 'description' => 'true cancels the running subscriptions before the account is deleted; the key then also needs customers:write. false when not sent.')
 			)
 		),
 
@@ -4205,11 +4207,12 @@ function api_schema() {
 			'scope'   => 'users:write',
 			'handler' => 'api_users_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'running_subscriptions' => 'integer[]'),
 			'summary' => 'Delete a panel user, addressed as a POST',
 			'description' => 'The same deletion as DELETE /users/{id}, for clients and servers that cannot send DELETE.',
 			'params'  => array(
-				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'cancel_subscriptions', 'in' => 'body', 'type' => 'bool', 'description' => 'true cancels the running subscriptions before the account is deleted; the key then also needs customers:write. false when not sent.')
 			)
 		),
 
@@ -7290,7 +7293,7 @@ function api_schema() {
 			'handler' => 'api_queue_places',
 			'returns' => array('list' => 'QueuePlace'),
 			'summary' => 'Walk-in queue places',
-			'description' => 'The places of Calendars > Queue by name, in one page: status open, paused or closed, the services with their key, name and letter, the desks with their services, state closed, open or paused and the user who has one open, and the numbers waiting and taken today (a place open past midnight stays on that evening until its next opening). An owner with the user role reaches only the places whose staff list names them.',
+			'description' => 'The places of Calendars > Queue by name, in one page: status open, paused or closed, the services with their key, name and letter, the desks with their services, state closed, open or paused and the user who has one open, and the numbers waiting and taken today (a place open past midnight stays on that evening until its next opening; at one that does not close at midnight, whoever still waits from the day before is in waiting, not in today). An owner with the user role reaches only the places whose staff list names them.',
 			'details' => 'address is null when none is given. A desk\'s user_id is null while it is closed. 503 service_unavailable until the database update that adds the queue has run.',
 			'params'  => array()
 		),
@@ -7304,7 +7307,7 @@ function api_schema() {
 			'returns' => array('list' => 'QueueTicket'),
 			'summary' => 'The numbers of a queue place',
 			'description' => 'A place\'s numbers of one day in the order they were taken, cursor paged. state: waiting, called (at a desk), served, left (left the queue) or no_show (Not here). number is what the person sees, such as A-012; source is qr, site, kiosk or staff. Times are ISO-8601 UTC. The order desks call in is not this one: priority and bookings stand some numbers earlier.',
-			'details' => 'day is the day the place\'s opening began, in the site\'s zone, YYYY-MM-DD: a number taken at 00:30 at a place open from 18:00 to 02:00 is on the evening before. Left out, it is the day the place is on now. name, phone and email are null once the place\'s keep period cleared them, and null when none was given. priority is the key of the place\'s priority group. A number sent to another service takes that service\'s letter and count.',
+			'details' => 'day is the day the place\'s opening began, in the site\'s zone, YYYY-MM-DD: a number taken at 00:30 at a place open from 18:00 to 02:00 is on the evening before. Left out, it is the day the place is on now, and at a place that does not close at midnight also the numbers still waiting or called from the days before. name, phone and email are null once the place\'s keep period cleared them, and null when none was given. priority is the key of the place\'s priority group. A number sent to another service takes that service\'s letter and count.',
 			'params'  => array(
 				array('name' => 'place_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'day',      'in' => 'query', 'type' => 'string', 'max_length' => 10, 'description' => 'The day, YYYY-MM-DD in the site\'s zone; the place\'s day now when left out.'),

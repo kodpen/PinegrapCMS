@@ -32,8 +32,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * days from today's midnight in the site's time. sales_over_time counts what
  * the Ecommerce summary card sums (includes/dashboard/v2/cards/shop.php: the
  * same complete and exported orders), day by day; the card opens it with its
- * own period (pg_ready_report_url($key, $days)). sales_by_payment_method and
- * sales_by_source (the UTM source) are the strip's other entries. The order
+ * own period (pg_ready_report_url($key, $days)). sales_by_payment_method,
+ * sales_by_source (the UTM source) and sales_by_offer are the strip's other entries. The order
  * report has no product level, so there is no sales by product.
  *
  * The visitor report's entries count visitors over time, by referring host
@@ -87,6 +87,17 @@ function pg_ready_reports()
             'title' => 'Sales by source',
             'levels' => array(
                 array('by' => 'utm_source', 'order' => 'total'),
+            ),
+            'filters' => pg_order_report_default_filters(),
+            'period' => 30,
+        ),
+        // Each offer that changed an order, a code typed or not.
+        'sales_by_offer' => array(
+            'key' => 'sales_by_offer',
+            'screen' => 'order_report',
+            'title' => 'Sales by offer',
+            'levels' => array(
+                array('by' => 'offer', 'order' => 'total'),
             ),
             'filters' => pg_order_report_default_filters(),
             'period' => 30,

@@ -84,7 +84,7 @@ $security_parts['session'] = array('html' => $security_card('pgset-session', lan
     $security_switch('strong_password', 'strong_password', $strong_password_checked !== '', lang('Require a strong password'),
         lang('A new or changed password needs at least ten characters, a capital letter, two numbers and a symbol.'))
     . $security_switch('setting_password_hint', 'password_hint', $password_hint_checked !== '', lang('Password hint'),
-        lang('People may store a hint with their password.'))
+        lang('A person can store a hint with their password. Only staff can read it, on Edit User.'))
     . $security_switch('remember_me', 'remember_me', $remember_me_checked !== '', lang('Remember me'),
         lang('The sign-in screens offer to keep the person signed in on that device.'))
     . $security_switch('forgot_password_link', 'forgot_password_link', $forgot_password_link_checked !== '', lang('Forgot password link'),

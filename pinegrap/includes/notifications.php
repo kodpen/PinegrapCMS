@@ -418,7 +418,12 @@ function pg_notification_visible($notification, $rights)
 
 	// An e-mail the mail queue gave up on (includes/fn/mail_queue.php): for
 	// whoever may open the mail queue screen, manager and above.
+	// An invoice's e-mail (erp_alert_invoice_mail_failed()) is for the ERP's.
 	if ($action == 'mail_failed') {
+		if ((string) ($notification['order_total'] ?? '') === 'erp_invoice') {
+			return ((defined('ERP_ENABLED') && ERP_ENABLED) && $rights['manage_erp']);
+		}
+
 		return ($rights['role'] < 3);
 	}
 
@@ -1489,6 +1494,19 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['icon']        = 'assets/images/notification-general.png';
 		$display['badge']       = 'assets/images/notification-general-badge.png';
 		$display['glyph']       = 'bi-pen';
+		$display['action']      = $action;
+
+	} elseif (($action == 'mail_failed') && ((string) ($notification['order_total'] ?? '') === 'erp_invoice')) {
+
+		// An invoice's automatic e-mail: form_id the invoice, or title how
+		// many (erp_alert_invoice_mail_failed()).
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
+		$invoice_words = erp_notice_invoice_mail($notification);
+		$display['title']       = $invoice_words['title'];
+		$display['description'] = $invoice_words['description'];
+		$display['url']         = $invoice_words['url'];
+		$display['icon']        = 'assets/images/notification-general.png';
+		$display['badge']       = 'assets/images/notification-general-badge.png';
 		$display['action']      = $action;
 
 	} elseif ($action == 'mail_failed') {
