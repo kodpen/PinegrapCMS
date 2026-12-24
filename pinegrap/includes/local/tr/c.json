@@ -364,6 +364,7 @@
     "Campaign profiles": "Kampanya profilleri",
     "Campaign settings": "Kampanya ayarları",
     "Campaign update": "Kampanya güncellemesi",
+    "Campaign {var:1} keeps the text it had, because its profile's present text could not be prepared: {var:2}": "Kampanya {var:1} eski metnini koruyor, çünkü profilinin şimdiki metni hazırlanamadı: {var:2}",
     "Campaign: {var:1}": "Kampanya: {var:1}",
     "Campaigns": "Kampanyalar",
     "Campaigns and codes": "Kampanyalar ve kodlar",

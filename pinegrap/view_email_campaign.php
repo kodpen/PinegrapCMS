@@ -68,6 +68,14 @@ if ($_GET['r']) {
 
     // The id checked above, so the campaign read below is the one found.
     $email_campaign_id = (string) $id;
+
+    // Staff see what will go out: a campaign still waiting takes its
+    // profile's present text first. Somebody who is refused below changes
+    // nothing.
+    if (($user['role'] < 3) || ((int) db_value("SELECT created_user_id FROM email_campaigns WHERE id = '" . $id . "'") === (int) $user['id'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_present_text.php');
+        pg_campaign_present_refresh_one($id);
+    }
 }
 
 // Without a campaign id there is no e-mail to show.
