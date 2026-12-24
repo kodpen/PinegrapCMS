@@ -75,3 +75,41 @@ function test_panel_language_switched_prototype_mails()
 		pg_assert_same(pg_tr_hold_language($site, $words), pg_tr_hold_language($panel, $words), $name);
 	}
 }
+
+// A built-in word that was stored is known in every language it could have
+// been stored in.
+function test_panel_language_switched_wordings()
+{
+	$words = pg_lang_wordings('UNKNOWN');
+
+	pg_assert_same('UNKNOWN', $words[0], 'the English key first');
+
+	foreach (array('tr' => 'BİLİNMEYEN', 'de' => 'UNBEKANNT') as $code => $word) {
+		pg_assert_true(in_array($word, $words, true), $code);
+	}
+
+	pg_assert_same($words, array_values(array_unique($words)), 'each once');
+
+	// Read from the word's own line, the same as lang() words it.
+	foreach (array('That till or bank account is not active.', 'The routine\'s daily run allowance is used up.', 'Show "{var:1}"') as $key) {
+		foreach (array('tr', 'de') as $code) {
+			$word = lang(array('string' => $key, 'language' => $code, 'if_known' => true));
+			pg_assert_true(($word === null) || in_array($word, pg_lang_wordings($key), true), $code . ': ' . $key);
+		}
+	}
+
+	$shard = pg_lang_file_encode(array('A "b" \\ c/d' => 'x, "y"', 'Ab' => 'son'));
+	pg_assert_same('x, "y"', pg_lang_shard_wording($shard, 'A "b" \\ c/d'), 'an escaped key and value');
+	pg_assert_same('son', pg_lang_shard_wording($shard, 'Ab'), 'the last line');
+	pg_assert_same(null, pg_lang_shard_wording($shard, 'son'), 'a value is no key');
+	pg_assert_same(array('Not a text of the software 7c1'), pg_lang_wordings('Not a text of the software 7c1'), 'a text no language file has');
+}
+
+// Anonymous rows written before a switch are no signed-in activity.
+function test_panel_language_switched_firewall_signs()
+{
+	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/view_waf_log.php');
+
+	pg_assert_contains("pg_lang_wordings('UNKNOWN')", $source, 'the word of every language');
+	pg_assert_true(strpos($source, "escape(lang('UNKNOWN'))") === false, 'not the current language\'s alone');
+}
