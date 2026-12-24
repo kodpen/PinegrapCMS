@@ -111,6 +111,7 @@ if (!$_POST) {
     $order_counts['before'] = $kept_out['before'];
     $order_counts['outside'] = $kept_out['outside'];
     $order_counts['books_start'] = erp_books_start_date();
+    $order_counts['can_mark'] = erp_invoiced_outside_ready();
 
     if (empty($open_orders)) {
         $order_options = array(lang('There are no orders waiting to be invoiced.') => '');

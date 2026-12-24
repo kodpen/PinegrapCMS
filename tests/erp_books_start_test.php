@@ -205,12 +205,13 @@ function test_erp_books_start_summary_names_what_is_kept_out()
 {
 	pg_assert_same('', pg_invoice_order_form_kept_out(array('orders' => 0)));
 
-	$html = pg_invoice_order_form_kept_out(array('orders' => 3, 'before' => 300, 'outside' => 2, 'books_start' => '2026-03-15'));
+	$html = pg_invoice_order_form_kept_out(array('orders' => 3, 'can_mark' => true, 'before' => 300, 'outside' => 2, 'books_start' => '2026-03-15'));
 	pg_assert_contains('300', $html);
 	pg_assert_contains('erp_orders_to_invoice.php?show=before', $html);
 	pg_assert_contains('erp_orders_to_invoice.php?show=outside', $html);
 	pg_assert_contains('href="erp_orders_to_invoice.php"', $html);
-	pg_assert_false(strpos(pg_invoice_order_form_kept_out(array('orders' => 3)), 'show=') !== false, 'nothing kept out, nothing said');
+	pg_assert_false(strpos(pg_invoice_order_form_kept_out(array('orders' => 3, 'can_mark' => true)), 'show=') !== false, 'nothing kept out, nothing said');
+	pg_assert_same('', pg_invoice_order_form_kept_out(array('orders' => 3)), 'before the upgrade there is nothing to mark with');
 }
 
 function test_erp_books_start_settings_line_names_the_day()

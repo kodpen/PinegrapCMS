@@ -120,7 +120,8 @@ function pg_invoice_order_form_card($order_field)
  *
  * @param array  $counts     pg_invoice_order_form_counts(); with more orders than
  *                           listed, a note says older ones are invoiced from their screen;
- *                           with before, outside (orders kept out) and books_start (Y-m-d)
+ *                           with before, outside (orders kept out), books_start (Y-m-d)
+ *                           and can_mark: pg_invoice_order_form_kept_out()
  * @param string $manual_url The typed invoice screen (add_erp_manual_invoice.php)
  * @return string  HTML
  */
@@ -160,7 +161,8 @@ function pg_invoice_order_form_status($counts, $manual_url)
  * the way to see them; the same screen marks several orders at once. Pure but
  * for lang() and the site's date format.
  *
- * @param array $counts  orders, before, outside, books_start (Y-m-d)
+ * @param array $counts  orders, before, outside, books_start (Y-m-d), can_mark
+ *                       (the mark's column is there)
  * @return string  HTML
  */
 function pg_invoice_order_form_kept_out($counts)
@@ -184,9 +186,9 @@ function pg_invoice_order_form_kept_out($counts)
                                         <p class="form-text mt-0">' . h($line[1]) . ' <a href="erp_orders_to_invoice.php?show=' . $line[0] . '">' . lang('See them') . '</a></p>';
     }
 
-    if ((int) ($counts['orders'] ?? 0) > 0) {
+    if (((int) ($counts['orders'] ?? 0) > 0) && !empty($counts['can_mark'])) {
         $html .= '
-                                        <p class="form-text mt-0">' . lang('Some of these were invoiced elsewhere?') . ' <a href="erp_orders_to_invoice.php">' . lang('Mark several at once') . '</a></p>';
+                                        <p class="form-text mt-0">' . lang('Were some orders invoiced elsewhere?') . ' <a href="erp_orders_to_invoice.php">' . lang('Mark several at once') . '</a></p>';
     }
 
     return $html;
