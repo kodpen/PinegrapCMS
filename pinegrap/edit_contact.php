@@ -57,6 +57,11 @@ if (validate_contact_access($user, $id) == false) {
     output_error(lang('Access denied.'));
 }
 
+// Opening the contact reads its membership's bell rows for the person who
+// opened it.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+pg_notification_record_opened('membership', $id, $user);
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership_activation.php');
 
 // The answer to an account that waits for this contact's membership comes

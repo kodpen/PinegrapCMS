@@ -185,7 +185,7 @@ function test_restaurant_reservation_views_read_the_form()
 	pg_assert_true($w['my_reservations_list']['config']['viewer_filter_submitter'], 'My Reservations lists the guest\'s own');
 	pg_assert_true($w['staff_reservations_list']['config']['search_enabled'], 'the staff search');
 	foreach ($w['staff_reservations_list']['config']['search_fields'] as $s) {
-		pg_assert_true(in_array($s, $fields, true), "the staff search $s, a field");
+		pg_assert_true($s === 'reference_code' || in_array($s, $fields, true), "the staff search $s, a field");
 	}
 	foreach (array('email_reservation_admin', 'email_reservation_client') as $key) {
 		pg_assert_contains('{{page:reservation_view}}?r=^^reference_code^^', json_encode($w[$key]['tree'], JSON_UNESCAPED_SLASHES), "$key links the request");

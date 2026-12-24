@@ -751,6 +751,10 @@ function erp_edoc_isbasi_send_invoice($invoice, $lines, $options = array())
         return $fail($payload['error']);
     }
 
+    // From here on products go under a code of their own; the first send
+    // keeps the time, a later one changes nothing (erp_edoc_isbasi_send_note()).
+    pg_config_text_claim('isbasi_own_codes_since', '', (string) time());
+
     $result = erp_edoc_isbasi_request('POST', '/api/v1.0/invoices/integrationInvoices', $payload, array('doc_type' => 'invoice', 'doc_id' => (int) $invoice['id']));
 
     if ((string) ($result['login_error'] ?? '') !== '') {
@@ -997,23 +1001,19 @@ function erp_edoc_isbasi_line_discount($line)
 }
 
 /**
- * The item code a line goes to İşbaşı with: the product's SKU, else
- * PG-<product id>, else none (İşbaşı then opens a card under a code of its
- * own); a line with VAT withholding adds -T<code>-<rate>.
+ * The item code a line goes to İşbaşı with: the product's own code
+ * (erp_edoc_product_code()), none for a line without a product (İşbaşı then
+ * opens a card under a code of its own); a line with VAT withholding adds
+ * -T<code>-<rate>.
  *
- * @param string $sku               products.code, '' when none
  * @param int    $product_id        0 for a line without a product
  * @param string $withholding_code  GİB code, '' when the line has none
  * @param float  $withholding_rate  percentage of the VAT (4/10 = 40)
  * @return string  At most ERP_EDOC_ISBASI_ITEM_CODE_LENGTH characters
  */
-function erp_edoc_isbasi_item_code($sku, $product_id, $withholding_code = '', $withholding_rate = 0)
+function erp_edoc_isbasi_item_code($product_id, $withholding_code = '', $withholding_rate = 0)
 {
-    $code = trim((string) $sku);
-
-    if (($code === '') && ((int) $product_id > 0)) {
-        $code = 'PG-' . (int) $product_id;
-    }
+    $code = erp_edoc_product_code($product_id);
 
     $withholding_code = trim((string) $withholding_code);
 
@@ -1036,6 +1036,158 @@ function erp_edoc_isbasi_item_code($sku, $product_id, $withholding_code = '', $w
     }
 
     return mb_substr($code, 0, ERP_EDOC_ISBASI_ITEM_CODE_LENGTH - strlen($suffix)) . $suffix;
+}
+
+/**
+ * One line of the SimpleInv body.
+ *
+ * Money: Pinegrap keeps kurus, İşbaşı wants decimals. Unit prices are
+ * VAT-exclusive on the invoice, so the body's vatIncluded is false.
+ *
+ * @param array  $line  An erp_invoice_items row
+ * @param string $sku   The product's SKU (products.name), '' when there is none
+ * @return array
+ */
+function erp_edoc_isbasi_line_detail($line, $sku = '')
+{
+    $discount = erp_edoc_isbasi_line_discount($line);
+    $product_id = (int) ($line['product_id'] ?? 0);
+    $has_withholding = ((float) $line['withholding_rate'] > 0) && ((string) $line['withholding_code'] !== '');
+
+    $detail = array(
+        'quantity' => (float) $line['quantity'],
+        'taxRate' => (float) $line['tax_rate'],
+        'name' => (string) $line['description'],
+        'price' => ((int) $line['unit_price']) / 100,
+        'discountRate' => $discount['rate'],
+        'discountValue' => $discount['value'],
+        'description' => erp_line_code_shown($sku, $line['description']),
+        'productDetail' => array(
+            'itemCode' => erp_edoc_isbasi_item_code($product_id,
+                $has_withholding ? (string) $line['withholding_code'] : '', $has_withholding ? (float) $line['withholding_rate'] : 0),
+            'itemType' => ($product_id > 0) ? 1 : 2,
+            'name' => (string) $line['description'],
+            'vat' => (int) round((float) $line['tax_rate']),
+            'unit' => erp_edoc_isbasi_unit_name((string) $line['unit_code']),
+        ),
+    );
+
+    if ((string) $line['vat_exemption_code'] !== '') {
+        $detail['vatExemptionCode'] = (string) $line['vat_exemption_code'];
+    }
+
+    // Read by İşbaşı only when the item code opens a new product card:
+    // the card keeps it, so the code above names the withholding.
+    if ($has_withholding) {
+        $detail['productDetail']['withholding'] = array(
+            'code' => (string) $line['withholding_code'],
+            'rateText' => erp_edoc_isbasi_rate_text((float) $line['withholding_rate']),
+        );
+    }
+
+    return $detail;
+}
+
+/**
+ * The products of an invoice that get a new product card at İşbaşı because
+ * an earlier send named them by their image block (products.code) instead of
+ * a code of their own. Pure.
+ *
+ * İşbaşı keeps a card per item code, so a line is judged by the code it
+ * goes with now: named while a send before the change holds it and none
+ * since does.
+ *
+ * @param array $lines  The invoice's lines whose product has an image block:
+ *                      product_id, description, withholding_code, withholding_rate
+ * @param array $sent   The same products' lines on invoices İşbaşı took: product_id,
+ *                      withholding_code, withholding_rate, first_sent, last_sent (UNIX time)
+ * @param int   $since  When the first send with the products' own codes ran, 0 for none yet
+ * @return string[]  The lines' names, each product once
+ */
+function erp_edoc_isbasi_new_cards($lines, $sent, $since)
+{
+    $code = function ($line) {
+        $rate = (float) ($line['withholding_rate'] ?? 0);
+
+        return erp_edoc_isbasi_item_code((int) $line['product_id'], ($rate > 0) ? (string) $line['withholding_code'] : '', $rate);
+    };
+    $before = array();
+    $after = array();
+
+    foreach ((array) $sent as $row) {
+        if (((int) $since <= 0) || ((int) $row['first_sent'] < (int) $since)) {
+            $before[$code($row)] = true;
+        }
+
+        if (((int) $since > 0) && ((int) $row['last_sent'] >= (int) $since)) {
+            $after[$code($row)] = true;
+        }
+    }
+
+    $names = array();
+
+    foreach ((array) $lines as $line) {
+        $key = $code($line);
+
+        if (isset($before[$key]) && !isset($after[$key]) && !isset($names[(int) $line['product_id']])) {
+            $names[(int) $line['product_id']] = trim((string) $line['description']);
+        }
+    }
+
+    return array_values($names);
+}
+
+/**
+ * What the invoice screen says before an invoice goes to İşbaşı: which of
+ * its products get a new product card there (erp_edoc_isbasi_new_cards()),
+ * since the stock İşbaşı counts stays on the old one. Said until the product
+ * has gone once under its own code, then no more by itself.
+ *
+ * Its limit: what code a product went with is not kept, so it is judged by
+ * the image block the product has today. A block deleted since the old send
+ * is not named; one written since is named without need.
+ *
+ * @param array $invoice  An erp_invoices row
+ * @return string  '' when no product gets a new card
+ */
+function erp_edoc_isbasi_send_note($invoice)
+{
+    $lines = (array) db_items("SELECT l.product_id, l.description, l.withholding_code, l.withholding_rate
+        FROM erp_invoice_items l
+        JOIN products p ON p.id = l.product_id
+        WHERE l.invoice_id = '" . (int) ($invoice['id'] ?? 0) . "' AND TRIM(p.code) <> ''
+        ORDER BY l.line_no ASC, l.id ASC");
+
+    if (empty($lines)) {
+        return '';
+    }
+
+    $ids = implode(',', array_unique(array_map('intval', array_column($lines, 'product_id'))));
+    $sent = (array) db_items("SELECT l.product_id, l.withholding_code, l.withholding_rate,
+            MIN(i.edoc_sent_at) AS first_sent, MAX(i.edoc_sent_at) AS last_sent
+        FROM erp_invoice_items l
+        JOIN erp_invoices i ON i.id = l.invoice_id
+        WHERE l.product_id IN (" . $ids . ") AND i.edoc_provider = 'isbasi' AND i.edoc_sent_at > 0
+        GROUP BY l.product_id, l.withholding_code, l.withholding_rate");
+    $names = erp_edoc_isbasi_new_cards($lines, $sent, (int) pg_config_text('isbasi_own_codes_since'));
+
+    if (empty($names)) {
+        return '';
+    }
+
+    // In quotes: a product's name can hold a comma of its own.
+    $shown = implode(', ', array_map(function ($name) {
+        return '“' . $name . '”';
+    }, array_slice($names, 0, 5)));
+
+    if (count($names) > 5) {
+        $shown = lang(array('string' => '{var:1} and {var:2} other products', 'vars' => array($shown, count($names) - 5)));
+    }
+
+    return lang(array(
+        'string' => 'İşbaşı opens a new product card with this invoice for: {var:1}. Until now the product went there without a code of its own. The stock İşbaşı counts for it stays on the old card; carry it over to the new one on İşbaşı\'s own screen.',
+        'vars' => array($shown),
+    ));
 }
 
 /**
@@ -1108,52 +1260,11 @@ function erp_edoc_isbasi_invoice_payload($invoice, $lines, $options = array())
         $customer['lastName'] = ($person !== null) ? $person['last'] : '';
     }
 
-    // Money: Pinegrap keeps kurus, İşbaşı wants decimals. Unit prices are
-    // VAT-exclusive on the invoice, so vatIncluded is false.
     $details = array();
+    $skus = erp_line_product_codes($lines);
 
     foreach ($lines as $line) {
-        $quantity = (float) $line['quantity'];
-        $unit_price = ((int) $line['unit_price']) / 100;
-        $discount = erp_edoc_isbasi_line_discount($line);
-        // products.code is the SKU field (free text); İşbaşı matches its
-        // own product card by itemCode, so the SKU when there is one.
-        $item_code = ((int) ($line['product_id'] ?? 0) > 0) ? trim((string) db_value("SELECT code FROM products WHERE id = '" . (int) $line['product_id'] . "'")) : '';
-        $has_withholding = ((float) $line['withholding_rate'] > 0) && ((string) $line['withholding_code'] !== '');
-        $item_code = erp_edoc_isbasi_item_code($item_code, (int) ($line['product_id'] ?? 0),
-            $has_withholding ? (string) $line['withholding_code'] : '', $has_withholding ? (float) $line['withholding_rate'] : 0);
-
-        $detail = array(
-            'quantity' => $quantity,
-            'taxRate' => (float) $line['tax_rate'],
-            'name' => (string) $line['description'],
-            'price' => $unit_price,
-            'discountRate' => $discount['rate'],
-            'discountValue' => $discount['value'],
-            'description' => '',
-            'productDetail' => array(
-                'itemCode' => $item_code,
-                'itemType' => ((int) ($line['product_id'] ?? 0) > 0) ? 1 : 2,
-                'name' => (string) $line['description'],
-                'vat' => (int) round((float) $line['tax_rate']),
-                'unit' => erp_edoc_isbasi_unit_name((string) $line['unit_code']),
-            ),
-        );
-
-        if ((string) $line['vat_exemption_code'] !== '') {
-            $detail['vatExemptionCode'] = (string) $line['vat_exemption_code'];
-        }
-
-        // Read by İşbaşı only when the item code opens a new product card:
-        // the card keeps it, so the code above names the withholding.
-        if ($has_withholding) {
-            $detail['productDetail']['withholding'] = array(
-                'code' => (string) $line['withholding_code'],
-                'rateText' => erp_edoc_isbasi_rate_text((float) $line['withholding_rate']),
-            );
-        }
-
-        $details[] = $detail;
+        $details[] = erp_edoc_isbasi_line_detail($line, $skus[(int) ($line['product_id'] ?? 0)] ?? '');
     }
 
     // Shipping, surcharges and gift cards are lines of their own on the

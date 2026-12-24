@@ -91,12 +91,22 @@ pg_page_shell(array(
         var data = document.getElementById("pg_look_talk_data");
         if (!window.pgAssistantTalk || !window.jQuery || !data) return;
         data = JSON.parse(data.textContent);
+        var watched = ' . json_encode(array(
+            'words'  => array('on' => lang('Watching this screen'), 'stop' => lang('Stop')),
+            'looked' => ws_ai_outside_looked_line('', 'Claude', ws_ai_outside_looked_time(time(), time())),
+        ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) . ';
         var sample = function () {
             return jQuery.Deferred().resolve({status: "error", message: data.said}).promise();
         };
         document.querySelectorAll("[data-pg-look-talk]").forEach(function (host) {
             var talk = window.pgAssistantTalk.mount(host, data[host.getAttribute("data-pg-look-talk")], {id: host.getAttribute("data-pg-look-talk-id"), here: "panel", send: sample});
             if (talk) talk.pause();
+            // The talk at rest, watched: the two rows above its Context row.
+            var context = host.querySelector(".pg-assistant-context");
+            if (context && window.pgAssistantWatching && host.getAttribute("data-pg-look-talk") === "rest") {
+                context.insertBefore(window.pgAssistantWatching(watched.words, watched.looked, function () {}), context.firstChild);
+                context.hidden = false;
+            }
         });
     });
 </script>

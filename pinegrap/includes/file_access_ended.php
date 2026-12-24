@@ -90,7 +90,28 @@ function pg_file_access_ended_message($folder_id, $config)
 {
     pg_file_access_site($config);
 
-    return pg_order_access_ended_message($folder_id, USER_ID);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
+
+    return pg_order_access_ended_way(pg_order_access_ended_message($folder_id, USER_ID), $folder_id);
+}
+
+/**
+ * What the signed-in account reads on a file of a private folder it never
+ * had access to: the product on sale that opens the folder.
+ *
+ * @param int        $folder_id the file's folder
+ * @param array|null $config    the site's config row
+ * @return string HTML, '' when there is none
+ */
+function pg_file_access_sale_message($folder_id, $config)
+{
+    pg_file_access_site($config);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
+
+    $sales = pg_order_access_sales($folder_id);
+
+    return ($sales === array()) ? '' : h(lang('You need access to open this file.')) . ' ' . pg_order_access_sales_html($sales);
 }
 
 /**

@@ -334,6 +334,7 @@ if (!$_POST) {
                     
                     // delete file on filesystem
                     @unlink(FILE_DIRECTORY_PATH . '/' . $name);
+                    pg_image_derivative_forget(array($file_id));
 
                     $number_of_files++;
                 }

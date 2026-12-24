@@ -92,6 +92,9 @@ function api_order_present($row, $items = null, $shipments = null) {
 			'method'         => $row['payment_method'],
 			'transaction_id' => $row['transaction_id'],
 			'paid_with'      => (isset($row['card_type']) && ($row['payment_method'] === 'Credit/Debit Card')) ? (string)$row['card_type'] : '',
+			// The driver that took the payment (stripe, iyzico, ...); '' for a
+			// gateway that is none and for an older order that does not say.
+			'provider'       => pg_payment_provider_known($row),
 			// When the payment was recorded (null while it waits, and on an
 			// order paid before orders.paid_at was kept), and whether the
 			// order still waits for it: a bank transfer, a card nobody has
@@ -245,6 +248,8 @@ function api_order_shipments($order_id) {
 
 	$labels = api_order_labels($order_id);
 
+	$methods = pg_shipment_methods(array_column($rows, 'id'));
+
 	$shipments = array();
 
 	foreach ($rows as $row) {
@@ -275,7 +280,7 @@ function api_order_shipments($order_id) {
 			'tracking_numbers' => isset($numbers[$key]) ? $numbers[$key] : array(),
 			// Each number with the carrier, link, status and dates the order
 			// screen shows for it; tracking_numbers stays for older clients.
-			'parcels'          => pg_shipment_api_parcels($key, (string)$row['shipping_method_code']),
+			'parcels'          => pg_shipment_api_parcels($key, $methods[$key]),
 			// The carrier labels made for the address, newest first.
 			'labels'           => isset($labels[$key]) ? $labels[$key] : array(),
 			'answers'          => api_order_shipment_answers($key)
@@ -338,15 +343,16 @@ function api_order_shipment_answers_present($rows) {
 
 }
 
-// The order's kind, cancellation state, EU VAT id, payment time and the part
-// its gift cards left unpaid, each added by a later migration (type 2026.1.4,
-// refunded_amount 2026.1.14, the cancellation 2026.1.26, refund_status
-// 2026.1.27, paid_at 2026.4.4, the VAT id and gift_card_short 2026.11.0): a
-// site that missed one still answers, with that field null (gift_card_short
-// only feeds awaiting_payment).
+// The order's kind, cancellation state, EU VAT id, payment time, the part
+// its gift cards left unpaid and the driver that took its payment, each added
+// by a later migration (type 2026.1.4, refunded_amount 2026.1.14, the
+// cancellation 2026.1.26, refund_status 2026.1.27, paid_at 2026.4.4, the VAT
+// id, gift_card_short and payment_driver 2026.11.0): a site that missed one
+// still answers, with that field null (gift_card_short only feeds
+// awaiting_payment, payment_driver payment.provider).
 function api_order_state_columns() {
 
-	return array('type', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short');
+	return array('type', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short', 'payment_driver');
 
 }
 
@@ -1239,6 +1245,7 @@ function api_orders_cancel_money_gate($id) {
 	$order = api_row("SELECT total, payment_method, transaction_id, "
 		. (pg_schema_has('orders', 'refunded_amount') ? 'refunded_amount' : '0 AS refunded_amount') . ", "
 		. (pg_schema_has('orders', 'paid_at') ? 'paid_at' : 'NULL AS paid_at')
+		. pg_payment_provider_select('')
 		. " FROM orders WHERE id = '" . (int)$id . "' LIMIT 1");
 
 	if ($order === null) {
@@ -1249,7 +1256,7 @@ function api_orders_cancel_money_gate($id) {
 
 	$auto_refund = defined('ECOMMERCE_ORDER_CANCEL_AUTO_REFUND') && ECOMMERCE_ORDER_CANCEL_AUTO_REFUND === true;
 
-	if (api_orders_cancel_money_refused(true, $order, $auto_refund, pg_payment_cancel_driver((string)$order['payment_method']))) {
+	if (api_orders_cancel_money_refused(true, $order, $auto_refund, pg_payment_cancel_driver($order))) {
 
 		list($status, $code, $message) = pg_mcp_money_closed_refusal();
 
@@ -2415,6 +2422,7 @@ function api_order_schema() {
 			'method'         => 'string',
 			'transaction_id' => 'string?',
 			'paid_with'      => 'string',
+			'provider'       => 'string',
 			'paid_at'          => 'datetime?',
 			'awaiting_payment' => 'boolean?'
 		),

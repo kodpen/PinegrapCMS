@@ -17,6 +17,7 @@
  */
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 
 function get_view_order_screen_content($properties)
 {
@@ -192,7 +193,8 @@ function get_view_order_screen_body($properties)
     // A payment the service has not settled yet (a bank debit still
     // processing, a PayPal payment under review).
     $payment_confirming_note = pg_order_payment_confirming_note($row);
-    $order_user_id = $row['user_id'];
+    // A counter sale belongs to its buyer: its user_id is the cashier.
+    $order_user_id = pg_order_rights_user_id(array('id' => $order_id, 'user_id' => $row['user_id']));
     $reference_code = $row['reference_code'];
 
     // The discount, tax and total the order was charged, or the visitor's
@@ -315,6 +317,9 @@ function get_view_order_screen_body($properties)
             }
             
             $applied_offers = array();
+
+            // What each address's shipping method says about its parcels' carrier.
+            $shipment_methods = ($status != 'incomplete') ? pg_shipment_methods($ship_tos) : array();
             
             // loop through all ship tos
             foreach ($ship_tos as $ship_to_id) {
@@ -460,7 +465,6 @@ function get_view_order_screen_body($properties)
                     $payment_period = $order_item['payment_period'] ?? '';
                     $selection_type = $order_item['selection_type'];
                     $gift_card = $order_item['gift_card'];
-                    $form = $order_item['form'];
                     $form_name = $order_item['form_name'];
                     $form_label_column_width = $order_item['form_label_column_width'];
                     $form_quantity_type = $order_item['form_quantity_type'];
@@ -653,24 +657,10 @@ function get_view_order_screen_body($properties)
                     // assume that there is not a form to output until we find out otherwse
                     $output_forms = '';
                     
-                    // if there is a form for this product, then prepare to output form
-                    if ($form == 1) {
-                        // if there should be one form per quantity, then set the number of forms to the quantity of this order item
-                        if ($form_quantity_type == 'One Form per Quantity') {
-                            // if the quantity is 100 or less, then set the number of forms to the quantity
-                            if ($quantity <= 100) {
-                                $number_of_forms = $quantity;
-                                
-                            // else the quantity is greater than 100, so set the number of forms to 100
-                            } else {
-                                $number_of_forms = 100;
-                            }
-                            
-                        // else there should be one form per product, so set the number of forms to 1
-                        } elseif ($form_quantity_type == 'One Form per Product') {
-                            $number_of_forms = 1;
-                        }
-                        
+                    // What the buyer answered, whatever became of the product's form since.
+                    $number_of_forms = pg_product_form_order_pieces($order_item_id, $form_quantity_type, $quantity);
+
+                    if ($number_of_forms > 0) {
                         // create loop in order to output all forms
                         for ($quantity_number = 1; $quantity_number <= $number_of_forms; $quantity_number++) {
                             $output_legend_content = '';
@@ -887,7 +877,7 @@ function get_view_order_screen_body($properties)
                         // A placed order lists the address's parcels, each at its own carrier.
                         if ($status != 'incomplete') {
                             $output_shipping_tracking_numbers = pg_order_page_parcels_html(
-                                pg_order_page_parcels(pg_shipment_rows($ship_to_id), $shipping_method_code, pg_shipping_default_carrier())
+                                pg_order_page_parcels(pg_shipment_rows($ship_to_id), $shipment_methods[$ship_to_id] ?? '', pg_shipping_default_carrier())
                             );
                         }
 
@@ -1852,6 +1842,9 @@ function get_view_order_screen_body($properties)
             $start_date = true;
         }
 
+        // What each address's shipping method says about its parcels' carrier.
+        $shipment_methods = ($status != 'incomplete') ? pg_shipment_methods(array_column($recipients, 'id')) : array();
+
         foreach ($recipients as $key => $recipient) {
 
             $recipient['shipping'] = false;
@@ -1864,7 +1857,7 @@ function get_view_order_screen_body($properties)
             $recipient['shipping_tracking_numbers'] = array();
 
             if ($status != 'incomplete') {
-                $recipient['shipping_tracking_numbers'] = pg_order_page_parcels(pg_shipment_rows($recipient['id']), $recipient['shipping_method_code'] ?? '', pg_shipping_default_carrier());
+                $recipient['shipping_tracking_numbers'] = pg_order_page_parcels(pg_shipment_rows($recipient['id']), $shipment_methods[$recipient['id']] ?? '', pg_shipping_default_carrier());
             }
 
             $recipient['ship_to_heading'] = false;
@@ -2119,7 +2112,7 @@ function get_view_order_screen_body($properties)
                 $item['image_url'] = '';
 
                 if ($item['image_name'] != '') {
-                    $item['image_url'] = PATH . encode_url_path($item['image_name']);
+                    $item['image_url'] = pg_product_picture_url($item['image_name'], PATH);
                 }
 
                 // If calendars is enabled and this order item is for a calendar event,
@@ -2168,28 +2161,11 @@ function get_view_order_screen_body($properties)
 
                 }
 
-                // If this item has a product form, then prepare info.
-                if ($item['form']) {
+                // What the buyer answered, whatever became of the product's form since.
+                $item['number_of_forms'] = pg_product_form_order_pieces($item['id'], $item['form_quantity_type'], $item['quantity']);
+                $item['form'] = ($item['number_of_forms'] > 0);
 
-                    // If there should be one form per quantity,
-                    // then set the number of forms to the quantity of this order item.
-                    if ($item['form_quantity_type'] == 'One Form per Quantity') {
-                        // If the quantity is 100 or less,
-                        // then set the number of forms to the quantity
-                        if ($item['quantity'] <= 100) {
-                            $item['number_of_forms'] = $item['quantity'];
-                            
-                        // Otherwise the quantity is greater than 100,
-                        // so set the number of forms to 100.
-                        } else {
-                            $item['number_of_forms'] = 100;
-                        }
-                        
-                    // Otherwise there should be one form per product,
-                    // so set the number of forms to 1.
-                    } elseif ($item['form_quantity_type'] == 'One Form per Product') {
-                        $item['number_of_forms'] = 1;
-                    }
+                if ($item['form']) {
 
                     $item['forms'] = array();
 

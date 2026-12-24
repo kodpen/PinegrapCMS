@@ -7,7 +7,7 @@ module: store_credit_refunds
 ## Where can a refund become store credit?
 - The return's Payment Refund card (`view_return.php`): method `credit` beside driver and manual, offered when the order has a customer account (`pg_credit_refund_possible()`: the user exists, `pg_credit_ready()`). A guest order cannot. A cancelled counter sale: its buyer's account.
 - A cancelled order that still owes money (`refund_status` manual_required, failed, pending): the "Mark refund as processed" dialog of `view_order.php` offers "Give it as store credit" for the same customers; the amount is `pg_order_cancel_refund_owed()['total']` (payment money left and the gift card part), not typed.
-- The external API refund keeps `driver` and `manual` (any other method is a 422); `OrderReturn.refund.method` and the event's `refund_method` read `credit` for a credit refund.
+- The external API gives a cancelled order's refund as store credit too (`api/api-order-payment-and-refund.md`); its refund of a return keeps `driver` and `manual` (any other method is a 422); `OrderReturn.refund.method` and the event's `refund_method` read `credit` for a credit refund.
 
 ## What does the bonus do?
 - Settings › Ecommerce › Gift Cards & Rewards: "Bonus on refunds given as store credit" (%), the `config_text` row `credit_refund_bonus` (`pg_credit_refund_parse_bonus()`: dot number, 2 decimals, capped at 100; '' = none, the default).
@@ -23,7 +23,7 @@ module: store_credit_refunds
 
 ## What does the customer get?
 - Return: the refund mail (`pg_return_refund_mail_body()`, `credit` set) adds "added to your account as store credit of <card amount>" instead of the payment sentence.
-- Cancelled order: `pg_credit_refund_cancel_mail_body()`, the order number, the refund and the card amount.
+- Cancelled order: `pg_credit_refund_cancel_mail_body()`: order number, refund, card amount.
 
 ## Tests?
-- `tests/store_credit_refunds_test.php`: bonus parser, card amount with and without the bonus (rounding, cap), the bonus base and the cancelled order's split, reference, both mails.
+- `tests/store_credit_refunds_test.php`: the bonus, the card amount and its split, both mails.

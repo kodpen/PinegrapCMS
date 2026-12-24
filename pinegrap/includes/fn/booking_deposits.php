@@ -472,3 +472,136 @@ function pg_booking_deposit_mark_paid($order_id, $now = null)
 
     return true;
 }
+
+/**
+ * What a deposit's order says of the booking it holds (pure but for lang()):
+ * the facts both the receipt and View Order write.
+ *
+ * state is the booking's status, but 'lapsed' for a hold that ran out
+ * (pg_booking_deposit_lapsed()) and 'lost' for a paid deposit whose time was
+ * taken meanwhile: neither has the time any more.
+ *
+ * @param array $row     pg_booking_message_row()
+ * @param array $context zone, date_code, time_code
+ * @param int   $now
+ * @return array id, staff_id, service, when, staff, state
+ */
+function pg_booking_deposit_order_facts($row, $context, $now)
+{
+    $times = pg_booking_message_times((int) $row['start_at'], (int) $row['end_at'], (string) $context['zone'], (string) $context['date_code'], (string) $context['time_code']);
+    $state = (string) $row['status'];
+
+    if (pg_booking_deposit_lapsed($row, $now)) {
+        $state = 'lapsed';
+    } elseif (pg_booking_deposit_view($row)['state'] === 'refund') {
+        $state = 'lost';
+    }
+
+    return array(
+        'id'       => (int) $row['id'],
+        'staff_id' => (int) $row['staff_id'],
+        'service'  => trim((string) ($row['service_name'] ?? '')),
+        'when'     => $times['date'] . ' ' . $times['time'] . ' (' . $times['zone'] . ')',
+        'staff'    => trim((string) ($row['staff_name'] ?? '')),
+        'state'    => $state,
+    );
+}
+
+/**
+ * The booking whose deposit an order charges, as it stands now, with the
+ * order line the deposit is: the first one, as the order is written with that
+ * line alone (pg_booking_deposit_order_write()). Null for any other order and
+ * for a booking that is gone.
+ *
+ * @param int      $order_id
+ * @param int|null $now
+ * @return array|null pg_booking_deposit_order_facts() with order_item_id
+ */
+function pg_booking_deposit_of_order($order_id, $now = null)
+{
+    $order_id = (int) $order_id;
+
+    if (($order_id <= 0) || !pg_booking_deposit_ready()) {
+        return null;
+    }
+
+    $row = pg_booking_message_row((int) db_value("SELECT id FROM bookings WHERE order_id = '$order_id' ORDER BY id LIMIT 1"));
+
+    if ($row === null) {
+        return null;
+    }
+
+    // No links are drawn from these times, so none are asked for.
+    $context = pg_booking_message_context(array('status' => 'cancelled') + $row);
+
+    return pg_booking_deposit_order_facts($row, $context, ($now === null) ? time() : (int) $now)
+        + array('order_item_id' => (int) db_value("SELECT MIN(id) FROM order_items WHERE order_id = '$order_id'"));
+}
+
+/**
+ * The words under the deposit's line on the customer's receipt: the service,
+ * the day and hour, the staff member, and the status when there is one to
+ * read. A time that is no longer held is not named as booked. Plain text.
+ *
+ * @param array $facts pg_booking_deposit_order_facts()
+ * @return string
+ */
+function pg_booking_deposit_receipt_words($facts)
+{
+    if ($facts['state'] === 'lost') {
+        return lang('Your payment arrived after the time we kept for you ran out, and the time is no longer held for you. Our team will get in touch with you about your deposit.');
+    }
+
+    $status = pg_booking_customer_status_label(($facts['state'] === 'lapsed') ? 'cancelled' : $facts['state']);
+
+    return lang('Booking') . ': ' . implode(' · ', array_filter(array(pg_tr_data_text($facts['service']), $facts['when'], $facts['staff'], $status), 'strlen'));
+}
+
+/**
+ * The booking's part of the deposit line's grey line on View Order, a link to
+ * the booking for who may open it. HTML.
+ *
+ * @param array $facts pg_booking_deposit_order_facts()
+ * @param bool  $opens whether the viewer may open the booking
+ * @return string
+ */
+function pg_booking_deposit_line_html($facts, $opens)
+{
+    $words = h(implode(' · ', array_filter(array($facts['service'], $facts['when'], $facts['staff']), 'strlen')));
+
+    if ($opens) {
+        $words = '<a href="edit_booking.php?id=' . (int) $facts['id'] . '" class="pg-link-secondary">' . $words . '</a>';
+    }
+
+    if ($facts['state'] === 'lapsed') {
+        $badge = '<span class="badge badge-subtle theme-danger">' . h(lang('Hold ran out')) . '</span>';
+    } elseif ($facts['state'] === 'lost') {
+        $badge = pg_booking_agenda_badge('requested') . ' <span class="badge badge-subtle theme-danger">' . h(lang('Deposit awaiting refund')) . '</span>';
+    } else {
+        $badge = pg_booking_agenda_badge($facts['state']);
+    }
+
+    return h(lang('Booking')) . ': ' . $words . ' ' . $badge;
+}
+
+/**
+ * The booking of an order's deposit for View Order.
+ *
+ * @param int   $order_id
+ * @param array $user     validate_user()
+ * @return array order item id => HTML; array() for an order without one
+ */
+function pg_booking_deposit_order_lines($order_id, $user)
+{
+    $facts = pg_booking_deposit_of_order($order_id);
+
+    if ($facts === null) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+
+    $opens = pg_booking_agenda_scope_allows(pg_booking_agenda_user_scope($user), $facts['staff_id']);
+
+    return array($facts['order_item_id'] => pg_booking_deposit_line_html($facts, $opens));
+}

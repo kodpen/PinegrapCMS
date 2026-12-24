@@ -21,7 +21,8 @@
  * Security:
  *   1. ECOMMERCE must be enabled (defensive — order_view widget itself
  *      only renders under ECOMMERCE === true).
- *   2. Ownership — order.user_id must equal the logged-in USER_ID, OR
+ *   2. Ownership — the order's account (pg_order_rights_user_id()) must
+ *      be the logged-in USER_ID, OR
  *      visitor is admin (USER_ROLE === 0). Guest orders cannot print
  *      via this endpoint (no auth mechanism); they must use the legacy
  *      retrieve-order flow.
@@ -66,6 +67,11 @@ $order = db_item(
      WHERE id = '" . e($order_id) . "'
      LIMIT 1"
 );
+
+// The order is its buyer's: the user_id of a counter sale is the cashier.
+if ($order) {
+    $order['user_id'] = pg_order_rights_user_id($order);
+}
 
 // Order ids are sequential: another customer's order answers as a missing
 // one does, so a guessed id tells nothing about whether that order exists.

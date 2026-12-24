@@ -34,6 +34,29 @@ function pg_sitemap_lastmod($timestamp)
     return '        <lastmod>' . gmdate('Y-m-d\TH:i:s\Z', (int) $timestamp) . '</lastmod>' . "\n";
 }
 
+/**
+ * The settings of every record list widget of one type on the pages listed,
+ * page by page: a page may carry several (categories, then articles).
+ *
+ * @param string $type  one of pg_sw_form_list_types()
+ * @param array  $pages page id => anything
+ * @return array[]
+ */
+function pg_sitemap_list_widgets($type, array $pages)
+{
+    $out = array();
+
+    foreach (pg_sw_widget_pages($type) as $host) {
+        foreach (isset($pages[(int) $host['page_id']]) ? pg_sw_page_widgets((int) $host['page_id']) : array() as $widget) {
+            if (isset($widget['cfg']['regionType']) && ($widget['cfg']['regionType'] === $type)) {
+                $out[] = $widget['cfg'];
+            }
+        }
+    }
+
+    return $out;
+}
+
 // create function that is responsible for generating sitemap content for the sitemap.xml file
 //
 // $records, when given, receives each record (a submitted form) the sitemap
@@ -856,23 +879,28 @@ function get_sitemap_info(&$records = null) {
         // The records of a list widget, under the list's own filters and the
         // detail page's, on that page when it shows the same form to
         // everybody. A viewer filtered list shows an anonymous visitor
-        // nothing and lists nothing here, as in the legacy branch above.
+        // nothing and lists nothing here, as in the legacy branch above. Then
+        // the records only a list inside a record leads to.
         if (function_exists('pg_sw_page_widget') && function_exists('pg_sw_form_widget_form_page_id') && function_exists('pg_sw_list_record_filter_clause')) {
+            $record_lists = array();
+
+            // A record is remembered once, at the first address it is listed
+            // under.
+            $add_record = function ($record, $page_id, $page_name) use (&$records) {
+                if (!isset($records[(int) $record['id']])) {
+                    $records[(int) $record['id']] = array(
+                        'page_id' => (int) $page_id,
+                        'page_name' => (string) $page_name,
+                        'page_type' => 'standard',
+                        'reference_code' => (string) $record['reference_code'],
+                        'address_name' => (string) $record['address_name'],
+                        'last_modified_timestamp' => (int) $record['last_modified_timestamp'],
+                    );
+                }
+            };
+
             foreach (pg_sw_form_list_types() as $list_type) {
-                foreach (pg_sw_widget_pages($list_type) as $host) {
-                    $host_id = (int) $host['page_id'];
-
-                    if (!isset($listed_standard_pages[$host_id])) {
-                        continue;
-                    }
-
-                    $list = pg_sw_page_widget($host_id, $list_type);
-
-                    if (!$list) {
-                        continue;
-                    }
-
-                    $cfg = $list['cfg'];
+                foreach (pg_sitemap_list_widgets($list_type, $listed_standard_pages) as $cfg) {
                     $form_page_id = pg_sw_form_widget_form_page_id($cfg);
                     $detail_page_id = isset($cfg['detail_page_id']) ? (int) $cfg['detail_page_id'] : 0;
 
@@ -899,6 +927,7 @@ function get_sitemap_info(&$records = null) {
                         continue;
                     }
 
+                    $record_lists[] = array('page_id' => $detail_page_id, 'form' => $form_page_id, 'list' => $cfg, 'view' => $record_view['cfg']);
                     $filter_sql = pg_sw_list_record_filter_clause($form_page_id, $cfg, $record_view['cfg'], $detail_page_id);
                     $filter_join = $filter_sql['join'];
 
@@ -907,8 +936,14 @@ function get_sitemap_info(&$records = null) {
                     $detail_page_name = $indexable_pages[$detail_page_id]['page_name'];
                     $pretty = pg_sw_record_named_on_page($detail_page_id, $form_page_id);
 
+                    // A post planned ahead changed for its readers when it
+                    // went live, not when it was last saved before that.
+                    require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_live_time.php');
+                    $view_filters = pg_sw_record_view_filters($record_view['cfg']);
+                    $live_field_id = pg_record_published_field_id($form_page_id, $view_filters);
+
                     foreach ((array) db_items(
-                        "SELECT forms.id, forms.reference_code, forms.address_name, forms.last_modified_timestamp
+                        "SELECT forms.id, forms.reference_code, forms.address_name, forms.submitted_timestamp, forms.last_modified_timestamp" . (($live_field_id > 0) ? pg_sw_form_feed_live_select($live_field_id) : '') . "
                         FROM forms
                         $filter_join
                         WHERE
@@ -916,20 +951,25 @@ function get_sitemap_info(&$records = null) {
                             AND (forms.complete = 1)
                             " . $filter_sql['where'] . "
                         ORDER BY forms.last_modified_timestamp DESC") as $record) {
-                        $add_url(URL_SCHEME . HOSTNAME_SETTING . h(pg_sw_record_url($detail_page_name, $record['reference_code'], $record['address_name'], $pretty)), $record['last_modified_timestamp']);
+                        $add_url(URL_SCHEME . HOSTNAME_SETTING . h(pg_sw_record_url($detail_page_name, $record['reference_code'], $record['address_name'], $pretty)), ($live_field_id > 0)
+                            ? pg_record_modified_after($record['last_modified_timestamp'], pg_record_published($record['submitted_timestamp'], (string) $record['pg_feed_live_value'], $view_filters))
+                            : $record['last_modified_timestamp']);
 
-                        if (!isset($records[(int) $record['id']])) {
-                            $records[(int) $record['id']] = array(
-                                'page_id' => (int) $detail_page_id,
-                                'page_name' => (string) $detail_page_name,
-                                'page_type' => 'standard',
-                                'reference_code' => (string) $record['reference_code'],
-                                'address_name' => (string) $record['address_name'],
-                                'last_modified_timestamp' => (int) $record['last_modified_timestamp'],
-                            );
-                        }
+                        $add_record($record, $detail_page_id, $detail_page_name);
                     }
                 }
+            }
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_lists_tree_reach.php');
+
+            foreach (pg_sw_tree_reach($listed_standard_pages, $indexable_pages, $record_lists) as $record) {
+                // A classic list above has it at its own address.
+                if (isset($records[$record['id']])) {
+                    continue;
+                }
+
+                $add_url(URL_SCHEME . HOSTNAME_SETTING . h(pg_sw_record_url($record['page_name'], $record['reference_code'], $record['address_name'], $record['pretty'])), $record['last_modified_timestamp']);
+                $add_record($record, $record['page_id'], $record['page_name']);
             }
         }
     }

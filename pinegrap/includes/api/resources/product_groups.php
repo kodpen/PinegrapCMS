@@ -54,7 +54,7 @@ function api_product_group_present($row, $extras = array(), $full = false, $with
 		'title'       => $row['title'],
 		'short_description' => $row['short_description'],
 		'image'       => (!empty($row['image_name']))
-			? (URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path($row['image_name']))
+			? pg_product_picture_url($row['image_name'])
 			: null,
 		// How the shop itself presents the group: browse is a category page,
 		// select is a single article with the variants chosen on it. A
@@ -1203,7 +1203,7 @@ function api_product_group_price_rule_dropped($rules) {
 
 		foreach ($rule['options'] as $option) {
 
-			if (!is_array($option) || empty($option['option_id']) || ((int)$option['option_id'] <= 0)) {
+			if (!is_array($option) || empty($option['option_id']) || ((int)api_products_bundle_whole($option['option_id']) <= 0)) {
 
 				return true;
 

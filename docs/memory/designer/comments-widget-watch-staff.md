@@ -15,7 +15,7 @@ module: widgets_comments
 - After the draw add_comment and add_or_remove_watcher states are removed: a non-manager's watch form without a Messages node loses its notices.
 
 ## Who gets the watch box?
-- `is_watching` / `not_watching`: watching on (watcher e-mail page), signed in, not the record's submitter when the page mails them. `can_watch` is either.
+- `is_watching` / `not_watching`: watching on (watcher e-mail page), signed in, not the record's submitter when the page mails them; a public thread's author follows ([[comment-author-follows]]). `can_watch` is either.
 - The form's watcher checkbox (`pg_comments_watcher_box()`): signed in, not a watcher, not told another way (moderator address, form editor, conditional administrator, the record's submitter); ticked unless a post said not.
 - Watch facts, count and list read the thread the forms post to (`post_type`/`post_id`), as the handler.
 - The Watch box is `pg-hide-if-empty`: signed out, nobody told, no list: no empty rule.
@@ -30,4 +30,4 @@ module: widgets_comments
 
 ## How was it checked?
 - `tests/comments_widget_test.php` (draw feedback, empty box, canvas twin in Node), `tests/designer_messages_test.php`.
-- Sandbox, MariaDB, PHP 8.3 (2026-10-24): member watch, unwatch, notices; staff list, add, duplicate refused (text kept), remove; close, reopen. Record threads, a role-3 or submitter manager: unit tests only.
+- Sandbox (2026-10-24): member watch, unwatch; staff list, add, remove; close, reopen. A role-3 or submitter manager: unit tests only.

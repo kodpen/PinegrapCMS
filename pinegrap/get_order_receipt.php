@@ -17,6 +17,7 @@
  */
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 
 function get_order_receipt($properties) {
 
@@ -369,7 +370,6 @@ function get_order_receipt_content($properties) {
                     $recurring_schedule_editable_by_customer = $order_item['recurring_schedule_editable_by_customer'];
                     $selection_type = $order_item['selection_type'];
                     $gift_card = $order_item['gift_card'];
-                    $form = $order_item['form'];
                     $form_name = $order_item['form_name'];
                     $form_label_column_width = $order_item['form_label_column_width'];
                     $form_quantity_type = $order_item['form_quantity_type'];
@@ -545,24 +545,10 @@ function get_order_receipt_content($properties) {
                     // assume that there is not a form to output until we find out otherwse
                     $output_forms = '';
                     
-                    // if there is a form for this product, then prepare to output form
-                    if ($form == 1) {
-                        // if there should be one form per quantity, then set the number of forms to the quantity of this order item
-                        if ($form_quantity_type == 'One Form per Quantity') {
-                            // if the quantity is 100 or less, then set the number of forms to the quantity
-                            if ($quantity <= 100) {
-                                $number_of_forms = $quantity;
-                                
-                            // else the quantity is greater than 100, so set the number of forms to 100
-                            } else {
-                                $number_of_forms = 100;
-                            }
-                            
-                        // else there should be one form per product, so set the number of forms to 1
-                        } elseif ($form_quantity_type == 'One Form per Product') {
-                            $number_of_forms = 1;
-                        }
-                        
+                    // What the buyer answered, whatever became of the product's form since.
+                    $number_of_forms = pg_product_form_order_pieces($order_item_id, $form_quantity_type, $quantity);
+
+                    if ($number_of_forms > 0) {
                         // create loop in order to output all forms
                         for ($quantity_number = 1; $quantity_number <= $number_of_forms; $quantity_number++) {
                             $output_legend_content = '';
@@ -574,7 +560,7 @@ function get_order_receipt_content($properties) {
                             
                             // if number of forms is greater than 1, then add quantity number to legend
                             if ($number_of_forms > 1) {
-                                $output_legend_content .= ' (' . $quantity_number . ' of ' . $number_of_forms . ')';
+                                $output_legend_content .= ' (' . lang(array('string' => '{var:1} of {var:2}', 'vars' => array($quantity_number, $number_of_forms))) . ')';
                             }
                             
                             $output_legend = '';
@@ -657,7 +643,7 @@ function get_order_receipt_content($properties) {
                         $output_products .=
                             '<tr class="products data row_' . ($row_count % 2) . '">
                                 <td class="mobile_left" style="vertical-align: top">' . h($name) . '</td>
-                                <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . pg_order_receipt_member_html($receipt_notes, $order_item['id']) . '</td>';
+                                <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . pg_order_receipt_line_html($receipt_notes, $order_item['id']) . '</td>';
 
                         // if donation product, output empty cells for quantity and price and hide any styling from mobile
                         if ($selection_type == 'donation') {
@@ -732,7 +718,7 @@ function get_order_receipt_content($properties) {
                         $output_recurring_products .=
                             '<tr class="products data row_' . ($row_count % 2) . '">
                                 <td class="mobile_left" style="vertical-align: top">' . h($name) . '</td>
-                                <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . pg_order_receipt_frequency_line($recurring_payment_period, $email) . ($in_nonrecurring ? '' : pg_order_receipt_member_html($receipt_notes, $order_item['id'])) . '</td>
+                                <td class="mobile_right mobile_width" style="vertical-align: top">' . $output_description . pg_order_receipt_frequency_line($recurring_payment_period, $email) . ($in_nonrecurring ? '' : pg_order_receipt_line_html($receipt_notes, $order_item['id'])) . '</td>
                                 ' . ($email ? '' : '<td class="mobile_left" style="vertical-align: top">' . h(lang($recurring_payment_period)) . '</td>') . '
                                 <td class="mobile_left" style="vertical-align: top; text-align: center">' . $output_quantity . '</td>
                                 <td class="mobile_right" style="vertical-align: top; text-align: right; white-space: nowrap; margin-left: .5em">' . $output_product_price . '</td>
@@ -1081,6 +1067,15 @@ function get_order_receipt_content($properties) {
         // purchase is not open, or once the order is cancelled.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
         $access_messages = pg_order_access_receipt_messages($order_id);
+
+        // The page the buyer was refused at before this order opened it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
+        $way_back = $email ? '' : pg_order_access_way_back_html(pg_order_access_way_back($order_id));
+
+        if ($way_back !== '') {
+            $output_order_receipt_messages .=
+                '<fieldset style="margin-bottom: 15px" class="software_fieldset"><p>' . $way_back . '</p></fieldset>';
+        }
 
         if ($no_renewal_text !== '') {
             $output_order_receipt_messages .=
@@ -1648,7 +1643,10 @@ function get_order_receipt_content($properties) {
         // A product named here keeps its own message off the page (the loop
         // over the items below adds one only for a product not yet set).
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
-        $order_receipt_messages = pg_order_receipt_page_messages($receipt_notes, $page_id)
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
+        $way_back = $email ? '' : pg_order_access_way_back_html(pg_order_access_way_back($order_id));
+        $order_receipt_messages = (($way_back !== '') ? array('way_back' => '<p>' . $way_back . '</p>') : array())
+            + pg_order_receipt_page_messages($receipt_notes, $page_id)
             + pg_order_access_receipt_messages($order_id);
         $taxable_items = false;
         $shippable_items = false;
@@ -1931,8 +1929,8 @@ function get_order_receipt_content($properties) {
                     $order_receipt_messages[$item['product_id']] = $item['order_receipt_message'];
                 }
 
-                // The line under a membership, HTML.
-                $item['member_line'] = pg_order_receipt_member_html($receipt_notes, $item['id']);
+                // What stands under a membership or a booking's deposit, HTML.
+                $item['member_line'] = pg_order_receipt_line_html($receipt_notes, $item['id']);
 
                 $item['amount'] = $item['price'] * $item['quantity'];
 
@@ -1986,7 +1984,7 @@ function get_order_receipt_content($properties) {
                 $item['image_url'] = '';
 
                 if ($item['image_name'] != '') {
-                    $item['image_url'] = PATH . encode_url_path($item['image_name']);
+                    $item['image_url'] = pg_product_picture_url($item['image_name'], PATH);
                 }
 
                 // If calendars is enabled and this order item is for a calendar event,
@@ -2035,28 +2033,11 @@ function get_order_receipt_content($properties) {
 
                 }
 
-                // If this item has a product form, then prepare info.
-                if ($item['form']) {
+                // What the buyer answered, whatever became of the product's form since.
+                $item['number_of_forms'] = pg_product_form_order_pieces($item['id'], $item['form_quantity_type'], $item['quantity']);
+                $item['form'] = ($item['number_of_forms'] > 0);
 
-                    // If there should be one form per quantity,
-                    // then set the number of forms to the quantity of this order item.
-                    if ($item['form_quantity_type'] == 'One Form per Quantity') {
-                        // If the quantity is 100 or less,
-                        // then set the number of forms to the quantity
-                        if ($item['quantity'] <= 100) {
-                            $item['number_of_forms'] = $item['quantity'];
-                            
-                        // Otherwise the quantity is greater than 100,
-                        // so set the number of forms to 100.
-                        } else {
-                            $item['number_of_forms'] = 100;
-                        }
-                        
-                    // Otherwise there should be one form per product,
-                    // so set the number of forms to 1.
-                    } elseif ($item['form_quantity_type'] == 'One Form per Product') {
-                        $item['number_of_forms'] = 1;
-                    }
+                if ($item['form']) {
 
                     $item['forms'] = array();
 

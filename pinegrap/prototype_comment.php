@@ -61,10 +61,12 @@ function pg_proto_comment_refuse($code)
 $pg_pc_method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper((string) $_SERVER['REQUEST_METHOD']) : 'GET';
 
 if ($pg_pc_method !== 'POST') {
+    pg_guest_page_language();
     pg_proto_comment_refuse('method');
 }
 
 if (pg_post_body_discarded()) {
+    pg_guest_page_language();
     pg_proto_comment_refuse('size');
 }
 
@@ -73,6 +75,13 @@ $pg_pc_link_id = pg_proto_comment_id(isset($_POST['l']) ? $_POST['l'] : null);
 $pg_pc_page_id = pg_proto_comment_id(isset($_POST['page_id']) ? $_POST['page_id'] : null);
 $pg_pc_link = (($pg_pc_link_id > 0) && pg_proto_links_ready()) ? pg_proto_link_get($pg_pc_link_id) : null;
 $pg_pc_state = pg_proto_link_state($pg_pc_link, $pg_pc_now);
+
+// The viewer that asks speaks the site's language, a link for the team the
+// panel's (prototype.php).
+if (pg_proto_link_for_guest($pg_pc_link)) {
+    pg_guest_page_language();
+}
+
 $pg_pc_facts = array(
     'method' => $pg_pc_method,
     'same_origin' => pg_consent_answer_same_origin($_SERVER),

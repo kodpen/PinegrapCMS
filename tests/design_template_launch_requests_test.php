@@ -159,7 +159,7 @@ function test_launch_request_pages_and_widgets()
 			pg_assert_same('{{tab:' . $form . '}}', $w['config']['custom_form_page_id'], "$key: reads its form");
 			pg_assert_same('{{tab:' . $form . '_view}}', $w['config']['detail_page_id'], "$key: opens its page");
 			$controls = _test_lxr_controls($r['widgets'][$form . '_form']['tree']);
-			foreach ($w['config']['search_fields'] ?? array() as $f) pg_assert_true(isset($controls[$f]), "$key: searches a field: $f");
+			foreach ($w['config']['search_fields'] ?? array() as $f) pg_assert_true($f === 'reference_code' || isset($controls[$f]), "$key: searches a field: $f");
 		}
 		if ($type === 'form_item_view') {
 			pg_assert_same('{{tab:' . $form . '}}', $w['config']['custom_form_page_id'], "$key: reads its form");

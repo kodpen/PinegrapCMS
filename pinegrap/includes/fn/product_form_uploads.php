@@ -20,7 +20,8 @@
 // that need it (the field editor, the cart and order paths, get_file.php).
 // get_file.php loads no functions.php code, so the functions it calls
 // (pg_pfu_file_lines(), pg_pfu_access_verdict()) use only db_items(),
-// escape() and PHP itself.
+// db_value(), escape(), pg_order_rights_user_id() (loaded there) and PHP
+// itself.
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
@@ -566,8 +567,10 @@ function pg_pfu_remove_order_files($order_id)
 }
 
 /**
- * The cart lines whose product form answers hold a file, with their order:
- * for get_file.php, so db_items() and PHP only.
+ * The cart lines whose product form answers hold a file, with their order
+ * and the account it belongs to (pg_order_rights_user_id()): for
+ * get_file.php, which has no pg_schema_has(), so the column is asked for
+ * here and the reader is given whole rows.
  *
  * @param int $file_id
  * @return array order_id, order_user_id, order_status (empty: not a product form answer's file)
@@ -580,10 +583,16 @@ function pg_pfu_file_lines($file_id)
         return array();
     }
 
-    return (array) db_items(
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
+
+    $type = ((string) db_value("SHOW COLUMNS FROM orders LIKE 'type'") !== '') ? 'orders.type' : "''";
+
+    $lines = (array) db_items(
         "SELECT
             form_data.order_id,
-            orders.user_id AS order_user_id,
+            orders.user_id,
+            orders.contact_id,
+            " . $type . " AS type,
             orders.status AS order_status
         FROM form_data
         LEFT JOIN orders ON orders.id = form_data.order_id
@@ -591,6 +600,12 @@ function pg_pfu_file_lines($file_id)
             (form_data.file_id = '" . $file_id . "')
             AND (form_data.form_id = '0')
             AND (form_data.order_item_id > 0)");
+
+    foreach ($lines as $key => $line) {
+        $lines[$key]['order_user_id'] = pg_order_rights_user_id($line);
+    }
+
+    return $lines;
 }
 
 /**

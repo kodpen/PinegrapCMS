@@ -129,7 +129,7 @@ body.pg-guest {
 }
 
 .pg-guest-staff .pg-guest-face + .pg-guest-face {
-  margin-left: -.5rem;
+  margin-inline-start: -.5rem;
 }
 
 .pg-guest-face {
@@ -286,10 +286,10 @@ body.pg-guest {
 .pg-guest-quote-wrap::after {
   content: "";
   position: absolute;
-  left: .75rem;
+  inset-inline-start: .75rem;
   bottom: -.5rem;
   height: .9rem;
-  border-left: 1px solid var(--pg-border-color);
+  border-inline-start: 1px solid var(--pg-border-color);
 }
 
 .pg-guest-quote {
@@ -305,7 +305,7 @@ body.pg-guest {
   color: var(--pg-fg-2);
   font-size: .8rem;
   line-height: 1.35;
-  text-align: left;
+  text-align: start;
 }
 
 .pg-guest-quote span {
@@ -361,7 +361,7 @@ body.pg-guest {
 .pg-guest-picker {
   position: absolute;
   bottom: 100%;
-  left: 0;
+  inset-inline-start: 0;
   z-index: 5;
   display: flex;
   gap: .15rem;
@@ -373,8 +373,8 @@ body.pg-guest {
 }
 
 .pg-guest-mine .pg-guest-picker {
-  left: auto;
-  right: 0;
+  inset-inline-start: auto;
+  inset-inline-end: 0;
 }
 
 .pg-guest-picker button {
@@ -405,8 +405,9 @@ body.pg-guest {
   align-items: center;
   gap: .5rem;
   margin-bottom: .4rem;
-  padding: .3rem .5rem .3rem calc(.5rem + 1px);
-  border-left: 2px solid var(--pg-border-color);
+  padding-block: .3rem;
+  padding-inline: calc(.5rem + 1px) .5rem;
+  border-inline-start: 2px solid var(--pg-border-color);
   border-radius: 0;
   background: var(--pg-bg-2);
   font-size: .8rem;
@@ -657,13 +658,14 @@ html[data-bs-theme="dark"] .pg-guest-body .ws-hl {
 /* Lists and quotes written in a message (ws_text_blocks_html()). */
 .ws-list {
   margin: .1rem 0 .25rem;
-  padding-left: 1.4rem;
+  padding-inline-start: 1.4rem;
 }
 
 .ws-quote {
   margin: .1rem 0 .25rem;
-  padding: .05rem 0 .05rem .7rem;
-  border-left: 3px solid var(--pg-border-color);
+  padding-block: .05rem;
+  padding-inline: .7rem 0;
+  border-inline-start: 3px solid var(--pg-border-color);
   color: var(--pg-fg-2);
 }
 
@@ -812,7 +814,7 @@ html[data-bs-theme="dark"] .pg-guest-body .ws-hl {
 
 .ws-calc-in th,
 .ws-calc-remark.ws-calc-in td {
-  padding-left: 1.25rem;
+  padding-inline-start: 1.25rem;
 }
 
 .ws-calc-total th,
@@ -823,7 +825,7 @@ html[data-bs-theme="dark"] .pg-guest-body .ws-hl {
 }
 
 .ws-calc-func {
-  margin-left: .25rem;
+  margin-inline-start: .25rem;
   font-size: .72rem;
   font-weight: 500;
   color: var(--pg-fg-2);
@@ -998,7 +1000,7 @@ div.pg-guest-poll-option {
   position: absolute;
   top: 0;
   bottom: 0;
-  left: 0;
+  inset-inline-start: 0;
   background: color-mix(in srgb, var(--pg-primary) 10%, transparent);
   transition: width .3s ease;
 }
@@ -1751,7 +1753,7 @@ div.pg-guest-poll-option {
 
 .ws-call-menu {
   top: 100%;
-  right: 0;
+  inset-inline-end: 0;
   z-index: 2;
 }
 

@@ -20,12 +20,54 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_currency.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/local_sale.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale.php');
 
 /**
+ * The smallest unit a local order counts in, in stored hundredths: 100 in a
+ * shop whose currency has no decimals (JPY, KRW, ...), 1 in any other. Every
+ * local order is written in the store's base currency (local_sale_mark_cart(),
+ * pg_local_order_open()), whatever market the operator stands in.
+ *
+ * @return int
+ */
+function pg_local_order_step()
+{
+    return pg_currency_minor_step(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
+}
+
+/**
+ * An amount of a local order rounded half away from zero to the smallest unit
+ * of its currency, as the site's cart does. As it is where the currency has
+ * decimals.
+ *
+ * @param int $minor
+ * @return int
+ */
+function pg_local_order_round($minor)
+{
+    return (int) pg_round_to_step((int) $minor, pg_local_order_step());
+}
+
+/**
+ * What one piece costs with its tax, for display: a shelf label's price.
+ *
+ * @param int   $price  the price without tax, minor units
+ * @param float $rate
+ * @return int
+ */
+function pg_local_order_unit_gross($price, $rate)
+{
+    $price = pg_local_order_round($price);
+
+    return $price + pg_local_order_round(pg_tax_apply_rate($price, $rate));
+}
+
+/**
  * Order lines with their figures worked out: the counter's cart rows
- * (local_sale_lines()) or the rows an API call is about to write.
+ * (local_sale_lines()) or the rows an API call is about to write. In a
+ * currency without decimals every figure is a whole unit.
  *
  * net / tax / gross are the line's; unit_gross is the price with VAT a shelf
  * label would carry, for display only.
@@ -42,7 +84,8 @@ function pg_local_order_lines($rows)
 
     foreach ($rows as $row) {
         $rate = local_sale_line_rate($row);
-        $net = (int) $row['price'] * (int) $row['quantity'];
+        $row['price'] = pg_local_order_round($row['price']);
+        $net = $row['price'] * (int) $row['quantity'];
 
         $row['rate'] = $rate;
         $row['net'] = $net;
@@ -53,7 +96,7 @@ function pg_local_order_lines($rows)
     // The VAT per rate on the sum of the sale's lines, spread back over them,
     // as the checkout takes it (pg_tax_by_rate()): the order's tax and its
     // invoice's are then the e-document provider's.
-    $taxes = pg_tax_by_rate($taxed);
+    $taxes = pg_tax_by_rate($taxed, pg_local_order_step());
 
     foreach ($lines as $index => $row) {
         $tax = (int) $taxes[$index];
@@ -62,9 +105,9 @@ function pg_local_order_lines($rows)
 
         $lines[$index]['tax'] = $tax;
         $lines[$index]['gross'] = $net + $tax;
-        $lines[$index]['unit_gross'] = (int) $row['price'] + pg_tax_apply_rate((int) $row['price'], $rate);
+        $lines[$index]['unit_gross'] = pg_local_order_unit_gross($row['price'], $rate);
         // What the till view shows (local_sale_prices_net()).
-        $lines[$index]['unit_till'] = local_sale_prices_net() ? (int) $row['price'] : $lines[$index]['unit_gross'];
+        $lines[$index]['unit_till'] = local_sale_prices_net() ? $row['price'] : $lines[$index]['unit_gross'];
         $lines[$index]['amount_till'] = local_sale_prices_net() ? $net : ($net + $tax);
     }
 
@@ -78,7 +121,9 @@ function pg_local_order_lines($rows)
  * price (erp_storefront_price()). A line an offer wrote or changed keeps the
  * offer's price, a product that is gone the price it was added at; a gift
  * card is money and sells at its face value, and so does a donation with a
- * price: one without keeps its amount. Pure.
+ * price: one without keeps its amount. In a currency without decimals the
+ * price is rounded to a whole unit, an agreed one once its discount is taken,
+ * as the site's cart does. Pure but for the store's currency.
  *
  * @param array      $line   price, list_price (products.price, null when the
  *                           product is gone), selection_type, gift_card,
@@ -94,18 +139,21 @@ function local_sale_line_price($line, $terms)
         || ($donation && ((int) $line['list_price'] <= 0))
         || ((int) ($line['added_by_offer'] ?? 0) !== 0)
         || ((int) ($line['offer_id'] ?? 0) !== 0)) {
-        return array('price' => (int) $line['price'], 'agreed' => false);
+        return array('price' => pg_local_order_round($line['price']), 'agreed' => false);
     }
 
     $list = (int) $line['list_price'];
 
     if (!is_array($terms) || $donation || ((int) ($line['gift_card'] ?? 0) === 1)) {
-        return array('price' => $list, 'agreed' => false);
+        return array('price' => pg_local_order_round($list), 'agreed' => false);
     }
 
     $pick = erp_storefront_price($list, $terms, null);
 
-    return array('price' => (int) $pick['price'], 'agreed' => ($pick['source'] === 'account'));
+    $price = pg_local_order_round($pick['price']);
+
+    // An agreed price that rounds to the list price is the list price.
+    return array('price' => $price, 'agreed' => (($pick['source'] === 'account') && ($price < pg_local_order_round($list))));
 }
 
 /**
@@ -533,7 +581,7 @@ function pg_local_order_check($user, $order_id, $lines, $input)
     // claimed: the receipt is written for the whole total, so the till would
     // record money that is not in the drawer. An empty box is the whole total.
     $pay_method_in = (string) ($input['pay_method'] ?? '');
-    $short = local_sale_cash_short($pay_method_in, (int) ($input['received'] ?? 0), $total);
+    $short = local_sale_cash_short($pay_method_in, pg_local_order_round($input['received'] ?? 0), $total);
 
     if ($short > 0) {
         return local_sale_fail(lang(array('string' => 'The amount received is {var:1} short of the total. Correct it or split the payment.', 'vars' => array(local_sale_money_text($short)))), array('field' => 'received', 'level' => 'warning'));
@@ -807,7 +855,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
         'items' => (int) $totals['count'],
         'method' => $pay_method,
         'till_name' => '',
-        'received' => max(0, (int) ($input['received'] ?? 0)),
+        'received' => max(0, pg_local_order_round($input['received'] ?? 0)),
         'who' => $customer ? (string) ($customer['name'] ?? $customer['label'] ?? '') : '',
         'invoice' => null,
         'receipt' => null,

@@ -25,6 +25,5 @@ module: calendar
 
 ## What was left?
 - Remove / Unremove are GET links: the page cache keeps the old calendar until its TTL (`platform/page-cache-invalidation.md`, legacy GET writes).
-- A change proposed in the Workspace never clears removed repeats, a new first day included (`api/api-calendar-event-move.md`).
 
 Related: docs/memory/ui/site-calendar-view-hunt.md, docs/memory/ui/calendar-event-shared-form.md, docs/memory/ui/calendar-event-exception-endpoint.md

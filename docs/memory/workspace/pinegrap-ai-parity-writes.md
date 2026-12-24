@@ -14,6 +14,9 @@ description: The parity register's writes lists: each write route of every given
 - Campaigns and translations: `pinegrap-ai-translation-writes.md`; Claude's translation queue (`translations.jobs.*`) sits in the agents family.
 - `workspace.commands.*` (an application's / commands, registered, answered and run by a chat client) sits in the agents family: plumbing, not given.
 
+## Several new records in one answer?
+- Each has a name, one engine for Pinegrap AI, Claude and `workspace.changes.propose` (`assistant-new-records.md`).
+
 ## What does a later step change?
 - A step that gives a write replaces the owed row with the tool (`propose_change:<kind>`); when no row is owed, the family's line on the card reads as had.
 - A new write route fails the test until it has its row; the test prints the line.

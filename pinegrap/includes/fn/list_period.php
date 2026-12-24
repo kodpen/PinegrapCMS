@@ -363,6 +363,32 @@ function pg_list_period_range_from_dates($start, $stop)
 }
 
 /**
+ * Whether a report screen's settings drawer opens by itself, and why. An
+ * address that carries a period (the start_* parts, a preset in `p`) or a
+ * page of the list belongs to someone who is already reading the report.
+ * Pure.
+ *
+ * @param array $request             $_GET
+ * @param bool  $has_results         a saved or a ready report is open
+ * @param bool  $returned_with_error a save came back with an error
+ * @return string 'error', 'new' (a plain new report was arrived at; the
+ *                script leaves it shut on Back, Forward and a reload) or
+ *                '' for shut
+ */
+function pg_list_period_settings_open(array $request, $has_results, $returned_with_error)
+{
+    if ($returned_with_error) {
+        return 'error';
+    }
+
+    if ($has_results || isset($request['start_month']) || isset($request['p']) || isset($request['detail_page'])) {
+        return '';
+    }
+
+    return 'new';
+}
+
+/**
  * One date of a range in the site's date order with the month's name in
  * the panel language: '26 September 2026' or 'September 26, 2026'; short,
  * '26 Sep 2026' or 'Sep 26, 2026'.

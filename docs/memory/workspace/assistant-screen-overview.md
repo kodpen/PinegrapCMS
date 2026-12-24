@@ -10,7 +10,7 @@ module: assistant_panel
 
 ## What may it do on it?
 - Fill the open form's fields, never save (`assistant-screen-fill.md`; how it writes: `assistant-screen-fill-writer.md`; a product with its variants: `assistant-screen-fill-product.md`).
-- The same from outside the talk, by a person's own connection over MCP (`assistant-screen-mcp.md`).
+- The same from outside the talk, by a person's own connection over MCP (`assistant-screen-mcp.md`; the line that says who looked last: `assistant-screen-last-look.md`).
 - Name a screen as a link button (`assistant-screen-links.md`), only one the reader may open (`assistant-screen-rights.md`).
 
 ## What was hunted?

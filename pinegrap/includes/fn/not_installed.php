@@ -246,18 +246,12 @@ function pg_error_page_html($title, $message, $installer, $support, array $check
     h2.title{
         color:#fff;
     }
-    @media (prefers-color-scheme: dark) {
-        .alert.alert-danger{
-            background: #0c0a0aed !important;
-    
-        }
-
-        .card{
-            background: #000000de;
-        }
+    html[data-bs-theme="dark"] .alert.alert-danger{
+        background: #0c0a0aed !important;
     }
-
-    
+    html[data-bs-theme="dark"] .card{
+        background: #000000de;
+    }
     }</style>
     <main id="content" class="container">
         <div class="row">

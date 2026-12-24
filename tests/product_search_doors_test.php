@@ -121,9 +121,12 @@ function test_product_search_the_site_asks_for_no_barcode()
 	pg_assert_contains("search_options.label LIKE '%8690001112223%'", $site);
 	pg_assert_false(strpos($site, 'product_barcodes') !== false);
 
-	foreach (array('includes/fn/content.php', 'includes/fn/widgets_catalog.php') as $file) {
-		pg_assert_same(0, preg_match("/pg_product_search_(sql|whole_sql)\(|pg_product_search_columns\((\)|'panel')/", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file)), $file);
+	// The whole code is asked with the barcodes switched off (its last argument).
+	foreach (array('includes/fn/content.php', 'includes/fn/widgets_catalog.php', 'includes/fn/site_search_order.php') as $file) {
+		pg_assert_same(0, preg_match("/pg_product_search_(sql\(|whole_sql\((?![^()]*, false\)))|pg_product_search_columns\((\)|'panel')/", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file)), $file);
 	}
+
+	pg_assert_false(strpos(pg_product_search_whole_sql('8690001112223', 'products', 'utf8mb4', false), 'barcode') !== false, 'and then names none');
 
 	// The products it finds pass the rules of every other field.
 	$content = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/content.php');
@@ -219,5 +222,6 @@ function test_product_search_words_in_any_order()
 	pg_assert_true(strpos($body, "get_catalog_search_results_for_words(\$search_query") > strpos($body, "get_catalog_search_results_for_codes('options'"), 'the site search asks the words last');
 
 	$widget = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_catalog.php');
-	pg_assert_contains("(\$sort_url_key === '') && pg_product_search_words(\$search_query)", $widget, 'a sort the visitor chose stays');
+	pg_assert_contains("\$_pg_best_first = \$search_active && in_array(\$sort_url_key, array('', 'sort_order'), true);", $widget, 'a sort the visitor chose stays');
+	pg_assert_contains("\$_pg_whole_sql = pg_product_search_words(\$search_query)", $widget, 'what only the words find is told apart');
 }

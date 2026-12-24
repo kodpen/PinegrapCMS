@@ -58,12 +58,12 @@ function get_catalog_detail($properties) {
     // If an item was not found, then output error. Without an address name in the
     // page name (the catalog detail page opened on its own) no lookup was made.
     if (empty($item['id'])) {
-        return error(lang('This product is no longer in our shop, or its address is not complete.'), 404) . pg_catalog_item_gone_link_html(pg_wishlist_widget_shop_url(0));
+        return pg_catalog_gone_answer_html($form, error(lang('This product is no longer in our shop, or its address is not complete.'), 404)) . pg_catalog_item_gone_link_html(pg_wishlist_widget_shop_url(0));
     }
 
     // If the item is disabled, or is a variant set with every variant disabled, then output error.
     if (!$item['enabled'] || (($item['type'] == 'product group') && pg_catalog_set_off_sale($item['id']))) {
-        return error(lang('This product is not on sale at the moment.'), 410) . pg_catalog_item_gone_link_html(pg_wishlist_widget_shop_url(0));
+        return pg_catalog_gone_answer_html($form, error(lang('This product is not on sale at the moment.'), 410)) . pg_catalog_item_gone_link_html(pg_wishlist_widget_shop_url(0));
     }
 
     if ($item['type'] == 'product group') {
@@ -150,19 +150,19 @@ function get_catalog_detail($properties) {
         if(mysqli_num_rows($image_results) != 0){
             //if there is image alt tag
             if($code_image_alt !== false){  
-                $code_content = str_replace("^^image_url^^", PATH . encode_url_path($item['image_name']) , str_replace("^^image_alt^^", $item['short_description'] ,$code_content_raw) );
+                $code_content = str_replace("^^image_url^^", pg_product_picture_url($item['image_name'], PATH) , str_replace("^^image_alt^^", $item['short_description'] ,$code_content_raw) );
             //if there is no image alt tag
             }else{
-                $code_content = str_replace("^^image_url^^", PATH . encode_url_path($item['image_name']) , $code_content_raw);
+                $code_content = str_replace("^^image_url^^", pg_product_picture_url($item['image_name'], PATH) , $code_content_raw);
 
             }
             while ($image = mysqli_fetch_assoc($image_results)){
                 //if there is image alt tag
                 if($code_image_alt !== false){  
-                    $code_content .= str_replace("^^image_url^^", PATH . encode_url_path($image['file_name']) , str_replace("^^image_alt^^", $item['short_description'] ,$code_content_raw) );
+                    $code_content .= str_replace("^^image_url^^", pg_product_picture_url($image['file_name'], PATH) , str_replace("^^image_alt^^", $item['short_description'] ,$code_content_raw) );
                 //if there is no image alt tag
                 }else{
-                    $code_content .= str_replace("^^image_url^^", PATH . encode_url_path($image['file_name']) , $code_content_raw);
+                    $code_content .= str_replace("^^image_url^^", pg_product_picture_url($image['file_name'], PATH) , $code_content_raw);
                 }
             }
             $item['code'] = $code_header.$code_content.$code_footer;
@@ -171,10 +171,10 @@ function get_catalog_detail($properties) {
             if($item['image_name']){
                 //if there is image alt tag
                 if($code_image_alt !== false){  
-                    $code_single_content = str_replace("^^image_url^^", PATH . encode_url_path($item['image_name']) , str_replace("^^image_alt^^", $item['short_description'] ,$code_content_raw) );
+                    $code_single_content = str_replace("^^image_url^^", pg_product_picture_url($item['image_name'], PATH) , str_replace("^^image_alt^^", $item['short_description'] ,$code_content_raw) );
                 //if there is no image alt tag
                 }else{
-                    $code_single_content = str_replace("^^image_url^^", PATH . encode_url_path($item['image_name']) , $code_content_raw);
+                    $code_single_content = str_replace("^^image_url^^", pg_product_picture_url($item['image_name'], PATH) , $code_content_raw);
                 }
                 $item['code'] = $code_header.$code_single_content.$code_footer;
             }else{
@@ -1033,7 +1033,7 @@ function get_catalog_detail($properties) {
         $image_url = '';
 
         if ($item['image_name'] != '') {
-            $image_url = PATH . encode_url_path($item['image_name']);
+            $image_url = pg_product_picture_url($item['image_name'], PATH);
         }
 
         $form_attributes = '';

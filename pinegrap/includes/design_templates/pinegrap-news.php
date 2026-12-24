@@ -2491,7 +2491,7 @@ $pages[] = array(
                                 $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('The newest Lead Story is the large one on the front page.'))),
                                 $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('If you rename a status in the control panel, change the list filters with it; otherwise articles leave the site.'))),
                                 $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('Site search changes only when the index is rebuilt: after a scheduled article goes live, and after you take an article off the site, run Update Search Index in the control panel. Until then search shows the old state, and an old headline also matches every page that showed it in the breaking strip, the most read box or the newest articles.'))),
-                                $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('The article\'s structured data names the time it reached the desk, not the publication time, and the byline as the author; the RSS feeds date and order articles by the time they went live.'))),
+                                $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('Search engines, shared links and the RSS feeds date an article by the time it went live; search engines read the byline as its author.'))),
                                 $el('li', '', lang('Note'), array(), array('text' => lang('A photo uploaded with an article opens only for the newsroom while the article is not live. Pictures that an author\'s text loads from other sites are fetched when you open the piece.'))),
                             )),
                         )),
@@ -3373,7 +3373,7 @@ $widgets = array(
         array($el('div', 'list-group', lang('News Article List'), array($loop(array($desk_row(true)))))),
         array(
             'search_enabled' => true,
-            'search_fields'  => array('title', 'byline', 'section', 'status', 'tags'),
+            'search_fields'  => array('title', 'byline', 'section', 'status', 'tags', 'reference_code'),
             'search_width'   => 'full',
             'search_label'   => lang('Search by headline, writer, section or status…'),
         )),
@@ -4597,7 +4597,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('News Portal'),
-    'version'     => '1.6.0',
+    'version'     => '1.6.1',
     'framework'   => 'bootstrap5',
     'order'       => 70,
     'icon'        => 'bi-newspaper',

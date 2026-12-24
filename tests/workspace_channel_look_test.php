@@ -66,7 +66,7 @@ function test_workspace_channel_look_card_holds_header_bars_and_tabs()
 	pg_assert_contains('card.appendChild(auditBar);', $center, 'the audit bar is a row of the card');
 	pg_assert_contains('card.appendChild(joinBar);', $center, 'and the join bar');
 	pg_assert_contains('card.appendChild(self.guestBar(channel));', $center, 'and the guest bar');
-	pg_assert_contains('card.appendChild(shareRow);', $center, 'and the share bar while a link is open');
+	pg_assert_contains('card.appendChild(self.barHolder());', $center, 'and the chips right of the tabs');
 	pg_assert_contains('card.appendChild(eraBar);', $center, 'and the era bar');
 	pg_assert_contains('card.appendChild(tabs);', $center, 'the tabs close the card');
 	pg_assert_false(strpos($center, 'center.appendChild(head)') !== false, 'the header is not a loose child of the pane');
@@ -82,8 +82,8 @@ function test_workspace_channel_look_card_holds_header_bars_and_tabs()
 	pg_assert_contains('flex-shrink: 0;', $card, 'and keeps its height when the screen is short');
 	pg_assert_false(strpos($card, 'max-width') !== false, 'panel screens stay full width');
 	pg_assert_contains('.ws-channel-card > .alert', $css, 'the bars are drawn as rows of the card');
-	pg_assert_contains('body.ws-keyboard .ws-center > :is(.ws-strip, .ws-tabs),', $css, 'the tabs of other screens still wait for the keyboard');
-	pg_assert_contains('body.ws-keyboard .ws-channel-card > .ws-tabs {', $css, 'and so do the card\'s tabs');
+	pg_assert_contains('body.ws-keyboard .ws-center > .ws-tabs,', $css, 'the tabs of other screens still wait for the keyboard');
+	pg_assert_contains('body.ws-keyboard .ws-channel-card > :is(.ws-tabs, .ws-chbar-chips) {', $css, 'and so do the card\'s tabs and chips');
 }
 
 function test_workspace_channel_look_colour_is_on_the_card()

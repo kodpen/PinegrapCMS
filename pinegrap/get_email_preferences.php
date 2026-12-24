@@ -87,7 +87,7 @@ function get_email_preferences($properties = array()) {
     // A user without a contact record (an administrator created in the control
     // panel) starts with the boxes unticked.
     $opt_in = pg_email_opt_in_shown((int) $contact_id, $email_address, $address_proven);
-    $lists_shown = pg_email_lists_shown((int) $contact_id, $email_address, $address_proven);
+    $lists_shown = pg_email_lists_drawn(pg_email_lists_shown((int) $contact_id, $email_address, $address_proven), $opt_in);
 
     // The SMS box beside the opt-in, while SMS is on and the contact has a
     // mobile number. Its answer lives in the consent log, so it starts from
@@ -122,7 +122,6 @@ function get_email_preferences($properties = array()) {
         "SELECT
             id,
             name,
-            description,
             email_subscription_type
         FROM contact_groups
         WHERE email_subscription = '1'
@@ -139,10 +138,11 @@ function get_email_preferences($properties = array()) {
             continue;
         }
 
-        // The layouts print the name and the description in one line, which
-        // the pass over the finished page does not find as a text.
+        // The pass over the finished page does not find the name as a text.
+        // The description is the site owner's own note, so the page shows
+        // none; a site's own layout may still ask for it.
         $contact_groups[$key]['name'] = pg_tr_data_text((string) $contact_group['name']);
-        $contact_groups[$key]['description'] = pg_tr_data_text((string) $contact_group['description']);
+        $contact_groups[$key]['description'] = '';
 
         // Until the form is submitted, a list is ticked while its mail reaches
         // the person.
@@ -164,14 +164,8 @@ function get_email_preferences($properties = array()) {
         <input type="hidden" name="id" value="' . h($link_id) . '">
         <input type="hidden" name="sig" value="' . h($link_signature) . '">';
 
-    // If this is being outputted on the frontend, then call frontend JS function.
-    if ($page_id) {
-        $system .= '<script>software.init_email_preferences()</script>';
-
-    // Otherwise this is being outputted on the backend, so call backend JS function.
-    } else {
-        $system .= '<script>init_email_preferences()</script>';
-    }
+    // The boxes the layout really draws are known once it is rendered.
+    $system .= '<!--pg-preferences-drawn-->' . pg_email_preferences_script();
 
     // No email preferences page: the default screen, a card in
     // output_header_secure()'s frame on look A's field and button recipes.
@@ -200,6 +194,15 @@ function get_email_preferences($properties = array()) {
     }
 
     $output = $form->prepare($output);
+
+    // After prepare(), which would fill the field with the last post's value.
+    $boxes = array();
+
+    foreach ($contact_groups as $contact_group) {
+        $boxes[(int) $contact_group['id']] = !empty($lists_shown[(int) $contact_group['id']]);
+    }
+
+    $output = str_replace('<!--pg-preferences-drawn-->', pg_email_preferences_drawn_field(pg_email_preferences_drawn_in($output, $opt_in, $boxes)), $output);
         
     $form->remove_form();
 

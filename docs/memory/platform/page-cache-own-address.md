@@ -15,6 +15,7 @@ module: page_cache
 
 ## Which pages keep one copy per item?
 - Those whose item lookup reads the segment: the answer `pg_sw_unread_segment_missing()` gives in `get_page_content()` (a widget called `pg_sw_segment_read(true)`, or a classic `catalog` / `catalog detail` page). No second rule: the same check that decides the 404.
+- A record's page is kept at its canonical address alone, `?r=` included (`page-cache-record-address.md`).
 - The page name still takes its stored spelling (`/Products/red-shirt` is a variant of `/products/red-shirt`); the item part is kept as asked.
 - A classic form list address with pretty URLs (`PRETTY_URL_PATH`) draws its item view page, so it passes no stored name and keeps its address as asked. The home page (`/`, `/index.php`) too.
 

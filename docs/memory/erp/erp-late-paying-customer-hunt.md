@@ -19,7 +19,7 @@ description: Bug hunt over one year of a trade customer who buys on account and 
 - Reminders: each overdue invoice told once, a second run says nothing.
 
 ## What was left?
-- The credit a return leaves on a paid invoice stays in that invoice's allocation; a later invoice reads overdue at a balance of 0. By hand: Remove the allocation, then allocate again (#19117, needs a decision).
+- The credit a return leaves on a paid invoice stays in that invoice's allocation; a later invoice reads overdue at a balance of 0 until somebody frees it (`erp-free-over-allocated.md`, #19117).
 - The late fee's default start is 1 January, so the past year's days drop out (#19119, needs a decision).
 - My Invoices says "Paid" of an invoice returned in full and never paid (#19120).
 - Not tried: a real mail server, SMS, an e-document provider, orders typed on the counter sale screen.

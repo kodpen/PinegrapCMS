@@ -1417,6 +1417,27 @@ function erp_edoc_parasut_legacy_invoice_check($value, $get, $invoice = array())
 }
 
 /**
+ * A line's text at Paraşüt: its name, and the SKU in brackets behind it
+ * unless the name already says it. The name is cut to make room, never the
+ * SKU; an SKU that leaves no room for a name is left out.
+ *
+ * @param string $text
+ * @param string $sku  products.name, '' when there is none
+ * @return string  At most 255 characters
+ */
+function erp_edoc_parasut_line_text($text, $sku = '')
+{
+    $text = trim((string) $text);
+    $sku = erp_line_code_shown($sku, $text);
+
+    if (($sku === '') || (mb_strlen($sku) > 200)) {
+        return mb_substr($text, 0, 255);
+    }
+
+    return trim(mb_substr($text, 0, 255 - mb_strlen($sku) - 3) . ' (' . $sku . ')');
+}
+
+/**
  * The sales_invoices body for an invoice, field for field from the
  * documentation. Unit prices are VAT-exclusive; the discount travels as the
  * line's rate when that rate is its only discount, as its amount otherwise.
@@ -1451,6 +1472,7 @@ function erp_edoc_parasut_invoice_payload($invoice, $lines, $contact_id)
     // What the invoice's sale already took out of Pinegrap's count, per
     // product: a card a line opens starts from the stock before the invoice.
     $taken = parasut_invoice_stock_taken($invoice, $lines);
+    $skus = erp_line_product_codes($lines);
 
     foreach ($lines as $index => $line) {
         $product = erp_edoc_parasut_line_product($line, (int) ($taken[(int) ($line['product_id'] ?? 0)] ?? 0));
@@ -1469,7 +1491,7 @@ function erp_edoc_parasut_invoice_payload($invoice, $lines, $contact_id)
             'quantity' => (float) $line['quantity'],
             'unit_price' => erp_edoc_parasut_money((int) $line['unit_price']),
             'vat_rate' => (float) $line['tax_rate'],
-            'description' => mb_substr(trim((string) $line['description']), 0, 255),
+            'description' => erp_edoc_parasut_line_text((string) $line['description'], $skus[(int) ($line['product_id'] ?? 0)] ?? ''),
             'discount_type' => $as_rate ? 'percentage' : 'amount',
             'discount_value' => $as_rate ? $discount_rate : erp_edoc_parasut_money((int) ($line['discount_amount'] ?? 0)),
         );

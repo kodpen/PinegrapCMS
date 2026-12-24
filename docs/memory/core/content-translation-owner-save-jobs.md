@@ -10,7 +10,7 @@ module: translate
 - With no engine ready the item is not read again, but for a product's or group's pictures ([[picture-text-record-rows]]).
 
 ## What is read again?
-- `pg_tr_extract_owner()` (`includes/translate/content.php`) reads only that item and replaces only its uses (`pg_tr_store_owner_type()` with `$only`): a product or group by `pg_tr_catalog_owner_segments()`, an offer by its messages, a form by `pg_tr_form_owner_segments()` (title, confirmation message, sender's e-mail subject, field labels, help texts, options). A disabled product, group or offer keeps no uses and opens nothing.
+- `pg_tr_extract_owner()` (`includes/translate/content.php`) reads only that item and replaces only its uses (`pg_tr_store_owner_type()` with `$only`): a product or group by `pg_tr_catalog_owner_segments()`, an offer by its messages, a form by `pg_tr_form_owner_segments()` (title, confirmation message, sender's e-mail subject and plain-text body, field labels, help texts, options). A disabled product, group or offer keeps no uses and opens nothing.
 - The whole catalog and forms are still read by "Scan for new texts" on their group.
 
 ## Which saves open a job?
