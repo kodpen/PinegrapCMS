@@ -202,7 +202,8 @@ function pg_search_score_terms($terms)
  * only while what it points to can still be opened: its page exists, sits in
  * a folder that exists, is not archived and is not in the Recycle Bin, and
  * is still in the site search; an item without a page (a file) is not in a
- * binned folder. The index is rebuilt once a day, so a page binned or
+ * binned folder, and there is a file of its name (the row's title) in its
+ * folder, which is not archived. The index is rebuilt once a day, so a page binned or
  * removed after a run was still found, with a link that answered 404, and a
  * page taken out of the site search was listed until then: the hourly delta
  * pass reads only searchable pages.
@@ -235,11 +236,48 @@ function pg_search_items_live_sql(array $binned_folder_ids, $draft_folder_id = n
     $sql = " AND (search_items.page_id = 0 OR EXISTS (SELECT 1 FROM page"
          . " INNER JOIN folder ON folder.folder_id = page.page_folder"
          . " WHERE page.page_id = search_items.page_id AND page.page_search = '1'"
-         . " AND folder.folder_archived = '0'" . $not_binned . $not_drafted . "))";
+         . " AND folder.folder_archived = '0'" . $not_binned . $not_drafted . "))"
+         . " AND (search_items.page_id <> 0 OR EXISTS (SELECT 1 FROM files"
+         . " INNER JOIN folder ON folder.folder_id = files.folder"
+         . " WHERE files.name = search_items.title AND files.folder = search_items.folder_id"
+         . " AND files.design = '0' AND folder.folder_archived = '0'))";
     if ($ids) {
         $sql .= " AND search_items.folder_id NOT IN (" . implode(',', $ids) . ")";
     }
     return $sql;
+}
+
+/**
+ * The files the hourly run reads again: those whose row (its title is the
+ * file's name) names another folder than the one the file lies in now, or is
+ * no newer than the file's last change. The file is read and its row written
+ * whole, as another file may have taken the name since. Pure.
+ *
+ * @return string
+ */
+function pg_search_index_changed_files_sql()
+{
+    return "SELECT DISTINCT files.id, files.name, files.folder AS folder_id, files.description, files.type"
+        . " FROM search_items INNER JOIN files ON files.name = search_items.title"
+        . " INNER JOIN folder ON folder.folder_id = files.folder"
+        . " WHERE search_items.page_id = 0"
+        . " AND (search_items.folder_id <> files.folder OR search_items.timestamp <= files.timestamp)"
+        . " AND files.design = '0' AND folder.folder_archived = '0'"
+        . " ORDER BY files.id ASC";
+}
+
+/**
+ * Keep the row of a file this run could not read, as pg_search_index_keep_item()
+ * does; a row written for another folder than the file's goes instead.
+ *
+ * @param string $url       the item's address, as stored
+ * @param int    $folder_id the file's folder now
+ * @param int    $timestamp the run's timestamp
+ */
+function pg_search_index_keep_file($url, $folder_id, $timestamp)
+{
+    db("DELETE FROM search_items WHERE url = '" . e((string) $url) . "' AND folder_id <> '" . (int) $folder_id . "'");
+    pg_search_index_keep_item($url, $timestamp);
 }
 
 /**

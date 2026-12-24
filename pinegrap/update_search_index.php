@@ -1690,6 +1690,12 @@ $files = (($search_index_state['stage'] !== 'files') || $search_index_stopped ||
         AND (files.id > '" . (int) $search_index_state['after'] . "')
     ORDER BY files.id ASC");
 
+// A delta run reads the documents moved or changed since their row; each has
+// a row, so its links are not asked again.
+if (($search_index_delta !== null) && !$search_index_stopped) {
+    $files = db_items(pg_search_index_changed_files_sql());
+}
+
 // Loop through files in order to store content in database for searching.
 foreach ($files as $file) {
     $search_index_step = $search_index_item($file['id']);
@@ -1699,13 +1705,13 @@ foreach ($files as $file) {
     }
 
     if ($search_index_step === 'skip') {
-        pg_search_index_keep_item(encode_url_path($file['name']), $timestamp);
+        pg_search_index_keep_file(encode_url_path($file['name']), $file['folder_id'], $timestamp);
         pg_search_index_failed($index_failures, $index_failure_notes, pg_search_index_failure_note($file['name'], '', lang('A run ended while reading it'), 200, lang('File')));
         continue;
     }
 
     // If this file was linked in a page, then continue to include it in the index.
-    if (in_array(mb_strtolower($file['name']), $linked_item_names) == true) {
+    if (($search_index_delta !== null) || in_array(mb_strtolower($file['name']), $linked_item_names)) {
         $url = encode_url_path($file['name']);
 
         $content = '';
@@ -1797,7 +1803,7 @@ foreach ($files as $file) {
                     break;
             }
         } catch (Throwable $throwable) {
-            pg_search_index_keep_item($url, $timestamp);
+            pg_search_index_keep_file($url, $file['folder_id'], $timestamp);
             pg_search_index_failed($index_failures, $index_failure_notes, pg_search_index_failure_note($file['name'], '', $throwable->getMessage(), 200, lang('File')));
             continue;
         } finally {
@@ -1841,6 +1847,7 @@ foreach ($files as $file) {
                     title = '" . escape($file['name']) . "',
                     description = '" . escape($description) . "',
                     folder_id = '" . $file['folder_id'] . "',
+                    page_id = '0',
                     timestamp = '" . $timestamp . "'
                 WHERE url = '" . escape($url) . "'");
 
