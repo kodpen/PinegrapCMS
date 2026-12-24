@@ -113,3 +113,13 @@ function test_panel_language_switched_firewall_signs()
 	pg_assert_contains("pg_lang_wordings('UNKNOWN')", $source, 'the word of every language');
 	pg_assert_true(strpos($source, "escape(lang('UNKNOWN'))") === false, 'not the current language\'s alone');
 }
+
+// The counter's "Retail customer" account opened before a switch is taken
+// again, the current language's first.
+function test_panel_language_switched_walkin_account()
+{
+	$source = pg_test_function_source('local_sale_walkin_account');
+
+	pg_assert_contains("pg_lang_wordings('Retail customer')", $source, 'the name in every language');
+	pg_assert_contains("ORDER BY (title = '\" . escape(\$title) . \"') DESC, id ASC", $source, 'the current language\'s first, then the oldest');
+}
