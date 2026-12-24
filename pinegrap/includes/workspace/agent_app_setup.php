@@ -235,6 +235,29 @@ function ws_agent_app_setup_agent($app_id)
 }
 
 /**
+ * Every application's agent in one query, for a list of applications: the
+ * same agent ws_agent_app_setup_agent() gives each of them.
+ *
+ * @return array[] ws_agent_shape() by application id
+ */
+function ws_agent_app_setup_agents()
+{
+    $agents = array();
+
+    if (!ws_agents_ready()) {
+        return $agents;
+    }
+
+    foreach ((array) db_items("SELECT * FROM ws_agents WHERE kind = 'app' AND app_id > 0 ORDER BY id") as $row) {
+        if (!isset($agents[(int) $row['app_id']])) {
+            $agents[(int) $row['app_id']] = ws_agent_shape($row);
+        }
+    }
+
+    return $agents;
+}
+
+/**
  * The channels the person may manage, which the tab lists: open,
  * neither a discussion nor a mailbox, by name.
  *

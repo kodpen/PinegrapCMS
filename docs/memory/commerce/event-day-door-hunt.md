@@ -23,7 +23,6 @@ module: event_check_in
 
 ## What was left?
 - Leaving and coming in again has no function: the second entry reads "Already checked in" with the time.
-- Safari on iPhone has no `BarcodeDetector`: only the typed code or the guest search works there.
 - A profile "after a reserved event" mails everyone who reserved; only the survey follows the check-in.
 
 Related: docs/memory/commerce/event-check-in-list.md, docs/memory/commerce/event-tickets-check-in.md, docs/memory/commerce/event-tickets-hunt-3.md

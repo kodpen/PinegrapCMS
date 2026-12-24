@@ -104,6 +104,25 @@ function test_api_design_bundle_page_present_new_and_replacement()
 	pg_assert_same(true, $replacement['changed_since'], 'published by hand since');
 }
 
+function test_api_design_bundle_changes_and_second_try_are_said()
+{
+	$item = array('id' => 5, 'draft_page_id' => 31, 'live_page_id' => 9, 'draft_name' => 'home-copy', 'live_name' => 'home', 'status' => 'waiting');
+	$quiet = api_design_bundle_page_present($item, false);
+	pg_assert_same(array(null, null, null), array($quiet['live_state'], $quiet['compare_revision'], $quiet['changes']), 'nothing to answer on an unchanged page');
+
+	$changed = api_design_bundle_page_present($item, true, array('seen' => 'abc', 'base_no' => 4, 'changes' => array(
+		array('revision_no' => 0, 'at' => 1763000000, 'user' => 'ayse', 'parts' => array('page_title')))));
+	pg_assert_same('abc', $changed['live_state'], 'the state to send back');
+	pg_assert_same(4, $changed['compare_revision'], 'what the copy was made from');
+	pg_assert_same(array_keys(api_design_bundle_change_schema()), array_keys($changed['changes'][0]), 'every field of a change is declared');
+	pg_assert_same(null, $changed['changes'][0]['revision_no'], 'a change without a revision');
+
+	$row = api_design_bundles_test_row();
+	pg_assert_same(null, api_design_bundle_present($row)['tried_again_in'], 'not tried again');
+	$again = api_design_bundle_present($row, array(), 12, array('The draft is gone.'));
+	pg_assert_same(array(12, array('The draft is gone.')), array($again['tried_again_in'], $again['notes']), 'the bundle it is tried again in, and what to know');
+}
+
 function test_api_design_bundle_choices()
 {
 	$sent = api_design_bundle_choices(array(3, '4'), array(5));
@@ -168,7 +187,7 @@ function test_api_design_bundle_kept_errors_carry_the_reason()
 function test_api_design_bundle_routes()
 {
 	$reads = array('design.bundles.list', 'design.bundles.get');
-	$writes = array('design.bundles.pages.add', 'design.bundles.pages.delete', 'design.bundles.pages.delete_post', 'design.bundles.publish', 'design.bundles.take_back');
+	$writes = array('design.bundles.pages.add', 'design.bundles.pages.delete', 'design.bundles.pages.delete_post', 'design.bundles.publish', 'design.bundles.take_back', 'design.bundles.try_again', 'design.bundles.pages.carried_over');
 
 	foreach ($reads as $id) {
 		$route = api_design_bundles_test_route($id);

@@ -29,7 +29,7 @@ $input = array(
     'range' => is_string($_GET['range'] ?? null) ? $_GET['range'] : 'year',
     'month' => is_string($_GET['month'] ?? null) ? $_GET['month'] : date('Y-m'),
     'quarter' => is_string($_GET['quarter'] ?? null) ? $_GET['quarter'] : (date('Y') . '-Q' . (int) ceil(date('n') / 3)),
-    'year' => is_string($_GET['year'] ?? null) ? $_GET['year'] : date('Y'),
+    'year' => is_string($_GET['year'] ?? null) ? $_GET['year'] : '',
     'from' => is_string($_GET['from'] ?? null) ? $_GET['from'] : '',
     'to' => is_string($_GET['to'] ?? null) ? $_GET['to'] : '',
 );

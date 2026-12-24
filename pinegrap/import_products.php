@@ -1278,14 +1278,20 @@ if (!$_POST) {
                 $insert_columns .= ', address_name';
                 $insert_values .= ", '" . escape(prepare_catalog_item_address_name($address_name)) . "'";
 
+                // The new product's own day; the update of a product that is
+                // already there leaves it.
+                $day_added = pg_product_day_added_insert_sql();
+
                 // Insert row into products table
                 $query = "
                     INSERT INTO products (
                         " . $insert_columns . ",
+                        " . $day_added['columns'] . "
                         user,
                         timestamp)
                     VALUES (
                         " . $insert_values . ",
+                        " . $day_added['values'] . "
                         '" . $user['id'] . "',
                         UNIX_TIMESTAMP())";
                 $result = mysqli_query(db::$con, $query) or output_error('Query failed.');

@@ -189,6 +189,10 @@ if (is_array($privacy_export_result) && ($privacy_export_result['status'] === 'r
                 </div>' : '') . $privacy_export_empty . '
             </div>';
 
+    if (!empty($privacy_export_document['unsure_forms'])) {
+        $privacy_export_body .= pg_privacy_unsure_forms_card($privacy_export_document['unsure_forms'], 'export', time());
+    }
+
     // Who was found: the addresses, and each record with the way to its screen.
     $privacy_export_people = '';
 

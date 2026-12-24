@@ -2080,7 +2080,7 @@ function ws_scheduled_action_input($viewer, $action, $channel_id = 0, $self_id =
             $target = ws_scheduled_action($target_id);
 
             if (!$target || in_array($target['status'], array('cancelled', 'done'), true)) {
-                return $fail(lang('Choose a scheduled action that is set to run.'));
+                return $fail(ws_flow_list_refusal($viewer, 'targets', $target_id) ?: lang('Choose a scheduled action that is set to run.'));
             }
 
             $delay = max(0, min(10080, (int) ($action['delay'] ?? 0)));
