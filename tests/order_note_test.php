@@ -145,7 +145,24 @@ function test_order_note_is_shown_where_the_order_is()
 	pg_assert_contains("pg_order_note_print_html(\$order['notes'],", order_note_test_source('print_packing_slip.php'));
 	pg_assert_contains('$output_order_note .', order_note_test_source('get_order_receipt_in_plain_text.php'));
 	pg_assert_contains('pg_order_note_html($order_note)', order_note_test_source('get_order_receipt.php'));
-	pg_assert_contains("pg_order_note_mail_html(\$order_notes, json_encode(\$tree_decoded), '__order_notes')", order_note_test_source('includes/fn/widgets.php'));
+	pg_assert_contains("pg_order_note_mail_html(\$order_notes, json_encode(\$tree_decoded), '__order_notes', empty(\$sw_ctx['email']) ? lang('Your note') : '')", order_note_test_source('includes/fn/widgets.php'));
+}
+
+// The buyer's own copy: under "Your note", on pages only the buyer opens.
+function test_order_note_on_the_buyers_own_pages()
+{
+	pg_assert_contains('<strong>Your note</strong>', pg_order_note_mail_html('Ring twice', '{}', '__order_notes', 'Your note'));
+	pg_assert_contains("lang('Your note')", order_note_test_source('order_invoice_print.php'));
+	pg_assert_contains('pg_order_note_html($order_note)', order_note_test_source('includes/templates/view_order.php'));
+
+	$screen = order_note_test_source('get_view_order_screen_content.php');
+	$owner = strpos($screen, 'if (!pg_order_view_owner_matches(');
+	pg_assert_true(($owner !== false) && (strpos($screen, '$order_note = pg_order_note($order_id);') > $owner), 'read after the owner is checked');
+	pg_assert_contains("pg_order_note_mail_html(\$order_note, \$own_layout, 'order_note', lang('Your note'))", $screen, 'a layout file of its own');
+
+	$sheet = order_note_test_source('order_invoice_print.php');
+	pg_assert_true(strpos($sheet, 'pg_order_note($order_id)') > strpos($sheet, 'if ($order_lookup_refused) {'), 'the sheet too');
+	pg_assert_false(strpos(order_note_test_source('track_shipment.php'), 'pg_order_note') !== false, 'the parcel page is no owner\'s page');
 }
 
 function test_order_note_belongs_to_its_order_alone()
