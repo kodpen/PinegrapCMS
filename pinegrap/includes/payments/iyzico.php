@@ -79,6 +79,11 @@ function pg_payment_iyzico_renewal_result($subscription, $sent)
     return pg_payment_iyzico_renewal_result_with($subscription, $sent, pg_payment_iyzico_settings(true));
 }
 
+function pg_payment_iyzico_renewal_payment($subscription, $number)
+{
+    return pg_payment_iyzico_renewal_payment_with($subscription, $number, pg_payment_iyzico_settings(true));
+}
+
 function pg_payment_iyzico_update_card($subscription)
 {
     return pg_payment_iyzico_update_card_with($subscription, pg_payment_iyzico_settings());
@@ -3430,26 +3435,15 @@ function pg_payment_iyzico_renewal_result_with($subscription, $sent, $settings)
     $amount = ($amount > 0) ? $amount : (int) ($subscription['amount'] ?? 0);
     $money = pg_payment_iyzico_renewal_money($amount, strtoupper((string) ($subscription['currency'] ?? '')), $settings);
 
-    $unclear = function ($message, $raw = array()) {
-        return array(
-            'success' => false,
-            'unclear' => true,
-            'error'   => lang(array(
-                'string' => 'No clear answer came from the payment service ({var:1}). Check the payment on the service\'s own screen before trying again.',
-                'vars'   => array(((string) $message !== '') ? (string) $message : lang('no answer')))),
-            'raw'     => $raw + array('message' => (string) $message),
-        );
-    };
-
     if (($reference === '') || ($id <= 0) || ($money === null)) {
-        return $unclear('');
+        return pg_payment_iyzico_renewal_unclear('');
     }
 
     $options = pg_payment_iyzico_options($settings);
     $asked = pg_payment_iyzico_ask_card($reference, $settings, $options);
 
     if (!$asked['answered']) {
-        return $unclear($asked['message'], array('unreached' => true));
+        return pg_payment_iyzico_renewal_unclear($asked['message'], array('unreached' => true));
     }
 
     if ($asked['unknown']) {
@@ -3459,20 +3453,100 @@ function pg_payment_iyzico_renewal_result_with($subscription, $sent, $settings)
     $payment = $asked['payment'];
 
     if (!in_array($asked['result'], array('SUCCESS', 'FAILURE'), true)) {
-        return $unclear($asked['message']);
+        return pg_payment_iyzico_renewal_unclear($asked['message']);
     }
 
+    return pg_payment_iyzico_renewal_payment_answer($payment, $asked['result'], $subscription, $amount, $money, $options);
+}
+
+/**
+ * A renewal's charge iyzico said nothing certain about.
+ *
+ * @param string $message
+ * @param array  $raw
+ * @return array an answer
+ */
+function pg_payment_iyzico_renewal_unclear($message, $raw = array())
+{
+    return array(
+        'success' => false,
+        'unclear' => true,
+        'error'   => lang(array(
+            'string' => 'No clear answer came from the payment service ({var:1}). Check the payment on the service\'s own screen before trying again.',
+            'vars'   => array(((string) $message !== '') ? (string) $message : lang('no answer')))),
+        'raw'     => $raw + array('message' => (string) $message),
+    );
+}
+
+/**
+ * The payment with a number the staff read on iyzico's screen, when it paid a
+ * renewal of this subscription.
+ *
+ * @param array  $subscription pg_subscription_driver_row()
+ * @param string $number       iyzico's payment id
+ * @param array  $settings     pg_payment_iyzico_settings(true)
+ * @return array an answer: paid, or a failure with raw.misfit; without it
+ *               iyzico did not answer
+ */
+function pg_payment_iyzico_renewal_payment_with($subscription, $number, $settings)
+{
+    $amount = (int) ($subscription['amount'] ?? 0);
+    $money = pg_payment_iyzico_renewal_money($amount, strtoupper((string) ($subscription['currency'] ?? '')), $settings);
+
+    if (((int) ($subscription['id'] ?? 0) <= 0) || ($money === null)) {
+        return pg_payment_iyzico_renewal_unclear('');
+    }
+
+    if (preg_match('/^[0-9]{1,20}$/D', (string) $number) !== 1) {
+        return pg_payment_renewal_misfit('unknown');
+    }
+
+    $options = pg_payment_iyzico_options($settings);
+    $detail = pg_payment_iyzico_detail((string) $number, '', $settings, $options);
+
+    if (!$detail['answered']) {
+        return pg_payment_iyzico_renewal_unclear($detail['message'], array('unreached' => true));
+    }
+
+    if (($detail['payment'] === null) || ((string) $detail['payment']->getPaymentId() !== (string) $number)) {
+        return pg_payment_renewal_misfit('unknown');
+    }
+
+    $result = strtoupper(trim((string) $detail['payment']->getPaymentStatus()));
+
+    return in_array($result, array('SUCCESS', 'FAILURE'), true)
+        ? pg_payment_iyzico_renewal_payment_answer($detail['payment'], $result, $subscription, $amount, $money, $options)
+        : pg_payment_renewal_misfit('status');
+}
+
+/**
+ * What a payment iyzico named says about a renewal: its basket is the
+ * subscription's, its amount and currency are the renewal's, and it was not
+ * given back.
+ *
+ * @param object           $payment      the SDK's
+ * @param string           $result       SUCCESS or FAILURE
+ * @param array            $subscription
+ * @param int              $amount       hundredths of the subscription's currency
+ * @param array            $money        pg_payment_iyzico_renewal_money()
+ * @param \Iyzipay\Options $options
+ * @return array an answer: paid, a refusal, or unclear; raw.misfit says what
+ *               does not fit
+ */
+function pg_payment_iyzico_renewal_payment_answer($payment, $result, $subscription, $amount, $money, $options)
+{
+    $id = (int) ($subscription['id'] ?? 0);
     $payment_id = (string) $payment->getPaymentId();
 
     if ((string) $payment->getBasketId() !== 'subscription-' . $id) {
-        return $unclear(pg_log_lang(array('string' => 'payment {var:1} is not this renewal\'s', 'vars' => array(($payment_id !== '') ? $payment_id : '-'))));
+        return pg_payment_iyzico_renewal_unclear(pg_log_lang(array('string' => 'payment {var:1} is not this renewal\'s', 'vars' => array(($payment_id !== '') ? $payment_id : '-'))), array('misfit' => 'customer'));
     }
 
-    if (($asked['result'] === 'FAILURE') || ($payment->getFraudStatus() === -1)) {
+    if (($result === 'FAILURE') || ($payment->getFraudStatus() === -1)) {
         $message = (string) $payment->getErrorMessage();
 
         return array('success' => false, 'charge' => 'refused', 'error' => ($message !== '') ? $message : lang('The payment was not accepted.'),
-            'raw' => array('message' => $message, 'code' => (string) $payment->getErrorCode()));
+            'raw' => array('message' => $message, 'code' => (string) $payment->getErrorCode(), 'misfit' => 'status'));
     }
 
     // In the protected currency the rate of the charge's day may differ a
@@ -3480,20 +3554,26 @@ function pg_payment_iyzico_renewal_result_with($subscription, $sent, $settings)
     $paid = (int) round((float) $payment->getPaidPrice() * 100);
     $tolerance = ($money[1] === strtoupper((string) ($subscription['currency'] ?? ''))) ? 0 : (int) ceil($money[0] * 0.05);
 
-    if (($payment_id === '') || (pg_order_currency_code($payment->getCurrency()) !== $money[1]) || (abs($paid - $money[0]) > $tolerance)) {
-        return $unclear(pg_log_lang(array('string' => 'payment {var:1} is not this renewal\'s', 'vars' => array(($payment_id !== '') ? $payment_id : '-'))));
+    $paid_in = pg_order_currency_code($payment->getCurrency());
+
+    if (($payment_id === '') || ($paid_in !== $money[1]) || (abs($paid - $money[0]) > $tolerance)) {
+        return pg_payment_iyzico_renewal_unclear(pg_log_lang(array('string' => 'payment {var:1} is not this renewal\'s', 'vars' => array(($payment_id !== '') ? $payment_id : '-'))), array(
+            'misfit'   => ($payment_id === '') ? 'unknown' : (($paid_in !== $money[1]) ? 'currency' : 'amount'),
+            'found'    => array($paid, $paid_in),
+            'expected' => $money,
+        ));
     }
 
     // Its detail stays SUCCESS after it was given back; the report says so.
     $report = pg_payment_iyzico_report($payment_id, '', $options);
 
     if (!$report['answered']) {
-        return $unclear($report['message'], array('unreached' => true));
+        return pg_payment_iyzico_renewal_unclear($report['message'], array('unreached' => true));
     }
 
     if (($report['payment'] !== null) && (!empty($report['payment']->cancels)
         || in_array((string) ($report['payment']->paymentRefundStatus ?? ''), array('PARTIALLY_REFUNDED', 'TOTALLY_REFUNDED'), true))) {
-        return $unclear(pg_log_lang(array('string' => 'payment {var:1} was given back', 'vars' => array($payment_id))));
+        return pg_payment_iyzico_renewal_unclear(pg_log_lang(array('string' => 'payment {var:1} was given back', 'vars' => array($payment_id))), array('misfit' => 'refunded'));
     }
 
     return array(
