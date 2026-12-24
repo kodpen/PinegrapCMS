@@ -2218,6 +2218,12 @@ if (!$_POST) {
             $liveform->check_field_error('refund_message')
         );
 
+        // The booking whose deposit is refunded: only the whole amount cancels
+        // the order, and the booking with it.
+        $output_refund_booking = pg_booking_deposit_cancel_html(pg_booking_deposit_cancel_offer($id, $user, time()), 'payment_refund', time(),
+            lang('Only when the whole amount goes back, which cancels the order.'),
+            !$refund_refused || ((string) $liveform->get_field_value('cancel_booking') === '1'));
+
         // What the modal asks for: an amount, or - with the ERP - the lines
         // and quantities that came back, the amount worked out from them.
         $output_payment_refund_body = '
@@ -2252,6 +2258,7 @@ if (!$_POST) {
                                 : '') . (($refund_reopen && $liveform->check_field_error('refund_qty'))
                                     ? '<div class="alert theme-danger small py-3" role="alert">' . implode(' ', $liveform->get_errors()) . '</div>'
                                 : '') . $output_payment_refund_body . '
+                                ' . $output_refund_booking . '
                                 ' . $output_refund_mail_fields . '
                             </div>
                             <div class="dialog-footer">
@@ -2618,6 +2625,10 @@ if (!$_POST) {
                 </div></div>';
         }
 
+        // The booking whose deposit the order holds, and the switch that
+        // cancels it with the order.
+        $output_cancel_booking = pg_booking_deposit_cancel_html(pg_booking_deposit_cancel_offer($cancel_order_id, $user, time()), 'order_cancel', time());
+
         $output_cancel_button =
             '<button type="button" class="btn btn-sm btn-outline theme-warning" data-bs-toggle="dialog" data-bs-target="#order-cancel-modal"><i class="bi bi-x-circle me-1"></i>' . lang('Cancel Order') . '</button>';
 
@@ -2636,6 +2647,7 @@ if (!$_POST) {
                                 ' . $cancel_payment_note . '
                                 ' . $output_cancel_stock . '
                                 ' . $output_cancel_subscriptions . '
+                                ' . $output_cancel_booking . '
                                 <label class="form-label fw-semibold mt-3" for="cancellation_reason">' . lang('Cancellation reason') . ' <span class="fg-secondary fw-normal">(' . lang('optional') . ')</span></label>
                                 <textarea class="form-control" id="cancellation_reason" name="cancellation_reason" rows="2" maxlength="500"></textarea>
                             </div>
@@ -3224,7 +3236,9 @@ if (!$_POST) {
             // "Also cancel the subscription", read the same way.
             pg_order_cancel_stock_asked($liveform->get_field_value('cancel_subscriptions_shown'), $liveform->get_field_value('cancel_subscriptions')),
             // The yes to the question below; false: ask before anything is written.
-            pg_refund_elsewhere_posted($_POST) ?? false
+            pg_refund_elsewhere_posted($_POST) ?? false,
+            // "Also cancel the booking", null when no switch was drawn.
+            pg_order_cancel_stock_asked($liveform->get_field_value('cancel_booking_shown'), $liveform->get_field_value('cancel_booking'))
         );
 
         // Part of the payment pays another invoice by now: nothing was
@@ -3285,6 +3299,10 @@ if (!$_POST) {
 
         foreach (pg_order_subscriptions_cancel_notices($response['subscriptions'] ?? array()) as $subscription_notice) {
             $liveform->{$subscription_notice['warning'] ? 'add_warning' : 'add_notice'}($subscription_notice['html']);
+        }
+
+        foreach (pg_booking_deposit_cancel_notices_for($response['booking'] ?? null, $user) as $booking_notice) {
+            $liveform->{$booking_notice['warning'] ? 'add_warning' : 'add_notice'}($booking_notice['html']);
         }
 
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
@@ -3488,7 +3506,12 @@ if (!$_POST) {
                 trim(lang('The full amount was refunded.') . ' ' . $refund_mail['message']),
                 true,                                           // admin context (page is admin-gated)
                 (int) (isset($user['id']) ? $user['id'] : 0),   // validate_user() key is "id", not "user_id"
-                false                                           // no void: the money is back already
+                false /* no void: the money is back already */,
+                null,
+                null,
+                null,
+                // "Also cancel the booking" of the refund window.
+                pg_order_cancel_stock_asked($liveform->get_field_value('cancel_booking_shown'), $liveform->get_field_value('cancel_booking'))
             );
 
             // The return invoice opens next instead of this order, whose
@@ -3514,6 +3537,10 @@ if (!$_POST) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
         foreach (pg_order_subscriptions_cancel_notices($response['subscriptions'] ?? array()) as $subscription_notice) {
             $liveform->{$subscription_notice['warning'] ? 'add_warning' : 'add_notice'}($subscription_notice['html']);
+        }
+
+        foreach (pg_booking_deposit_cancel_notices_for($response['booking'] ?? null, $user) as $booking_notice) {
+            $liveform->{$booking_notice['warning'] ? 'add_warning' : 'add_notice'}($booking_notice['html']);
         }
 
         // One line for the refund, the cancellation it caused included.

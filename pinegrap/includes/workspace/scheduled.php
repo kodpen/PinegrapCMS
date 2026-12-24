@@ -5808,6 +5808,13 @@ function ws_scheduled_change($viewer, $row, $action)
     }
 
     $change = $input['rows'][0];
+
+    // Nobody reads a card here: the booking of a cancelled order goes with it
+    // only when the action itself says so.
+    if (($type === 'order') && !array_key_exists('cancel_booking', (array) $action['fields'])) {
+        $change['fields'] = ws_order_booking_filled($change['fields'], false);
+    }
+
     $record = ws_change_record($type, (int) $action['id']);
 
     if ($record === null) {

@@ -265,6 +265,9 @@ function ws_change_types()
                 // Goes with a cancellation; the order keeps it, nothing is
                 // compared against it.
                 'cancellation_reason' => array('long', 500, lang('Reason for cancelling'), ''),
+                // Whether the booking whose deposit the order holds goes with
+                // a cancellation (change_order_booking.php).
+                'cancel_booking'      => array('bool', 0, lang('Also cancel the booking'), ''),
                 'po_number'           => array('text', 50, lang('PO Number'), 'po_number'),
                 'custom_field_1'      => array('text', 255, lang('Custom field 1'), 'custom_field_1'),
                 'custom_field_2'      => array('text', 255, lang('Custom field 2'), 'custom_field_2'),
@@ -3953,6 +3956,11 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             $list = ws_order_ship_fill($record, $list);
         }
 
+        // The booking a cancelled order is the deposit of is on the card.
+        if (($type === 'order') && ($action === 'update')) {
+            $list = ws_order_booking_fill($asker, $record_id, $list);
+        }
+
         // Whether the customer is told of a booking's move is on the card.
         if ($type === 'booking') {
             $list = ws_booking_move_fill($action, $list);
@@ -3986,6 +3994,10 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             foreach ($list as $item) {
                 if (($item['name'] === 'cancellation_reason') && ($status !== 'cancelled')) {
                     return $refuse(lang('cancellation_reason goes only with status cancelled.'));
+                }
+
+                if (($item['name'] === 'cancel_booking') && ($status !== 'cancelled')) {
+                    return $refuse(lang('cancel_booking goes only with status cancelled.'));
                 }
             }
         }
@@ -4879,7 +4891,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         $warning = ($sees && ($row['status'] === 'pending')) ? ws_booking_move_warning($type, (int) $row['record_id'], $values) : '';
 
         if ($sees && $cancels) {
-            $warning = lang('Cancelling tries to refund the payment and e-mails the customer.');
+            $warning = trim(lang('Cancelling tries to refund the payment and e-mails the customer.')
+                . (($row['status'] === 'pending') ? ' ' . ws_order_booking_warning($viewer, (int) $row['record_id']) : ''));
         } elseif ($sees && ($type === 'order') && ($action === 'ship') && function_exists('ws_order_ship_mail_warning')) {
             $warning = ws_order_ship_mail_warning((int) $row['record_id']);
         } elseif ($sees && ($type === 'calendar_event') && ($action === 'update') && ($row['status'] === 'pending')) {
@@ -6437,7 +6450,8 @@ function ws_change_write_order($viewer, $action, $record, $values)
             $reason = ws_change_sentence('Cancelled in the Workspace, on Claude\'s proposal.', 'Cancelled in the Workspace by the scheduled action “{var:1}”.', null, 'Cancelled in the Workspace by {var:1}.');
         }
 
-        $outcome = process_order_cancellation((int) $record['id'], $reason, true, (int) $viewer['id'], null, null, null, false);
+        $outcome = process_order_cancellation((int) $record['id'], $reason, true, (int) $viewer['id'], null, null, null, false,
+            array_key_exists('cancel_booking', $values) ? (bool) $values['cancel_booking'] : null);
 
         // A card has no place for the second question: the order's screen
         // asks it.
@@ -6453,6 +6467,11 @@ function ws_change_write_order($viewer, $action, $record, $values)
         if ((int) ($outcome['stock_put_back'] ?? 0) > 0) {
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
             $notice = implode(' ', array_map('pg_stock_put_back_note_text', pg_stock_put_back_notes((int) $record['id'])));
+        }
+
+        // A booking that could not be cancelled with it is not left unsaid.
+        foreach (pg_booking_deposit_cancel_notices($outcome['booking'] ?? null, false) as $booking_notice) {
+            $notice = trim($notice . ' ' . $booking_notice['text']);
         }
     } elseif (($move === 'restore') || ($move === 'set')) {
         if ($move === 'restore') {

@@ -34,8 +34,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * customer: the cancel would turn its badge into "Deposit paid" and the
  * refund owed would leave the staff's agenda. A move keeps the request and
  * its paid deposit, so the refund state stays in sight and the move stays.
+ * Once the refund is on the order, the request is the customer's again.
  *
- * @param array $booking with status, start_at, order_id, paid_at
+ * @param array $booking with status, start_at, order_id, paid_at,
+ *                       deposit_back (pg_booking_deposit_rows())
  * @param array $policy  cancel_hours, reschedule (pg_booking_policy())
  * @param int   $now
  * @return array cancel (bool), reschedule (bool), until (the last moment,
@@ -361,8 +363,10 @@ function pg_booking_manage_other_starts($starts, $own)
 function pg_booking_manage_cancel($row, $now)
 {
     // A request whose deposit awaits a refund is never cancelled here, even
-    // when its deposit was paid after the page was read.
-    $refund = pg_booking_deposit_ready() ? " AND NOT (status = 'requested' AND order_id > 0 AND paid_at > 0)" : '';
+    // when its deposit was paid after the page was read. One whose deposit had
+    // been paid and gone back by then is.
+    $settled = ((int) ($row['paid_at'] ?? 0) > 0) && (pg_booking_deposit_view($row)['state'] !== 'refund');
+    $refund = (pg_booking_deposit_ready() && !$settled) ? " AND NOT (status = 'requested' AND order_id > 0 AND paid_at > 0)" : '';
     $result = db_q(
         "UPDATE bookings SET status = 'cancelled', slot_at = NULL, hold_until = 0, updated_at = ?
         WHERE id = ? AND status = ?" . $refund,
@@ -471,7 +475,7 @@ function pg_booking_customer_rows($user_id)
         $rows[$index]['staff_name'] = $name;
     }
 
-    return $rows;
+    return pg_booking_deposit_rows($rows);
 }
 
 /**
@@ -503,7 +507,7 @@ function pg_booking_customer_view_rows($rows, $now)
         foreach ($split[$part] as $row) {
             $times = pg_booking_message_times((int) $row['start_at'], (int) $row['end_at'], $context['zone'], $context['date_code'], $context['time_code']);
             $status = (string) $row['status'];
-            $deposit = pg_booking_deposit_label(pg_booking_deposit_view($row));
+            $deposit = pg_booking_deposit_words(pg_booking_deposit_view($row));
             $view = array(
                 'id' => (int) $row['id'], 'service' => (string) $row['service_name'], 'status' => $status,
                 'status_label' => pg_booking_customer_status_label($status),

@@ -45,6 +45,9 @@ validate_ecommerce_access($user);
 // the status, between complete and exported.
 $quick_edit = pg_order_quick_edit_columns();
 
+// What Cancel Selected asks, before the bookings that rest on the orders.
+$cancel_selected_question = lang('WARNING: The selected order(s) will be cancelled; orders never completed are skipped. Customers may be sent a cancellation e-mail and payments cancelled or refunded, which cannot be undone. A cancelled order can be restored from its order screen.') . ' ' . lang('The stock of orders with no tracking number is put back.');
+
 // A bulk action of the list: the selected orders are read from the list's
 // selection, which can be its whole range, then handed to the action as
 // orders[]. Answered before anything below runs, so nothing of it is kept as
@@ -73,11 +76,29 @@ if (isset($_POST['selection'])) {
         exit;
     }
 
+    // The question of Cancel Selected: how many bookings rest on the deposits
+    // the selected orders are.
+    if (isset($_POST['cancel_question'])) {
+        header('Content-Type: application/json; charset=utf-8');
+        echo encode_json(pg_booking_deposit_list_question($cancel_selected_question,
+            pg_booking_deposit_cancel_counts($_POST['orders'], $user, time())));
+        exit;
+    }
+
     // The list opens again after the action with the filters of its own tab.
     $_SESSION['software']['ecommerce']['view_orders'] = pg_list_tab_state('view_orders', $_POST['list_tab'] ?? '')
         ?? ($_SESSION['software']['ecommerce']['view_orders'] ?? array());
 
     require(PG_FUNCTIONS_DIR . '/' . $bulk_file);
+    exit;
+}
+
+// The question of a row's Cancel Order: the booking that rests on the order.
+if (isset($_POST['cancel_question_order'])) {
+    validate_token_field();
+    header('Content-Type: application/json; charset=utf-8');
+    echo encode_json(pg_booking_deposit_list_question(is_string($_POST['question'] ?? null) ? $_POST['question'] : '',
+        pg_booking_deposit_cancel_counts(array((int) $_POST['cancel_question_order']), $user, time())));
     exit;
 }
 
@@ -1209,7 +1230,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                                         <button type="button" value="Mark Shipped Selected" class="btn btn-sm btn-solid theme-success" title="' . h(lang('Mark Shipped Selected')) . '" ' . $output_mark_shipped_confirm . '><i class="bi bi-truck me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Mark Shipped Selected') . '</span></button>
                                         ' . ($paid_at_column_exists ? '<button type="button" class="no-submit btn btn-sm btn-solid theme-success" id="order_payments_open" title="' . h(lang('Payment Received')) . '" data-bs-toggle="dialog" data-bs-target="#order_payments_dialog"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Payment Received') . '</span></button>' : '') . '
                                         ' . $output_shipment_label_buttons . '
-                                        <button type="button" value="Cancel Selected" class="btn btn-sm btn-solid theme-warning" title="' . h(lang('Cancel Selected')) . '" data-confirm-content="' . h(lang('WARNING: The selected order(s) will be cancelled; orders never completed are skipped. Customers may be sent a cancellation e-mail and payments cancelled or refunded, which cannot be undone. A cancelled order can be restored from its order screen.') . ' ' . lang('The stock of orders with no tracking number is put back.')) . '"><i class="bi bi-x-octagon me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Cancel Selected') . '</span></button>
+                                        <button type="button" value="Cancel Selected" class="btn btn-sm btn-solid theme-warning" title="' . h(lang('Cancel Selected')) . '" data-confirm-ask="cancel_question" data-confirm-check-name="cancel_booking" data-confirm-content="' . h($cancel_selected_question) . '"><i class="bi bi-x-octagon me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Cancel Selected') . '</span></button>
                                         <button type="button" value="Delete Selected" class="btn btn-sm btn-solid theme-danger" title="' . h(lang('Delete Selected')) . '" data-confirm-ask="delete_question" data-confirm-check-name="put_stock_back" data-confirm-content="' . lang(array('string'=>'WARNING: Selected {var:1} will be permanently deleted.','vars'=>array(lang('orders')))) . '"><i class="bi bi-trash me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string'=>'Delete Selected') ) . '</span></button>
                     ')) . '
                     ' . $output_xlsl_setup_modal . '
@@ -1226,6 +1247,8 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                             <input type="hidden" name="order_id" value="">
                             <input type="hidden" name="cancellation_reason" value="">
                             <input type="hidden" name="admin_context" value="view_orders">
+                            <input type="hidden" name="cancel_booking_shown" value="1" disabled>
+                            <input type="hidden" name="cancel_booking" value="1" disabled>
                             <input type="hidden" name="send_to" value="' . h(PATH . SOFTWARE_DIRECTORY . '/view_orders.php?list_tab=' . $list_tab) . '">
                         </form>
             </div>
@@ -1319,8 +1342,11 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                 var label = btn.getAttribute("data-order-number") || orderId;
                 var question = ' . json_encode(lang('Are you sure you want to cancel this order?')) . ' + " (#" + label + ") " + ' . json_encode(lang('The customer may be sent a cancellation e-mail and the payment cancelled or refunded, which cannot be undone. The order can be restored from its order screen.') . ' ' . lang('The stock of orders with no tracking number is put back.')) . ';
 
-                function submitCancel() {
+                function submitCancel(check) {
                     form.elements["order_id"].value = orderId;
+                    // The switch as it was drawn and left; none, nothing sent.
+                    form.elements["cancel_booking_shown"].disabled = !check;
+                    form.elements["cancel_booking"].disabled = !(check && check.checked);
                     form.submit();
                 }
 
@@ -1328,14 +1354,34 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                     if (window.confirm(question)) submitCancel();
                     return;
                 }
-                window.pgConfirm({
-                    title: ' . json_encode(lang('Cancel Order')) . ',
-                    message: question,
-                    confirmText: ' . json_encode(lang('Cancel Order')) . ',
-                    cancelText: ' . json_encode(lang('Do Not Cancel')) . ',
-                    variant: "danger"
-                }).then(function (ok) {
-                    if (ok) submitCancel();
+                if (btn.hasAttribute("data-pg-asking")) return;
+                btn.setAttribute("data-pg-asking", "");
+
+                // The server says whether a booking rests on the order; with
+                // no answer the question is asked without it.
+                var asked = new FormData();
+                asked.set("token", form.elements["token"].value);
+                asked.set("cancel_question_order", orderId);
+                asked.set("question", question);
+
+                fetch("view_orders.php", { method: "POST", body: asked, credentials: "same-origin" }).then(function (response) {
+                    return response.ok ? response.json() : null;
+                }).catch(function () {
+                    return null;
+                }).then(function (answer) {
+                    var check = (answer && answer.check) || null;
+
+                    btn.removeAttribute("data-pg-asking");
+                    window.pgConfirm({
+                        title: ' . json_encode(lang('Cancel Order')) . ',
+                        message: (answer && answer.message) || question,
+                        check: check,
+                        confirmText: ' . json_encode(lang('Cancel Order')) . ',
+                        cancelText: ' . json_encode(lang('Do Not Cancel')) . ',
+                        variant: "danger"
+                    }).then(function (ok) {
+                        if (ok) submitCancel(check);
+                    });
                 });
             });
         })();

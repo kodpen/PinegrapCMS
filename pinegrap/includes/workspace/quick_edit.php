@@ -147,7 +147,7 @@ function ws_quick_edit_short_list($type)
     $lists = array(
         'product'        => array('short_description', 'price', 'enabled', WS_QUICK_EDIT_STOCK_FIELD, 'minimum_quantity', 'maximum_quantity', 'brand', 'keywords'),
         'product_group'  => array('name', 'enabled', 'title'),
-        'order'          => array('status', 'cancellation_reason', 'notes', 'tracking_numbers'),
+        'order'          => array('status', 'cancellation_reason', 'cancel_booking', 'notes', 'tracking_numbers'),
         'contact'        => array('first_name', 'last_name', 'company', 'email', 'phone'),
         'erp_account'    => array('title', 'email', 'phone', 'payment_days', 'credit_limit', 'status'),
         'offer'          => array('status', 'start_date', 'end_date', 'description'),
@@ -290,6 +290,20 @@ function ws_quick_edit_fields($viewer, $type, $id)
         $meta['value'] = ((string) $field[3] !== '') ? ws_change_current_value($field, $record) : null;
         $meta['shown'] = ((string) $field[3] !== '') ? (string) ws_change_show($type, $name, $meta['value'], 120) : '';
         $meta['value'] = ws_change_measure_box($field, $meta['value']);
+
+        // Drawn, on, only where a booking still to come would go with the
+        // order, which its label names.
+        if (($type === 'order') && ($name === 'cancel_booking')) {
+            $booking = ws_order_booking_offer($viewer, $record);
+
+            if ($booking === null) {
+                continue;
+            }
+
+            $meta['label'] .= ': ' . pg_booking_deposit_name($booking['facts']);
+            $meta['value'] = true;
+        }
+
         $fields[] = $meta;
     }
 

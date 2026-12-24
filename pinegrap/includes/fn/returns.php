@@ -5250,6 +5250,9 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         if ($commission_line !== '') {
             log_activity($commission_line, $log_user);
         }
+
+        // The staff of a booking whose deposit the order was.
+        pg_booking_deposit_order_refunded($return['order_id']);
     }
 
     // And the folder access those lines granted.

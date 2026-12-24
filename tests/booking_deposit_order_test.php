@@ -149,7 +149,7 @@ function test_booking_deposit_order_api()
 	pg_assert_same(null, api_order_booking_present(null));
 
 	$booking = api_order_booking_present(_booking_deposit_order_facts(array('staff_name' => '')));
-	pg_assert_same(array('id' => 7, 'order_item_id' => 90, 'service_name' => 'Cut & <wash>', 'staff_name' => null, 'start_at' => api_time(BOOKING_DEPOSIT_ORDER_START), 'end_at' => api_time(BOOKING_DEPOSIT_ORDER_START + 1800), 'state' => 'confirmed'), $booking);
+	pg_assert_same(array('id' => 7, 'order_item_id' => 90, 'service_name' => 'Cut & <wash>', 'staff_name' => null, 'start_at' => api_time(BOOKING_DEPOSIT_ORDER_START), 'end_at' => api_time(BOOKING_DEPOSIT_ORDER_START + 1800), 'state' => 'confirmed', 'deposit_state' => 'unpaid'), $booking);
 	pg_assert_same(array_keys(api_order_booking_schema()), array_keys($booking));
 	pg_assert_same('OrderBooking?', api_order_schema()['booking']);
 	pg_assert_same('lost', api_order_booking_present(_booking_deposit_order_facts(array('status' => 'requested', 'paid_at' => 5)))['state']);
