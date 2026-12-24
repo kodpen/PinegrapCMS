@@ -266,8 +266,23 @@ function pg_subscription_operator_action($user, $id, $action, $io = null)
    --------------------------------------------------------------------------- */
 
 /**
- * The columns the list and the row page read: the subscription, its product
- * name, the customer on the first order and their account.
+ * The name a subscription's product is shown by, the one the orders list and
+ * the receipt show: the product's short description, else the name kept on the
+ * first order's line (the product's code, which outlives a deleted product),
+ * else the product's own code; '' when nothing is left. Every place that shows
+ * a subscription's product reads it here. An SQL expression over the aliases
+ * p (products) and oi (order_items), both LEFT JOINed. Pure.
+ *
+ * @return string
+ */
+function pg_subscription_product_name_sql()
+{
+    return "COALESCE(NULLIF(p.short_description, ''), NULLIF(oi.product_name, ''), p.name, '')";
+}
+
+/**
+ * The columns the list and the row page read: the subscription, its product's
+ * name and code, the customer on the first order and their account.
  *
  * @return string
  */
@@ -275,7 +290,8 @@ function pg_subscription_operator_select_sql()
 {
     return "SELECT s.id, s.user_id, s.product_id, s.order_id, s.driver, s.status, s.period, s.amount, s.currency,
             s.next_charge_at, s.retry_count, s.card_last4, s.created_at, s.updated_at, s.cancelled_at, s.ended_at,
-            COALESCE(oi.product_name, p.name, '') AS product_name,
+            " . pg_subscription_product_name_sql() . " AS product_name,
+            COALESCE(NULLIF(oi.product_name, ''), p.name, '') AS product_code,
             COALESCE(o.order_number, '') AS order_number,
             COALESCE(o.id, 0) AS order_row,
             TRIM(CONCAT(COALESCE(o.billing_first_name, ''), ' ', COALESCE(o.billing_last_name, ''))) AS customer_name,
@@ -349,6 +365,22 @@ function pg_subscription_operator_rows($filter, $limit)
         WHERE " . pg_subscription_operator_where($filter) . "
         ORDER BY " . pg_subscription_operator_order_sql() . "
         LIMIT " . max(1, (int) $limit));
+}
+
+/**
+ * The product as the list and the row page show it: its name, and its code
+ * under it when that is another text. The list's search box matches what a
+ * row prints, so a subscription is found by either.
+ *
+ * @param array $row a pg_subscription_operator_select_sql() row
+ * @return string HTML
+ */
+function pg_subscription_operator_product_html($row)
+{
+    $name = (string) ($row['product_name'] ?? '');
+    $code = (string) ($row['product_code'] ?? '');
+
+    return h($name) . ((($code !== '') && ($code !== $name)) ? '<div class="small fg-secondary">' . h($code) . '</div>' : '');
 }
 
 /**

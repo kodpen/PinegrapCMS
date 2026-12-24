@@ -32,4 +32,4 @@ description: Money back through payment drivers (PRs #873, #903): the order's dr
 ## How was it verified?
 - `tests/payment_refunds_test.php`: requests through `pg_payment_call()` against a stand-in for iyzico's HTTP client, compared with the statements the old view_order.php and process_order_cancellation() blocks used (`legacy_refunds_*()`), and the outcome against the old log lines (success, refusal with or without a message, no answer, exception). A throwaway sandbox (iyzico unreachable): card and PWI orders on Iyzipay and Stripe stores, buttons, notes, void attempts, log lines; no iyzico sandbox.
 
-Related: docs/memory/commerce/payment-drivers.md, docs/memory/commerce/payment-driver-iyzico.md, docs/memory/commerce/order-cancellation-config.md
+Related: commerce/payment-provider-changed-hunt.md, commerce/payment-drivers.md, commerce/payment-driver-iyzico.md, commerce/order-cancellation-config.md

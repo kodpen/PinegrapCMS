@@ -200,17 +200,74 @@ function erp_invoice_payment_date_next($status, $paid, $stored, $is_internet_sal
 /**
  * The status an issued invoice has with this much allocated to it. Pure.
  *
- * @param int $paid the allocated total, minor units
- * @param int $due  the invoice's total less what was returned against it
+ * An invoice of 0 (a guarantee repair, a part given free) owes nothing, so it
+ * is paid without any money. One whose due came down to 0 by a return is not
+ * that: it is told apart by its own total, and only money makes it paid.
+ *
+ * @param int      $paid  the allocated total, minor units
+ * @param int      $due   the invoice's total less what was returned against it
+ * @param int|null $total the invoice's own total; null when it is not 0
  * @return string issued, partially_paid or paid
  */
-function erp_invoice_paid_status($paid, $due)
+function erp_invoice_paid_status($paid, $due, $total = null)
 {
     if ((int) $paid <= 0) {
-        return 'issued';
+        return (($total !== null) && ((int) $total === 0)) ? 'paid' : 'issued';
     }
 
     return ((int) $paid >= (int) $due) ? 'paid' : 'partially_paid';
+}
+
+/**
+ * The status and payment date an invoice is issued with, before any money.
+ * One of 0 is paid from its issue, on its own date unless it states another;
+ * no receipt is written for it. Any other keeps the date it came with. Pure.
+ *
+ * @param int    $total        The invoice's total, minor units
+ * @param string $issue_date   'Y-m-d'
+ * @param string $payment_date The date the document states, '0000-00-00' for none
+ * @return array status, payment_date
+ */
+function erp_invoice_issue_state($total, $issue_date, $payment_date)
+{
+    $status = erp_invoice_paid_status(0, (int) $total, (int) $total);
+
+    if (($status === 'paid') && erp_invoice_date_empty($payment_date)) {
+        $payment_date = $issue_date;
+    }
+
+    return array('status' => $status, 'payment_date' => (string) $payment_date);
+}
+
+/**
+ * The update that marks the issued invoices of 0 paid. An invoice a return
+ * brought down to 0 keeps its own total, so it is not among them. Pure.
+ *
+ * @param int $now Unix time
+ * @return string
+ */
+function erp_zero_invoices_settle_sql($now)
+{
+    return "UPDATE erp_invoices
+        SET status = 'paid',
+            payment_date = CASE WHEN payment_date = '0000-00-00' THEN issue_date ELSE payment_date END,
+            updated_at = '" . (int) $now . "'
+        WHERE doc_type = 'invoice' AND status = 'issued' AND grand_total = 0";
+}
+
+/**
+ * Mark paid the invoices of 0 that are stored as issued. Run by the daily
+ * overdue job. No payment was made, so no paid event is announced.
+ *
+ * @return int how many were changed
+ */
+function erp_zero_invoices_settle()
+{
+    if (erp_query(erp_zero_invoices_settle_sql(time())) === false) {
+        return 0;
+    }
+
+    return max(0, (int) mysqli_affected_rows(db::$con));
 }
 
 /**
@@ -243,9 +300,10 @@ function erp_invoice_stops_being_paid($before, $after, $due)
  * erp_invoice_open_amount() works from. Measured against the full total, an
  * invoice with a partial return could never be paid: the receipt screen would
  * refuse the missing kurus as "already closed" while the status sat at
- * partially_paid. Only money makes an invoice paid, though: an invoice that
+ * partially_paid. Only money makes such an invoice paid, though: one that
  * was returned in full and never collected on stays issued, because nothing
- * was collected on it.
+ * was collected on it. An invoice whose own total is 0 needs none
+ * (erp_invoice_paid_status()).
  *
  * Called after a settlement moves and after a return is raised or cancelled,
  * since both change the answer.
@@ -274,13 +332,18 @@ function erp_invoice_refresh_paid($invoice_id)
     $due = (int) $invoice['grand_total'] - erp_invoice_returned_total($invoice_id);
 
     if (($status !== 'cancelled') && ($status !== 'draft')) {
-        $status = erp_invoice_paid_status($paid, $due);
+        $status = erp_invoice_paid_status($paid, $due, (int) $invoice['grand_total']);
     }
 
     $closing_date = '';
     if (($status === 'paid') && erp_invoice_date_empty($invoice['payment_date'] ?? '')) {
         $closing_date = (string) db_value("SELECT COALESCE(MAX(doc_date), '') FROM erp_settlements
             WHERE invoice_id = '" . $invoice_id . "'");
+
+        // No receipt closes an invoice of 0: its own date is the day.
+        if ((int) $invoice['grand_total'] === 0) {
+            $closing_date = (string) db_value("SELECT issue_date FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1");
+        }
     }
 
     $payment_date = erp_invoice_payment_date_next($status, $paid,

@@ -12,7 +12,7 @@ description: Answering a Workspace e-mail by e-mail (WM7): the queued answer, Cc
 - `POST …/reply` with plain text sends at once through `ws_mail_reply_send()`: `mail-api-reply.md`.
 
 ## Whom does Reply to all add?
-- `ws_mail_answer_others()`: the answered mail's sender when not the customer, its To and Cc, without the customer and the box's own addresses (`ws_mail_answer_own()`: the address, any +tag of it, a route's whole address), each once, at most 19, into Cc; To stays the customer.
+- `ws_mail_answer_others()`: the answered mail's sender when not the customer, its To and Cc, without the customer and the box's own addresses (`ws_mail_answer_own()`: its address, a route's, one it had before (`mail-box-moved-hunt.md`), any +tag of them), each once, at most 19, into Cc; To stays the customer.
 
 ## Where does a person answer?
 - The card's "Reply by e-mail" (`ws_mail_reply_offer()`, for a reader who may post); the E-mails pane's Reply, and Reply to all when `ws_mail_pane_tools()` counts others; "Open the reply draft" under Pinegrap AI's draft.
@@ -37,4 +37,4 @@ description: Answering a Workspace e-mail by e-mail (WM7): the queued answer, Cc
 - G3a #2846, G3b #2872, G3c #2885 (`mail-sent-and-bounces.md`). Assistants only draft, never send (owner answer 7, #2444).
 
 ## Tests?
-- `tests/workspace_mail_reply_test.php` (pure parts, Reply to all, wiring), `workspace_mail_send_test.php` (the answer's headers and path).
+- `tests/workspace_mail_reply_test.php`, `workspace_mail_send_test.php`.

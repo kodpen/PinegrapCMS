@@ -249,6 +249,7 @@ function pg_launch_journey_facts($user, $purpose)
 
     // Search engines: the operator's robots.txt text and the home page.
     $facts['robots_text'] = (string) db_value("SELECT additional_robots_content FROM config");
+    $facts['live_at'] = pg_launch_journey_stored()['live_at'];
     if (pg_page_noindex_ready()) {
         $facts['home_noindex'] = (bool) db_value("SELECT noindex FROM page WHERE page_home = 'yes' ORDER BY page_id LIMIT 1");
     }

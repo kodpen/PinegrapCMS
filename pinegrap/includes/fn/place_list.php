@@ -116,7 +116,7 @@ function pg_place_list_labels()
 
 /**
  * The script, its texts and the page's id before the page's last </body>,
- * once, for a page holding the block. Asked once every shared component and
+ * once, for a page holding the block, and the block's samples out. Asked once every shared component and
  * system widget is drawn in.
  *
  * @param string      $content page HTML
@@ -130,6 +130,8 @@ function pg_place_list_inject($content, $page_id, $src = null, $map = null)
     if (!pg_place_list_on_page($content) || (strpos($content, '/assets/js/pg_map.js') !== false)) {
         return $content;
     }
+
+    $content = pg_place_list_drop_samples($content);
 
     if ($src === null) {
         $src = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_map.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_map.js');
@@ -150,6 +152,43 @@ function pg_place_list_inject($content, $page_id, $src = null, $map = null)
     $body = strripos($content, '</body>');
 
     return ($body !== false) ? substr_replace($content, $file, $body, 0) : $content . $file;
+}
+
+/**
+ * The block's sample cards (data-pg-map-sample) out of a page's HTML. They
+ * are the canvas's: the script removes them once the list is there, but a
+ * search engine, the site search or a browser that could not load the list
+ * would keep a made-up place, or the address of one that has moved. An
+ * element without its closing tag is left. Pure.
+ *
+ * @param string $content page HTML
+ * @return string
+ */
+function pg_place_list_drop_samples($content)
+{
+    $attrs = '(?:[^>"\']|"[^"]*"|\'[^\']*\')*';
+    $offset = 0;
+
+    while (preg_match('/<([a-z][a-z0-9]*)(?=\s)(?:[^>"\']|"[^"]*"|\'[^\']*\')*?\sdata-pg-map-sample(?=[\s=>\/])' . $attrs . '>/i', $content, $open, PREG_OFFSET_CAPTURE, $offset)) {
+        $from = $open[0][1];
+        $at = $from + strlen($open[0][0]);
+        $depth = 1;
+
+        while (($depth > 0) && preg_match('/<(\/?)' . $open[1][0] . '(?=[\s>\/])' . $attrs . '>/i', $content, $tag, PREG_OFFSET_CAPTURE, $at)) {
+            $depth += ($tag[1][0] === '/') ? -1 : 1;
+            $at = $tag[0][1] + strlen($tag[0][0]);
+        }
+
+        if ($depth > 0) {
+            $offset = $from + strlen($open[0][0]);
+            continue;
+        }
+
+        $content = substr_replace($content, '', $from, $at - $from);
+        $offset = $from;
+    }
+
+    return $content;
 }
 
 /**

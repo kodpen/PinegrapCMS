@@ -17,6 +17,8 @@ description: "Create Product after a refused save: Go back (or Back) brings the 
 - An option deleted meanwhile is left out; its rows go with it.
 - The Pictures card's tiles in their order (`keptPictures()`, `takeKeptPictures()`) and, on Edit Product, the Bundle card's rows (`window.pgBundleCard` in `assets/js/product_bundle.js`), whatever the variants switch says (issue #18791). The server draws the saved ones, so one taken off before the refused save is taken off again.
 - A new card whose rows a script draws goes into `keptState()` too.
+- A SKU or name typed in a row keeps its mark when the table is drawn again (`renderMatrix()`); before, the second option ticked after it wrote the made one over it.
+- The assistant's fill and its "Undo" use the same state (`workspace/assistant-screen-fill-product.md`).
 
 ## When is nothing brought back?
 - On a Create Product opened anew, and in Chromium after a reload: the browser gives a field its value back only for the same entry of its history.

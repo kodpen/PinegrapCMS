@@ -118,6 +118,11 @@
             grid.appendChild(card);
         });
         box.appendChild(grid);
+
+        // A total too wide for its card is drawn smaller (backend.src.js).
+        if (typeof window.pgFitFigures === "function") {
+            window.pgFitFigures(grid);
+        }
     }
 
     // ── The line over time ─────────────────────────────────────────────────

@@ -3245,6 +3245,7 @@ $(document).ready(function () {
     pgSyncCollapseSwitchers(document);
     pgBindRanges(document);
     pgFitTextAreas(document);
+    pgFitFigures(document);
 
     // A picker field's hidden value (data-pg-picker-value) opens and closes
     // its section as a select does.
@@ -13240,6 +13241,96 @@ $(document).on('focus input', 'textarea.pg-fit-text', function () {
     pgFitTextArea(this);
 });
 
+// A figure card's value (.pg-figure-value, a report's .pg-report-fig-value)
+// wider than its box is drawn smaller until it fits: a total cut off with an
+// ellipsis is an amount nobody can read on a phone. A value that fits keeps the
+// stylesheet's size, and none goes below FIGURE_LEAST pixels.
+var FIGURE_LEAST = 12;
+
+// The size a value takes: `size` where it fits, else as much smaller as its
+// `wide` pixels must shrink to stand in `room`, to a tenth of a pixel. Pure.
+function pgFigureSize(size, wide, room) {
+    if (!(room > 0) || (wide <= room)) {
+        return size;
+    }
+
+    return Math.min(size, Math.max(FIGURE_LEAST, Math.floor(size * room / wide * 10) / 10));
+}
+
+function pgFitFigure(el) {
+    // The unit beside the number (a currency sign) has a size of its own.
+    var units = $(el).children('small').get();
+
+    $([el].concat(units)).css({ fontSize: '', lineHeight: '' });
+
+    var room = el.getBoundingClientRect().width;
+    var text = document.createRange();
+    text.selectNodeContents(el);
+    var wide = text.getBoundingClientRect().width;
+
+    if (!room || (wide <= room)) {
+        return;
+    }
+
+    var style = window.getComputedStyle(el);
+    var full = parseFloat(style.fontSize);
+    // The line keeps its height, so the notes of a row of cards stay level.
+    var line = style.lineHeight;
+    var unitSizes = units.map(function (unit) {
+        return parseFloat(window.getComputedStyle(unit).fontSize);
+    });
+    var size = full;
+
+    // The letters do not shrink exactly with the size: measured again.
+    for (var turn = 0; (turn < 4) && (wide > room) && (size > FIGURE_LEAST); turn++) {
+        size = Math.min(pgFigureSize(size, wide, room), Math.max(FIGURE_LEAST, size - 0.1));
+        el.style.fontSize = size + 'px';
+        units.forEach(function (unit, index) {
+            unit.style.fontSize = Math.min(unitSizes[index], Math.max(FIGURE_LEAST - 2, unitSizes[index] * size / full)) + 'px';
+        });
+        wide = text.getBoundingClientRect().width;
+    }
+
+    el.style.lineHeight = line;
+    $(units).css('lineHeight', '1');
+}
+
+// Fits the figures of a part of the page, now and whenever the box around one
+// changes its width: the window, a sheet that opens, the menu that folds. The
+// value itself can be only as wide as its text, so its parent is watched.
+function pgFitFigures(scope) {
+    $(scope).find('.pg-figure-value, .pg-report-fig-value').each(function () {
+        var el = this;
+        var box = el.parentElement;
+
+        pgFitFigure(el);
+
+        if (el.pgFigureWatched || !box || (typeof window.ResizeObserver !== 'function')) {
+            return;
+        }
+
+        var last = box.getBoundingClientRect().width;
+        el.pgFigureWatched = true;
+
+        new window.ResizeObserver(function () {
+            var now = box.getBoundingClientRect().width;
+
+            if (now !== last) {
+                last = now;
+                pgFitFigure(el);
+            }
+        }).observe(box);
+    });
+}
+
+// The panel's letters arrive after the page and are wider or narrower than the
+// ones the figures were first measured with.
+if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () {
+        pgFitFigures(document);
+    });
+}
+
 function pgInitInjected(scope) {
 
     var $scope = $(scope);
@@ -13252,6 +13343,7 @@ function pgInitInjected(scope) {
     pgSyncCollapseSwitchers($scope);
     pgBindRanges($scope);
     pgFitTextAreas($scope);
+    pgFitFigures($scope);
 
     if ($.fn.inputmask) {
         $scope.find('.input-mask-key-code').inputmask(pgLicenseKeyMask());

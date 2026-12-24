@@ -1706,6 +1706,7 @@ function pg_order_gift_card_short_paid(int $order_id, int $user_id = 0): int
 
     if (pg_order_gift_card_short_paid_runs_steps($order)) {
         pg_order_paid_steps($order_id);
+        pg_order_paid_mail($order_id, $amount);
     }
 
     return $amount;
@@ -1965,6 +1966,8 @@ function pg_order_mark_paid(int $order_id, int $user_id = 0): bool
     if (!pg_order_gift_card_short_ready() || ((int) db_value("SELECT gift_card_short FROM orders WHERE id = '" . e($order_id) . "'") <= 0)) {
         pg_order_paid_steps($order_id);
     }
+
+    pg_order_paid_mail($order_id);
 
     return true;
 }

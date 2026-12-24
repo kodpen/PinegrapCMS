@@ -436,6 +436,28 @@ function erp_vat_tax2_label()
 }
 
 /**
+ * A period cut at the ends of its months, in order; the first and the last
+ * part keep the period's own days. A period that names no months stays whole.
+ *
+ * @param string $from  Y-m-d
+ * @param string $to    Y-m-d
+ * @return array  [from, to] pairs, Y-m-d
+ */
+function erp_vat_month_parts($from, $to)
+{
+    $parts = array();
+
+    foreach (erp_profit_months($from, $to) as $month) {
+        $parts[] = array(
+            max((string) $from, $month . '-01'),
+            min((string) $to, date('Y-m-t', strtotime($month . '-01'))),
+        );
+    }
+
+    return $parts ? $parts : array(array((string) $from, (string) $to));
+}
+
+/**
  * The tax report of a period.
  *
  * @param string $from  Y-m-d
@@ -459,8 +481,6 @@ function erp_vat_tax2_label()
  */
 function erp_vat_report($from, $to)
 {
-    $documents = erp_accountant_documents($from, $to);
-    $lines = erp_accountant_lines($documents);
     $bucket = erp_vat_bucket();
     $blank = array('count' => 0, 'net' => 0, 'vat' => 0, 'tax2' => 0, 'withholding' => 0, 'total' => 0);
     $kinds = array('sales' => $blank, 'sales_return' => $blank, 'purchase' => $blank, 'purchase_return' => $blank, 'expense' => $blank);
@@ -477,70 +497,79 @@ function erp_vat_report($from, $to)
         $months[$month] = $month_blank;
     }
 
-    foreach ($documents as $document) {
-        $id = (int) $document['id'];
-        $document_lines = $lines[$id] ?? array();
-        $figures = erp_accountant_document_figures($document, $document_lines);
-        $cancelled = ((string) $document['status'] === 'cancelled');
-        $is_return = ((string) $document['doc_type'] === 'return');
-        $direction = ((string) $document['direction'] === 'purchase') ? 'purchase' : 'sales';
-        $key = $direction . ($is_return ? '_return' : '');
-        $month = substr((string) $document['issue_date'], 0, 7);
+    // A month at a time: a document carries every column and its lines, and a
+    // year of them at once took more memory than a request has.
+    foreach (erp_vat_month_parts($from, $to) as $part) {
+        $documents = erp_accountant_documents($part[0], $part[1]);
+        $lines = erp_accountant_lines($documents);
 
-        if ((int) $figures['tax2'] !== 0) {
-            $has_tax2 = true;
-        }
+        foreach ($documents as $document) {
+            $id = (int) $document['id'];
+            $document_lines = $lines[$id] ?? array();
+            $figures = erp_accountant_document_figures($document, $document_lines);
+            $cancelled = ((string) $document['status'] === 'cancelled');
+            $is_return = ((string) $document['doc_type'] === 'return');
+            $direction = ((string) $document['direction'] === 'purchase') ? 'purchase' : 'sales';
+            $key = $direction . ($is_return ? '_return' : '');
+            $month = substr((string) $document['issue_date'], 0, 7);
 
-        $rates = array();
-        foreach ($document_lines as $line) {
-            $rates[number_format((float) $line['tax_rate'], 3, '.', '')] = (float) $line['tax_rate'];
-        }
-        ksort($rates);
+            if ((int) $figures['tax2'] !== 0) {
+                $has_tax2 = true;
+            }
 
-        $titled = (trim((string) $document['account_title']) !== '');
-        $list[] = array(
-            'type' => 'invoice',
-            'id' => $id,
-            'kind' => $key,
-            'date' => (string) $document['issue_date'],
-            'number' => (string) $document['full_number'],
-            'currency' => strtoupper((string) $document['currency']),
-            'account' => $titled ? (string) $document['account_title'] : (string) $document['live_title'],
-            'tax_number' => $titled ? (string) $document['account_tax_number'] : (string) $document['live_tax_number'],
-            'rates' => array_values($rates),
-            'net' => $figures['net_base'],
-            'vat' => $figures['vat_base'],
-            'tax2' => $figures['tax2_base'],
-            'withholding' => $figures['withholding_base'],
-            'total' => $figures['total_base'],
-            'deductible' => true,
-            'cancelled' => $cancelled,
-        );
+            $rates = array();
+            foreach ($document_lines as $line) {
+                $rates[number_format((float) $line['tax_rate'], 3, '.', '')] = (float) $line['tax_rate'];
+            }
+            ksort($rates);
 
-        if ($cancelled) {
-            $cancelled_count++;
-            continue;
-        }
+            $titled = (trim((string) $document['account_title']) !== '');
+            $list[] = array(
+                'type' => 'invoice',
+                'id' => $id,
+                'kind' => $key,
+                'date' => (string) $document['issue_date'],
+                'number' => (string) $document['full_number'],
+                'currency' => strtoupper((string) $document['currency']),
+                'account' => $titled ? (string) $document['account_title'] : (string) $document['live_title'],
+                'tax_number' => $titled ? (string) $document['account_tax_number'] : (string) $document['live_tax_number'],
+                'rates' => array_values($rates),
+                'net' => $figures['net_base'],
+                'vat' => $figures['vat_base'],
+                'tax2' => $figures['tax2_base'],
+                'withholding' => $figures['withholding_base'],
+                'total' => $figures['total_base'],
+                'deductible' => true,
+                'cancelled' => $cancelled,
+            );
 
-        $kinds[$key]['count']++;
-        $kinds[$key]['net'] += $figures['net_base'];
-        $kinds[$key]['vat'] += $figures['vat_base'];
-        $kinds[$key]['tax2'] += $figures['tax2_base'];
-        $kinds[$key]['withholding'] += $figures['withholding_base'];
-        $kinds[$key]['total'] += $figures['total_base'];
+            if ($cancelled) {
+                $cancelled_count++;
+                continue;
+            }
 
-        erp_vat_add_document($bucket, $key, $document, $document_lines);
+            $kinds[$key]['count']++;
+            $kinds[$key]['net'] += $figures['net_base'];
+            $kinds[$key]['vat'] += $figures['vat_base'];
+            $kinds[$key]['tax2'] += $figures['tax2_base'];
+            $kinds[$key]['withholding'] += $figures['withholding_base'];
+            $kinds[$key]['total'] += $figures['total_base'];
 
-        if (isset($months[$month])) {
-            $sign = $is_return ? -1 : 1;
+            erp_vat_add_document($bucket, $key, $document, $document_lines);
 
-            if ($direction === 'sales') {
-                $months[$month]['calculated'] += $sign * $figures['vat_base'];
-                $months[$month]['withheld_sales'] += $sign * $figures['withholding_base'];
-            } else {
-                $months[$month]['deductible_purchases'] += $sign * $figures['vat_base'];
+            if (isset($months[$month])) {
+                $sign = $is_return ? -1 : 1;
+
+                if ($direction === 'sales') {
+                    $months[$month]['calculated'] += $sign * $figures['vat_base'];
+                    $months[$month]['withheld_sales'] += $sign * $figures['withholding_base'];
+                } else {
+                    $months[$month]['deductible_purchases'] += $sign * $figures['vat_base'];
+                }
             }
         }
+
+        unset($documents, $lines);
     }
 
     if (function_exists('erp_expenses_ready') && erp_expenses_ready()) {

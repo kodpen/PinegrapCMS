@@ -14,7 +14,9 @@
  * says for how much (pg_customer_value_order_amount(), in base units
  * pg_customer_value_order_base()), one in which unit
  * (pg_customer_value_order_unit()) and one who the customer is
- * (pg_customer_value_key()). Every figure goes through them.
+ * (pg_customer_value_key(); an order with no address joins the address its
+ * contact gives, pg_customer_value_add_rows()). Every figure goes through
+ * them.
  *
  * The summary holds no name, address or e-mail: a customer is a hash while
  * the walk runs, and a top customer is kept as their last order's number.
@@ -161,7 +163,9 @@ function pg_customer_value_order_unit($order, $base)
 /**
  * Who the customer is: the billing e-mail folded to lower case, hashed so
  * no address is kept; an order with no e-mail goes by its contact. '' when
- * the order has neither. Worked out again at every rebuild. Pure.
+ * the order has neither. Worked out again at every rebuild, where an order
+ * that goes by its contact joins the address that contact gives
+ * (pg_customer_value_add_rows()). Pure.
  *
  * @param array $order  billing_email_address, contact_id
  * @return string
@@ -213,25 +217,55 @@ function pg_customer_value_month_label($month)
 function pg_customer_value_state_new($started)
 {
     return array(
-        'v' => 2,
+        'v' => 3,
         'started' => (int) $started,
         'date' => 0,
         'id' => 0,
         'done' => 0,
         'total' => 0,
         'unplaced' => 0,
-        // key => "first,last,orders,value,recent value,number,m.m.m,recent orders"
+        // key => "time,amount,number" of each order, oldest first, joined by ";"
         'customers' => array(),
-        // month => array(first orders, first value, returning orders, returning value, gap seconds, gaps)
-        'months' => array(),
+        // contact id => the key of the address the contact gave last
+        'links' => array(),
         // unit => array(orders, value)
         'apart' => array(),
     );
 }
 
 /**
+ * Two customers' order lists as one, oldest first; at one second the first
+ * list's order comes first. Pure.
+ *
+ * @param string $a  "time,amount,number;…", oldest first
+ * @param string $b
+ * @return string
+ */
+function _pg_customer_value_orders_join($a, $b)
+{
+    $a = explode(';', $a);
+    $b = explode(';', $b);
+    $joined = array();
+    $j = 0;
+
+    foreach ($a as $order) {
+        // (int) of "time,amount,number" is its time.
+        while (isset($b[$j]) && ((int) $b[$j] < (int) $order)) {
+            $joined[] = $b[$j++];
+        }
+
+        $joined[] = $order;
+    }
+
+    return implode(';', array_merge($joined, array_slice($b, $j)));
+}
+
+/**
  * Add a page of order rows, read in date order, to the state and move its
- * place to the last row. Pure.
+ * place to the last row. A contact's orders with no address wait under the
+ * contact; when the contact gives an address they join that address's
+ * customer, and a later order with none goes to the address given last.
+ * Pure.
  *
  * @param array  $state
  * @param array  $rows
@@ -241,7 +275,6 @@ function pg_customer_value_state_new($started)
 function pg_customer_value_add_rows(&$state, $rows, $base)
 {
     $base = strtoupper((string) $base);
-    $recent_from = (int) $state['started'] - 365 * 86400;
 
     foreach ($rows as $order) {
         $state['date'] = (int) $order['order_date'];
@@ -274,30 +307,31 @@ function pg_customer_value_add_rows(&$state, $rows, $base)
             continue;
         }
 
-        $time = (int) $order['order_date'];
-        $month = pg_customer_value_month($time);
-        $is_recent = ($time >= $recent_from);
-        $recent = $is_recent ? $amount : 0;
-        $number = (int) $order['order_number'];
+        $contact = isset($order['contact_id']) ? (int) $order['contact_id'] : 0;
+        $waiting = 'c' . $contact;
 
-        if (!isset($state['months'][$month])) {
-            $state['months'][$month] = array(0, 0, 0, 0, 0, 0);
+        if ($contact > 0) {
+            if ($key !== $waiting) {
+                $state['links'][$contact] = $key;
+
+                if (isset($state['customers'][$waiting])) {
+                    $state['customers'][$key] = isset($state['customers'][$key])
+                        ? _pg_customer_value_orders_join($state['customers'][$key], $state['customers'][$waiting])
+                        : $state['customers'][$waiting];
+                    unset($state['customers'][$waiting]);
+                }
+            } elseif (isset($state['links'][$contact])) {
+                $key = $state['links'][$contact];
+            }
         }
 
-        if (!isset($state['customers'][$key])) {
-            $state['customers'][$key] = $time . ',' . $time . ',1,' . $amount . ',' . $recent . ',' . $number . ',' . $month . ',' . ($is_recent ? 1 : 0);
-            $state['months'][$month][0]++;
-            $state['months'][$month][1] += $amount;
-            continue;
-        }
+        $text = (int) $order['order_date'] . ',' . $amount . ',' . (int) $order['order_number'];
 
-        $c = explode(',', $state['customers'][$key]);
-        $gap = max(0, $time - (int) $c[1]);
-        $state['customers'][$key] = $c[0] . ',' . $time . ',' . ((int) $c[2] + 1) . ',' . ((int) $c[3] + $amount) . ',' . ((int) $c[4] + $recent) . ',' . $number . ',' . $c[6] . '.' . $month . ',' . ((int) $c[7] + ($is_recent ? 1 : 0));
-        $state['months'][$month][2]++;
-        $state['months'][$month][3] += $amount;
-        $state['months'][$month][4] += $gap;
-        $state['months'][$month][5]++;
+        if (isset($state['customers'][$key])) {
+            $state['customers'][$key] .= ';' . $text;
+        } else {
+            $state['customers'][$key] = $text;
+        }
     }
 }
 
@@ -314,7 +348,7 @@ function pg_customer_value_state_encode($state)
 
 /**
  * The state read back, or null when the text is not one. A state of an
- * earlier shape (v 1 kept no recent orders) is not one either, so its pass
+ * earlier shape (v 2 kept no single orders) is not one either, so its pass
  * starts again.
  *
  * @param string $text
@@ -324,7 +358,7 @@ function pg_customer_value_state_decode($text)
 {
     $state = @unserialize((string) $text, array('allowed_classes' => false));
 
-    if (!is_array($state) || !isset($state['v'], $state['started'], $state['customers']) || ((int) $state['v'] !== 2)) {
+    if (!is_array($state) || !isset($state['v'], $state['started'], $state['customers']) || ((int) $state['v'] !== 3)) {
         return null;
     }
 
@@ -430,6 +464,7 @@ function pg_customer_value_finish($state, $base)
 {
     $now = (int) $state['started'];
     $this_month = pg_customer_value_month($now);
+    $recent_from = $now - 365 * 86400;
     $periods = array(1, 3, 6, 12, 24);
     $ages = pg_customer_value_ages();
 
@@ -460,13 +495,50 @@ function pg_customer_value_finish($state, $base)
     $top_year = array();
     $customers = 0;
 
+    // month => array(first orders, first value, returning orders, returning value, gap seconds, gaps)
+    $month_rows = array();
+
     foreach ($state['customers'] as $text) {
-        $c = explode(',', $text);
-        $last = (int) $c[1];
-        $orders = (int) $c[2];
-        $value = (int) $c[3];
-        $months = array_map('intval', explode('.', $c[6]));
+        $last = 0;
+        $number = 0;
+        $orders = 0;
+        $value = 0;
+        $recent_orders = 0;
+        $recent_value = 0;
+        $months = array();
         $customers++;
+
+        foreach (explode(';', $text) as $order) {
+            $order = explode(',', $order);
+            $time = (int) $order[0];
+            $amount = (int) $order[1];
+            $month = pg_customer_value_month($time);
+
+            if (!isset($month_rows[$month])) {
+                $month_rows[$month] = array(0, 0, 0, 0, 0, 0);
+            }
+
+            if ($orders === 0) {
+                $month_rows[$month][0]++;
+                $month_rows[$month][1] += $amount;
+            } else {
+                $month_rows[$month][2]++;
+                $month_rows[$month][3] += $amount;
+                $month_rows[$month][4] += $time - $last;
+                $month_rows[$month][5]++;
+            }
+
+            if ($time >= $recent_from) {
+                $recent_orders++;
+                $recent_value += $amount;
+            }
+
+            $months[] = $month;
+            $orders++;
+            $value += $amount;
+            $last = $time;
+            $number = (int) $order[2];
+        }
 
         $tiles['all'][0]++;
 
@@ -513,14 +585,14 @@ function pg_customer_value_finish($state, $base)
         $cells[$age][$band][0]++;
         $cells[$age][$band][1] += $value;
 
-        $top_all = _pg_customer_value_top_add($top_all, array((int) $c[5], $value, $orders));
-        $top_year = _pg_customer_value_top_add($top_year, array((int) $c[5], (int) $c[4], (int) $c[7]));
+        $top_all = _pg_customer_value_top_add($top_all, array($number, $value, $orders));
+        $top_year = _pg_customer_value_top_add($top_year, array($number, $recent_value, $recent_orders));
     }
 
     $month_table = array();
     $orders_counted = 0;
 
-    foreach ($state['months'] as $m => $row) {
+    foreach ($month_rows as $m => $row) {
         $orders_counted += $row[0] + $row[2];
         $targets = array('all');
 
@@ -539,7 +611,7 @@ function pg_customer_value_finish($state, $base)
     }
 
     for ($m = $this_month - PG_CUSTOMER_VALUE_MONTHS + 1; $m <= $this_month; $m++) {
-        $row = isset($state['months'][$m]) ? $state['months'][$m] : array(0, 0, 0, 0, 0, 0);
+        $row = isset($month_rows[$m]) ? $month_rows[$m] : array(0, 0, 0, 0, 0, 0);
         $month_table[pg_customer_value_month_label($m)] = array($row[0], $row[1], $row[2], $row[3]);
     }
 

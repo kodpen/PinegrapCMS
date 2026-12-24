@@ -33,6 +33,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The most rows one action takes; pg_bulk_result_limit_text() says it.
+const PG_LIST_SELECTION_MAX = 10000;
+
 /**
  * The lists the rows action serves: list name => array('file' => the module
  * under PG_FUNCTIONS_DIR that holds the source function, 'source' => the
@@ -1476,7 +1479,7 @@ function pg_list_table_ids($value, $max)
  *                    'up_to' when one was sent),
  *                    or null when it is not a selection
  */
-function pg_list_table_selection_parse($input, $now, $max = 10000)
+function pg_list_table_selection_parse($input, $now, $max = PG_LIST_SELECTION_MAX)
 {
     if (!is_array($input)) {
         return null;
@@ -1572,7 +1575,7 @@ function pg_list_table_selection_where(array $source, array $selection)
  *                     the selection holds more than $limit) or false when
  *                     the query failed
  */
-function pg_list_table_selected_ids(array $source, array $selection, $limit = 10000)
+function pg_list_table_selected_ids(array $source, array $selection, $limit = PG_LIST_SELECTION_MAX)
 {
     $limit = max(1, (int) $limit);
     $where = pg_list_table_selection_where($source, $selection);
