@@ -2066,6 +2066,7 @@ function pg_page_form_type_fields($page_type, $layout_type, $properties, $user, 
                     <div class="switch"><input type="checkbox" class="" id="custom_form_auto_registration" name="custom_form_auto_registration" value="1"' . $custom_form_auto_registration_checked . ' /></div>
                     <label for="custom_form_auto_registration">' . lang('Enable Auto-Registration') . '</label> 
                 </div>
+                <div class="form-text">' . lang('On a device several people use, open the form in kiosk mode: the account is opened and the browser stays signed out.') . '</div>
             </div>
             <div class="col-12 md:col-6 lg:col-4 my-3' . $custom_form_label_column_width_row_style . '" id="custom_form_label_column_width_row">
                 <label for="custom_form_label_column_width" class="form-label">' . lang('Label Column Width') . '</label>

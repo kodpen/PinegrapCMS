@@ -494,6 +494,9 @@ function pg_panel_get_product($request, $action)
                 gtin,
                 brand,
                 weight,
+                length,
+                width,
+                height,
                 shippable,
                 taxable,
                 reward_points,
@@ -682,10 +685,9 @@ function pg_panel_get_product($request, $action)
     // detail page path.
     $_pg_addr = (string)($product['address_name'] ?? '');
 
-    // The weight in the site's Units choice, as the page's own bindings print
-    // it: the variant chooser writes both over them.
-    $product['weight_with_unit'] = pg_sw_entity_measure($product['weight'], 'weight', true);
-    $product['weight'] = pg_sw_entity_measure($product['weight'], 'weight');
+    // The weight and the sizes in the site's Units choice, as the page's own
+    // bindings print them: the variant chooser writes them over those.
+    $product = array_merge($product, pg_sw_entity_variant_measures($product));
 
     $product['price']           = number_format($_pg_price_dec, 2, '.', '');
     $product['price_cents']     = $_pg_price_cents;

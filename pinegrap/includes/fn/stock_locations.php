@@ -962,3 +962,74 @@ function pg_stock_change_total($product_id, $before, $delta)
 
     return $result;
 }
+
+/**
+ * The locations an order of the web shop can take its units from: the
+ * default, and every one a shipping method the public can choose names, a
+ * delivery as well as a pickup. Only those that are on and open to sale. An
+ * order uses one of them, so what the shop offers is the most one holds,
+ * never a sum. Pure.
+ *
+ * @param array $locations pg_stock_locations()
+ * @param array $named     location ids the public's shipping methods name
+ * @return array rows of $locations, the default first; never empty while the
+ *               site has locations
+ */
+function pg_stock_web_places_of(array $locations, array $named)
+{
+    $places = array();
+    $default_id = pg_stock_pick_default($locations);
+    $named = array_map('intval', $named);
+
+    foreach ($locations as $location) {
+        if ((int) $location['id'] === $default_id) {
+            array_unshift($places, $location);
+        } elseif (pg_stock_location_sells($location) && in_array((int) $location['id'], $named, true)) {
+            $places[] = $location;
+        }
+    }
+
+    return $places;
+}
+
+/**
+ * pg_stock_web_places_of() as the site stands. The public's methods count,
+ * whoever asks: on, not protected and within their dates. The weekday and
+ * the cut-off time are not asked, or a figure built from the places would
+ * change every day. A site where one location sells asks no methods.
+ *
+ * @param array|null $locations pg_stock_locations(), when the caller has them
+ * @return array empty without locations
+ */
+function pg_stock_web_places($locations = null)
+{
+    if (!pg_stock_has_locations()) {
+        return array();
+    }
+
+    $locations = ($locations === null) ? pg_stock_locations() : $locations;
+    $named = (count(array_filter($locations, 'pg_stock_location_sells')) < 2) ? array() : db_values(
+        "SELECT DISTINCT stock_location_id
+        FROM shipping_methods
+        WHERE (stock_location_id > 0)
+            AND (status = 'enabled')
+            AND (protected = '0')
+            AND (start_time <= NOW())
+            AND (end_time >= NOW())");
+
+    return pg_stock_web_places_of($locations, (array) $named);
+}
+
+/**
+ * The places may be others than before: a stock location or a shipping
+ * method was written. Works out again what is stored by them, the stock of
+ * the bundles. Nothing without locations.
+ *
+ * @return void
+ */
+function pg_stock_web_places_changed()
+{
+    if (pg_stock_has_locations()) {
+        pg_bundle_refresh_all();
+    }
+}

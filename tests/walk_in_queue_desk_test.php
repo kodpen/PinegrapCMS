@@ -89,6 +89,17 @@ function test_walk_in_queue_desk_pills_name_priority_booking_and_on_the_way()
 	pg_assert_same(array(array('priority', '')), pg_waiting_desk_pills(array('priority' => 'p9', 'booking_id' => 0, 'on_way_at' => 0), $groups), 'a removed group still goes first');
 }
 
+// The time a booked number is due at, on the site's clock.
+function test_walk_in_queue_desk_booked_pill_says_its_time_on_the_site_clock()
+{
+	$ticket = array('priority' => '', 'booking_id' => 31, 'booking_at' => strtotime('2026-12-24 16:05'), 'on_way_at' => 0);
+
+	pg_assert_same(array(array('booked', '4:05 PM')), pg_waiting_desk_pills($ticket, array(), 'twelve_hours'), '12 hours');
+	pg_assert_same(array(array('booked', '16:05')), pg_waiting_desk_pills($ticket, array(), 'twenty_four_hours'), '24 hours');
+	pg_assert_same(array(array('booked', pg_short_time_text($ticket['booking_at'], 'time'))), pg_waiting_desk_pills($ticket, array()), 'the site\'s setting');
+	pg_assert_false(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/queue_desk.php'), "'H:i'"), 'the screen writes no clock of its own');
+}
+
 function test_walk_in_queue_desk_minutes_since_never_goes_below_zero()
 {
 	pg_assert_same(0, pg_waiting_minutes_since(1000, 1059));

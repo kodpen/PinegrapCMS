@@ -19,6 +19,7 @@
 
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
 // The gateway callbacks (PayPal Express Checkout and the payment drivers'
 // returns: iyzipay 3-D Secure, Pay With Iyzico, any driver's <key>_return)
@@ -51,12 +52,11 @@ if (!$is_gateway_return) {
 
 // The form names the order preview page it was posted from, and the order is
 // placed with that page's settings (terms, payment options, receipt e-mail,
-// next page). An id that names no such page (unknown, empty or posted as an
-// array) stops here, as on the shipping address and arrival step, instead of
-// placing the order without them. A gateway callback brings back the id its
-// submit was checked with.
-if (!$is_gateway_return && !pg_order_page_known($_POST['page_id'] ?? '', 'order preview')) {
-    output_error(lang('An order preview page could not be found for the id that was passed.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+// next page). An id that names no such page the visitor may open (unknown,
+// empty or posted as an array) stops here instead of placing the order without
+// them. A gateway callback brings back the id its submit was checked with.
+if (!pg_checkout_step_page_known('order preview', $is_gateway_return)) {
+    pg_page_not_found();
 }
 
 // The payment service's own message may have completed the order before

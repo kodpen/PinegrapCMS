@@ -150,8 +150,8 @@ function pg_email_campaign_pick_recipients($user, $purpose, $groups, $entered)
         // An address nobody has yet becomes a contact, for a user above the
         // user role.
         if ($user['role'] < 3) {
-            $in_contacts = db_value("SELECT COUNT(*) FROM contacts WHERE email_address = '" . escape($entered) . "'");
-            $in_users = db_value("SELECT COUNT(*) FROM user WHERE user_email = '" . escape($entered) . "'");
+            $in_contacts = db_value("SELECT COUNT(*) FROM contacts WHERE " . pg_email_address_sql('email_address', $entered));
+            $in_users = db_value("SELECT COUNT(*) FROM user WHERE " . pg_email_address_sql('user_email', $entered));
 
             if (((int) $in_contacts === 0) && ((int) $in_users === 0)) {
                 // The person was asked nothing, so the contact starts off. This

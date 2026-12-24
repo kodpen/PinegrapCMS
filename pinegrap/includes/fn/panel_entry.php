@@ -218,6 +218,40 @@ function pg_user_opens_page($user_id, $page_id)
 }
 
 /**
+ * The page a link chose as the start page of the account being opened
+ * (do.php?action=set_start_page), when the visitor may open it now or with this
+ * sign-up: a registration or guest folder opens to every account, a membership
+ * folder to one whose contact has a membership that runs. 0 for none.
+ *
+ * @param int $contact_id the member's contact a membership sign-up belongs to
+ * @return int
+ */
+function pg_sign_up_start_page_id($contact_id = 0)
+{
+    $page_id = (int) ($_SESSION['software']['start_page_id'] ?? 0);
+
+    if ($page_id <= 0) {
+        return 0;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
+
+    if (pg_page_for_visitor($page_id, '', true) !== null) {
+        return $page_id;
+    }
+
+    $page = db_item("SELECT page.page_folder, folder.folder_archived
+        FROM page
+        LEFT JOIN folder ON page.page_folder = folder.folder_id
+        WHERE page.page_id = '" . $page_id . "'");
+    $contact = ($page && ((int) $contact_id > 0) && !pg_page_put_away($page['page_folder'], $page['folder_archived']) && pg_user_page_for_members($page_id))
+        ? db_item("SELECT member_id, expiration_date FROM contacts WHERE id = '" . (int) $contact_id . "'")
+        : null;
+
+    return ($contact && (pg_membership_refusal($contact['member_id'], $contact['expiration_date'], date('Y-m-d')) === '')) ? $page_id : 0;
+}
+
+/**
  * The name of the page an account starts on, for the address a sign-in goes
  * to and every link to it: '' when none is set, it was deleted, it lies in
  * the Recycle Bin, or it is in a private folder a User-role person cannot

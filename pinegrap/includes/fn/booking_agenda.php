@@ -364,7 +364,8 @@ function pg_booking_agenda_check($fields, $services, $staff)
  */
 function pg_booking_agenda_contact_error($email, $phone)
 {
-    $email = trim((string) $email);
+    // Kept in its one spelling by pg_booking_customer().
+    $email = pg_email_one_spelling(trim((string) $email));
     $phone = trim((string) $phone);
 
     if (($email !== '') && (filter_var($email, FILTER_VALIDATE_EMAIL) === false)) {

@@ -1253,7 +1253,7 @@ function mp_order_write($account, $package, $map_id) {
 		transaction_id  = '" . e(mb_substr((string)$package['remote_order_id'], 0, 50)) . "',
 		billing_first_name   = '" . e(mb_substr((string)$customer['first_name'], 0, 50)) . "',
 		billing_last_name    = '" . e(mb_substr((string)$customer['last_name'], 0, 50)) . "',
-		billing_email_address = '" . e(mb_substr((string)$customer['email'], 0, 100)) . "',
+		billing_email_address = '" . e(mb_substr(pg_email_one_spelling($customer['email']), 0, 100)) . "',
 		billing_company      = '" . e(mb_substr((string)$customer['company'], 0, 50)) . "',
 		billing_phone_number = '" . e(mb_substr((string)$customer['phone'], 0, 50)) . "',
 		billing_address_1    = '" . e($billing_lines['address_1']) . "',
@@ -1600,7 +1600,7 @@ function mp_order_match_product($account, $line) {
 // own contact row.
 function mp_order_contact($customer, $billing) {
 
-	$email = isset($customer['email']) ? trim((string)$customer['email']) : '';
+	$email = isset($customer['email']) ? pg_email_one_spelling(trim((string)$customer['email'])) : '';
 
 	$first = isset($customer['first_name']) ? trim((string)$customer['first_name']) : '';
 

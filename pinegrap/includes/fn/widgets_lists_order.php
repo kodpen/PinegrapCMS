@@ -460,17 +460,6 @@ function pg_sw_list_order_sources()
     );
 }
 
-// "zip city state" of an address row, a state named like its city written
-// once, as the order view writes it.
-function _pg_sw_list_order_city_line($zip, $city, $state, $district = '')
-{
-    $state = pg_order_view_same_place($state, $city) ? '' : trim((string)$state);
-    // The district before the city, left out when it repeats the city, as
-    // the panel's order screen prints it.
-    $district = pg_order_view_district($district, $city);
-    return implode(' ', array_filter(array(trim((string)$zip), $district, trim((string)$city), $state)));
-}
-
 // The allow-listed values (pg_sw_entity_fields($entity)) a row of the
 // order's lists carries beside its own tokens, as array(token, label), a
 // yes/no value with 'cond' after (a condition reads it, never a text
@@ -541,12 +530,8 @@ function pg_sw_list_order_entity_tokens($entity)
 function pg_sw_list_order_shipment_row($st, $arrival)
 {
     $g = function ($k) use ($st) { return isset($st[$k]) ? (string)$st[$k] : ''; };
-    $name = implode(' ', array_filter(array(trim($g('first_name')), trim($g('last_name')))));
-    $full = implode(', ', array_filter(array(
-        $name, $g('company'), $g('address_1'), $g('address_2'),
-        _pg_sw_list_order_city_line($g('zip_code'), $g('city'), $g('state'), $g('district')),
-        isset($st['country_label']) ? (string)$st['country_label'] : $g('country'),
-    )));
+    $name = pg_person_name($g('first_name'), $g('last_name'), $g('country'));
+    $full = implode(', ', pg_address_lines(array('name' => $name) + $st));
     $date = $g('arrival_date');
     return array(
         '__ship_to_key'           => (string)(isset($st['id']) ? (int)$st['id'] : 0),
@@ -570,20 +555,18 @@ function pg_sw_list_order_shipment_row($st, $arrival)
     ));
 }
 
-// An item's shipping address on one line (__item_ship_to): name, first
-// address line, the city line as the recipient's address writes it, the
-// country. $r: the order view's item query row (st_first_name, st_last_name,
+// An item's shipping address on one line (__item_ship_to), in the order of
+// its country, without the second address line and the company. $r: the order view's item query row (st_first_name, st_last_name,
 // st_address_1, st_city, st_state, st_zip, st_district, st_country and
 // st_country_label, the name the caller gave it). '' without a recipient.
 function pg_sw_list_order_item_ship_to($r)
 {
     $g = function ($k) use ($r) { return isset($r[$k]) ? (string)$r[$k] : ''; };
-    return implode(', ', array_filter(array(
-        trim($g('st_first_name') . ' ' . $g('st_last_name')),
-        trim($g('st_address_1')),
-        _pg_sw_list_order_city_line($g('st_zip'), $g('st_city'), $g('st_state'), $g('st_district')),
-        isset($r['st_country_label']) ? trim((string)$r['st_country_label']) : trim($g('st_country')),
-    ), 'strlen'));
+    return implode(', ', pg_address_lines(array(
+        'first_name' => $g('st_first_name'), 'last_name' => $g('st_last_name'), 'address_1' => $g('st_address_1'),
+        'district' => $g('st_district'), 'city' => $g('st_city'), 'state' => $g('st_state'), 'zip_code' => $g('st_zip'),
+        'country' => $g('st_country'), 'country_label' => $r['st_country_label'] ?? $g('st_country'),
+    )));
 }
 
 // One item's row from the order view's item (its $items entry), raw: the

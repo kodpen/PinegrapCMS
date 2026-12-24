@@ -56,6 +56,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_reach_fields.php');
 // The site settings fields a change may name (kind setting).
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
 
+// The rule a new contact is held to, one with the contact screens'.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_identity.php');
+
 // The checks of a task or a note change and the data they write (kinds task
 // and note below).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_ws_writes.php');
@@ -297,7 +300,7 @@ function ws_change_types()
             'tag'      => 'contact',
             'table'    => 'contacts',
             'actions'  => array('update', 'create', 'delete'),
-            'required' => array('first_name', 'last_name', 'company', 'email'),
+            'required' => ws_change_contact_required(),
             'names'    => array('first_name', 'last_name', 'company', 'email_address'),
             'fields'   => array(
                 'salutation'      => array('text', 50, lang('Salutation'), 'salutation'),
@@ -1002,7 +1005,10 @@ function ws_change_value($field, $value)
                 return null;
             }
 
-            return trim(mb_substr(preg_replace('/\s+/u', ' ', (string) $value), 0, (int) $field[1]));
+            // An address is measured and kept in its one spelling.
+            $value = (($field[0] === 'email') || (is_string($field[3] ?? null) && (strpos($field[3], 'email_address') !== false))) ? pg_email_address_pasted(trim((string) $value)) : (string) $value;
+
+            return trim(mb_substr(preg_replace('/\s+/u', ' ', $value), 0, (int) $field[1]));
 
         case 'long':
             if (is_array($value) || is_object($value)) {
@@ -2971,7 +2977,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                     return lang('A user needs an e-mail address.');
                 }
 
-                if ((int) db_value("SELECT COUNT(*) FROM user WHERE ((user_email = '" . e($values['email']) . "') OR (user_username = '" . e($values['email']) . "')) AND user_id <> '" . (int) $record['id'] . "'") > 0) {
+                if ((int) db_value("SELECT COUNT(*) FROM user WHERE ((" . pg_email_address_sql('user_email', $values['email']) . ") OR (" . pg_email_address_sql('user_username', $values['email']) . ")) AND user_id <> '" . (int) $record['id'] . "'") > 0) {
                     return lang('Another user already has this e-mail address.');
                 }
             }
@@ -2988,7 +2994,7 @@ function ws_change_check($viewer, $type, $action, $record, $values)
             foreach ((array) ($values['answers'] ?? array()) as $name => $answer) {
                 $kind = $record['__answer_kinds'][$name]['type'] ?? '';
 
-                if (($kind === 'email address') && ($answer !== '') && function_exists('validate_email_address') && !validate_email_address($answer)) {
+                if (($kind === 'email address') && ($answer !== '') && function_exists('validate_email_address') && !validate_email_address(pg_email_one_spelling($answer))) {
                     return lang(array('string' => '{var:1} takes an e-mail address.', 'vars' => $name));
                 }
 
@@ -2996,6 +3002,14 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 // records that stand in no other record's list.
                 $field_id = (int) ($record['__answer_kinds'][$name]['id'] ?? 0);
                 $rows_kinds = function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds((int) ($record['page_id'] ?? 0)) : array();
+
+                // An answer nobody changed may be older than its field's kind.
+                $refusal = ((string) ($record['__answers'][$name] ?? '') === (string) $answer) ? ''
+                    : pg_duration_answer_refusal($rows_kinds, $field_id, $answer, (string) $name);
+
+                if ($refusal !== '') {
+                    return $refusal;
+                }
 
                 if (is_array($record) && pg_coll_is_rows_field($field_id, $rows_kinds)) {
                     $refusal = pg_coll_rows_outside_refusal($answer, $rows_kinds[$field_id]['reference_page_id'], (int) $record['id'], $field_id, (string) $name);
@@ -3877,6 +3891,12 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
                         return $refuse(lang(array('string' => 'The form has no text field named {var:1}. Its text fields are: {var:2}.', 'vars' => array(implode(', ', $unknown), implode(', ', array_keys($from))))));
                     }
 
+                    // A length of time as its field stores it, so that undo
+                    // finds the record as the change left it.
+                    foreach ($to as $answer_name => $answer) {
+                        $to[$answer_name] = pg_duration_answer(pg_coll_field_kinds((int) ($record['page_id'] ?? 0)), (int) ($record['__answer_kinds'][$answer_name]['id'] ?? 0), $answer);
+                    }
+
                     $to = array_merge($from, $to);
                 }
 
@@ -4041,6 +4061,21 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
 }
 
 /**
+ * The fields of a contact of which one has to be filled, by their names in
+ * the Workspace: the contact screens' own rule (pg_contact_identity_fields()).
+ *
+ * @return string[]
+ */
+function ws_change_contact_required()
+{
+    $names = array('email_address' => 'email', 'mobile_phone' => 'phone');
+
+    return array_map(function ($column) use ($names) {
+        return $names[$column] ?? $column;
+    }, pg_contact_identity_fields());
+}
+
+/**
  * Why a new record cannot be made from these fields, or ''.
  *
  * @param string $type
@@ -4062,10 +4097,10 @@ function ws_change_create_check($type, $list)
     });
 
     if (!empty($required) && empty($has)) {
-        // A contact needs one of its names or an address to write to; the
-        // others need their name.
+        // A contact needs one of the fields that say who it is; the others
+        // need their name.
         return ($type === 'contact')
-            ? lang('A customer needs at least a name, a company or an e-mail address.')
+            ? pg_contact_identity_message()
             : lang(array('string' => '{var:1} is required', 'vars' => array($required[0])));
     }
 
@@ -7509,6 +7544,7 @@ function ws_change_write_form($viewer, $action, $record, $values)
 
     foreach ((array) ($values['answers'] ?? array()) as $name => $answer) {
         $field = $record['__answer_kinds'][$name] ?? null;
+        $answer = (($field['type'] ?? '') === 'email address') ? pg_email_one_spelling($answer) : $answer;
 
         if (!$field || ((string) ($record['__answers'][$name] ?? '') === (string) $answer)) {
             continue;

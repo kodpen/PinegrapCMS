@@ -613,6 +613,13 @@ function pg_seo_word_count($html)
     return pg_text_word_count(strip_tags((string) $html));
 }
 
+// The details of a length check: the length, and whether a wide letter counted
+// as two in it, which the check's line then says.
+function pg_seo_length_details($text, $length)
+{
+    return array('len' => $length) + (($length > mb_strlen($text, 'UTF-8')) ? array('wide' => 1) : array());
+}
+
 // Evaluate one record. Pure: reads its arguments, runs no queries, writes
 // nothing. $context carries the site-wide state that cannot be derived from
 // a single row (duplicate maps, the account wide title).
@@ -628,8 +635,8 @@ function pg_seo_evaluate_meta($entity, $context)
 
     $title = $entity['title'];
     $description = $entity['description'];
-    $title_len = mb_strlen($title, 'UTF-8');
-    $description_len = mb_strlen($description, 'UTF-8');
+    $title_len = pg_seo_text_length($title);
+    $description_len = pg_seo_text_length($description);
 
     // ---- Title -------------------------------------------------------------
 
@@ -665,7 +672,7 @@ function pg_seo_evaluate_meta($entity, $context)
                 $flags |= $defs['title_long'];
             }
 
-            $checks[] = array('c' => 'title_length', 'w' => 10, 'e' => $earned, 's' => $status, 'd' => array('len' => $title_len));
+            $checks[] = array('c' => 'title_length', 'w' => 10, 'e' => $earned, 's' => $status, 'd' => pg_seo_length_details($title, $title_len));
 
             $copies = isset($context['duplicate_titles'][pg_seo_dup_key($title)])
                 ? $context['duplicate_titles'][pg_seo_dup_key($title)]
@@ -725,7 +732,7 @@ function pg_seo_evaluate_meta($entity, $context)
                 $flags |= $defs['desc_long'];
             }
 
-            $checks[] = array('c' => 'desc_length', 'w' => 10, 'e' => $earned, 's' => $status, 'd' => array('len' => $description_len));
+            $checks[] = array('c' => 'desc_length', 'w' => 10, 'e' => $earned, 's' => $status, 'd' => pg_seo_length_details($description, $description_len));
 
             $copies = isset($context['duplicate_descriptions'][pg_seo_dup_key($description)])
                 ? $context['duplicate_descriptions'][pg_seo_dup_key($description)]
@@ -2483,7 +2490,8 @@ function pg_seo_check_label($check)
             return ($check['s'] == 'ok') ? lang('Title is filled in') : lang('Title is empty');
 
         case 'title_length':
-            return lang(array('string' => 'Title length: {var:1} character{suffix:1} (50-60 is ideal)', 'vars' => (int) ($d['len'] ?? 0), 'suffix' => ((($d['len'] ?? 0) == 1) ? '' : 's')));
+            return lang(array('string' => 'Title length: {var:1} character{suffix:1} (50-60 is ideal)', 'vars' => (int) ($d['len'] ?? 0), 'suffix' => ((($d['len'] ?? 0) == 1) ? '' : 's')))
+                . (!empty($d['wide']) ? '. ' . pg_seo_wide_letters_line() : '');
 
         case 'title_unique':
             if ($check['s'] == 'ok') {
@@ -2499,7 +2507,8 @@ function pg_seo_check_label($check)
             return ($check['s'] == 'ok') ? lang('Description is filled in') : lang('Description is empty');
 
         case 'desc_length':
-            return lang(array('string' => 'Description length: {var:1} character{suffix:1} (150-160 is ideal)', 'vars' => (int) ($d['len'] ?? 0), 'suffix' => ((($d['len'] ?? 0) == 1) ? '' : 's')));
+            return lang(array('string' => 'Description length: {var:1} character{suffix:1} (150-160 is ideal)', 'vars' => (int) ($d['len'] ?? 0), 'suffix' => ((($d['len'] ?? 0) == 1) ? '' : 's')))
+                . (!empty($d['wide']) ? '. ' . pg_seo_wide_letters_line() : '');
 
         case 'desc_unique':
             if ($check['s'] == 'ok') {

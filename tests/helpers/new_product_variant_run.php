@@ -32,6 +32,7 @@ if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/variant_set_members.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_several.php');
 
 $pg_shop = new PDO('sqlite::memory:');
 $pg_shop->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
@@ -52,6 +53,7 @@ $pg_shop->exec('INSERT INTO product_groups_attributes_xref VALUES (5, 1), (5, 2)
 $pg_shop->exec('INSERT INTO products_groups_xref VALUES (9, 5), (9, 6)');
 $pg_shop->exec('INSERT INTO products_attributes_xref VALUES (9, 1, 11), (9, 2, 21)');
 
+function pg_schema_has() { return false; }
 function e($value) { return str_replace("'", "''", (string) $value); }
 function db_items($sql) { global $pg_shop; return $pg_shop->query($sql)->fetchAll(PDO::FETCH_ASSOC); }
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }

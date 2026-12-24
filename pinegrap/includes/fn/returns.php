@@ -1278,7 +1278,7 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
     return array(
         'ship_to'    => array(
             'id'            => (int) $ship_to['id'],
-            'name'          => trim(trim((string) $ship_to['first_name']) . ' ' . trim((string) $ship_to['last_name'])),
+            'name'          => pg_person_name($ship_to['first_name'], $ship_to['last_name'], $ship_to['country'] ?? ''),
             'ship_to_name'  => trim((string) $ship_to['ship_to_name']),
             'ship_date'     => pg_return_date((string) $ship_to['ship_date']),
             'delivery_date' => pg_return_date((string) $ship_to['delivery_date']),
@@ -2369,12 +2369,7 @@ function pg_return_send_address_of(array $locations, array $organization)
 
     return pg_stock_pickup_place(array(
         'name'    => $part('name'),
-        'address' => pg_legal_document_address(array(
-            $street,
-            $part('address_2'),
-            array($part('zip_code'), $part('city'), $part('state')),
-            $part('country'),
-        )),
+        'address' => implode("\n", pg_address_lines(array('name' => '', 'company' => '', 'address_1' => $street) + $organization, 'plain')),
     ));
 }
 
@@ -2844,7 +2839,7 @@ function pg_return_mail_context($return_id)
     return array(
         'return'       => $return,
         'to'           => $to,
-        'customer'     => trim(trim((string) $order['billing_first_name']) . ' ' . trim((string) $order['billing_last_name'])),
+        'customer'     => pg_person_name($order['billing_first_name'], $order['billing_last_name'], $order['billing_country'] ?? ''),
         'order_number' => ((string) $order['order_number'] !== '') ? (string) $order['order_number'] : (string) (int) $order['id'],
         'user_id'      => (int) $order['user_id'],
         'currency'     => array('charged_currency' => isset($order['charged_currency']) ? (string) $order['charged_currency'] : ''),
@@ -3006,7 +3001,7 @@ function pg_return_customer_name($order)
     };
 
     return implode(' · ', array_filter(array(
-        trim($text('billing_first_name') . ' ' . $text('billing_last_name')),
+        pg_person_name($text('billing_first_name'), $text('billing_last_name'), $text('billing_country')),
         $text('billing_company'),
     ), 'strlen'));
 }
@@ -5123,6 +5118,14 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         $release();
 
         return $fail(lang('The refund amount must be greater than 0.'), 'amount');
+    }
+
+    $refusal = pg_order_refund_amount_refusal($plan['order'], $amount, array($plan['remaining'], $plan['gift_card_owed']));
+
+    if ($refusal !== '') {
+        $release();
+
+        return $fail($refusal, 'amount');
     }
 
     $split = pg_return_refund_split($method, $amount, $plan['remaining'], $plan['gift_card_owed']);
