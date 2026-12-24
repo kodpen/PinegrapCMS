@@ -2375,7 +2375,6 @@
     "{var:1} product(s) queued. They go out on the next run.": "{var:1} Produkt(e) eingereiht. Sie gehen beim nächsten Lauf hinaus.",
     "{var:1} product(s) should be ordered before they run out.": "{var:1} Produkt(e) sollten bestellt werden, bevor sie ausgehen.",
     "{var:1} product(s) sold at a loss on a channel over the last 30 days.": "{var:1} Produkt(e) wurden in den letzten 30 Tagen auf einem Kanal mit Verlust verkauft.",
-    "{var:1} product(s) that track stock have no cost yet; a purchase invoice gives them one.": "{var:1} Produkt(e) mit Bestandsverfolgung haben noch keine Kosten; eine Eingangsrechnung gibt ihnen welche.",
     "{var:1} product(s) were duplicated.": "{var:1} Produkt(e) wurden dupliziert.",
     "{var:1} product(s) were exported": "{var:1} Produkt(e) wurden exportiert",
     "{var:1} product(s) were moved to the Recycle Bin.": "{var:1} Produkt(e) wurden in den Papierkorb verschoben.",

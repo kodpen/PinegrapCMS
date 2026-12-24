@@ -2381,7 +2381,6 @@
     "{var:1} product(s) queued. They go out on the next run.": "{var:1} producto(s) en cola. Salen en la próxima ejecución.",
     "{var:1} product(s) should be ordered before they run out.": "{var:1} producto(s) se deberían pedir antes de que se agoten.",
     "{var:1} product(s) sold at a loss on a channel over the last 30 days.": "{var:1} producto(s) vendidos con pérdida en un canal en los últimos 30 días.",
-    "{var:1} product(s) that track stock have no cost yet; a purchase invoice gives them one.": "{var:1} producto(s) que controlan existencias todavía no tienen costo; una factura de compra se lo da.",
     "{var:1} product(s) were duplicated.": "Se duplicaron {var:1} producto(s).",
     "{var:1} product(s) were exported": "se exportaron {var:1} producto(s)",
     "{var:1} product(s) were moved to the Recycle Bin.": "Se movieron {var:1} producto(s) a la Papelera.",

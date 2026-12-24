@@ -211,7 +211,7 @@ if (!$_POST) {
 
     // The opening entry is refused in a locked period. Asked before the card
     // is saved: refused after it, the account stayed without its opening
-    // balance and the edit screen has no opening card to enter it again.
+    // balance, which only the Opening balances screen could then enter.
     if (($opening !== 0) && ($liveform->check_form_errors() == false) && (($refusal = erp_lock_refusal($opening_date_sql)) !== '')) {
         $liveform->mark_error('opening_date', $refusal);
     }
@@ -220,7 +220,7 @@ if (!$_POST) {
         $opening_rate = erp_fx_rate_for($currency, $opening_date_sql);
         if (!is_array($opening_rate)) {
             $liveform->mark_error('opening_amount', lang(array(
-                'string' => 'No exchange rate is recorded for {var:1} on {var:2}. Run Update Exchange Rates or enter the rate.',
+                'string' => 'No exchange rate is recorded for {var:1} on {var:2}. Run Update Exchange Rates, or create the account with 0 and enter the balance under Accounts, Opening balances, where a rate can be typed.',
                 'vars' => array($currency, prepare_form_data_for_output($opening_date_sql, 'date')),
             )));
         } elseif (($refusal = erp_account_opening_refusal($opening, (float) $opening_rate['rate'])) !== '') {
