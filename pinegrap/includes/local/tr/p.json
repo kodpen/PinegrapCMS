@@ -321,6 +321,7 @@
     "Pages with SEO problems": "SEO sorunu olan sayfalar",
     "Pages with a classic part": "Klasik parçası olan sayfalar",
     "Pages with a custom layout": "Özel yerleşimli sayfalar",
+    "Pages you cannot open: {var:1}": "Açamadığınız sayfalar: {var:1}",
     "Pages you choose appear here.": "Seçtiğiniz sayfalar burada görünür.",
     "Pages you want": "İstediğiniz sayfalar",
     "Pages · only this folder": "Sayfalar · yalnız şu klasör",
