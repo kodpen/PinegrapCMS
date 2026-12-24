@@ -47,6 +47,7 @@ if ($site['designed'] !== '') {
 	function pg_schema_has($table, $column = null) { return true; }
 }
 function escape($text) { return addslashes($text); }
+function pg_stock_web_sql($table) { return $table . '.inventory_quantity'; }
 function db_items($query) {
 	global $site;
 	if ($site['designed'] === '') { return array(); }

@@ -350,7 +350,7 @@ function test_preview_render_renderers_read_the_case()
 {
 	$reads = array(
 		'includes/fn/widgets.php'                     => array('pg_preview_as_empty_where()', "pg_preview_as_order('long'", "pg_preview_as_flag('empty')", 'pg_preview_as_custom_form_error(', "pg_preview_as_form_error(\$lf, 'login')", "pg_preview_as_form_error(\$lf, 'register')", "pg_preview_as_form_error(\$lf, 'forgot_password')", 'pg_preview_as_rows($events)'),
-		'includes/fn/widgets_catalog.php'             => array('pg_preview_as_empty_where()', "pg_preview_as_order('long'", "pg_preview_as_order('sold_out', \"products.inventory = 1 AND products.inventory_quantity <= 0 AND products.backorder = 0\")"),
+		'includes/fn/widgets_catalog.php'             => array('pg_preview_as_empty_where()', "pg_preview_as_order('long'", "pg_preview_as_order('sold_out', \"products.inventory = 1 AND \" . pg_stock_web_sql() . \" <= 0 AND products.backorder = 0\")"),
 		'includes/fn/widgets_cart.php'                => array("pg_preview_as_flag('empty')", 'pg_preview_as_rows($rows', 'pg_preview_as_rows($items', '!pg_seo_rendering()'),
 		'includes/fn/widgets_photo_gallery.php'       => array('pg_preview_as_rows($rows)'),
 		'includes/fn/widgets_folder_view.php'         => array('pg_preview_as_rows($top)'),
