@@ -19,7 +19,7 @@ module: variant_set_whole
 - As the product screen names a row nobody typed in: the set's name and the options, "Oxford Shirt Navy / S" (`pg_variant_whole_titles()`).
 
 ## Prices and measures?
-- Minor units without tax; a compare-at price of the variant's own goes before the set's. Weight in pounds, sizes in inches, whatever the site's Units. The guide of Pinegrap AI and the route's description say both.
+- Minor units without tax; a compare-at price of the variant's own goes before the set's. The route takes weight in pounds and sizes in inches, whatever the site's Units; a card takes the unit beside the figure, "300 g" (`workspace/workspace-change-measures.md`).
 - The card prints money as the panel does (`ws_money_out()`), so a yen shop reads "¥12,800.00" there as on every screen.
 
 ## What did a sandbox show?
