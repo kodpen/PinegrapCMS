@@ -1127,7 +1127,7 @@ function comments_widget_email_test_fold($body, $var)
 function test_comments_widget_email_mail_functions_folded_back()
 {
 	$frozen = array(
-		'send_comment_email_to_custom_form_submitter' => array('$comments_submitter_email_page_id', 'a18e8262f745b26def9485415ebb727a29ee7b9b', 6109),
+		'send_comment_email_to_custom_form_submitter' => array('$comments_submitter_email_page_id', 'f422dbe799c7086d2d123d480338fe8d81708bd2', 6110),
 		'send_comment_email_to_watchers' => array('$comments_watcher_email_page_id', 'e77c6ff7859a390ef92177fc97e2d5202b078391', 8468),
 	);
 
