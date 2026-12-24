@@ -319,6 +319,7 @@
 - panel-js-errors-pick.md: Which panel JavaScript error signatures the store keeps past 200 and the Site Log card and problem report show past 50: pg_js_error_pick(), a fifth of the places for the newest faults
 - panel-js-errors.md: Panel JavaScript errors: backend.src.js listeners, js_error_report.php (refusals, ten a session), folded signatures in data/temp/js_errors.json, the Site Log card, the problem report section
 - panel-language-switched-hunt.md: Bug hunt of a team that uses the panel in two languages (2026-12-24): what a switch of the software language does to stored words, typed figures, open forms and files made before it
+- panel-shared-keys-same-english.md: One English word in two senses, unchanged on screen: a key with the sense in brackets, else the plain word (Events of an integration, a buyer's Purchase, the Answer and Link buttons)
 - panel-shared-keys.md: Short keys read in the wrong sense (SEO, Created, Given, Return, audit actions, UTM Medium, Quotes, reviews, Edit/Restore, Open, May) and the separate keys used instead
 - panel-stylesheet-sources.md: A new panel CSS rule in a backend_<topic>.src.css of its own and its list line (LF4), what each source must hold, the reader pg_css_bundle_text() tests use
 - panel-turkish-terms-2.md: The Turkish panel says "siz" to its reader; more Turkish words (shipping method, Site Log lines, Cloudflare values, private label, gift card, Workspace agent), continued from panel-turkish-terms [decision: decisions-made-workspace-9.md]
