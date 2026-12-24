@@ -11,8 +11,8 @@ description: Bug hunt of the external API customers resource, 2026-12-05, #13610
 - GET /customers?search= was one LIKE of the whole text per column: "Ada Lovelace" found nobody, "YILDIZ" missed "Yıldız". `api_customer_search_sql()` builds it as the contact list does (`pg_list_search_terms()`, `pg_list_search_where()`, bound with `pg_db_bind()`): every word in the first name, last name, e-mail or member number, I/ı folded on a Turkish site.
 - An `opt_in` sent to either write changed one record, while every other writer (Create/Edit Contact, sign-up, e-mail preferences, İYS) gives all contacts of an address one status and campaigns read it per record: an API opt-out was still mailed through a duplicate. `api_customer_sync_opt_in()` passes the status sent to the address's other contacts after the rehearsal stop, with Audit Trail lines.
 
-## What is no fault here?
-- A customer made without `opt_in` is stored opted in (the column's default 1): owner (2026-12-01), `decisions-made-product-136.md`, lists the API under "not changed" when Create Contact's switch started off.
+## What does a customer made without `opt_in` start with?
+- Not subscribed, with the mark that nobody asked (`core/new-contact-keeps-opt-out.md`). Before, the column's default of 1 made every such customer a campaign recipient. Customers stored before keep their value.
 
 ## What read clean?
 - The user-role row rule on every route, the create's group choice, refusal of rule-filled groups, delete refusals (account, ERP) and its three deletes as the screens do, lead source check, e-mail check, cursor and keyset paging, include_count, wishlist, consents (cookie rows left out), subscription moves and their dry runs, allow-mail refusal, the buyer's name and card digits only with orders:read.
