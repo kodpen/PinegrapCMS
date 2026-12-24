@@ -904,10 +904,18 @@ if (!$_POST) {
         // this is exactly the rows the save does not write.
         $members_before = array_map('intval', (array) db_values("SELECT product FROM products_groups_xref WHERE product_group = '" . $id . "'"));
         $member_rows = pg_product_group_form_member_rows(isset($_POST['listed_product_ids']) ? $_POST['listed_product_ids'] : null, (array) db_values("SELECT product FROM products_groups_xref WHERE product_group = '" . $id . "'"));
-        if ($member_rows['delete']) {
-            $query = "DELETE FROM products_groups_xref WHERE product_group = ? AND product IN (" . implode(',', array_map('intval', $member_rows['delete'])) . ")"
+        $member_changes = pg_product_group_form_member_changes($member_rows['delete'], $_POST['products'] ?? null);
+
+        if ($member_changes['remove']) {
+            $query = "DELETE FROM products_groups_xref WHERE product_group = ? AND product IN (" . implode(',', $member_changes['remove']) . ")"
                 . (pg_catalog_bin_ready() ? " AND product NOT IN (SELECT id FROM products WHERE recycled = '1')" : "");
             $result = db_q($query, array((string) $id)) or output_error('Query failed');
+        }
+
+        // A product that stays keeps its row, which also holds its featured
+        // mark, featured order and New on Date in this group.
+        foreach ($member_changes['stay'] as $product_id) {
+            db_q("UPDATE products_groups_xref SET sort_order = ? WHERE product_group = ? AND product = ?", array((string) (int) pg_product_group_form_sort_order($_POST['sort_order_product_' . $product_id] ?? ''), (string) $id, (string) $product_id)) or output_error('Query failed');
         }
 
         $kept_product_ids = array_map('intval', (array) db_values("SELECT product FROM products_groups_xref WHERE product_group = '" . $id . "'"));

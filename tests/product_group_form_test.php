@@ -190,3 +190,17 @@ function test_product_group_form_posted_attribute_ids()
 	pg_assert_same(array(), pg_product_group_form_posted_attribute_ids(array('a')), 'not a string');
 	pg_assert_same(array(), pg_product_group_form_posted_attribute_ids('not json'), 'not JSON');
 }
+
+// A member that stays keeps its row, and with it the featured mark, the
+// featured order and the New on Date the row holds; only its place is written.
+function test_product_group_form_member_stays_keeps_its_row()
+{
+	pg_assert_same(array('remove' => array(2), 'stay' => array(1, 3)), pg_product_group_form_member_changes(array(1, 2, 3), array('3', '1', '8')), 'unticked goes, ticked stays');
+	pg_assert_same(array('remove' => array(1, 2), 'stay' => array()), pg_product_group_form_member_changes(array(1, 2), null), 'nothing ticked');
+	pg_assert_same(array('remove' => array(), 'stay' => array()), pg_product_group_form_member_changes(array(), array('4')), 'a new member is neither');
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_product_group.php');
+
+	pg_assert_contains("implode(',', \$member_changes['remove'])", $source, 'only the unticked rows are deleted');
+	pg_assert_contains("UPDATE products_groups_xref SET sort_order = ? WHERE product_group = ? AND product = ?", $source, 'a member that stays gets its place');
+}
