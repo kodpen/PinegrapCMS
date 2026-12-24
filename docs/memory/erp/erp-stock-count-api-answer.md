@@ -10,7 +10,7 @@ description: What the ERP API says of a stock count's line: difference is the ch
 - Symptom (#20117): it was counted less `stock_before`. 10 on the shelf, 6 of them held by orders, stock 4, counted 9: the apply set 3 and the answer said +5 instead of -1.
 
 ## What is `difference_value`?
-- The Value column: the difference at today's average cost (`erp-stock-count-value.md`), signed, in minor units of `currency`, the books' currency. null without a difference to value or without a known cost, never 0 for the latter.
+- The Value column: the difference at today's average cost (`erp-stock-count-value.md`), signed, in minor units of `currency`, the books' currency. null while `difference` is null and for a product without a known cost, never 0 for the latter; an unchanged line with a cost gives 0, where the screen writes a dash.
 - Who sees it: every reader of the route. `erp:read` already gives costs on `/erp/stock/moves` (`unit_cost`) and `/erp/stock-plan` (`dead_value`); there is no narrower cost right.
 
 ## What is `kept_for_orders`?

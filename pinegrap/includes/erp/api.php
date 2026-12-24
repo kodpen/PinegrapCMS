@@ -157,7 +157,7 @@ function erp_webhook_events()
         'erp.quote.signed' => 'An ERP sales quote was signed by the customer on the screen (an ordinary electronic signature); it is accepted from then on. Also carries signer_name and signed_at',
         'erp.quote_template.saved' => 'An ERP sales quote template was saved, new or written over one of the same name. Carries id, name and scope (personal or site)',
         'erp.quote_template.deleted' => 'An ERP sales quote template was deleted. Carries id, name and scope (personal or site)',
-        'erp.stock_count.applied' => 'An ERP stock count was applied: the store\'s stock of every product on it was set to what was counted. Carries line_count and changed (the products whose stock moved)',
+        'erp.stock_count.applied' => 'An ERP stock count was applied: the store\'s stock of the products on it was set to what was counted, keeping what orders hold and what was sold or received after each product was counted. Carries line_count and changed (the products whose stock moved)',
         'erp.purchase_order.created' => 'An ERP purchase order to a supplier was written and took its number',
         'erp.purchase_order.changed' => 'An open or sent ERP purchase order was changed: its supplier, dates, lines, prices or total',
         'erp.purchase_order.sent' => 'An ERP purchase order went to the supplier (e-mailed, or marked sent by hand); only the first time',
@@ -1859,7 +1859,7 @@ function erp_api_routes()
             'handler' => 'erp_api_stock_counts_list',
             'returns' => array('list' => 'ErpStockCount'),
             'summary' => 'List stock counts',
-            'description' => 'The shelf counts taken in the ERP: open while counting, applied once the store\'s stock was set to what was counted, or cancelled. items is null in the list, which carries line_count; read one count for its lines. Cursor paged by the moment the record last changed.',
+            'description' => 'The shelf counts taken in the ERP: open while counting, applied once the store\'s stock was set from what was counted, or cancelled. items is null in the list, which carries line_count; read one count for its lines. Cursor paged by the moment the record last changed.',
             'params' => array_merge(array(
                 array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('open', 'applied', 'cancelled')),
                 array('name' => 'updated_since', 'in' => 'query', 'type' => 'datetime', 'description' => 'Only counts changed at or after this moment.'),
@@ -1874,7 +1874,8 @@ function erp_api_routes()
             'handler' => 'erp_api_stock_counts_get',
             'returns' => 'ErpStockCount',
             'summary' => 'One stock count with its lines',
-            'description' => 'The count and every product on it. stock_before is what the store had when the count was applied and difference is counted less that; both are null until the count is applied. stock_now is the product\'s count today.',
+            'description' => 'The count and every product on it. stock_before is what the store had when the count was applied, difference the change the apply made and difference_value its value at today\'s average cost, in minor units of currency; all null until the count is applied. On an open count kept_for_orders is how many pieces orders hold, which applying keeps for them. stock_now is the product\'s stock today.',
+            'details' => 'difference is counted less stock_before only when nothing was held by orders, sold or received around the count: applying keeps those pieces. It is null for a product that no longer tracks stock or became a bundle, when no record of its change was kept. difference_value is null when the product has no known cost. kept_for_orders is null once the count is applied or cancelled, and for a product whose stock at the count was not kept.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -1926,7 +1927,7 @@ function erp_api_routes()
             'dry_run' => true,
             'returns' => 'ErpStockCount',
             'summary' => 'Apply a stock count',
-            'description' => 'Sets the store\'s stock of every product on the count to what was counted, at once; products not on the count are left as they are. It cannot be undone: what each product had before is kept on the count as stock_before, and the count can no longer change. A product counted at 0 goes out of stock. A rehearsal with X-Dry-Run tells how many products would change. A count with nothing on it answers 409 stock_count_empty, one already applied or cancelled 409 stock_count_not_open. Announced as erp.stock_count.applied.',
+            'description' => 'Sets the store\'s stock of the products on the count to what was counted, keeping what orders hold and what was sold or received after each was counted; other products are left as they are. It cannot be undone: stock_before keeps what each product had, and the count can no longer change. A product left at 0 goes out of stock. A rehearsal with X-Dry-Run tells how many products would change. A count with nothing on it answers 409 stock_count_empty, one already applied or cancelled 409 stock_count_not_open. Announced as erp.stock_count.applied.',
             'params' => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
