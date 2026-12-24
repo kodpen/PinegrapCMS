@@ -105,12 +105,14 @@
 - booking-past-midnight.md: Booking hours that go past midnight: typed as two ranges, a service may run from the first into the next day's, which day a start belongs to, what ends the hours at midnight
 - booking-retention.md: How long bookings are kept (cancelled rows pruned after 400 days by the general job) and what the personal data export and erasure do with a person's bookings (#5032) [decision: decisions-made-product-19.md]
 - booking-staff-leaves-hunt.md: Bug hunt of a business that takes bookings and loses one of its staff (2026-12-23): leave, taking over, the manage page, messages, reports; what it fixed, read clean and left
+- booking-tells-staff.md: Who is told in the bell and on their devices when a customer books, moves or cancels a booking: the booking's staff member, else whoever manages bookings; what is told to nobody
 - booking-visitor-hunt.md: The bug hunt of bookings on the visitor's side (2026-11-20): the widget's endpoint, the slot engine, hold and confirm, the manage page, the deposit payment; what it fixed and what read clean
 - bookings-decisions.md: Lasting rules of appointment bookings (plan closed in BK10): UTC times, no account needed, no new calendar engine, deposits via the form payment step, open retention work [decision: decisions-made-product-19.md, decisions-made-product-25.md, decisions-made-schema-10.md, decisions-made-schema-9.md]
 - bookings-model.md: Appointment bookings model and slot engine: the three tables (11.0.157), hours JSON, slot rules (DST, buffers, lead, horizon, holidays), hold/confirm on the unique key, manage token [decision: decisions-made-product-19.md]
 - bought-access-shown.md: Where a buyer reads about bought access: a file names the day it ended and the order, the Account widget lists it, the Membership widget links one by member number
 - bought-not-shipped-hunt.md: Bug hunt (2026-12-23, PR #18612): a download, days of access and a membership bought from the product page to a year later; what was fixed, what read clean, what is left
 - bulk-stock-relative-write.md: Edit Selected and the Catalog Manager bulk edit write a stock increase or decrease inside the UPDATE (pg_explorer_bulk_quantity_sql()); the lost update it fixed.
+- buyer-on-a-train-hunt.md: Bug hunt of a buyer whose connection comes and goes (PR #19458): passkey sign-in, survey score, wishlist heart and cookie answer on a lost line, what was driven clean, what is left
 - cake-shop-new-year-hunt.md: Bug hunt of a cake shop in the week before New Year's Eve (2026-12-23, PR #19282): cakes for a chosen day, three pickup places, own delivery, closed on 1 January; fixed, read clean, left
 - calendar-event-ics.md: The .ics file a calendar event view page answers with ?icalendar=true: escaping, folding, all-day dates, the zone of the times, the UID and SEQUENCE a moved event keeps.
 - calendar-reserve-occurrence.md: Which occurrence of a calendar event a visitor may reserve through reserve_calendar_event.php, why a posted number is checked, and when a series with shared places leaves the cart
@@ -187,6 +189,7 @@
 - cart-widget-low-stock.md: Cart widget low-stock warning (define, tokens, exact condition), cart query stock columns and out_of_stock_message.
 - cart-widget-payment-plan-and-gates.md: Who writes cart recurring payment plan columns, the Messages-node-before-loop liveform snapshot rule, and the double gate for staff-only offline payment checkbox.
 - cart-widget-rows-and-groups.md: Cart widget row types (donation, offer gift, normal), pending offers own-form rule, the Shipping row its Total needs, tax/shipping notice, recipient and recurring heading bands
+- cart-without-lines.md: An incomplete order without a line is no cart left behind: the one condition (pg_order_cart_lines_sql()), the figures and lists that ask it, the readers that do not, why it is no EXISTS [decision: here]
 - cash-on-delivery-pick-pack.md: An unpaid cash-on-delivery order is picked, packed and listed under To ship before it is paid: the one wait condition behind the lane, the waves, Pack and the orders list, and its ship-by day
 - cash-on-delivery-unpaid-state.md: An unpaid cash-on-delivery order reads "Payment on delivery" (order screen, printed order) and is left out of the unpaid bank transfer cancel sweep [decision] [decision: here]
 - cash-on-delivery.md: Which order is cash on delivery (COD, Kapıda Ödeme): one rule, pg_order_is_cod(), read by the SMS code, the Operations Desk's To ship lane and the Geliver label [decision: decisions-made-product-268.md]
@@ -229,6 +232,7 @@
 - counter-sale-2-hunt.md: Second bug hunt of the counter sale (Create Order, add_order.php, local_sale.php, local_order.php), 2026-12-01: four faults fixed in #12722, what was read clean
 - counter-sale-back-orders.md: A product that takes back orders (products.backorder = 1) is sold at the counter past its stock, as the site's cart sells it; the till refused it as out of stock before PR #12615
 - counter-sale-base-currency.md: The counter cart (add_order.php) is in the store's base currency, never the operator's market (pg_market_cart_follows()); a line takes the product's price now, or the picked customer's agreed price
+- counter-sale-buyer-phone.md: Create Order keeps the picked customer's phone on the counter sale's order (Orders list finds it by number); which senders (SMS surveys, flow SMS boxes, ad platforms) leave a counter sale out [decision: here]
 - counter-sale-cart-session.md: Counter sale (add_order.php): own session cart, a local order; what completion writes; quantity 0 to 9999; the stock limit counts the default location; a deleted product's line name [decision: decisions-made-product-19.md]
 - counter-sale-cash-and-add-quantity.md: Counter sale (add_order.php): cash received short of the total is refused before the sale is claimed; the next product's quantity is a whole 1-9999 and a line never passes 9999 (#5772, #5774)
 - counter-sale-keyboard-focus.md: Create Order screen (add_order.js): focus kept on the cart row, quick-amount chip and customer card when a server answer redraws them; Enter in a quantity box keeps the box
@@ -337,6 +341,7 @@
 - express-order-field-labels.md: Express order widget's accessible names: labels follow the walker's shipping_<rid>_ renames, fallback aria-labels for the quantity, offer code and custom arrival date boxes (#4799)
 - express-order-hunt.md: Express order widget bug hunt (#15958): pick lists kept on redraw, quantity side effects; what read clean (prices, recipients, totals, escaping, script text) and what was left
 - express-order-method-and-quantities.md: Express order: the surcharged total shown only while the card pays; a quantity changed before Complete Order taken as an update (#12844)
+- express-order-methods-lost-connection.md: Classic Express Order page, shipping methods after a failed request (#19481): the same address is asked for again, the page says so, an answer for an older address is not drawn
 - express-order-notes-address-book.md: Express order (EO) widget bindings for order note (eo_field notes) and address book section, plus the checkout cart table's stacked layout below lg, its header row and the three places to update.
 - express-order-offer-code-field.md: Express Order widget: the default layout's Special Offer Code field had no field style and made a phone page scroll sideways (#18348); which saved layouts held it, what is repaired when drawn
 - express-order-overview.md: Start file of the express order (one-page order) widget memory: what each express-order-*.md file holds, the code files, the tests
@@ -553,7 +558,7 @@
 - order-history-next-page-notice.md: Which form carries the Reorder / Retrieve notice of the order history to the retrieve order next page, a designer page with a cart or express order widget included (pg_order_history_notice_form())
 - order-history-reorder.md: Reorder of the order history (order_history_reorder.php): what comes back into the new cart, what is left out and named, an order nothing of which can be bought, two presses (#17589)
 - order-hundred-lines-hunt.md: Bug hunt (2026-12-23, PR #18421): an order of 100 lines with long names and SKUs, from the cart to prints, PDFs, return and API; PHP max_input_vars
-- order-invoice-print.md: The customer's printed invoice (order_invoice_print.php): who may print it, one answer for a guessed id, totals rows, lines charged later apart, address lines, browser print and the dompdf exception
+- order-invoice-print.md: The buyer's printed order summary (order_invoice_print.php): who may print it, one answer for a guessed id, totals rows, lines charged later apart, address lines, browser print
 - order-legal-documents-install.md: Which new sites start with the checkout legal documents on: the language chosen at the installation, on every path (template, "later", classic sample site, command line); backup and upgrade off [decision: here]
 - order-legal-documents-language.md: The language an order's legal document copies are kept in: the checkout's pg_lang in orders.legal_acceptance, held around the store by a payment message's completion (#15973) [decision: here]
 - order-legal-documents-writers.md: Which order completions keep legal document copies (checkout, payment message) and which keep none (subscription renewal #10666, API, counter, marketplaces); the NULL legal_acceptance limit
@@ -623,6 +628,7 @@
 - order-ship-mark-hunt.md: Bug hunt of View Order's "Mark as shipped" for one address (#16440): label parcel and second address fixed, carrier select kept, numbers once; what read clean, what was left [decision: decisions-made-product-7.md]
 - order-status-moves.md: pg_order_status_move(), the one order status rule the API and the Workspace follow; cancel only through process_order_cancellation(), restore only through its helper; full refund cancels (PR #1500)
 - order-stock-taken.md: order_items.stock_taken and stock_returned (steps 11.0.268, 11.0.299): what a sale took, who writes it, the put-back that gives only that and records it, the take again on restore [decision: decisions-made-product-141.md, decisions-made-product-181.md, decisions-made-product-214.md, decisions-made-schema-62.md]
+- order-summary-sheet.md: The buyer's printed sheet and its button on the order page read Order summary, not Invoice; the sheet's payment state is the order page's; when the button reads Invoice and opens the ERP document [decision: here]
 - order-template-installment-row.md: The built-in order receipt and order view layouts (includes/templates/order_receipt.php, view_order.php) print the instalment rows, so their rows add up to the Total
 - order-totals-overview.md: Order totals (a coupon's 1 kurus gap) across checkout, order pages and the ERP invoice: who works them out, who reads the header, rounding, where a kurus may differ and what is decided [decision: here]
 - order-view-legal-documents.md: Order view links to the legal documents and KVKK copy kept with the order: __legal_*_url tokens, has_legal_* flags, starter card, cards added after older layouts, none in the e-mail
@@ -685,7 +691,7 @@
 - payment-unclear-alert.md: The checkout's operations alert for a payment the service never answered: which answers raise it, its line, once per order a day, and how it meets the payment callback's alert (#18238)
 - payment-unclear-answers.md: The 'unclear' flag of a payment driver's answer, how the iyzico refund sets it, why a return's refund stays refunded on it and who honours it (#970, PR #1260)
 - paypal-driver-hunt.md: Bug hunt of the PayPal Checkout driver (2026-12-05): two faults fixed (refund answer read as unclear, ORDER_ALREADY_CAPTURED), one issue (#13660), what read clean
-- paypal-express-return-query.md: How the classic PayPal Express Checkout return in submit_order.php reads token and PayerID: one string each, an array or a missing one empty (#5270)
+- paypal-express-return-query.md: The classic PayPal Express Checkout return in submit_order.php: the token the session kept for the order, an amount due today, how token and PayerID are read (#5270, #19518)
 - paytr-driver-hunt.md: Bug hunt of the PayTR payment driver: the buyer's name, address and phone cut between letters at PayTR's limits; what read clean
 - pdf-merge-hunt.md: Bug hunt of the PDF merger behind Print Labels (2026-12-06): three faults fixed (nested keys read as a dictionary's own, /Kids as a reference, tree nodes without /Type), what read clean, what was left
 - pdf-merge.md: The PDF merger behind Print Labels (pg_pdf_merge): how it reads objects, object streams and the page tree, what it copies onto each page, what it leaves out
@@ -795,6 +801,7 @@
 - product-screen-save-checks.md: Product add/edit save checks (counts, weight, quantity range, variant set clash, unticked attributes, BCC), matrix esc(), long catalog names, duplicate options, binned duplicate
 - product-screen-typed-figures.md: What the Tax Rate, variant Unit Price and bundle discount boxes of Create / Edit Product read and refuse, and which quick edits of the Products list queue the marketplaces
 - product-screen-units-and-commission.md: Product screen weight and dimensions (lb/in stored, shown in the site's units), the commission rate limit (decimal(5,2), #2056), stored "no limit" zeros shown blank, boxes sized to their columns [decision: decisions-made-schema-60.md]
+- product-shipping-zones-default.md: Shipping zones of a new product or variant whose maker names none (every zone, pg_pb_new_product_zone_ids()); zone_ids in the API and a product change; finding products in no zone
 - product-stock-edit-was.md: Edit Product writes the stock count only when it was changed on the screen, and only over the count it opened with; a count that moved meanwhile is kept and the operator is told
 - product-stock-flag-on-create.md: The out-of-stock mark the product screens work out (pg_pb_apply_stock_flag()): tracked with an empty quantity counts as 0, so a created product is marked at once (#4079, PR #4124)
 - product-tax-class.md: A product's VAT rate class (products.tax_class, 11.0.285): the EU reduced rate it takes under Rates by the buyer's country, which reduced rate the list holds, the Rate Class field [decision: decisions-made-schema-55.md]
@@ -836,8 +843,10 @@
 - sales-watch-settings.md: Sales watch settings (#10772): the sales_watch config_text row, its defaults, sensitivity levels, price drop share, the pause per channel or store, the form part and chat targets
 - sales-watch.md: Sales watch overview: order rhythm alerts (orders stopped, payment broken, price error, return spike), what binds it, the architect's answers, each feature's PR, what is left out [decision: decisions-made-product-84.md]
 - saved-lines-reorder-hunt.md: Bug hunt of lines saved for later, retrieved carts, Reorder and the cart at sign-in (#17589, 2026-12-22): what was fixed, what read clean, what was left
+- seller-address-typed.md: When the organization's address counts as given (empty, a sample, typed), what the set-up card, the go-live check and Site Settings say about it, and how a reader draws an address nobody typed [decision: here]
 - ship-date-adjustments-hunt.md: Bug hunts of ship date adjustments (2026-12-18, two rounds): screens, quick edit, API, order completion; the days box on a phone fixed, what read clean, what was left
 - shipment-api-fields.md: The address (district) and parcels blocks of GET /orders/{id} shipments, the order.shipped / order.delivered parcels (pg_shipment_api_parcel), and the carrier POST /orders/{id}/shipment keeps
+- shipment-counts-lines.md: Which order lines a reported parcel counts as sent (tracking number file, POST /orders/{id}/shipment): what a pack closed "Short" left out stays unsent, a later parcel counts the rest
 - shipment-label-api.md: Carrier labels in the external API (2026.11.0, PR #3220): POST /orders/{id}/shipments/label with a dry run, labels per shipment in GET /orders/{id}, the document route, the create check split
 - shipment-label-auto.md: Automatic carrier label once an order is paid (2026.11.0, #8432): per-driver switch, the general job's run, its limits, the failed row on the order screen and in the API [decision: decisions-made-product-39.md]
 - shipment-label-bulk-create.md: Create Labels on the orders list: which addresses a run takes, the 20-call cap, refusals before the service, the notices (2026.11.0, #3972)
@@ -887,6 +896,7 @@
 - site-units-hunt.md: Bug hunt of 2026-12-02 on the site's Units choice (UN1, UN2): what it fixed (the product lists' Weight and Dim cells and quick edit) and what read clean
 - sold-out-and-back-hunt.md: A product sells out and comes back, end to end: links pressed again after a restock, the "out of stock since" day of API and ERP writes, stored lists after a sale or cancel by the job
 - sold-out-product-page.md: A sold-out product's own page: when the item view draws Add to Cart disabled (no choice left that can be bought), and the stock note's fall-back to "Out of stock" [decision: here]
+- sold-out-refusal-sentence.md: Add to Cart of a product that sold out or was disabled answers one plain sentence with the store name, no SKU and no "An error occurred:" (#19479); mark_error()'s $heading
 - spare-parts-shop-hunt.md: Bug hunt of a shop that sells spare parts (2026-12-24): codes with dashes, slashes and blanks in the searches, parts and machines, a replaced part; what was fixed, read clean, left
 - sports-studio-two-months-hunt.md: Bug hunt of a small sports studio's two months: weekly classes with places, a trial class, a monthly membership, a trainer who is ill, a class that moves, a closed day, the month's end
 - staff-store-credit-card.md: Store Credit card on Edit User: the answer on the card, typed values kept, Void asked after the reason check, the Voided state in every language, Source and Last day
@@ -1010,6 +1020,7 @@
 - variant-set-group-switch.md: Add/Edit Product Group refuse a group made a variant set, or a set whose members or attributes change, while its products clash or lack a set attribute (#15184, #17016) [decision: here]
 - variant-set-member-api-hold.md: POST /products, PATCH /products/{id} and POST /product-groups/{id}/products hold a variant set member's options against the set (#15098, #15184): 422, module, what remains [decision: here]
 - variant-set-members-hunt.md: Bug hunt of variant set members (#17021) and its follow-up: the product screen's group box, explorer bulk add, paste and Workspace add held; what read clean [decision: decisions-made-product-26.md]
+- venue-for-weddings-hunt.md: The bug hunt of a hall hired for weddings (2026-12-24), from the viewing and the offer to the instalments, the guests' answers, a called-off date and the review: what it fixed, read clean and left
 - verified-shipping-address-screens.md: Verified shipping address screens: state labels via pg_geo_state_option_labels(), country sort by shown name, required state picker, state filter fit to the bar (#9080), Turkish name
 - verified-shipping-addresses-hunt.md: Bug hunt of the verified shipping addresses (2026-12-06, #13927): what was read, the one fault fixed (a deleted state saved from Create/Edit), what read clean
 - visitor-currency-zero-rate.md: init.php uses a visitor's chosen currency only while its exchange rate is above zero (pg_visitor_currency_row()); a 0 rate, or the shop off, gives the base currency
@@ -1025,6 +1036,7 @@
 - walk-in-queue-lobby-kiosk.md: Walk-in queue lobby screen (queue_lobby.php) and kiosk (queue_kiosk.php), WQ6: signed display links, the board, the chime, the kiosk's cards, the Screens card on the Desks tab
 - walk-in-queue-notices.md: A walk-in queue number's notices (WQ3): taken and ahead once, one called message for each call; the bits, the reference, WhatsApp, SMS or e-mail; kind queue as a service message; the texts [decision: decisions-made-product-169.md]
 - walk-in-queue-number-page.md: The walk-in queue's public queue.php (WQ3): taking a number, the person's page and its 15-second read, Leave the queue, staff's Add a number, the limit, the firewall entry
+- walk-in-queue-page-offline.md: The walk-in queue visitor's page (queue.php, queue_page.js) says when its place may be out of date: two failed reads, the time limit, reading at once on online, late answers
 - walk-in-queue-places.md: Calendars › Queue (WQ2): the places list, a place's Set-up (six folded rows) and Desks tabs, the place's JSON keys and bounds, Open the queue's checks, Delete and Remove, the QR poster
 - walk-in-queue-report.md: Walk-in queue Report tab (WQ7, queue_report.php): waits and handling, left and not here by desk, staff and service, arrivals by hour, Desks needed (Erlang C), Excel
 - walk-in-queue-rules.md: The walk-in queue's pure rules in includes/fn/walk_in_queue.php: the order, the number A-012, cap and closing, the estimate, Not here, the signed link token

@@ -9,7 +9,7 @@ description: What a My goals goal may count (twelve metrics, each behind a figur
 - The rest, and every narrowed goal, are counted by `pg_dashboard_v2_goal_sql()` (`cards/goals.php`, pure, the base-currency expression passed in), read by `pg_dashboard_v2_goal_value()`.
 
 ## How are New customers, Average order value, Returns and New members counted?
-- New customers: customers whose first complete or exported order falls in the span, keyed as the Customers Report keys them (folded billing e-mail, else the contact; `commerce/customer-value-report.md`). Live: a GROUP BY over every complete order, nothing stored.
+- New customers: customers whose first complete or exported order falls in the span, keyed as the Customers Report keys them (folded billing e-mail, else the contact; `commerce/customer-value-report.md`); a customer who gives an address later is counted once (`goal-new-customers-once.md`). Live, nothing stored.
 - Average order value: base total of complete and exported orders over their count, in whole units (`pg_dashboard_v2_goal_average()`, 0 with no order); shown as money like Revenue.
 - Returns: return requests (`order_returns.requested_at`) made in the span, whatever became of them.
 - New members: accounts of the User role (3) made in the span (`user.user_created`, 0 on accounts older than the stamp, so never counted).

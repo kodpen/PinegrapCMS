@@ -260,3 +260,23 @@ function test_wedding_enquiries_turkish_words()
 		}
 	}
 }
+
+// "Space" alone is the keyboard key and the gap between things ("Boşluk" in
+// Turkish): the enquiry names the venue's space by a key of its own.
+function test_wedding_enquiry_names_the_venue_space()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-wedding/enquiries.php');
+
+	foreach (array('$mail_line(', '$detail(', '$field(\'wd-enq-space\', ') as $label) {
+		pg_assert_contains($label . "lang('Venue Space')", $source);
+		pg_assert_false(strpos($source, $label . "lang('Space')") !== false, $label);
+	}
+}
+
+// One promise on every page: an enquiry is answered within two days.
+function test_wedding_promises_one_answer_time()
+{
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/design_templates/pinegrap-wedding/*.php') as $file) {
+		pg_assert_false(strpos((string) file_get_contents($file), 'within a day') !== false, basename($file));
+	}
+}

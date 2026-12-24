@@ -21,6 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/local_sale.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale.php');
 
 /**
  * Order lines with their figures worked out: the counter's cart rows
@@ -701,7 +702,8 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
 
     // The buyer's name on the order, so the order list, its name filter and
     // search find the sale: the picked contact's card, else the picked
-    // account's title as the company. A walk-in sale keeps no name.
+    // account's title as the company. A walk-in sale keeps no name. The
+    // phone is kept beside it (pg_counter_sale_phone()) for the same search.
     $billing = local_sale_billing_name($customer);
 
     db("UPDATE orders SET
@@ -715,6 +717,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
             billing_first_name = '" . e($billing['first_name']) . "',
             billing_last_name = '" . e($billing['last_name']) . "',
             billing_company = '" . e($billing['company']) . "',
+            billing_phone_number = '" . e(pg_counter_sale_phone($customer)) . "',
             order_date = '" . $now . "',
             last_modified_timestamp = '" . $now . "',
             ip_address = IFNULL(INET_ATON('" . escape(pg_auth_request_address()) . "'), 0)

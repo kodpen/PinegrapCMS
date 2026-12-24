@@ -69,35 +69,15 @@ $query =
 $result = db_q($query, array((string) $ship_to['order_id'])) or output_error('Query failed.');
 $order = mysqli_fetch_assoc($result);
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
 // The optional address lines below are only filled when there is something
 // to show; they start empty so a slip without them prints no notices.
-$output_organization_address_2 = '';
-$output_organization_country = '';
 $output_ship_to_salutation = '';
 $output_ship_to_company = '';
 $output_ship_to_address_2 = '';
 $output_ship_to_district = '';
 $output_ship_to_phone_number = '';
-
-// If there is an organization address 2, then output it.
-if (ORGANIZATION_ADDRESS_2 != '') {
-    $output_organization_address_2 = h(ORGANIZATION_ADDRESS_2) . '<br />';
-}
-
-// If there is an organization country, then output it.
-if (ORGANIZATION_COUNTRY != '') {
-    $output_organization_country = h(pg_order_view_country(ORGANIZATION_COUNTRY));
-}
-
-// The state follows the city after a comma only when there is one, so an
-// empty state does not leave "City,  Zip".
-$output_organization_city_line = h(ORGANIZATION_CITY);
-
-if (ORGANIZATION_STATE != '') {
-    $output_organization_city_line .= ', ' . h(ORGANIZATION_STATE);
-}
-
-$output_organization_city_line .= ' ' . h(ORGANIZATION_ZIP_CODE);
 
 // If there is a ship to salutation, then output it.
 if ($ship_to['salutation'] != '') {
@@ -473,10 +453,7 @@ foreach ($order_items as $order_item) {
                     <td>
                         <h2>' . h(ORGANIZATION_NAME) . '</h2>
                         <div>
-                            ' . h(ORGANIZATION_ADDRESS_1) . '<br />
-                            ' . $output_organization_address_2 . '
-                            ' . $output_organization_city_line . '<br />
-                            ' . $output_organization_country . '
+                            ' . pg_organization_address_html(pg_organization_address(), h(pg_order_view_country(ORGANIZATION_COUNTRY))) . '
                         </div>
                     </td>
                 </tr>

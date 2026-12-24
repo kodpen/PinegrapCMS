@@ -164,6 +164,10 @@ function erp_stock_plan_line_counts(array $line)
  * the snapshot taken at the sale); a bundle line without a snapshot takes
  * the bundle's contents today from $bundles.
  *
+ * Quantities are added as they were sold and a day's sum is rounded once:
+ * goods sold by weight go in small amounts, and rounding each line would
+ * lose them all. A product whose day rounds to 0 is left out.
+ *
  * @param array $lines
  * @param array<int,bool> $tracked Tracked products that are not bundles.
  * @param array<int,array<int,int>> $bundles Bundle id => component => units.
@@ -180,7 +184,7 @@ function erp_stock_plan_count_units(array $lines, array $tracked, array $bundles
         }
 
         $day = ($line['source'] === 'order') ? erp_stock_plan_day_of((int) ($line['ts'] ?? 0)) : (string) ($line['date'] ?? '');
-        $quantity = (int) round((float) ($line['quantity'] ?? 0));
+        $quantity = (float) ($line['quantity'] ?? 0);
         $product_id = (int) ($line['product_id'] ?? 0);
 
         if (($day === '') || ($quantity <= 0) || ($product_id <= 0)) {
@@ -203,12 +207,23 @@ function erp_stock_plan_count_units(array $lines, array $tracked, array $bundles
 
     ksort($units);
 
+    $days = array();
+
     foreach ($units as $day => $products) {
         ksort($products);
-        $units[$day] = $products;
+
+        foreach ($products as $part_id => $sold) {
+            // To the column's four decimals first, so that a half the binary
+            // sum left a hair short still rounds up.
+            $sold = (int) round(round($sold, 4));
+
+            if ($sold > 0) {
+                $days[$day][$part_id] = $sold;
+            }
+        }
     }
 
-    return $units;
+    return $days;
 }
 
 /**

@@ -4762,7 +4762,6 @@ $catalog = array(
     'details' => array(
         lang('The subscription starts when the order is paid and renews by itself with the same card each period.'),
         lang('Pause or cancel it in My Account, under My Subscriptions; it runs to the end of the period you paid for.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => $plan_groups,
 );

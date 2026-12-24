@@ -61,7 +61,7 @@ function _test_pd_std_page_keys()
 	$keys = array(
 		'home', 'services', 'process', 'about', 'faq',
 		'project_new', 'work', 'project',
-		'brief', 'brief_view', 'my_briefs', 'staff_briefs', 'privacy', 'email_reply',
+		'brief', 'brief_view', 'my_briefs', 'staff_briefs', 'privacy', 'email_reply', 'email_comment',
 		'email_new_message', 'email_message_received', 'email_welcome',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'set_password', 'logout', 'profile',
 		'change_password', 'email_preferences', 'address_book', 'staff_directory', 'staff_entry', 'forgot_password',
@@ -120,7 +120,7 @@ function test_portfolio_standard_links_and_widgets()
 	// The widgets the home and every page place and leave to this part.
 	foreach (array('newsletter_band', 'home_posts', 'google_reviews') as $w) pg_assert_true(isset($d['widgets'][$w]), "$w is defined");
 	// The reply e-mail's widget and the e-mail pages are the briefs part's.
-	foreach (array('email_comment', 'email_message_admin', 'email_message_sender') as $w) pg_assert_false(isset($d['widgets'][$w]), "$w stays the briefs part's");
+	foreach (array('email_comment', 'email_post_comment', 'email_message_admin', 'email_message_sender') as $w) pg_assert_false(isset($d['widgets'][$w]), "$w stays the briefs part's");
 }
 
 function test_portfolio_standard_contact_newsletter_and_threads()
@@ -161,7 +161,7 @@ function test_portfolio_standard_contact_newsletter_and_threads()
 	// the reply e-mail is the briefs part's page.
 	foreach (array('blog_post' => 'post_comments', 'conversation' => 'conversation_replies') as $page => $widget) {
 		$p = _test_pd_std_page($page);
-		pg_assert_same('{{tab:email_reply}}', $p['comments']['email_page'], "$page: reply e-mail");
+		pg_assert_same(($page === 'blog_post') ? '{{tab:email_comment}}' : '{{tab:email_reply}}', $p['comments']['email_page'], "$page: reply e-mail");
 		pg_assert_contains('"templateWidget":"' . $widget . '"', json_encode($p['tree']), "$page places $widget");
 		pg_assert_same('comments', $w[$widget]['config']['regionType']);
 		pg_assert_same($page, $w[$widget]['page']);

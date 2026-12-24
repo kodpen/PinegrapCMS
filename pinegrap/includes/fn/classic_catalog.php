@@ -4,7 +4,9 @@
  *
  * The products of a group on the classic shop pages: lines that read the
  * same are told apart in a drop-down, and a variant set with every variant
- * off sale is treated as a product off sale. Loaded by the pages that use it.
+ * off sale is treated as a product off sale. Also the product the options of
+ * a posted add to cart form stand for, of a classic and of a designed page.
+ * Loaded by the pages that use it.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -150,13 +152,181 @@ function pg_catalog_posted_options_product_id(array $post, $page)
         return 0;
     }
 
+    return pg_catalog_chosen_product_id(pg_catalog_set_product_options($group_id), $chosen);
+}
+
+/**
+ * The options a designed product page's form posts: attribute_<id>, and
+ * attribute_<id>_2 and so on from a design that places the attributes more
+ * than once (_civ_expand_variant_attr_markers()). Pure.
+ *
+ * @param array $post the posted fields
+ * @return array attribute id => the option id of each copy, 0 for none
+ */
+function pg_catalog_designed_options(array $post)
+{
+    $options = array();
+
+    foreach ($post as $name => $value) {
+        if (preg_match('/^attribute_([1-9][0-9]{0,9})(?:_[1-9][0-9]{0,3})?$/', (string) $name, $match)) {
+            $options[(int) $match[1]][] = (is_string($value) && ctype_digit($value)) ? (int) $value : 0;
+        }
+    }
+
+    return $options;
+}
+
+/**
+ * The product of a set that a designed page's posted options stand for. The
+ * posted product stays when it has them: the page's script posts the product
+ * it chose, and a page left as it was drawn posts the one drawn. Else the
+ * options decide. Pure.
+ *
+ * @param array $products  product id => (attribute id => its option ids)
+ * @param int   $posted_id the posted product
+ * @param array $own       the posted product's options, as in $products
+ * @param array $options   pg_catalog_designed_options()
+ * @param array $no_value  option ids that stand for having none, as keys
+ * @return array array(id, error); id 0 with the error 'incomplete' (an
+ *               attribute has no option chosen, or its copies differ) or
+ *               'none' (no product or several fit)
+ */
+function pg_catalog_designed_options_match(array $products, $posted_id, array $own, array $options, array $no_value)
+{
+    $has = function (array $product, $attribute_id, $option_id) use ($no_value) {
+        return !empty($product[$attribute_id])
+            ? in_array($option_id, array_map('intval', $product[$attribute_id]), true)
+            : (($option_id === 0) || isset($no_value[$option_id]));
+    };
+
+    $chosen = array();
+    $incomplete = false;
+    $as_posted = true;
+
+    foreach ($options as $attribute_id => $copies) {
+        $copies = array_values(array_unique($copies));
+
+        // Without scripts only the copy the visitor used moves away from the
+        // option the page was drawn with.
+        if (count($copies) > 1) {
+            $moved = array_values(array_filter($copies, function ($option_id) use ($has, $own, $attribute_id) {
+                return !$has($own, $attribute_id, $option_id);
+            }));
+            $copies = $moved ? $moved : array($copies[0]);
+        }
+
+        $option_id = (count($copies) === 1) ? $copies[0] : 0;
+        $incomplete = $incomplete || ($option_id === 0);
+        $as_posted = $as_posted && (count($copies) === 1) && $has($own, $attribute_id, $option_id);
+        $chosen[$attribute_id] = array('id' => $option_id, 'no_value' => isset($no_value[$option_id]) ? 1 : 0);
+    }
+
+    if ($as_posted) {
+        return array((int) $posted_id, '');
+    }
+
+    // Radios with none picked are not posted at all.
+    foreach ($products as $product) {
+        $incomplete = $incomplete || array_diff_key(array_filter($product), $chosen);
+    }
+
+    if ($incomplete) {
+        return array(0, 'incomplete');
+    }
+
+    $product_id = pg_catalog_chosen_product_id($products, $chosen);
+
+    return array($product_id, ($product_id > 0) ? '' : 'none');
+}
+
+/**
+ * The product a designed product page's add to cart form stands for. Its
+ * hidden product_id is the variant the page was drawn with until the page's
+ * script writes another, so the posted options are compared with it.
+ *
+ * @param array  $post      the posted fields
+ * @param int    $posted_id the posted product_id
+ * @param string $page      the path of the page the form was on (current_url)
+ * @return array array(id, error) as pg_catalog_designed_options_match()
+ *               gives them; the posted product when no option was posted
+ */
+function pg_catalog_designed_options_product(array $post, $posted_id, $page)
+{
+    $posted_id = (int) $posted_id;
+    $options = pg_catalog_designed_options($post);
+
+    if (!$options || ($posted_id <= 0)) {
+        return array($posted_id, '');
+    }
+
+    $no_value = array();
+    $option_ids = array_filter(array_merge(...array_values($options)));
+
+    if ($option_ids) {
+        foreach (db_items("SELECT id, product_attribute_id FROM product_attribute_options WHERE (no_value = '1') AND (id IN (" . implode(',', $option_ids) . "))") as $option) {
+            if (isset($options[(int) $option['product_attribute_id']])) {
+                $no_value[(int) $option['id']] = true;
+            }
+        }
+    }
+
+    $own = array();
+
+    foreach (db_items("SELECT attribute_id, option_id FROM products_attributes_xref WHERE product_id = '" . $posted_id . "'") as $row) {
+        $own[(int) $row['attribute_id']][] = (int) $row['option_id'];
+    }
+
+    list($product_id) = pg_catalog_designed_options_match(array(), $posted_id, $own, $options, $no_value);
+
+    if ($product_id > 0) {
+        return array($product_id, '');
+    }
+
+    // The set the page drew: the one its address names, else, at a product's
+    // own address, the one _render_system_widget_catalog_item_view() reads
+    // for the product, with the same query.
+    $path = array_filter(explode('/', rawurldecode((string) parse_url((string) $page, PHP_URL_PATH))), 'strlen');
+    $group_id = $path ? (int) db_value(
+        "SELECT pg.id
+        FROM product_groups pg
+        INNER JOIN products_groups_xref pgx ON pgx.product_group = pg.id
+        WHERE pgx.product = '" . $posted_id . "'
+          AND pg.enabled = 1
+          AND pg.display_type = 'select'
+          AND pg.address_name IN ('" . implode("', '", array_map('e', $path)) . "')
+        LIMIT 1") : 0;
+
+    if ($group_id === 0) {
+        $group_id = (int) db_value(
+            "SELECT pg.id
+            FROM product_groups pg
+            INNER JOIN products_groups_xref pgx ON pgx.product_group = pg.id
+            WHERE pgx.product = '" . $posted_id . "'
+              AND pg.enabled = 1
+              AND pg.display_type = 'select'
+            LIMIT 1");
+    }
+
+    // No set on sale any more: an option left open is said first, else
+    // nothing fits.
+    return pg_catalog_designed_options_match(($group_id > 0) ? pg_catalog_set_product_options($group_id) : array(), $posted_id, $own, $options, $no_value);
+}
+
+/**
+ * The products on sale of a product group with their options.
+ *
+ * @param int $group_id
+ * @return array product id => (attribute id => its option ids)
+ */
+function pg_catalog_set_product_options($group_id)
+{
     $products = array();
     $rows = db_items(
         "SELECT products.id, products_attributes_xref.attribute_id, products_attributes_xref.option_id
         FROM products_groups_xref
         INNER JOIN products ON products.id = products_groups_xref.product
         LEFT JOIN products_attributes_xref ON products_attributes_xref.product_id = products.id
-        WHERE (products_groups_xref.product_group = '" . $group_id . "') AND (products.enabled = '1')");
+        WHERE (products_groups_xref.product_group = '" . (int) $group_id . "') AND (products.enabled = '1')");
 
     foreach ($rows as $row) {
         $product_id = (int) $row['id'];
@@ -170,7 +340,7 @@ function pg_catalog_posted_options_product_id(array $post, $page)
         }
     }
 
-    return pg_catalog_chosen_product_id($products, $chosen);
+    return $products;
 }
 
 /**

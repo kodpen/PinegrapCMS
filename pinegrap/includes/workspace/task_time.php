@@ -194,7 +194,7 @@ function ws_task_time_may_log($viewer, $task, $assignees, $user_id = 0)
 // ─── Reading ────────────────────────────────────────────────────────────
 
 /**
- * Staff, who write time for others, delete anybody's row and undo an
+ * Staff, who write time for others, delete anybody's row and undo any
  * invoice tie.
  *
  * @param array $viewer
@@ -874,6 +874,112 @@ function ws_task_time_can_invoice($viewer, $user, $channel)
 }
 
 /**
+ * ws_task_time_can_invoice() for a reader built by ws_viewer(), which holds
+ * the ERP right as the user row does.
+ *
+ * @param array $viewer
+ * @param array $channel
+ * @return bool
+ */
+function ws_task_time_viewer_can_invoice($viewer, $channel)
+{
+    return ws_task_time_can_invoice($viewer, array(
+        'manage_erp'          => !empty($viewer['erp']),
+        'manage_erp_readonly' => !empty($viewer['erp_readonly']),
+    ), $channel);
+}
+
+/**
+ * May this person undo the tie of time to an invoice? Staff any; a person
+ * who may invoice the channel's time the ones they made themselves. The maker
+ * counts and not who wrote the time down: a draft takes everybody's unbilled
+ * time in the channel. Pure.
+ *
+ * @param array $viewer
+ * @param bool  $can_invoice ws_task_time_can_invoice()
+ * @param int   $maker_id    who made the invoice, 0 when not known
+ * @return bool
+ */
+function ws_task_time_may_unlink($viewer, $can_invoice, $maker_id)
+{
+    if (ws_task_time_is_manager($viewer)) {
+        return true;
+    }
+
+    return $can_invoice && ((int) $maker_id > 0) && ((int) $maker_id === (int) $viewer['id']);
+}
+
+/**
+ * One line of the ERP's audit trail about an invoice and the time on it.
+ * Without the ERP there is no trail and nothing is written.
+ *
+ * @param int    $invoice_id
+ * @param string $description
+ * @param array  $detail
+ * @return void
+ */
+function ws_task_time_audit($invoice_id, $description, $detail)
+{
+    if (!defined('ERP_ENABLED') || !ERP_ENABLED) {
+        return;
+    }
+
+    if (!function_exists('erp_audit_write')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+    }
+
+    erp_audit_write(array(
+        'event'       => 'log',
+        'object_type' => 'invoice',
+        'object_id'   => (int) $invoice_id,
+        'description' => $description,
+        'detail'      => $detail,
+    ));
+}
+
+/**
+ * Who made each draft, from the audit lines ws_task_time_invoice() wrote,
+ * oldest first. Pure.
+ *
+ * @param array $rows object_id, detail
+ * @return array invoice id => user id
+ */
+function ws_task_time_makers_from($rows)
+{
+    $makers = array();
+
+    foreach ($rows as $row) {
+        $detail = json_decode((string) $row['detail'], true);
+
+        if (is_array($detail) && !empty($detail['hours_draft_by'])) {
+            $makers[(int) $row['object_id']] = (int) $detail['hours_draft_by'];
+        }
+    }
+
+    return $makers;
+}
+
+/**
+ * Who made the drafts that were deleted since: their rows are gone, the
+ * audit trail's lines stay. A draft made before those lines were written has
+ * no maker here, and its tie is left to staff.
+ *
+ * @param int[] $invoice_ids
+ * @return array invoice id => user id
+ */
+function ws_task_time_deleted_makers($invoice_ids)
+{
+    $ids = implode(',', array_map('intval', $invoice_ids));
+
+    if (($ids === '') || !waf_table_has_column('erp_audit_log', 'request_id')) {
+        return array();
+    }
+
+    return ws_task_time_makers_from((array) db_items("SELECT object_id, detail FROM erp_audit_log
+        WHERE object_type = 'invoice' AND object_id IN (" . $ids . ") AND event = 'log' ORDER BY id"));
+}
+
+/**
  * What the channel's Summary tab shows about the time spent on its tasks.
  *
  * @param array $viewer
@@ -926,7 +1032,7 @@ function ws_task_time_channel($viewer, $user, $channel)
     }
 
     if (!empty($tied)) {
-        foreach ((array) db_items("SELECT id, status, full_number FROM erp_invoices WHERE id IN (" . implode(',', array_keys($tied)) . ")") as $row) {
+        foreach ((array) db_items("SELECT id, status, full_number, created_by FROM erp_invoices WHERE id IN (" . implode(',', array_keys($tied)) . ")") as $row) {
             $stored[(int) $row['id']] = $row;
         }
     }
@@ -935,6 +1041,8 @@ function ws_task_time_channel($viewer, $user, $channel)
         return (string) $invoice['status'] !== 'cancelled';
     });
     $lineless_of = ws_task_time_lineless_of($channel_id, array_keys($live));
+    $can_invoice = ws_task_time_can_invoice($viewer, $user, $channel);
+    $deleted_makers = $can_invoice ? ws_task_time_deleted_makers(array_keys(array_diff_key($tied, $stored))) : array();
 
     foreach ($tied as $invoice_id => $row) {
         $invoice = $stored[$invoice_id] ?? null;
@@ -949,6 +1057,7 @@ function ws_task_time_channel($viewer, $user, $channel)
         }
 
         $can_unlink = ws_task_time_unlinkable($invoice);
+        $maker_id = is_array($invoice) ? (int) $invoice['created_by'] : ($deleted_makers[$invoice_id] ?? 0);
         $state = ws_task_time_invoice_state($invoice, array_map(function ($task) {
             return $task['minutes'];
         }, $lineless));
@@ -963,7 +1072,7 @@ function ws_task_time_channel($viewer, $user, $channel)
             'time_label' => ws_task_time_label($row['minutes']),
             'url'        => (is_array($invoice) && ((string) $invoice['status'] === 'draft') && !empty($viewer['erp']))
                 ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice_draft.php?id=' . (int) $row['invoice_id'] : '',
-            'can_unlink' => ws_task_time_is_manager($viewer) && ($can_unlink || !empty($lineless)),
+            'can_unlink' => ws_task_time_may_unlink($viewer, $can_invoice, $maker_id) && ($can_unlink || !empty($lineless)),
         );
     }
 
@@ -980,7 +1089,7 @@ function ws_task_time_channel($viewer, $user, $channel)
         'people'         => $by_person,
         'invoices'       => $invoices,
         'held_note'      => ws_task_time_held_note($held_entries, $held_minutes),
-        'can_invoice'    => ws_task_time_can_invoice($viewer, $user, $channel),
+        'can_invoice'    => $can_invoice,
         // The home currency, which the draft and its rate are in.
         'currency'       => defined('BASE_CURRENCY_CODE') ? strtoupper((string) BASE_CURRENCY_CODE) : '',
         'today'          => ws_task_time_last_day(),
@@ -1174,12 +1283,53 @@ function ws_task_time_unlinkable($invoice)
 }
 
 /**
+ * The days work was done in, as an ERP document writes a day. Pure.
+ *
+ * @param string $first Y-m-d
+ * @param string $last  Y-m-d
+ * @return string '' when a day is not known
+ */
+function ws_task_time_period_text($first, $last)
+{
+    $from = erp_document_date($first);
+    $to = erp_document_date($last);
+
+    if (($from === '') || ($to === '')) {
+        return '';
+    }
+
+    return ($from === $to) ? $from : $from . ' - ' . $to;
+}
+
+/**
+ * What the customer reads on an invoice draft made from time: that it is
+ * time spent, and its days. The channel's and the tasks' names are the
+ * team's own and are never written here. In lang()'s language, the one the
+ * invoice is drawn in. Pure.
+ *
+ * @param string $first Y-m-d
+ * @param string $last  Y-m-d
+ * @return array line, note
+ */
+function ws_task_time_bill_texts($first, $last)
+{
+    $period = ws_task_time_period_text($first, $last);
+
+    // Both texts are in every language pack: a text not translated yet would
+    // reach the customer in English.
+    return array(
+        'line' => lang('Time spent') . (($period !== '') ? ', ' . $period : ''),
+        'note' => ($period !== '') ? lang('Period') . ': ' . $period : '',
+    );
+}
+
+/**
  * Turns the channel's unbilled billable time between two days into an ERP
- * invoice draft: one line per task (its number and title, the hours rounded
+ * invoice draft: one line per task (the days worked on it, the hours rounded
  * to four decimals, the hourly rate typed in), the VAT rate typed in. The rows
  * are locked while it is written and take the draft's id in the same
  * transaction; a refused draft leaves them as they were. The channel gets a
- * locked decision line.
+ * locked decision line, the audit trail who made the draft.
  *
  * @param array $viewer
  * @param array $user    validate_user()
@@ -1237,7 +1387,7 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
 
     // Locked until the draft's id is on them: a second request for the same
     // rows waits here, then finds them taken.
-    $rows = (array) db_items("SELECT tt.id, tt.task_id, tt.minutes FROM ws_task_time tt
+    $rows = (array) db_items("SELECT tt.id, tt.task_id, tt.minutes, tt.worked_on FROM ws_task_time tt
         INNER JOIN ws_tasks t ON t.id = tt.task_id AND t.channel_id = '" . (int) $channel['id'] . "' AND " . ws_task_live_sql('t') . "
         WHERE tt.minutes > 0 AND tt.billable = 1 AND tt.invoice_id = 0
         AND tt.worked_on >= '" . e($from) . "' AND tt.worked_on <= '" . e($to) . "'
@@ -1251,11 +1401,13 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
     }
 
     $per_task = array();
+    $days = array();
     $entry_ids = array();
     $minutes = 0;
 
     foreach ($rows as $row) {
         $per_task[(int) $row['task_id']] = ($per_task[(int) $row['task_id']] ?? 0) + (int) $row['minutes'];
+        $days[(int) $row['task_id']][] = (string) $row['worked_on'];
         $entry_ids[] = (int) $row['id'];
         $minutes += (int) $row['minutes'];
     }
@@ -1263,10 +1415,8 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
     $lines = array();
 
     foreach ($per_task as $task_id => $task_minutes) {
-        $task = ws_task($task_id);
-
         $lines[] = array(
-            'description' => mb_substr(ws_task_number($task_id) . ' · ' . ($task ? $task['title'] : ''), 0, 255),
+            'description' => mb_substr(ws_task_time_bill_texts(min($days[$task_id]), max($days[$task_id]))['line'], 0, 255),
             'quantity'    => ws_task_time_hours($task_minutes),
             'unit_code'   => 'HUR',
             'unit_price'  => $rate,
@@ -1275,13 +1425,15 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
         );
     }
 
+    $all_days = array_merge(...array_values($days));
+
     $saved = erp_invoice_draft_save(array(
         'direction'  => 'sales',
         'account_id' => (int) $account_id,
         'issue_date' => date('Y-m-d'),
         'due_date'   => '',
         'series'     => defined('ERP_DEFAULT_SERIES') ? ERP_DEFAULT_SERIES : 'PGF',
-        'notes'      => lang(array('string' => 'Time spent on the tasks of #{var:1}', 'vars' => (string) $channel['name'])),
+        'notes'      => ws_task_time_bill_texts(min($all_days), max($all_days))['note'],
         'lines'      => $lines,
         'created_by' => (int) $viewer['id'],
     ), 0);
@@ -1303,6 +1455,12 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
 
         return $fail(($tied === false) ? lang('The invoice draft could not be saved.') : lang('The time was being invoiced by somebody else at the same moment. Try again.'));
     }
+
+    // In the same transaction: ws_task_time_deleted_makers() reads the maker
+    // from here once the draft is deleted.
+    ws_task_time_audit($invoice_id, lang(array('string' => 'Invoice draft #{var:1} was made from {var:2} time entries, {var:3}', 'vars' => array(
+        $invoice_id, count($entry_ids), ws_task_time_label($minutes),
+    ))), array('hours_draft_by' => (int) $viewer['id'], 'entries' => count($entry_ids), 'minutes' => $minutes));
 
     if (!erp_tx_commit()) {
         erp_tx_rollback();
@@ -1329,8 +1487,9 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
 }
 
 /**
- * Undoes the tie of a channel's time rows to an invoice (staff): after the
- * draft was deleted, or to make it again. Where lines were taken off a
+ * Undoes the tie of a channel's time rows to an invoice (staff, and the
+ * person who made the invoice): after the draft was deleted, or to make it
+ * again. The audit trail keeps who undid it. Where lines were taken off a
  * standing invoice only their time is freed; an issued invoice keeps the rest.
  *
  * @param array $viewer
@@ -1342,11 +1501,19 @@ function ws_task_time_unlink($viewer, $channel, $invoice_id)
 {
     $invoice_id = (int) $invoice_id;
 
-    if (!ws_task_time_ready() || !ws_task_time_is_manager($viewer) || ($invoice_id <= 0)) {
-        return array('ok' => false, 'error' => lang('Only staff can undo the tie of time to an invoice.'), 'entries' => 0);
+    $refused = array('ok' => false, 'error' => lang('Only staff and the person who made the invoice can undo the tie of time to it.'), 'entries' => 0);
+
+    if (!ws_task_time_ready() || ($invoice_id <= 0)) {
+        return $refused;
     }
 
-    $invoice = db_item("SELECT id, status FROM erp_invoices WHERE id = '" . $invoice_id . "'");
+    $invoice = db_item("SELECT id, status, created_by FROM erp_invoices WHERE id = '" . $invoice_id . "'");
+    $can_invoice = ws_task_time_viewer_can_invoice($viewer, $channel);
+    $maker_id = is_array($invoice) ? (int) $invoice['created_by'] : ($can_invoice ? (ws_task_time_deleted_makers(array($invoice_id))[$invoice_id] ?? 0) : 0);
+
+    if (!ws_task_time_may_unlink($viewer, $can_invoice, $maker_id)) {
+        return $refused;
+    }
 
     $live = is_array($invoice) && ((string) $invoice['status'] !== 'cancelled');
     $lineless = $live ? (ws_task_time_lineless_of($channel['id'], array($invoice_id))[$invoice_id] ?? array()) : array();
@@ -1355,11 +1522,22 @@ function ws_task_time_unlink($viewer, $channel, $invoice_id)
         return array('ok' => false, 'error' => lang('The invoice has been issued; its time stays on it.'), 'entries' => 0);
     }
 
-    db("UPDATE ws_task_time tt INNER JOIN ws_tasks t ON t.id = tt.task_id AND t.channel_id = '" . (int) $channel['id'] . "'
-        SET tt.invoice_id = 0 WHERE tt.invoice_id = '" . $invoice_id . "'"
-        . ($lineless ? ' AND tt.task_id IN (' . implode(',', array_keys($lineless)) . ')' : ''));
+    $rows = "ws_task_time tt INNER JOIN ws_tasks t ON t.id = tt.task_id AND t.channel_id = '" . (int) $channel['id'] . "'";
+    $where = " WHERE tt.invoice_id = '" . $invoice_id . "'"
+        . ($lineless ? ' AND tt.task_id IN (' . implode(',', array_keys($lineless)) . ')' : '');
+    $minutes = (int) db_value("SELECT COALESCE(SUM(tt.minutes), 0) FROM " . $rows . $where);
 
-    return array('ok' => true, 'error' => '', 'entries' => (int) mysqli_affected_rows(db::$con));
+    db("UPDATE " . $rows . " SET tt.invoice_id = 0" . $where);
+
+    $entries = (int) mysqli_affected_rows(db::$con);
+
+    if ($entries > 0) {
+        ws_task_time_audit($invoice_id, lang(array('string' => 'The tie of {var:1} time entries, {var:2}, to invoice #{var:3} was undone', 'vars' => array(
+            $entries, ws_task_time_label($minutes), $invoice_id,
+        ))), array('hours_untied' => $entries, 'minutes' => $minutes));
+    }
+
+    return array('ok' => true, 'error' => '', 'entries' => $entries);
 }
 
 // ─── A person's own time, the board, the counts ─────────────────────────

@@ -60,6 +60,16 @@ foreach (array('filter', 'direction', 'account_id', 'bucket', 'as_of', 'edoc', '
         $self_query[$self_key] = (string) $_GET[$self_key];
     }
 }
+
+// The days the list is read between, by the issue date. They live in the
+// address alone, as read: a list opened anew is whole, and a range that is on
+// always shows in its fields and in the line over the list.
+$period = erp_invoice_list_period($_GET['from'] ?? '', $_GET['to'] ?? '');
+foreach (array('from', 'to') as $self_key) {
+    if ($period[$self_key] !== '') {
+        $self_query[$self_key] = $period[$self_key];
+    }
+}
 $self_url = 'erp_invoices.php' . (!empty($self_query) ? ('?' . http_build_query($self_query)) : '');
 
 // Bulk e-document work on the ticked rows: send, hand the provider's draft to
@@ -204,8 +214,9 @@ if (!isset($filter_names[$filter])) {
     $filter = ($filter_bucket !== '') ? 'open' : '';
 }
 
-$conditions = array();
-$parts = array();
+$conditions = erp_invoice_list_period_sql($period, 'i');
+$period_text = erp_invoice_list_period_text($period);
+$parts = ($period_text !== '') ? array($period_text) : array();
 $output_filter_note = '';
 
 if ($filter !== '') {
@@ -324,7 +335,7 @@ $output_cap_note = '';
 
 if ($invoice_total > count($invoices)) {
     $output_cap_note = '
-                <div class="form-text px-5 pb-5">' . h(lang(array('string' => 'Only the latest {var:1} of the {var:2} matching invoices are shown; pick a due-date or e-document view to narrow the list.', 'vars' => array(pg_format_number(count($invoices), 0), pg_format_number($invoice_total, 0))))) . '</div>';
+                <div class="form-text px-5 pb-5">' . h(lang(array('string' => 'Only the latest {var:1} of the {var:2} matching invoices are shown; pick dates, a due-date view or an e-document view to narrow the list.', 'vars' => array(pg_format_number(count($invoices), 0), pg_format_number($invoice_total, 0))))) . '</div>';
 }
 
 if (!empty($parts)) {
@@ -499,12 +510,12 @@ $list = pg_list_table_printed(array(
 ));
 
 // The e-document views, each with how many documents stand in it. Counted
-// over the whole register, not the rows on screen, so the number matches the
-// list the line opens.
+// over the whole register between the chosen days, not the rows on screen, so
+// the number matches the list the line opens.
 $output_edoc_menu = '';
 
 if (!empty($edoc_filters)) {
-    $edoc_counts = erp_edoc_filter_counts();
+    $edoc_counts = erp_edoc_filter_counts(erp_invoice_list_period_sql($period, 'erp_invoices'));
     $output_edoc_items = '';
 
     // Each view keeps the rest of the address (due-date view, direction,
@@ -579,8 +590,36 @@ $output_toolbar = pg_screen_toolbar(array(
     'secondary' => array($output_tools_menu),
     // A kept bucket would force the due-date view back to "Open", so "All"
     // could never be picked; every other part of the view is kept.
-    'search' => array($output_search, pg_list_sort_menu('erp_invoices.php', $sort_columns, $list_state['sorts'], $sort_default, $self_query), $output_edoc_menu, pg_filter_select('filter', array('' => lang('All')) + $filter_names, $filter, array('label' => lang('Due date'), 'icon' => 'calendar-week', 'action' => 'erp_invoices.php', 'keep' => array('edoc', 'direction', 'account_id', 'as_of', 'closed', 'search')))),
+    'search' => array($output_search, pg_list_sort_menu('erp_invoices.php', $sort_columns, $list_state['sorts'], $sort_default, $self_query), $output_edoc_menu, pg_filter_select('filter', array('' => lang('All')) + $filter_names, $filter, array('label' => lang('Due date'), 'icon' => 'calendar-week', 'action' => 'erp_invoices.php', 'keep' => array('edoc', 'direction', 'account_id', 'as_of', 'closed', 'search', 'from', 'to')))),
 ));
+
+// The days, in a row of their own under the toolbar: its tools scroll
+// sideways on a phone, and both fields have to be in sight there. The form
+// keeps the rest of the view.
+$period_rest = array_diff_key($self_query, array('from' => 1, 'to' => 1));
+$output_period_keep = '';
+
+foreach ($period_rest as $keep_key => $keep_value) {
+    $output_period_keep .= '<input type="hidden" name="' . h($keep_key) . '" value="' . h($keep_value) . '">';
+}
+
+$output_period_field = function ($name, $label) use ($period) {
+    return '
+        <span class="pg-report-field">
+            <label class="pg-report-label" for="' . $name . '">' . h($label) . '</label>
+            <input type="date" data-pg-date class="form-control" id="' . $name . '" name="' . $name . '" min="' . ERP_PROFIT_FIRST_YEAR . '-01-01" max="' . ERP_PROFIT_LAST_YEAR . '-12-31" value="' . h($period[$name]) . '">
+        </span>';
+};
+
+$output_period = '
+    <form method="get" action="erp_invoices.php" class="pg-report-tools disable_shortcut" id="erp_invoices_period" aria-label="' . h(lang('Issue date')) . '">' . $output_period_keep
+        . $output_period_field('from', lang('Start')) . $output_period_field('to', lang('End')) . '
+        <button type="submit" class="pg-button pg-button-quiet"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>' . lang('Show') . '</button>'
+        . (($period_text !== '') ? '
+        <a class="pg-button pg-button-ghost" href="' . h('erp_invoices.php' . (!empty($period_rest) ? ('?' . http_build_query($period_rest)) : '')) . '">' . lang('All dates') . '</a>' : '')
+        . (($period['error'] !== '') ? '
+        <span class="fg-danger" role="alert">' . h($period['error']) . '</span>' : '') . '
+    </form>';
 
 // The list named to the assistant: what the filter note shows; the search
 // box's text stays on the screen.
@@ -597,7 +636,7 @@ pg_page_shell([
         'cancel' => false,
     ]) . '
 <main id="content" class="container-fluid">
-    ' . $output_toolbar . '
+    ' . $output_toolbar . $output_period . '
     <div class="row">
         <div class="col-12">
             ' . $liveform->output_errors() . '
@@ -613,7 +652,7 @@ pg_page_shell([
         </div>
     </div>
 </main>
-' . erp_drawer_markup('invoice') . pg_js_bundle_tags('assets/js/pg_list_table.min.js') .
+' . get_date_picker_format() . pg_fields_script() . erp_drawer_markup('invoice') . pg_js_bundle_tags('assets/js/pg_list_table.min.js') .
 output_footer();
 
 $liveform->remove_form();

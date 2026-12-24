@@ -240,6 +240,60 @@ function pg_order_ship_mark_has_told($order_id, $ship_to_id = 0)
 }
 
 /**
+ * Whether a shipment reported for an address tells the store something it did
+ * not have, the only report that mails the customer: a number the address
+ * lacks, another carrier for one it has, or a bought label (told to nobody)
+ * whose box counts lines only now. An address with no number at all has its
+ * date and its carrier slot instead. Numbers compare as the tracking number
+ * file's do. Pure.
+ *
+ * @param  array $entries         the numbers reported, plain or as rows of
+ *                                number, carrier
+ * @param  array $stored          the address's parcels before the report:
+ *                                number, source, carrier (null where the
+ *                                store keeps none)
+ * @param  bool  $counts_more     the report raises a line's shipped quantity
+ * @param  bool  $address_changed it changes the ship date, or names the
+ *                                carrier of an address without one
+ * @return bool
+ */
+function pg_order_ship_report_new($entries, $stored, $counts_more, $address_changed)
+{
+    $by_key = array();
+
+    foreach ((array) $stored as $row) {
+        $by_key[pg_shipping_import_number_key($row['number'] ?? '')] = $row;
+    }
+
+    unset($by_key['']);
+
+    foreach ((array) $entries as $entry) {
+        $key = pg_shipping_import_number_key(is_array($entry) ? $entry['number'] : $entry);
+
+        if ($key === '') {
+            continue;
+        }
+
+        if (!isset($by_key[$key])) {
+            return true;
+        }
+
+        $row = $by_key[$key];
+
+        if (is_array($entry) && isset($row['carrier'])
+            && (mb_strtolower((string) $entry['carrier']) !== mb_strtolower((string) $row['carrier']))) {
+            return true;
+        }
+
+        if ($counts_more && !pg_order_ship_mark_told(array($row))) {
+            return true;
+        }
+    }
+
+    return !$entries && $address_changed && !pg_order_ship_mark_told($stored);
+}
+
+/**
  * What an address has sent already, for the packer who opens it again: the
  * numbers the customer was told of (a label's own number is not one: it is
  * bought before the box is packed, pg_order_ship_mark_told()), and whether

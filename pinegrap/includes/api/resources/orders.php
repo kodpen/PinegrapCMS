@@ -1374,7 +1374,11 @@ function api_orders_ship($params) {
 	// Above: the order exists, it was not cancelled, the address belongs to it,
 	// every tracking number is a line of text of a sane length, and the body
 	// asks for something. Below: the first write.
-	$request = api_orders_ship_recipient($recipient, $params, $numbers);
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+
+	$plan = api_orders_ship_plan($id, $recipient, $params, $numbers);
+
+	$request = $plan['request'];
 
 	$detail = array(
 		'order_id'   => $id,
@@ -1399,13 +1403,12 @@ function api_orders_ship($params) {
 	// What the customer hears of this call, the line View Order draws under
 	// "Mark as shipped" (pg_order_ship_mark_mail_line()), so a client can say
 	// whether the customer was told before and after it writes.
-	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
-
 	$notice = array('customer_notice' => api_orders_ship_notice(
 		isset($params['notify']) && $params['notify'],
 		pg_order_cancellation_mails_customer($order),
 		pg_order_shipped_mail_status(),
-		pg_order_ship_mail_address($order)));
+		pg_order_ship_mail_address($order),
+		$plan['new']));
 
 	$detail += $notice;
 
@@ -1420,6 +1423,21 @@ function api_orders_ship($params) {
 			lang('Another shipment of this order is being recorded. Send the request again in a moment.'));
 
 	}
+
+	// Read again under the lock: a call sent twice at once, or an import that
+	// ended in between, has changed what this one adds and whether it is news
+	// to the customer.
+	$recipient = array_merge($recipient, (array)api_row("SELECT ship_date, delivery_date, shipping_method_code
+		FROM ship_tos WHERE id = '" . (int)$recipient['id'] . "' LIMIT 1"));
+
+	$plan = api_orders_ship_plan($id, $recipient, $params, $numbers);
+
+	$notice['customer_notice'] = api_orders_ship_notice(
+		isset($params['notify']) && $params['notify'],
+		pg_order_cancellation_mails_customer($order),
+		pg_order_shipped_mail_status(),
+		pg_order_ship_mail_address($order),
+		$plan['new']);
 
 	// The carrier is written only into an empty slot. The code beside it is the
 	// shipping method the customer chose and paid for; a fulfilment system
@@ -1441,10 +1459,20 @@ function api_orders_ship($params) {
 
 	require_once(dirname(__FILE__) . '/../../../update_order.php');
 
-	$outcome = update_order(array('source' => 'api', 'order' => array(
-		'id'         => $id,
-		'recipients' => array($request)
-	)));
+	foreach (api_orders_ship_writes($plan['request'], $plan['new'], isset($params['delivery_date'])) as $request) {
+
+		$outcome = update_order(array('source' => 'api', 'order' => array(
+			'id'         => $id,
+			'recipients' => array($request)
+		)));
+
+		if (!is_array($outcome) || !isset($outcome['status']) || ($outcome['status'] !== 'success')) {
+
+			break;
+
+		}
+
+	}
 
 	pg_order_ship_mark_unlock($id);
 
@@ -1497,12 +1525,14 @@ function api_orders_ship_refusal($status) {
 
 // What POST /orders/{id}/shipment tells the customer: not_requested unless
 // notify was true; marketplace for an order a marketplace sold (its buyer is
-// told by the marketplace, update_order() holds the shop's mail back); else
+// told by the marketplace, update_order() holds the shop's mail back);
+// nothing_new when the call records nothing the store did not have
+// (pg_order_ship_report_new()), so nobody is told a second time; else
 // by pg_order_shipped_mail_status(): email (the shipping e-mail goes out),
 // flow (a flow took the e-mail over; whether it writes to the customer is the
 // flow's) or none (no shipping e-mail is set up, or the order has no address
 // to mail ($address, pg_order_ship_mail_address()): nobody is told). Pure.
-function api_orders_ship_notice($notify, $mails_customer, $mail_status, $address) {
+function api_orders_ship_notice($notify, $mails_customer, $mail_status, $address, $new = true) {
 
 	if (!$notify) {
 
@@ -1516,6 +1546,12 @@ function api_orders_ship_notice($notify, $mails_customer, $mail_status, $address
 
 	}
 
+	if (!$new) {
+
+		return 'nothing_new';
+
+	}
+
 	if ($mail_status === 'ready') {
 
 		return ($address !== '') ? 'email' : 'none';
@@ -1526,9 +1562,75 @@ function api_orders_ship_notice($notify, $mails_customer, $mail_status, $address
 
 }
 
+// What POST /orders/{id}/shipment writes as the store stands now: 'request',
+// the address's part of the update_order() request with the lines the parcel
+// counts as sent (pg_shipping_sent_items_read(), the tracking number file's
+// own; a call without tracking_numbers reports no parcel and counts none), and
+// 'new', whether it records something new (pg_order_ship_report_new()).
+function api_orders_ship_plan($order_id, $recipient, $params, $numbers) {
+
+	$ship_to_id = (int)$recipient['id'];
+
+	$items = isset($params['tracking_numbers'])
+		? pg_shipping_sent_items_read($order_id, $ship_to_id, $numbers)
+		: array();
+
+	$request = api_orders_ship_recipient($recipient, $params, $numbers, $items);
+
+	$counted = $items ? (int)db_value("SELECT SUM(shipped_quantity) FROM order_items
+		WHERE ship_to_id = '" . $ship_to_id . "' AND order_id = '" . (int)$order_id . "'") : 0;
+
+	$carrier = isset($params['carrier']) ? trim((string)$params['carrier']) : '';
+
+	return array(
+		'request' => $request,
+		'new'     => pg_order_ship_report_new(
+			isset($request['tracking_numbers']) ? $request['tracking_numbers'] : array(),
+			pg_shipping_sent_parcels($ship_to_id),
+			array_sum(array_column($items, 'shipped_quantity')) > $counted,
+			((string)$request['ship_date'] !== (string)$recipient['ship_date'])
+				|| (($carrier !== '') && ((string)$recipient['shipping_method_code'] === '')))
+	);
+
+}
+
+// The saves update_order() is given for the call. One that records nothing new
+// holds the shipping e-mail, text message and review request back. That switch
+// holds the delivery e-mail back too, so with notify a delivery date it reports
+// is saved on its own, and the customer still hears of the arrival. Pure.
+function api_orders_ship_writes($request, $new, $delivery_reported) {
+
+	if ($new || !$request['shipped']) {
+
+		return array($request);
+
+	}
+
+	$request['shipped'] = false;
+
+	if (!$delivery_reported) {
+
+		return array($request);
+
+	}
+
+	$dates = array(
+		'id'            => $request['id'],
+		'ship_date'     => $request['ship_date'],
+		'delivery_date' => $request['delivery_date'],
+		'items'         => array()
+	);
+
+	unset($request['ship_date'], $request['delivery_date']);
+
+	return array($request, $dates);
+
+}
+
 // The address's part of the update_order() request behind
 // POST /orders/{id}/shipment. $recipient is the ship_tos row (id, ship_date,
-// delivery_date), $numbers the cleaned list read from tracking_numbers.
+// delivery_date), $numbers the cleaned list read from tracking_numbers, $items
+// the lines the parcel counts as sent.
 //
 // tracking_numbers is passed only when the caller sent the field.
 // update_order() reads the key as "this is the address's whole list" and
@@ -1538,7 +1640,7 @@ function api_orders_ship_notice($notify, $mails_customer, $mail_status, $address
 // job) and the delivery record kept on those rows would go with them, so the
 // next date correction announced order.delivered again. An empty list sent on
 // purpose still removes them, as documented.
-function api_orders_ship_recipient($recipient, $params, $numbers) {
+function api_orders_ship_recipient($recipient, $params, $numbers, $items = array()) {
 
 	// Both dates travel on every call. update_order() writes the pair whenever
 	// either one is sent, so sending one alone would blank the other.
@@ -1573,7 +1675,7 @@ function api_orders_ship_recipient($recipient, $params, $numbers) {
 		'shipped'       => (isset($params['notify']) && $params['notify']),
 		'ship_date'     => $ship_date,
 		'delivery_date' => $delivery_date,
-		'items'         => array()
+		'items'         => $items
 	);
 
 	if (isset($params['tracking_numbers'])) {

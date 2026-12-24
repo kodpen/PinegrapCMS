@@ -599,6 +599,27 @@ function ws_api_flow_by_person()
 }
 
 /**
+ * The flow's answer to a write that sent boxes, arrows or changes, with the
+ * fields of theirs nobody reads (api_unread_take()) among its warnings, in
+ * the shape a flow's warnings have.
+ *
+ * @param array $answer ws_api_flow_answer()
+ * @return array
+ */
+function ws_api_flow_answer_unread($answer)
+{
+    $unread = api_unread_take();
+
+    if ($unread !== '') {
+        $answer['warnings'] = array_merge((array) ($answer['warnings'] ?? array()), array(
+            ws_api_flow_problem_present(array('code' => 'unread_field', 'node' => null, 'edge' => null, 'text' => $unread)),
+        ));
+    }
+
+    return $answer;
+}
+
+/**
  * The flow's answer after a draft write, with what the caller sent for
  * "Publish without asking" of a "Write a post" box and that was not taken,
  * among its warnings.
@@ -748,7 +769,7 @@ function ws_api_flows_create($params)
         ws_api_flow_refused($result);
     }
 
-    api_ok(ws_api_flow_answer_kept(ws_api_flow_answer($viewer, $result['flow_id']), $checked['graph'], $held['kept']), 201);
+    api_ok(ws_api_flow_answer_unread(ws_api_flow_answer_kept(ws_api_flow_answer($viewer, $result['flow_id']), $checked['graph'], $held['kept'])), 201);
 }
 
 /**
@@ -810,7 +831,7 @@ function ws_api_flows_update($params)
         ws_api_flow_refused($result);
     }
 
-    api_ok(ws_api_flow_answer_kept(ws_api_flow_answer($viewer, $flow['id']), $checked['graph'], $kept));
+    api_ok(ws_api_flow_answer_unread(ws_api_flow_answer_kept(ws_api_flow_answer($viewer, $flow['id']), $checked['graph'], $kept)));
 }
 
 /**
@@ -865,7 +886,7 @@ function ws_api_flows_patch($params)
         ws_api_flow_refused($result);
     }
 
-    api_ok(ws_api_flow_answer_kept(ws_api_flow_answer($viewer, $flow['id']), $checked['graph'], $made['kept']));
+    api_ok(ws_api_flow_answer_unread(ws_api_flow_answer_kept(ws_api_flow_answer($viewer, $flow['id']), $checked['graph'], $made['kept'])));
 }
 
 // Published, a flow later opens tasks in the person's own name, so it is

@@ -2439,7 +2439,7 @@ function workspace_flows_parity_table()
 		'change_fields' => array(
 			array(array('order.cancellation_reason'), 3, 'change box: the reason an order is cancelled (no column of its own, so no condition reads it)'),
 			array(array('form.answers'), 3, 'change box: a submission\'s answers, a set of fields (no condition reads them)'),
-			array(array('product.images', 'product.options', 'product.market_prices'), 3, 'change box: a product\'s pictures, options and prices by market, sets of values written whole (no condition reads them)'),
+			array(array('product.images', 'product.options', 'product.market_prices', 'product.zone_ids'), 3, 'change box: a product\'s pictures, options, prices by market and shipping zones, sets of values written whole (no condition reads them)'),
 		),
 		'digest_filters' => array(
 			array(array('open', 'week', 'overdue', 'stale'), 3, 'task e-mail box: which tasks'),
@@ -2504,6 +2504,7 @@ function workspace_flows_parity_table()
 			array(array('ws_event_depth in ws_step_change_approved_write'), 3, 'depth through an approved change: the change a role-3 member\'s box proposed is written at its run\'s depth, as a step box writes'),
 			array(array('ws_event_depth in ws_step_post_box_write'), 3, 'depth through a written post: a post a flow\'s box writes is a new form record, sent at its run\'s depth, so a flow starting on it stops at the chain limit'),
 			array(array('ws_event_depth in ws_flow_run_keep_failed'), 3, 'depth through a failed run: the failure is kept at the failed run\'s depth, so flows starting on one another\'s failures stop at the chain limit'),
+			array(array('ws_event_depth in ws_agent_call_unattended'), 3, 'depth read only: a message a flow\'s box writes is nobody\'s own, so it counts at the agents\' hourly brake and a flow that answers its own wake is held'),
 		),
 		'starts' => array(
 			array(array('ws_scheduled_run() in includes/workspace/actions.php ws_handle_action case \'ws_tick\'', 'ws_scheduled_run() in includes/workspace/actions.php ws_handle_action case \'ws_tick\' #2'), 3, 'driver: an open screen\'s ws_tick runs what is due, anchors too; with the Workspace off (the Flows screen alone) the anchors of flows only'),

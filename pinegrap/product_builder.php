@@ -140,6 +140,49 @@ function pg_pb_save_zones($product_id, $zone_ids)
     return true;
 }
 
+/**
+ * The shipping zones a product being made gets. Nobody named any (null):
+ * every zone, as the Add Product screen ticks them, whatever its Shippable
+ * switch says, because a product in no zone ships nowhere and holds up the
+ * whole recipient at checkout. A list is kept as it is, an empty one too.
+ * pg_pb_create_product() asks this for a missing list; a maker of a variant
+ * set passes the answer itself, as pg_catalog_variant_set_product() reads a
+ * missing list as an empty one. Pure when $all is given.
+ *
+ * @param array|null       $zone_ids the zones named, null when none were
+ * @param array|false|null $all      every zone's id, null to read them
+ * @return int[]
+ */
+function pg_pb_new_product_zone_ids($zone_ids = null, $all = null)
+{
+    if ($zone_ids === null) {
+        $zone_ids = ($all === null) ? db_values("SELECT id FROM zones ORDER BY id") : $all;
+    }
+
+    return is_array($zone_ids) ? array_values(array_map('intval', $zone_ids)) : array();
+}
+
+/**
+ * The first of these zones that is not there, or null. Pure when $all is
+ * given.
+ *
+ * @param array            $zone_ids
+ * @param array|false|null $all every zone's id, null to read them
+ * @return int|null
+ */
+function pg_pb_unknown_zone_id($zone_ids, $all = null)
+{
+    $known = pg_pb_new_product_zone_ids(null, $all);
+
+    foreach ((array) $zone_ids as $zone_id) {
+        if (!in_array((int) $zone_id, $known, true)) {
+            return (int) $zone_id;
+        }
+    }
+
+    return null;
+}
+
 
 /**
  * Does the catalog have any product group at all?
@@ -1712,7 +1755,9 @@ function pg_pb_create_group($group)
  * Create one product row plus its cross-reference rows.
  *
  * @param array $product   column => value, already prepared
- * @param array $relations keys: images, group_ids, zone_ids, attributes,
+ * @param array $relations keys: images, group_ids, zone_ids (every zone when
+ *                         the key is absent or null, none for an empty list;
+ *                         pg_pb_new_product_zone_ids()), attributes,
  *                         submit_form (the array the form fields are read from,
  *                         $_POST when the key is absent), price_source (the
  *                         label of the first price history row, 'panel' when
@@ -1723,7 +1768,7 @@ function pg_pb_create_product($product, $relations = array())
 {
     $images       = isset($relations['images'])       ? $relations['images']       : array();
     $group_ids    = isset($relations['group_ids'])    ? $relations['group_ids']    : array();
-    $zone_ids     = isset($relations['zone_ids'])     ? $relations['zone_ids']     : array();
+    $zone_ids     = pg_pb_new_product_zone_ids(isset($relations['zone_ids']) ? $relations['zone_ids'] : null);
     $attributes   = isset($relations['attributes'])   ? $relations['attributes']   : array();
     $submit_form  = isset($relations['submit_form'])  ? $relations['submit_form']  : NULL;
     $price_source = isset($relations['price_source']) ? $relations['price_source'] : 'panel';

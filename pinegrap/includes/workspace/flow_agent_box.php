@@ -435,7 +435,7 @@ function ws_step_agent_ask($step, $owner, $action, $routed)
     // the depth and hourly brakes), so a value filled into the prompt that
     // tags another assistant asks nobody else.
     if (function_exists('ws_agent_after_send')) {
-        ws_agent_after_send($owner, $channel, (int) $sent['message_id'], $body, ws_agent_request_value($agent));
+        ws_agent_after_send($owner, $channel, (int) $sent['message_id'], $body, ws_agent_request_value($agent), false, array('flow' => true));
     }
 
     $request_id = (int) db_value("SELECT id FROM ws_ai_requests

@@ -313,6 +313,14 @@ function pg_notification_visible($notification, $rights)
 		return ($target > 0);
 	}
 
+	// A booking its customer made, moved or cancelled
+	// (includes/fn/booking_staff_bell.php): for its staff member, or for
+	// whoever manages bookings; an application needs bookings:read.
+	if ($action == 'booking_customer') {
+		return ((!isset($rights['bookings_read']) || $rights['bookings_read'])
+			&& pg_booking_staff_bell_open_to((int) ($notification['reference_id'] ?? 0), $rights));
+	}
+
 	// A content change waiting for a designer, and what became of an editor's
 	// change (includes/fn/content_proposals.php): addressed to one person,
 	// with the Workspace on or off.
@@ -1150,6 +1158,20 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['badge']       = 'assets/images/notification-general-badge.png';
 		$display['action']      = $action;
 
+	} elseif ($action == 'booking_customer') {
+
+		// reference_id is the booking, order_total what happened and to which
+		// start; the service and the customer are read from the booking.
+		$booking_words = pg_booking_staff_bell_display($notification);
+		$display['title']       = h($booking_words['title']);
+		$display['short']       = h($booking_words['short']);
+		$display['details']     = h($booking_words['details']);
+		$display['url']         = $booking_words['url'];
+		$display['icon']        = 'assets/images/notification-general.png';
+		$display['badge']       = 'assets/images/notification-general-badge.png';
+		$display['glyph']       = $booking_words['glyph'];
+		$display['action']      = $action;
+
 	} elseif (in_array($action, array('content_change', 'content_applied', 'content_dismissed', 'content_stale'), true)) {
 
 		// The row keeps the page's name; the words are made here, in the
@@ -1943,7 +1965,7 @@ function pg_notification_module($action)
 {
 	$action = (string) $action;
 
-	if (in_array($action, array('new_order', 'order_return', 'out_stock', 'oversold', 'access_waits', 'subscription_no_card', 'booking_refused', 'whatsapp_message'), true)) {
+	if (in_array($action, array('new_order', 'order_return', 'out_stock', 'oversold', 'access_waits', 'subscription_no_card', 'booking_refused', 'booking_customer', 'whatsapp_message'), true)) {
 		return 'shop';
 	}
 

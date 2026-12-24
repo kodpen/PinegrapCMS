@@ -56,7 +56,6 @@ $catalog = array(
     'details' => array(
         lang('Your pass comes as a ticket with its code in the order receipt; show it on your phone at the door.'),
         lang('Register each attendee on the registration form with the e-mail the pass was bought with.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'tickets' => array(

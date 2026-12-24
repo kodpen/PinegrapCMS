@@ -193,7 +193,9 @@ function api_webhooks_create($params) {
 	// subscription" form (api_webhook_create_check()).
 	$checked = api_webhook_create_check($params['url'], $params['events'], api_webhook_held_count($app['id']), $app['scopes']);
 
-	if ($checked['refusal'] !== null) {
+	// A full application asking for a subscription it holds is told which one,
+	// below, rather than that it holds too many.
+	if (($checked['refusal'] !== null) && ($checked['refusal']['code'] !== 'too_many_webhooks')) {
 
 		api_webhook_fail($checked['refusal']);
 
@@ -205,8 +207,18 @@ function api_webhooks_create($params) {
 	// form makes whole-site subscriptions.
 	$group_id = api_webhook_clean_channel_group(isset($params['channel_group_id']) ? $params['channel_group_id'] : 0, $clean);
 
+	$refusal = api_webhook_hold_new($app['id'], $checked['url'], $clean, $group_id);
+
+	$refusal = ($refusal !== null) ? $refusal : $checked['refusal'];
+
+	if ($refusal !== null) {
+
+		api_webhook_fail($refusal);
+
+	}
+
 	// Above: the address answers, every event named exists, the application is
-	// under its subscription limit, and the group (if one is named) is there
+	// under its subscription limit and holds none like it, and the group (if one is named) is there
 	// for those events. Below: the row, and the one and only time its secret
 	// is readable.
 	api_dry_run_stop('created', 'webhook', array(
@@ -254,10 +266,12 @@ function api_webhook_held_count($app_id) {
 }
 
 // One refusal: the status and code the route answers, the field it names
-// (null for none) and the message.
-function api_webhook_refusal($status, $code, $field, $message) {
+// (null for none), the message, and the id of the subscription it is about when
+// there is one (error.id of the answer).
+function api_webhook_refusal($status, $code, $field, $message, $id = null) {
 
-	return array('status' => (int)$status, 'code' => (string)$code, 'field' => $field, 'message' => (string)$message);
+	return array('status' => (int)$status, 'code' => (string)$code, 'field' => $field, 'message' => (string)$message)
+		+ (($id !== null) ? array('id' => (int)$id) : array());
 
 }
 
@@ -265,7 +279,7 @@ function api_webhook_refusal($status, $code, $field, $message) {
 // api_webhook_test_refusal().
 function api_webhook_fail($refusal) {
 
-	api_fail($refusal['status'], $refusal['code'], $refusal['message'], $refusal['field']);
+	api_fail($refusal['status'], $refusal['code'], $refusal['message'], $refusal['field'], null, isset($refusal['id']) ? $refusal['id'] : null);
 
 }
 
@@ -368,9 +382,87 @@ function api_webhook_create_check($url, $events, $held, $granted, $check_url = '
 
 }
 
+// The id of the subscription among $rows that a new one would repeat, 0 when
+// there is none: the same address, the same events in whatever order and the
+// same group of channels. Both would hear every event, each delivery with an
+// id and a signature of its own, so the receiver could not tell the repeat.
+// One that is switched off sends nothing and does not count. Pure.
+function api_webhook_same_id($rows, $url, $events, $group_id) {
+
+	$set = function ($list) {
+
+		$list = array_values(array_unique(array_map('strval', array_filter((array)$list, 'is_scalar'))));
+
+		sort($list, SORT_STRING);
+
+		return $list;
+
+	};
+
+	$events = $set($events);
+
+	foreach ($rows as $row) {
+
+		if (($row['status'] !== 'disabled') && ((string)$row['url'] === (string)$url)
+			&& ((int)(isset($row['channel_group_id']) ? $row['channel_group_id'] : 0) === (int)$group_id)
+			&& ($set(json_decode((string)$row['events'], true)) === $events)) {
+
+			return (int)$row['id'];
+
+		}
+
+	}
+
+	return 0;
+
+}
+
+// The refusal of a subscription the application holds as number $id. The id goes
+// out as error.id too, so an application that subscribes at every start goes on
+// with the one it has without reading a sentence.
+function api_webhook_exists_refusal($id) {
+
+	return api_webhook_refusal(409, 'webhook_exists', 'url', lang(array(
+		'string' => 'Subscription {var:1} of this application already has the same address and events.',
+		'vars'   => $id
+	)), $id);
+
+}
+
+// Why a subscription that passed api_webhook_create_check() is not made after
+// all, or null: the application holds it already (409, naming that one - only
+// ever one of its own). For both callers, directly above api_webhook_store().
+//
+// A client that timed out may repeat its call while the first one still runs,
+// so the look and the row share one lock per application. The connection's end
+// gives it back; GET_LOCK names belong to the whole database server.
+function api_webhook_hold_new($app_id, $url, $events, $group_id = 0) {
+
+	$app_id = (int)$app_id;
+
+	if ((int)db_value("SELECT GET_LOCK(CONCAT('pg_api_hook_', MD5(CONCAT(DATABASE(), ':', " . $app_id . "))), 10)") !== 1) {
+
+		return api_webhook_refusal(503, 'service_unavailable', null, lang('Another subscription is being created. Try again.'));
+
+	}
+
+	$same = api_webhook_same_id((array)db_items("SELECT " . api_webhook_columns() . "
+		FROM api_webhooks WHERE app_id = '" . $app_id . "' ORDER BY id ASC"), $url, $events, $group_id);
+
+	if ($same <= 0) {
+
+		return null;
+
+	}
+
+	return api_webhook_exists_refusal($same);
+
+}
+
 // The row of a new subscription, active, with its signing secret: answers
 // its id and the plain secret (readable only now), or null when the INSERT
-// failed. Called after api_webhook_create_check() passed.
+// failed. Called after api_webhook_create_check() and api_webhook_hold_new()
+// passed.
 function api_webhook_store($app_id, $url, $events, $group_id = 0) {
 
 	$secret = api_generate_secret();

@@ -798,6 +798,7 @@
     "{var:1} (overdue)": "{var:1} (en retard)",
     "{var:1} (own layout)": "{var:1} (disposition propre)",
     "{var:1} (shared part)": "{var:1} (partie partagée)",
+    "{var:1} (the current conversation; earlier versions are left out)": "{var:1} (la conversation actuelle ; les versions précédentes ne sont pas incluses)",
     "{var:1} (this table)": "{var:1} (ce tableau)",
     "{var:1} (was {var:2})": "{var:1} (auparavant {var:2})",
     "{var:1} ({var:2}% busy)": "{var:1} (occupé à {var:2} %)",

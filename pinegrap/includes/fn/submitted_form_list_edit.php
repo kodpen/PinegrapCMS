@@ -6,7 +6,8 @@
  * values the submitted form screen (edit_submitted_form.php) changes for
  * the record itself, the status and the form editor, are fields, checked
  * and written as that screen does. The field values differ per custom form
- * and stay on the screen.
+ * and stay on the screen. The list's bulk actions "Form Editor" and "Status"
+ * make the same change on every selected record.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -21,6 +22,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/bulk_result.php');
 
 /**
  * The quick edit fields: the status (the screen's Convert Complete and
@@ -240,28 +242,45 @@ function pg_submitted_form_complete(array $form, $user_id, $source = 'edit')
 }
 
 /**
- * Writes one value changed on the list as the submitted form screen does:
- * the user's rights on the form's folder (a manager or above, or a user who
- * manages forms with edit access), the required fields before a form is
- * completed, a known username for the form editor; then the change, the
- * modifier and time, the form's revision, the custom form's e-mails and
- * auto campaigns when it was just completed, and the log.
+ * The user a form editor's username names, whatever its case.
+ *
+ * @param string $username
+ * @return array|null user row (user_id, user_username), null for nobody
+ */
+function pg_submitted_form_quick_editor($username)
+{
+    $result = db_q("SELECT user_id, user_username FROM user WHERE user_username = ?", array((string) $username));
+    $editor = $result ? mysqli_fetch_assoc($result) : null;
+
+    return ($editor && ((int) $editor['user_id'] > 0)) ? $editor : null;
+}
+
+/**
+ * Writes one value of a record as the submitted form screen does, for the
+ * list's quick edit and its bulk actions alike: the user's rights on the
+ * form's folder (a manager or above, or a user who manages forms with edit
+ * access), the required fields before a form is completed, a known username
+ * for the form editor; then the change, the modifier and time, the form's
+ * revision, the custom form's e-mails and auto campaigns when it was just
+ * completed, and the log.
  *
  * @param array  $user  validate_user()
  * @param int    $id    forms.id
  * @param string $field a pg_submitted_form_quick_edit_columns() field
- * @param string $value pg_list_edit_request()'s value
- * @param mixed  $list_tab the key of the page's filters (includes/fn/list_tab.php)
- * @return array the answer for pg_list_edit_reply()
+ * @param string $value the parsed value (pg_list_edit_parse())
+ * @return array array('ok' => false, 'code', 'message') when refused, else
+ *               array('ok' => true, 'changed' => bool, 'value' => as stored,
+ *               'answered' => bool); 'reference_code' once the record is read
  */
-function pg_submitted_form_quick_update(array $user, $id, $field, $value, $list_tab = '')
+function pg_submitted_form_quick_write(array $user, $id, $field, $value)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table_edit.php');
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
 
-    $refuse = function ($message, $code = 'invalid') {
-        return array('ok' => false, 'code' => $code, 'message' => (string) $message);
+    $form = null;
+
+    $refuse = function ($message, $code = 'invalid') use (&$form) {
+        return array('ok' => false, 'code' => $code, 'message' => (string) $message)
+            + ($form ? array('reference_code' => (string) $form['reference_code']) : array());
     };
 
     $form = db_item(
@@ -315,13 +334,13 @@ function pg_submitted_form_quick_update(array $user, $id, $field, $value, $list_
             $editor_id = 0;
 
             if ($value !== '') {
-                $result = db_q("SELECT user_id, user_username FROM user WHERE user_username = ?", array($value));
-                $editor = $result ? mysqli_fetch_assoc($result) : null;
-                $editor_id = $editor ? (int) $editor['user_id'] : 0;
+                $editor = pg_submitted_form_quick_editor($value);
 
-                if ($editor_id <= 0) {
+                if ($editor === null) {
                     return $refuse(lang('Please enter a valid username for the form editor.'));
                 }
+
+                $editor_id = (int) $editor['user_id'];
 
                 // The username as stored, whatever case it was typed in.
                 $value = (string) $editor['user_username'];
@@ -359,11 +378,42 @@ function pg_submitted_form_quick_update(array $user, $id, $field, $value, $list_
         $value = pg_submitted_form_quick_value($field, $form);
     }
 
+    return array(
+        'ok' => true,
+        'changed' => $changed,
+        'value' => ($field === 'status') ? (($value === '1') ? '1' : '0') : $value,
+        'answered' => !empty($form['answered']),
+        'reference_code' => (string) $form['reference_code'],
+    );
+}
+
+/**
+ * A value changed in place on the list, written by
+ * pg_submitted_form_quick_write(), and the row as the list draws it now.
+ *
+ * @param array  $user  validate_user()
+ * @param int    $id    forms.id
+ * @param string $field a pg_submitted_form_quick_edit_columns() field
+ * @param string $value pg_list_edit_request()'s value
+ * @param mixed  $list_tab the key of the page's filters (includes/fn/list_tab.php)
+ * @return array the answer for pg_list_edit_reply()
+ */
+function pg_submitted_form_quick_update(array $user, $id, $field, $value, $list_tab = '')
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table_edit.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
+
+    $written = pg_submitted_form_quick_write($user, $id, $field, $value);
+
+    if (!$written['ok']) {
+        return array('ok' => false, 'code' => $written['code'], 'message' => $written['message']);
+    }
+
     // The row as the list draws it, by the filters its page shows: the edited
     // cell and Last Modified.
     $source = pg_submitted_form_list_source($user, array('list_tab' => $list_tab));
-    $row = $source ? pg_list_table_record_row($source, $id) : null;
-    $now = ($field === 'status') ? (($value === '1') ? '1' : '0') : $value;
+    $row = $source ? pg_list_table_record_row($source, (int) $id) : null;
+    $now = $written['value'];
     $answer = array('ok' => true, 'value' => $now)
         + pg_list_table_edit_answer($row, $field, array('last_modified'));
 
@@ -371,9 +421,209 @@ function pg_submitted_form_quick_update(array $user, $id, $field, $value, $list_
     // still says what was stored.
     if (!isset($answer['html'])) {
         $answer['html'] = ($field === 'status')
-            ? pg_submitted_form_list_status_html($now === '1', !empty($form['answered']))
+            ? pg_submitted_form_list_status_html($now === '1', $written['answered'])
             : h($now);
     }
 
     return $answer;
+}
+
+/**
+ * The change a bulk action of the list posts: "bulk_field" names the field,
+ * "bulk_<field>" holds its value, read as the quick edit reads it. Pure but
+ * for lang().
+ *
+ * @param array $post the request
+ * @return array array('field' => string, 'value' => string, 'error' => plain
+ *               text, '' when the change can be made)
+ */
+function pg_submitted_form_bulk_change(array $post)
+{
+    $columns = pg_submitted_form_quick_edit_columns();
+    $field = $post['bulk_field'] ?? '';
+
+    if (!is_string($field) || !isset($columns[$field]) || !is_string($post['bulk_' . $field] ?? null)) {
+        return array('field' => '', 'value' => '', 'error' => lang('The change could not be saved.'));
+    }
+
+    $parsed = pg_list_edit_parse($columns[$field], $post['bulk_' . $field]);
+
+    return array('field' => $field, 'value' => (string) $parsed['value'], 'error' => $parsed['ok'] ? '' : (string) $parsed['error']);
+}
+
+/**
+ * Makes a change on records one by one and counts what became of each. A
+ * record that cannot be changed never ends the run. Pure.
+ *
+ * @param array    $ids    forms ids
+ * @param callable $change function ($id): array pg_submitted_form_quick_write()
+ * @return array array('changed', 'already' (had the value), 'denied', 'gone'
+ *               => int, 'refused' => message => reference codes)
+ */
+function pg_submitted_form_bulk_run(array $ids, $change)
+{
+    $result = array('changed' => 0, 'already' => 0, 'denied' => 0, 'gone' => 0, 'refused' => array());
+
+    foreach ($ids as $id) {
+        $answer = $change((int) $id);
+
+        if (!empty($answer['ok'])) {
+            $result[!empty($answer['changed']) ? 'changed' : 'already']++;
+        } else if (($answer['code'] ?? '') === 'denied') {
+            $result['denied']++;
+        } else if (($answer['code'] ?? '') === 'not_found') {
+            $result['gone']++;
+        } else {
+            $result['refused'][(string) ($answer['message'] ?? '')][] = (string) ($answer['reference_code'] ?? '');
+        }
+    }
+
+    return $result;
+}
+
+/**
+ * The bulk change of the selected records, each written as its single change
+ * is (pg_submitted_form_quick_write()).
+ *
+ * @param array  $user  validate_user()
+ * @param array  $ids   forms ids
+ * @param string $field a pg_submitted_form_quick_edit_columns() field
+ * @param string $value pg_submitted_form_bulk_change()'s value
+ * @return array pg_submitted_form_bulk_run()
+ */
+function pg_submitted_form_bulk_apply(array $user, array $ids, $field, $value)
+{
+    // Completing records sends their e-mails, which can outlast the browser's
+    // wait and one request's time limit: the run goes on to the last record.
+    @ignore_user_abort(true);
+
+    return pg_submitted_form_bulk_run($ids, function ($id) use ($user, $field, $value) {
+        @set_time_limit(60);
+
+        return pg_submitted_form_quick_write($user, $id, $field, $value);
+    });
+}
+
+/**
+ * What the list says after a bulk change: how many records were changed and
+ * how many were not, then why. Plain text, escaped by the caller.
+ *
+ * @param array $result pg_submitted_form_bulk_run()
+ * @param int   $gone   picked rows the list no longer held when the selection
+ *                      was read back (pg_bulk_result_gone_count())
+ * @return array array('notice' => string, 'errors' => list, 'warnings' => list)
+ */
+function pg_submitted_form_bulk_texts(array $result, $gone = 0)
+{
+    $texts = array('notice' => '', 'errors' => array(), 'warnings' => array());
+    $gone = (int) $gone + (int) $result['gone'];
+    $left = $gone + (int) $result['already'] + (int) $result['denied'];
+
+    foreach ($result['refused'] as $codes) {
+        $left += count($codes);
+    }
+
+    $number = function ($count) {
+        return pg_format_number($count, 0);
+    };
+
+    if ($result['changed'] > 0) {
+        $texts['notice'] = ($left > 0)
+            ? lang(array('string' => '{var:1} form(s) were changed, {var:2} were not.', 'vars' => array($number($result['changed']), $number($left))))
+            : lang(array('string' => '{var:1} form(s) were changed.', 'vars' => array($number($result['changed']))));
+    } else {
+        $texts['errors'][] = lang(array('string' => 'No form was changed: {var:1} were left as they are.', 'vars' => array($number($left))));
+    }
+
+    if ($result['denied'] > 0) {
+        $texts['errors'][] = lang(array('string' => 'You may not change {var:1} of the selected forms.', 'vars' => array($number($result['denied']))));
+    }
+
+    foreach ($result['refused'] as $message => $codes) {
+        $texts['errors'][] = lang(array('string' => '{var:1} form(s) were left as they are ({var:2}): {var:3}', 'vars' => array($number(count($codes)), pg_bulk_result_names($codes), $message)));
+    }
+
+    if ($result['already'] > 0) {
+        $texts['warnings'][] = lang(array('string' => '{var:1} of the selected forms already had this value.', 'vars' => array($number($result['already']))));
+    }
+
+    if ($gone > 0) {
+        $texts['warnings'][] = pg_bulk_result_gone_sentence($gone);
+    }
+
+    return $texts;
+}
+
+/**
+ * The dialog a bulk action asks its value in: a form of its own, posted to
+ * the list's screen with the list's selection, so Return in its field sends
+ * this change and no other.
+ *
+ * @param string $field       form_editor or status
+ * @param string $input       the field "bulk_<field>", markup, with the id
+ *                            submitted_forms_bulk_<field>
+ * @param string $token_field get_token_field()
+ * @param string $list_params the list's parameters, JSON
+ * @return string HTML
+ */
+function pg_submitted_form_bulk_dialog($field, $input, $token_field, $list_params)
+{
+    $status = ($field === 'status');
+    $id = 'submitted_forms_bulk_' . $field . '_dialog';
+    $title = $status ? lang('Status') : lang('Form Editor');
+    $label = $status ? lang('Status') : lang('Username');
+    $help = $status
+        ? lang('Completing a form sends its e-mails, as it does for a single form. A form with an empty required field is left as it is.')
+        : lang('Leave it empty to take the form editor off the selected forms.');
+
+    // The user search opens its list out of the dialog's short body.
+    return '<dialog class="dialog pg-dialog-centered' . ($status ? '' : ' pg-dialog-overflow') . '" id="' . $id . '" aria-labelledby="' . $id . '_label">
+    <form action="view_submitted_forms.php" method="post" class="disable_shortcut">
+        ' . $token_field . '
+        <input type="hidden" name="bulk_field" value="' . h($field) . '">
+        <input type="hidden" name="selection">
+        <input type="hidden" name="list_params" value="' . h($list_params) . '">
+        <div class="dialog-header">
+            <h5 class="dialog-title" id="' . $id . '_label">' . h($title) . '</h5>
+            <button type="button" class="btn-close no-submit" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
+        </div>
+        <div class="dialog-body">
+            <p class="pg-text-2 fg-secondary mt-0" data-pg-bulk-count></p>
+            <label class="pg-field-label" for="submitted_forms_bulk_' . h($field) . '">' . h($label) . '</label>
+            ' . $input . '
+            <p class="pg-field-help pg-text-meta fg-secondary">' . h($help) . '</p>
+        </div>
+        <div class="dialog-footer">
+            <button type="button" class="pg-button pg-button-ghost no-submit" data-bs-dismiss="dialog">' . h(lang('Cancel')) . '</button>
+            <button type="submit" class="pg-button pg-button-fill">' . h(lang('Save')) . '</button>
+        </div>
+    </form>
+</dialog>';
+}
+
+/**
+ * The dialogs of "Form Editor" and "Status". The username is found as on Edit
+ * Submitted Form: a manager or above searches the accounts, a role-3 forms
+ * manager types it.
+ *
+ * @param array  $user        validate_user()
+ * @param string $list_params the list's parameters, JSON
+ * @return string HTML
+ */
+function pg_submitted_form_bulk_dialogs(array $user, $list_params)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_picker.php');
+
+    $editor = pg_user_picker_may_search($user['role'])
+        ? '<select class="form-control" id="submitted_forms_bulk_form_editor" name="bulk_form_editor" data-pg-combobox data-pg-source="user_search_action.php?value=username" data-pg-min-length="2" data-pg-free-text data-placeholder="' . h(lang('Search for a user')) . '"><option value=""></option></select>' . pg_fields_script()
+        : '<input type="text" class="pg-input" id="submitted_forms_bulk_form_editor" name="bulk_form_editor" maxlength="100" autocomplete="off">';
+
+    $options = '<option value=""></option>';
+
+    foreach (pg_submitted_form_quick_edit_columns()['status']['options'] as $value => $label) {
+        $options .= '<option value="' . h((string) $value) . '">' . h($label) . '</option>';
+    }
+
+    return pg_submitted_form_bulk_dialog('form_editor', $editor, get_token_field(), $list_params)
+        . pg_submitted_form_bulk_dialog('status', '<select class="pg-input" id="submitted_forms_bulk_status" name="bulk_status" required>' . $options . '</select>', get_token_field(), $list_params);
 }
