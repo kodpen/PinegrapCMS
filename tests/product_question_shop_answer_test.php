@@ -149,9 +149,10 @@ function test_shop_answer_stored_under_a_sign_in_name()
 	pg_assert_same('jane.admin', $draw($row + array('kind' => 'answer'), true)['__comment_staff_name'], 'staff still see who wrote it');
 	pg_assert_same('jane.admin', $draw($row + array('kind' => 'question'), false)['__comment_name'], 'a question keeps its name');
 
-	foreach (array('widgets_comments.php', 'widgets_comments_recent.php') as $file) {
+	foreach (array('widgets_comments.php' => "\$entry['row']", 'widgets_comments_recent.php' => '$row') as $file => $drawn) {
 		$widget = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/' . $file);
-		pg_assert_same(1, preg_match("/if \\(isset\\(\\\$photos\\[\\\$writer\\]\\) && \\(_pg_comments_row_text\\([^)]*'kind'\\) !== 'answer'\\)\\)/", $widget), $file . ': no photo of the writer');
+		pg_assert_contains('$writer = _pg_comments_row_int(' . $drawn . ", 'user_id');", $widget, $file . ': the writer of the row drawn');
+		pg_assert_contains("if (isset(\$photos[\$writer]) && (_pg_comments_row_text(" . $drawn . ", 'kind') !== 'answer'))", $widget, $file . ': no photo of the writer');
 	}
 }
 

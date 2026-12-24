@@ -6190,7 +6190,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         $writer = _pg_comments_row_int($entry['row'], 'user_id');
 
         // The shop's answer shows no photo of the person who wrote it.
-        if (isset($photos[$writer]) && (_pg_comments_row_text($row, 'kind') !== 'answer')) {
+        if (isset($photos[$writer]) && (_pg_comments_row_text($entry['row'], 'kind') !== 'answer')) {
             $values['__comment_avatar_url'] = $photos[$writer];
         }
 
