@@ -2578,7 +2578,7 @@ function ws_api_routes()
             'dry_run'     => true,
             'returns'     => 'WorkspaceTaskTime',
             'summary'     => 'Change an entry of time',
-            'description' => 'Changes only the fields sent, for whoever may delete the entry: the owner\'s own, or anybody\'s for an owner who is staff (403 otherwise). An entry on an ERP invoice draft is refused with 422 until the tie is undone, and so is a timer still running (stop it first). It has an address of its own because POST /workspace/tasks/{id}/time/{entry_id} deletes the entry. Not announced as an event.',
+            'description' => 'Changes only the fields sent, for whoever may delete the entry: the owner\'s own, or anybody\'s for an owner who is staff (403 otherwise). An entry on an ERP invoice draft is refused with 422 until the tie is undone, and so is a timer still running (stop it first). An entry a forgotten timer left (see the timer\'s stop) is billable again once minutes is sent, unless billable says otherwise. It has an address of its own because POST /workspace/tasks/{id}/time/{entry_id} deletes the entry. Not announced as an event.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'entry_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
@@ -2598,7 +2598,7 @@ function ws_api_routes()
             'dry_run'     => true,
             'returns'     => 'WorkspaceTaskTimer',
             'summary'     => 'Start the timer on a task',
-            'description' => 'Starts the owner\'s timer on the task, as Start in the task\'s drawer: the owner must be on the task, have created it, or be staff. A person has one running timer: one running on another task is stopped and kept first (stopped, announced as workspace.task.time_logged); one already running here keeps running. running is the entry counting now (running true, minutes 0).',
+            'description' => 'Starts the owner\'s timer on the task, as Start in the task\'s drawer: the owner must be on the task, have created it, or be staff. A person has one running timer: one running on another task is stopped and kept first (stopped, announced as workspace.task.time_logged; a forgotten one with billable false, as the timer\'s stop says); one already running here keeps running. running is the entry counting now (running true, minutes 0).',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),
@@ -2613,7 +2613,7 @@ function ws_api_routes()
             'dry_run'     => true,
             'returns'     => 'WorkspaceTaskTimer',
             'summary'     => 'Stop the timer on a task',
-            'description' => 'Stops the owner\'s timer while it runs on this task and keeps what it counted, at least a minute (stopped; announced as workspace.task.time_logged). 409 timer_not_running when no timer of the owner runs, 409 timer_elsewhere when it runs on another task: GET /workspace/time shows where.',
+            'description' => 'Stops the owner\'s timer while it runs on this task and keeps what it counted, at least a minute (stopped; announced as workspace.task.time_logged). A timer that ran far past the owner\'s working day (one and a half times their hours a day) was forgotten: its time is kept with billable false and the owner is told in their inbox; POST /workspace/tasks/{id}/time/{entry_id}/update with minutes corrects it. 409 timer_not_running when no timer of the owner runs, 409 timer_elsewhere when it runs on another task: GET /workspace/time shows where.',
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
             ),

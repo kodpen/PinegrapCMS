@@ -247,3 +247,48 @@ function test_legacy_simple_search_asks_for_a_keyword_in_the_page_language()
 	pg_assert_contains("h(lang('Please enter a keyword or phrase to search.'))", $src);
 	pg_assert_true(strpos($src, 'bold">Please enter a keyword') === false, 'no English sentence written as is');
 }
+
+// A document's row follows the file's present name and folder.
+function test_site_search_query_live_items_ask_the_file()
+{
+	$sql = pg_search_items_live_sql(array(7), 0);
+
+	pg_assert_contains('search_items.page_id <> 0 OR EXISTS (SELECT 1 FROM files', $sql);
+	pg_assert_contains('files.name = search_items.title', $sql);
+	pg_assert_contains('files.folder = search_items.folder_id', $sql);
+	pg_assert_contains("files.design = '0'", $sql);
+	pg_assert_same(2, substr_count($sql, "folder.folder_archived = '0'"), 'pages and files');
+	pg_assert_same(substr_count($sql, '('), substr_count($sql, ')'), 'brackets balance');
+}
+
+// The hourly run reads a moved or changed document again and writes its row
+// whole; one it cannot read keeps no row written for another folder.
+function test_site_search_query_index_follows_a_moved_file()
+{
+	$sql = pg_search_index_changed_files_sql();
+	pg_assert_contains('search_items.page_id = 0', $sql);
+	pg_assert_contains('(search_items.folder_id <> files.folder OR search_items.timestamp <= files.timestamp)', $sql);
+	pg_assert_contains("files.design = '0'", $sql);
+	pg_assert_contains("folder.folder_archived = '0'", $sql);
+	pg_assert_same(0, strpos($sql, 'SELECT'), 'the row is written by the files stage');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/update_search_index.php');
+	$files = substr($source, strpos($source, '// Get files that should be included in search index.'));
+	$files = substr($files, 0, strpos($files, '// Delete old items'));
+	pg_assert_contains('$files = db_items(pg_search_index_changed_files_sql());', $files);
+	pg_assert_contains("page_id = '0',", $files);
+	pg_assert_same(2, substr_count($files, "\$file['folder_id'], \$timestamp);"), 'skipped and unreadable files');
+	pg_assert_contains("DELETE FROM search_items WHERE url = '", _site_search_query_fn('includes/fn/site_search.php', 'pg_search_index_keep_file'));
+}
+
+// "guide.pdf#page=4" and "guide.pdf?v=2" lead to guide.pdf: taken for names
+// of their own, the document linked only so was not in the site search.
+function test_site_search_query_linked_item_name()
+{
+	pg_assert_same('guide.pdf', pg_search_linked_item_name('/Guide.pdf'));
+	pg_assert_same('guide.pdf', pg_search_linked_item_name('https://example.com/en/Guide.pdf#page=4'));
+	pg_assert_same('guide.pdf', pg_search_linked_item_name(' Guide.pdf?v=2&amp;x=/a '));
+	pg_assert_same('my guide [1].pdf', pg_search_linked_item_name('/my%20guide%20%5B1%5D.pdf'));
+	pg_assert_same('a#b.pdf', pg_search_linked_item_name('/a%23b.pdf'), 'an encoded sign is the name\'s own');
+	pg_assert_same('', pg_search_linked_item_name('#top'));
+}

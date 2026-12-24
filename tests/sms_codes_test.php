@@ -173,6 +173,8 @@ function test_sms_codes_cod_remainder_less_what_was_received()
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipment_labels.php');
 	pg_assert_contains("\$order['received'] = pg_order_erp_received((int) \$order_id);", $source, 'the label reads the receipts');
+	pg_assert_contains("\$order['returned'] = pg_order_erp_returned((int) \$order_id);", $source, 'and the goods taken back on a return invoice');
+	pg_assert_same(10000, pg_order_cod_remainder(array('total' => 15000, 'paid_at' => 0, 'received' => 0, 'returned' => 5000)), 'the carrier collects what is left');
 }
 
 // Only money: the gift card's own settlement is off orders.total already.
