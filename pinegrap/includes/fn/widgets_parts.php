@@ -887,11 +887,12 @@ function pg_sw_part_order_returns($cfg = array(), $tree = array())
 }
 
 // The classes of a return's status badge (pg_return_badge_class()), by
-// status in the order the part lists them.
+// status in the order the part lists them. A return whose goods went back is
+// a closed one to the customer (pg_return_present()).
 function pg_sw_return_badge_classes()
 {
     $out = array();
-    foreach (pg_return_statuses() as $status) $out[$status] = pg_return_badge_class($status);
+    foreach (array_diff(pg_return_statuses(), array('given_back')) as $status) $out[$status] = pg_return_badge_class($status);
     return $out;
 }
 
