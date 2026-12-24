@@ -27,7 +27,7 @@ $contact_hours = array();
 foreach ($opening_hours as $h) {
     $contact_hours[] = $el('li', 'd-flex justify-content-between gap-3 py-1', $h['days'], array(
         $span($h['days'], '', lang('Days')),
-        $span($h['hours'], 'pvt-price fw-semibold', lang('Hours')),
+        $span($h['hours'], 'pvt-price text-nowrap fw-semibold', lang('Hours')),
     ));
 }
 

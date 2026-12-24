@@ -580,9 +580,9 @@
 
             var cx = s.x + s.w / 2, cy = s.y + s.h / 2, w = s.w * k, h = s.h * k;
 
-            out = Object.assign(M.clone(s), {
+            out = Object.assign(M.clone(s), (s.size === undefined) ? {} : { size: round(s.size * k) }, {
                 x: round(m[0] * cx + m[2] * cy + m[4] - w / 2), y: round(m[1] * cx + m[3] * cy + m[5] - h / 2), w: round(w), h: round(h),
-                size: round(s.size * k), rot: round((((s.rot || 0) + turn + 540) % 360) - 180),
+                rot: round((((s.rot || 0) + turn + 540) % 360) - 180),
                 opacity: round(((s.opacity === undefined) ? 1 : s.opacity) * ((l.opacity === undefined) ? 1 : l.opacity))
             });
             ['grp', 'gfx', 'hidden', 'anim', 'att'].forEach(function (f) {
@@ -614,7 +614,7 @@
         return Object.assign(l, { x: Math.round((cx - lay.w / 2) * 1e6) / 1e6, y: Math.round((cy - lay.h / 2) * 1e6) / 1e6, w: lay.w, h: lay.h });
     }
 
-    Editor.svgWords = { place: wordsPlace, fit: wordsFit, held: wordsHeld, notice: wordsNotice };
+    Editor.svgWords = { place: wordsPlace, fit: wordsFit, held: wordsHeld, notice: wordsNotice, taken: takenIds };
 
     // The server's layers in the document's space (wordsPlace()), the texts
     // as the stage sets them.

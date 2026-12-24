@@ -7576,6 +7576,8 @@ function pg_offer_quantity_ceiling($list_cents, $own_cents, $campaigns)
  * no such offer the list is empty. A running campaign that discounts this
  * product without a rule lowers the visitor's own price
  * (pg_offer_quantity_ceiling()): a break above it is never charged.
+ * For a visitor in a market the prices are in its currency, worked out on
+ * the product's price there (pg_shown_money_text() prints them).
  *
  * @param int $product_id
  * @param int $list_cents the product's list price
@@ -7651,7 +7653,16 @@ function pg_offer_quantity_breaks($product_id, $list_cents, $own_cents)
     if (!$candidates) {
         return array();
     }
-    return pg_offer_quantity_break_rows($candidates, $list_cents, pg_offer_quantity_ceiling($list_cents, $own_cents, pg_offer_quantity_campaigns($product_id, $today)));
+    $campaigns = pg_offer_quantity_campaigns($product_id, $today);
+    $market = pg_market_visitor_state();
+    if ($market !== null) {
+        $own = pg_market_product_price_for($market, $list_cents, pg_market_fixed_price($market['market_id'], $product_id), array(), pg_erp_member_prices()[$product_id] ?? null);
+        $list_cents = $own['list'];
+        $own_cents = $own['price'];
+        $candidates = pg_market_offers_for($market, $candidates, $list_cents);
+        $campaigns = pg_market_offers_for($market, $campaigns, $list_cents);
+    }
+    return pg_offer_quantity_break_rows($candidates, $list_cents, pg_offer_quantity_ceiling($list_cents, $own_cents, $campaigns));
 }
 
 /**
@@ -9817,6 +9828,10 @@ function get_price_range($product_group_id, $discounted_product_prices)
     // initialize variable for storing the original price for a discounted product
     // we use this to be able to show when there is a discount when there is only one product in a product group
     $original_price = 0;
+    // The same figures in the visitor's market, null outside one: the
+    // cheapest product in base is not always the cheapest there
+    // (pg_price_range_shown()).
+    $market_range = null;
     $product_groups = array();
     // get all product groups in this product group
     $query = "SELECT id
@@ -9846,6 +9861,11 @@ function get_price_range($product_group_id, $discounted_product_prices)
             // if largest price is not set or the largest price of this product group is the largest price so far, then store largest price
             if ((isset($large_price) == false) || ($price_range['largest_price'] > $large_price)) {
                 $large_price = $price_range['largest_price'];
+            }
+        }
+        if ($price_range['market'] !== null) {
+            foreach (array('smallest_price', 'largest_price') as $market_end) {
+                $market_range = pg_market_range_with($market_range, array('price' => $price_range['market'][$market_end]), $price_range['market']['original_price'], $price_range['market']['discounted']);
             }
         }
         $number_of_products = $number_of_products + $price_range['number_of_products'];
@@ -9881,8 +9901,12 @@ function get_price_range($product_group_id, $discounted_product_prices)
     }
     // update the number of products in this product group
     $number_of_products = $number_of_products + count($products);
+    pg_market_prices_read($products);
     // loop through all products in order to get price range
     foreach ($products as $product) {
+        if (pg_market_pricing()) {
+            $market_range = pg_market_range_with($market_range, pg_product_price_shown($product['id'], $product['price']));
+        }
         // remember that non-donation products exist
         $non_donation_products_exist = true;
         // if this product is discounted by an offer, then remember that discounted products exist, store original price, and set the product price to the discounted price
@@ -9914,7 +9938,8 @@ function get_price_range($product_group_id, $discounted_product_prices)
         'non_donation_products_exist' => $non_donation_products_exist,
         'number_of_products' => $number_of_products,
         'discounted_products_exist' => $discounted_products_exist,
-        'original_price' => $original_price
+        'original_price' => $original_price,
+        'market' => $market_range
     );
     return $price_range;
 }
@@ -9926,31 +9951,33 @@ function get_price_info($properties)
     $discounted_product_prices = $properties['discounted_product_prices'];
     // if this item is a product group, then get price range for all product groups and products in this product group
     if ($item['type'] == 'product group') {
+        // in a market, the range of its prices there
+        $item['price_range'] = pg_price_range_shown($item['price_range']);
         // if there are non-donation products in product group, then output price range
         if ($item['price_range']['non_donation_products_exist'] == true) {
             // if the smallest price and largest price are the same, then just output a price without a range
             if ($item['price_range']['smallest_price'] == $item['price_range']['largest_price']) {
                 // if there is only one product and it is discounted, then prepare to show original price and discounted price
                 if (($item['price_range']['number_of_products'] == 1) && ($item['price_range']['discounted_products_exist'] == true)) {
-                    return prepare_price_for_output($item['price_range']['original_price'], true, $item['price_range']['smallest_price'], 'html');
+                    return pg_shown_price_output($item['price_range']['original_price'], true, $item['price_range']['smallest_price'], 'html');
                     // else there is more than one product or there are no discounted products, so prepare to just show original price
                 } else {
                     // if this product group has a select display type and there are discounted products in it, then prepare to output single price with discounted styling
                     if (($item['display_type'] == 'select') && ($item['price_range']['discounted_products_exist'] == true)) {
-                        return '<span class="software_discounted_price">' . prepare_price_for_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html') . '</span>';
+                        return '<span class="software_discounted_price">' . pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html') . '</span>';
                         // else this product group does not have a select display type or there are no discounted products in it, so prepare to output single price without discounted styling
                     } else {
-                        return prepare_price_for_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html');
+                        return pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html');
                     }
                 }
                 // else the smallest price and largest price are not the same, so output price range
             } else {
                 // if this product group has a select display type and there are discounted products in it, then prepare to output price range with discounted styling
                 if (($item['display_type'] == 'select') && ($item['price_range']['discounted_products_exist'] == true)) {
-                    return '<span class="software_discounted_price">' . prepare_price_for_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html', $show_code = false) . ' - ' . prepare_price_for_output($item['price_range']['largest_price'], false, $discounted_price = '', 'html') . '</span>';
+                    return '<span class="software_discounted_price">' . pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html', $show_code = false) . ' - ' . pg_shown_price_output($item['price_range']['largest_price'], false, $discounted_price = '', 'html') . '</span>';
                     // else this product group does not have a select display type or there are no discounted products in it, so prepare to output price without discounted styling
                 } else {
-                    return prepare_price_for_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html', $show_code = false) . ' - ' . prepare_price_for_output($item['price_range']['largest_price'], false, $discounted_price = '', 'html');
+                    return pg_shown_price_output($item['price_range']['smallest_price'], false, $discounted_price = '', 'html', $show_code = false) . ' - ' . pg_shown_price_output($item['price_range']['largest_price'], false, $discounted_price = '', 'html');
                 }
             }
         }
@@ -9964,7 +9991,7 @@ function get_price_info($properties)
             $discounted = true;
             $discounted_price = $discounted_product_prices[$item['id']];
         }
-        return prepare_price_for_output($item['price'], $discounted, $discounted_price, 'html');
+        return pg_product_price_output($item['id'], $item['price'], $discounted, $discounted_price, 'html');
     }
     return '';
 }
@@ -10133,6 +10160,8 @@ function pg_offer_guest_view($on = null)
 // $offer_ends: filled with product id => end_date (Y-m-d) of the offer that
 // gives each campaign price, for a Product block's priceValidUntil; a member's
 // agreed price has none.
+// In a market the offers on each product are also kept for the product's price
+// there (pg_market_visitor_offers()); what is returned stays in base.
 function get_discounted_product_prices($for_member = true, &$offer_ends = null)
 {
     if (!$for_member && !pg_offer_guest_view()) {
@@ -10145,6 +10174,7 @@ function get_discounted_product_prices($for_member = true, &$offer_ends = null)
     }
     $discounted_product_prices = array();
     $offer_ends = array();
+    $product_offers = array();
     $special_offer_code = '';
     $offer_code = '';
     $guest = pg_offer_guest_view();
@@ -10292,6 +10322,11 @@ function get_discounted_product_prices($for_member = true, &$offer_ends = null)
                 foreach ($targets as $target) {
                     $product_id = (int) $target['id'];
                     $price = $target['price'];
+                    $product_offers[$product_id][] = array(
+                        'amount' => $offer_action['discount_product_amount'],
+                        'percentage' => $offer_action['discount_product_percentage'],
+                        'end_date' => (string) $offer['end_date'],
+                    );
                     $discounted_price = 0;
                     // if discount is by amount, then get discounted price
                     if ($offer_action['discount_product_amount']) {
@@ -10312,6 +10347,9 @@ function get_discounted_product_prices($for_member = true, &$offer_ends = null)
                 }
             }
         }
+    }
+    if (pg_market_pricing()) {
+        pg_market_visitor_offers($for_member, $product_offers);
     }
     // The signed-in member's agreed prices (pg_erp_member_prices()) where
     // they are lower than the campaign's; the two never stack. Feeds pass

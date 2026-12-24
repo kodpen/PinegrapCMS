@@ -44,7 +44,9 @@
 #
 # For the install service (pinegrap/includes/install_cli.php has the rest):
 #   PG_INSTALL_ADMIN_EMAIL     the administrator's e-mail address and
-#   PG_INSTALL_ADMIN_PASSWORD  password; without both nothing is installed
+#   PG_INSTALL_ADMIN_PASSWORD  password (10 characters or more with a capital
+#                              letter, 2 numbers and a symbol); without both
+#                              nothing is installed
 #   PG_INSTALL_ADMIN_USERNAME  the administrator's username (admin)
 #   PG_INSTALL_STARTER         english_default
 #                              (english_default)

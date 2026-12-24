@@ -18,6 +18,6 @@ description: Decisions made, product part 293 (2026-12-23, owner poll 369): a mo
 
 ## Which amounts, and by which rule? (architect, 2026-12-23)
 - The catalogue: `commerce/base-currency-move-catalogue.md`. Settings, the rate history and stored sums: `commerce/base-currency-move-settings.md`.
-- The job and the rounding of every part: `commerce/base-currency-move-rules.md`. Plan: `plans/base-currency-move.md`.
+- The job and the rounding of every part: `commerce/base-currency-move-rules.md`.
 
-Related: docs/memory/workflow/decisions-made-product-290.md, docs/memory/commerce/base-currency-move-catalogue.md, docs/memory/commerce/base-currency-move-settings.md, docs/memory/plans/base-currency-move.md
+Related: docs/memory/workflow/decisions-made-product-290.md, docs/memory/commerce/base-currency-move-catalogue.md, docs/memory/commerce/base-currency-move-settings.md

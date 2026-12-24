@@ -228,7 +228,7 @@ if (ws_workdays_ready()) {
     foreach ($ws_feed_rows as $ws_feed) {
         $ws_id = (int) $ws_feed['id'];
         $ws_days = ws_holiday_feed_days_html($ws_feed, $ws_button);
-        $ws_feeds[$ws_id] = ws_holiday_feed_row_html($ws_feed, $ws_calendar_departments, $ws_days['left_out'], $ws_button, ($ws_days['count'] > 0)
+        $ws_feeds[$ws_id] = ws_holiday_feed_row_html($ws_feed, $ws_departments, $ws_days['left_out'], $ws_button, ($ws_days['count'] > 0)
             ? $ws_drawer_button('pgset-ws-feed-' . $ws_id, 'pg-button pg-button-quiet pg-button-sm', '<i class="bi bi-list-ul" aria-hidden="true"></i>' . h(lang(array('string' => 'Days ({var:1})', 'vars' => $ws_days['count']))), lang(array('string' => 'Days from this calendar ({var:1})', 'vars' => $ws_days['count'])))
             : '');
 
@@ -239,7 +239,7 @@ if (ws_workdays_ready()) {
         }
     }
 
-    $ws_holiday_rows = ws_holidays_list_rows($ws_calendar_departments, $ws_button);
+    $ws_holiday_rows = ws_holidays_list_rows($ws_departments, $ws_button);
     $ws_holidays_html = $ws_holiday_rows
         ? $ws_list('ws-holidays', $ws_holiday_rows, lang('Days off'))
         : '<p class="pg-text-meta mb-0">' . h(lang('No holidays kept by hand yet.')) . '</p>';
@@ -274,7 +274,7 @@ if (ws_workdays_ready()) {
                     ' . $ws_drawer_button('pgset-ws-holiday-new', 'pg-button pg-button-quiet pg-button-sm', '<i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Add a holiday'))) . '
                 </div>
                 ' . $ws_holidays_html . '
-                <div class="mt-5">' . ws_holidays_next_html($ws_calendar_departments) . '</div>
+                <div class="mt-5">' . ws_holidays_next_html($ws_departments) . '</div>
                 <div class="d-flex flex-wrap align-items-center gap-3 mt-7 mb-2">
                     <h3 class="pg-group-label mb-0 ws-grow">' . h(lang('Calendar addresses')) . '</h3>
                     ' . $ws_drawer_button('pgset-ws-feed-new', 'pg-button pg-button-quiet pg-button-sm', '<i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Add a calendar address'))) . '

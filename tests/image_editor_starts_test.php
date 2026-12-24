@@ -562,6 +562,72 @@ function test_image_editor_starts_looks_opened()
 	pg_assert_true($r['colored'], 'and is drawn in it');
 }
 
+// Every unfilled "Your picture" box of every shipped design is picked by a
+// press in its middle, a mouse's and a finger's, on the design as Create
+// opens it. "Duotone quote" is filled, kept as a canvas save keeps it and
+// opened again: its tint still lies over the picture as the design has it.
+function test_image_editor_starts_boxes_picked_on_canvas()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	$head = 'global.document = { activeElement: null, addEventListener: function () {} }; global.navigator = { platform: "Linux" };' . "\n"
+		. 'window.PgImageEditorModel = M; window.cancelAnimationFrame = function () {};' . "\n";
+
+	foreach (array('', '_layers', '_draw', '_text', '_sticker', '_artboard', '_svg', '_starts') as $part) {
+		$head .= 'require(' . json_encode($js . 'pg_image_editor' . $part . '.js') . ');' . "\n";
+	}
+
+	$r = image_editor_starts_node($head
+		. 'var X = window.PgImageEditor.parts, Editor = X.Editor, none = function () {};' . "\n"
+		. 'X.t = function (k) { return "[" + k + "]"; };' . "\n"
+		. 'function open(entry) {' . "\n"
+		. ' var e = Object.create(Editor.prototype), design = M.startDesign(D(entry.id), entry, known), made; e.opts = {}; e.tools = { list: ["select", "image"] };' . "\n"
+		. ' Editor.inits.forEach(function (fn) { try { fn.call(e); } catch (err) {} });' . "\n"
+		. ' e.textLayout = function (l) { return { w: l.text.length * l.size * 0.5, h: l.size * 1.2 }; };' . "\n"
+		. ' made = e.startDocument(design); e.doc = M.newDocument({ blank: { width: 1080, height: 1080 } }); e.doc.artboard = made.artboard; e.doc.layers = made.layers;' . "\n"
+		. ' e.tool = "select"; e.sel = []; e.pointers = {}; e.view = { k: 0.4, x: 0, y: 0 }; e.history = {}; e.ready = true; e.board = {};' . "\n"
+		. ' e.stage = { setPointerCapture: none, classList: { add: none, remove: none } }; e.toDoc = function (x, y) { return [x, y]; };' . "\n"
+		. ' e.render = e.renderView = e.renderLayers = e.renderPanel = e.applyMotion = e.updateBar = none; e.change = function (fn) { fn(this.doc); }; e.pictureOn = function () { return false; };' . "\n"
+		. ' return e;' . "\n"
+		. '}' . "\n"
+		. 'function press(e, x, y, kind) { var ev = function (type) { return { type: type, clientX: x, clientY: y, button: 0, pointerId: 1, pointerType: kind, target: { getAttribute: function () { return null; } }, preventDefault: none }; };' . "\n"
+		. ' e.sel = []; e.onDown(ev("pointerdown")); e.onUp(ev("pointerup")); return e.sel.slice(); }' . "\n"
+		. 'var boxes = 0, missed = [], locked = [], duo = null;' . "\n"
+		. 'M.startIndex(I).forEach(function (entry) { var e = open(entry);' . "\n"
+		. ' e.doc.layers.forEach(function (l) { if (l.locked) { locked.push(entry.id); } if (!l.slot) { return; } boxes++;' . "\n"
+		. '  ["mouse", "touch"].forEach(function (kind) { var got = press(e, l.x + l.w / 2, l.y + l.h / 2, kind), over;' . "\n"
+		. '   if (got.length !== 1 || got[0] !== l.id) { over = e.doc.layers.filter(function (o) { return o.id === got[0]; })[0]; missed.push(entry.id + " (" + kind + "): " + (over ? over.type : "nothing")); } }); });' . "\n"
+		. ' if (entry.id === "quote-duotone") { duo = e; } });' . "\n"
+		. 'var box = duo.doc.layers[0], tint = M.clone(duo.doc.layers[1]); duo.select = function (s) { this.sel = s; };' . "\n"
+		. 'duo.slotPut(box.id, "/photo.png", "photo.png"); var again = press(duo, 540, 300, "mouse");' . "\n"
+		. 'console.log(JSON.stringify({ boxes: boxes, missed: missed, locked: locked, tint: tint, box: box.id, again: again, doc: duo.doc }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_true($r['boxes'] >= 23, 'the shipped boxes');
+	pg_assert_same(array(), $r['missed'], 'a press in the middle of each box picks it');
+	pg_assert_same(array('quote-duotone'), $r['locked'], 'only a tint over a whole box is locked');
+	pg_assert_same(array($r['box']), $r['again'], 'the picture in the box is picked by a press too');
+
+	$json = pg_image_editor_canvas_doc_json(json_decode(json_encode($r['doc'], JSON_UNESCAPED_SLASHES)));
+	pg_assert_true($json !== '', 'the filled design is kept');
+	$back = image_editor_starts_node('var doc = M.canvasOpenDoc(' . $json . '); console.log(JSON.stringify(doc.layers.slice(0, 2)));');
+	pg_assert_false(isset($back['error']), isset($back['error']) ? $back['error'] : 'ran');
+	pg_assert_same(array('image', 'duotone', array('#1b1b5e', '#ff8fab')), array($back[0]['type'], $back[0]['filter'], $back[0]['duo']), 'opened again, the picture in its duotone');
+
+	foreach (array('type' => 'rect', 'x' => 0, 'y' => 0, 'w' => 1080, 'h' => 1080, 'color' => '#1b1b5e', 'blend' => 'multiply', 'opacity' => 0.55, 'locked' => true) as $k => $v) {
+		pg_assert_same($v, $r['tint'][$k], 'the tint as the design has it: ' . $k);
+		pg_assert_same($v, $back[1][$k], 'and opened again: ' . $k);
+	}
+}
+
 // The seven designs drawn with the modern looks each use the look they
 // are named for.
 function test_image_editor_starts_modern_designs()

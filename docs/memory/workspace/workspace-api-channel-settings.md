@@ -8,6 +8,8 @@ description: A channel's records watch, summary and Claude, Pinegrap AI and voic
 - `POST /workspace/channels/{id}/summary` (`workspace.channels.summary`, a tool, dry run): `summary` up to 20000 characters (TEXT column), empty clears. Anybody who may write in the channel (`ws_can_post_channel()`, the Summary tab's check), else 403; written by `ws_channel_set_summary()` with the caller's owner as `summary_updated_by`. An application key may write it.
 - `POST /workspace/channels/{id}/switches` (`workspace.channels.switches`, dry run): `claude`, `ai`, `voice`, each optional, at least one (422 otherwise). Written by `ws_claude_channel_set()`, `ws_ai_channel_set()`, `ws_voice_channel_set()`, each called only when its switch changes, so an unchanged one leaves no system line.
 
+- `keep_links` (bool, default false) on `workspace.channels.update`, read when `archived` false brings a channel back: else its guests' and share links are ended (`channel-back-asks-links.md`).
+
 ## Who may set the three switches?
 - A person who may manage the channel (`ws_can_manage_channel()`), signed in on a device: `ws_api_person_only()` refuses an application key with 403 before the dry run. An OAuth connection passes that gate, but the route carries `'mcp' => false`, so no MCP tool sets them: what leaves the site to an assistant is the person's own choice.
 - A switch the channel does not offer is refused with 422 on its field: its field on the channel object is null.

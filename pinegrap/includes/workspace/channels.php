@@ -1166,12 +1166,18 @@ function ws_channel_unarchived($channel)
  * Archives a channel, or brings it back. Asking for what already is changes
  * nothing and writes no line (ws_channel_archive_changes()).
  *
- * @param array $viewer
- * @param array $channel
- * @param bool  $archive
- * @return array ok, error
+ * A guest's link or an item's share link that would work again with the
+ * channel is ended with the bring-back, before the channel is open, unless
+ * $links is 'keep' and the person may keep them (channel_back.php). With
+ * 'ask' nothing is written while there is one: the answer's ask names them.
+ *
+ * @param array  $viewer
+ * @param array  $channel
+ * @param bool   $archive
+ * @param string $links   end | keep | ask, when it is brought back
+ * @return array ok, error, ask (ws_channel_back_ask(), with 'ask' alone)
  */
-function ws_channel_archive($viewer, $channel, $archive = true)
+function ws_channel_archive($viewer, $channel, $archive = true, $links = 'end')
 {
     if (!ws_can_manage_channel($viewer, $channel)) {
         return array('ok' => false, 'error' => lang('Only the owner of the channel can change it.'));
@@ -1189,6 +1195,14 @@ function ws_channel_archive($viewer, $channel, $archive = true)
         return array('ok' => false, 'error' => lang('There is already a channel with this name.'));
     }
 
+    $back = $archive ? null : ws_channel_back($viewer, $channel);
+
+    if ($back && ($links === 'ask') && ws_channel_back_any($back)) {
+        return array('ok' => true, 'error' => '', 'ask' => ws_channel_back_ask($channel, $back));
+    }
+
+    $ended = ($back && !ws_channel_back_kept($back, $links)) ? ws_channel_back_end($viewer, $back) : null;
+
     db("UPDATE ws_channels SET archived_at = '" . ($archive ? time() : 0) . "' WHERE id = '" . (int) $channel['id'] . "'");
 
     $actor = '<@user:' . (int) $viewer['id'] . '>';
@@ -1196,6 +1210,10 @@ function ws_channel_archive($viewer, $channel, $archive = true)
     ws_message_system($channel['id'], $archive
         ? lang(array('string' => '{var:1} archived this channel', 'vars' => $actor))
         : lang(array('string' => '{var:1} brought this channel back', 'vars' => $actor)));
+
+    if ($ended) {
+        ws_channel_back_ended_lines($viewer, $channel, $ended);
+    }
 
     return array('ok' => true, 'error' => '');
 }

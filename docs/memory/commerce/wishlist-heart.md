@@ -23,4 +23,4 @@ description: Favourite heart in the catalog widgets: catalog_wishlist / wishlist
 - Variant groups: `pg_civ_variants.js` dispatches `pg-civ-product-change` (`detail.productId`) on the form in `applyVariant()`; the hearts in that form take the new id and its busy state (`pending`) (no stale `aria-busy` when the old product's write ends). Its stamp `$_civ_v_v` is '5'.
 
 ## Tests?
-- `tests/wishlist_heart_test.php`: both passes on fake trees, the strip, the inject, pins on the offer, starters and the `applyVariant()` call, a heart in every template card loop, and the script under Node on a fake document (`module.exports = {create}`).
+- `tests/wishlist_heart_test.php`: both passes on fake trees, the strip, the inject, pins on the offer, starters and the `applyVariant()` call, a heart in the template card loops, and the script under Node on a fake document (`module.exports = {create}`).

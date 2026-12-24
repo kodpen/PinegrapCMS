@@ -649,6 +649,14 @@ function pg_panel_get_product($request, $action)
     $_pg_save_cents  = $_pg_orig_cents - $_pg_price_cents;
     $_pg_save_pct    = ($_pg_orig_cents > 0 && $_pg_save_cents > 0)
         ? (int)round(($_pg_save_cents / $_pg_orig_cents) * 100) : 0;
+    // What the visitor reads: in a market, its own prices, in its currency.
+    // The figures stay the base ones, as the layouts that read them expect.
+    $_pg_shown       = pg_product_price_shown($_pg_pid, $_pg_orig_cents, $_pg_price_cents);
+    if ($_pg_shown['market']) {
+        $_pg_has_disc = ($_pg_shown['price'] < $_pg_shown['list']) ? 1 : 0;
+        $_pg_save_pct = $_pg_has_disc ? (int)round((($_pg_shown['list'] - $_pg_shown['price']) / $_pg_shown['list']) * 100) : 0;
+    }
+    $_pg_shown_save  = $_pg_shown['list'] - $_pg_shown['price'];
     $_pg_curr        = defined('VISITOR_CURRENCY_SYMBOL') ? VISITOR_CURRENCY_SYMBOL : '$';
     $_pg_inv_tracked = !empty($product['inventory']) ? 1 : 0;
     $_pg_inv_qty     = (int)($product['inventory_quantity'] ?? 0);
@@ -664,18 +672,18 @@ function pg_panel_get_product($request, $action)
     $product['price']           = number_format($_pg_price_dec, 2, '.', '');
     $product['price_cents']     = $_pg_price_cents;
     $product['price_decimal']   = number_format($_pg_price_dec, 2, '.', '');
-    $product['price_formatted'] = pg_visitor_money($_pg_price_dec, $_pg_curr);
+    $product['price_formatted'] = pg_shown_money($_pg_shown['price'], $_pg_curr);
     $product['original_price']           = number_format($_pg_orig_dec, 2, '.', '');
     $product['original_price_cents']     = $_pg_orig_cents;
-    $product['original_price_formatted'] = pg_visitor_money($_pg_orig_dec, $_pg_curr);
+    $product['original_price_formatted'] = pg_shown_money($_pg_shown['list'], $_pg_curr);
     $product['has_discount']             = (string)$_pg_has_disc;
     $product['discount_amount']          = $_pg_save_cents > 0 ? number_format($_pg_save_cents / 100, 2, '.', '') : '';
-    $product['discount_amount_formatted']= $_pg_save_cents > 0 ? pg_visitor_money($_pg_save_cents / 100, $_pg_curr) : '';
+    $product['discount_amount_formatted']= $_pg_shown_save > 0 ? pg_shown_money($_pg_shown_save, $_pg_curr) : '';
     $product['discount_percent']         = $_pg_save_pct > 0 ? (string)$_pg_save_pct : '';
     // The variant chooser shows it where a page shows __price_formatted
     // during an offer; price_formatted stays the amount for the layouts
     // that read it.
-    $product['price_block_html']         = _pg_format_price_with_discount($_pg_orig_cents, $_pg_price_cents, $_pg_curr);
+    $product['price_block_html']         = pg_shown_price_block($_pg_shown['list'], $_pg_shown['price'], $_pg_curr);
     $product['image_url']       = $_pg_main !== '' ? pg_file_page_address($_pg_main) : '';
     $product['address_name']    = $_pg_addr;
     $product['gallery']         = $_pg_gallery;

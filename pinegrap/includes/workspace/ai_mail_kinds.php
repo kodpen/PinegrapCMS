@@ -529,7 +529,7 @@ function ws_ai_mk_bulk_input($asker, $bulk)
         $keep[] = $id;
         $was[$id] = $from . '|' . ws_ai_mk_state($record);
 
-        if (count($sample) < WS_BULK_SAMPLE) {
+        if (count($sample) < WS_BULK_ROWS) {
             $sample[] = array(
                 'label'      => (string) $record['__label'],
                 'from'       => ws_ai_mk_show('mail_state', $field, $from),
