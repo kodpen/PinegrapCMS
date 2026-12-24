@@ -431,6 +431,31 @@ function pg_order_card_from_base($base_minor, $rate)
 }
 
 /**
+ * The smallest unit some stored amounts are worked on in: the currency's
+ * step (pg_currency_minor_step()) while every one of them is whole in it,
+ * else 1. An order or an invoice of a currency without decimals that was
+ * charged in hundredths before keeps its own figures. Pure.
+ *
+ * @param int   $step     the currency's smallest unit in hundredths
+ * @param array $amounts  minor units
+ * @return int
+ */
+function pg_money_step_kept($step, $amounts)
+{
+    $step = max(1, (int) $step);
+
+    if ($step > 1) {
+        foreach ((array) $amounts as $amount) {
+            if (((int) $amount % $step) !== 0) {
+                return 1;
+            }
+        }
+    }
+
+    return $step;
+}
+
+/**
  * An amount of the order's currency in base minor units, at the order's
  * rate, taken up to the base minor unit: what a card gives up for it, or
  * what a refund of it is worth as credit. Rounding up is the inverse of

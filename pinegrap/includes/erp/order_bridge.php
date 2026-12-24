@@ -214,6 +214,7 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
     // The order discount, spread over the lines that earned it: a donation
     // takes none, but in an order placed before the site began to spare it.
     $discount = (int) ($order['discount'] ?? 0);
+    $money_step = pg_currency_minor_step(pg_order_amount_currency($order, defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : ''));
     $weights = ($discount > 0)
         ? pg_order_discount_amounts(pg_order_discount_order_lines($sharing, (int) ($order['id'] ?? 0)))
         : array();
@@ -248,12 +249,10 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
         // above than the tie-back below absorbs. Taken the same way when it
         // then meets the order's tax: an order placed while such a shop still
         // charged hundredths does not, and keeps the figures above.
-        $step = pg_currency_minor_step(pg_order_amount_currency($order, defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : ''));
-
-        if ($step > 1) {
+        if ($money_step > 1) {
             $whole = pg_tax_by_rate(array_map(function ($line) {
                 return array('amount' => $line['net'], 'rate' => $line['tax_rate']);
-            }, $taxed), $step);
+            }, $taxed), $money_step);
 
             if (array_sum($whole) === (int) ($order['tax'] ?? 0)) {
                 foreach ($whole as $index => $vat) {
@@ -262,9 +261,9 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
 
                 // The discount in whole units too, so that a line given back
                 // alone comes to a whole amount.
-                if (($discount % $step) === 0) {
-                    foreach (erp_allocate(intdiv($discount, $step), $weights) as $index => $share) {
-                        $lines[$index]['discount_amount'] = $share * $step;
+                if (($discount % $money_step) === 0) {
+                    foreach (erp_allocate(intdiv($discount, $money_step), $weights) as $index => $share) {
+                        $lines[$index]['discount_amount'] = $share * $money_step;
                     }
                 }
             }
@@ -322,7 +321,7 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
         'surcharge' => array(lang('Surcharge'), (int) ($order['surcharge'] ?? 0)),
         'installment' => array(lang('Installment Charge'), (int) ($order['installment_charges'] ?? 0)),
     );
-    $charges = erp_order_charge_lines($lines, $charged, $charges_taxed, $settle_charges ? array_keys($charged) : array());
+    $charges = erp_order_charge_lines($lines, $charged, $charges_taxed, $settle_charges ? array_keys($charged) : array(), $money_step);
 
     // What of the charges the invoice leaves to the payment.
     $charges_left = 0;
@@ -430,10 +429,24 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
  * @param array     $charges     name => [label, int kurus charged], in the order they are placed
  * @param bool|null $taxed       The charges hold tax; null asks the store (erp_shipping_taxed())
  * @param string[]  $lower       The charges that may go lower to keep the rates reachable
+ * @param int       $step        The order currency's smallest unit in hundredths: an order in whole
+ *                               units has its charges split in whole units, and none goes lower, as
+ *                               the checkout leaves them as they are (pg_order_charges_reachable())
  * @return array  name => lines in erp_order_lines() shape
  */
-function erp_order_charge_lines($item_lines, $charges, $taxed = null, $lower = array())
+function erp_order_charge_lines($item_lines, $charges, $taxed = null, $lower = array(), $step = 1)
 {
+    if ((int) $step > 1) {
+        $goods = erp_money_in_units((array) $item_lines, array('line_total', 'discount_amount', 'tax_total'), (int) $step);
+        $whole = erp_money_in_units($charges, array(1), (int) $step);
+
+        if (($goods !== null) && ($whole !== null)) {
+            return array_map(function ($lines) use ($step) {
+                return erp_money_from_units($lines, array('unit_price', 'tax_total', 'line_total'), (int) $step);
+            }, erp_order_charge_lines($goods, $whole, $taxed));
+        }
+    }
+
     $out = array();
     $any = false;
 

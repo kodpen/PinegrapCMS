@@ -187,12 +187,30 @@ function erp_return_lines_left(array $lines)
  * a credit quantity typed by hand out of step with the goods at its VAT rate
  * (erp_return_credit_refusal()).
  *
+ * A sale in a currency without decimals ($step 100) whose lines are whole is
+ * worked out in whole units, every rounding and what is left over included.
+ *
  * @param array $parent_lines  from erp_returnable_lines()
  * @param array $quantities    line id => quantity
+ * @param int   $step          pg_currency_minor_step() of the sale's currency
  * @return array ['lines' => array, 'totals' => array, 'is_full' => bool, 'error' => string]
  */
-function erp_return_build($parent_lines, $quantities)
+function erp_return_build($parent_lines, $quantities, $step = 1)
 {
+    if ((int) $step > 1) {
+        $fields = array('unit_price', 'line_total', 'discount_amount', 'tax_total', 'tax2_amount', 'withholding_amount');
+        $units = erp_money_in_units($parent_lines, array_merge($fields,
+            array('returned_line_total', 'returned_discount', 'returned_tax', 'returned_tax2', 'returned_withholding')), (int) $step);
+
+        if ($units !== null) {
+            $built = erp_return_build($units, $quantities);
+            $built['lines'] = erp_money_from_units($built['lines'], $fields, (int) $step);
+            $built['totals'] = erp_money_from_units(array($built['totals']), array_keys($built['totals']), (int) $step)[0];
+
+            return $built;
+        }
+    }
+
     // Judged at the four places a line's quantity is stored with: 0.00001
     // passed as above zero and was stored as 0, a numbered return that gave
     // nothing back.
@@ -730,7 +748,7 @@ function erp_invoice_return($data)
     }
 
     $parent_lines = erp_returnable_lines($parent_id);
-    $built = erp_return_build($parent_lines, (array) ($data['quantities'] ?? array()));
+    $built = erp_return_build($parent_lines, (array) ($data['quantities'] ?? array()), pg_currency_minor_step($parent['currency']));
 
     if ($built['error'] !== '') {
         return $fail($built['error']);
@@ -770,7 +788,7 @@ function erp_invoice_return($data)
     }
 
     $parent_lines = erp_returnable_lines($parent_id);
-    $built = erp_return_build($parent_lines, (array) ($data['quantities'] ?? array()));
+    $built = erp_return_build($parent_lines, (array) ($data['quantities'] ?? array()), pg_currency_minor_step($parent['currency']));
 
     if ($built['error'] !== '') {
         erp_tx_rollback();

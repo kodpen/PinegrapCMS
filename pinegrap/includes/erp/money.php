@@ -698,6 +698,57 @@ function erp_base_amount_fits($kurus, $exchange_rate)
 }
 
 /**
+ * Rows of money in whole units of a currency without decimals: the figures
+ * named in $fields divided by its smallest unit, so that what is worked out
+ * on them is whole (erp_money_from_units() takes it back). Null when a figure
+ * is not whole: the document was written in hundredths and keeps them.
+ *
+ * @param array    $rows    key => row
+ * @param string[] $fields  the money fields; one a row does not hold is passed over
+ * @param int      $step    pg_currency_minor_step() of the rows' currency
+ * @return array|null
+ */
+function erp_money_in_units($rows, $fields, $step)
+{
+    foreach ($rows as $key => $row) {
+        foreach ($fields as $field) {
+            if (!isset($row[$field])) {
+                continue;
+            }
+
+            if (((int) $row[$field] % $step) !== 0) {
+                return null;
+            }
+
+            $rows[$key][$field] = intdiv((int) $row[$field], $step);
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * Rows worked out in whole units back in hundredths (erp_money_in_units()).
+ *
+ * @param array    $rows
+ * @param string[] $fields
+ * @param int      $step
+ * @return array
+ */
+function erp_money_from_units($rows, $fields, $step)
+{
+    foreach ($rows as $key => $row) {
+        foreach ($fields as $field) {
+            if (isset($row[$field])) {
+                $rows[$key][$field] = (int) $row[$field] * $step;
+            }
+        }
+    }
+
+    return $rows;
+}
+
+/**
  * A line's amount from its unit price and quantity.
  *
  * Quantities are decimals (1.5 metres), so this is the module's one
