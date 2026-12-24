@@ -709,20 +709,18 @@ function pg_sw_address_runs_script($html)
 // The format a date takes when the design gives none. The software writes
 // dates as the classic screens do, in the order the site reads them
 // (DATE_FORMAT); a language file changes the shape by translating these
-// PHP date() formats (tr.json: "j/n/Y g:i A" → "d.m.Y H:i"). '' for anything
-// that is not a date.
-function pg_sw_default_date_format($type)
+// PHP date() formats (tr.json: "j/n/Y" → "d.m.Y"). The time beside a day is
+// on the site's clock; $time_format (TIME_FORMAT when null) is
+// pg_time_format_code()'s. '' for anything that is not a date.
+function pg_sw_default_date_format($type, $time_format = null)
 {
-    // A page served in another language writes dates that language's way.
+    if (!in_array($type, array('date', 'date and time'), true)) return '';
+    // A page served in another language writes dates that language's way,
+    // with a 24-hour clock.
     $locale = function_exists('pg_tr_locale') ? pg_tr_locale('date') : '';
-    if ($locale !== '') {
-        if ($type === 'date')          return $locale;
-        if ($type === 'date and time') return $locale . ' H:i';
-    }
-    $us = (defined('DATE_FORMAT') && DATE_FORMAT == 'month_day');
-    if ($type === 'date')          return $us ? lang('n/j/Y') : lang('j/n/Y');
-    if ($type === 'date and time') return $us ? lang('n/j/Y g:i A') : lang('j/n/Y g:i A');
-    return '';
+    if ($locale !== '') return ($type === 'date') ? $locale : $locale . ' H:i';
+    $day = (defined('DATE_FORMAT') && DATE_FORMAT == 'month_day') ? lang('n/j/Y') : lang('j/n/Y');
+    return ($type === 'date') ? $day : $day . ' ' . pg_time_format_code($time_format);
 }
 
 // An element marked pg-hide-if-empty is dropped when it came out empty, so
