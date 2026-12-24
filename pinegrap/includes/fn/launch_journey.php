@@ -25,6 +25,9 @@
  * - kvkk_text        bool, a personal-data text is set (pg_legal_kvkk_settings())
  * - consent_enabled  bool, pg_consent_enabled()
  * - legal_documents  bool, a shop's legal documents (pg_legal_documents_enabled())
+ * - seller_address   the organization's address on those documents, the packing
+ *                    slip and the order print: empty, sample or typed
+ *                    (pg_organization_address_state())
  * - legal_later      list of names, the legal pages a "Describe it" plan left
  *                    for later that the site still lacks (pg_site_legal_later_left())
  * - collects_data    bool, a form or the shop collects personal data
@@ -65,6 +68,8 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
 
 /**
  * How long the first week lasts after going live, in seconds.
@@ -426,6 +431,16 @@ function pg_launch_journey_rule($key, $facts, $purpose)
                 $collects = (pg_launch_journey_purpose($purpose) === 'shop') || ($has('collects_data') && $facts['collects_data']);
 
                 return pg_launch_journey_answer('todo', $collects ? 'blocker' : 'warning', 'no_personal_data_text');
+            }
+
+            // The contract, the packing slip and the order print name the
+            // seller's address: nobody typed one, or a sample is still there.
+            $is_shop = (pg_launch_journey_purpose($purpose) === 'shop') || ($has('shop') && $facts['shop']);
+
+            if ($is_shop && $has('seller_address') && ($facts['seller_address'] !== 'typed')) {
+                $on_contract = $has('legal_documents') && $facts['legal_documents'];
+
+                return pg_launch_journey_answer('todo', $on_contract ? 'blocker' : 'warning', ($facts['seller_address'] === 'sample') ? 'sample_address' : 'no_address');
             }
 
             if ($has('consent_enabled') && !$facts['consent_enabled']) {
@@ -935,6 +950,10 @@ function pg_launch_journey_step_url($row)
         return '#settings/privacy/pgset-cookies';
     }
 
+    if (($row['key'] === 'legal') && in_array($reason, array('no_address', 'sample_address'), true)) {
+        return '#settings/general/pgset-organization';
+    }
+
     return pg_launch_journey_step_face($row['key'])['url'];
 }
 
@@ -1009,6 +1028,8 @@ function pg_launch_journey_step_line($row, $facts)
         'mail:not_sending'                 => lang('No way to send e-mail is set'),
         'legal:'                           => lang('The legal texts are in place'),
         'legal:no_personal_data_text'      => lang('No personal-data text is set'),
+        'legal:no_address'                 => pg_organization_address_line('empty'),
+        'legal:sample_address'             => pg_organization_address_line('sample'),
         'legal:no_consent'                 => lang('Cookie consent is off'),
         'legal:no_legal_documents'         => lang('Checkout documents are off'),
         'search_open:'                     => lang('Search engines may index the site'),

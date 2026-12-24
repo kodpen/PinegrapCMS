@@ -235,6 +235,10 @@ function pg_launch_journey_facts($user, $purpose)
     $facts['kvkk_text'] = (pg_legal_kvkk_settings()['url'] !== '');
     $facts['consent_enabled'] = pg_consent_enabled();
     $facts['legal_documents'] = pg_legal_documents_enabled();
+    $address = pg_organization_address();
+    if ($address !== null) {
+        $facts['seller_address'] = pg_organization_address_state($address);
+    }
     // The legal pages a "Describe it" plan left for later, while the site
     // still lacks them (site-plan-legal-run.md).
     $later = json_decode((string) pg_config_text(PG_LAUNCH_JOURNEY_ROW), true);

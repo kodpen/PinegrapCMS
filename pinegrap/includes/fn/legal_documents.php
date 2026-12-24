@@ -1053,14 +1053,16 @@ function pg_legal_document_seller()
 
     $email = $constant('ECOMMERCE_EMAIL_ADDRESS');
 
+    $address = pg_legal_document_address(array(
+        $constant('ORGANIZATION_ADDRESS_1'),
+        $constant('ORGANIZATION_ADDRESS_2'),
+        array($constant('ORGANIZATION_ZIP_CODE'), $constant('ORGANIZATION_CITY'), $constant('ORGANIZATION_STATE')),
+    ));
+
     return array(
         'name'       => $constant('ORGANIZATION_NAME'),
-        'address'    => pg_legal_document_address(array(
-            $constant('ORGANIZATION_ADDRESS_1'),
-            $constant('ORGANIZATION_ADDRESS_2'),
-            array($constant('ORGANIZATION_ZIP_CODE'), $constant('ORGANIZATION_CITY'), $constant('ORGANIZATION_STATE')),
-            $constant('ORGANIZATION_COUNTRY'),
-        )),
+        // The country alone is no address.
+        'address'    => ($address !== '') ? pg_legal_document_address(array($address, $constant('ORGANIZATION_COUNTRY'))) : '',
         'email'      => ($email !== '') ? $email : $constant('EMAIL_ADDRESS'),
         'tax_office' => $constant('ERP_SELLER_TAX_OFFICE'),
         'tax_number' => $constant('ERP_SELLER_VKN'),
