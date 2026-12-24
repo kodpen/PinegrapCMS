@@ -470,7 +470,9 @@ function pg_whatsapp_form_message($page_id, $form_id)
 
     list($name, $language) = array_pad(explode('|', $setting['template'], 2), 2, '');
     $template = pg_whatsapp_template_find($name, $language);
-    $filled = pg_whatsapp_message_components($template, $setting['vars'], $values);
+    $filled = pg_staff_lang(function () use ($template, $setting, $values) {
+        return pg_whatsapp_message_components($template, $setting['vars'], $values);
+    });
 
     if (!$filled['ok']) {
         if (function_exists('log_activity')) {

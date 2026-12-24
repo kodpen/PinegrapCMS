@@ -310,7 +310,7 @@ function pg_comment_own_delete($facts)
         db_q("DELETE FROM files WHERE id = ?", array($file_id));
         @unlink(FILE_DIRECTORY_PATH . '/' . $file_name);
         pg_image_derivative_forget(array($file_id));
-        log_activity(lang(array('string' => 'file attachment ({var:1}) was deleted because a comment on page ({var:2}) was deleted',
+        log_activity(pg_log_lang(array('string' => 'file attachment ({var:1}) was deleted because a comment on page ({var:2}) was deleted',
             'vars' => array($file_name, get_page_name((int) $comment['page_id'])))));
     }
 

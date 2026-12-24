@@ -884,7 +884,16 @@ function pg_volunteer_move(array $programme, array $volunteer, $to, $user_id)
 
     // One log line for the coordinator's move and the volunteer's own.
     $name = (string) ($volunteer['name'] ?? trim(($volunteer['first_name'] ?? '') . ' ' . ($volunteer['last_name'] ?? '')));
-    log_activity('volunteer "' . $name . '" of programme "' . $programme['name'] . '" was moved to ' . $to . (((int) $user_id > 0) ? '' : ' by themselves'));
+    log_activity(pg_staff_lang(function () use ($name, $programme, $to, $user_id) {
+        $labels = array('active' => lang('Active'), 'paused' => lang('Paused'), 'left' => lang('Has left'));
+
+        return lang(array(
+            'string' => ((int) $user_id > 0)
+                ? 'volunteer "{var:1}" of programme "{var:2}" was moved to "{var:3}"'
+                : 'volunteer "{var:1}" of programme "{var:2}" moved to "{var:3}" by themselves',
+            'vars'   => array($name, $programme['name'], $labels[$to] ?? $to),
+        ));
+    }));
 
     if ($volunteer['state'] === 'applied') {
         pg_volunteer_announce('volunteer.approved', (int) $volunteer['id']);

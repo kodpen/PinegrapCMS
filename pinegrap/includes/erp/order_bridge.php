@@ -1374,7 +1374,7 @@ function erp_invoice_from_order_locked($order_id, $options = array())
         'exchange_rate_date' => $rate_date,
         'exchange_rate_source' => $money['source'],
         'doc_date' => $issue_date,
-        'description' => $numbered['full'] . ' - ' . lang('Gift Card'),
+        'description' => $numbered['full'] . ' - ' . pg_log_lang(array('string' => 'Gift Card')),
         'created_by' => (int) ($options['created_by'] ?? 0),
     ))) {
         $error = erp_db_error();

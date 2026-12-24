@@ -105,7 +105,7 @@ function submit_order($type) {
         // If there is an incomplete recipient, show error.
         if ($incomplete_recipient_id) {
             $message = lang('Sorry, your order could not be completed because the shipping info is incomplete. Please update the shipping info below.');
-            log_activity($message);
+            log_activity(pg_log_lang(array('string' => 'Sorry, your order could not be completed because the shipping info is incomplete. Please update the shipping info below.')));
 
             // If the customer came from order preview, then send customer to shipping address page.
             if ($type == 'order preview') {
@@ -144,7 +144,7 @@ function submit_order($type) {
 
             $message = lang('Sorry, your order could not be completed because the billing info is incomplete. Please update the billing info below.');
 
-            log_activity($message);
+            log_activity(pg_log_lang(array('string' => 'Sorry, your order could not be completed because the billing info is incomplete. Please update the billing info below.')));
 
             // If the customer came from order preview, then send customer to billing info page.
             if ($type == 'order preview') {

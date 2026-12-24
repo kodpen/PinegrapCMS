@@ -656,7 +656,7 @@ function pg_form_payment_start($page_id, $record_id, $reference_code, $check, $c
     $order_id = pg_form_payment_order_write($record_id, $check['fee'], pg_form_payment_contact($contact, $email, $user_id));
 
     if ($order_id <= 0) {
-        log_activity('The fee order of submitted form ' . $reference_code . ' could not be written.');
+        log_activity(pg_log_lang(array('string' => 'The fee order of submitted form {var:1} could not be written.', 'vars' => array($reference_code))));
         output_error(lang('The payment could not be started. Please try again later.'));
     }
 
@@ -924,7 +924,7 @@ function pg_form_payment_finish($order, $method, $transaction_id, $status, $paid
     $result = pg_order_complete_from_payment((int) $order['id'], $status, $paid, $key);
 
     if ($result['status'] === 'refused') {
-        log_activity('The fee order ' . (int) $order['id'] . ' of a submitted form was paid but not completed: ' . $result['reason'], 'SYSTEM');
+        log_activity(pg_log_lang(array('string' => 'The fee order {var:1} of a submitted form was paid but not completed: {var:2}', 'vars' => array((int) $order['id'], $result['reason']))), 'SYSTEM');
     }
 
     return array('outcome' => 'complete', 'status' => $status);

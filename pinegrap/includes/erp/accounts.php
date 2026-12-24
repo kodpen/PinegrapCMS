@@ -942,7 +942,7 @@ function erp_account_for_contact($contact_id, $created_by = 0, $order = null, &$
         erp_account_keep_taxpayer_answer((int) $result['id'], $registered);
 
         if ((string) $data['title'] !== $typed_title) {
-            log_activity(lang(array(
+            log_activity(pg_log_lang(array(
                 'string' => 'erp account ({var:1}) was opened under the name GİB registers for its tax number instead of {var:2}',
                 'vars' => array((string) $data['title'], $typed_title),
             )));
@@ -1425,11 +1425,11 @@ function erp_account_contact_log($account_id, $before, $after)
     }
 
     if ((int) $before > 0) {
-        log_activity(lang(array('string' => 'contact #{var:1} was unlinked from erp account #{var:2}', 'vars' => array((int) $before, (int) $account_id))));
+        log_activity(pg_log_lang(array('string' => 'contact #{var:1} was unlinked from erp account #{var:2}', 'vars' => array((int) $before, (int) $account_id))));
     }
 
     if ((int) $after > 0) {
-        log_activity(lang(array('string' => 'contact #{var:1} was linked to erp account #{var:2}', 'vars' => array((int) $after, (int) $account_id))));
+        log_activity(pg_log_lang(array('string' => 'contact #{var:1} was linked to erp account #{var:2}', 'vars' => array((int) $after, (int) $account_id))));
     }
 }
 

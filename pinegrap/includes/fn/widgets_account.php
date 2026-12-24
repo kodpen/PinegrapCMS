@@ -3229,7 +3229,7 @@ function pg_account_email_send_welcome($user_id, $type, $widget_id)
     $set = pg_account_email_setting($type, 'welcome', $widget_id);
     if ($set['page_id'] <= 0) {
         if ($set['chosen'] > 0) {
-            log_activity(lang('The welcome e-mail was not sent because its page is no longer available.'));
+            log_activity(pg_log_lang(array('string' => 'The welcome e-mail was not sent because its page is no longer available.')));
         }
         return false;
     }
@@ -3288,7 +3288,7 @@ function pg_account_email_send_reset($user_id, $to, $link, $token, $set)
         'set_password_url' => (string)$link,
     ));
     if (!pg_account_email_has_link($body, $token)) {
-        log_activity(lang('The password reset e-mail page shows no set password link, so the built-in e-mail was sent.'));
+        log_activity(pg_log_lang(array('string' => 'The password reset e-mail page shows no set password link, so the built-in e-mail was sent.')));
         return false;
     }
 

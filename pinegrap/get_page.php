@@ -354,7 +354,7 @@ if (pg_page_put_away($folder_id, $folder_archived))
 {
 	// A visitor without a session has no username; log_activity() then takes
 	// the signed-in user's name itself or leaves it empty.
-	log_activity(lang(array('string'=>'access denied to archived page ({var:1})','vars'=>$page_name)), isset($_SESSION['sessionusername']) ? (string) $_SESSION['sessionusername'] : '');
+	log_activity(pg_log_lang(array('string'=>'access denied to archived page ({var:1})','vars'=>$page_name)), isset($_SESSION['sessionusername']) ? (string) $_SESSION['sessionusername'] : '');
 	output_error(lang('The page that you requested is no longer available because it has been archived.'), 410);
 }
 // Automatic language redirect (includes/fn/language_redirect.php): the first
@@ -501,7 +501,7 @@ case 'private':
 		// If the user's private access to this folder has expired, then log activity and output error.
 		if ($access_check['expired'] == true)
 		{
-			log_activity(lang(array('string'=>'access denied to private page ({var:1}) because user\'s access had expired','vars'=>$page_name)), $_SESSION['sessionusername']);
+			log_activity(pg_log_lang(array('string'=>'access denied to private page ({var:1}) because user\'s access had expired','vars'=>$page_name)), $_SESSION['sessionusername']);
 			pg_sign_in_refused_page($folder_id);
 			output_error(pg_order_access_ended_way(pg_order_access_ended_message($folder_id, USER_ID), $folder_id), 403);
 			// Otherwise if the user just doesn't have private access to this folder, then log activity and output error.
@@ -509,7 +509,7 @@ case 'private':
 		}
 		else if ($access_check['access'] == false)
 		{
-			log_activity(lang(array('string'=>'access denied to private page ({var:1})','vars'=>$page_name)), $_SESSION['sessionusername']);
+			log_activity(pg_log_lang(array('string'=>'access denied to private page ({var:1})','vars'=>$page_name)), $_SESSION['sessionusername']);
 			pg_sign_in_refused_page($folder_id);
 			output_error(pg_order_access_refused_html(pg_order_access_sales($folder_id)), 403);
 		}
@@ -3513,5 +3513,5 @@ if ((VISITOR_TRACKING == true) && !$pg_panel_preview && !$pg_popup_frame)
 // be shown as soon as possible and then the logging can be completed after that.
 if ($access_control_type == 'private')
 {
-	log_activity(lang('User viewed private page.') . "\n" . "\n" . URL_SCHEME . HOSTNAME . REQUEST_URL);
+	log_activity(pg_log_lang(array('string' => 'User viewed private page.')) . "\n" . "\n" . URL_SCHEME . HOSTNAME . REQUEST_URL);
 }

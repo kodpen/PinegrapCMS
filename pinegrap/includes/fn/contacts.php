@@ -2394,7 +2394,7 @@ function pg_contact_quick_save($user_id, $first_name, $last_name, $mobile_phone 
     }
 
     if (function_exists('log_activity')) {
-        log_activity(lang(array('string' => 'user ({var:1}) completed their address book details', 'vars' => (string) $user['user_username'])), (string) $user['user_username']);
+        log_activity(pg_log_lang(array('string' => 'user ({var:1}) completed their address book details', 'vars' => (string) $user['user_username'])), (string) $user['user_username']);
     }
 
     return array('ok' => true, 'error' => '');
