@@ -318,6 +318,40 @@ function ws_task_reader_today()
 }
 
 /**
+ * Task rows with what ws_task_brief() reads beside the row handed in, read
+ * for all of them at once: the time spent, the open tasks they wait for,
+ * the proposals waiting, labels, files, fields and parents.
+ *
+ * @param array[] $rows ws_tasks rows
+ * @return array[]
+ */
+function ws_tasks_with_parts($rows)
+{
+    $rows = (array) $rows;
+    $ids = array_map('intval', array_column($rows, 'id'));
+    $times = ws_task_time_totals($ids);
+    $blockers = ws_task_links_open_map($ids);
+    $waiting = ws_task_delegation_waiting_map($ids);
+    $labels = ws_task_labels_map($ids);
+    ws_task_app_names(array_column($rows, 'app_id'));
+    $files = ws_task_files_count_map($ids);
+    $parents = ws_subtask_live_parents($rows);
+    $rows = ws_tasks_with_field_lines($rows);
+
+    foreach ($rows as $index => $row) {
+        $task_id = (int) $row['id'];
+        $rows[$index]['_ws_time'] = $times[$task_id] ?? 0;
+        $rows[$index]['_ws_blockers'] = $blockers[$task_id] ?? array();
+        $rows[$index]['_ws_waiting'] = $waiting[$task_id] ?? 0;
+        $rows[$index]['_ws_labels'] = $labels[$task_id] ?? array();
+        $rows[$index]['_ws_files'] = $files[$task_id] ?? 0;
+        $rows[$index]['_ws_parents'] = $parents;
+    }
+
+    return $rows;
+}
+
+/**
  * The shape a task has in lists, on the board and in the API.
  *
  * @param array $task
@@ -1927,14 +1961,7 @@ function ws_tasks_list($viewer, $filters, &$more = null)
     }
 
     $assignees = ws_task_assignees_map($ids);
-    $times = ws_task_time_totals($ids);
-    $blockers = ws_task_links_open_map($ids);
-    $waiting = ws_task_delegation_waiting_map($ids);
-    $labels = ws_task_labels_map($ids);
-    ws_task_app_names(array_column($rows, 'app_id'));
-    $files = ws_task_files_count_map($ids);
-    $parents = ws_subtask_live_parents($rows);
-    $rows = ws_tasks_with_field_lines($rows);
+    $rows = ws_tasks_with_parts($rows);
     $out = array();
     $read = 0;
 
@@ -1946,12 +1973,6 @@ function ws_tasks_list($viewer, $filters, &$more = null)
             continue;
         }
 
-        $row['_ws_time'] = $times[$task_id] ?? 0;
-        $row['_ws_blockers'] = $blockers[$task_id] ?? array();
-        $row['_ws_waiting'] = $waiting[$task_id] ?? 0;
-        $row['_ws_labels'] = $labels[$task_id] ?? array();
-        $row['_ws_files'] = $files[$task_id] ?? 0;
-        $row['_ws_parents'] = $parents;
         $row['_ws_today'] = (string) ($filters['today'] ?? '');
 
         $brief = ws_task_brief($row, $assignees[$task_id] ?? array());
@@ -2419,6 +2440,7 @@ function ws_task_card_html($viewer, $task, $assignees)
                 </div>
             </div>
             ' . ws_task_label_chips_html($brief['labels']) . '
+            ' . ws_task_field_badges_html($brief['field_line']) . '
             ' . $progress . '
             <div class="ws-card-pills">' . $status_pill . $priority_pill . '</div>
             <div class="ws-card-foot">' . $buttons . '</div>

@@ -33720,12 +33720,15 @@
             title.appendChild(document.createTextNode(task.title));
             main.appendChild(title);
 
-            // The labels as tone chips under the title (workspace_task_labels.js).
-            var labels = window.PGWsTaskLabels ? window.PGWsTaskLabels.chips(task.labels, 3, t('lb_labels')) : null;
+            // The labels as tone chips under the title (workspace_task_labels.js),
+            // then its fields' badges on the same line, which wraps.
+            var marks = el('div', 'ws-row-labels');
 
-            if (labels) {
-                labels.classList.add('ws-row-labels');
-                main.appendChild(labels);
+            put(marks, window.PGWsTaskLabels ? window.PGWsTaskLabels.chips(task.labels, 3, t('lb_labels')) : null);
+            put(marks, parts.fields(task, helpers));
+
+            if (marks.firstChild) {
+                main.appendChild(marks);
             }
 
             var sub = el('div', 'ws-row-sub');

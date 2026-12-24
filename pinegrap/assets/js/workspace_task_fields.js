@@ -21,8 +21,10 @@
  *     menu with Rename, Choices, Move up, Move down, Delete the field), and
  *     at its foot "Add a field". A bottom sheet at phone width.
  *   PGWsTaskFields.cardLine(parts)
- *     The Board card's badges of the fields marked "On the card", one a
- *     field.
+ *     The badges of the fields marked "On the card", one a field, on a
+ *     Board card and on a list row. The task card message has the same
+ *     ones from the server, ws_task_field_badges_html(): a change of one is
+ *     a change of both.
  *
  * A value is written with ws_task_field_value (the task's own write path),
  * fields with ws_task_fields, ws_task_field_save, ws_task_field_move and
