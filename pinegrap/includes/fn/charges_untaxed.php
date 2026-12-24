@@ -1,0 +1,507 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The shipping of a buyer who pays no tax. Where a shop's charges hold their
+ * tax (pg_order_charges_taxed()), a recipient whose goods are all without tax
+ * - the tax-exempt box, a reverse charge, an address in no tax zone and on no
+ * list in use - is charged the shipping without the tax inside it: what the
+ * invoice of a buyer in the shop's own country shows as its net for the same
+ * goods. The cart keeps the cost as the method gives it (ship_tos), as the
+ * buyer's tax may change until the order is placed; every total asks
+ * pg_order_shipping_costs(), and the placed order keeps what was charged
+ * (pg_order_shipping_costs_store()).
+ *
+ * The card surcharge and the instalment charge are a share of what is paid.
+ * That amount is without tax for such a buyer, so they are too, and nothing
+ * is taken out of them.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+// The settings text that keeps when the checkout first held an order
+// with a part of its shipping without tax (pg_order_shipping_apart()).
+define('PG_SHIPPING_APART_SINCE', 'shipping_apart_since');
+
+/**
+ * A charge without the tax it holds, as the order's invoice splits it at
+ * these goods (erp_order_charge_lines()): shared between their rates, the tax
+ * of each taken with its goods on their sum. Pure.
+ *
+ * @param int   $gross  minor units, tax inside
+ * @param array $lines  key => ['amount' => int after the order discount, 'rate' => the shop's own rate]
+ * @param bool  $settle the checkout keeps each rate's total reachable (pg_order_charges_settle_rates())
+ * @param int   $step   the order currency's smallest unit in hundredths
+ * @return int
+ */
+function pg_charge_without_tax($gross, array $lines, $settle = false, $step = 1)
+{
+    $gross = (int) $gross;
+    $step = max(1, (int) $step);
+
+    if ($gross <= 0) {
+        return $gross;
+    }
+
+    if ($step > 1) {
+        $whole = (($gross % $step) === 0);
+
+        foreach ($lines as $key => $line) {
+            $whole = $whole && (((int) $line['amount'] % $step) === 0);
+            $lines[$key]['amount'] = (int) round((int) $line['amount'] / $step);
+        }
+
+        return $whole
+            ? pg_charge_without_tax(intdiv($gross, $step), $lines) * $step
+            : min($gross, (int) pg_round_to_step(pg_charge_without_tax((int) round($gross / $step), $lines) * $step, $step));
+    }
+
+    if ($settle) {
+        $gross = pg_order_charges_reachable($lines, 0, array('shipping' => $gross))['shipping'];
+    }
+
+    $taxes = pg_tax_by_rate($lines);
+    $goods = array();
+    $groups = array();
+
+    foreach ($lines as $key => $line) {
+        $rate = max(0, (float) $line['rate']);
+        $group = number_format($rate, 3, '.', '');
+        $goods[$group]['net'] = ($goods[$group]['net'] ?? 0) + (int) $line['amount'];
+        $goods[$group]['total'] = ($goods[$group]['total'] ?? 0) + (int) $line['amount'] + (int) $taxes[$key];
+
+        if ((int) $line['amount'] > 0) {
+            $groups[$group] = array('rate' => $rate, 'net' => ($groups[$group]['net'] ?? 0) + (int) $line['amount'], 'total' => 0);
+        }
+    }
+
+    if (!$groups) {
+        return $gross;
+    }
+
+    foreach (array_keys($groups) as $group) {
+        $groups[$group]['total'] = $goods[$group]['total'];
+    }
+
+    $net = 0;
+
+    foreach (pg_order_charge_shares($gross, $groups) as $group => $share) {
+        $rate = $groups[$group]['rate'];
+
+        if (($rate <= 0) || ($share <= 0)) {
+            $net += $share;
+            continue;
+        }
+
+        $part = pg_tax_rate_amount($share, $rate) ?? (int) round($share * 100 / (100 + $rate));
+        $amount = pg_tax_rate_amount($groups[$group]['total'] + $share, $rate);
+        $move = ($amount === null) ? 0 : ($amount - $goods[$group]['net'] - $part);
+
+        if ((abs($move) <= 2) && ($part + $move >= 0) && ($part + $move <= $share)) {
+            $part += $move;
+        }
+
+        $net += $part;
+    }
+
+    return $net;
+}
+
+/**
+ * Whether goods sent to this address are without tax for this buyer: the
+ * whole order is exempt, the reverse charge holds for the address, or it is
+ * outside the shop's tax area. A zone of 0 % and an address not known yet are
+ * none of them. Pure.
+ *
+ * @param string   $mode         pg_vat_order_tax_mode()
+ * @param int      $ship_to_id
+ * @param string   $country      ISO code of the address
+ * @param string   $state
+ * @param string   $site_country ISO code of the shop
+ * @param callable $in_area      (country, state) => bool, a rate stands for it
+ * @return bool
+ */
+function pg_recipient_pays_no_tax($mode, $ship_to_id, $country, $state, $site_country, callable $in_area)
+{
+    if ($mode === 'exempt') {
+        return true;
+    }
+
+    $country = strtoupper(trim((string) $country));
+
+    if ($country === '') {
+        return false;
+    }
+
+    if (($mode === 'reverse_charge') && pg_vat_line_reverse_charged($ship_to_id, $country, $site_country)) {
+        return true;
+    }
+
+    return ($country !== strtoupper(trim((string) $site_country))) && !$in_area($country, (string) $state);
+}
+
+/**
+ * The addresses the page shows in place of the stored ones: the express order
+ * form's, which reach ship_tos only with the order. update_order_item_taxes()
+ * hands over the ones it took the tax on.
+ *
+ * @param array|null $addresses ship_to_id => [country, state]; null reads them
+ * @return array
+ */
+function pg_order_tax_addresses($addresses = null)
+{
+    static $kept = array();
+
+    if ($addresses !== null) {
+        $kept = (array) $addresses;
+    }
+
+    return $kept;
+}
+
+/**
+ * The recipients of an open order who pay no tax, each with what the tax is
+ * taken out of a charge by: its goods charged today, after their share of the
+ * order discount, at the shop's own rates (pg_shop_own_tax_state()).
+ *
+ * @param int        $order_id
+ * @param array|null $addresses ship_to_id => [country, state] in place of the stored ones;
+ *                              null: pg_order_tax_addresses()
+ * @param int|null   $discount  the order discount, minor units; null: the visitor's cart's
+ * @return array ship_to_id => ['lines' => array, 'settle' => bool, 'step' => int];
+ *               empty where the shop's charges hold no tax
+ */
+function pg_order_untaxed_recipients($order_id, $addresses = null, $discount = null)
+{
+    $order_id = (int) $order_id;
+
+    if (($order_id < 1) || !pg_tax_switched_on() || !pg_order_charges_taxed()) {
+        return array();
+    }
+
+    $own = pg_shop_own_tax_state();
+
+    // A shop without a rate of its own has no tax to take out.
+    if ($own['zone_rate'] === false) {
+        return array();
+    }
+
+    $order = db_item("SELECT status, tax_exempt" . (pg_vat_order_ready() ? ', vat_id' : '') . " FROM orders WHERE id = '" . $order_id . "'");
+
+    if (!is_array($order) || ((string) $order['status'] !== 'incomplete')) {
+        return array();
+    }
+
+    $addresses = ($addresses === null) ? pg_order_tax_addresses() : $addresses;
+    $mode = pg_vat_order_tax_mode($order['tax_exempt'], (string) ($order['vat_id'] ?? ''));
+    $today = date('Y-m-d');
+    $untaxed = array();
+
+    foreach ((array) db_items("SELECT id, country, state FROM ship_tos WHERE order_id = '" . $order_id . "'") as $ship_to) {
+        $address = $addresses[(int) $ship_to['id']] ?? $ship_to;
+
+        if (pg_recipient_pays_no_tax($mode, (int) $ship_to['id'], (string) ($address['country'] ?? ''), (string) ($address['state'] ?? ''),
+            (string) pg_erp_store_country(), function ($country, $state) use ($today) {
+                return pg_tax_rate_for_buyer_address($country, $state, $today) !== false;
+            })) {
+            $untaxed[(int) $ship_to['id']] = array();
+        }
+    }
+
+    if (!$untaxed) {
+        return array();
+    }
+
+    $clearcommerce = defined('ECOMMERCE_CREDIT_DEBIT_CARD') && ECOMMERCE_CREDIT_DEBIT_CARD
+        && defined('ECOMMERCE_PAYMENT_GATEWAY') && (ECOMMERCE_PAYMENT_GATEWAY == 'ClearCommerce');
+    $lines = array();
+
+    foreach ((array) db_items("SELECT order_items.id, order_items.ship_to_id, order_items.price, order_items.quantity, order_items.recurring_start_date,
+            products.taxable, products.tax_rate, products.recurring, products.start, products.selection_type" . pg_shop_tax_class_sql('products.') . "
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE order_items.order_id = '" . $order_id . "'" . pg_order_item_active_sql() . "
+        ORDER BY order_items.id") as $item) {
+        if (!pg_order_line_charged_today($item['recurring'], $item['recurring_start_date'], $item['start'], $today, $clearcommerce)) {
+            continue;
+        }
+
+        $lines[(int) $item['id']] = array(
+            'amount' => (int) $item['price'] * max(1, (int) $item['quantity']),
+            'rate' => pg_order_line_tax_rate(true, $item['taxable'], pg_shop_own_product_rate($own, $item['tax_rate'], (string) ($item['tax_class'] ?? 'standard')), $own['zone_rate']),
+            'donation' => ($item['selection_type'] === 'donation'),
+            'ship_to_id' => (int) $item['ship_to_id'],
+        );
+    }
+
+    if ($discount === null) {
+        $discount = ((int) ($_SESSION['ecommerce']['order_id'] ?? 0) === $order_id) ? ($_SESSION['ecommerce']['order_discount'] ?? 0) : 0;
+    }
+
+    $discount = pg_order_charged_discount($discount, min(array_sum(array_column($lines, 'amount')), array_sum(pg_order_discount_amounts($lines))));
+
+    foreach (pg_order_discount_shares($discount, $lines) as $id => $share) {
+        $lines[$id]['amount'] -= (int) $share;
+    }
+
+    $settle = pg_order_charges_settle_rates();
+    $step = pg_order_money_step($order_id);
+
+    foreach (array_keys($untaxed) as $ship_to_id) {
+        $untaxed[$ship_to_id] = array(
+            'lines' => array_filter($lines, function ($line) use ($ship_to_id) {
+                return $line['ship_to_id'] === $ship_to_id;
+            }),
+            'settle' => $settle,
+            'step' => $step,
+        );
+    }
+
+    return $untaxed;
+}
+
+/**
+ * What a recipient is charged of a shipping cost: the cost, or without its
+ * tax for one who pays none.
+ *
+ * @param int        $cost    minor units, as the method gives it
+ * @param array|null $untaxed the recipient's entry of pg_order_untaxed_recipients(), null for none
+ * @return int
+ */
+function pg_recipient_shipping_cost($cost, $untaxed)
+{
+    return $untaxed ? pg_charge_without_tax((int) $cost, $untaxed['lines'], $untaxed['settle'], $untaxed['step']) : (int) $cost;
+}
+
+/**
+ * The shipping each recipient of an order is charged. A placed order's as it
+ * was charged.
+ *
+ * @param int      $order_id
+ * @param int|null $discount the order discount, minor units; null: the visitor's cart's
+ * @return array ship_to_id => ['cost', 'original' (before a shipping offer, 0 without one),
+ *               'stored', 'stored_original' => int, 'untaxed' => bool, the tax is taken out]
+ */
+function pg_order_shipping_costs($order_id, $discount = null)
+{
+    $untaxed = pg_order_untaxed_recipients($order_id, null, $discount);
+    $costs = array();
+
+    foreach ((array) db_items("SELECT id, shipping_cost, original_shipping_cost FROM ship_tos WHERE order_id = '" . (int) $order_id . "' ORDER BY id") as $row) {
+        $recipient = $untaxed[(int) $row['id']] ?? null;
+        $costs[(int) $row['id']] = array(
+            'cost' => pg_recipient_shipping_cost($row['shipping_cost'], $recipient),
+            'original' => pg_recipient_shipping_cost($row['original_shipping_cost'], $recipient),
+            'stored' => (int) $row['shipping_cost'],
+            'stored_original' => (int) $row['original_shipping_cost'],
+            // Its goods at 0 for every buyer leave a charge as it is.
+            'untaxed' => (pg_recipient_shipping_cost(1000000, $recipient) < 1000000),
+        );
+    }
+
+    return $costs;
+}
+
+/**
+ * The shipping an order is charged, minor units (pg_order_shipping_costs()).
+ *
+ * @param int $order_id
+ * @return int
+ */
+function pg_order_shipping_sum($order_id)
+{
+    return (int) array_sum(array_column(pg_order_shipping_costs($order_id), 'cost'));
+}
+
+/**
+ * ship_tos rows of a page with the costs their recipients are charged.
+ *
+ * @param int   $order_id
+ * @param array $rows  each with id, shipping_cost and original_shipping_cost
+ * @param int   $unit  what one of the rows' amounts is in minor units: 100 where they are divided
+ * @return array
+ */
+function pg_order_ship_to_rows($order_id, array $rows, $unit = 1)
+{
+    $costs = $rows ? pg_order_shipping_costs($order_id) : array();
+
+    foreach ($rows as $key => $row) {
+        $cost = $costs[(int) ($row['id'] ?? 0)] ?? null;
+
+        if ($cost && $cost['untaxed']) {
+            $rows[$key]['shipping_cost'] = $cost['cost'] / $unit;
+            $rows[$key]['original_shipping_cost'] = $cost['original'] / $unit;
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * Writes the costs an order was charged to its recipients as it is placed. A
+ * compare-and-set on the cost read, on an order still open: the payment
+ * service's message and the visitor's return may both come this far.
+ *
+ * @param int   $order_id
+ * @param array $costs pg_order_shipping_costs()
+ * @return void
+ */
+function pg_order_shipping_costs_store($order_id, array $costs)
+{
+    foreach ($costs as $ship_to_id => $cost) {
+        if (($cost['cost'] === $cost['stored']) && ($cost['original'] === $cost['stored_original'])) {
+            continue;
+        }
+
+        db_q(
+            "UPDATE ship_tos SET shipping_cost = ?, original_shipping_cost = ?
+            WHERE id = ? AND order_id = ? AND shipping_cost = ?
+                AND EXISTS (SELECT 1 FROM orders WHERE orders.id = ship_tos.order_id AND orders.status = 'incomplete')",
+            array((string) $cost['cost'], (string) $cost['original'], (string) $ship_to_id, (string) (int) $order_id, (string) $cost['stored'])) or output_error('Query failed.');
+    }
+}
+
+/**
+ * The recipients whose shipping stands without tax beside goods that are
+ * taxed, in an order that has both: sent abroad, every line at 0. Pure.
+ *
+ * @param array  $lines        rows: ship_to_id, rate (as charged), country (the recipient's)
+ * @param string $site_country ISO code of the shop
+ * @return int[] ship_to ids, empty for an order all taxed or all without tax
+ */
+function pg_order_recipients_apart(array $lines, $site_country)
+{
+    $apart = array();
+    $taxed = array();
+
+    foreach ($lines as $line) {
+        $id = (int) $line['ship_to_id'];
+        $country = strtoupper(trim((string) ($line['country'] ?? '')));
+
+        if (!isset($line['rate']) || ($line['rate'] === '')) {
+            return array();
+        }
+
+        if ((float) $line['rate'] > 0) {
+            $taxed[$id] = true;
+        } elseif (($id > 0) && ($country !== '') && ($country !== strtoupper(trim((string) $site_country)))) {
+            $apart[$id] = true;
+        }
+    }
+
+    return $taxed ? array_keys(array_diff_key($apart, $taxed)) : array();
+}
+
+/**
+ * An order's lines with the recipients whose shipping holds no tax marked:
+ * 'apart' is that recipient's shipping on its first line and 0 on its others
+ * (pg_order_charges_reachable(), erp_order_charge_lines()). Read only for an
+ * order with taxed and untaxed lines. One placed before its shipping was
+ * taken so stays as it was invoiced.
+ *
+ * @param int    $order_id
+ * @param array  $lines    order_items id => line
+ * @param string $rate_key the key of the line's rate
+ * @return array
+ */
+function pg_order_shipping_apart($order_id, array $lines, $rate_key = 'rate')
+{
+    $rates = array_map('floatval', array_column($lines, $rate_key));
+
+    if (((int) $order_id < 1) || (count($lines) < 2) || (max($rates ?: array(0)) <= 0) || (min($rates) > 0) || !pg_order_charges_taxed()) {
+        return $lines;
+    }
+
+    $order = db_item("SELECT status, order_date, " . (pg_schema_has('orders', 'type') ? 'type' : "'online' AS type") . " FROM orders WHERE id = '" . (int) $order_id . "'");
+    $since = (int) pg_config_text(PG_SHIPPING_APART_SINCE);
+
+    if (!is_array($order) || ((string) $order['type'] !== 'online')
+        || (((string) $order['status'] !== 'incomplete') && (($since <= 0) || ((int) $order['order_date'] < $since)))) {
+        return $lines;
+    }
+
+    $rows = array();
+    $addresses = ((string) $order['status'] === 'incomplete') ? pg_order_tax_addresses() : array();
+
+    foreach ((array) db_items("SELECT order_items.id, order_items.ship_to_id, ship_tos.country
+        FROM order_items
+        LEFT JOIN ship_tos ON ship_tos.id = order_items.ship_to_id
+        WHERE order_items.id IN (" . implode(', ', array_map('intval', array_keys($lines))) . ")") as $row) {
+        $rows[(int) $row['id']] = array(
+            'ship_to_id' => (int) $row['ship_to_id'],
+            'country' => $addresses[(int) $row['ship_to_id']]['country'] ?? $row['country'],
+            'rate' => $lines[(int) $row['id']][$rate_key] ?? null,
+        );
+    }
+
+    $apart = array_flip(pg_order_recipients_apart($rows, (string) pg_erp_store_country()));
+
+    if (!$apart) {
+        return $lines;
+    }
+
+    // From here on such an order's invoice keeps the shipping apart.
+    if ($since <= 0) {
+        pg_config_text_claim(PG_SHIPPING_APART_SINCE, '', (string) (time() - 1));
+    }
+
+    $costs = pg_order_shipping_costs($order_id);
+
+    foreach ($lines as $id => $line) {
+        $ship_to_id = $rows[$id]['ship_to_id'] ?? 0;
+
+        if (isset($apart[$ship_to_id])) {
+            $lines[$id]['apart'] = (int) ($costs[$ship_to_id]['cost'] ?? 0);
+            $costs[$ship_to_id]['cost'] = 0;
+        }
+    }
+
+    return $lines;
+}
+
+/**
+ * The line under an open order's shipping that says it is without tax, in the
+ * words the page gives the reason in. Pure.
+ *
+ * @param array $costs  pg_order_shipping_costs()
+ * @param bool  $picked only recipients whose shipping costs something now; false also counts
+ *                      those whose method is still being picked
+ * @return string plain text, not escaped; '' where the tax is taken out of nobody's
+ */
+function pg_order_shipping_untaxed_text(array $costs, $picked = true)
+{
+    $charged = array_filter($costs, function ($cost) use ($picked) {
+        return !$picked || ($cost['cost'] > 0);
+    });
+    $untaxed = array_filter($charged, function ($cost) {
+        return $cost['untaxed'];
+    });
+
+    if (!$untaxed) {
+        return '';
+    }
+
+    return (count($untaxed) === count($charged))
+        ? lang('No tax: this charge is without tax.')
+        : lang('No tax: a part of this charge is without tax.');
+}
+
+/**
+ * pg_order_shipping_untaxed_text() as the small line under the amount.
+ *
+ * @param int $order_id
+ * @return string HTML, '' for none
+ */
+function pg_order_shipping_untaxed_note($order_id)
+{
+    $text = pg_order_shipping_untaxed_text(pg_order_shipping_costs($order_id));
+
+    return ($text !== '') ? '<small class="text-muted pg-shipping-untaxed" style="display: block">' . h($text) . '</small>' : '';
+}

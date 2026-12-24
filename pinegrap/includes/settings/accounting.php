@@ -186,7 +186,8 @@ $accounting_parts['erp-orders'] = array('html' => '
                         array('value' => '', 'label' => lang('By the store\'s country'), 'line' => lang('Untaxed in the United States, included everywhere else.'), 'on' => $erp_shipping_tax === ''),
                         array('value' => 'included', 'label' => lang('Included in the amount charged, at the rate of the goods'), 'line' => pg_accounting_help($accounting_guide, 'erp-orders', lang('Included in the amount charged, at the rate of the goods'), lang('The tax is taken out of the amount charged; the invoice total stays the same.'), lang('The tax is inside the amount (50.00 at 20% is 41.67 + 8.33) and the invoice total stays the same; goods at several rates share the charge.')), 'on' => $erp_shipping_tax === 'included'),
                         array('value' => 'none', 'label' => lang('Not taxed'), 'line' => lang('The charge is written on the invoice without tax.'), 'on' => $erp_shipping_tax === 'none'),
-                    ), lang('How an order\'s shipping, surcharge and installment charge are written on its invoice; the customer paid them with no tax added.')) . '
+                    ), lang('How an order\'s shipping, surcharge and installment charge are written on its invoice; the customer paid them with no tax added.')
+                        . ' ' . lang('Where they hold tax, a buyer who pays none (tax-exempt, reverse charge, or delivered outside your tax area) pays them without it. Before version 2026.11.0 such a buyer paid the full amount.')) . '
                 </div>
             </div>
         </div>

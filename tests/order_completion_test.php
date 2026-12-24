@@ -1049,7 +1049,10 @@ function test_order_completion_shipping_less_step()
 
 	$body = order_completion_test_function_text(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php', 'pg_order_complete_from_payment');
 	pg_assert_true(strpos($body, 'shipping_cost = shipping_cost -') === false, 'no relative decrement a second callback would repeat');
-	pg_assert_true(preg_match('/UPDATE ship_tos SET shipping_cost = \?\s+WHERE id = \? AND order_id = \? AND shipping_cost = \?/', $body) === 1, 'the write only lands while the row still holds the value read');
+	pg_assert_contains('pg_order_shipping_costs_store($order_id, $shipping_costs);', $body);
+
+	$store = order_completion_test_function_text(PG_FUNCTIONS_DIR . '/includes/fn/charges_untaxed.php', 'pg_order_shipping_costs_store');
+	pg_assert_true(preg_match('/UPDATE ship_tos SET shipping_cost = \?, original_shipping_cost = \?\s+WHERE id = \? AND order_id = \? AND shipping_cost = \?\s+AND EXISTS \(.*incomplete/', $store) === 1, 'the write only lands on an open order while the row still holds the value read');
 }
 
 // The checkout's own request lowers the same recipient by a compare-and-set
@@ -1061,7 +1064,7 @@ function test_order_completion_shipping_less_checkout()
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/submit_order.php');
 
 	pg_assert_true(strpos($source, 'shipping_cost = shipping_cost -') === false, 'no relative decrement in the checkout');
-	pg_assert_true(preg_match('/UPDATE ship_tos SET shipping_cost = \?\s+WHERE id = \? AND order_id = \? AND shipping_cost = \?/', $source) === 1, 'the checkout writes only while the row still holds the cost it read');
+	pg_assert_contains('pg_order_shipping_costs_store((int) ($_SESSION[\'ecommerce\'][\'order_id\'] ?? 0), $shipping_costs);', $source, 'the checkout writes only while the row still holds the cost it read');
 }
 
 function test_order_completion_keeps_legal_documents()

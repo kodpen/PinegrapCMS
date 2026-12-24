@@ -412,7 +412,7 @@ function pg_legal_document_cart_order(array $order, array $lines, array $ship_to
             'rate' => $line['rate'] ?? null,
             'tax' => (int) round($line['tax'] ?? 0),
             'donation' => !empty($line['donation']),
-        );
+        ) + (isset($line['apart']) ? array('apart' => (int) $line['apart']) : array());
     }
 
     foreach ($ship_tos as $ship_to) {
@@ -1201,6 +1201,7 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
     // A line saved for later is no part of the order.
     foreach ((array) db_items(
         "SELECT
+            order_items.id,
             order_items.product_name,
             products.short_description,
             order_items.quantity,
@@ -1217,7 +1218,7 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
         ORDER BY order_items.id"
     ) as $item) {
         $quantity = (int) $item['quantity'];
-        $lines[] = array(
+        $lines[(int) $item['id']] = array(
             'name'       => pg_legal_document_item_name($item['short_description'], $item['product_name']),
             'quantity'   => $quantity,
             'unit_price' => (int) round($item['price']),
@@ -1230,9 +1231,11 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
     }
 
     $ship_tos = array();
+    $shipping_costs = pg_order_shipping_costs($order_id);
 
     foreach ((array) db_items(
         "SELECT
+            ship_tos.id,
             ship_tos.first_name,
             ship_tos.last_name,
             ship_tos.company,
@@ -1265,7 +1268,7 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
             )),
             'method'       => (string) $ship_to['shipping_method_name'],
             'arrival_date' => (($arrival !== '') && ($arrival !== '0000-00-00')) ? prepare_form_data_for_output($arrival, 'date', false) : '',
-            'cost'         => (int) round((float) $ship_to['shipping_cost']),
+            'cost'         => $shipping_costs[(int) $ship_to['id']]['cost'],
         );
     }
 
@@ -1275,6 +1278,10 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
         }
 
         $seen['step'] = pg_order_money_step($order_id);
+        $lines = pg_order_shipping_apart($order_id, array_filter($lines, function ($line) {
+            return $line['charged'];
+        })) + $lines;
+        ksort($lines);
         $order = pg_legal_document_cart_order($order, $lines, $ship_tos, $seen);
 
         // The checkout posts a country code; the documents name the country

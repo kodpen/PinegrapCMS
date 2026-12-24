@@ -666,27 +666,31 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
 
     $key_code = pg_order_key_code($order['special_offer_code']);
 
-    // The recipient that gave up the shipping's minor units at checkout
-    // (pg_order_charges_reachable()) keeps the cost the order was charged,
-    // as submit_order() writes it before its completion.
+    // A recipient charged without tax (pg_order_shipping_costs()) and the one
+    // that gave up the shipping's minor units at checkout
+    // (pg_order_charges_reachable()) keep the cost the order was charged, as
+    // submit_order() writes it before its completion.
     // Rows and sum come from one statement, and the write is a compare-and-
     // set on the value read: of two payment callbacks for the same order
     // (both pass the incomplete check above, before pg_order_complete()'s
-    // lock), only one lowers the recipient.
-    $result = db_q("SELECT id, shipping_cost FROM ship_tos WHERE order_id = ?", array((string) $order_id)) or output_error('Query failed.');
-    $ship_to_rows = array();
+    // lock), only one lowers the recipient. Costs that already come to the
+    // order's shipping were written by the other one.
+    $shipping_costs = pg_order_shipping_costs($order_id, (int) $order['discount']);
 
-    while ($row = mysqli_fetch_assoc($result)) {
-        $ship_to_rows[] = $row;
-    }
+    if (array_sum(array_column($shipping_costs, 'stored')) > (int) $order['shipping']) {
+        $ship_to_rows = array();
 
-    $shipping_step = pg_order_shipping_less_step($ship_to_rows, (int) $order['shipping']);
+        foreach ($shipping_costs as $ship_to_id => $ship_to_cost) {
+            $ship_to_rows[] = array('id' => $ship_to_id, 'shipping_cost' => $ship_to_cost['cost']);
+        }
 
-    if ($shipping_step !== null) {
-        db_q(
-            "UPDATE ship_tos SET shipping_cost = ?
-            WHERE id = ? AND order_id = ? AND shipping_cost = ?",
-            array((string) $shipping_step['to'], (string) $shipping_step['id'], (string) $order_id, (string) $shipping_step['from'])) or output_error('Query failed.');
+        $shipping_step = pg_order_shipping_less_step($ship_to_rows, (int) $order['shipping']);
+
+        if ($shipping_step !== null) {
+            $shipping_costs[$shipping_step['id']]['cost'] = $shipping_step['to'];
+        }
+
+        pg_order_shipping_costs_store($order_id, $shipping_costs);
     }
 
     $order_number = pg_order_complete(

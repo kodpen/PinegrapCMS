@@ -6012,9 +6012,13 @@ function pg_order_charge_shares($gross, $groups)
  * then charged at 9.98: the customer never pays more than the page showed,
  * and the invoice is the payment. A minor unit off is all it ever takes in
  * practice; the first of ten that serves is taken, else the charge stays as
- * it is. Lines without a kept rate leave the charges alone.
+ * it is. Lines without a kept rate leave the charges alone. The shipping of a
+ * recipient who pays no tax beside goods that are taxed holds none
+ * (pg_order_shipping_apart()): it is set aside, and the rest of the shipping
+ * is not shared with that recipient's goods, which are all at 0.
  *
- * @param array $lines     key => ['amount' => int minor units, 'rate' => float|string|null, 'donation' => bool],
+ * @param array $lines     key => ['amount' => int minor units, 'rate' => float|string|null, 'donation' => bool,
+ *                         'apart' => int, on the lines of such a recipient alone],
  *                         the lines charged today in the order of their ids
  * @param int   $discount  the order discount charged today, minor units
  * @param array $charges   name => int minor units, tax inside, in the order they are settled
@@ -6078,8 +6082,23 @@ function pg_order_charges_reachable($lines, $discount, $charges, $step = 1)
         $groups[$group]['total'] = $totals[$group];
     }
 
+    $apart = array_intersect_key($nets, array_filter((array) $lines, function ($line) {
+        return isset($line['apart']);
+    }));
+
     foreach ($charged as $name => $gross) {
         $parts = array();
+        $aside = 0;
+        $every = $groups;
+
+        if (($name === 'shipping') && $apart) {
+            $aside = min($gross, (int) array_sum(array_column((array) $lines, 'apart')));
+            $gross -= $aside;
+            $charged[$name] = $gross;
+            $groups = pg_order_charge_groups_without($groups, array_sum(array_map(function ($net) {
+                return max(0, $net['amount']);
+            }, $apart)));
+        }
 
         for ($less = 0; ($less <= 10) && ($less < $gross); $less++) {
             $parts = pg_order_charge_shares($gross - $less, $groups);
@@ -6105,12 +6124,36 @@ function pg_order_charges_reachable($lines, $discount, $charges, $step = 1)
             }
 
             foreach ($parts as $group => $part) {
-                $groups[$group]['total'] += $part;
+                $every[$group]['total'] += $part;
             }
         }
+
+        $charged[$name] += $aside;
+        $groups = $every;
     }
 
     return $charged;
+}
+
+/**
+ * The rates' groups the shipping is shared by, less the goods at 0 of the
+ * recipients whose shipping holds no tax. Pure.
+ *
+ * @param array $groups rate key => ['rate', 'net', 'total']
+ * @param int   $net    what those goods come to
+ * @return array
+ */
+function pg_order_charge_groups_without(array $groups, $net)
+{
+    if (isset($groups['0.000'])) {
+        $groups['0.000']['net'] -= (int) $net;
+
+        if ($groups['0.000']['net'] <= 0) {
+            unset($groups['0.000']);
+        }
+    }
+
+    return $groups;
 }
 
 /**
@@ -6148,7 +6191,7 @@ function pg_order_items_charges_reachable($item_ids, $discount, $charges)
         );
     }
 
-    return pg_order_charges_reachable(pg_order_discount_order_lines($lines, $order_id), $discount, $charges, pg_order_money_step($order_id));
+    return pg_order_charges_reachable(pg_order_shipping_apart($order_id, pg_order_discount_order_lines($lines, $order_id)), $discount, $charges, pg_order_money_step($order_id));
 }
 
 /**
@@ -6196,6 +6239,9 @@ function pg_order_installment_charge($lines, $discount, $charges, $installment, 
  */
 function update_order_item_taxes($ship_to_addresses = array())
 {
+    // The shipping of a recipient who pays no tax follows the same addresses.
+    pg_order_tax_addresses($ship_to_addresses);
+
     // get information from order
     $query = "SELECT
 
