@@ -427,7 +427,7 @@ if ($_POST) {
     }
 }
 
-$lines = (array) db_items("SELECT i.*, p.image_name
+$lines = (array) db_items("SELECT i.*, p.image_name, p.name AS product_code
     FROM erp_invoice_items i
     LEFT JOIN products p ON p.id = i.product_id
     WHERE i.invoice_id = '" . $invoice_id . "' ORDER BY i.line_no ASC, i.id ASC");
@@ -547,13 +547,13 @@ foreach ($lines as $line) {
             ' . ($output_line_thumbs
                 ? '<td class="align-middle" style="width:3.5rem">' . erp_product_thumb((string) ($line['image_name'] ?? ''), 40) . '</td>'
                 : '') . '
-            <td class="align-middle text-break" style="min-width:12rem">' . h($line['description'])
+            <td class="align-middle text-break" style="min-width:12rem">' . h($line['description']) . erp_line_code_html($line['product_code'] ?? '', $line['description'])
                 . ((trim((string) ($line['withholding_code'] ?? '')) !== '')
                     ? '<div class="small fg-secondary">' . h(lang(array('string' => 'VAT withholding {var:1}: {var:2}', 'vars' => array(
                         erp_withholding_label((string) $line['withholding_code'], (float) $line['withholding_rate'], false),
                         erp_money_out_currency((int) ($line['withholding_amount'] ?? 0), $currency))))) . '</div>'
                     : '') . '</td>
-            <td class="align-middle text-end" data-sort="' . (float) $line['quantity'] . '">' . h(erp_quantity_text($line['quantity'])) . '</td>
+            <td class="align-middle text-end" data-sort="' . (float) $line['quantity'] . '">' . erp_quantity_unit_html($line['quantity'], (string) $line['unit_code']) . '</td>
             <td class="align-middle text-end" data-sort="' . (int) $line['unit_price'] . '">' . $money((int) $line['unit_price']) . '</td>
             <td class="align-middle text-end" data-sort="' . (int) $discount . '">' . (($discount > 0) ? '&minus;' . $money($discount) : '') . $output_discount_note . '</td>
             <td class="align-middle text-end" data-sort="' . ((int) $line['line_total'] - $discount) . '">' . $money((int) $line['line_total'] - $discount) . '</td>
@@ -889,6 +889,12 @@ if (($reminder['phase'] !== 'off') || ($reminder['notified_at'] > 0) || ($remind
             break;
         case 'pending_second':
             $reminder_lines[] = lang(array('string' => 'Announced on {var:1}. A month past the threshold and still open: the next digest lists it a second and last time.', 'vars' => $date_stamp($reminder['notified_at'])));
+            break;
+        case 'covered':
+            $reminder_lines[] = lang(array('string' => '{var:1} day(s) overdue, past the {var:2}-day threshold. No reminder goes out: the unallocated money on the account covers it.', 'vars' => array($reminder['days'], $reminder['threshold'])));
+            if ($reminder['notified_at'] > 0) {
+                $reminder_lines[] = lang(array('string' => 'Announced on {var:1}.', 'vars' => $date_stamp($reminder['notified_at'])));
+            }
             break;
         case 'snoozed':
             $reminder_lines[] = lang(array('string' => 'Put off: left out of the digests until {var:1}.', 'vars' => $date_stamp($reminder['snoozed_until'])));
@@ -1360,6 +1366,7 @@ if (((string) $invoice['direction'] === 'sales')
                             ? '<div class="col-12 my-3"><div class="form-text">' . h(lang(array('string' => 'The last send stopped before {var:1} answered, so a draft of the document may already be there. Look on {var:1}\'s screen before sending it again.', 'vars' => $edoc_carrier_label))) . '</div></div>'
                             : '') . '
                     </div>
+                    ' . (($edoc_can_act && (($edoc_send_note = erp_edoc_invoice_send_note($invoice)) !== '')) ? '<div class="alert theme-warning d-flex align-items-start gap-3 mb-3" role="alert"><i class="bi bi-box-seam" aria-hidden="true"></i><div>' . h($edoc_send_note) . '</div></div>' : '') . '
                     ' . $output_edoc_date . '
                     ' . $output_edoc_fix . '
                     ' . (($output_edoc_log !== '')

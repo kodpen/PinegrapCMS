@@ -124,10 +124,12 @@ function api_webhook_core_events() {
 		// A booking (includes/fn/booking_messages.php, pg_booking_changed()).
 		// id is the booking's; service_id, staff_id, user_id, name, email,
 		// start_at, end_at (UTC), status, source, service_name and
-		// staff_name follow, never the manage link. A visitor's hold is not announced, nor a reminder.
+		// staff_name follow, and on booking.rescheduled previous_start_at,
+		// previous_staff_id and previous_staff_name, never the manage link. A
+		// visitor's hold is not announced, nor a reminder.
 		'booking.created'     => 'A booking was made: a request, or a booking confirmed at once (booking.confirmed follows then); a visitor\'s hold of a slot is not announced',
 		'booking.confirmed'   => 'A booking was confirmed, at once or after it was requested',
-		'booking.rescheduled' => 'A booking was moved to another time; start_at and end_at are the new times',
+		'booking.rescheduled' => 'A booking was moved to another time, handed to another staff member, or both; start_at, end_at and staff_id are the new ones, previous_start_at and previous_staff_id where it stood before (the one that is the same did not change)',
 		'booking.cancelled'   => 'A booking was cancelled, by the customer or by staff',
 		'booking.completed'   => 'Staff marked a booking done, on the agenda or through the API',
 		// A walk-in queue number (includes/fn/walk_in_queue_tickets.php,

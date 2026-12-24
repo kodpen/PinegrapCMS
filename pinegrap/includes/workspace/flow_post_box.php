@@ -134,6 +134,131 @@ function ws_step_post_box_fills($field)
 }
 
 /**
+ * Why there is no place a person may write posts in, null while there is
+ * one: Pinegrap AI is not set up, its application or the person lacks the
+ * right, the site keeps no posts, or no place has a field for a post's text.
+ * The one wording of each, for the box's field, the problems, a run and a
+ * draft's note. It is read by the person themself and by a colleague, so it
+ * names the account and not "you". Pure but for lang().
+ *
+ * @param bool  $ready Pinegrap AI can be asked (ws_ai_ready())
+ * @param array $all   ws_ai_posts_all_homes($viewer, true)
+ * @return array|null kind (setup, app, person, text, place), text
+ */
+function ws_step_post_box_empty($ready, $all)
+{
+    if (!$ready) {
+        return array('kind' => 'setup', 'text' => lang('Pinegrap AI is not set up on this site.'));
+    }
+
+    $homes = (array) ($all['homes'] ?? array());
+
+    if (!empty(ws_ai_posts_with_body($homes))) {
+        return null;
+    }
+
+    if (!empty($homes)) {
+        return array('kind' => 'text', 'text' => lang(array('string' => '“{var:1}” has no field for the text of a post.', 'vars' => (string) reset($homes)['name'])));
+    }
+
+    if ((string) ($all['lacks'] ?? '') === 'app') {
+        return array('kind' => 'app', 'text' => lang('Pinegrap AI may not write posts: its application lacks the permission forms:write. An administrator grants it on its row in Site Settings > Assistants and agents.'));
+    }
+
+    if ((string) ($all['lacks'] ?? '') === 'person') {
+        return array('kind' => 'person', 'text' => lang('Posts may not be written with this account: it lacks the right to the data submitted through forms. An administrator gives it on the account\'s screen.'));
+    }
+
+    return array('kind' => 'place', 'text' => lang('No place for posts was found where they may be written: a blog, a collection or a form shown on a public page, or a folder of article pages.'));
+}
+
+/**
+ * The reason with the screen that ends it: Assistants and agents for the
+ * application, the Page Design Studio for a blog or its fields, nothing for
+ * the person's own right. A screen the reader may not open has no address.
+ * Pure but for lang().
+ *
+ * @param array $why   ws_step_post_box_empty()
+ * @param array $links settings, studio: addresses, '' for a reader who may not open it
+ * @return array text, url, label ('' for no way)
+ */
+function ws_step_post_box_way($why, $links)
+{
+    $to = array('setup' => 'settings', 'app' => 'settings', 'place' => 'studio', 'text' => 'studio')[(string) $why['kind']] ?? '';
+    $url = (string) ($links[$to] ?? '');
+
+    return array(
+        'text'  => (string) $why['text'],
+        'url'   => $url,
+        'label' => ($url === '') ? '' : (($to === 'settings') ? lang('Open Assistants and agents') : lang('Open the Page Design Studio')),
+    );
+}
+
+/**
+ * What the box's "Where" field draws for a person: the places with what is
+ * to be known of each, or why there is none.
+ *
+ * @param array $viewer
+ * @return array posts (id, name, note), why (ws_step_post_box_way(), null while there is a place)
+ */
+function ws_step_post_box_form($viewer)
+{
+    $why = ws_step_post_box_why($viewer);
+
+    if ($why !== null) {
+        $url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
+        // Loads the settings registry with it, which asks who may open the
+        // category.
+        $settings = pg_settings_workspace_link('ws-ai');
+        $may = pg_settings_may_open('workspace_assistants', $viewer);
+
+        return array('posts' => array(), 'why' => ws_step_post_box_way($why, array(
+            'settings' => $may ? $url . $settings : '',
+            // The studio's home admits managers and up as its menu row does.
+            'studio'   => ((int) ($viewer['role'] ?? 3) < 3) ? $url . 'view_system_styles.php' : '',
+        )));
+    }
+
+    return array('why' => null, 'posts' => array_values(array_map(function ($home) {
+        return array(
+            'id'   => (int) $home['home'],
+            'name' => (string) $home['name'],
+            'note' => ((string) $home['page'] === 'none') ? ws_step_post_box_live_problem($home) : '',
+        );
+    }, ws_ai_posts_with_body(ws_ai_posts_writable($viewer)['homes']))));
+}
+
+/**
+ * ws_step_post_box_empty() for a person, as a screen asks it.
+ *
+ * @param array $viewer
+ * @return array|null
+ */
+function ws_step_post_box_why($viewer)
+{
+    $ready = function_exists('ws_ai_ready') && ws_ai_ready();
+
+    return ws_step_post_box_empty($ready, $ready ? ws_ai_posts_writable($viewer) : array());
+}
+
+/**
+ * The first note of a draft that holds the box while there is no place it
+ * could write in, read with the rights of whoever asked for the draft; none
+ * for any other draft.
+ *
+ * @param array    $viewer
+ * @param array    $graph ws_flow_graph_normalize()
+ * @param callable $why   viewer => ws_step_post_box_empty()
+ * @return string[]
+ */
+function ws_step_post_box_empty_notes($viewer, $graph, $why = 'ws_step_post_box_why')
+{
+    $found = !empty(ws_step_post_box_nodes($graph)) ? $why($viewer) : null;
+
+    return ($found !== null) ? array((string) $found['text']) : array();
+}
+
+/**
  * The home the box writes in, among those a person may write in, or why
  * there is none. With no home chosen the only one is taken. Pure but for
  * $may_publish.
@@ -150,17 +275,20 @@ function ws_step_post_box_home($all, $config, $may_publish)
         return array('home' => null, 'error' => $error);
     };
 
-    if (empty($homes)) {
-        return $none(((string) ($all['lacks'] ?? '') === 'app')
-            ? lang('Pinegrap AI may not write posts: its application lacks the permission forms:write. Grant it on its row in Site Settings > Assistants and agents.')
-            : lang('No place for posts was found where they may be written: a blog, a collection or a form shown on a public page, or a folder of article pages.'));
+    $empty = ws_step_post_box_empty(true, $all);
+
+    if (($empty !== null) && (empty($homes) || ($config['home'] === 0))) {
+        return $none($empty['text']);
     }
 
-    if (($config['home'] === 0) && (count($homes) > 1)) {
+    // The form's own list: a place with no field for the text is no choice.
+    $offered = ws_ai_posts_with_body($homes);
+
+    if (($config['home'] === 0) && (count($offered) > 1)) {
         return array('choose' => true) + $none(lang('The site keeps posts in more than one place: choose the one the box writes in.'));
     }
 
-    $home = ($config['home'] === 0) ? reset($homes) : ($homes[$config['home']] ?? null);
+    $home = ($config['home'] === 0) ? reset($offered) : ($homes[$config['home']] ?? null);
 
     if (!is_array($home)) {
         return $none(lang('The place the box writes in is gone, or posts may not be written there.'));

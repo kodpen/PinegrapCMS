@@ -558,7 +558,7 @@ $commerce_parts['payments'] = array('html' => '
                             <option value="Sage"' . $ecommerce_payment_gateway_sage . '>Sage</option>
                             <option value="Stripe"' . $ecommerce_payment_gateway_stripe . '>' . h(lang('Stripe (classic)')) . '</option>
                             <option value="Iyzipay"' . $ecommerce_payment_gateway_iyzipay . '>Iyzipay</option>' . pg_payment_settings_gateway_options($ecommerce_payment_gateway) . '
-                        </select>
+                        </select>' . pg_subscription_left_drivers_html($ecommerce_payment_gateway) . '
                     </div>
                     <div class="col-12" id="ecommerce_payment_gateway_transaction_type_row" style="' . $ecommerce_payment_gateway_transaction_type_row_style . '">' . pg_commerce_settings_seg(lang('Transaction type'), 'ecommerce_payment_gateway_transaction_type', $commerce_seg_options('ecommerce_payment_gateway_transaction_type', array(
                         array('Authorize', 'authorize', lang('Authorize'), $ecommerce_payment_gateway_transaction_type_authorize),

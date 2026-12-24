@@ -246,7 +246,7 @@ function test_ferry_bookings_records_lists_and_mail()
 		pg_assert_true(!empty($d['widgets'][$mine]['config']['viewer_filter_submitter']), "$mine: the traveller's own");
 		$sc = $d['widgets'][$staff]['config'];
 		pg_assert_true(!empty($sc['search_enabled']), "$staff: a search");
-		foreach ($sc['search_fields'] as $f) pg_assert_true(in_array($f, $fields, true), "$staff searches the field $f");
+		foreach ($sc['search_fields'] as $f) pg_assert_true($f === 'reference_code' || in_array($f, $fields, true), "$staff searches the field $f");
 		$params = array();
 		foreach ($sc['filters'] as $f) {
 			pg_assert_same('url parameter', $f['dynamic_value'], "$staff: the filter reads the address");

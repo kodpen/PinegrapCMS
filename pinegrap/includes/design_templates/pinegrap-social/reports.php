@@ -542,7 +542,7 @@ $report_widgets = array(
     'staff_reports_all' => $report_list('staff_reports', 'report', 'staff_report', 'DESC', 20, array(),
         lang('No report yet.'), $report_row(true), array(
             'search_enabled' => true,
-            'search_fields'  => array('post', 'reason', 'details', 'status', 'staff_note'),
+            'search_fields'  => array('post', 'reason', 'details', 'status', 'staff_note', 'reference_code'),
             'search_width'   => 'full',
             'search_label'   => lang('Search by post, reason, details, status or note…'),
         )),

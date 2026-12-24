@@ -92,6 +92,9 @@ function api_order_present($row, $items = null, $shipments = null) {
 			'method'         => $row['payment_method'],
 			'transaction_id' => $row['transaction_id'],
 			'paid_with'      => (isset($row['card_type']) && ($row['payment_method'] === 'Credit/Debit Card')) ? (string)$row['card_type'] : '',
+			// The driver that took the payment (stripe, iyzico, ...); '' for a
+			// gateway that is none and for an older order that does not say.
+			'provider'       => pg_payment_provider_known($row),
 			// When the payment was recorded (null while it waits, and on an
 			// order paid before orders.paid_at was kept), and whether the
 			// order still waits for it: a bank transfer, a card nobody has
@@ -338,15 +341,16 @@ function api_order_shipment_answers_present($rows) {
 
 }
 
-// The order's kind, cancellation state, EU VAT id, payment time and the part
-// its gift cards left unpaid, each added by a later migration (type 2026.1.4,
-// refunded_amount 2026.1.14, the cancellation 2026.1.26, refund_status
-// 2026.1.27, paid_at 2026.4.4, the VAT id and gift_card_short 2026.11.0): a
-// site that missed one still answers, with that field null (gift_card_short
-// only feeds awaiting_payment).
+// The order's kind, cancellation state, EU VAT id, payment time, the part
+// its gift cards left unpaid and the driver that took its payment, each added
+// by a later migration (type 2026.1.4, refunded_amount 2026.1.14, the
+// cancellation 2026.1.26, refund_status 2026.1.27, paid_at 2026.4.4, the VAT
+// id, gift_card_short and payment_driver 2026.11.0): a site that missed one
+// still answers, with that field null (gift_card_short only feeds
+// awaiting_payment, payment_driver payment.provider).
 function api_order_state_columns() {
 
-	return array('type', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short');
+	return array('type', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at', 'gift_card_short', 'payment_driver');
 
 }
 
@@ -1037,12 +1041,16 @@ function api_orders_update($params) {
 
 	}
 
+	// cancel_subscriptions left out: the default, the running subscriptions
+	// the order started are cancelled with it.
+	$cancel_subscriptions = isset($params['cancel_subscriptions']) ? (bool)$params['cancel_subscriptions'] : null;
+
 	api_dry_run_stop('updated', 'order', array(
 		'id'        => $id,
 		'status'    => isset($params['status']) ? $params['status'] : null,
 		'cancelling' => $cancelling,
 		'restoring' => $restoring
-	));
+	) + ($cancelling ? array('subscriptions' => api_orders_cancel_subscriptions($id, $cancel_subscriptions)) : array()));
 
 	$audit_before = pg_audit_fetch('orders', $id);
 
@@ -1069,7 +1077,7 @@ function api_orders_update($params) {
 		// a tracking number (pg_order_cancel_puts_stock_back()).
 		$put_stock_back = isset($params['put_stock_back']) ? (bool)$params['put_stock_back'] : null;
 
-		$outcome = process_order_cancellation($id, $reason, true, (int)$app['owner']['id'], null, $put_stock_back);
+		$outcome = process_order_cancellation($id, $reason, true, (int)$app['owner']['id'], null, $put_stock_back, $cancel_subscriptions);
 
 		if ($outcome['status'] === 'not_found') {
 
@@ -1158,6 +1166,30 @@ function api_orders_update($params) {
 
 }
 
+// The subscriptions a cancel of order $id would cancel with it, for its dry
+// run: none when the caller keeps them ($cancel false).
+function api_orders_cancel_subscriptions($id, $cancel) {
+
+	if ($cancel === false) {
+
+		return array();
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
+
+	return array_map(function ($row) {
+
+		return array(
+			'id'           => (int)$row['id'],
+			'product_name' => (string)$row['product_name'],
+			'status'       => (string)$row['status']
+		);
+
+	}, pg_order_subscriptions_running($id));
+
+}
+
 // The UPDATE of POST /orders/{id}: $set the assignments, stamped in the same
 // statement. $from, when given, is the status the order was read with: a
 // status move is written only while the order still has it, so a
@@ -1211,6 +1243,7 @@ function api_orders_cancel_money_gate($id) {
 	$order = api_row("SELECT total, payment_method, transaction_id, "
 		. (pg_schema_has('orders', 'refunded_amount') ? 'refunded_amount' : '0 AS refunded_amount') . ", "
 		. (pg_schema_has('orders', 'paid_at') ? 'paid_at' : 'NULL AS paid_at')
+		. pg_payment_provider_select('')
 		. " FROM orders WHERE id = '" . (int)$id . "' LIMIT 1");
 
 	if ($order === null) {
@@ -1221,7 +1254,7 @@ function api_orders_cancel_money_gate($id) {
 
 	$auto_refund = defined('ECOMMERCE_ORDER_CANCEL_AUTO_REFUND') && ECOMMERCE_ORDER_CANCEL_AUTO_REFUND === true;
 
-	if (api_orders_cancel_money_refused(true, $order, $auto_refund, pg_payment_cancel_driver((string)$order['payment_method']))) {
+	if (api_orders_cancel_money_refused(true, $order, $auto_refund, pg_payment_cancel_driver($order))) {
 
 		list($status, $code, $message) = pg_mcp_money_closed_refusal();
 
@@ -2387,6 +2420,7 @@ function api_order_schema() {
 			'method'         => 'string',
 			'transaction_id' => 'string?',
 			'paid_with'      => 'string',
+			'provider'       => 'string',
 			'paid_at'          => 'datetime?',
 			'awaiting_payment' => 'boolean?'
 		),

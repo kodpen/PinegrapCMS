@@ -72,7 +72,7 @@ function test_ws_event_end_without_an_end_time_is_an_hour_on()
 	pg_assert_same('2026-12-23 00:30', $end('2026-12-22', '2026-12-23', '23:30', ''), 'the next day named: the same end');
 	pg_assert_same('2026-12-24 16:00', $end('2026-12-22', '2026-12-24', '15:00', ''), 'a later day: that day');
 	pg_assert_same('2026-12-21 16:00', $end('2026-12-22', '2026-12-21', '15:00', ''), 'an end day before the start is still before it');
-	pg_assert_same('2026-12-22 10:00', $end('2026-12-22', '2026-12-22', '15:00', '10:00'), 'an end given stands, to be refused');
+	pg_assert_same('2026-12-23 10:00', $end('2026-12-22', '2026-12-22', '15:00', '10:00'), 'an end before the start is the next day\'s');
 	pg_assert_same(false, $end('2026-12-22', '2026-12-22', '25:00', ''), 'a start that is no time');
 }
 

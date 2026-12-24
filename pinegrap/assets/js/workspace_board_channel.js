@@ -1700,8 +1700,8 @@
             card.appendChild(labels);
         }
 
-        // The fields marked "On the card", one quiet line under the labels
-        // (workspace_task_fields.js); the channel's Board alone sends it.
+        // The fields marked "On the card", a badge each under the labels
+        // (workspace_task_fields.js), on both boards.
         if (window.PGWsTaskFields && item.field_line && item.field_line.length) {
             card.appendChild(window.PGWsTaskFields.cardLine(item.field_line));
         }

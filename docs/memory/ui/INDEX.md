@@ -54,6 +54,7 @@
 - barcode-scanner-detection.md: Barcode stock screens and Create Order: the scanner listener ignores fields, dialogs and blank codes; Last Scans rows built as text; the stock screens' wide layout
 - bell-actions.md: A bell row's in-place action (BP4): Approve, Try again, Mark as done, offered only when the reader may run it (ws_bell_act()); after success the row is read and the list redrawn [decision: decisions-made-panel-4.md]
 - bell-delete-reads-inbox.md: Deleting a workspace bell row (one or all) marks its ws_inbox line read; the bell answers the Workspace count; step 11.0.293 repaired stuck lines (#12514)
+- bell-event-waits.md: Bell line "Event waits for being published" (event_waits): who gets it when somebody without the publish right adds or changes a calendar event, one line an event, when it goes
 - bell-filters.md: The bell's filters (BR1): the selector All / Unread / Asked of me, module chips as toggles on one line, the search and its marks, the kept choice and the old one read once, Delete All's rule [decision: decisions-made-panel-16.md]
 - bell-head.md: The bell drawer's head (BR1, BR3): N new pill, Search, More actions and Close at the right edge, the menu always standing with disabled items, the search in the head's place [decision: decisions-made-panel-16.md]
 - bell-own-comment.md: The bell leaves out a comment for the account that wrote it; colleagues see it; one written signed out belongs to nobody; badge, device banner and API follow the same ladder
@@ -123,6 +124,7 @@
 - campaign-ease-round.md: Ease round ER7 of New Campaign (add_email_campaign.php, includes/forms/email_campaign_form.php): what stopped the job, the purpose as choice cards in plain words, card names
 - campaign-ease-second-round.md: Ease round ES4 of New Campaign and Edit Campaign: groups table stacked on a phone, Tab order of the body kind, the send-time line, Edit's Recipients as a look alert and value rows
 - campaign-test-send.md: "Send a test to me" on Edit Campaign (MA5e): to oneself and five more, the stored body after a save, never counted, ten tests an hour per user, the sample photo warning
+- campaigns-list-channel-warnings.md: When Communication › Campaigns warns "SMS is not set up" and when it says the server cannot send e-mail: only about a channel one of the listed campaigns uses
 - canvas-presentation-doors.md: Presentations in the Artifact Canvas as a whole: scenes saved as a .pptx, the 16:9 size, "New presentation" doors, Present, the Slides view outside the editor and its doors [decision: decisions-made-product-126.md, decisions-made-product-131.md]
 - canvas-presentations-drawing.md: The drawing of presentations in the Artifact Canvas (2026-11-29), boards P1 to P5: the scene strip, the "New presentation" doors, what an output takes, Present's bar and options, the Slides view [decision: here]
 - canvas-video-hunt.md: Bug hunt of the Artifact Canvas's video, clips, sound, timeline and export (area 76, 2026-12-04, #13341): the six faults fixed, the issue opened, what read clean, what was not tried
@@ -483,6 +485,7 @@
 - form-list-view-page-order.md: A classic form list view's page order ends on the record id, so records sharing a sort value are neither shown twice nor skipped between pages
 - form-list-view-template-texts.md: Form list view built-in layouts print their visitor texts through lang(); the Turkish starter theme's file field label; why their Bootstrap 3 markup stays
 - form-mail-link-variables.md: ^^email_preferences_url^^ and ^^confirm_subscription_url^^ in form e-mails: who gets a link, where and in which order they are filled in, why they are not standard fields (PR #1385)
+- form-mail-reference-titles.md: A form's e-mail and the flow box "Read a record" name the record, product or page an answer points at by its title: who may read it, what is printed when it may not be told, the flow's extra value
 - form-names-distinct.md: A form field name is unique within its form as the database compares it (no case, no diacritics); every custom form picker tells same-named forms apart and marks binned ones
 - form-option-values.md: Option fields of forms: the site refuses a value outside the list, Edit Submitted Form keeps a stored one, check box group hidden field before the fieldset
 - form-record-choice-fields.md: Add / Edit Submitted Form's pick lists, radio and check box groups: the hidden field before a group, every option of a shared label, the default radio button
@@ -1133,7 +1136,7 @@
 - report-period-text.md: The period beside the calendar icon on the order, visitor, shipping and ERP VAT report screens: one shape, pg_report_view_range(), the panel's date text and an en dash (RS8c)
 - report-screen-controls.md: Report and panel controls on Bootstrap 6: period changers, named arrows, labelled layout and date selects (#2716), calendar controls, comment rating, accessibility tables (#2900)
 - report-screens-look-review.md: Look review of the order, visitor, shipping and ERP VAT report screens (2026-11-15): the architect's answer, what RS8a-RS8c changed, the pictures, what was left [decision: decisions-made-panel-5.md]
-- report-settings-drawer.md: The order and visitor reports' Report settings drawer (#8709, #8764): the form inside it, when it opens by itself, Close, no Edit / Cancel Edit pair
+- report-settings-drawer.md: The order and visitor reports' Report settings drawer (#8709, #8764, #19717): the form inside it, when it opens by itself (arriving, an error; not a change of period), Close
 - report-table-rows.md: Order, visitor and shipping report tables: group names and Grand Total as row headers, detail rows and product names as links, percent figures through '{var:1}%' (Search Console too), named yes marks
 - report-view-country-names.md: The report screens name a country level's places by the site's countries list (#9718): where, which levels, what keeps the stored code
 - report-view.md: The report screens' shared view (report_view.php, pg_report_view.js): figures and a chart over the table, the chart per level, its data keys and bundles; order (#8709) and visitor (#8764) reports [decision: decisions-made-panel-5.md, decisions-made-panel-8.md]
@@ -1170,6 +1173,7 @@
 - search-boxes-merge-census.md: Census (2026-12-22) of the two Ctrl+K searches, the panel's and the Workspace's: doors, finds, parts, access, what is built twice, what differs for a reason or none [decision: decisions-made-product-279.md]
 - search-boxes-merge-proposal.md: Proposal of the search boxes census (2026-12-22): one window for the panel's and the Workspace's Ctrl+K, one server list of record kinds, what stays apart, what the owner decided [decision: decisions-made-product-279.md]
 - search-window.md: The panel's search window (pg_search_window.js, pgSearchWindow()): what its caller hands in, the answer's shape, keys and states, how words are marked, its colour, who stands on it
+- secure-screens-without-script.md: The visitor screens of output_header_secure() (sign-in, confirm an address, a booking's page) with scripts off: light in a light and in a dark system, data-bs-theme="light" written by the server
 - select-commit-on-pick.md: Selects that save, ask or move focus on change (AI tone, list quick edit, Edit Comment Publish) wait for a keyboard pick; the AI panel gives focus back after a request
 - send-once-screens.md: The panel screens that send once for longer than the window guard's 3 s (stock scans, refunds, exports, imports, SVG copies, ERP e-mails), and the symptom each one fixed.
 - sends-calendar-hunt.md: Bug hunt of Communication › Sends › Calendar (area 84, 2026-12-04): no fault found, what was read clean and why the pointers given were not faults
@@ -1270,6 +1274,7 @@
 - settings-pane-cost.md: What a settings_pane.php request costs (PR #17298): the Maintenance scan Tools row after the pane on a stale status cache, api.php maintenance_tools_row, the figures left
 - settings-pane-later-parts.md: Assistants and agents pane made light: an agent drawer's Requests read when it opens (settings_pane.php?part=), provider keys read once; figures before and after, what is left [decision: here]
 - settings-pane-stale-page.md: A settings pane asked by a page left open across an update: the panel script stamp in the dialog's address, the Reload line instead of the cards, the pure compare (#8787)
+- settings-password-hint.md: What the Password hint switch of Accounts and sign-in says and does: only staff can read a hint, on Edit User; off on a new site; turning it off deletes no hint [decision: decisions-made-product-13.md]
 - settings-picker-field.md: The picker field inside Site Settings cards: one 32px line, a 20px thumb, a quiet Browse icon at the end, and placeholders that say what to choose [decision: here]
 - settings-privacy-retention.md: Visitors and privacy › How long we keep data: every retention period set elsewhere as value rows with Change (pg_privacy_retention_overview()), why each stays where set
 - settings-privacy.md: Site Settings › Visitors and privacy as eight folded rows (Visitor tracking, How long we keep data, Interest score, KVKK notice…): what each holds, its line, ids and anchors kept
@@ -1343,6 +1348,7 @@
 - submitted-form-opened-earlier.md: Edit Submitted Form saved from a screen opened earlier keeps every field nobody touched as a colleague left it: the "_was" values, rich text, rows fields, Form Editor (#18892)
 - submitted-form-overview.md: Start file of the submitted form screen notes (Forms list, Add and Edit Submitted Form, import and export, the Reply card): which note holds what
 - submitted-form-page-edit-was.md: A form item view page's edit form posts "_was" values and keeps a colleague's change, hook code still writes; a pick list with several choices can be emptied (#18914, #18913)
+- submitted-form-replaced-change.md: Two people change the same field of one record: the last save wins and its author is told the field, the colleague and where the replaced text is; every door's own way (#19357) [decision: here]
 - submitted-form-reply-card.md: Edit Submitted Form's "Reply" card: who sees it, its three states, the plain text e-mail at once, the row written after the mailer took it, a refusal kept in the box [decision: decisions-made-product-123.md]
 - submitted-form-shared-form.md: The submitted form create and edit screens share includes/forms/submitted_form_form.php
 - submitted-form-writes-hunt.md: Bug hunt of Add and Edit Submitted Form, Delete Selected and their write path (includes/fn/submitted_form_writes.php), 2026-12-19: what was fixed, what read clean, what was left
@@ -1352,6 +1358,7 @@
 - submitted-forms-export-columns.md: The Forms screen's CSV and Excel export prints each record's field values against one heading list, sort order then id (#11453)
 - submitted-forms-import-date-order.md: The line on Import Submitted Forms that names the date order before the import: when it shows, how the screen asks about the chosen file, why its condition is narrower than the Data tables' one
 - submitted-forms-import-hunt.md: Bug hunt of Import Submitted Forms (2026-12-06, #14004): seven fixes (binned form, references, comma options, numbers, long cells, information blocks, spaced headings), what read clean, what is left
+- submitted-forms-option-filter.md: The box of a question in Submitted Forms' advanced filters: when a text names one of the options and finds that option alone, when it is searched inside the answers, the case rules
 - submitted-forms-quick-edit-hunt.md: Bug hunt of the Submitted Forms list's quick edit (includes/fn/submitted_form_list_edit.php), 2026-12-19, #17012: what was fixed, what read clean, what was left [decision: here]
 - suggestion-lists.md: Search-as-you-type lists the screens build themselves (ERP account contact, product bundle, Create Order, ERP lines): keyboard, focus after a pick, how an empty or failed answer is said
 - system-status-gauge-flow.md: System Status gauge's flow, the animation of its bar on both dashboards (pg_health_flow.js): data drifting under a slit, pace by score, red on a failed security check, light by card style, cost [decision: decisions-made-product-150.md]

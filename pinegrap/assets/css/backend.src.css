@@ -6549,6 +6549,32 @@ body.toolbar {
   height: 40px;
   border-radius: 12px;
 }
+/* Values a connection of the person's offers for the open screen, between
+   the talk and the writing box: seen wherever the talk is scrolled to, and
+   never so tall that the talk is gone. */
+.pg-assistant-outside {
+  flex: none;
+  max-height: 50%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 12px;
+}
+.pg-assistant-outside[hidden] {
+  display: none;
+}
+/* One that is over: its Close in the corner, clear of its first line. */
+.pg-assistant-outside-card {
+  position: relative;
+}
+.pg-assistant-outside-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+.pg-assistant-outside-card .pg-assistant-card-title,
+.pg-assistant-outside-card > .pg-assistant-card-done {
+  padding-right: 32px;
+}
 /* The writing box: one rounded box, always in reach. */
 .pg-assistant-foot {
   flex: none;
@@ -25727,7 +25753,7 @@ a.ws-tr-file-face:focus-visible {
 }
 /* A channel's own task fields (workspace_task_fields.js): the task page's
    part "Fields", the window "Task fields" (a bottom sheet
-   at phone width), the Board card's quiet line. */
+   at phone width), the Board card's badges. */
 .ws-tf-dot {
   flex: none;
   display: inline-block;
@@ -25973,43 +25999,58 @@ button.ws-tf-pick[aria-expanded="true"] {
   gap: 8px;
   margin-top: 12px;
 }
-.ws-tf-line {
+/* A card's fields as badges: a quiet outline with no fill beside the filled
+   label chips, at their height and size. The row wraps and hides none. */
+.ws-tf-badges {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 6px;
-  margin-top: 8px;
-  font-size: var(--pg-text-meta);
+  gap: 4px;
+  margin-top: 6px;
 }
-.ws-tf-part {
+.ws-tf-badge {
   display: inline-flex;
+  box-sizing: border-box;
   align-items: center;
   gap: 4px;
   min-width: 0;
   max-width: 100%;
+  min-height: 20px;
+  padding: 0 8px;
+  border: 1px solid var(--pg-border-color);
+  border-radius: var(--pg-radius-chip);
+  color: var(--pg-fg-body);
+  font-size: var(--pg-text-meta);
+  line-height: 1.5;
 }
-.ws-tf-sep {
+/* The name is never cut: the value beside it shrinks first, and only a name
+   wider than the card itself goes on to a second line. */
+.ws-tf-badge-name {
+  min-width: 0;
+  color: var(--pg-fg-3);
+  overflow-wrap: anywhere;
+}
+.ws-tf-badge-value {
+  flex: 0 1000000 auto;
+  min-width: 3em;
+  overflow: hidden;
+  font-weight: var(--pg-weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-tf-badge-value.is-short {
+  flex: none;
+  min-width: 0;
+}
+.ws-tf-badge > .avatar {
   flex: none;
 }
-.ws-tf-part > .ws-tf-part-name {
-  flex-shrink: 0;
-  max-width: 60%;
+/* The dot keeps its tone in Windows High Contrast. */
+.ws-tf-badge > .ws-tf-dot {
+  margin: 0;
+  forced-color-adjust: none;
 }
-.ws-tf-part-name,
-.ws-tf-sep {
-  color: var(--pg-fg-3);
-}
-.ws-tf-part-value {
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
-  color: var(--pg-fg-body);
-  font-weight: var(--pg-weight-medium);
-}
-.ws-tf-part-value .ws-tf-dot {
-  margin-right: 4px;
-}
-.ws-tf-tick {
+.ws-tf-badge-tick {
+  flex: none;
   color: var(--pg-fg-2);
 }
 @media (max-width: 767.98px) {
@@ -37060,6 +37101,14 @@ html.ws-flow-layer-on body {
   margin-top: .15rem;
   color: var(--wsf-kind);
 }
+/* The record the flow starts on is not there any more, under how it starts. */
+.wsf-flow-gone {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ws-space-2);
+  max-width: 24rem;
+  margin-top: var(--ws-space-1);
+}
 .wsf-flow-last .wsf-flag {
   max-width: 16rem;
 }
@@ -39644,6 +39693,13 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
   display: flex;
   align-items: center;
   gap: var(--ws-space-2);
+}
+/* The contact the run is about. */
+.wsf-run-item-about {
+  font-weight: 600;
+}
+.wsf-runs-filter {
+  margin-bottom: var(--ws-space-3);
 }
 .wsf-run-item-line {
   font-size: .78rem;

@@ -19,6 +19,7 @@
 - activitypub-outbox-collection.md: What the public ActivityPub outbox collection shows: each object's newest logged activity only, so withdrawn or rewritten content is not served.
 - activitypub-outbox.md: ActivityPub publishing: what counts as published, the general job's sweep that queues Create/Update/Delete into ap_outbox, the log and delivery rows, signing, retries, the outbox collection.
 - activitypub-planned-post-date.md: The date a post planned ahead carries to Fediverse followers: the moment its record page first shows it, not the day it was written (pg_ap_record_published())
+- activitypub-put-back.md: An article taken off the site and put back goes to Fediverse followers under a new address (/r/42, then /r/42/2), dated when it was put back; which address answers 410, what knows the new one
 - activitypub-reactions.md: Fediverse likes and boosts of a page or record shown by the Comments widget: its tokens, which objects a thread counts, page cache.
 - activitypub-reply-edit.md: An edited Fediverse reply (Update of the Note): which comment it changes, the text only, moderation on a held page, no Edited mark (#16963) [decision: here]
 - ad-region-hunt.md: Auto dialogs and ad regions bug hunt: the dynamic ad region script's jQuery 3 fade fault and the address fragment rule (software_ad_region_hash_ad()); what read clean
@@ -96,6 +97,7 @@
 - content-review.md: Content review start file: a person and a "review by" date for a page or collection record, the Content review screen, what binds it, which file holds what, what is left out [decision: decisions-made-product-10.md, decisions-made-product-65.md]
 - conversation-sums-hunt.md: Bug hunt of the sums worked out over a conversation (includes/workspace/calc.php, 2026-12-08, PR #14285): four faults fixed, what read clean, what was left
 - cookie-consent-catalogue.md: Which cookies the cookie notice lists (pg_consent_catalogue()), the conditional rows, and what a new cookie needs
+- cookie-consent-held-players.md: "Hold video players until consent": YouTube and Vimeo players wait with a "Play the video" box; the notice works on the finished page, so tags in regions and ads are held (#18901, #18921) [decision: decisions-made-product-319.md]
 - cookie-consent-hunt.md: Cookie consent bug hunts (#15061, 2026-12-17): close label, card height on phones, right-to-left pages, held modules, encoded pop-up cookies; what read clean
 - cookie-consent-marked-players.md: A video player (iframe) the site marks data-pg-consent waits for the cookie notice: how it is held, listed and started, what stands in its place, what is not held
 - cookie-consent-new-cookies.md: Adding a front-end cookie or third-party tag under the cookie notice: necessary or not, pg_consent_setcookie() plus a session copy, pg_consent_catalogue(), revoke names, pg_consent_hold_scripts(). [decision: decisions-made-product-194.md, decisions-made-product-324.md]
@@ -261,7 +263,7 @@
 - install-existing-site-warning.md: The installer on a database that holds a Pinegrap site warns above the first step, not on the run that applies owed last steps (#12655); first card "Language" [decision: decisions-made-product-327.md]
 - install-five-steps.md: The installer in five steps (#12678): Language with a new site or a backup, Database, Administrator, Design, Summary; a backup skips Design; no starter folder shown [decision: decisions-made-product-151.md]
 - install-language-date-format.md: A new site's date order and clock follow its language: date_format and time_format in pg_software_language_catalog(), from the CLDR data, laid over the region file's config
-- install-memory-limit.md: The installer under the default memory_limit of 128 MB: how the Design step reads the templates, what a thinned one lacks, the measured peaks
+- install-memory-limit.md: The installer under the default memory_limit of 128 MB: the index of the templates the Design step reads (index.json), who builds it, the measured peaks, the test that warns early
 - install-new-path-hunt.md: Bug hunt of the installer's new path (2026-12-11): the URL scheme a baseline site lacked, what was installed through the screen and read clean, what was left for a decision
 - install-new-site-hunt.md: Bug hunt of installing a new site from the baseline (2026-12-12): what was fixed, what read clean, what was left as an issue
 - install-other-states.md: The installer's other states in its frame (ND7): lock screen, existing site, upgrade with checks and roll-back, its end and stop, demo notice, reinstall question; the step machine still inline
@@ -269,8 +271,9 @@
 - install-owed-design-day.md: A design template an installation still owes is given up after a day, with a warning line, instead of being installed over a site worked on since (bug hunt, installer continued run)
 - install-owed-panel.md: A design template stays owed while its note waits (the state and continue_id are kept, a cut last request gets a new key); the panel sends an administrator once a session to the installer's owed run
 - install-owed-steps.md: A new installation's last steps are owed in its state, run once by the door that finishes the versions; a waiting template note keeps the state; the panel sends to the run (#12603, #12632) [decision: here]
-- install-region-currencies.md: A new site starts with its base currency only (tr TRY, default USD, the classic sample site USD), no rates fetched, no rate job; the 2021 rates of issue #15291 gone (PR #15352) [decision: decisions-made-product-223.md]
-- install-region-files.md: IB4a and IB4b: the region files under includes/install/regions/ and their loader install_region.php; tr for Turkish, default otherwise; zones and shipping methods; the 20 % VAT rate and its GİB source [decision: decisions-made-product-223.md, decisions-made-product-295.md]
+- install-region-built.md: A new site in a country without a region file: currency and time zone from countries.php (ISO 4217, CLDR, IANA), no tax or shipping; the suggested country; currencies the shop cannot hold
+- install-region-currencies.md: A new site starts with its base currency only (its country's; the classic sample site USD), no rates fetched, no rate job; the 2021 rates of issue #15291 gone (PR #15352) [decision: decisions-made-product-223.md]
+- install-region-files.md: The region a new site takes by its country: the files under includes/install/regions/ (tr, default) and their loader install_region.php, what a file holds, the 20 % VAT rate and its GİB source [decision: decisions-made-product-223.md, decisions-made-product-295.md]
 - install-region-shipping.md: IB4b: the shipping zones, shipping methods and excluded transit dates a region file carries, how the loader links them, what tr and default hold [decision: here]
 - install-run-cut-request.md: A new installation request cut by the web server: the continuation waits for it, a run the server finished shows its result, a refused one leads to sign-in (#13137)
 - install-run-screen.md: The installer's run, result and restore way (ND6): steps ticking in the Summary's place, one success block, a fault with Try again, backups as rows over a drop area
@@ -327,6 +330,7 @@
 - messages-area-sends-speed.md: How fast Communication › Sends reads 500,000 rows a queue and automatic messages by send time (#18850): the 300 ms limit, keyset bounds per branch, measured batches, what is still slow [decision: here]
 - messages-area-sends.md: Communication › Sends (MA2 #9252, MA2b #9275, WA2b #9409): the list of six branches, row ids, filters, buttons, e-mail sources, measured batch times, what the old queue screen left to it [decision: here]
 - messages-sends-hunt.md: The bug hunt of Communication › Sends, its list and its figures (2026-12-05): four faults fixed, the Run now question left as #13748, what was read clean
+- new-site-campaign-job.md: A new installation has the e-mail campaign job on and in the general job's list, so campaigns and Order Shipped go out from the first day; an unattended install, a restore, a running site
 - new-site-census-deletes.md: Census ND1, fixed by ND2 (#12621): pages with submitted forms, their folder and page styles that cannot be deleted; the Empty Recycle Bin and Edit Page Style refusals now
 - new-site-census-leftovers.md: What a template at installation leaves of the starter site since ND10 (menu items, regions, folders taken; products, contacts, calendars, files kept) and a second template of the first
 - new-site-census-starts.md: Census ND1 (sandbox): where a new site's sign-in, account, cart, search and e-mail pages come from per design start, and what a site with none of them answers
@@ -507,6 +511,7 @@
 - record-live-time.md: A post whose planned minute passes without a save: the general job's look at date fields compared with now, which makes kept pages and sitemap.xml old and sends the Fediverse sweep
 - record-page-schema-type.md: A custom form chooses the schema.org type of its record pages (BlogPosting, Article, NewsArticle, ItemPage, none) and their author; what each writes, where each is stored, read and set.
 - record-rename-address.md: A renamed record (post, category) keeps its old pretty address: form_old_address (11.0.279), the 301 from /<page>/<old name>, ?category=<old name>, live names first, 20 a record (#11439) [decision: decisions-made-schema-52.md]
+- record-without-address-name.md: A record whose title gives no address name (Cyrillic, Greek, Arabic, Chinese, emoji) on a form with pretty URLs: never "already in use", opened by its reference code (#19061)
 - recurring-payment-job-hunt.md: The bug hunt of the recurring payment job script (2026-12-08): the run lock, the PayPal Payments Pro branch ending iyzico lines, the answer read; what read clean [decision: decisions-made-product-298.md]
 - redirect-after-hostname.md: Never append raw input after HOSTNAME in a redirect; use pg_safe_redirect_path() everywhere, why it checks only the first two characters, and why it percent-encodes non-ASCII bytes.
 - redirect-validator-context.md: Redirect validation corner rules: leave escape_url() alone, validators are context-bound (pg_safe_back_url vs go()), go() hardening, no hand-written checks. [decision: decisions-made-access.md]
@@ -563,6 +568,7 @@
 - short-link-names.md: Short link names (2026.11.0): the name and address rules, a pasted old address as a name, how a request finds its link, IIS name recovery, how two names compare.
 - short-link-once-timed-hunt.md: Bug hunt of one-time and timed short links (2026-12-17): a file kept a week by caches past the link's close, a prefetch spending a one-time link, bots counted as visits; what read clean
 - short-link-redirects.md: Redirects are short link options (2026.11.0, 11.0.12): answer 0/301/302, * patterns tried only at 404, loop checks on every entry point; names in short-link-names.md. [decision: decisions-made-product-299.md]
+- sign-in-cookie-per-install.md: An install in a subfolder keeps a sign-in of its own: the name and path of its sign-in cookie, the one reader and writer, and how a sign-in from before the update is taken over
 - signature-drawings-left.md: Site Settings, Maintenance scan, Tools offers the signature drawings no record points at: which files it looks at, what counts as pointing, how they go to the bin, who may [decision: here]
 - site-copy-warning.md: A backup restored at another address - the warning on the installer's result and in General settings that lists what the copy still sends, and the remote backup copy that waits there.
 - site-icon-hunt.md: Bug hunt of the site icon and the installed panel's icon (2026-12-08): favicon, apple-touch-icon, site.webmanifest, manifest.php, manifest_icon.php; what it fixed, what read clean, what was left
@@ -605,7 +611,7 @@
 - starter-keyboard-stops.md: Form list view drops a link whose fields came out blank; the starter design's sliders give the keyboard only the slides that show, and stand still while the focus is in them
 - starter-removal-hunt.md: Bug hunt of the starter site removal (PR #16773): KVKK page setting, drafts and translations of removed pages, schema guard tests, what read clean and was left [decision: decisions-made-product-171.md]
 - starter-removal-uploads.md: The starter site removal deletes the uploads of the submissions, signatures and comments it removes, only those nothing else names, and their bell rows (issue #16784, PR #16832)
-- starter-site-defaults.md: Starter dump defaults (empty AddThis code, no Twitter feeds), a new site's title and arrival names, the scheduled jobs a new install switches on (search index, structure, accessibility) [decision: decisions-made-product-8.md, decisions-made-product-99.md]
+- starter-site-defaults.md: Starter dump defaults (empty AddThis code, no Twitter feeds), a new site's title and arrival names, the scheduled jobs a new install switches on (campaigns, search index, structure, accessibility) [decision: decisions-made-product-8.md, decisions-made-product-99.md]
 - starter-slider-height.md: Classic sample site's full screen slider keeps its height before FlexSlider starts: one grid cell in the four themes, slider-ready set by scripts.js, no script or refused script
 - stored-file-name-upload-rule.md: prepare_file_name() applies the upload rule (pg_upload_neutralize_name()) after the 100-character cut, so a cut never leaves a refused extension such as .php
 - structured-data-additions-rules.md: Rules an addition to the JSON-LD or the ?rss=true feeds keeps, what is left unbuilt (sameAs, FAQPage, ProductGroup, a feed per language), and where each block's memory is [decision: here]

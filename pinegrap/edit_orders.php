@@ -480,6 +480,8 @@ if (!empty($_POST['orders'])) {
             // reports interpret as "customer self-service".
             $cancel_admin_user_id = (int) (isset($user['id']) ? $user['id'] : 0);
             $bulk_cancelled = 0;
+            // What became of the subscriptions the cancelled orders started.
+            $bulk_subscription_notices = array();
             // The orders left as they are, by reason, each by its number.
             $bulk_left = array('already' => array(), 'incomplete' => array(), 'shipped' => array(), 'busy' => array(), 'gone' => array(), 'failed' => array());
             // The cancelled orders with their refund outcome, for the money
@@ -512,6 +514,7 @@ if (!empty($_POST['orders'])) {
                         'order'         => ((array) db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'")) + array('id' => (int) $order_id),
                         'refund_status' => (string) ($res['refund_status'] ?? ''),
                     );
+                    $bulk_subscription_notices = array_merge($bulk_subscription_notices, pg_order_subscriptions_cancel_notices($res['subscriptions'] ?? array()));
                 }
                 switch ($res['status']) {
                     case 'success':   $bulk_cancelled++; break;
@@ -550,6 +553,9 @@ if (!empty($_POST['orders'])) {
             $bulk_numbers = function (array $numbers) {
                 return '#' . implode(', #', $numbers);
             };
+            foreach ($bulk_subscription_notices as $subscription_notice) {
+                $liveform_view_orders->{$subscription_notice['warning'] ? 'add_warning' : 'add_notice'}($subscription_notice['html']);
+            }
             if ($bulk_refunds['refunded']) {
                 $liveform_view_orders->add_notice(lang(array(
                     'string' => 'The payment has been refunded for order(s) {var:1}.',
@@ -680,6 +686,84 @@ if (!empty($_POST['orders'])) {
 
             foreach (pg_order_bulk_left_texts('mark_shipped', $bulk_left) as $bulk_text) {
                 $liveform_view_orders->{$bulk_text['error'] ? 'add_error' : 'add_warning'}(h($bulk_text['text']));
+            }
+
+            break;
+
+        // What Payment Received would record of the selected orders, as the
+        // body of its dialog. Nothing is written.
+        case 'payment_received_review':
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_payments_bulk.php');
+
+            if (count($_POST['orders']) > pg_order_payments_max()) {
+                echo '<div data-payments="0"><p>' . h(lang(array('string' => 'At most {var:1} orders are recorded at a time. Select fewer orders and try again.', 'vars' => array(pg_format_number(pg_order_payments_max(), 0))))) . '</p></div>';
+                exit;
+            }
+
+            $payments_receipts = pg_order_payments_receipts_on();
+            echo pg_order_payments_dialog_body(pg_order_payments_review($_POST['orders'], $payments_receipts), $payments_receipts);
+            exit;
+
+        // Payment Received on the orders the dialog showed, each with the
+        // amount that was shown: an order paid or changed since is left alone.
+        case 'payment_received':
+
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_payments_bulk.php');
+
+            $liveform_view_orders = new liveform('view_orders');
+            $payments = pg_order_payments_posted($_POST['payments'] ?? null, pg_order_payments_max());
+
+            if ($payments === null) {
+                $liveform_view_orders->add_error(lang('The list of payments could not be read. Nothing was recorded.'));
+                break;
+            }
+
+            $payments_options = array('user_id' => (int) ($user['id'] ?? 0), 'till' => null);
+
+            // A shop with no till yet records the payments without receipts,
+            // as Payment Received on the order does.
+            if (pg_order_payments_receipts_on() && ((int) db_value("SELECT COUNT(*) FROM erp_cash_accounts WHERE is_active = 1") > 0)) {
+                $payments_date = is_string($_POST['payments_date'] ?? null) ? trim($_POST['payments_date']) : '';
+
+                if (!validate_date($payments_date)) {
+                    $liveform_view_orders->add_error(lang('Please enter a valid date.') . ' ' . lang('Nothing was recorded.'));
+                    break;
+                }
+
+                $payments_till = pg_order_payments_till(is_scalar($_POST['payments_till'] ?? null) ? (int) $_POST['payments_till'] : 0, prepare_form_data_for_input($payments_date, 'date'));
+
+                if ($payments_till['error'] !== '') {
+                    $liveform_view_orders->add_error(h($payments_till['error']) . ' ' . lang('Nothing was recorded.'));
+                    break;
+                }
+
+                // Before the first receipt, so a refused fee leaves nothing
+                // half done.
+                $payments_fee = pg_order_payments_fee($_POST, pg_order_payments_review(array_keys($payments), true)['sums'], $payments_till);
+
+                if ($payments_fee['error'] !== '') {
+                    $liveform_view_orders->add_error(h($payments_fee['error']) . ' ' . lang('Nothing was recorded.'));
+                    break;
+                }
+
+                $payments_options = $payments_till + $payments_options;
+            }
+
+            // Each order may issue an invoice: a closed window does not end
+            // the run between two orders.
+            @set_time_limit(0);
+            ignore_user_abort(true);
+
+            $payments_result = pg_order_payments_record($payments, $payments_options);
+            $payments_texts = pg_order_payments_result_texts($payments_result);
+
+            if (!empty($payments_fee['expense'])) {
+                $payments_texts[] = pg_order_payments_fee_record($payments_fee['expense'], $payments_result, array_keys($payments), $payments_options['user_id']);
+            }
+
+            foreach ($payments_texts as $payments_text) {
+                $liveform_view_orders->{'add_' . $payments_text['type']}(h($payments_text['text']));
             }
 
             break;

@@ -1502,7 +1502,17 @@ function pg_payment_stripe_complete_with($order, $amount, $return, $state, $sett
         return array('success' => false, 'error' => lang('The payment could not be verified. Please try again.'), 'state' => $state);
     }
 
+    if ($settings['secret_key'] === '') {
+        return pg_payment_return_unanswered('Stripe', $order_id, pg_payment_no_keys_message(), $state);
+    }
+
     $call = pg_payment_stripe_call($http, $settings, 'GET', '/v1/payment_intents/' . $intent_id, array('expand' => array('payment_method', 'latest_charge.balance_transaction')));
+
+    // Only "no such payment" says something of it. No answer, a server error,
+    // a refused key or too many requests leave open whether it was paid.
+    if (!$call['ok'] && ($call['status'] !== 404)) {
+        return pg_payment_return_unanswered('Stripe', $order_id, ($call['message'] !== '') ? $call['message'] : 'HTTP ' . $call['status'], $state, $call['code']);
+    }
 
     if (!$call['ok']) {
         return pg_payment_stripe_refused($order, lang('The payment could not be verified. Please try again.'), $call['message'], $call['code'], $state);
@@ -2370,6 +2380,30 @@ function pg_payment_stripe_renewal_refused($id, $message, $code)
 }
 
 /**
+ * Whether Stripe refused the site's key rather than the request made with it:
+ * 401 (no such key: wrong, rolled or expired) and 403 (a restricted key
+ * without the permission), or a Customer Stripe says exists in live mode
+ * while the site holds a test key. Any other refusal, a missing Customer
+ * without those words included, is not certain to be about the key. Pure.
+ *
+ * @param array $call pg_payment_stripe_call()
+ * @return array raw.keys for the answer: 'refused' or 'mode'; empty when not
+ */
+function pg_payment_stripe_keys_raw($call)
+{
+    // In Stripe's own words only: a proxy on the way answers 403 too.
+    if (in_array($call['status'], array(401, 403), true) && isset($call['body']['error']['message'])) {
+        return array('keys' => 'refused');
+    }
+
+    if (($call['code'] === 'resource_missing') && (stripos($call['message'], 'exists in live mode, but a test mode key') !== false)) {
+        return array('keys' => 'mode');
+    }
+
+    return array();
+}
+
+/**
  * Charges one period of a subscription to the kept card, off-session: the
  * customer is not there. The Customer's newest card is charged, so a card
  * added on Stripe's page (pg_payment_stripe_update_card_with()) takes over;
@@ -2450,7 +2484,10 @@ function pg_payment_stripe_charge_renewal_with($subscription, $settings, $http)
             return pg_payment_stripe_renewal_confirmation($id, $call, $payment_method, $subscription, $settings, $http);
         }
 
-        return pg_payment_stripe_renewal_refused($id, $call['message'], $call['code']);
+        $refused = pg_payment_stripe_renewal_refused($id, $call['message'], $call['code']);
+        $refused['raw'] += pg_payment_stripe_keys_raw($call);
+
+        return $refused;
     }
 
     $intent = $call['body'];
@@ -2578,7 +2615,7 @@ function pg_payment_stripe_update_card_with($subscription, $settings, $http, $no
 
     // Asking for a page changes nothing at Stripe: never unclear.
     if (!$call['ok'] || (preg_match('#^https://[^\s/]+#i', $url) !== 1)) {
-        return pg_payment_failure(($call['message'] !== '') ? $call['message'] : lang('The payment service could not be reached.'), array('message' => $call['message'], 'code' => $call['code']));
+        return pg_payment_failure(($call['message'] !== '') ? $call['message'] : lang('The payment service could not be reached.'), array('message' => $call['message'], 'code' => $call['code']) + pg_payment_stripe_keys_raw($call));
     }
 
     return array('success' => true, 'status' => 'redirect', 'redirect_url' => $url);

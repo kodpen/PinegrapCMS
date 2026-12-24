@@ -1023,6 +1023,93 @@ function erp_alert_invoice_repeat($recurrence_id, $kind, $date)
 }
 
 /**
+ * What one run's unsent invoice e-mails make of the bell: a notice of their
+ * own, or a higher count on the one before it. Pure.
+ *
+ * @param int[]      $invoice_ids  One or more, each once
+ * @param array|null $last         The newest notice: title, form_id, timestamp
+ * @param bool       $opened       Whether somebody has read it
+ * @param int        $now
+ * @return array  joins, title, form_id, timestamp
+ */
+function erp_alert_invoice_mail_notice($invoice_ids, $last, $opened, $now)
+{
+    $count = count($invoice_ids);
+    $fold = pg_mail_refused_fold($last, $opened, $now);
+
+    if ($fold === null) {
+        return array('joins' => false, 'title' => (string) $count, 'form_id' => ($count === 1) ? (int) reset($invoice_ids) : '', 'timestamp' => (int) $now);
+    }
+
+    // The fold counts one more; the rest of this run comes on top.
+    return array('joins' => true, 'title' => (string) ((int) $fold['title'] + $count - 1), 'form_id' => '', 'timestamp' => (int) $fold['timestamp']);
+}
+
+/**
+ * The notice of automatic invoice e-mails that did not leave: a mail_failed
+ * row whose order_total is 'erp_invoice', form_id the invoice when it is one
+ * and title how many there are. Those of one run ring once; a later run joins
+ * the notice before it as the mail queue's do (pg_mail_refused_fold()), so a
+ * mail server that is down does not ring for every invoice.
+ *
+ * @param int[] $invoice_ids
+ * @return int  The notification's id, 0 when none was written
+ */
+function erp_alert_invoice_mail_failed($invoice_ids)
+{
+    $invoice_ids = array_values(array_unique(array_filter(array_map('intval', (array) $invoice_ids))));
+
+    if (empty($invoice_ids)) {
+        return 0;
+    }
+
+    // Two requests that fail at once write one notice, not one each.
+    $lock = "CONCAT('erp_invoice_mail_failed_', MD5(DATABASE()))";
+    $locked = ((int) db_value("SELECT GET_LOCK(" . $lock . ", 3)") === 1);
+
+    $last = db_item("SELECT id, title, form_id, timestamp, readed
+        FROM notifications
+        WHERE action = 'mail_failed' AND order_total = 'erp_invoice'
+        ORDER BY id DESC
+        LIMIT 1");
+    $opened = false;
+
+    if (is_array($last) && !empty($last)) {
+        $opened = pg_schema_has('notification_reads')
+            ? ((int) db_value("SELECT COUNT(*) FROM notification_reads WHERE notification_id = '" . (int) $last['id'] . "'") > 0)
+            : ((int) $last['readed'] > 0);
+    } else {
+        $last = null;
+    }
+
+    $notice = erp_alert_invoice_mail_notice($invoice_ids, $last, $opened, time());
+
+    if ($notice['joins']) {
+        db("UPDATE notifications SET
+                title = '" . escape($notice['title']) . "',
+                form_id = '',
+                timestamp = '" . (int) $notice['timestamp'] . "'
+            WHERE id = '" . (int) $last['id'] . "'");
+        $notification_id = (int) $last['id'];
+    } else {
+        $notification_id = erp_alert_create(array(
+            'action' => 'mail_failed',
+            'type' => 'error',
+            'title' => $notice['title'],
+            'form_id' => $notice['form_id'],
+            'order_total' => 'erp_invoice',
+            'user' => 'system',
+        ), false);
+    }
+
+    if ($locked) {
+        db_value("SELECT RELEASE_LOCK(" . $lock . ")");
+    }
+
+    return $notification_id;
+}
+
+/**
  * The notice of a sales quote its customer signed through the guest link,
  * with nobody of the store there to see it. A quote signed or accepted on the
  * panel tells nobody: whoever pressed it knows.

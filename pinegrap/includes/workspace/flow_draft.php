@@ -296,7 +296,7 @@ function ws_flow_draft_proposal_row($asker_id, $change, $channel_id)
         'snapshot'  => array(
             'sentence'   => '',
             'data'       => array('name' => $checked['sets']['name'], 'channel_id' => $home, 'graph' => $checked['graph']),
-            'notes'      => array_merge($input['notes'], ws_step_post_box_draft_notes($checked['graph'])),
+            'notes'      => array_merge(ws_step_post_box_empty_notes($viewer, $checked['graph']), $input['notes'], ws_step_post_box_draft_notes($checked['graph'])),
             'channel_id' => $home,
         ),
     ));
@@ -1415,7 +1415,7 @@ function ws_flow_ai_catalogue_hints($catalogue, $subjects)
         'agent'    => 'asks an agent of the registry (agent_id) in the channel channel_id where it is allowed, writing @handle and the prompt there, and waits for its answer (answer, message_id); the agent acts within its own tier there; closes_in is the hours it waits before leaving on failed',
         'assist'   => 'hands an assistant a job over the site\'s records: it reads them and proposes changes that a person decides on a work card in the channel channel_id; instruction (values allowed) says what to do; it leaves on changed, nothing, question, partial, rejected or failed and gives summary, report, items (a list a For each box goes through), titles and counts',
         'web'      => 'starts the flow when another system (a form service, a shop, an automation tool) posts to the flow\'s own web address; fields lists the body fields it reads, each {"key":"order_no","type":"text"} or type number, then read as {{trigger.KEY}}',
-        'record_get' => 'reads one record (record: order, product, contact, booking, task or form, a submitted form) named by its id or one value such as {{trigger.record_id}}, with the owner\'s rights; it gives found (1, or 0 when the record is not there or out of reach) and the record\'s fields, such as email, status or total; with record form, page_id is the page of the form and each answer is then a value form_answer_FIELD_ID, which a row_add writes into a column of its type; that row keeps the link to the submission, so its table needs a record link column',
+        'record_get' => 'reads one record (record: order, product, contact, booking, task or form, a submitted form) named by its id or one value such as {{trigger.record_id}}, with the owner\'s rights; it gives found (1, or 0 when the record is not there or out of reach) and the record\'s fields, such as email, status or total; with record form, page_id is the page of the form and each answer is then a value form_answer_FIELD_ID (for one that points at a record, a product or a page its code or id, with the title in form_answer_FIELD_ID_title), which a row_add writes into a column of its type; that row keeps the link to the submission, so its table needs a record link column',
         'contact_group' => 'adds a contact to the contact group group_id (way add) or takes it out (way remove); only a group filled by hand; contact is the contact\'s id or one value such as {{trigger.contact_id}}, empty for the contact of the run\'s record; adding never changes the contact\'s marketing consent; it gives contact_id and changed (1, or 0 when the contact was already as asked)',
     );
 
@@ -2521,7 +2521,7 @@ function ws_flow_ai_propose($row, &$state, $args)
         $kept = array('type' => 'flow', 'action' => 'draft', 'record_id' => 0, 'fields' => array(), 'reason' => '', 'snapshot' => array(
             'sentence'   => '',
             'data'       => array('name' => (string) $flow['name'], 'channel_id' => (int) $flow['channel_id'], 'graph' => $checked['graph']),
-            'notes'      => array_merge(($reason !== '') ? array($reason) : array(), ws_step_post_box_draft_notes($checked['graph'], $patch['touched'])),
+            'notes'      => array_merge(ws_step_post_box_empty_notes($asker, $checked['graph']), ($reason !== '') ? array($reason) : array(), ws_step_post_box_draft_notes($checked['graph'], $patch['touched'])),
             'channel_id' => (int) $flow['channel_id'],
             // The flow it changes and the changes themselves, made again on
             // its draft as it is when the card is opened.
@@ -2533,7 +2533,8 @@ function ws_flow_ai_propose($row, &$state, $args)
 
     $state['proposals']['flows'][] = $kept;
     $outline = ws_flow_draft_outline($asker, ws_flow_graph_normalize($kept['snapshot']['data']['graph']), ($patch !== null) ? $patch['ops'] : null);
-    $posts = ws_step_post_box_draft_notes(ws_flow_graph_normalize($kept['snapshot']['data']['graph']), ($patch !== null) ? $patch['touched'] : null);
+    $drawn = ws_flow_graph_normalize($kept['snapshot']['data']['graph']);
+    $posts = array_merge(ws_step_post_box_empty_notes($asker, $drawn), ws_step_post_box_draft_notes($drawn, ($patch !== null) ? $patch['touched'] : null));
     $said = array();
 
     foreach ($outline['lines'] as $line) {
@@ -2979,16 +2980,17 @@ function ws_flow_ai_sketch_read($content, $keys, $fallback, $problems = 'ws_flow
 }
 
 /**
- * What the strip under a drafted flow says: first the parts of the request
- * that are not in it, then what it does, then that a post it writes is a
- * draft. Pure but for lang().
+ * What the strip under a drafted flow says: first why a post it writes has
+ * no place, then the parts of the request that are not in it, then what it
+ * does, then that a post it writes is a draft. Pure but for lang().
  *
- * @param array $draft ws_flow_ai_sketch_draft()
+ * @param array    $draft ws_flow_ai_sketch_draft()
+ * @param string[] $empty ws_step_post_box_empty_notes()
  * @return string[]
  */
-function ws_flow_ai_sketch_notes($draft)
+function ws_flow_ai_sketch_notes($draft, $empty = array())
 {
-    $notes = array();
+    $notes = array_values($empty);
 
     if (!empty($draft['left_out'])) {
         $notes[] = lang(array('string' => 'Not in this flow, as no box does it: {var:1}.', 'vars' => implode('; ', $draft['left_out'])));
@@ -3129,6 +3131,6 @@ function ws_flow_ai_sketch($viewer, $sentence, $channel_id = 0, $ask = null)
         'error'    => '',
         'flow_id'  => (int) $saved['flow_id'],
         'problems' => $draft['problems'],
-        'notes'    => ws_flow_ai_sketch_notes($draft),
+        'notes'    => ws_flow_ai_sketch_notes($draft, ws_step_post_box_empty_notes($viewer, $draft['graph'])),
     );
 }

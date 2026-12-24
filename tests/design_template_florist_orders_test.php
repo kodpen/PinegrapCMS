@@ -188,7 +188,7 @@ function test_florist_orders_record_and_mail()
 		}
 	}
 	foreach ($d['widgets']['staff_requests_list']['config']['search_fields'] as $name) {
-		pg_assert_true(in_array($name, $fields, true), "the staff search reads $name");
+		pg_assert_true($name === 'reference_code' || in_array($name, $fields, true), "the staff search reads $name");
 	}
 	$json = json_encode($d['widgets']['request_detail']['tree']);
 	pg_assert_contains('"eo_visible_if":"record_found"', $json, 'the record');

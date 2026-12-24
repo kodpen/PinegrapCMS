@@ -1672,6 +1672,10 @@ function api_form_submission_get_for($owner, $params) {
 // takes. Each field sent has its rows replaced, as the screen's save replaces
 // them: a field that takes several gets the choices sent, an empty value
 // clears it.
+//
+// values_was, the values as they were read before the change, lets the answer
+// name in 'replaced' each field somebody else changed in between
+// (api_form_replaced_items()). Nothing is refused for it.
 function api_form_submission_update($params) {
 
 	$app = api_current_app();
@@ -1805,6 +1809,16 @@ function api_form_submission_update($params) {
 
 	}
 
+	foreach (isset($params['values_was']) ? (array)$params['values_was'] : array() as $item) {
+
+		if (!api_form_value_item_ok($item)) {
+
+			api_fail_validation(lang('Each value must be an object of {name, value}, or {name, file_id} for a file upload field.'), 'values_was');
+
+		}
+
+	}
+
 	$given = api_form_upload_files_check($uploads, $fields, $app['owner'], $id, function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds((int)$row['page_id']) : array());
 
 	api_dry_run_stop('updated', 'form_submission', array('id' => $id, 'values' => count($answers) + count($uploads), 'removed' => $removed));
@@ -1812,6 +1826,9 @@ function api_form_submission_update($params) {
 	// The item as it was, for its revision (collection items only;
 	// includes/fn/record_revisions.php).
 	$revision_before = pg_record_revision_before($id);
+
+	$replaced = empty($params['values_was']) ? array() : api_form_replaced_items($fields, $params['values_was'], $answers, $uploads,
+		api_rows("SELECT form_field_id, data, file_id FROM form_data WHERE form_id = '" . $id . "' ORDER BY id"));
 
 	foreach ($fields as $field) {
 
@@ -1920,7 +1937,128 @@ function api_form_submission_update($params) {
 	// What the rich text filter took out of the answers sent.
 	$out['removed'] = $removed;
 
+	$out['replaced'] = array();
+
+	foreach ($replaced as $item) {
+
+		// Read after the save: the first change of an item records the state
+		// before it then.
+		$out['replaced'][] = api_form_replaced_present($item, pg_submitted_form_replaced_found($id, $item));
+
+	}
+
 	api_ok($out);
+
+}
+
+// The fields of an update that somebody else changed after the caller read
+// them: values_was holds something else than what is stored, and the update
+// does not store the same. A field values_was does not name is left out.
+// Pure.
+//
+// $was      values_was: {name, value} or {name, file_id}, a name once a choice
+// $answers  api_form_submission_answers()'s typed answers
+// $uploads  field id => file id, null to empty the field
+// $rows     the record's form_data rows before the write: form_field_id, data, file_id
+function api_form_replaced_items($fields, $was, $answers, $uploads, $rows) {
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_meanwhile.php');
+
+	$read = array();
+
+	foreach ((array)$was as $item) {
+
+		$read[trim((string)$item['name'])][] = (string)(isset($item['file_id']) ? $item['file_id'] : (isset($item['value']) ? $item['value'] : ''));
+
+	}
+
+	$stored = array();
+
+	foreach ($rows as $row) {
+
+		$stored[(int)$row['form_field_id']][] = $row;
+
+	}
+
+	$items = array();
+
+	foreach ($fields as $field) {
+
+		$id = (int)$field['id'];
+
+		$name = (string)$field['name'];
+
+		$is_file = array_key_exists($id, $uploads);
+
+		if (!isset($read[$name]) || (!$is_file && !array_key_exists($id, $answers))) {
+
+			continue;
+
+		}
+
+		$now = array();
+
+		$kept = array();
+
+		foreach (isset($stored[$id]) ? $stored[$id] : array() as $row) {
+
+			$file_id = (int)$row['file_id'];
+
+			$now[] = $is_file ? (($file_id > 0) ? (string)$file_id : '') : api_form_value_out($row['data']);
+
+			$kept[] = $is_file ? (($file_id > 0) ? array('file_id' => $file_id) : '') : (string)$row['data'];
+
+		}
+
+		$new = $is_file ? array((string)$uploads[$id]) : array_map('api_form_value_out', array_column(api_form_answer_rows($field, $answers[$id]), 'data'));
+
+		$now = pg_submitted_form_plain_values($now);
+
+		if (($now === pg_submitted_form_plain_values($read[$name])) || ($now === pg_submitted_form_plain_values($new))) {
+
+			continue;
+
+		}
+
+		$items[] = pg_submitted_form_replaced_item($field, $kept, $is_file ? 'file' : 'text') + array('name' => $name);
+
+	}
+
+	return $items;
+
+}
+
+// One entry of an update's 'replaced': the field, what it held, who gave it
+// and the revision that holds it, null for what the History does not tell.
+// Pure.
+function api_form_replaced_present($item, $found) {
+
+	$values = array();
+
+	$file_id = null;
+
+	foreach ($item['values'] as $value) {
+
+		if (is_array($value)) {
+
+			$file_id = (int)$value['file_id'];
+
+		} else {
+
+			$values[] = api_form_value_out($value);
+
+		}
+
+	}
+
+	return array(
+		'field'       => $item['name'],
+		'values'      => $values,
+		'file_id'     => $file_id,
+		'user_id'     => ($found['user_id'] > 0) ? $found['user_id'] : null,
+		'user'        => ($found['name'] !== '') ? $found['name'] : null,
+		'revision_no' => ($found['revision_no'] > 0) ? $found['revision_no'] : null
+	);
 
 }
 
@@ -3425,6 +3563,9 @@ function api_form_submission_create($params) {
 	// What the rich text filter took out of the answers sent.
 	$out['removed'] = $removed;
 
+	// Only an update replaces an answer.
+	$out['replaced'] = array();
+
 	api_ok($out, 201);
 
 }
@@ -3612,7 +3753,9 @@ function api_form_submission_schema() {
 
 // The FormSubmission a create or an update answers with: the record, and
 // what the rich text filter took out of the answers sent, one entry per field
-// (api_form_removed_entry()), empty when nothing was.
+// (api_form_removed_entry()), empty when nothing was; and the answers of
+// somebody else an update replaced (api_form_replaced_present()), empty for a
+// create.
 function api_form_submission_written_schema() {
 
 	return api_form_submission_schema() + array(
@@ -3621,6 +3764,14 @@ function api_form_submission_written_schema() {
 			'tags'       => array(array('name' => 'string', 'count' => 'integer')),
 			'attributes' => array(array('name' => 'string', 'count' => 'integer')),
 			'images'     => 'integer'
+		)),
+		'replaced' => array(array(
+			'field'       => 'string',
+			'values'      => array('string'),
+			'file_id'     => 'integer?',
+			'user_id'     => 'integer?',
+			'user'        => 'string?',
+			'revision_no' => 'integer?'
 		))
 	);
 

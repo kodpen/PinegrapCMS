@@ -46,6 +46,8 @@ if (!defined('PG_ERP_ENTRY')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/books_start.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
 
 /**
@@ -239,6 +241,33 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
 
         foreach (erp_rate_vat($taxed)['lines'] as $index => $figures) {
             $lines[$index]['tax_total'] = $figures['vat'];
+        }
+
+        // An order in a currency without decimals was charged its tax in
+        // whole units (pg_order_charged_tax()), further from the figures
+        // above than the tie-back below absorbs. Taken the same way when it
+        // then meets the order's tax: an order placed while such a shop still
+        // charged hundredths does not, and keeps the figures above.
+        $step = pg_currency_minor_step(pg_order_amount_currency($order, defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : ''));
+
+        if ($step > 1) {
+            $whole = pg_tax_by_rate(array_map(function ($line) {
+                return array('amount' => $line['net'], 'rate' => $line['tax_rate']);
+            }, $taxed), $step);
+
+            if (array_sum($whole) === (int) ($order['tax'] ?? 0)) {
+                foreach ($whole as $index => $vat) {
+                    $lines[$index]['tax_total'] = $vat;
+                }
+
+                // The discount in whole units too, so that a line given back
+                // alone comes to a whole amount.
+                if (($discount % $step) === 0) {
+                    foreach (erp_allocate(intdiv($discount, $step), $weights) as $index => $share) {
+                        $lines[$index]['discount_amount'] = $share * $step;
+                    }
+                }
+            }
         }
     }
 
@@ -1009,8 +1038,14 @@ function erp_order_invoice_lock($order_id, $take = true)
  * one. The look and the write run under the order's lock, so the second one
  * waits and then finds the first one's invoice.
  *
+ * An order marked "Invoiced outside Pinegrap" is refused unless the caller
+ * says it knows ('invoiced_outside'): only the order screen asks the operator
+ * first. Every way to an invoice comes through here, so none writes a second
+ * invoice for such a sale unasked. With an invoice here the mark is no longer
+ * true and is taken off.
+ *
  * @param int   $order_id
- * @param array $options  created_by, series, issue_date
+ * @param array $options  created_by, series, issue_date, invoiced_outside (bool)
  * @return array ['success' => bool, 'invoice_id' => int, 'full_number' => string, 'error' => string,
  *                'error_key' => string (on a refusal: erp_invoice_from_order_locked())]
  */
@@ -1029,7 +1064,19 @@ function erp_invoice_from_order($order_id, $options = array())
     // Given back whatever happens inside: a lock left behind would hold every
     // later attempt on this order for as long as the connection lives.
     try {
-        $result = erp_invoice_from_order_locked($order_id, $options);
+        $outside = erp_order_is_outside($order_id);
+
+        // An order that has its invoice says that, marked or not.
+        if ($outside && empty($options['invoiced_outside']) && (erp_invoice_for_order($order_id) <= 0)) {
+            $key = erp_notice_key('order_invoiced_outside');
+            $result = array('success' => false, 'invoice_id' => 0, 'full_number' => '', 'error' => erp_notice_text($key), 'error_key' => $key);
+        } else {
+            $result = erp_invoice_from_order_locked($order_id, $options);
+
+            if ($outside && !empty($result['success'])) {
+                erp_orders_mark_outside(array($order_id), false);
+            }
+        }
     } finally {
         if ($locked === 1) {
             erp_order_invoice_lock($order_id, false);
@@ -1450,7 +1497,10 @@ function erp_order_invoice_take_waybill($order_id, $invoice_id)
  * for this; a marketplace order stays a click on its screen until the
  * marketplace connectors hand the invoice back to the marketplace. An order
  * whose invoice was cancelled is left to the operator: whatever made them
- * cancel it, a second invoice is theirs to issue.
+ * cancel it, a second invoice is theirs to issue. An order kept out of the
+ * list of orders to invoice (erp_order_kept_out()) - marked as invoiced
+ * outside Pinegrap, or placed before the day the books start - is left alone
+ * without a word: nobody waits for its invoice.
  *
  * The store can narrow it further (erp_auto_invoice_filters()): to orders
  * from an amount up - the whole sale the invoice states, a gift card
@@ -1470,11 +1520,12 @@ function erp_order_invoice_take_waybill($order_id, $invoice_id)
  * @param string $setting           ERP_AUTO_INVOICE_ON
  * @param string $trigger           What just happened: 'order_paid' | 'order_shipped'
  * @param array  $order             orders row: status, type, paid_at, erp_on_account, total,
- *                                  gift_card_discount, erp_invoice_id, gift_card_short
- *                                  (absent: none)
+ *                                  gift_card_discount, erp_invoice_id, gift_card_short,
+ *                                  erp_invoiced_outside (absent: none), order_date
  * @param string $invoice_status    Status of the order's last sales invoice, '' when it has none
  * @param array  $filters           tax_number_only (bool), min_total (minor units, 0 for none),
- *                                  marketplace (bool: marketplace orders too)
+ *                                  marketplace (bool: marketplace orders too), books_start
+ *                                  (erp_books_start_time(), 0 for none)
  * @param string $buyer_tax_number  The number the invoice would carry
  *                                  (erp_auto_invoice_buyer_tax_number()); read only when
  *                                  tax_number_only is on
@@ -1482,7 +1533,8 @@ function erp_order_invoice_take_waybill($order_id, $invoice_id)
  *                                    (erp_order_tax_number_difference())
  * @return string  '' to invoice it now; otherwise the reason it is left alone:
  *                 off | trigger | status | counter_sale | marketplace |
- *                 invoiced | cancelled_before | below_minimum | no_tax_number | unpaid |
+ *                 invoiced | invoiced_outside | before_books |
+ *                 cancelled_before | below_minimum | no_tax_number | unpaid |
  *                 tax_number_differs
  */
 function erp_auto_invoice_decision($setting, $trigger, $order, $invoice_status, $filters = array(), $buyer_tax_number = '', $tax_number_differs = false)
@@ -1517,6 +1569,12 @@ function erp_auto_invoice_decision($setting, $trigger, $order, $invoice_status, 
 
     if ((($invoice_status !== '') && ($invoice_status !== 'cancelled')) || ((int) ($order['erp_invoice_id'] ?? 0) > 0)) {
         return 'invoiced';
+    }
+
+    $kept_out = erp_order_kept_out($order, (int) ($filters['books_start'] ?? 0));
+
+    if ($kept_out !== '') {
+        return $kept_out;
     }
 
     if ($invoice_status === 'cancelled') {
@@ -1570,11 +1628,12 @@ function erp_auto_invoice_decision($setting, $trigger, $order, $invoice_status, 
 
 /**
  * The store's two filters on the invoice it issues on its own (ERP settings
- * card, 2026.11.0, 11.0.58), and whether it takes marketplace orders too
- * (11.0.62). Off and 0 before the steps have run.
+ * card, 2026.11.0, 11.0.58), whether it takes marketplace orders too
+ * (11.0.62), and the moment the books start. Off and 0 before the steps have
+ * run.
  *
  * @return array  tax_number_only (bool), min_total (minor units of the base currency),
- *                marketplace (bool)
+ *                marketplace (bool), books_start (Unix time, 0 for none)
  */
 function erp_auto_invoice_filters()
 {
@@ -1582,6 +1641,7 @@ function erp_auto_invoice_filters()
         'tax_number_only' => defined('ERP_AUTO_INVOICE_TAX_NUMBER_ONLY') && ((int) ERP_AUTO_INVOICE_TAX_NUMBER_ONLY === 1),
         'min_total' => defined('ERP_AUTO_INVOICE_MIN_TOTAL') ? max(0, (int) ERP_AUTO_INVOICE_MIN_TOTAL) : 0,
         'marketplace' => defined('ERP_AUTO_INVOICE_MARKETPLACE') && ((int) ERP_AUTO_INVOICE_MARKETPLACE === 1),
+        'books_start' => erp_books_start_time(erp_books_start_date()),
     );
 }
 

@@ -6,11 +6,13 @@
  * (includes/install/baseline.sql) holds no states, currencies, tax zones,
  * shipping zones, shipping methods or excluded transit dates and leaves the countries' default and transit days, the time zone, the
  * date and time format, the sample address and the tax exempt box blank.
- * These functions write them again from one data file a region
- * (includes/install/regions/<region>.php): Turkish takes tr, every other
- * language default. The date order and the clock are the language's, not
- * the region's: a language of the shipped list brings its own
- * (pg_install_region_config()).
+ * These functions write them again by the site's country: from the country's
+ * own data file (includes/install/regions/<region>.php) when there is one,
+ * else from a region built for it (pg_install_region_build()) with its
+ * currency and time zone (includes/install/countries.php) and no tax zone,
+ * shipping zone or shipping method. The date order and the clock are the
+ * language's, not the country's: a language of the shipped list brings its
+ * own (pg_install_region_config()).
  *
  * A name a region file gives as array('string' => ...) is English and is
  * written through lang() in the site's language; codes, state names and the
@@ -28,11 +30,187 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-// The region file a language's site starts with: tr for Turkish, default for
-// any other language.
-function pg_install_region_for_language($language)
+// The country a site in this language starts in when nobody named one: the
+// language's home country, the United States for a language without one here.
+// Pure.
+function pg_install_country_for_language($language)
 {
-    return ($language === 'tr') ? 'tr' : 'default';
+    $home = array('tr' => 'TR', 'de' => 'DE', 'es' => 'ES', 'fr' => 'FR', 'en' => 'US');
+
+    return (is_string($language) && isset($home[$language])) ? $home[$language] : 'US';
+}
+
+// A country's code as the countries table writes it ("de" is DE), or '' for
+// one the table does not hold: a code that never was, a country that is no
+// longer one (AN, YU), a region of the world. $codes is the table's codes;
+// null reads those of the words step (pg_install_seed_country_names()).
+function pg_install_country_code($country, $codes = null)
+{
+    if (!is_string($country) || !preg_match('/^[A-Za-z]{2}$/D', trim($country))) {
+        return '';
+    }
+
+    if ($codes === null) {
+        require_once PG_FUNCTIONS_DIR . '/includes/fn/install_seed.php';
+        $codes = array_keys(pg_install_seed_country_names());
+    }
+
+    $country = strtoupper(trim($country));
+
+    return in_array($country, $codes, true) ? $country : '';
+}
+
+// The country the installer suggests: the region part of the browser's first
+// language (de-AT gives AT, zh-Hant-TW gives TW), else the home country of
+// the chosen language. The first language is the one with the highest weight,
+// the earlier of two alike; "*", a weight of 0 and what is no language tag are
+// passed over. A region that is no country of the table (419, Latin America)
+// counts as none. Only the header's first 1,000 bytes are read: a browser
+// sends some fifty, and the first language stands in front.
+function pg_install_country_suggest($language, $accept_language)
+{
+    $first = '';
+    $highest = 0.0;
+    $header = is_string($accept_language) ? $accept_language : '';
+
+    // The entry the limit falls into is dropped, never read by half.
+    if (strlen($header) > 1000) {
+        $header = substr($header, 0, 1000);
+        $header = substr($header, 0, (int) strrpos($header, ','));
+    }
+
+    foreach (explode(',', $header) as $entry) {
+        if (!preg_match('/^\s*([a-z]{2,3}(?:-[a-z0-9]{1,8})*)\s*(?:;\s*q\s*=\s*([01](?:\.\d{0,3})?)\s*)?$/iD', $entry, $part)) {
+            continue;
+        }
+
+        $weight = isset($part[2]) ? min(1.0, (float) $part[2]) : 1.0;
+
+        if ($weight > $highest) {
+            $highest = $weight;
+            $first = $part[1];
+        }
+    }
+
+    // Language, up to three extended languages, script, then the region; what
+    // follows a single letter ("x-", "u-") is no region.
+    if (preg_match('/^[a-z]{2,3}(?:-[a-z]{3}){0,3}(?:-[a-z]{4})?-([a-z]{2})(?:-|$)/iD', $first, $region)) {
+        $country = pg_install_country_code($region[1]);
+
+        if ($country !== '') {
+            return $country;
+        }
+    }
+
+    return pg_install_country_for_language($language);
+}
+
+// The currency and the time zone of every country, as
+// includes/install/countries.php holds them.
+function pg_install_countries_data()
+{
+    return include PG_FUNCTIONS_DIR . '/includes/install/countries.php';
+}
+
+// The name of the region file a country has, or '' when it has none: default
+// is the United States', any other file is named by its country's code.
+function pg_install_region_name($country)
+{
+    $region = ($country === 'US') ? 'default' : strtolower((string) $country);
+
+    return (pg_install_region_file($region) !== '') ? $region : '';
+}
+
+// The time zone a new site is given: the asked one when this PHP knows it, an
+// old name read as its current one (pg_timezone_canonical()), whichever
+// country it belongs to; else the country's own. An offset ("+03:00") or an
+// abbreviation ("CEST") is no time zone here: PHP builds a zone from it but
+// refuses it as a site's. UTC where PHP knows neither.
+function pg_install_region_timezone($asked, $own)
+{
+    foreach (array($asked, $own) as $name) {
+        $name = pg_timezone_canonical(is_string($name) ? $name : '');
+
+        if (($name !== '') && is_array((new DateTimeZone($name))->getLocation())) {
+            return $name;
+        }
+    }
+
+    return 'UTC';
+}
+
+// The region of a country that has no file: the country selected, its
+// currency as the only one, its time zone, the United States' states as every
+// site has them, and no tax zone, shipping zone or shipping method, as a rate
+// nobody read or a carrier nobody has would be worse than none. An empty array
+// for a country the table does not hold.
+function pg_install_region_build($country)
+{
+    $countries = pg_install_countries_data();
+    $default = pg_install_region_data('default');
+
+    if (!isset($countries['countries'][$country], $default['states'])) {
+        return array();
+    }
+
+    require_once PG_FUNCTIONS_DIR . '/includes/fn/install_seed.php';
+    $names = pg_install_seed_country_names();
+
+    list($code, $timezone) = $countries['countries'][$country];
+    $currency = $countries['currencies'][$code];
+
+    return pg_install_region_filled(array(
+        'country' => $country,
+        'states' => $default['states'],
+        'currencies' => array(
+            array('code' => $code, 'name' => $currency['name'], 'symbol' => $currency['symbol'], 'exchange_rate' => '1.00000', 'base' => 1),
+        ),
+        'tax_zones' => array(),
+        'zones' => array(),
+        'shipping_methods' => array(),
+        'config' => array(
+            'timezone' => $timezone,
+            'date_format' => 'day_month',
+            'time_format' => 'twenty_four_hours',
+            'organization_address_1' => '',
+            'organization_city' => '',
+            'organization_state' => '',
+            'organization_zip_code' => '',
+            'organization_country' => $names[$country],
+            'ecommerce_tax_exempt' => 0,
+        ),
+    ));
+}
+
+// The region a site in this country starts with: the country's own file, else
+// one built for it, in the time zone given. Without a time zone a file keeps
+// the one it has, letter for letter. An empty array for a country the table
+// does not hold.
+function pg_install_region_for_country($country, $timezone = '')
+{
+    $country = pg_install_country_code($country);
+
+    if ($country === '') {
+        return array();
+    }
+
+    $region = pg_install_region_name($country);
+    $data = ($region !== '') ? pg_install_region_data($region) : pg_install_region_build($country);
+
+    if (isset($data['config']['timezone']) && (($region === '') || (is_string($timezone) && (trim($timezone) !== '')))) {
+        $data['config']['timezone'] = pg_install_region_timezone($timezone, $data['config']['timezone']);
+    }
+
+    return $data;
+}
+
+// The country a site is written for: the one asked for when the table holds
+// it, else the language's home country.
+function pg_install_region_country($language, $country)
+{
+    $country = pg_install_country_code($country);
+
+    return ($country !== '') ? $country : pg_install_country_for_language($language);
 }
 
 // The path of a region's data file, or '' when the name is not a region.
@@ -48,7 +226,7 @@ function pg_install_region_file($region)
 }
 
 // A region's data, as its file returns it; an empty array when there is no
-// such region.
+// such region. A file may leave transit_days out: 0 for every country.
 function pg_install_region_data($region)
 {
     $file = pg_install_region_file($region);
@@ -59,7 +237,18 @@ function pg_install_region_data($region)
 
     $data = include $file;
 
-    return is_array($data) ? $data : array();
+    return is_array($data) ? pg_install_region_filled($data) : array();
+}
+
+// A region's data with the parts a file may leave out: without transit_days
+// no country adds a day.
+function pg_install_region_filled($data)
+{
+    if (!isset($data['transit_days'])) {
+        $data['transit_days'] = array_fill_keys(array_keys(pg_install_countries_data()['countries']), 0);
+    }
+
+    return $data;
 }
 
 // What is wrong with a region's data (empty when nothing): every part
@@ -205,7 +394,8 @@ function pg_install_region_problems($data)
 
 // The config values a new site starts with: the region's, with the date and
 // time format the language has in pg_software_language_catalog(). A language
-// outside that list keeps the region's.
+// outside that list keeps the region's. A value given as
+// array('string' => ...) is written in the site's language.
 function pg_install_region_config($config, $language)
 {
     $catalog = function_exists('pg_software_language_catalog') ? pg_software_language_catalog() : array();
@@ -214,6 +404,12 @@ function pg_install_region_config($config, $language)
     foreach (array('date_format', 'time_format') as $column) {
         if (isset($catalog[$language][$column])) {
             $config[$column] = $catalog[$language][$column];
+        }
+    }
+
+    foreach ($config as $column => $value) {
+        if (is_array($value)) {
+            $config[$column] = lang($value + array('language' => $language));
         }
     }
 
@@ -353,13 +549,15 @@ function pg_install_region_statements($data, $language)
     return $statements;
 }
 
-// Writes the region of a language's site. False when the region's file is
-// missing or wrong, when the database already holds states, currencies, tax
+// Writes the region of a new site: its country's, in the time zone given. A
+// country not given, or one the table does not hold, is the language's home
+// country; a time zone not given, or one this PHP does not know, is the
+// country's. False when the region's file is missing or wrong, when the database already holds states, currencies, tax
 // zones, zones or shipping methods (a running site keeps its rows), or on the first failed query
 // (a failed query returns false without throwing).
-function pg_install_region_write($language)
+function pg_install_region_write($language, $country = '', $timezone = '')
 {
-    $data = pg_install_region_data(pg_install_region_for_language($language));
+    $data = pg_install_region_for_country(pg_install_region_country($language, $country), $timezone);
 
     if (!$data || pg_install_region_problems($data)) {
         return false;
@@ -383,21 +581,19 @@ function pg_install_region_write($language)
 }
 
 // The detail of the installer's "Words and region" line: the language's own
-// name and the region's country in that language ("Türkçe · Türkiye").
-// Pure but for lang(); needs includes/fn/install_seed.php.
-function pg_install_words_region_detail($language)
+// name and the site's country in that language ("Türkçe · Türkiye"), the
+// country pg_install_region_write() takes. Pure but for lang().
+function pg_install_words_region_detail($language, $country = '')
 {
     $catalog = function_exists('pg_software_language_catalog') ? pg_software_language_catalog() : array();
 
     $name = isset($catalog[$language]['name']) ? $catalog[$language]['name'] : (string) $language;
 
-    $data = pg_install_region_data(pg_install_region_for_language($language));
+    require_once PG_FUNCTIONS_DIR . '/includes/fn/install_seed.php';
 
-    $countries = function_exists('pg_install_seed_country_names') ? pg_install_seed_country_names() : array();
+    $country = pg_install_region_country($language, $country);
 
-    if (!isset($data['country'], $countries[$data['country']])) {
-        return $name;
-    }
+    $countries = pg_install_seed_country_names();
 
-    return $name . ' · ' . lang($countries[$data['country']] + array('language' => $language));
+    return $name . ' · ' . lang($countries[$country] + array('language' => $language));
 }

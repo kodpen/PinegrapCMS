@@ -20,8 +20,8 @@ module: widgets_lists_tree
 ## What does the editor do?
 - `SW_LIST_SOURCES` twins, palette items under the lists, about texts, samples. A crumbs list's field select offers the form's reference fields; a children list's field is typed (`.sd-list-arg` text input), since it may be a field of another form, and its band does not turn amber for a name the widget's form lacks.
 
-## What is open?
-- A record only a tree list reaches is in neither the sitemap nor the site search (#18970).
+## What else?
+- The sitemap and the site search take the records only a tree list reaches: `tree-list-records-found.md`.
 - No order by an "Order" number field: rows stand in record order, or A to Z / Z to A by title.
 - Tests: `tests/widget_lists_tree_test.php` (rows, children, path). The reads were walked on a sandbox with 200 articles (`help-centre-grows-hunt.md`); the designer was not.
 

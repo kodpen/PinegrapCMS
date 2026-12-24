@@ -928,12 +928,17 @@ function pg_session_view_key_for($nonce, $user_id)
  * browser drops this origin's HTTP cache and back/forward cache entries and
  * Back on a shared computer does not show a panel screen again. Browsers
  * honour it over HTTPS only; elsewhere the pageshow session check
- * (pg_preloader_markup()) is what remains.
+ * (pg_preloader_markup()) is what remains. The browser's saved cart goes with
+ * the session (pg_cart_saved_forget()): on a shared computer nobody finds the
+ * cart of the account that signed out.
  */
 function pg_session_end_clear_cache()
 {
     if (!headers_sent()) {
         header('Clear-Site-Data: "cache"');
+    }
+    if (function_exists('pg_cart_saved_forget')) {
+        pg_cart_saved_forget();
     }
 }
 
@@ -2767,8 +2772,11 @@ function output_header_secure($properties = false)
     $output_title = pg_panel_secure_title(is_array($properties) && isset($properties['title']) ? $properties['title'] : '', $output_visitor, $output_organization, $output_host, $software_title);
     $output_application = $output_visitor ? pg_panel_secure_site_name($output_organization, $output_host) : pg_panel_application_name($private_label, $output_organization, $output_host);
 
+    // Light until the head's script sets the visitor's theme: without scripts
+    // the page stays light in a dark system too, because the panel's dark
+    // colours hang on this attribute while light-dark() follows the system.
     $output = '<!DOCTYPE html>
-<html lang="' . h(lang(array('info' => ''))) . '">
+<html lang="' . h(lang(array('info' => ''))) . '" data-bs-theme="light">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,minimum-scale=1">
@@ -5706,6 +5714,7 @@ function output_menu($properties = false)
         case 'erp_profitability.php':
         case 'erp_vat_report.php':
         case 'add_erp_invoice.php':
+        case 'erp_orders_to_invoice.php':
         case 'add_erp_manual_invoice.php':
         case 'edit_erp_invoice_draft.php':
         case 'add_erp_return.php':
@@ -8739,7 +8748,8 @@ function pg_designer_parts_for($conditions)
 
 /**
  * Every source of the visual designer: the bundled ones
- * (pg_designer_js_sources()), then the sources of its parts
+ * (pg_designer_js_sources(), then the scripts its bundle starts with), then
+ * the sources of its parts
  * (pg_designer_parts()). The readers of the editor's _sdT() keys read this
  * list, so a key only a part uses still reaches the editor's map.
  *
@@ -8750,7 +8760,7 @@ function pg_designer_js_all_sources()
     $out = pg_designer_js_sources();
     $bundles = pg_js_bundles();
 
-    foreach (pg_designer_parts() as $bundle) {
+    foreach (array_merge(array('assets/js/style_designer.min.js'), pg_designer_parts()) as $bundle) {
         foreach (isset($bundles[$bundle]) ? $bundles[$bundle] : array() as $source) {
             if (!in_array($source, $out, true)) {
                 $out[] = $source;

@@ -601,3 +601,47 @@ function pg_site_lang(callable $build, $own = false)
 
     return function_exists('pg_tr_hold_language') ? pg_tr_hold_language(pg_tr_source_language(), $build) : $build();
 }
+
+/**
+ * The language of a page that only somebody outside the panel opens, by a
+ * link they were mailed: the one its address names (pg_lang), otherwise the
+ * site's source language, which the mail was written in (pg_site_lang()).
+ * Without it lang() would answer in the panel's language. Such a page calls
+ * this right after init.php, before its first lang(); what it writes for the
+ * staff stays in theirs through pg_staff_lang() and pg_log_lang(). A page a
+ * signed-in customer or the staff open too does not call it.
+ *
+ * @return string the language taken
+ */
+function pg_guest_page_language()
+{
+    if (pg_tr_active()) {
+        return pg_tr_language();
+    }
+
+    // Defined, not held: a held language counts as a translated page
+    // (pg_tr_active()), whose addresses and texts would be rewritten.
+    if (!defined('FRONTEND_LANGUAGE')) {
+        define('FRONTEND_LANGUAGE', pg_tr_source_language());
+    }
+
+    return pg_tr_source_language();
+}
+
+/**
+ * The lang and dir attributes of a page's <html>, with a leading space; dir
+ * only for a language written from right to left.
+ *
+ * @param string|null $code null for the language lang() answers in
+ * @return string
+ */
+function pg_guest_page_html_attrs($code = null)
+{
+    $code = ($code === null) ? (string) lang(array('info' => '')) : (string) $code;
+    $code = ($code !== '') ? $code : 'en';
+
+    pg_tr_load();
+    $known = pg_tr_known_languages();
+
+    return ' lang="' . h($code) . '"' . ((isset($known[$code]) && ($known[$code][5] === 1)) ? ' dir="rtl"' : '');
+}

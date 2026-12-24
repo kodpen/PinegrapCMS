@@ -210,7 +210,7 @@ function test_florist_enquiries_records_and_mail()
 			}
 		}
 		foreach ((array)($w['config']['search_fields'] ?? array()) as $name) {
-			pg_assert_true(in_array($name, $fields[$form], true), "$key searches $name");
+			pg_assert_true($name === 'reference_code' || in_array($name, $fields[$form], true), "$key searches $name");
 		}
 	}
 	foreach (array('event_detail', 'subscription_detail') as $key) {

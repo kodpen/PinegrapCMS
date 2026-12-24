@@ -425,7 +425,7 @@ function pg_user_new_account_mail($user_id, $fields)
         $login_url = URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/' . $screen;
 
     } elseif (!empty($fields['home_page'])) {
-        $login_url = URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path(pg_user_start_page_name($user_id, $fields['role'] ?? 3, $fields['home_page']));
+        $login_url = URL_SCHEME . HOSTNAME_SETTING . pg_user_login_path($user_id, $fields['role'] ?? 3, $fields['home_page']);
     }
 
     // The link works for whoever reads it, so the e-mail is 'secret': a

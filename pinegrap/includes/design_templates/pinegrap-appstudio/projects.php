@@ -256,7 +256,7 @@ $project_list = function ($page_key, $staff) use ($widget_root, $el, $loop, $pro
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => array('first_name', 'last_name', 'company', 'project_type', 'package', 'budget', 'status'),
+            'search_fields'  => array('first_name', 'last_name', 'company', 'project_type', 'package', 'budget', 'status', 'reference_code'),
             'search_width'   => 'half',
             'search_label'   => lang('Search by client, company, kind of app, package, budget or status...'),
         );

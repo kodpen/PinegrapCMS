@@ -91,7 +91,7 @@ function test_afl_starting_site_texts()
 			'home_phone', 'business_fax', 'timezone', 'company', 'business_address_1', 'business_address_2', 'business_city', 'business_state',
 			'business_state', 'business_zip_code', 'business_country'), 'flags' => array(), 'sections' => array(), 'href' => array('__my_account_url')),
 		'email preferences' => array('names' => array('email_address', 'opt_in', 'contact_group_^^__group_id^^'),
-			'flags' => array('has_contact_groups', 'group_has_description'), 'sections' => array(), 'href' => array('__my_account_url')),
+			'flags' => array('has_contact_groups'), 'sections' => array(), 'href' => array('__my_account_url')),
 	);
 	foreach (array('english_default', 'turkish_default') as $site) {
 		foreach (_test_afl_pages() as $id => $type) {
@@ -131,7 +131,7 @@ function test_afl_set_password_email()
 
 // E-mail preferences: the lists are the widget's list under
 // has_contact_groups, shown always (the classic script that showed them
-// once the opt-in was ticked is gone), the description under its row flag.
+// once the opt-in was ticked is gone), the owner's description left out.
 function test_afl_email_preferences_list()
 {
 	$r = pg_layout_convert('email preferences', _test_afl_site('turkish_default', 978), array());
@@ -140,7 +140,7 @@ function test_afl_email_preferences_list()
 	$loops = array_values(array_filter(_test_afl_nodes($r['tree']['children']), function ($n) { return $n['type'] === 'loop_area'; }));
 	pg_assert_same(1, count($loops), 'one list');
 	pg_assert_contains('contact_group_^^__group_id^^', json_encode($loops[0]), 'the row box the widget names');
-	pg_assert_contains('group_has_description', json_encode($loops[0]), 'the row flag is in the row');
+	pg_assert_false(strpos($json, 'description') !== false, 'the description is not shown');
 	$wrap = null;
 	foreach (_test_afl_nodes($r['tree']['children']) as $n) {
 		if (($n['props']['_bindings']['eo_visible_if'] ?? '') === 'has_contact_groups') $wrap = $n;
@@ -162,6 +162,6 @@ function test_afl_templates()
 	$r = pg_layout_convert('change password', _test_afl_template('change password'), array());
 	pg_assert_same(array('password_not_set', 'has_password'), _test_afl_flags($r['tree']), 'the current password only for an account that has one');
 	$r = pg_layout_convert('email preferences', _test_afl_template('email preferences'), array());
-	pg_assert_same(array('shows_opt_in_sms', 'has_contact_groups', 'group_has_description'), _test_afl_flags($r['tree']));
+	pg_assert_same(array('shows_opt_in_sms', 'has_contact_groups'), _test_afl_flags($r['tree']));
 	pg_assert_same(array('__opt_in_label', '__opt_in_sms_label', '__group_name'), array_values(array_intersect(_test_afl_bound($r['tree'], 'text'), array('__opt_in_label', '__opt_in_sms_label', '__group_name'))));
 }

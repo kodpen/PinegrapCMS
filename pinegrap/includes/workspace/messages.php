@@ -205,6 +205,16 @@ function ws_message_payloads($viewer, $rows, $options = array())
         }));
     }
 
+    // The line of an answered agent question reads in the reader's language
+    // (agent_question_stack.php).
+    $answer_lines = function_exists('ws_agent_question_lines_map') ? ws_agent_question_lines_map($viewer, $rows) : array();
+
+    foreach ($rows as $i => $row) {
+        if (isset($answer_lines[(int) $row['id']])) {
+            $rows[$i]['body'] = $answer_lines[(int) $row['id']]['body'];
+        }
+    }
+
     $tokens = array();
     $senders = array();
     $task_ids = array();
@@ -262,6 +272,7 @@ function ws_message_payloads($viewer, $rows, $options = array())
 
     $extra = array(
         'traces'     => $traces,
+        'answer_lines' => $answer_lines,
         'reactions'  => ws_reactions_map($ids, $viewer),
         // Readers' highlights: everyone's, and the reader's own (highlights.php).
         'highlights' => function_exists('ws_highlights_map') ? ws_highlights_map($ids, $viewer) : array(),
@@ -569,6 +580,8 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
         'scheduled'   => $deleted ? null : ($extra['scheduled'][$id] ?? null),
         'flow_run'    => $deleted ? null : ($extra['flow_runs'][$id] ?? null),
         'canvas_binding' => $deleted ? null : ($extra['canvas_bindings'][$id] ?? null),
+        // The line of an answered agent question: what it shows opened.
+        'answer_line' => $deleted ? null : ($extra['answer_lines'][$id]['card'] ?? null),
         'call_back'   => ($deleted || !$can_post) ? null : ($extra['call_backs'][$id] ?? null),
         'conclude_offer' => ($deleted || $past) ? null : ($extra['offers'][$id] ?? null),
         'quotes'      => $deleted ? array() : ($extra['quotes'][$id] ?? array()),
@@ -2854,6 +2867,11 @@ function ws_message_delete($viewer, $message, $as_app = 0)
     // A checklist a task carries moves into the task before the text goes.
     ws_checklist_tasks_detach($message);
 
+    // The line that told the answer of the agent question it carries.
+    if (function_exists('ws_agent_question_message_deleted')) {
+        ws_agent_question_message_deleted((int) $message['id']);
+    }
+
     // An approval request it carries closes without a decision (approvals.php).
     if (function_exists('ws_approval_message_deleted')) {
         ws_approval_message_deleted((int) $message['id'], (int) $viewer['id']);
@@ -3643,8 +3661,9 @@ function ws_message_readable_rows($viewer, $where, $limit)
 }
 
 /**
- * Searches the messages of the channels this person can read, over line
- * ends and bold marks as the search box does (ws_palette_text_sql()).
+ * Searches the messages of the channels this person can read, by the rule
+ * of the search box (search_words.php): the ones that hold the whole phrase,
+ * then the ones that hold its words, the newest first.
  *
  * @param array  $viewer
  * @param string $query
@@ -3660,10 +3679,9 @@ function ws_message_search($viewer, $query, $channel_id = 0)
         return array();
     }
 
-    // A voice message is found by its transcript too.
-    $like = e(escape_like($query));
-    $visible = ws_message_readable_rows($viewer, "(" . ws_palette_text_sql('body', $query) . ws_voice_search_or($like) . ")"
-        . ws_channel_search_sql(ws_channel_search_ids($channel_id)), 50);
+    $visible = ws_search_phrase_first($query, ws_search_message_fields(), 50, function ($found, $limit) use ($viewer, $channel_id) {
+        return ws_message_readable_rows($viewer, $found . ws_channel_search_sql(ws_channel_search_ids($channel_id)), $limit);
+    });
     $channels = array_column($visible, '_channel', 'channel_id');
 
     $out = ws_message_payloads($viewer, $visible);

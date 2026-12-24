@@ -171,7 +171,7 @@ function test_default_email_preferences_in_the_look()
 	default_page_type_screens_test_in_look($html, 'email preferences');
 
 	foreach (array('name="email_address"', 'name="opt_in"', 'name="contact_group_4"', 'name="submit" value="Update"',
-		'name="id" value="x"', 'class="contact_groups d-none', 'href="/my-account" class="pg-button pg-button-quiet cancel_button"') as $needle) {
+		'name="id" value="x"', 'class="contact_groups mb-5"', 'href="/my-account" class="pg-button pg-button-quiet cancel_button"') as $needle) {
 		pg_assert_contains($needle, $html, 'email preferences keeps ' . $needle);
 	}
 

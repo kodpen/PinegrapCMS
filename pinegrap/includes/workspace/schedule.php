@@ -1295,7 +1295,8 @@ function ws_event_save_check($viewer, $data)
 /**
  * When a timed plan item ends. Without an end time it takes an hour, so a
  * start late in the evening ends on the next day; with a later end day named
- * it ends on that day, at the hour after the start's. Pure.
+ * it ends on that day, at the hour after the start's. An end at or before
+ * the start on one day is the next day's (ws_plan_end_day()). Pure.
  *
  * @param string $start_day  Y-m-d
  * @param string $end_day    Y-m-d, the start day when none was named
@@ -1306,7 +1307,7 @@ function ws_event_save_check($viewer, $data)
 function ws_event_ends_at($start_day, $end_day, $start_time, $end_time)
 {
     if (preg_match('/^[0-9]{1,2}:[0-9]{2}$/', (string) $end_time)) {
-        return strtotime($end_day . ' ' . $end_time . ':00');
+        return strtotime(ws_plan_end_day($start_day, $end_day, $start_time, (string) $end_time) . ' ' . $end_time . ':00');
     }
 
     $starts_at = strtotime($start_day . ' ' . $start_time . ':00');
@@ -1335,6 +1336,25 @@ function ws_event_contacts_ready()
     }
 
     return $ready;
+}
+
+/**
+ * The department a plan item is for, as its form names it. The departments in
+ * use are read by everybody on the team; the name of an archived one goes only
+ * to a person who may change the item, whose form sends it back. Pure.
+ *
+ * @param string     $scope    the item's
+ * @param array|null $row      ws_department()
+ * @param bool       $can_edit ws_can_edit_event()
+ * @return array|null id, name
+ */
+function ws_event_department_of($scope, $row, $can_edit)
+{
+    if (((string) $scope !== 'department') || !is_array($row) || (((int) $row['archived'] === 1) && !$can_edit)) {
+        return null;
+    }
+
+    return array('id' => (int) $row['id'], 'name' => (string) $row['name']);
 }
 
 /**

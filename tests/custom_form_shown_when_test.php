@@ -213,3 +213,19 @@ function test_custom_form_rename_moves_rules()
 	pg_assert_contains("['required_when', 'shown_when']", $body, 'both rule kinds follow the rename');
 	pg_assert_contains('_cfRuleRenameField(rules[kind], was, name)', $body, 'in either shape (tests/custom_form_condition_rows_test.php)');
 }
+
+// The browser fills the answers in again after Back, later than
+// DOMContentLoaded and without a change event: the field a rule shows stayed
+// hidden and the form was refused for it.
+function test_custom_form_rules_worked_out_again_after_back()
+{
+	$source = _test_cf_shown_source('includes/fn/custom_form.php');
+	$start = (int)strpos($source, 'function pg_cf_validation_script(');
+	$body = substr($source, $start, (int)strpos($source, "\n}\n", $start) - $start);
+
+	pg_assert_contains('syncShown();rules.push(syncShown);', $body, 'fields, groups and steps a rule shows');
+	pg_assert_contains('sync();rules.push(sync);', $body, 'fields a rule requires');
+	pg_assert_true(strpos($body, 'rules.push(syncShown)') < strpos($body, 'rules.push(sync)'), 'a hidden field is no answer for the second kind');
+	pg_assert_contains('window.addEventListener("pageshow",function(){var was=stepsOff();rules.forEach(', $body, 'once more when the page is shown');
+	pg_assert_contains('if(stepsOff()!==was)form.dispatchEvent(new Event("change"));', $body, 'the steps follow only when one came or went');
+}

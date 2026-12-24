@@ -693,6 +693,21 @@ function pg_market_price_pair($price)
 }
 
 /**
+ * A base figure of a product as a cart in no market charges it: whole units
+ * where the shop's own currency has no decimals (15% off 1,999 JPY is 1,699,
+ * not 1,699.15), else what is given.
+ *
+ * @param mixed $minor
+ * @return mixed
+ */
+function pg_market_own_minor($minor)
+{
+    $step = pg_market_cart_step_for(null);
+
+    return (($step > 1) && is_numeric($minor)) ? pg_round_to_step((int) round((float) $minor), $step) : $minor;
+}
+
+/**
  * A product's list price and the price the visitor pays, as a page shows
  * them: in a market in its currency ('market' is true: print them with
  * pg_shown_money(), never convert them again), otherwise the base figures
@@ -713,11 +728,11 @@ function pg_product_price_shown($product_id, $base_minor, $offer_minor = null, $
         return pg_market_price_pair($price) + array('market' => true);
     }
 
-    $base_minor = (int) round((float) $base_minor);
+    $base_minor = (int) pg_market_own_minor((int) round((float) $base_minor));
 
     return array(
         'list' => $base_minor,
-        'price' => is_numeric($offer_minor) ? (int) round((float) $offer_minor) : $base_minor,
+        'price' => is_numeric($offer_minor) ? (int) pg_market_own_minor((int) round((float) $offer_minor)) : $base_minor,
         'market' => false,
     );
 }
@@ -742,7 +757,7 @@ function pg_product_price_output($product_id, $original_price, $discounted, $dis
     $price = pg_market_visitor_price($product_id, $original_price);
 
     if ($price === null) {
-        return prepare_price_for_output($original_price, $discounted, $discounted_price, $format, $show_code, $show_html_entity_symbol);
+        return prepare_price_for_output(pg_market_own_minor($original_price), $discounted, pg_market_own_minor($discounted_price), $format, $show_code, $show_html_entity_symbol);
     }
 
     $pair = pg_market_price_pair($price);
@@ -888,6 +903,12 @@ function pg_market_range_with($range, $pair, $original = null, $discounted = nul
 function pg_price_range_shown($range)
 {
     if (!isset($range['market']) || !is_array($range['market'])) {
+        foreach (array('smallest_price', 'largest_price', 'original_price') as $key) {
+            if (isset($range[$key])) {
+                $range[$key] = pg_market_own_minor($range[$key]);
+            }
+        }
+
         return $range;
     }
 

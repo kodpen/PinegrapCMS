@@ -22,9 +22,9 @@
 // used to be handed out with everything else, and any column added to the table
 // changed the shape of the response without anyone deciding that it should.
 //
-// Stock is not writable here. It has its own endpoint because it is the one
-// field two systems change at the same moment, and it has to be adjusted by the
-// database rather than read into PHP and written back.
+// The stock count is not writable here. It has its own endpoint because it is
+// the one field two systems change at the same moment, and it has to be
+// adjusted by the database rather than read into PHP and written back.
 
 if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 	exit;
@@ -32,6 +32,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 require_once(dirname(dirname(__FILE__)) . '/outbound/webhooks.php');
 require_once(dirname(dirname(__FILE__)) . '/list_order.php');
+require_once(dirname(dirname(__FILE__)) . '/product_fields.php');
 require_once(dirname(dirname(dirname(__FILE__))) . '/fn/product_parts.php');
 
 // The shape of a product on the wire. One place, so the list and the single
@@ -114,7 +115,7 @@ function api_product_present($row, $extras = array(), $with_issues = false) {
 		// engine. Nothing is calculated here; the findings are only carried on
 		// the single product endpoint, because they are a query per row.
 		'seo'             => api_seo_block('product', $id, $row, $with_issues)
-	);
+	) + api_product_fields_present($row, isset($extras['market_prices'][$id]) ? $extras['market_prices'][$id] : array());
 
 }
 
@@ -202,7 +203,7 @@ function api_product_compare_at_price($row) {
 // one.
 function api_product_extras($ids) {
 
-	$extras = array('images' => array(), 'attributes' => array(), 'groups' => array(), 'zones' => array(), 'bundles' => array());
+	$extras = array('images' => array(), 'attributes' => array(), 'groups' => array(), 'zones' => array(), 'bundles' => array(), 'market_prices' => array());
 
 	$ids = array_values(array_unique(array_map('intval', $ids)));
 
@@ -308,6 +309,8 @@ function api_product_extras($ids) {
 
 	}
 
+	$extras['market_prices'] = api_product_market_prices_of($ids);
+
 	// Bundle contents. Only a bundle has rows: switching it off empties them.
 	if (pg_bundles_ready()) {
 
@@ -341,6 +344,7 @@ function api_product_select() {
 			products.shippable, products.free_shipping, products.weight,
 			products.inventory, products.inventory_quantity, products.out_of_stock,
 			products.tax_rate,
+			" . api_product_fields_select() . "
 			" . (pg_event_tickets_product_mark_ready() ? "products.gives_tickets," : "0 AS gives_tickets,") . "
 			" . (pg_product_customs_ready() ? "products.hs_code, products.origin_country," : "'' AS hs_code, '' AS origin_country,") . "
 			" . ltrim(pg_preorder_select_sql('products', pg_product_preorder_ready()), ', ') . ",
@@ -397,9 +401,8 @@ function api_products_list($params) {
 
 	if (isset($params['search']) && $params['search'] !== '') {
 
-		$search = escape(escape_like($params['search']));
-
-		$where[] = "(products.name LIKE '%" . $search . "%' OR products.short_description LIKE '%" . $search . "%')";
+		// ID / SKU, name, MPN, GTIN and barcode, all of which the answer holds.
+		$where[] = pg_product_search_sql($params['search']);
 
 	}
 
@@ -699,6 +702,10 @@ function api_products_create($params) {
 	$product = array_merge($product, api_products_preorder_param($params));
 	$product = array_merge($product, api_products_tickets_param($params));
 
+	$fields = api_product_fields_or_fail($params);
+
+	$product = array_merge($product, $fields['columns']);
+
 	// Absent means "follow the tax zone", which is the column default. Present
 	// and empty means the same thing said out loud, and both write NULL.
 	if (array_key_exists('tax_rate', $params)) {
@@ -725,7 +732,7 @@ function api_products_create($params) {
 	// title is the better source - it is the customer facing name of the
 	// article, where the name is a warehouse code - so it is offered first and
 	// the builder's own chain still catches a product that has no title.
-	if (($product['title'] !== '') && ($product['title'] !== null)) {
+	if (!isset($product['address_name']) && ($product['title'] !== '') && ($product['title'] !== null)) {
 
 		$product['address_name'] = $product['title'];
 
@@ -767,6 +774,8 @@ function api_products_create($params) {
 		api_fail_server(lang('The product could not be created.'));
 
 	}
+
+	pg_market_prices_save($id, $fields['market_prices']);
 
 	// Created into a variant set it gets the set's form.
 	pg_variant_set_form_joined_groups($id, array());
@@ -1566,9 +1575,19 @@ function api_products_update($params) {
 
 	}
 
+	// After the bundle's own columns: a backorder sent with the switch is the
+	// one that stays.
+	$fields = api_product_fields_or_fail($params, $id);
+
+	foreach ($fields['columns'] as $column => $value) {
+
+		$set[] = $column . " = '" . escape($value) . "'";
+
+	}
+
 	// A barcode the product already carries is a field that was sent and
 	// needs no write, not an empty request.
-	if (empty($set) && ($group_ids === null) && ($zone_ids === null) && ($attributes === null) && !array_key_exists('barcode', $params)
+	if (empty($set) && ($group_ids === null) && ($zone_ids === null) && ($attributes === null) && !array_key_exists('barcode', $params) && !$fields['sent']
 		&& (($bundle === null) || ($bundle['items'] === null))) {
 
 		api_fail_validation(lang('No writable field was sent.'));
@@ -1610,6 +1629,21 @@ function api_products_update($params) {
 		pg_stock_tracking_sync(array($id));
 
 	}
+
+	if (isset($fields['columns']['inventory'])) {
+
+		api_product_tracking_written($id, $fields['stored'], $fields['columns']['inventory'] === '1');
+
+	}
+
+	// The bundle's own choice changed: its cached back order follows.
+	if (isset($fields['columns']['bundle_backorder'])) {
+
+		pg_bundle_refresh($id);
+
+	}
+
+	pg_market_prices_save($id, $fields['market_prices']);
 
 	// A row only when the stored price is not the newest one in the history:
 	// the same price sent again adds nothing.
@@ -2783,7 +2817,7 @@ function api_product_schema() {
 		'updated_at'      => 'datetime?',
 		'updated_at_unix' => 'integer',
 		'seo'             => 'Seo'
-	);
+	) + api_product_fields_schema();
 
 }
 

@@ -684,7 +684,7 @@ $study_widgets = array(
 
     'staff_enrolments_list' => $record_list('staff_enrolments', 'enrolment', 'enrolment_view', $enrolment_row(true),
         lang('No enrolment requests yet.'), array(
-            'fields' => array('first_name', 'last_name', 'company', 'course', 'status'),
+            'fields' => array('first_name', 'last_name', 'company', 'course', 'status', 'reference_code'),
             'label'  => lang('Search by student, company, course or status...'),
         )),
     'staff_assignments_list' => $record_list('staff_assignments', 'assignment', 'assignment_view', $assignment_row(true),

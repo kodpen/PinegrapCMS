@@ -37,6 +37,28 @@ function pg_product_form_pieces($form_quantity_type, $quantity, $answered)
 }
 
 /**
+ * How many forms a placed order shows for a line: none unless something was
+ * answered on it, whatever became of the product since. Its form may be
+ * switched off or the product deleted, and the buyer's answers are still the
+ * order's; a form switched on after the sale asked this buyer nothing.
+ *
+ * @param int|string  $order_item_id
+ * @param string|null $form_quantity_type products.form_quantity_type today
+ * @param int         $quantity the line's quantity
+ * @return int
+ */
+function pg_product_form_order_pieces($order_item_id, $form_quantity_type, $quantity)
+{
+    if ((int) $order_item_id <= 0) {
+        return 0;
+    }
+
+    $answered = (int) db_value("SELECT MAX(quantity_number) FROM form_data WHERE order_item_id = '" . (int) $order_item_id . "'");
+
+    return ($answered > 0) ? pg_product_form_pieces($form_quantity_type, $quantity, $answered) : 0;
+}
+
+/**
  * The product form answers of an order line for the orders CSV: a heading
  * with every field answered on any of its pieces, then one row a piece, each
  * answer under its own field. Several values of one field are joined with a
@@ -85,36 +107,6 @@ function pg_product_form_pieces_csv(array $rows, $indent)
     }
 
     return $csv;
-}
-
-/**
- * pg_product_form_pieces_csv() of a stored order line, its fields in the
- * order of the product's form.
- *
- * @param int|string $order_item_id
- * @param string     $indent
- * @return string
- */
-function pg_product_form_pieces_export($order_item_id, $indent)
-{
-    if ((int) $order_item_id <= 0) {
-        return '';
-    }
-
-    $rows = db_items(
-        "SELECT
-            form_data.quantity_number,
-            form_data.form_field_id,
-            " . pg_form_data_name_sql() . " AS name,
-            form_data.data,
-            files.name AS file_name
-        FROM form_data
-        LEFT JOIN form_fields ON form_fields.id = form_data.form_field_id
-        LEFT JOIN files ON (files.id = form_data.file_id) AND (form_data.file_id > 0)
-        WHERE form_data.order_item_id = '" . (int) $order_item_id . "'
-        ORDER BY form_data.quantity_number, (form_fields.id IS NULL), form_fields.sort_order, form_data.id");
-
-    return pg_product_form_pieces_csv((array) $rows, $indent);
 }
 
 /**

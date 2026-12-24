@@ -294,6 +294,14 @@ function pg_notification_visible($notification, $rights)
 		return ($target > 0);
 	}
 
+	// A calendar event that waits for being published
+	// (includes/fn/calendar_event_waits.php): the shared line for whoever may
+	// publish it, while it is unpublished.
+	if ($action == 'event_waits') {
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_waits.php');
+		return pg_calendar_event_waits_visible($notification, $rights);
+	}
+
 	// A bulk campaign held because it was over a day late
 	// (includes/fn/campaign_hold.php): the shared line for whoever manages
 	// every campaign, manager and above; its maker's own line for them.
@@ -410,7 +418,12 @@ function pg_notification_visible($notification, $rights)
 
 	// An e-mail the mail queue gave up on (includes/fn/mail_queue.php): for
 	// whoever may open the mail queue screen, manager and above.
+	// An invoice's e-mail (erp_alert_invoice_mail_failed()) is for the ERP's.
 	if ($action == 'mail_failed') {
+		if ((string) ($notification['order_total'] ?? '') === 'erp_invoice') {
+			return ((defined('ERP_ENABLED') && ERP_ENABLED) && $rights['manage_erp']);
+		}
+
 		return ($rights['role'] < 3);
 	}
 
@@ -1137,6 +1150,22 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['badge']       = 'assets/images/notification-general-badge.png';
 		$display['action']      = $action;
 
+	} elseif ($action == 'event_waits') {
+
+		// title is the event's name and reference_id its id; the words are
+		// made here, in the reader's language.
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_waits.php');
+
+		$waits_words = pg_calendar_event_waits_display($notification);
+		$display['title']       = h($waits_words['title']);
+		$display['short']       = h($waits_words['short']);
+		$display['description'] = h($waits_words['description']);
+		$display['url']         = $waits_words['url'];
+		$display['icon']        = 'assets/images/notification-general.png';
+		$display['badge']       = 'assets/images/notification-general-badge.png';
+		$display['glyph']       = 'bi-calendar-event';
+		$display['action']      = $action;
+
 	} elseif ($action == 'connection_stopped') {
 
 		// title is the account, order_total its provider and reference_id the
@@ -1465,6 +1494,19 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['icon']        = 'assets/images/notification-general.png';
 		$display['badge']       = 'assets/images/notification-general-badge.png';
 		$display['glyph']       = 'bi-pen';
+		$display['action']      = $action;
+
+	} elseif (($action == 'mail_failed') && ((string) ($notification['order_total'] ?? '') === 'erp_invoice')) {
+
+		// An invoice's automatic e-mail: form_id the invoice, or title how
+		// many (erp_alert_invoice_mail_failed()).
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
+		$invoice_words = erp_notice_invoice_mail($notification);
+		$display['title']       = $invoice_words['title'];
+		$display['description'] = $invoice_words['description'];
+		$display['url']         = $invoice_words['url'];
+		$display['icon']        = 'assets/images/notification-general.png';
+		$display['badge']       = 'assets/images/notification-general-badge.png';
 		$display['action']      = $action;
 
 	} elseif ($action == 'mail_failed') {
@@ -1984,7 +2026,7 @@ function pg_notification_module($action)
 		return 'erp';
 	}
 
-	if (in_array($action, array('form_submited', 'new_comment', 'content_change', 'content_applied', 'content_dismissed', 'content_stale', 'prototype_comment', 'prototype_verdict'), true)) {
+	if (in_array($action, array('form_submited', 'new_comment', 'content_change', 'content_applied', 'content_dismissed', 'content_stale', 'prototype_comment', 'prototype_verdict', 'event_waits'), true)) {
 		return 'content';
 	}
 

@@ -319,11 +319,12 @@ function erp_drawer_invoice($invoice_id)
     ));
 
     // The lines as they were written; a draft's are whatever the editor saved.
-    $lines = (array) db_items("SELECT description, quantity, unit_code, unit_price, tax_rate, line_total, tax_total"
+    $lines = (array) db_items("SELECT product_id, description, quantity, unit_code, unit_price, tax_rate, line_total, tax_total"
         . (erp_invoice_lines_have_tax2() ? ", tax2_rate" : "") . "
         FROM erp_invoice_items WHERE invoice_id = '" . $invoice_id . "' ORDER BY line_no ASC, id ASC");
     $output_lines = '';
     $lines_have_tax2 = false;
+    $codes = erp_line_product_codes($lines);
 
     foreach ($lines as $line) {
         // The rate the way the invoice prints it: both rates on a line that
@@ -333,7 +334,7 @@ function erp_drawer_invoice($invoice_id)
 
         $output_lines .= '
             <tr>
-                <td class="text-break">' . h((string) $line['description']) . '</td>
+                <td class="text-break">' . h((string) $line['description']) . erp_line_code_html($codes[(int) $line['product_id']] ?? '', $line['description']) . '</td>
                 <td class="text-end text-nowrap">' . erp_quantity_unit_html($line['quantity'], (string) $line['unit_code']) . '</td>
                 <td class="text-end text-nowrap fg-secondary">' . h(erp_percent_text($line['tax_rate']) . (($tax2_rate > 0) ? (' + ' . erp_percent_text($tax2_rate)) : '')) . '</td>
                 <td class="text-end text-nowrap">' . h(erp_money_out_currency((int) $line['line_total'], $currency)) . '</td>
@@ -431,7 +432,7 @@ function erp_drawer_waybill($waybill_id)
     foreach (erp_waybill_lines($waybill_id) as $line) {
         $output_lines .= '
             <tr>
-                <td class="text-break">' . h((string) $line['description']) . '</td>
+                <td class="text-break">' . h((string) $line['description']) . erp_line_code_html($line['product_name'] ?? '', $line['description']) . '</td>
                 <td class="text-end text-nowrap">' . erp_quantity_unit_html($line['quantity'], (string) $line['unit_code']) . '</td>
             </tr>';
     }

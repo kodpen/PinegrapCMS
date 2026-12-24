@@ -26,6 +26,13 @@
  * carries the screen's text (pgAssistantWatch, pg_assistant_watch.js) and
  * the fields an answer may fill (pgAssistantFill, pg_assistant_fill.js).
  *
+ * While it is on, a connection of the person's own (Claude over MCP) may
+ * look at the screen and offer values for its fields too
+ * (includes/workspace/ai_screen_outside.php): window.pgAssistantScreen hangs
+ * on the bell's look (check_unread_notifications(), backend.src.js), which
+ * then goes every 10 s. Only the tab in front asks: not a hidden one, and of
+ * two windows side by side the one last used.
+ *
  * window.pgAssistantPanel.open(from, fresh, key) opens it from elsewhere on the
  * screen (the dashboard's Assistant card), with the talk read again when
  * fresh is set: a line was just written into it, and on key's talk.
@@ -203,6 +210,97 @@
             };
         }
 
+        // ── A look at the screen, and values for it, from outside the talk
+
+        var FRONT = "pg_assistant_front";
+        // The next look at the bell, and how long the tab in front counts as
+        // such without a word of it, milliseconds.
+        var NEXT = 10000;
+        var HOLDS = 25000;
+        var me = window.pgAssistantFill ? pgAssistantFill.page : "";
+        var outsideBox = column.querySelector(".pg-assistant-outside");
+        var outside = (me && outsideBox) ? pgAssistantFill.outside(outsideBox, column, pgAssistantTalk.send) : null;
+        var nextLook = 0;
+        var looking = false;
+
+        function reachable() {
+            return !!outside && watching && isOpen() && !document.hidden;
+        }
+
+        // Is this the tab in front? claim: it was just used.
+        function inFront(claim) {
+            var mark = null;
+
+            try {
+                mark = JSON.parse(window.localStorage.getItem(FRONT) || "null");
+                if (!claim && mark && (mark.id !== me) && ((Date.now() - mark.at) < HOLDS) && (mark.at <= Date.now() + 5000)) {
+                    return false;
+                }
+                window.localStorage.setItem(FRONT, JSON.stringify({id: me, at: Date.now()}));
+            } catch (e) {
+                return true;
+            }
+
+            return true;
+        }
+
+        function leaveFront() {
+            try {
+                if ((JSON.parse(window.localStorage.getItem(FRONT) || "null") || {}).id === me) {
+                    window.localStorage.removeItem(FRONT);
+                }
+            } catch (e) {
+                return;
+            }
+        }
+
+        function lookLater(wait) {
+            window.clearTimeout(nextLook);
+            nextLook = reachable() ? window.setTimeout(function () {
+                if (reachable() && inFront() && (typeof window.check_unread_notifications === "function")) {
+                    window.check_unread_notifications("screen_check");
+                }
+                lookLater(NEXT);
+            }, wait) : 0;
+        }
+
+        ["focus", "pointerdown", "keydown"].forEach(function (name) {
+            window.addEventListener(name, function () {
+                if (reachable()) {
+                    inFront(true);
+                }
+            }, true);
+        });
+        window.addEventListener("pagehide", leaveFront);
+        document.addEventListener("visibilitychange", function () {
+            if (document.hidden) {
+                leaveFront();
+            }
+            lookLater(NEXT);
+        });
+
+        window.pgAssistantScreen = {
+            // What the bell's look says of this tab; null for nothing.
+            asks: function () {
+                return (reachable() && inFront()) ? {page: me} : null;
+            },
+            // What it brought: a look wants the screen, a fill waits here.
+            // Null when the look did not ask, or the session says no.
+            frame: function (got) {
+                lookLater(NEXT);
+                if (!got || !reachable()) {
+                    return;
+                }
+                outside.set(got.fill || null);
+                if (got.look && !looking) {
+                    looking = true;
+                    pgAssistantTalk.send({action: "assistant_screen", "do": "look", text: screenText(), form: screenForm(), title: pgAssistantFill.title(), screen: column.getAttribute("data-pg-assistant-screen") || ""}).always(function () {
+                        looking = false;
+                    });
+                }
+            }
+        };
+
         // The pill in the Context row while the switch is on: the row is
         // drawn again with each talk, so the pill is put back after it.
         function drawWatch() {
@@ -213,6 +311,10 @@
             // keep that failed, or "Stop" while the browser still asked.
             if (!watching && picture && picture.on()) {
                 picture.stop();
+            }
+            if (!watching && outside) {
+                outside.drop();
+                leaveFront();
             }
             if (watchButton) {
                 watchButton.setAttribute("aria-pressed", watching ? "true" : "false");
@@ -295,6 +397,7 @@
                     watching = kept;
                     drawWatch();
                 }
+                lookLater(0);
             }).fail(function () {
                 if (watching === asked) {
                     watching = before;
@@ -440,7 +543,9 @@
         });
 
         function keep(open) {
-            pgAssistantTalk.send({action: "assistant_panel_state", open: open ? 1 : 0});
+            pgAssistantTalk.send({action: "assistant_panel_state", open: open ? 1 : 0}).always(function () {
+                lookLater(0);
+            });
         }
 
         // The waiting tag into the field, where the drag puts one.
@@ -798,6 +903,12 @@
         if (isOpen()) {
             load();
         }
+        // A screen opened with the focus is the one in front.
+        if (reachable() && document.hasFocus()) {
+            inFront(true);
+        }
+        // The bell's look on load may have gone before the column stood.
+        lookLater(1000);
         openFromAddress();
     }
 

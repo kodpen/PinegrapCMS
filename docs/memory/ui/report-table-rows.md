@@ -17,6 +17,7 @@ description: Order, visitor and shipping report tables: group names and Grand To
 
 ## How do the report rows name their figures?
 - The order and visitor reports' corner cell (above the group-name column) is `<th colspan=N>` with the chosen summarize-by labels joined by ` / ` (`Year / Month / Product`), read back with `array_search(..., $summarize_by_options, true)`; with no summarize-by it is an empty `<td>`. Each level's group name and the Grand Total label are `<th scope="row">` with the same colspan and classes; the indent spacer cells and the detail rows stay `td`.
+- The name cells carry no `text-nowrap`: `.pg-report-table` keeps them on one line and lets them wrap on a phone, where the class made a long name run over the figures.
 - The shipping report's product cell is `<th scope="row" class="chart_label fw-normal">` (a `th` is bold by default, the row is not) and its tfoot Grand Total is `<th scope="row">`. DataTables reads body `th` cells like `td`.
 - Before, the corner was an empty `&nbsp;` heading and every name a `td`: a screen reader heard "Total 1.234,00 TL" without the month or product it belonged to.
 
