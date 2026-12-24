@@ -787,6 +787,37 @@ function pg_review_request_url($base_url, $detail_page, $address_name)
 }
 
 /**
+ * The items of a review request with the address of their review form, in the
+ * language held: the names translated, the page in the language's directory.
+ *
+ * @param array  $targets     pg_review_request_targets()
+ * @param string $detail_page the page products open on (page.page_name)
+ * @return array list of array('name' => ..., 'url' => ...)
+ */
+function pg_review_request_links($targets, $detail_page)
+{
+    // PATH, not OUTPUT_PATH: the fields are escaped for the e-mail's format
+    // when they are filled in, and plain text takes the address as it is.
+    $base_url = URL_SCHEME . HOSTNAME_SETTING . PATH;
+
+    if (pg_auto_campaign_translated()) {
+        $base_url .= pg_tr_prefix(pg_tr_language());
+    }
+
+    $links = array();
+
+    foreach ((array) $targets as $target) {
+        $url = pg_review_request_url($base_url, $detail_page, $target['address_name']);
+
+        if ($url !== '') {
+            $links[] = array('name' => pg_tr_data_text($target['name']), 'url' => $url);
+        }
+    }
+
+    return $links;
+}
+
+/**
  * The mail-merge fields of the review request: ^^order_number^^,
  * ^^review_url^^ (the first item's review form) and ^^review_links^^ (one
  * line per item: its name and the address of its form).
@@ -998,21 +1029,9 @@ function pg_review_request_start($order_id)
         return false;
     }
 
-    // PATH, not OUTPUT_PATH: the fields are escaped for the e-mail's format
-    // when they are filled in, and plain text takes the address as it is.
-    $base_url = URL_SCHEME . HOSTNAME_SETTING . PATH;
     $targets = pg_review_request_targets($order_id);
-    $links = array();
 
-    foreach ($targets as $target) {
-        $url = pg_review_request_url($base_url, $detail_page, $target['address_name']);
-
-        if ($url !== '') {
-            $links[] = array('name' => $target['name'], 'url' => $url);
-        }
-    }
-
-    if (!$links) {
+    if (!pg_review_request_links($targets, $detail_page)) {
         return false;
     }
 
@@ -1039,7 +1058,9 @@ function pg_review_request_start($order_id)
             'order_id'      => $order_id,
             'contact_id'    => $order['contact_id'],
             'email_address' => $order['billing_email_address'],
-            'fields'        => pg_review_request_fields($order['order_number'], $links),
+            'fields'        => function () use ($order, $targets, $detail_page) {
+                return pg_review_request_fields($order['order_number'], pg_review_request_links($targets, $detail_page));
+            },
             'data'          => array(
                 'order_id'       => $order_id,
                 'review_targets' => $targets,

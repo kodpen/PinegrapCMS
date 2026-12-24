@@ -76,7 +76,7 @@ function test_application_review_screen_empty_report_card_says_so_on_a_phone()
 // scrolled sideways.
 function test_application_review_screen_category_switch_wraps_on_a_phone()
 {
-	pg_assert_contains('<span class="pg-seg pg-seg-wrap mb-5" role="group" aria-label="\' . h(lang(\'Categories\'))', _application_review_screen_source('edit_application_program.php'));
+	pg_assert_contains('<span class="pg-seg pg-seg-wrap" role="group" aria-label="\' . h(lang(\'Categories\'))', _application_review_screen_source('edit_application_program.php'));
 }
 
 // The empty words of the Entries and Decisions tables were centred in a cell
