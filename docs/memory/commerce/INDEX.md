@@ -98,6 +98,7 @@
 - booking-deposits-hunt.md: The bug hunt of booking deposits (2026-12-17): what it fixed (a late deposit's request confirmed without its slot), what read clean, what was left [decision: here]
 - booking-deposits.md: Booking deposits (BK9a): booking_services.deposit and deposit_product_id, bookings.order_id and paid_at (11.0.169), the deposit order, marked paid from the order's completion, confirm or requested
 - booking-disabled-staff.md: A disabled panel account takes no new bookings: widget staff query, New booking, external API, manage move; a booking already made can still be cancelled
+- booking-group-rules.md: Contact group rules about bookings (Last visit, Came for a service, Has a booking ahead, Did not come): what a visit is, whose contact a booking is, a site whose bookings are switched off
 - booking-link-code.md: A staff member's meeting link (SL1): the code from the staff row and site key, one 404 for a wrong code or a member out of booking, its services and free times, ws_profiles.meeting_url
 - booking-link-page.md: The meeting link's page book_with.php (SL2): checks before reading, hold and confirm with source link, the one 404, the done card; the meeting address in the mails and the .ics
 - booking-links-hunt.md: The bug hunt of booking links (2026-12-18): the meeting link page, the manage page's move and cancel, the link screen and the agenda's helpers; what it fixed and what read clean
@@ -447,7 +448,7 @@
 - market-price-history.md: What a changed fixed price in a market leaves: one audit line in the market's currency, and rows on the history channel market:<id>, which the reference price line reads
 - market-price-on-pages.md: Which price a list, the search, a product page and a widget show for a product in a market: the cart's own, the fixed price first, the offer taken off it
 - market-prices.md: A product's fixed price in a market (MK9, 11.0.292): the market_prices table, the "Prices by market" card, the cart charging it, the price:<market> columns of the product export and import [decision: decisions-made-product-125.md]
-- market-product-feed.md: The product feeds priced in a market (PR #12291): the "Prices in" field, config.product_feeds market_id, the fixed or converted price, the offer's saving, the no_market build error
+- market-product-feed.md: The product feeds priced in a market (PR #12291): the "Prices in" field, market_id, the fixed or converted price, the cart's own sale price and its last day, the no_market build error
 - market-site-prices.md: The visitor's market on the site (MK5): chosen by country or the country list, its currency and rounding in every printed price, the currency picker hidden, the page cache kept per country
 - marketplace-amazon.md: Amazon marketplace (Connections › Amazon, Marketplace Products): its lasting rules, what the base gained for the next marketplace, which amazon-*.md holds what, what registering asks [decision: here]
 - marketplace-api-and-events.md: GET /products/{id}/marketplaces (manager role only, never credentials) and the marketplace.order.imported, .cancelled and .shipped webhook events: where each is announced and what it carries (#1667)
@@ -705,6 +706,7 @@
 - orders-paged-list.md: Commerce > Orders reads its rows in batches on the server (list table driver); its rights, search, sort, bulk choice over the whole range, and the range that ended in an error
 - orders-payment-list-file.md: Import Payments (Orders list): a carrier's or payment service's list of collected money read from a CSV or Excel file: columns, order or tracking number, decimal mark, what is left alone, totals
 - orders-table-columns.md: Real column names of orders and order_items (tax, shipping, user_id, order_date, no SKU column), optional columns, status enum, and the shape the external API returns for an order.
+- orders-without-ship-date.md: All Orders' Date Type "Order Date (without a ship date)" and the Shipping Report's "No date" heading that opens it: the same orders, how Shipping Status reads with it, the link's period
 - outside-warehouse-hunt.md: Bug hunt of a shop whose parcels an outside warehouse packs (2026-12-23): Pack, packing slip, ShipWorks, tracking numbers by file and API; what was fixed and what was left
 - own-currency-whole-units.md: A shop whose own currency has no decimals (JPY, KRW, ISK, CLP, VND) rounds prices, tax, discounts and totals to whole units in a cart that is in no market, or in a market of that currency (#19727)
 - paid-order-stock-gone.md: Stock or an event's last place gone while the shopper pays (#18222): the paid order is placed as submitted, the oversold bell says the places asked and left, a cart page opened meanwhile cuts nothing [decision: decisions-made-product-292.md]
@@ -908,6 +910,7 @@
 - refund-money-used-elsewhere.md: A refund of an order's money that already pays another ERP invoice asks once more: every door, API 409 refund_money_elsewhere and confirm_money_elsewhere, what counts as elsewhere (#19908) [decision: here]
 - rental-shop-hunt.md: Bug hunt of a shop that lends things out for days and takes them back (2026-12-23): which ways Pinegrap offers for it, what was fixed, what read clean, what was left
 - reservation-spots-write.md: The one write path of a calendar event date's remaining places (pg_reservation_spots_write()): take, give, retake, set, the named lock, several rows reduced to one, the errors it fixed [decision: decisions-made-product-292.md, decisions-made-schema-83.md]
+- returned-parcel-no-estimate.md: What the designed Order View says of a parcel the carrier brings back: no estimated delivery, a "Returned to sender" step; one address of several; which other pages name no estimate
 - reward-points-store-credit-hunt.md: Bug hunt of reward points and store credit (2026-12-11): what the screen hunt fixed on My Account's classic template, what read clean, what was left
 - right-to-left-shop-hunt.md: Bug hunt of a shop in Arabic and Hebrew with English beside it (2026-12-24, #19828): direction of the page, the shop, the mails and papers, digits; what was fixed, what read clean, what is left
 - sale-by-weight-hunt.md: Bug hunt of a farm shop selling by weight (2026-12-24): ERP documents take a fraction of a unit, the cart, till, orders and stock only whole units; what was fixed and left

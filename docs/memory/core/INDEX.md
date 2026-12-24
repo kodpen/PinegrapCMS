@@ -214,6 +214,7 @@
 - form-rich-answer-in-plain-text.md: How a form's rich text answer reads where only plain text fits: e-mail, subject line, a flow's value, the orders CSV, ShipWorks notes, WhatsApp, a Workspace request; which outputs keep the HTML
 - form-saved-again-after-back.md: Sent again after Back, a submitted form, invoice, quote, delivery note or comment is stored once; how a comment is recognised without a key, what counts as a change, how to drive it
 - form-single-opt-in-resubscribe.md: A signed-in visitor's sign-up through a single opt-in form: the group's opt_in row 1 again after leaving, contacts.opt_in switched on for a mailing list, consent_log [decision: decisions-made-product-330.md]
+- form-token-of-the-session.md: A classic form sent back with its typed values carries the present form token and the page, record and drawing it was drawn for, never those of the last send (liveform)
 - functions-php-split-rules.md: Why functions.php became a manifest over includes/fn/ modules (2026-09-12), what it loads, and the rules for adding a function or a module, paths, PHPMailer use and old line references.
 - get-file-shared-code.md: get_file.php never loads functions.php: the shared files (authentication.php, image_engine.php, http_range.php, record_files.php), what they may call, and the copies check_copies.php allows.
 - guest-page-language.md: The language and direction of a page only an outsider opens by a mailed link: pg_guest_page_language(), what it writes for staff, where the pages are listed
@@ -488,6 +489,7 @@
 - two-step-sign-in-expiry.md: Second step (mfa.php) and device-limit question that waited past 10 minutes, and Cancel: the reason on the origin sign-in screen or designed login page, account name and send_to kept (PR #3309)
 - two-step-sign-in-hunt.md: Bug hunt of two-step sign-in (2026-12-15): the second step's way back to a designed login page and the account page's recovery code field fixed; what read clean
 - two-step-sign-in.md: Two-step sign-in (TOTP + recovery codes, 2026.4.8 step 8.40): where the gate sits in every sign-in path, storage, API and ShipWorks behaviour, recovery, encryption key risk [decision: decisions-made-product-232.md]
+- two-step-without-script.md: The second step of a sign-in (mfa.php) with scripts off: the link to the recovery code box, which box opens, why the box takes nine characters
 - unspaced-text.md: Chinese, Japanese, Thai and Korean texts: how the site search looks inside a run without blanks, word counts, short searches, CSV code pages, full-width typing, Enter in an input method
 - unsubscribe-old-link.md: An e-mail's preferences link opens the whole page only for the contact it was sent to: how it is signed, who builds it, the unsubscribe card in every other case, what the card may do and never tells [decision: decisions-made-product-304.md]
 - user-delete-question.md: What the question before a user is deleted or disabled names - running subscriptions, store credit, reward points, and for disabling also flows, scheduled messages, applications and bookings (#19651) [decision: here]
