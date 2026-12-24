@@ -435,9 +435,7 @@ function erp_edoc_invoice_redate_allowed($invoice)
         return array('ok' => false, 'reason' => $refusal);
     }
 
-    // A continuous number is filed under year 0 (erp_next_number()): it
-    // belongs to no year, so it moves with the date.
-    if (((int) $invoice['issue_year'] !== 0) && ((int) $invoice['issue_year'] !== (int) date('Y'))) {
+    if (!erp_number_year_holds($invoice, $today)) {
         return array('ok' => false, 'reason' => lang('The invoice number belongs to another year, so the invoice cannot be moved into this one. Cancel it and issue it again.'));
     }
 
