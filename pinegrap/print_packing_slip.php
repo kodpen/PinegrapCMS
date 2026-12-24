@@ -211,6 +211,11 @@ $bundle_components = pg_pick_pack_bundle_components(array_column($order_items, '
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
 $slip_units = pg_pack_addresses_units(array((int) $ship_to['id']))[(int) $ship_to['id']] ?? null;
 
+// The sender: today's company while something is still to send, the one of the
+// day the address's goods left once all of it was sent.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
+$company = pg_company_at(($slip_units && $slip_units['sent_off']) ? pg_company_shipped_moment((int) $ship_to['order_id'], (int) $ship_to['id']) : 0);
+
 $output_order_item_rows = '';
 
 if ($slip_units && $slip_units['all_refunded']) {
@@ -482,9 +487,9 @@ foreach ($order_items as $order_item) {
                        <div><svg class="order-code" data-pg-order-code="' . h($order['order_number']) . '" role="img" aria-label="' . h(lang('Order code')) . ' ' . h($order['order_number']) . '"></svg></div>
                     </td>
                     <td>
-                        <h2>' . h(ORGANIZATION_NAME) . '</h2>
+                        <h2>' . h($company['name']) . '</h2>
                         <div>
-                            ' . pg_organization_address_html(pg_organization_address(), h(pg_order_view_country(ORGANIZATION_COUNTRY))) . '
+                            ' . pg_organization_address_html($company, h(pg_order_view_country($company['country']))) . '
                         </div>
                     </td>
                 </tr>
