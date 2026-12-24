@@ -1470,6 +1470,7 @@
     "Minute slider": "Minutenregler",
     "Minutes": "Minuten",
     "Minutes a person takes": "Minuten pro Person",
+    "Minutes and seconds with a colon between them, hours before them if there are any: {var:1} or {var:2}.": "Minuten und Sekunden mit einem Doppelpunkt dazwischen, davor Stunden, falls vorhanden: {var:1} oder {var:2}.",
     "Minutes before each try": "Minuten vor jedem Versuch",
     "Minutes for most health checks": "Minuten für die meisten Gesundheitschecks",
     "Minutes it waits for an answer": "Minuten, die er auf eine Antwort wartet",
