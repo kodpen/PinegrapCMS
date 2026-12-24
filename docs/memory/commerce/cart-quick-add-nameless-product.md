@@ -1,6 +1,6 @@
 ---
 name: cart-quick-add-nameless-product
-description: How the quick add list of the classic cart and Express Order names a product that has only its Product ID / SKU, and which payment period both pages give a recurring product saved without one
+description: Classic cart and Express Order: Payment Schedule box on a phone, quick add names of a product with only a SKU, payment period of a recurring product saved without one
 ---
 
 ## How does the quick add list name a product without a Product Name?
@@ -10,5 +10,11 @@ description: How the quick add list of the classic cart and Express Order names 
 ## Which payment period does a recurring product without one get on these two pages?
 - One the customer cannot change is counted under Monthly; one whose schedule the customer sets, with nothing chosen yet, is counted under "Unknown". Both have a row in the pages' own list of periods, which starts with "Unknown" (#18943).
 - The order preview, the receipts and My Account's order page keep no such row and add a period with `pg_order_view_period_add()` (`includes/fn/order_view.php`).
+- Tried on a sandbox in both layouts of both pages: no PHP warning. Once the buyer picks a period and updates, the charge stands under it.
+
+## Why was a subscription's Payment Schedule unreadable on a phone?
+- In the system layout a line's payment schedule, gift card and product form stand in a row whose first cell is empty. On a narrow page that cell must have the class `mobile_hide`, or it takes half the width.
+- Symptom: at 390 px the Frequency box was 47 px wide, its choice not visible, and the lines above it were pressed into the left half. Now 165 px (242 px on a phone's own browser).
+- Test: `tests/cart_layout_warnings_test.php`; the names: `tests/product_store_name_test.php`.
 
 Related: docs/memory/commerce/cart-express-order-warnings.md, docs/memory/commerce/product-name-label.md
