@@ -7,7 +7,7 @@ module: designer_messages
 ## What does a buyer read who adds a product that has just sold out?
 - "Sorry, Green Office Chair is not currently available." in the red box, with no heading above it. The name is `pg_product_store_name($short_description, $name)`: the SKU stands in only for a product without a short description.
 - `catalog_detail.php` writes it, for the classic product page, the designed one and a catalog card's button alike. A page opened after the product sold out offers no button; a stale or cached one still sends the post.
-- A product that was disabled has no page of its own any more: the buyer lands on that page's 410 answer, and on a classic page the refusal is read on the next product (#19538).
+- A product that was disabled has no page of its own any more: the buyer lands on the gone page and reads the refusal there, once, in place of the page's own sentence (`mail-link-thing-gone.md`, #19538).
 - Before: "An error occurred:" and "Sorry, 20G - Green Office Chair is not currently available."; the heading read as a fault of the site, and the SKU means nothing to a buyer.
 
 ## How is a refusal shown without the heading?
