@@ -23,6 +23,7 @@ module: editor
 ## What does the submitted form editor do with a stored value?
 - `edit_submitted_form.php` runs a rich text area's stored string through the staff profile before `prepare_rich_text_editor_content_for_output()`. It covers `standard` rows that were never filtered: answers saved before the field became rich text, and API writes. Symptom fixed: such a row loaded raw into the staff editor, which parses it as HTML.
 - The staff save path (`includes/forms/submitted_form_form.php`) is unchanged.
+- A video put in with the media button was saved, printed nowhere, and gone with the next save, without a word. The screen offers no media button now (`get_wysiwyg_editor_code()`, `$media` false) and says under the editor what the site leaves out (#19344).
 
 ## Tests?
 - `tests/rich_text_profiles_test.php`; `custom_form_rich_text_test.php` covers the shared allow-list.
