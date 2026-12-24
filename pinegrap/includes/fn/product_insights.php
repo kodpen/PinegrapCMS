@@ -1021,7 +1021,7 @@ function pg_product_insights_figure_cells($data, $symbol, $now)
 
     if (array_key_exists('margin', $figures) && ($figures['margin'] !== null)) {
         $states = array('estimate' => lang('Estimate: some costs are estimated'), 'incomplete' => lang('Some costs are missing'));
-        $cells .= pg_figure_grid_cell(lang('Margin'), h(lang(array('string' => '{var:1}%', 'vars' => array(pg_format_number($figures['margin'], 1))))),
+        $cells .= pg_figure_grid_cell(lang('Profit margin'), h(lang(array('string' => '{var:1}%', 'vars' => array(pg_format_number($figures['margin'], 1))))),
             $states[(string) ($figures['margin_state'] ?? '')] ?? '');
     }
 

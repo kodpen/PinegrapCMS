@@ -171,6 +171,7 @@
     "Offcanvas content here.": "Offcanvas içeriği buraya gelir.",
     "Offcanvas opener": "Yan panel açma düğmesi",
     "Offer": "Teklif",
+    "Offer (to a customer)": "Teklif",
     "Offer ({var:1}) was changed in the Workspace, on Claude's proposal.": "Teklif ({var:1}) Çalışma Alanında, Claude'un önerisiyle değiştirildi.",
     "Offer ({var:1}) was changed through the API by the application {var:2} (key {var:3}).": "Kampanya ({var:1}), {var:2} uygulaması tarafından API üzerinden değiştirildi (anahtar {var:3}).",
     "Offer ({var:1}) was created in the Workspace by the scheduled action “{var:2}”.": "Teklif ({var:1}) Çalışma Alanında, “{var:2}” programlanmış işlemiyle oluşturuldu.",

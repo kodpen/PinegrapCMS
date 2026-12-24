@@ -163,6 +163,7 @@
     "Offcanvas content here.": "Contenu de l’offcanvas ici.",
     "Offcanvas opener": "Bouton d’ouverture de l’offcanvas",
     "Offer": "Offre",
+    "Offer (to a customer)": "Offre",
     "Offer ({var:1}) was changed in the Workspace, on Claude's proposal.": "L’offre ({var:1}) a été modifiée dans l’espace de travail, sur proposition de Claude.",
     "Offer ({var:1}) was changed through the API by the application {var:2} (key {var:3}).": "L’offre ({var:1}) a été modifiée par l’API, par l’application {var:2} (clé {var:3}).",
     "Offer ({var:1}) was created in the Workspace by the scheduled action “{var:2}”.": "L’offre ({var:1}) a été créée dans l’espace de travail par l’action planifiée « {var:2} ».",
