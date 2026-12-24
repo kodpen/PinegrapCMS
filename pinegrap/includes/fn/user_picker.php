@@ -181,7 +181,7 @@ function pg_user_picker_label($value, $by = 'id')
         "SELECT user.user_username, contacts.first_name, contacts.last_name
         FROM user
         LEFT JOIN contacts ON contacts.id = user.user_contact
-        WHERE " . (($by === 'username') ? "user.user_username = '" . e((string) $value) . "'" : "user.user_id = '" . (int) $value . "'") . "
+        WHERE " . (($by === 'username') ? pg_email_address_sql('user.user_username', $value) : "user.user_id = '" . (int) $value . "'") . "
         LIMIT 1");
 
     if (is_array($row) && isset($row['user_username'])) {

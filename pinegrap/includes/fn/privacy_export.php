@@ -2125,7 +2125,8 @@ function _pg_privacy_export_column(array $rows, $column)
 
 /**
  * "column IN (…)" for some ids or texts; '' when there is none. Ids are
- * written as integers, texts escaped and quoted.
+ * written as integers, texts escaped and quoted, e-mail addresses compared
+ * exactly and in every spelling (pg_email_addresses_sql()).
  *
  * @param string $column  a trusted column name, optionally with its alias
  * @param array  $values
@@ -2134,12 +2135,18 @@ function _pg_privacy_export_column(array $rows, $column)
 function _pg_privacy_export_in($column, array $values)
 {
     $list = array();
+    $addresses = array();
 
     foreach ($values as $value) {
+        if (is_string($value) && (preg_match('/^[^\s@]+@[^\s@]+$/D', $value) === 1)) {
+            $addresses[] = $value;
+            continue;
+        }
+
         $list[] = is_int($value) ? (string) $value : "'" . e((string) $value) . "'";
     }
 
-    if (!$list) {
+    if (!$list && !$addresses) {
         return '';
     }
 
@@ -2147,7 +2154,15 @@ function _pg_privacy_export_in($column, array $values)
         return '`' . str_replace('`', '', $part) . '`';
     }, explode('.', (string) $column)));
 
-    return $column . ' IN (' . implode(', ', array_unique($list)) . ')';
+    $plain = $column . ' IN (' . implode(', ', array_unique($list)) . ')';
+
+    if (!$addresses) {
+        return $plain;
+    }
+
+    $exact = pg_email_addresses_sql($column, $addresses);
+
+    return $list ? '(' . $plain . ' OR ' . $exact . ')' : $exact;
 }
 
 /**

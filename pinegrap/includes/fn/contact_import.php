@@ -619,10 +619,10 @@ function pg_contact_import_refuse_address($address, $contact_id, array $unaudite
     }
 
     // The contacts of the address that are off already have their answer now.
-    pg_contact_answered('email_address = ?', array((string) $address));
+    pg_contact_answered(pg_email_address_sql('email_address', $address));
 
-    $where = "(email_address = ?) AND (id != ?) AND (opt_in != 0)";
-    $params = array((string) $address, (string) (int) $contact_id);
+    $where = "(" . pg_email_address_sql('email_address', $address) . ") AND (id != ?) AND (opt_in != 0)";
+    $params = array((string) (int) $contact_id);
     $result = db_q("SELECT id FROM contacts WHERE " . $where, $params) or output_error('Query failed.');
     $ids = array();
 
@@ -996,13 +996,12 @@ function pg_contact_import_join_known($contact_id, $address, array $group_ids, $
     }
 
     $id = (string) (int) $contact_id;
-    $address = (string) $address;
-    $same = "(contacts.id = ?) OR ((contacts.email_address = ?) AND (contacts.email_address != ''))";
+    $same = "(contacts.id = ?) OR ((" . pg_email_address_sql('contacts.email_address', $address) . ") AND (contacts.email_address != ''))";
 
     $member_of = $by_address
-        ? pg_contact_import_ids("SELECT DISTINCT x.contact_group_id FROM contacts_contact_groups_xref x INNER JOIN contacts ON contacts.id = x.contact_id WHERE " . $same, array($id, $address))
+        ? pg_contact_import_ids("SELECT DISTINCT x.contact_group_id FROM contacts_contact_groups_xref x INNER JOIN contacts ON contacts.id = x.contact_id WHERE " . $same, array($id))
         : pg_contact_import_ids("SELECT contact_group_id FROM contacts_contact_groups_xref WHERE contact_id = ?", array($id));
-    $left = pg_contact_import_ids("SELECT DISTINCT opt_in.contact_group_id FROM opt_in INNER JOIN contacts ON contacts.id = opt_in.contact_id WHERE (opt_in.opt_in = 0) AND (" . $same . ")", array($id, $address));
+    $left = pg_contact_import_ids("SELECT DISTINCT opt_in.contact_group_id FROM opt_in INNER JOIN contacts ON contacts.id = opt_in.contact_id WHERE (opt_in.opt_in = 0) AND (" . $same . ")", array($id));
     $joined = pg_contact_import_known_joins($group_ids, $member_of, $left);
 
     foreach ($joined as $group_id) {

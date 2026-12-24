@@ -201,8 +201,8 @@ function initialize_recipients()
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_own_recipient.php');
 
         // get user id
-        $query = "SELECT user_id FROM user WHERE user_username = ?";
-        $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error(lang('Query failed.'));
+        $query = "SELECT user_id FROM user WHERE " . pg_email_address_sql('user_username', $_SESSION['sessionusername']);
+        $result = db_q($query, array()) or output_error(lang('Query failed.'));
         $row = mysqli_fetch_assoc($result);
         $user_id = $row['user_id'];
         // get all recipients in address book

@@ -1395,12 +1395,12 @@ function pg_submitted_form_item_view_sees_record($page_id, $submitter_security, 
             WHERE
                 (
                     (user_id = ?)
-                    OR ((email_address = ?) AND (email_address != ''))
+                    OR ((" . pg_email_address_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . ") AND (email_address != ''))
                 )
                 AND (page_id = ?)
                 AND (item_id = ?)
                 AND (item_type = 'submitted_form')",
-            array((string) USER_ID, pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS), (string) $page_id, (string) ($record['id'] ?? '')));
+            array((string) USER_ID, (string) $page_id, (string) ($record['id'] ?? '')));
         $row = $result ? mysqli_fetch_row($result) : null;
         $facts['watcher'] = is_array($row) && ((int) $row[0] > 0);
     }

@@ -54,6 +54,7 @@ function _saved_own_recipients($names, $call)
 		. 'function pg_software_languages() { return array("en" => 1, "tr" => 1); }'
 		. 'function db_q($sql, $values = array()) { return strpos($sql, "FROM user") !== false ? "user" : "book"; }'
 		. 'function pg_test_fetch($r) { if ($r === "user") return array("user_id" => 1); $n = array_shift($GLOBALS["rows"]); return ($n === null) ? null : array("ship_to_name" => $n); }'
+		. 'function pg_email_address_sql($column, $address) { return $column . " = \'" . $address . "\'"; }'
 		. '$_SESSION = array("sessionusername" => "ada", "ecommerce" => array("recipients" => array()));'
 		. str_replace('mysqli_fetch_assoc(', 'pg_test_fetch(', $functions)
 		. $call . ' echo json_encode($_SESSION["ecommerce"]["recipients"]);';

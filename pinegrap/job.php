@@ -583,7 +583,7 @@ if (
                     AND
                     (
                         (email_recipients.contact_id = '" . $order['contact_id'] . "')
-                        OR (email_recipients.email_address = '" . e($order['contact_email_address']) . "')
+                        OR (" . pg_email_address_sql('email_recipients.email_address', $order['contact_email_address']) . ")
                     )
                 LIMIT 1")
         ) {
@@ -605,7 +605,7 @@ if (
                     AND
                     (
                         (orders.contact_id = '" . $order['contact_id'] . "')
-                        OR (contacts.email_address = '" . e($order['contact_email_address']) . "')
+                        OR (" . pg_email_address_sql('contacts.email_address', $order['contact_email_address']) . ")
                     )
                 LIMIT 1")
         ) {

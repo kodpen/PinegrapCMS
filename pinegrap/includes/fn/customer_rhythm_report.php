@@ -1140,7 +1140,7 @@ function pg_customer_rhythm_customer_orders($row)
         return array();
     }
 
-    $orders = _pg_customer_rhythm_orders_read('billing_email_address = ?', array($address));
+    $orders = _pg_customer_rhythm_orders_read(pg_email_address_sql('billing_email_address', $address), array());
     $contacts = array();
     $known = 0;
 

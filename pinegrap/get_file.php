@@ -64,6 +64,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/lang.php');
 // check_if_request_is_secure() below decides with, and the request's address
 // the local get_request_uri() reads.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/request_scheme.php');
+// The lookup of a watcher by the account's address (pg_email_address_sql()).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php');
 pg_software_language_define(isset($router_config_row['software_language']) ? $router_config_row['software_language'] : '');
 
 // If this request was made over the web instead of a cron job,
@@ -873,7 +875,7 @@ if (($file['attachment'] == 1) && ($product_form_upload === false) && ($voluntee
                                                 WHERE
                                                     (
                                                         (user_id = '" . USER_ID . "')
-                                                        OR ((email_address = '" . escape(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . "') AND (email_address != ''))
+                                                        OR ((" . pg_email_address_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . ") AND (email_address != ''))
                                                     )
                                                     AND (page_id = '" . $comment['page_id'] . "')
                                                     AND (item_id = '" . $submitted_form['id'] . "')
@@ -1017,7 +1019,7 @@ if (($file['attachment'] == 1) && ($product_form_upload === false) && ($voluntee
                                             WHERE
                                                 (
                                                     (user_id = '" . USER_ID . "')
-                                                    OR ((email_address = '" . escape(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . "') AND (email_address != ''))
+                                                    OR ((" . pg_email_address_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . ") AND (email_address != ''))
                                                 )
                                                 AND (page_id = '" . $form_list_view['form_item_view_page_id'] . "')
                                                 AND (item_id = '" . $submitted_form['id'] . "')
@@ -1113,7 +1115,7 @@ if (($file['attachment'] == 1) && ($product_form_upload === false) && ($voluntee
                                                 WHERE
                                                     (
                                                         (user_id = '" . USER_ID . "')
-                                                        OR ((email_address = '" . escape(pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . "') AND (email_address != ''))
+                                                        OR ((" . pg_email_address_sql('email_address', pg_proven_email_address(USER_ID, USER_EMAIL_ADDRESS)) . ") AND (email_address != ''))
                                                     )
                                                     AND (page_id = '" . $form_item_view['page_id'] . "')
                                                     AND (item_id = '" . $submitted_form['id'] . "')

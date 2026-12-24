@@ -176,7 +176,7 @@ function pg_email_campaign_left_lists($opted_out, $still_in)
 function pg_email_campaign_list_counts_query($campaign_id, $email_address)
 {
     $campaign_id = (int) $campaign_id;
-    $address = e((string) $email_address);
+    $address = pg_email_address_sql('contacts.email_address', $email_address);
     $groups = "FROM contact_groups_email_campaigns_xref
             INNER JOIN contact_groups ON contact_groups.id = contact_groups_email_campaigns_xref.contact_group_id";
     $where = "(contact_groups_email_campaigns_xref.email_campaign_id = '" . $campaign_id . "')
@@ -185,7 +185,7 @@ function pg_email_campaign_list_counts_query($campaign_id, $email_address)
     return "SELECT
         (SELECT COUNT(*)
             " . $groups . "
-            INNER JOIN contacts ON contacts.email_address = '" . $address . "'
+            INNER JOIN contacts ON " . $address . "
             INNER JOIN opt_in ON (opt_in.contact_id = contacts.id) AND (opt_in.contact_group_id = contact_groups.id)
             WHERE
                 " . $where . "
@@ -194,7 +194,7 @@ function pg_email_campaign_list_counts_query($campaign_id, $email_address)
         (SELECT COUNT(*)
             " . $groups . "
             INNER JOIN contacts_contact_groups_xref ON contacts_contact_groups_xref.contact_group_id = contact_groups.id
-            INNER JOIN contacts ON (contacts.id = contacts_contact_groups_xref.contact_id) AND (contacts.email_address = '" . $address . "')
+            INNER JOIN contacts ON (contacts.id = contacts_contact_groups_xref.contact_id) AND (" . $address . ")
             LEFT JOIN opt_in ON (opt_in.contact_id = contacts.id) AND (opt_in.contact_group_id = contact_groups.id)
             WHERE
                 " . $where . "

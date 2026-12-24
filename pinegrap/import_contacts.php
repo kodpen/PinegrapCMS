@@ -570,8 +570,8 @@ if (!$_POST) {
                     // if e-mail address exists
                     if (isset($email_address_key) && ($row[$email_address_key] != '')) {
                         // check to see if contact should be opted out
-                        $query = "SELECT id FROM contacts WHERE " . pg_contact_refused_sql() . " AND (email_address = ?) AND (id != ?)";
-                        $result = db_q($query, array((string) $row[$email_address_key], (string) $contact_id)) or output_error('Query failed.');
+                        $query = "SELECT id FROM contacts WHERE " . pg_contact_refused_sql() . " AND (" . pg_email_address_sql('email_address', $row[$email_address_key]) . ") AND (id != ?)";
+                        $result = db_q($query, array((string) $contact_id)) or output_error('Query failed.');
                         
                         // if a contact was found
                         if (mysqli_num_rows($result) > 0) {
@@ -596,7 +596,7 @@ if (!$_POST) {
                         // if e-mail address is not empty
                         if ($row[$email_address_key] != '') {
                             // the contacts that have the e-mail address already
-                            $address_ids = pg_contact_import_ids("SELECT id FROM contacts WHERE email_address = ? ORDER BY id", array((string) $row[$email_address_key]));
+                            $address_ids = pg_contact_import_ids("SELECT id FROM contacts WHERE " . pg_email_address_sql('email_address', $row[$email_address_key]) . " ORDER BY id", array());
                             $unique = !$address_ids;
 
                             if (!$unique) {

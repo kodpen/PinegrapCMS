@@ -45,6 +45,7 @@ function offer_same_customer_run($user_id, $cart_email, $orders, $body)
 		. '$_SESSION = array("ecommerce" => array("order_id" => 900));' . "\n"
 		. <<<'PHP'
 function e($value) { return addslashes((string) $value); }
+function escape($value) { return e($value); }
 function escape_like($value) { return str_replace(array('\\', '%', '_'), array('\\\\', '\\%', '\\_'), (string) $value); }
 function lang($text) { return $text; }
 function pg_schema_has($table, $column = null) { return true; }

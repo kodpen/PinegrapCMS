@@ -225,8 +225,8 @@ function get_view_order_screen_body($properties)
     $shipping_shown = pg_order_view_shipping_shown(ECOMMERCE_SHIPPING, $row);
 
     // get user id for user
-    $query = "SELECT user_id FROM user WHERE user_username = ?";
-    $result = db_q($query, array((string) ($_SESSION['sessionusername'] ?? ''))) or output_error('Query failed.');
+    $query = "SELECT user_id FROM user WHERE " . pg_email_address_sql('user_username', $_SESSION['sessionusername'] ?? '');
+    $result = db_q($query, array()) or output_error('Query failed.');
     $row = mysqli_fetch_assoc($result);
     $user_id = $row['user_id'] ?? null;
 

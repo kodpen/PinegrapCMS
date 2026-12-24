@@ -45,7 +45,7 @@ function test_submitter_email_match_endpoints_use_helper()
 		pg_assert_same(0, preg_match_all('/mb_strtolower\(\s*USER_EMAIL_ADDRESS\s*\)/', $source), $file . ': no lowercased comparison');
 		pg_assert_same($count, preg_match_all('/pg_email_address_matches\(\s*pg_proven_email_address\(\s*USER_ID\s*,\s*USER_EMAIL_ADDRESS\s*\)\s*,\s*\$submitter_email_address\s*\)/', $source), $file . ': submitter checks use the helper');
 		pg_assert_same(0, preg_match_all('/OR \(email_address = /', $source), $file . ': no watcher lookup on a bare address');
-		pg_assert_same($count, preg_match_all("/OR \\(\\(email_address = [^\\n]*\\) AND \\(email_address != ''\\)\\)/", $source), $file . ': watcher lookups by address skip a blank address');
+		pg_assert_same($count, preg_match_all("/OR \\(\\(\" \\. pg_email_address_sql\\('email_address', [^\\n]*\\) AND \\(email_address != ''\\)\\)/", $source), $file . ': watcher lookups by address skip a blank address');
 	}
 }
 

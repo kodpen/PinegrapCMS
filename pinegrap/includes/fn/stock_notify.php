@@ -390,11 +390,11 @@ function pg_stock_notify_request($product_id, $email, $user_id, $phone = '', $pu
         $already_id = (int) db_value(
             "SELECT id FROM stock_notify
             WHERE (product_id = '" . $product_id . "') AND (sent_at = 0)
-            AND ((email_address = '" . e($email) . "')" . (($user_id > 0) ? " OR (user_id = '" . $user_id . "')" : '') . ")
+            AND ((" . pg_email_address_sql('email_address', $email) . ")" . (($user_id > 0) ? " OR (user_id = '" . $user_id . "')" : '') . ")
             LIMIT 1");
         $already = ($already_id > 0);
 
-        $waiting = (int) db_value("SELECT COUNT(*) FROM stock_notify WHERE (email_address = '" . e($email) . "') AND (sent_at = 0)");
+        $waiting = (int) db_value("SELECT COUNT(*) FROM stock_notify WHERE (" . pg_email_address_sql('email_address', $email) . ") AND (sent_at = 0)");
 
         // The number's own requests, whatever address they came with: without
         // them one number, typed beside a fresh address each time, could wait
@@ -1551,10 +1551,10 @@ function pg_stock_notify_event_request($event_id, $recurrence, $email, $user_id)
             $already = db_value(
                 "SELECT id FROM stock_notify
                 WHERE " . pg_stock_notify_waiting_where('event', $event_id, $date) . "
-                AND ((email_address = '" . e($email) . "')" . (($user_id > 0) ? " OR (user_id = '" . $user_id . "')" : '') . ")
+                AND ((" . pg_email_address_sql('email_address', $email) . ")" . (($user_id > 0) ? " OR (user_id = '" . $user_id . "')" : '') . ")
                 LIMIT 1") !== null;
 
-            $waiting = (int) db_value("SELECT COUNT(*) FROM stock_notify WHERE (email_address = '" . e($email) . "') AND (sent_at = 0)");
+            $waiting = (int) db_value("SELECT COUNT(*) FROM stock_notify WHERE (" . pg_email_address_sql('email_address', $email) . ") AND (sent_at = 0)");
         }
     }
 
@@ -2071,7 +2071,7 @@ function pg_stock_notify_withdraw($kind, $id, $recurrence, $email, $user_id, $ph
                 WHERE " . $where . "
                 AND (" . implode(' OR ', array_filter(array(
                     ($user_id > 0) ? "(user_id = '" . $user_id . "')" : '',
-                    ($email !== '') ? "(email_address = '" . e($email) . "')" : '',
+                    ($email !== '') ? "(" . pg_email_address_sql('email_address', $email) . ")" : '',
                     ($phone !== '') ? "(phone = '" . e($phone) . "')" : '',
                 ))) . ")");
         }

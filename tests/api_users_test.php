@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/email_sql.php');
+
 if (!defined('PG_API_PANEL')) {
 	define('PG_API_PANEL', true);
 }
@@ -78,7 +80,7 @@ function test_api_users_list_filters()
 		"user.user_role = '2'",
 		"user.user_email = 'ayse@example.com'",
 		"user.user_contact = '12'",
-	), api_users_where(array('role' => 'manager', 'email' => 'ayse@example.com', 'customer_id' => 12), $admin));
+	), pg_test_email_sql_plain(api_users_where(array('role' => 'manager', 'email' => 'ayse@example.com', 'customer_id' => 12), $admin)));
 
 	$where = api_users_where(array('role' => 'user'), array('id' => 4, 'role' => 1));
 

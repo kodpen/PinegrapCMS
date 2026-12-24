@@ -2679,8 +2679,8 @@ function get_express_order_content($properties) {
                 $query = "SELECT contacts.id
                          FROM user
                          LEFT JOIN contacts ON user_contact = contacts.id
-                         WHERE user_username = ?";
-                $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error('Query failed');
+                         WHERE " . pg_email_address_sql('user_username', $_SESSION['sessionusername']);
+                $result = db_q($query, array()) or output_error('Query failed');
                 $row = mysqli_fetch_assoc($result);
                 $contact_id = $row['id'];
                 

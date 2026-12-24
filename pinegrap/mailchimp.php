@@ -712,7 +712,7 @@ function mailchimp_sync_orders() {
 
         // Otherwise a user was not found, so look for orders by email address.
         } else {
-            $sql_filter = "billing_email_address = '" . e($order['billing_email_address']) . "'";
+            $sql_filter = pg_email_address_sql('billing_email_address', $order['billing_email_address']);
         }
 
         // A market's order keeps its total in the currency it was charged

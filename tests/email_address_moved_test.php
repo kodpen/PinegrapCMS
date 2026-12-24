@@ -168,7 +168,7 @@ function test_unsubscribe_follows_a_moved_contact_merged_away()
 	$seen = _email_moved_run('pg_email_unsubscribe_addresses', array('old@example.com'), array(0), array(array($first), array(), array($first, $last), array(array('email_address' => "o'third@example.com"))));
 	pg_assert_same(array("o'third@example.com"), $seen['answer'], 'the last address the person gave');
 	pg_assert_contains("(source = 'site')", $seen['reads'][2], 'only the moves the person made');
-	pg_assert_contains("email_address IN ('o\\'third@example.com')", $seen['reads'][3], 'while a contact has it');
+	pg_assert_contains("email_address = 'o\\'third@example.com'", $seen['reads'][3], 'while a contact has it');
 
 	$seen = _email_moved_run('pg_email_unsubscribe_addresses', array('old@example.com'), array(0), array(array($first), array(), array($first), array()));
 	pg_assert_same(array('old@example.com'), $seen['answer'], 'no contact has it');
@@ -361,10 +361,10 @@ function test_workspace_contact_change_keeps_the_address_opted_out()
 	pg_assert_same($opt_out, $seen['writes'][0] ?? null, 'a switch proposed as it stood is no answer');
 
 	$seen = _email_moved_run('ws_change_contact_address_kept', array(4, array('opt_in' => '0') + $stored, array('email' => 'new@example.com', 'opt_in' => true)), array(1), array(), $no_mark);
-	pg_assert_same(array('UPDATE contacts SET opt_in = ? WHERE email_address = ?', array('1', 'new@example.com')), $seen['writes'][0] ?? null, 'a switch turned on answers for the address');
+	pg_assert_same(array("UPDATE contacts SET opt_in = ? WHERE email_address = 'new@example.com'", array('1')), $seen['writes'][0] ?? null, 'a switch turned on answers for the address');
 
 	$seen = _email_moved_run('ws_change_contact_address_kept', array(4, $stored, array('opt_in' => false)), array(), array(), $no_mark);
-	pg_assert_same(array(array('UPDATE contacts SET opt_in = ? WHERE email_address = ?', array('0', 'old@example.com'))), $seen['writes'], 'the opt-in alone goes to the whole address');
+	pg_assert_same(array(array("UPDATE contacts SET opt_in = ? WHERE email_address = 'old@example.com'", array('0'))), $seen['writes'], 'the opt-in alone goes to the whole address');
 
 	$seen = _email_moved_run('ws_change_contact_address_kept', array(4, array('email_address' => '') + $stored, array('email' => 'new@example.com')), array(1), array(), $no_mark);
 	pg_assert_same(array($opt_out), $seen['writes'], 'an address written into an empty box');

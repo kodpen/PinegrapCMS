@@ -10,7 +10,8 @@ module: pasted_address, mail_bounces, signin, auth
 
 ## Which function do I call?
 - `pg_email_one_spelling($address)` (`includes/authentication.php`, as `get_file.php` needs it): a Latin address, or a text that is not one address, comes back byte for byte. Typed text: `pg_email_address_pasted()`, which calls it; a list: `pg_email_list_spelling()`.
-- A lookup: `pg_email_address_sql($column, $address)`, also for `user_username`, never `user_email = '…'`: it finds an old row in letters too, compared exactly, because the collation takes münchen.de for munchen.de. `tests/email_address_spelling_test.php` fails on a lookup of `user_email` beside it.
+- A lookup: `pg_email_address_sql($column, $address)`, also for `user_username`, never `user_email = '…'`; several addresses: `pg_email_addresses_sql($column, $addresses)`. Both find an old row in letters and compare every address exactly, a Latin one too ([[social-sign-in-address-match]]). `tests/address_compared_exactly_test.php` fails on a lookup beside them.
+- Every spelling of some addresses, for a text search: `pg_email_spellings()`.
 - A comparison: `pg_email_address_matches()`. A search box: `pg_list_search_where()` does it; a hand-written LIKE adds `pg_email_search_or_sql()`.
 - `validate_email_address()` still refuses letters: a door that forgets the one spelling refuses the address, it never stores a second spelling.
 
@@ -27,7 +28,8 @@ module: pasted_address, mail_bounces, signin, auth
 - The sign-in lockout counter, the block list, the Workspace's sender blocks, the consent token (`pg_privacy_normalize_email()`), the referral and offer fold: one entry for both spellings.
 
 ## What was left?
-- An account or contact stored in letters is found but not rewritten. The personal data export and erasure look for the xn-- form alone: an `IN ()` with letters would fold to another person's rows.
+- An account or contact stored in letters is found but not rewritten. The personal data export and erasure look for both spellings (`_pg_privacy_export_in()`), each compared exactly.
+- Joins of two address columns (audiences, the survey's bookings, MailChimp's opted-out list, authors who follow their record) compare by the collation; so does the bounce record, whose unique key folds.
 - The campaign profile import (CSV) and a new submission proposed by Pinegrap AI still refuse letters.
 - A slip of the keyboard into letters (şirket.com typed for sirket.com) is a valid address now, no longer refused.
 
