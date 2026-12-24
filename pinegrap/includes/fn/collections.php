@@ -636,6 +636,28 @@ function pg_coll_image_name_ok($name)
 }
 
 /**
+ * Why an image field does not take an uploaded file: a HEIC photo, told by
+ * its bytes as a phone also sends one named .jpg, or a name that is no
+ * picture's.
+ *
+ * @param mixed  $upload one $_FILES entry
+ * @param string $label  the field's label
+ * @return string plain text, '' when it is taken or no file was chosen
+ */
+function pg_coll_image_refusal($upload, $label)
+{
+    $name = is_array($upload) ? ($upload['name'] ?? '') : '';
+    if (!is_string($name) || $name === '') return '';
+
+    $path = is_string($upload['tmp_name'] ?? null) ? $upload['tmp_name'] : '';
+    if (pg_image_file_heic($path)) return pg_image_heic_refusal($name);
+
+    return pg_coll_image_name_ok($name)
+        ? ''
+        : lang(array('string' => 'Please choose an image (JPG, PNG, GIF or WebP) for {var:1}', 'vars' => $label));
+}
+
+/**
  * Whether every reference in a posted value is a record of the form the
  * field points into. $value is one code, several joined by commas (a text
  * box) or a list of them (a check box group or a multiple pick list); an
@@ -884,10 +906,8 @@ function pg_coll_check_field($liveform, $field, $kinds)
     $label = h(function_exists('pg_tr_label') ? pg_tr_label($field['label']) : $field['label']);
 
     if ($kind === 'image') {
-        $name = isset($_FILES[$field['id']]['name']) ? $_FILES[$field['id']]['name'] : '';
-        if (is_string($name) && $name !== '' && !pg_coll_image_name_ok($name)) {
-            $liveform->mark_error($field['id'], lang(array('string' => 'Please choose an image (JPG, PNG, GIF or WebP) for {var:1}', 'vars' => $label)));
-        }
+        $refusal = pg_coll_image_refusal($_FILES[$field['id']] ?? null, function_exists('pg_tr_label') ? pg_tr_label($field['label']) : $field['label']);
+        if ($refusal !== '') $liveform->mark_error($field['id'], h($refusal));
         return;
     }
 
