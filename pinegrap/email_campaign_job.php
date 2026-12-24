@@ -100,6 +100,7 @@ db(
 pg_email_campaign_held_bells_prune();
 pg_email_campaigns_hold_late(time(), $email_campaign_job_log_user);
 pg_calendar_event_messages_cancel_gone($email_campaign_job_log_user);
+pg_calendar_event_messages_cancel_unreserved($email_campaign_job_log_user);
 pg_email_campaigns_close_begun(time(), $email_campaign_job_log_user);
 
 // Mail merge and footer for one recipient: everything that happens between

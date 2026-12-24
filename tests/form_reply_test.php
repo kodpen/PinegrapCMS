@@ -138,6 +138,7 @@ function form_reply_test_classes()
 		'includes/fn/comment_likes.php'                  => 'site',
 		'includes/fn/comment_own.php'                    => 'site',
 		'includes/fn/comment_list_edit.php'              => 'leaves_out',
+		'includes/fn/comment_delete.php'                 => 'attachments',
 		'includes/fn/comments.php'                       => 'meets',
 		'includes/fn/content.php'                        => 'site',
 		'includes/fn/form_reply.php'                     => 'own',

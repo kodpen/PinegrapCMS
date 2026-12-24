@@ -354,6 +354,7 @@ function test_cloudflare_files_every_writer_calls_it()
 		'includes/explorer/recycle_bin.php::pg_delete_folder_recursive' => 'pg_delete_file_record() calls it for each file; ' . $empty,
 		'includes/explorer/recycle_bin.php::pg_delete_page_record' => $attachment,
 		'includes/explorer/recycle_bin.php::pg_recycle_take_out_folder' => 'out of the Recycle Bin, where nothing is public',
+		'includes/fn/comment_delete.php::pg_comment_delete' => $attachment,
 		'includes/fn/comment_own.php::pg_comment_own_delete' => $attachment,
 		'includes/fn/comments.php::pg_comment_delete_record_thread' => $attachment,
 		'includes/fn/custom_form.php::pg_cf_remove_placed_uploads' => $attachment,

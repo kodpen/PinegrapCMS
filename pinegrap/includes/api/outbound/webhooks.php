@@ -25,6 +25,7 @@ if (!defined('PG_INIT_LOADED')) {
 }
 
 require_once(dirname(__FILE__) . '/http.php');
+require_once(dirname(__FILE__) . '/../app_access.php');
 
 // The events an application may subscribe to. A name that is not in here cannot
 // be stored, so a subscription always means something.
@@ -618,10 +619,10 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 	// A failing subscription is still told: its events are kept until the
 	// operator fixes the address and retries (api_webhook_queue_hold()).
 	$hooks = db_items("SELECT api_webhooks.id, api_webhooks.app_id, api_webhooks.events, api_webhooks.status, api_apps.scopes AS app_scopes,
-			api_apps.status AS app_status, api_apps.expires_at AS app_expires_at"
+			" . api_app_state_columns('app_')
 		. ($narrowed ? ", api_webhooks.channel_group_id" : "") . "
 		FROM api_webhooks
-		INNER JOIN api_apps ON api_apps.id = api_webhooks.app_id
+		INNER JOIN api_apps ON api_apps.id = api_webhooks.app_id" . api_app_state_join() . "
 		WHERE api_webhooks.status IN ('active', 'failing') AND api_apps.status = 'active'");
 
 	if (!is_array($hooks) || empty($hooks)) {
@@ -660,9 +661,9 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 
 		}
 
-		// An application past its expiry date is refused by the API, and is
-		// told nothing either.
-		if (!api_webhook_app_usable($hook['app_status'], $hook['app_expires_at'], time())) {
+		// An application past its expiry date, or whose owner is disabled or
+		// deleted, is refused by the API, and is told nothing either.
+		if (!api_webhook_app_usable(api_app_state_row($hook, 'app_'), time())) {
 
 			continue;
 
@@ -720,18 +721,14 @@ function api_webhook_enqueue($event, $payload, $recorded = false) {
 }
 
 // Whether an application may be queued for and sent events at $now: active,
-// and not past its expiry date (0 is none). The same test the API makes of
-// its key (api_authenticate()): a key whose expiry is this second still
-// works. A missing application (status null) may not. Pure.
-function api_webhook_app_usable($status, $expires_at, $now) {
+// not past its expiry date (0 is none), and not a key whose owner is
+// disabled or deleted. The same test the API makes of its key
+// (api_authenticate()): a key whose expiry is this second still works. A
+// missing application (status null) may not. $app is an api_app_state_row();
+// the answer is the one Application Access shows. Pure.
+function api_webhook_app_usable($app, $now) {
 
-	if ((string)$status !== 'active') {
-
-		return false;
-
-	}
-
-	return ((int)$expires_at <= 0) || ((int)$expires_at >= (int)$now);
+	return api_app_hooks_blocked($app, $now) === '';
 
 }
 
@@ -1100,21 +1097,22 @@ function api_webhook_deliver($row, &$reached = null) {
 	}
 
 	$hook = db_item("SELECT api_webhooks.id, api_webhooks.app_id, api_webhooks.url,
-			api_webhooks.secret, api_webhooks.status, api_apps.status AS app_status,
-			api_apps.expires_at AS app_expires_at, api_apps.scopes AS app_scopes
+			api_webhooks.secret, api_webhooks.status, api_apps.scopes AS app_scopes,
+			" . api_app_state_columns('app_') . "
 		FROM api_webhooks
-		LEFT JOIN api_apps ON api_apps.id = api_webhooks.app_id
+		LEFT JOIN api_apps ON api_apps.id = api_webhooks.app_id" . api_app_state_join() . "
 		WHERE api_webhooks.id = '" . (int)$row['webhook_id'] . "' LIMIT 1");
 
 	if (!$hook || $hook['status'] === 'disabled'
-		|| !api_webhook_app_usable($hook['app_status'], $hook['app_expires_at'], time())) {
+		|| !api_webhook_app_usable(api_app_state_row($hook, 'app_'), time())) {
 
-		// The subscription is gone or switched off, or the application behind it
-		// is, or its key has expired; the queued event has nowhere to go and is
-		// dropped rather than retried forever. The application is checked here
-		// as well as at queue time because a row queued a minute ago outlives
-		// the application that asked for it. A missing application leaves
-		// app_status null, which is not 'active' either.
+		// The subscription is gone or switched off, or the application behind
+		// it is, its key has expired or its owner is disabled or deleted; the
+		// queued event has nowhere to go and is dropped rather than retried
+		// forever. The application is checked here as well as at queue time
+		// because a row queued a minute ago outlives the application that asked
+		// for it. A missing application leaves app_status null, which is not
+		// 'active' either.
 		db("DELETE FROM api_webhook_queue WHERE id = '" . (int)$row['id'] . "'");
 
 		return true;

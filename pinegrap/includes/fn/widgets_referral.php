@@ -224,8 +224,9 @@ function pg_referral_account_totals($code)
 
 /**
  * The link box: the referral link in a read-only field and its Copy button.
- * Copy selects the field first, so a browser without the clipboard API
- * still leaves the link ready to copy by hand. The section
+ * Copy selects the field first, so a browser that refuses the clipboard (an
+ * app's own browser often does) still leaves the link ready to copy by hand,
+ * and "Copied" is said only when it was. The section
  * "referral_link" of the opened part too; the designer canvas draws its
  * twin (_sdAccountReferralLinkHtml()). Pure.
  *
@@ -240,7 +241,7 @@ function pg_referral_account_link_html($link)
 
     return '<input type="text" id="pg_sw_referral_link" class="form-control" value="' . h($link) . '" readonly aria-label="' . h(lang('Your referral link')) . '" onclick="this.select()">'
         . '<button type="button" class="btn btn-outline-primary" data-pg-done="' . h(lang('Copied')) . '"'
-        . ' onclick="var i=document.getElementById(\'pg_sw_referral_link\');i.select();if(navigator.clipboard){navigator.clipboard.writeText(i.value);}else{document.execCommand(\'copy\');}this.textContent=this.getAttribute(\'data-pg-done\');">'
+        . ' onclick="var i=document.getElementById(\'pg_sw_referral_link\');i.select();var b=this,d=function(){b.textContent=b.getAttribute(\'data-pg-done\');},o=function(){i.select();if(document.execCommand(\'copy\')){d();}};if(navigator.clipboard){navigator.clipboard.writeText(i.value).then(d,o);}else{o();}">'
         . h(lang('Copy')) . '</button>';
 }
 

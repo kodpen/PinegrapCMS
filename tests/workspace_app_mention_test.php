@@ -78,6 +78,12 @@ function test_workspace_app_mention_hears()
 	pg_assert_false(ws_app_hears_mentions(array('status' => 'active', 'scopes' => 'workspace:read')), 'scopes that are not a list');
 	pg_assert_false(ws_app_hears_mentions(array()), 'nothing known');
 
+	$owned = array('status' => 'active', 'kind' => 'server', 'scopes' => '["workspace:read"]', 'owner_username' => 'ayse', 'owner_disabled_at' => 0);
+
+	pg_assert_true(ws_app_hears_mentions($owned), 'its owner signs in');
+	pg_assert_false(ws_app_hears_mentions(array('owner_disabled_at' => 900) + $owned), 'its owner is disabled');
+	pg_assert_false(ws_app_hears_mentions(array('owner_username' => null) + $owned), 'its owner was deleted');
+
 	// The API refuses a key once its end has passed (api_authenticate()), so
 	// the words stop reaching it too; the moment of the end itself still reads.
 	$key = array('status' => 'active', 'expires_at' => '2000', 'scopes' => '["workspace:read"]');
@@ -215,7 +221,7 @@ function test_workspace_app_mention_announced_after_the_write()
 	pg_assert_true($announced !== false, 'announced with its payload');
 	pg_assert_true(strpos($tell, 'ws_app_mention_audience(') < $announced, 'the writer and the assistants are left out first');
 	pg_assert_true(strpos($tell, 'ws_app_hears_mentions(') < $announced, 'an application that may not read the workspace is not told');
-	pg_assert_contains('SELECT id, name, status, expires_at, owner_user_id, scopes FROM api_apps', $tell, 'the key\'s end is read with it, the name for the writer\'s line');
+	pg_assert_contains('SELECT api_apps.id, api_apps.name, api_apps.owner_user_id, api_apps.scopes, " . api_app_state_columns()', $tell, 'the state of the key is read with it, the name for the writer\'s line');
 	pg_assert_true(strpos($tell, 'ws_app_reads_channel($reader, $channel)') < $announced, 'nor one whose owner does not read the channel');
 	pg_assert_contains('ws_plain_text($reader, $message[\'body\'])', $tell, 'the words as the owner reads them');
 	pg_assert_contains("'channel_id'", workspace_app_mention_test_source('ws_app_mention_payload'), 'the event names its channel');

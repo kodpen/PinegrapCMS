@@ -1416,6 +1416,22 @@ function pg_chat_conversation_list()
         $where = "(" . $where . " OR (c.channel = 'site'))";
     }
 
+    // The fifty newest, and whoever waits: an open chat with a line the
+    // viewer has not read stays listed however many newer ones came in, as
+    // the badge counts it too (pg_chat_unread_total()). A day of junk chats
+    // pushed a real visitor's off the list.
+    $newest_ids = array_map('intval', (array) db_values("
+        SELECT c.id
+        FROM chat_conversations c
+        WHERE " . $where . "
+            AND c.last_message_id > 0
+        ORDER BY c.last_message_at DESC, c.id DESC
+        LIMIT 50"));
+
+    if (!$newest_ids) {
+        return array();
+    }
+
     $rows = db_items("
         SELECT
             c.id, c.channel, c.status,
@@ -1441,8 +1457,12 @@ function pg_chat_conversation_list()
         LEFT JOIN user op ON op.user_id = c.target_user_id
         WHERE " . $where . "
             AND c.last_message_id > 0
+            AND (
+                c.id IN (" . implode(',', $newest_ids) . ")
+                OR ((c.status = 'open') AND (c.last_message_id > IF(c.initiator_user_id = '" . e($me) . "', c.initiator_last_read_id, c.target_last_read_id)))
+            )
         ORDER BY c.last_message_at DESC, c.id DESC
-        LIMIT 50");
+        LIMIT 500");
 
     $conversations = array();
 
@@ -1644,6 +1664,17 @@ function pg_chat_delete($conversation_id)
 
     db("DELETE FROM chat_messages WHERE conversation_id = '" . e((int) $conversation['id']) . "'");
     db("DELETE FROM chat_conversations WHERE id = '" . e((int) $conversation['id']) . "'");
+
+    // Its "New site chat message" bell line quotes the visitor's words: it
+    // goes with the chat.
+    $bell_ids = ($conversation['channel'] == 'site')
+        ? db_values("SELECT id FROM notifications WHERE (action = 'custom') AND (send_to = '" . e(pg_chat_bell_mark($conversation['id'])) . "')")
+        : array();
+
+    if ($bell_ids) {
+        require_once(dirname(__FILE__) . '/includes/notifications.php');
+        pg_notification_delete($bell_ids);
+    }
 
     log_activity(lang('chat conversation deleted') . ' (#' . (int) $conversation['id'] . ')', $_SESSION['sessionusername']);
 
@@ -2623,6 +2654,13 @@ function pg_chat_site_new_throttled()
     return true;
 }
 
+// What the bell line of a site chat carries in notifications.send_to, so the
+// chat's delete finds the line (pg_chat_delete()).
+function pg_chat_bell_mark($conversation_id)
+{
+    return 'conversations.php?chat=' . (int) $conversation_id;
+}
+
 // Visitor sent a message. The conversation row is created on the FIRST
 // message (same empty-conversation rule as the backend). When the operator
 // is offline, ONCE PER CONVERSATION only: system message + bell
@@ -2767,6 +2805,7 @@ function pg_chat_site_send($conversation_id, $body, $page_url)
                 'action' => 'custom',
                 // Stored raw; pg_notification_display() escapes it for the panel.
                 'title' => pg_log_lang(array('string' => 'New site chat message')) . ': ' . $preview,
+                'send_to' => pg_chat_bell_mark($conversation['id']),
                 'user' => $operator['username']
             ));
         }

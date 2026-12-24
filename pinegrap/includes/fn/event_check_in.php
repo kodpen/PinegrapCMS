@@ -919,7 +919,8 @@ function pg_check_in_answer_text($answer, $ticket, $for = '')
 
 /**
  * An event date's start in the panel's language, day and month names
- * translated (get_absolute_time()).
+ * translated (get_absolute_time()), on the site's clock as the event page and
+ * the ticket have it.
  *
  * @param array $event get_calendar_event()
  * @return string
@@ -932,7 +933,7 @@ function pg_check_in_event_date(array $event)
         return '';
     }
 
-    return trim(strip_tags((string) get_absolute_time(array('timestamp' => $start, 'size' => 'long'))));
+    return trim(strip_tags((string) get_absolute_time(array('timestamp' => $start, 'size' => 'long', 'timezone_type' => 'site'))));
 }
 
 /**

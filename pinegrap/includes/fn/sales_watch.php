@@ -618,6 +618,24 @@ function pg_sales_watch_judge_payment($completed_norm, $carts_norm, array $compl
 }
 
 /**
+ * The condition of a site cart left at payment: the billing details are in,
+ * the order did not complete and it still holds something to pay for. A cart
+ * whose last line the checkout took off (the last piece went to another
+ * shopper) never reached the payment: counted, an article sold out within
+ * minutes read as a broken checkout.
+ *
+ * @return string an AND ... part for a query of orders
+ */
+function pg_sales_watch_payment_carts_sql()
+{
+    return "
+            AND (status = 'incomplete')
+            AND (billing_complete = '1')
+            AND (type = 'online')
+            AND EXISTS (SELECT 1 FROM order_items WHERE (order_items.order_id = orders.id)" . pg_order_item_active_sql() . ")";
+}
+
+/**
  * The payment methods the carts left at payment chose, most chosen first.
  *
  * @param string[] $methods orders.payment_method of each cart
@@ -867,10 +885,7 @@ function pg_sales_watch_norm_read($cut)
         FROM orders
         WHERE
             (last_modified_timestamp >= '" . $norm_from . "')
-            AND (last_modified_timestamp < '" . $to . "')
-            AND (status = 'incomplete')
-            AND (billing_complete = '1')
-            AND (type = 'online')");
+            AND (last_modified_timestamp < '" . $to . "')" . pg_sales_watch_payment_carts_sql());
 
     return $data;
 }
@@ -1027,10 +1042,7 @@ function pg_sales_watch_check($now)
             "SELECT last_modified_timestamp, payment_method
             FROM orders
             WHERE
-                (last_modified_timestamp > '" . ($now - (12 * 3600)) . "')
-                AND (status = 'incomplete')
-                AND (billing_complete = '1')
-                AND (type = 'online')") as $row) {
+                (last_modified_timestamp > '" . ($now - (12 * 3600)) . "')" . pg_sales_watch_payment_carts_sql()) as $row) {
             $carts[] = (int) $row['last_modified_timestamp'];
             $methods[] = array((int) $row['last_modified_timestamp'], (string) $row['payment_method']);
         }

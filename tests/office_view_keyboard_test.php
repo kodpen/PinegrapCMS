@@ -48,7 +48,7 @@ function test_office_view_editable_grid_has_a_tab_stop_that_selects()
 	pg_assert_true($wire !== '' && $show !== '', 'wireGrid() and show() are found');
 	pg_assert_contains("table.addEventListener('focusin'", $wire, 'a cell reached with Tab is selected');
 	pg_assert_contains('td !== shown.cell', $wire, 'focus the grid gave itself does not select again');
-	pg_assert_contains("shown.table.querySelector('tbody td')", $show, 'the first cell of the sheet shown is found');
+	pg_assert_contains("shown.table.querySelector('tbody td:not([hidden])')", $show, 'the first cell of the sheet shown is found');
 	pg_assert_contains('first.tabIndex = 0;', $show, 'the first cell is the grid\'s Tab stop');
 }
 
