@@ -206,7 +206,7 @@
     "ERP expense #{var:1} was changed through the API.": "El gasto del ERP n.º {var:1} se cambió mediante la API.",
     "ERP expense #{var:1} was paid through the API.": "El gasto del ERP n.º {var:1} se pagó mediante la API.",
     "ERP expense #{var:1} was recorded through the API.": "El gasto del ERP n.º {var:1} se registró mediante la API.",
-    "ERP fiscal year starts on {var:1} (was {var:2}).": "El ejercicio fiscal del ERP empieza el {var:1} (era {var:2}).",
+    "ERP fiscal year starts on {var:1} (was {var:2}).": "Inicio del ejercicio fiscal del ERP: {var:1} (era {var:2}).",
     "ERP invoice draft #{var:1} was changed through the API.": "El borrador de factura del ERP n.º {var:1} se cambió mediante la API.",
     "ERP invoice draft #{var:1} was deleted through the API.": "El borrador de factura del ERP n.º {var:1} se eliminó mediante la API.",
     "ERP invoice draft #{var:1} was written through the API.": "El borrador de factura del ERP n.º {var:1} se redactó mediante la API.",

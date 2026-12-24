@@ -6173,7 +6173,7 @@
     "Starts found: {var:1}": "Inicios encontrados: {var:1}",
     "Starts itself again": "Se inicia de nuevo automáticamente",
     "Starts itself again when: {var:1}": "Se inicia de nuevo automáticamente cuando: {var:1}",
-    "Starts on {var:1}": "Empieza el {var:1}",
+    "Starts on {var:1}": "Comienzo: {var:1}",
     "Starts on {var:1} · works for {var:2}": "Empieza el {var:1} · trabaja para {var:2}",
     "Starts the flow “{var:1}” and goes on without waiting for it.": "Inicia el flujo “{var:1}” y continúa sin esperarlo.",
     "Starts the routine once; it counts as one of today's runs.": "Inicia la rutina una vez; cuenta como una de las ejecuciones de hoy.",
