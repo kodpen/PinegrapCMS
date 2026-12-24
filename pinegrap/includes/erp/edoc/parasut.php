@@ -1417,6 +1417,27 @@ function erp_edoc_parasut_legacy_invoice_check($value, $get, $invoice = array())
 }
 
 /**
+ * A line's text at Paraşüt: its name, and the SKU in brackets behind it
+ * unless the name already says it. The name is cut to make room, never the
+ * SKU; an SKU that leaves no room for a name is left out.
+ *
+ * @param string $text
+ * @param string $sku  products.name, '' when there is none
+ * @return string  At most 255 characters
+ */
+function erp_edoc_parasut_line_text($text, $sku = '')
+{
+    $text = trim((string) $text);
+    $sku = erp_edoc_line_sku($text, $sku);
+
+    if (($sku === '') || (mb_strlen($sku) > 200)) {
+        return mb_substr($text, 0, 255);
+    }
+
+    return trim(mb_substr($text, 0, 255 - mb_strlen($sku) - 3) . ' (' . $sku . ')');
+}
+
+/**
  * The sales_invoices body for an invoice, field for field from the
  * documentation. Unit prices are VAT-exclusive; the discount travels as the
  * line's rate when that rate is its only discount, as its amount otherwise.
@@ -1459,6 +1480,11 @@ function erp_edoc_parasut_invoice_payload($invoice, $lines, $contact_id)
             return array('error' => $product['error']);
         }
 
+        // The Product ID / SKU is products.name; products.code is the
+        // product's image block.
+        $product_id = (int) ($line['product_id'] ?? 0);
+        $sku = ($product_id > 0) ? (string) db_value("SELECT name FROM products WHERE id = '" . $product_id . "'") : '';
+
         // A campaign discount and a typed one apply one after the other
         // (erp_manual_lines_build()), which no single rate says: such a line
         // goes with the amount the two came to (discount_amount holds the
@@ -1469,7 +1495,7 @@ function erp_edoc_parasut_invoice_payload($invoice, $lines, $contact_id)
             'quantity' => (float) $line['quantity'],
             'unit_price' => erp_edoc_parasut_money((int) $line['unit_price']),
             'vat_rate' => (float) $line['tax_rate'],
-            'description' => mb_substr(trim((string) $line['description']), 0, 255),
+            'description' => erp_edoc_parasut_line_text((string) $line['description'], $sku),
             'discount_type' => $as_rate ? 'percentage' : 'amount',
             'discount_value' => $as_rate ? $discount_rate : erp_edoc_parasut_money((int) ($line['discount_amount'] ?? 0)),
         );

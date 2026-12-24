@@ -35,6 +35,8 @@
  *   erp_edoc_<code>_account($external_id)     one of those cards, whole
  *   erp_edoc_<code>_account_save($card, $external_id) create ('' id) or change one card
  *                                             (all three: includes/erp/edoc/account_sync.php)
+ *   erp_edoc_<code>_send_note($invoice)       what the operator should know before this invoice
+ *                                             is sent, one text, '' for nothing
  *   erp_edoc_<code>_connected()               is a connection kept, for a driver that keeps
  *                                             its own; else every required field is stored
  *
@@ -594,6 +596,57 @@ function erp_edoc_call($operation, $arguments = array(), $code = '')
     }
 
     return $result + array('success' => false, 'error' => '');
+}
+
+/**
+ * The code a product goes under at a provider whose records are named by a
+ * code of ours: PG-<product id>. The id is the product's own and never
+ * changes, so a renamed SKU does not open a second record there. Never
+ * products.code: that column is the product's image block, HTML.
+ *
+ * @param int $product_id  0 for a line without a product
+ * @return string  '' for a line without a product
+ */
+function erp_edoc_product_code($product_id)
+{
+    return ((int) $product_id > 0) ? 'PG-' . (int) $product_id : '';
+}
+
+/**
+ * The SKU to write beside a line's text, or '' when the text already says
+ * it as a word of its own ("MUG-1" in "Mug MUG-1", not in "Mug MUG-10").
+ *
+ * @param string $text  The line's name as the document carries it
+ * @param string $sku   products.name (Product ID / SKU)
+ * @return string
+ */
+function erp_edoc_line_sku($text, $sku)
+{
+    $sku = trim((string) $sku);
+
+    if ($sku === '') {
+        return '';
+    }
+
+    return (preg_match('/(?<![\p{L}\p{N}])' . preg_quote($sku, '/') . '(?![\p{L}\p{N}])/ui', (string) $text) === 1) ? '' : $sku;
+}
+
+/**
+ * What the operator should know before an invoice is sent, in the words of
+ * the provider that would take it (erp_edoc_<code>_send_note()).
+ *
+ * @param array $invoice  An erp_invoices row that may be sent
+ * @return string  '' when there is nothing to say
+ */
+function erp_edoc_invoice_send_note($invoice)
+{
+    $code = erp_edoc_active();
+
+    if (!erp_edoc_supports('send_note', $code)) {
+        return '';
+    }
+
+    return trim((string) call_user_func('erp_edoc_' . $code . '_send_note', $invoice));
 }
 
 /**
