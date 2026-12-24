@@ -109,10 +109,11 @@ function ws_ai_store_kinds()
                 'amount'          => array('money', 0, lang('Refund amount'), ''),
                 'method'          => array('enum', array('driver', 'manual'), lang('Refund method'), ''),
                 'reference'       => array('text', 255, lang('Reference'), ''),
+                'goods'           => array('lines', array(100, 320), lang('Goods in Stock'), '__goods'),
             ),
-            'tier3'      => array('status', 'note', 'carrier', 'tracking_number', 'amount', 'method', 'reference'),
+            'tier3'      => array('status', 'note', 'carrier', 'tracking_number', 'amount', 'method', 'reference', 'goods'),
             'ask_always' => true,
-            'guide'      => 'One move a change, as the return\'s screen makes it: status approved (note, carrier), rejected (note, the customer is told why), shipped (tracking_number, carrier), received, closed (goods that were received stay with the shop), given_back (goods received, or closed since, that went back to the customer with no refund, a repaired piece: it can be returned again), or refunded (only a received return: amount in minor units, method driver (the payment service) or manual (recorded, with reference)). The customer is mailed on approved, rejected and refunded',
+            'guide'      => 'One move a change, as the return\'s screen makes it: status approved (note, carrier), rejected (note, the customer is told why), shipped (tracking_number, carrier), received (goods, only when the person said where they go: one entry a line of the return, "order_item_id fit=units fit for sale into=location id open to sale unfit_into=location id closed to sale reason=why the others are not fit"; into is left out on a site without stock locations, unfit_into for units thrown away; a set names complete sets, or each product as "order_item_id/product_id fit=units"; left out, no stock moves), closed (goods that were received stay with the shop), given_back (goods received, or closed since, that went back to the customer with no refund, a repaired piece: it can be returned again), or refunded (only a received return: amount in minor units, method driver (the payment service) or manual (recorded, with reference)). The customer is mailed on approved, rejected and refunded',
         );
     }
 
@@ -282,7 +283,7 @@ function ws_ai_store_return_refusal($status, $values, $moves)
         'approved' => array('note', 'carrier'),
         'rejected' => array('note'),
         'shipped'  => array('tracking_number', 'carrier'),
-        'received' => array(),
+        'received' => array('goods'),
         'closed'   => array(),
         'given_back' => array(),
         'refunded' => array('amount', 'method', 'reference'),
@@ -367,7 +368,22 @@ function ws_ai_store_check($viewer, $type, $action, $record, $values)
 
         $status = (string) ($record['status'] ?? '');
 
-        return ws_ai_store_return_refusal($status, (array) $values, pg_return_staff_actions($status, $record));
+        $refusal = ws_ai_store_return_refusal($status, (array) $values, pg_return_staff_actions($status, $record));
+
+        if (($refusal !== '') || empty($values['goods'])) {
+            return $refusal;
+        }
+
+        $said = ws_ai_store_return_goods($values['goods']);
+
+        if ($said === null) {
+            return lang('Each entry of goods is "order_item_id fit=units into=location", as the guide of this kind writes it.');
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+        $return = pg_return_load((int) $record['id']);
+
+        return $return ? pg_return_stock_prepare($return, $said)['error'] : lang('The return could not be found.');
     }
 
     if ($type === 'gift_card') {
@@ -565,6 +581,83 @@ function ws_ai_store_return_options($to, $values, $suggested, $codes)
 }
 
 /**
+ * The goods of a return as the model gives them, one entry a line ("12 fit=2
+ * into=1 unfit_into=3 reason=cracked") or a product of a set ("12/40 fit=1"),
+ * as pg_return_stock_check() takes them. Pure.
+ *
+ * @param mixed $lines list of strings, as ws_change_value() made them
+ * @return array|null null when an entry cannot be read
+ */
+function ws_ai_store_return_goods($lines)
+{
+    $said = array();
+
+    foreach ((array) $lines as $line) {
+        if (!preg_match('~^(\d{1,10})(?:/(\d{1,10}))? fit=(\d{1,10})(?: into=(\d{1,10}))?(?: unfit_into=(\d{1,10}))?(?: reason=(.+))?$~u', trim((string) $line), $match)) {
+            return null;
+        }
+
+        $id = (int) $match[1];
+        $part = (int) $match[2];
+        $entry = $said[$id] ?? array('fit_quantity' => null, 'parts' => array(), 'location' => 0, 'unfit_location' => 0, 'reason' => '');
+
+        if (($part > 0) ? isset($entry['parts'][$part]) : isset($said[$id])) {
+            return null;
+        }
+
+        if ($part > 0) {
+            $entry['parts'][$part] = (int) $match[3];
+        } else {
+            $entry['fit_quantity'] = (int) $match[3];
+        }
+
+        $entry['location'] = (int) ($match[4] ?? 0) ?: $entry['location'];
+        $entry['unfit_location'] = (int) ($match[5] ?? 0) ?: $entry['unfit_location'];
+        $entry['reason'] = (($match[6] ?? '') !== '') ? (string) $match[6] : $entry['reason'];
+        $said[$id] = $entry;
+    }
+
+    return $said;
+}
+
+/**
+ * The goods of a return's change as its card shows them: each product by its
+ * name, how many go where. As written where they cannot be read.
+ *
+ * @param mixed $lines
+ * @param int   $return_id
+ * @return string|null
+ */
+function ws_ai_store_return_goods_text($lines, $return_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+    $said = ws_ai_store_return_goods($lines);
+    $return = ($said && ($return_id > 0)) ? pg_return_load((int) $return_id) : null;
+    $plan = $return ? pg_return_stock_prepare($return, $said) : array('ok' => false);
+
+    if (!$plan['ok']) {
+        return null;
+    }
+
+    $texts = pg_return_stock_texts($plan['changes'], false);
+
+    foreach ($plan['targets'] as $id => $target) {
+        if ($target['unfit_location'] === 0) {
+            foreach ($target['parts'] as $product_id => $units) {
+                $part = $plan['lines'][$id]['parts'][$product_id];
+
+                if ($units < $part['units']) {
+                    $texts[] = $part['name'] . ': ' . lang(array('string' => '{var:1} not fit for sale, in no stock', 'vars' => array($part['units'] - $units)))
+                        . (($target['reason'] !== '') ? ' (' . $target['reason'] . ')' : '');
+                }
+            }
+        }
+    }
+
+    return implode(' ', $texts);
+}
+
+/**
  * What the writer answers for a refund pg_return_refund() made, refused or
  * left unclear. Pure.
  *
@@ -654,6 +747,14 @@ function ws_change_write_return($viewer, $action, $record, $values)
     $options += ws_ai_store_return_options($to, $values,
         ($to === 'approved') ? pg_return_suggested_approval($record) : array(),
         ($to === 'approved') ? pg_return_approval_codes(pg_return_previous_approvals($id)) : array());
+
+    if (($to === 'received') && !empty($values['goods'])) {
+        $options['stock'] = ws_ai_store_return_goods($values['goods']);
+
+        if ($options['stock'] === null) {
+            return array('ok' => false, 'error' => lang('Invalid request.'), 'id' => $id);
+        }
+    }
 
     $done = pg_return_staff_move($id, $to, $options, (int) $viewer['id']);
 
@@ -818,6 +919,10 @@ function ws_ai_store_record_of($type, $row)
         return array_merge($row, array('__options_sent' => array(), '__options_removed' => array()));
     }
 
+    if ($type === 'return') {
+        $row['__goods'] = array();
+    }
+
     if (($type === 'return') && pg_schema_has('orders', 'refunded_amount')) {
         $order = db_item("SELECT refunded_amount FROM orders WHERE id = '" . (int) ($row['order_id'] ?? 0) . "'");
 
@@ -844,6 +949,10 @@ function ws_ai_store_show($type, $name, $value, $record_id = 0)
 {
     if (($type === 'product_attribute') && in_array($name, array('options', 'remove_options'), true) && ($value === array())) {
         return '—';
+    }
+
+    if (($type === 'return') && ($name === 'goods')) {
+        return ($value === array()) ? '—' : ws_ai_store_return_goods_text($value, (int) $record_id);
     }
 
     if (($type === 'return') && ($name === 'amount')) {
