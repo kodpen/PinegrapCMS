@@ -41,7 +41,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 //                ^^__out_of_stock_label^^, ^^__out_of_stock_message^^
 //   Identity:    ^^__sku^^ (=mpn), ^^__mpn^^, ^^__gtin^^, ^^__brand^^,
 //                ^^__manufacturer^^ (alias of brand)
-//   Physical:    ^^__weight^^, ^^__shippable^^, ^^__taxable^^
+//   Physical:    ^^__weight^^ (the site's unit, bare), ^^__weight_with_unit^^,
+//                ^^__shippable^^, ^^__taxable^^
 //   Group:       ^^__category_id^^, ^^__category_name^^, ^^__featured^^, ^^__is_new^^
 //   Custom:      ^^__custom_field_1^^ … ^^__custom_field_4^^
 //   Reward/SEO:  ^^__reward_points^^, ^^__seo_score^^
@@ -2720,7 +2721,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             '__manufacturer'        => isset($p['brand']) ? (string)$p['brand'] : '',  // alias
 
             // Physical
-            '__weight'              => isset($p['weight']) ? (string)$p['weight'] : '',
+            '__weight'              => pg_sw_entity_measure($p['weight'] ?? '', 'weight'),
+            '__weight_with_unit'    => pg_sw_entity_measure($p['weight'] ?? '', 'weight', true),
             '__shippable'           => !empty($p['shippable']) ? '1' : '0',
             '__taxable'             => !empty($p['taxable'])  ? '1' : '0',
 
@@ -6731,7 +6733,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         'mpn'             => (string)$_vr['product_mpn'],
                         'gtin'            => (string)$_vr['product_gtin'],
                         'brand'           => (string)$_vr['product_brand'],
-                        'weight'          => (string)$_vr['product_weight'],
+                        'weight'          => pg_sw_entity_measure($_vr['product_weight'], 'weight'),
+                        'weight_with_unit' => pg_sw_entity_measure($_vr['product_weight'], 'weight', true),
                         'shippable'       => !empty($_vr['product_shippable']) ? '1' : '0',
                         'custom_field_1'  => (string)$_vr['product_cf1'],
                         'custom_field_2'  => (string)$_vr['product_cf2'],
@@ -7071,6 +7074,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             '__brand'                => '',
             '__manufacturer'         => '',
             '__weight'               => '',
+            '__weight_with_unit'     => '',
             '__shippable'            => '0',
             '__taxable'              => '0',
             '__category_id'          => '0',
@@ -7391,7 +7395,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             '__manufacturer'         => isset($p['brand']) ? (string)$p['brand'] : '',  // alias
 
             // Physical
-            '__weight'               => isset($p['weight']) ? (string)$p['weight'] : '',
+            '__weight'               => pg_sw_entity_measure($p['weight'] ?? '', 'weight'),
+            '__weight_with_unit'     => pg_sw_entity_measure($p['weight'] ?? '', 'weight', true),
             '__shippable'            => !empty($p['shippable']) ? '1' : '0',
             '__taxable'              => !empty($p['taxable'])   ? '1' : '0',
 
