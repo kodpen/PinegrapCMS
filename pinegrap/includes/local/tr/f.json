@@ -1846,6 +1846,7 @@
     "For you only, e.g. Europe or United States.": "Yalnızca sizin için, ör. Avrupa veya Amerika Birleşik Devletleri.",
     "For your privacy text": "Gizlilik metniniz için",
     "For {var:1} article(s)": "{var:1} ürün grubu için",
+    "For: {var:1}": "Alıcı: {var:1}",
     "Force HTTPS for all requests.": "Tüm istekler için HTTPS'yi zorla.",
     "Forecast Link": "Tahmin Bağlantısı",
     "Forecast Row": "Tahmin Satırı",
