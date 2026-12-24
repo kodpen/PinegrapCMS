@@ -398,6 +398,7 @@ function ws_assist_up_comment_delete($record)
     if (($file_id > 0) && ($file_name !== '') && ((int) db_value("SELECT COUNT(*) FROM comments WHERE file_id = '" . $file_id . "' AND id <> '" . $id . "'") === 0)) {
         db("DELETE FROM files WHERE id = '" . $file_id . "'");
         @unlink(FILE_DIRECTORY_PATH . '/' . basename($file_name));
+        pg_image_derivative_forget(array($file_id));
     }
 
     db("DELETE FROM comments WHERE id = '" . $id . "'");

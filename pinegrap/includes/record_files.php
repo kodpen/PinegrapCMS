@@ -1164,12 +1164,13 @@ function pg_record_file_own_access($file_id, $user_id)
 }
 
 /**
- * The files among these that were sent through an image field of a form: the
+ * The files among these that were sent through an image field of a form or
+ * as the photo of a comment or a review (pg_comment_file_is_image()): the
  * attachments that have smaller copies (?w=, ?f=). It says what the file is,
  * never who may open it: get_file.php asks it after its own access check, and
  * the pages ask it to know whether a srcset leads anywhere.
  *
- * A signature's drawing, a comment's or a message's attachment, a product
+ * A signature's drawing, a message's attachment, a comment's document, a product
  * form's upload (form_id 0) and an upload field that is no image field are
  * none of them. Before the upgrade that brings the field kinds the query
  * fails and no file is one.
@@ -1181,14 +1182,22 @@ function pg_record_file_photo_ids($file_ids)
 {
     $ids = pg_record_file_unique_ids($file_ids);
     if (!$ids) return array();
-    return pg_record_file_unique_ids(array_column(pg_record_file_rows(
+    $photos = array_column(pg_record_file_rows(
         "SELECT DISTINCT form_data.file_id
          FROM form_data
          INNER JOIN form_fields ON form_data.form_field_id = form_fields.id
          WHERE form_data.file_id IN (" . implode(',', $ids) . ")
            AND form_data.form_id > 0
            AND form_fields.type = 'file upload'
-           AND form_fields.collection_kind = 'image'"), 'file_id'));
+           AND form_fields.collection_kind = 'image'"), 'file_id');
+    // The kinds of pg_review_photo_extensions().
+    $comment_photos = array_column(pg_record_file_rows(
+        "SELECT DISTINCT comments.file_id
+         FROM comments
+         INNER JOIN files ON comments.file_id = files.id
+         WHERE comments.file_id IN (" . implode(',', $ids) . ")
+           AND files.type IN ('jpg', 'jpeg', 'png', 'gif', 'webp')"), 'file_id');
+    return pg_record_file_unique_ids(array_merge($photos, $comment_photos));
 }
 
 /**
