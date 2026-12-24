@@ -1218,7 +1218,6 @@ function erp_invoice_from_order_locked($order_id, $options = array())
     if (($issue_date === '1970-01-01') || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $issue_date)) {
         $issue_date = date('Y-m-d');
     }
-    $issue_year = (int) substr($issue_date, 0, 4);
     $rate_date = ($money['rate_date'] !== '') ? $money['rate_date'] : $issue_date;
 
     if (erp_lock_refusal($issue_date) !== '') {
@@ -1232,7 +1231,7 @@ function erp_invoice_from_order_locked($order_id, $options = array())
         return $fail(($key !== '') ? $key : $error);
     }
 
-    $numbered = erp_next_number($series, 'sales_invoice', $issue_year);
+    $numbered = erp_next_number($series, 'sales_invoice', $issue_date);
 
     if (!$numbered['success']) {
         erp_tx_rollback();

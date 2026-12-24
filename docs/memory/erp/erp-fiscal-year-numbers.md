@@ -17,6 +17,8 @@ description: "Yearly document numbers (PGF-2026-0001) follow \"Fiscal year start
 
 ## What does "Next invoice number" show?
 - The counter of the current fiscal year; a locked box names that year ("2026-27"). A start changed in the same save counts at once: the typed number goes to the row of the year as it is being saved.
+- A number typed but not used yet stays in its own year's row too: 148 typed for 2027, then the start moved to April in February 2027, and row 2027 begins at 148 on 1 April. Numbers are skipped, none is repeated.
+- Only Site Settings carries a typed number to the new row, because the box and the start are saved together there. A start changed in ERP Settings does not; the box then shows the next number of the new row.
 
 ## May an unsent invoice be moved to today?
 - Only inside its number's year: the fiscal year for a number in the `year` shape, the calendar year for one in the GİB shape (`erp_edoc_invoice_redate_allowed()`).

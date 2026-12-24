@@ -1003,7 +1003,6 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
     }
 
     $issue_date = (string) $invoice['issue_date'];
-    $issue_year = (int) substr($issue_date, 0, 4);
     $series = erp_invoice_series($direction);
 
     if (($refusal = erp_lock_refusal($issue_date)) !== '') {
@@ -1057,7 +1056,7 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
 
     $grand_total_base = ($currency === $base) ? $totals['grand_total'] : erp_to_base($totals['grand_total'], $exchange_rate);
 
-    $numbered = erp_next_number($series, ($direction === 'sales') ? 'sales_invoice' : 'purchase_invoice', $issue_year);
+    $numbered = erp_next_number($series, ($direction === 'sales') ? 'sales_invoice' : 'purchase_invoice', $issue_date);
 
     if (!$numbered['success']) {
         erp_tx_rollback();

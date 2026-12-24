@@ -488,14 +488,15 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     $erp_default_due_days = (int) ($row['erp_default_due_days'] ?? 0);
     // How document numbers are shaped and what the tax is called (4.72). The
     // examples are built on the series, the way the numbers will read.
+    require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
     $erp_number_style = (string) ($row['erp_number_style'] ?? 'gib');
     $erp_tax_name = (string) ($row['erp_tax_name'] ?? '');
     // A second tax on invoice lines (4.75), named by the store; empty is none.
     $erp_tax2_name = (string) ($row['erp_tax2_name'] ?? '');
     $erp_series_example = (trim((string) $erp_default_series) !== '') ? trim((string) $erp_default_series) : 'PGF';
     $erp_number_examples = array(
-        'gib' => lang(array('string' => '{var:1} - series, year and nine digits; restarts every year (the GİB shape)', 'vars' => $erp_series_example . date('Y') . '000000001')),
-        'year' => lang(array('string' => '{var:1} - series, year and number; restarts every year', 'vars' => $erp_series_example . '-' . date('Y') . '-0001')),
+        'gib' => lang(array('string' => '{var:1} - series, year and nine digits; restarts every year (the GİB shape)', 'vars' => $erp_series_example . erp_number_years('gib')['shown'] . '000000001')),
+        'year' => lang(array('string' => '{var:1} - series, year and number; restarts every year', 'vars' => $erp_series_example . '-' . erp_number_years('year')['shown'] . '-0001')),
         'continuous' => lang(array('string' => '{var:1} - series and number; never restarts', 'vars' => $erp_series_example . '-000001')),
     );
     if (!isset($erp_number_examples[$erp_number_style])) {
