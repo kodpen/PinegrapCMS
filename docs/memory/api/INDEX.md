@@ -145,6 +145,7 @@
 - api-menus-hunt.md: Bug hunt of the external API's menus (2026-12-05, #13645): includes/api/resources/menus.php, rights, item order and nesting, links; no fault fixed, what read clean, what was left [decision: decisions-made-product-222.md]
 - api-meta-language-timezone.md: GET /meta language and site.timezone, GET /auth/me language: which language the API's texts come in (api_text_language()) and the zone the site's days are counted in (api_meta_timezone()) [decision: here]
 - api-meta-workspace-values.md: The workspace object on GET /meta: default_task_minutes (WS_DEFAULT_TASK_MINUTES) and day_minutes (WS_DAY_MINUTES), for a team device's task form (issue #10345, PR #10388)
+- api-money-sentence.md: The one sentence that says how money is counted (hundredths in every currency, yen too) in the MCP skills, tools and guide, the API document and GET /meta, and what minor_units means
 - api-moves-money-path.md: 'moves_money_path' => true: a route moving money on one path (ERP till, an order cancel that voids the payment); over MCP a sign-in connection gets 403 moves_money_closed there [decision: here]
 - api-native-push.md: Native push for team devices (M7a #9703, M7b #9720): /push/devices routes, the broker call, push_subscriptions.provider (11.0.215), PG_PUSH_BROKER_URL, the badge body, 429 hold, forget on revoke
 - api-notifications-group-fold.md: GET /notifications group filter (site or workspace, applied in SQL before paging) and the fold key on every Notification row, the panel bell's chips and flow-run folding (#5085)

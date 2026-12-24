@@ -159,6 +159,7 @@
 - comment-likes-own-hunt.md: Bug hunt of comment likes and the writer's own edit and delete (2026-12-17, #16112): a deleted account's comments, the bell line after an edit, what read clean, what was left
 - comment-likes.md: A signed-in member's like of a comment on the server (2026.11.0, 11.0.330, PR #15834): who may like, the comment_like.php door, the widget's likes switch, like_count, deletes, export, erasure, API
 - comment-mail-disabled-account.md: Why does a disabled account get no e-mail about a new comment: the followers' and the record submitter's mail go to enabled accounts only, an address without an account keeps its mail
+- comment-mail-says-who-reads.md: A page that is not public and mails its comments to the form's sender says so, beside the setting and in the comment box; who counts as answering their own form [decision: here]
 - comment-notice-enabled-accounts.md: The moderators' e-mail about a new comment goes to a record's form editor only while the editor's account is enabled; where the condition sits and what tests it
 - comment-one-mail-per-address.md: One comment puts one e-mail to an address, whatever roles it has: administrator before asker, submitter and follower; what approval and a scheduled publish still send, and to whom (#19483)
 - comment-own-edit.md: The comment writer's own Edit and Delete on the server (CTL5, #15903): who may, the comment_own.php door, what an edit writes, what a delete takes, held edits
@@ -1527,6 +1528,7 @@
 - record-view-complete-only.md: A public record view shows Complete records: which views it holds, the one helper every reader of the state passes, what staff and the Preview still draw
 - record-view-counts.md: Views on record pages (form counters, people only, counted after sending) and form lists ordered by views, comments, recent views or newest activity; why not visitor_content_hourly
 - record-view-filters.md: form_item_view filters (opt-in record visibility, e.g. Status = Published): where they apply, fail-closed cases, the e-mail bypass, viewer_filter lists without feed or sitemap (#1194) [decision: decisions-made-product-132.md]
+- record-view-moved-record.md: The old address of an article moved to another section's page: a record page that no longer shows a record sends the visitor (302) to the live page that does; which pages count, for whom (#19424)
 - record-view-staff-preview.md: Staff see a record that is not live (draft, future date) on its record page: who, the "not live" strip, noindex, no cache, "View on the page" (#12788) [decision: here]
 - record-write-content-tab.md: The Pages window's "Content" tab (RW1 of record-write-on-page): the read content_records, its groups, rights, search and "N more", a row opening the record in the Preview with "Edit content here" on
 - record-write-field-kinds.md: Which collection fields record edit in place writes, with which control kind (text to reference, RW3), how a field of several values travels as one string, and what refuses a choice
