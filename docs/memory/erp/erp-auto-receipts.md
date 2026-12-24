@@ -17,7 +17,7 @@ description: Automatic receipts by payment method, off by default: the switch an
 
 ## Why method and currency?
 - A till has one currency and a shop may sell in several (its markets). A till with a blank currency counts as the store's (`erp_transfer_till_currency()`).
-- `erp_auto_receipt_till($method, $currency)` gives the till, or 0 with a reason: none named, taken off, deleted, or kept in another currency now. The card says which. A receipt is never in the wrong currency; a payment is never refused for it.
+- `erp_auto_receipt_till($method, $currency)` gives the till, or 0 with a reason: none named, taken off, deleted, or kept in another currency now. The card says which. A receipt is never in the wrong currency, a payment never refused for it.
 - An unusable till stays in the map, until another is chosen: made active again, it counts again.
 
 ## Which methods are listed?
@@ -26,7 +26,7 @@ description: Automatic receipts by payment method, off by default: the switch an
 
 ## What is left out, and why?
 - A gift card or store credit: no money comes in when it is spent (`erp_settle_gift_card()`).
-- The customer's account: a debt, nobody has paid yet.
+- The customer's account: a debt, not paid yet.
 - A counter sale: the cashier picks the till and the receipt is written there (`includes/fn/local_order.php`).
 - A marketplace order: its money comes with the marketplace's payout.
 
@@ -42,7 +42,7 @@ description: Automatic receipts by payment method, off by default: the switch an
 - Known: a provider's commission and its payout to the bank stay a transfer by hand.
 
 ## Can an application read or write it?
-- No. The Site API has no route for the ERP's settings.
+- No: the Site API has no route for them.
 
 Tests: `tests/erp_auto_receipts_test.php`.
 
