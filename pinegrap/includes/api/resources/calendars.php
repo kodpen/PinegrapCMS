@@ -312,6 +312,15 @@ function api_calendars_list_for($owner, $params) {
 
 }
 
+// The events still to come or still running at $now, and every repeating one.
+// An event stored without an end (0000-00-00 00:00:00) ends as it starts, as
+// pg_calendar_occurrence_ended() counts it. Pure.
+function api_calendar_events_upcoming_sql($now) {
+
+	return "(GREATEST(calendar_events.start_time, calendar_events.end_time) >= '" . date('Y-m-d H:i:s', (int)$now) . "' OR calendar_events.recurrence = '1')";
+
+}
+
 function api_calendar_events_list($params) {
 
 	api_calendar_events_list_for(api_current_app()['owner'], $params);
@@ -372,7 +381,7 @@ function api_calendar_events_list_for($owner, $params) {
 	// repeating event counts, because its later occurrences may be.
 	if (!empty($params['upcoming'])) {
 
-		$where[] = "(calendar_events.end_time >= '" . escape(date('Y-m-d H:i:s')) . "' OR calendar_events.recurrence = '1')";
+		$where[] = api_calendar_events_upcoming_sql(time());
 
 	}
 

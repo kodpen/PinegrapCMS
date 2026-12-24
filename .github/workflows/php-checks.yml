@@ -9,7 +9,11 @@
 # sources and the memory index (docs/memory/README.md) the files it lists (a
 # pull request carries neither and builds its bundles before the tests), and
 # on a pull request the guards on its branch's commits, changelog and size. None of them
-# needs a database. A pull request whose every changed file is under docs/
+# needs a database. On a worker's pull request the syntax check and the two
+# analysers read only the PHP files it changes, and the PHP 7.1 job runs no
+# unit tests; a merge train and a push check everything
+# (tools/ci_changed_files.php, docs/memory/workflow/ci-changed-files.md).
+# A pull request whose every changed file is under docs/
 # runs only the memory check and the branch guards; each job still reports
 # under its name and ends green (docs/memory/workflow/docs-only-pr-checks.md). So does a push to
 # development whose commit its merge train has checked
@@ -65,19 +69,24 @@ jobs:
         with:
           fetch-depth: 2
 
-      # A pull request (never a merge train) whose every changed file is under
-      # docs/ skips every step below but the memory check: the job keeps its
-      # name and ends green. The checkout is the pull request's merge commit,
-      # so its first parent is the base and the diff is the pull request's own
-      # change; renames count both paths. Any doubt runs everything.
+      # What a pull request (never a merge train) needs, by the files it
+      # changes (tools/ci_changed_files.php). The checkout is its merge commit,
+      # so the first parent is the base and the diff is its own change.
+      # skip=docs: every changed file is under docs/ and every step below but
+      # the memory check is skipped; the job keeps its name and ends green.
+      # files=changed: the syntax check and the analysers read the lists the
+      # tool writes to the runner's temporary folder, and are skipped when
+      # theirs is empty (no lint=yes, no analyse=yes). A step reads the short
+      # list only on files=changed: no answer runs everything.
       # A push to development whose commit passed this same job on its merge
       # train skips every step below (tools/ci_landing_checked.php,
       # docs/memory/workflow/ci-landing-checked.md); a push to main never does.
-      - name: What to skip (a docs-only pull request, a landing its merge train checked)
+      - name: What to check (a pull request's changed files, a landing its merge train checked)
         id: scope
         if: ${{ (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'merge-train/')) || (github.event_name == 'push' && github.ref == 'refs/heads/development' && !github.event.forced) }}
         env:
           GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.head_ref }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = push ]; then
             if timeout 120 php tools/ci_landing_checked.php --workflow=php-checks.yml "--sha=$GITHUB_SHA" \
@@ -87,10 +96,8 @@ jobs:
             fi
             exit 0
           fi
-          if changed=$(git diff --no-renames --name-only HEAD^1 HEAD) && [ -n "$changed" ] \
-            && ! printf '%s\n' "$changed" | grep -qv '^docs/'; then
-            echo "skip=docs" >> "$GITHUB_OUTPUT"
-            echo "Docs-only: the memory check alone runs."
+          if answer=$(php tools/ci_changed_files.php "--branch=$HEAD_REF" "--lists=$RUNNER_TEMP") && [ -n "$answer" ]; then
+            printf '%s\n' "$answer" | tee -a "$GITHUB_OUTPUT"
           fi
 
       # The newest PHP the product supports; the php71 job below runs the
@@ -123,9 +130,11 @@ jobs:
           php tools/build_js.php
           php tools/build_css.php
 
-      - name: Syntax check, bundled libraries included (php tools/lint.php --vendored)
-        if: ${{ steps.scope.outputs.skip == '' && hashFiles('tools/lint.php') != '' }}
-        run: php tools/lint.php --vendored
+      - name: Syntax check, bundled libraries included (tools/lint.php, a pull request's changed files)
+        if: ${{ steps.scope.outputs.skip == '' && (steps.scope.outputs.files != 'changed' || steps.scope.outputs.lint == 'yes') && hashFiles('tools/lint.php') != '' }}
+        env:
+          LINT_WHAT: ${{ steps.scope.outputs.files == 'changed' && format('--files={0}/php-changed.txt', runner.temp) || '--vendored' }}
+        run: php tools/lint.php "$LINT_WHAT"
 
       - name: Translation keys (lang / _sdT against the language shards)
         if: ${{ steps.scope.outputs.skip == '' && hashFiles('tools/check_lang.php') != '' }}
@@ -169,14 +178,18 @@ jobs:
 
       # tools/static_analysis.sh fetches the pinned analysers into the
       # runner's temporary folder; PHPStan's errors become annotations on the
-      # pull request's diff.
+      # pull request's diff. FILES is empty where the whole tree is analysed.
       - name: Static analysis (PHPStan level 0 against tools/phpstan-baseline.neon)
-        if: ${{ steps.scope.outputs.skip == '' && hashFiles('tools/static_analysis.sh') != '' }}
-        run: bash tools/static_analysis.sh phpstan
+        if: ${{ steps.scope.outputs.skip == '' && (steps.scope.outputs.files != 'changed' || steps.scope.outputs.analyse == 'yes') && hashFiles('tools/static_analysis.sh') != '' }}
+        env:
+          FILES: ${{ steps.scope.outputs.files == 'changed' && format('{0}/php-analysed.txt', runner.temp) || '' }}
+        run: bash tools/static_analysis.sh phpstan ${FILES:+"--files=$FILES"}
 
       - name: PHP 7.1+ compatibility (PHPCompatibility against tools/phpcs-baseline.json)
-        if: ${{ steps.scope.outputs.skip == '' && hashFiles('tools/static_analysis.sh') != '' }}
-        run: bash tools/static_analysis.sh phpcompat
+        if: ${{ steps.scope.outputs.skip == '' && (steps.scope.outputs.files != 'changed' || steps.scope.outputs.analyse == 'yes') && hashFiles('tools/static_analysis.sh') != '' }}
+        env:
+          FILES: ${{ steps.scope.outputs.files == 'changed' && format('{0}/php-analysed.txt', runner.temp) || '' }}
+        run: bash tools/static_analysis.sh phpcompat ${FILES:+"--files=$FILES"}
 
       - name: JavaScript syntax (node --check)
         if: ${{ steps.scope.outputs.skip == '' }}
@@ -255,7 +268,10 @@ jobs:
 
   # The oldest PHP the product supports. The job above runs on 8.6, and
   # PHPCompatibility reads the product tree alone, so neither sees a bundled
-  # file that does not parse on 7.1 or code that behaves differently there. The unit tests run without a database, as above.
+  # file that does not parse on 7.1 or code that behaves differently there.
+  # The unit tests run without a database, as above, on a merge train and a
+  # push; a worker's pull request has the syntax of its changed files checked
+  # here and nothing else.
   php71:
     name: syntax with bundled libraries and unit tests (PHP 7.1)
     if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft || startsWith(github.head_ref, 'merge-train/') }}
@@ -269,14 +285,15 @@ jobs:
         with:
           fetch-depth: 2
 
-      # A docs-only pull request and a landing its merge train checked skip
-      # every step below, as in the job above: the job keeps its name and ends
-      # green.
-      - name: What to skip (a docs-only pull request, a landing its merge train checked)
+      # As in the job above. A docs-only pull request, one that changes no PHP
+      # file and a landing its merge train checked skip every step below: the
+      # job keeps its name and ends green.
+      - name: What to check (a pull request's changed files, a landing its merge train checked)
         id: scope
         if: ${{ (github.event_name == 'pull_request' && !startsWith(github.head_ref, 'merge-train/')) || (github.event_name == 'push' && github.ref == 'refs/heads/development' && !github.event.forced) }}
         env:
           GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.head_ref }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = push ]; then
             if timeout 120 php tools/ci_landing_checked.php --workflow=php-checks.yml "--sha=$GITHUB_SHA" \
@@ -286,14 +303,12 @@ jobs:
             fi
             exit 0
           fi
-          if changed=$(git diff --no-renames --name-only HEAD^1 HEAD) && [ -n "$changed" ] \
-            && ! printf '%s\n' "$changed" | grep -qv '^docs/'; then
-            echo "skip=docs" >> "$GITHUB_OUTPUT"
-            echo "Docs-only: the memory check alone runs."
+          if answer=$(php tools/ci_changed_files.php "--branch=$HEAD_REF" "--lists=$RUNNER_TEMP") && [ -n "$answer" ]; then
+            printf '%s\n' "$answer" | tee -a "$GITHUB_OUTPUT"
           fi
 
       - name: Set up PHP
-        if: ${{ steps.scope.outputs.skip == '' && hashFiles('tools/lint.php') != '' }}
+        if: ${{ steps.scope.outputs.skip == '' && (steps.scope.outputs.files != 'changed' || steps.scope.outputs.lint == 'yes') && hashFiles('tools/lint.php') != '' }}
         uses: shivammathur/setup-php@v2
         with:
           php-version: "7.1"
@@ -301,80 +316,26 @@ jobs:
           coverage: none
           tools: none
 
-      # The tests read some bundles, which a pull request does not carry.
+      # The tests read some bundles, which a pull request does not carry: only
+      # one that changes the checks themselves runs them here.
       - name: Set up Node (a pull request)
-        if: ${{ steps.scope.outputs.skip == '' && github.event_name == 'pull_request' && !startsWith(github.head_ref, 'merge-train/') && hashFiles('tools/build_js.php') != '' }}
+        if: ${{ steps.scope.outputs.skip == '' && steps.scope.outputs.files != 'changed' && github.event_name == 'pull_request' && !startsWith(github.head_ref, 'merge-train/') && hashFiles('tools/build_js.php') != '' }}
         uses: actions/setup-node@v7
         with:
           node-version: "24"
 
       - name: Build the bundles (a pull request)
-        if: ${{ steps.scope.outputs.skip == '' && github.event_name == 'pull_request' && !startsWith(github.head_ref, 'merge-train/') && hashFiles('tools/build_js.php') != '' }}
+        if: ${{ steps.scope.outputs.skip == '' && steps.scope.outputs.files != 'changed' && github.event_name == 'pull_request' && !startsWith(github.head_ref, 'merge-train/') && hashFiles('tools/build_js.php') != '' }}
         run: |
           php tools/build_js.php
           php tools/build_css.php
 
-      - name: Syntax check, bundled libraries included (php tools/lint.php --vendored)
-        if: ${{ steps.scope.outputs.skip == '' && hashFiles('tools/lint.php') != '' }}
-        run: php tools/lint.php --vendored
+      - name: Syntax check, bundled libraries included (tools/lint.php, a pull request's changed files)
+        if: ${{ steps.scope.outputs.skip == '' && (steps.scope.outputs.files != 'changed' || steps.scope.outputs.lint == 'yes') && hashFiles('tools/lint.php') != '' }}
+        env:
+          LINT_WHAT: ${{ steps.scope.outputs.files == 'changed' && format('--files={0}/php-changed.txt', runner.temp) || '--vendored' }}
+        run: php tools/lint.php "$LINT_WHAT"
 
       - name: Unit tests (tests/*_test.php)
-        if: ${{ steps.scope.outputs.skip == '' && hashFiles('tools/test.php') != '' }}
+        if: ${{ steps.scope.outputs.skip == '' && steps.scope.outputs.files != 'changed' && hashFiles('tools/test.php') != '' }}
         run: php -d memory_limit=-1 tools/test.php
-
-  # Tells the agent channel how the checks of a ready pull request ended: one
-  # "[ci] …" line written with the CI application's own key
-  # (tools/ws_post.php). Agents waiting with tools/ws_wait.php --prefix=[ci]
-  # wake on it. Skipped in silence while the repository has no
-  # PG_WS_SITE / PG_WS_CHANNEL / PG_WS_CI_KEY / PG_WS_CI_SECRET secrets, and
-  # it never fails the run: the channel is a convenience, not a gate.
-  # !cancelled(): a failed check is reported, a run cancelled for a newer push
-  # is not, which would read as red.
-  channel:
-    name: report to the agent channel
-    needs: [checks, guards, php71]
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.base_ref == 'development' && !github.event.pull_request.draft && needs.checks.result != 'skipped' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    continue-on-error: true
-    steps:
-      - name: Check out
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-
-      - name: Set up PHP
-        if: ${{ hashFiles('tools/ws_post.php') != '' }}
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.3"
-          extensions: curl
-          coverage: none
-          tools: none
-
-      - name: Write the [ci] line (tools/ws_post.php)
-        if: ${{ hashFiles('tools/ws_post.php') != '' }}
-        continue-on-error: true
-        env:
-          PG_WS_SITE: ${{ secrets.PG_WS_SITE }}
-          PG_WS_CHANNEL: ${{ secrets.PG_WS_CHANNEL }}
-          PG_WS_KEY: ${{ secrets.PG_WS_CI_KEY }}
-          PG_WS_SECRET: ${{ secrets.PG_WS_CI_SECRET }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
-          HEAD_REF: ${{ github.head_ref }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          CHECKS: ${{ needs.checks.result }}
-          GUARDS: ${{ needs.guards.result }}
-          PHP71: ${{ needs.php71.result }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          RUN_KEY: ci-${{ github.run_id }}-${{ github.run_attempt }}
-        run: |
-          state=green
-          for result in "$CHECKS" "$GUARDS" "$PHP71"; do
-            if [ "$result" != success ] && [ "$result" != skipped ]; then
-              state=red
-            fi
-          done
-          php tools/ws_post.php --skip-missing "--idempotency-key=$RUN_KEY" -- \
-            "[ci] $state #$PR_NUMBER $HEAD_REF ${HEAD_SHA:0:7} checks=$CHECKS guards=$GUARDS php71=$PHP71 $RUN_URL $PR_TITLE"

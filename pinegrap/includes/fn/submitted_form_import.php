@@ -249,7 +249,8 @@ function pg_submitted_form_import_row($handle, $separator)
  * The field a column's heading fills, from the form's fields of that name
  * as the database compares it (no case, no diacritics); null for none. An
  * information block holds no answer, so no column fills it, as Add
- * Submitted Form writes none for it. The heading is read trimmed: "name,
+ * Submitted Form writes none for it; nor does one fill a signature, which
+ * is given by signing (the export's cell names the drawing's file). The heading is read trimmed: "name,
  * city" written by hand left the city column out. Pure.
  *
  * @param array  $matches form_fields rows: id, name, type, ...
@@ -260,7 +261,7 @@ function pg_submitted_form_import_field($matches, $heading)
 {
     $rows = array();
     foreach ((array) $matches as $row) {
-        if ((string) ($row['type'] ?? '') !== 'information') {
+        if (!in_array((string) ($row['type'] ?? ''), array('information', 'signature'), true)) {
             $rows[] = $row;
         }
     }

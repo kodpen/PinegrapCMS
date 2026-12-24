@@ -649,6 +649,7 @@ function pg_picture_tr_picture_delete($picture_id)
         return;
     }
 
+    pg_cloudflare_note_files(array($picture_id));
     db("DELETE FROM files WHERE id = '" . (int) $picture_id . "'");
     pg_file_versions_delete_file($picture_id);
     @unlink(FILE_DIRECTORY_PATH . '/' . basename($name));
@@ -978,6 +979,8 @@ function pg_picture_tr_follow($file_ids)
     }
 
     $moves = pg_picture_tr_follow_moves($rows);
+
+    pg_cloudflare_note_files(array_keys($moves));
 
     foreach ($moves as $picture_id => $folder_id) {
         db("UPDATE files SET folder = '" . (int) $folder_id . "' WHERE id = '" . (int) $picture_id . "'");

@@ -1206,10 +1206,11 @@ function ws_notes_filter_sql($search, $updated_since = 0, $shared_at = '', $behi
 
     if ($search !== '') {
         $charset = pg_list_search_connection_charset();
+        $body = ws_palette_text_columns('n.body', $search);
 
         $filter .= ' AND ' . (((string) $behind_lock !== '')
-            ? ws_notes_search_closed_sql(ws_search_like_sql($search, array('n.title'), $charset), ws_search_like_sql($search, array('n.body'), $charset), (string) $behind_lock)
-            : ws_search_like_sql($search, array('n.title', 'n.body'), $charset));
+            ? ws_notes_search_closed_sql(ws_search_like_sql($search, array('n.title'), $charset), ws_search_like_sql($search, $body, $charset), (string) $behind_lock)
+            : ws_search_like_sql($search, array_merge(array('n.title'), $body), $charset));
     }
 
     if ((int) $updated_since > 0) {

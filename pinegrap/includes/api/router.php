@@ -279,6 +279,10 @@ function api_request_input($set = null) {
 
 			$input = array_merge($input, $decoded);
 
+		} elseif (api_json_body_untyped($raw, $content_type)) {
+
+			api_fail(400, 'invalid_json', lang('The body is JSON, but its Content-Type does not say so. Send the header Content-Type: application/json.'));
+
 		} elseif (!empty($_POST)) {
 
 			api_request_body_keys(array_keys($_POST));
@@ -702,6 +706,24 @@ function api_field_refuse($param, $code, $message) {
 function api_json_body_is_list($raw, $decoded) {
 
 	return is_array($decoded) && !empty($decoded) && (substr(ltrim((string)$raw), 0, 1) === '[');
+
+}
+
+// Whether a body is a JSON object sent without a content type that names
+// JSON, as curl -d sends it. Read as a form it is one field whose name is the
+// whole text, and the refusal of that field did not say what is wrong. Pure.
+function api_json_body_untyped($raw, $content_type) {
+
+	$content_type = strtolower((string)$content_type);
+
+	if ((strpos($content_type, 'json') !== false) || (strpos($content_type, 'multipart/') === 0)
+		|| (substr(ltrim((string)$raw), 0, 1) !== '{')) {
+
+		return false;
+
+	}
+
+	return is_array(json_decode((string)$raw, true));
 
 }
 

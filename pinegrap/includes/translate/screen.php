@@ -927,6 +927,70 @@ function pg_tr_screen_use_lines($uses, $names)
 }
 
 /**
+ * Whether a row's translation was changed after the row was drawn, so that
+ * writing now would undo work the writer has not seen. A save asks only
+ * about a reviewed translation: hand-written words replace an engine's. An
+ * approval ($typed null) asks about any other wording, and about one deleted
+ * since, because it approves what it cannot see.
+ *
+ * @param string|null $drawn  the translation the row showed ('' for none);
+ *                            null when the caller does not say
+ * @param array|null  $stored the row of translations now, null for none
+ * @param string|null $typed  the text about to be saved; null for an approval
+ * @return bool
+ */
+function pg_tr_screen_row_changed($drawn, $stored, $typed = null)
+{
+    if ($drawn === null) {
+        return false;
+    }
+
+    $words = function ($text) {
+        return trim(preg_replace('/\s+/u', ' ', (string) $text));
+    };
+    $now = is_array($stored) ? $words($stored['text']) : '';
+
+    if ($words($drawn) === $now) {
+        return false;
+    }
+
+    if ($typed === null) {
+        return true;
+    }
+
+    return is_array($stored) && ((string) $stored['status'] === 'reviewed') && ($words($typed) !== $now);
+}
+
+/**
+ * The earlier wording "Details" shows: of the wordings a text's places had
+ * before, the first with a translation, else the first.
+ *
+ * @param array $previous_ids string ids in the order of the places
+ * @param array $rows         string id => array(source_text, text)
+ * @return array|null array(source, translation); null for none
+ */
+function pg_tr_screen_earlier($previous_ids, $rows)
+{
+    $earlier = null;
+
+    foreach ($previous_ids as $id) {
+        if (!isset($rows[$id])) {
+            continue;
+        }
+
+        $found = array('source' => (string) $rows[$id]['source_text'], 'translation' => (string) $rows[$id]['text']);
+
+        if ($found['translation'] !== '') {
+            return $found;
+        }
+
+        $earlier = $earlier ? $earlier : $found;
+    }
+
+    return $earlier;
+}
+
+/**
  * What a row's "Details" shows for a text in a language: where it is used
  * (pg_tr_screen_use_lines(), the first $limit lines and how many more), the
  * wording it replaced with that wording's translation, and why its
@@ -952,14 +1016,14 @@ function pg_tr_screen_details($string_id, $language, $limit = 12)
     $uses = db_items("SELECT owner_type, owner_id, prev_string_id FROM translation_uses WHERE string_id = '$string_id' ORDER BY owner_type, owner_id, position LIMIT 500");
     $uses = is_array($uses) ? $uses : array();
     $ids = array();
-    $previous_id = 0;
+    $previous_ids = array();
 
     foreach ($uses as $use) {
         $kind = ((string) $use['owner_type'] === 'page_seo') ? 'page' : (string) $use['owner_type'];
         $ids[$kind][(int) $use['owner_id']] = true;
 
-        if (($previous_id === 0) && ((int) $use['prev_string_id'] > 0)) {
-            $previous_id = (int) $use['prev_string_id'];
+        if ((int) $use['prev_string_id'] > 0) {
+            $previous_ids[(int) $use['prev_string_id']] = (int) $use['prev_string_id'];
         }
     }
 
@@ -994,15 +1058,17 @@ function pg_tr_screen_details($string_id, $language, $limit = 12)
     $lines = pg_tr_screen_use_lines($uses, $names);
     $earlier = null;
 
-    if ($previous_id > 0) {
-        $row = db_item("SELECT s.source_text, t.text
+    if ($previous_ids) {
+        $rows = array();
+
+        foreach ((array) db_items("SELECT s.id, s.source_text, t.text
                         FROM translation_strings s
                         LEFT JOIN translations t ON t.string_id = s.id AND t.language = '" . e($language) . "'
-                        WHERE s.id = '$previous_id' LIMIT 1");
-
-        if (is_array($row)) {
-            $earlier = array('source' => (string) $row['source_text'], 'translation' => (string) $row['text']);
+                        WHERE s.id IN (" . implode(',', $previous_ids) . ")") as $row) {
+            $rows[(int) $row['id']] = $row;
         }
+
+        $earlier = pg_tr_screen_earlier($previous_ids, $rows);
     }
 
     return array(

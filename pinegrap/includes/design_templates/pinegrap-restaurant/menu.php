@@ -46,10 +46,13 @@ $bind_date = function ($token, $format) {
 
 // A link to a template page that sends values of the record or list row
 // it is drawn in: $params maps the address name to the token it takes
-// (the renderer's __page_link, filled per row in a list).
+// (the renderer's __page_link, filled per row in a list); an array is
+// fixed text, the same for every record.
 $page_link = function ($page_key, $params) {
     $list = array();
-    foreach ($params as $name => $token) $list[] = array('name' => $name, 'token' => $token);
+    foreach ($params as $name => $token) {
+        $list[] = is_array($token) ? array('name' => $name, 'text' => $token['text']) : array('name' => $name, 'token' => $token);
+    }
     return array(
         '_bindings'   => array('href' => '__page_link'),
         '_bindParams' => array('href' => array('page_id' => '{{tab:' . $page_key . '}}', 'params' => $list)),
@@ -106,10 +109,18 @@ foreach ($events as $n => $e) {
 }
 $event_sample = $sample_events[0];
 
+// What an event's link sends to the reservation: its title and its day, and
+// the answer that leaves the hour to the event. The hour itself is not
+// sent: an event starts at any time staff write, the form's hours are the
+// two sittings'.
+$event_link = function () use ($page_link, $event_time_choice) {
+    return $page_link('reserve', array('event' => 'title', 'day' => 'event_date', 'time' => array('text' => $event_time_choice)));
+};
+
 // An event of the lists: its picture with the date on a leaf over it, the
 // kind, the title linking the event page, the time, the words, the price
 // and the way to reserve a table for it.
-$event_card = function () use ($el, $span, $para, $link, $icon, $col, $image, $bind, $bind_date, $attr, $page_link, $event_sample) {
+$event_card = function () use ($el, $span, $para, $link, $icon, $col, $image, $bind, $bind_date, $attr, $event_link, $event_sample) {
     return $col(array(
         $el('article', 'card h-100 shadow-sm overflow-hidden prt-lift', lang('Event Card'), array(
             $el('div', 'position-relative', lang('Picture Area'), array(
@@ -136,9 +147,9 @@ $event_card = function () use ($el, $span, $para, $link, $icon, $col, $image, $b
                 $el('div', 'd-flex flex-wrap align-items-center justify-content-between gap-2 mt-auto', lang('Card Footer'), array(
                     $span($event_sample['price'], 'prt-price small fw-semibold', lang('Price'), $bind('price')),
                     // Above the card's stretched link, so it opens the
-                    // reservation with the event chosen (?event=).
+                    // reservation with the event and its day chosen.
                     $link(lang('Reserve a place'), '{{page:reserve}}', 'btn btn-sm btn-outline-primary position-relative', array(),
-                        $page_link('reserve', array('event' => 'title'))),
+                        $event_link()),
                 )),
             )),
         )),
@@ -156,17 +167,21 @@ $dish_list_config = function ($more) {
         'order_by_direction'  => 'ASC',
     ), $more);
 };
+// The events still to come, today's among them: the lists and the event's
+// own page read the same rule, so an old link never offers a place at an
+// event that is over.
+$coming_events = array(
+    array('field' => 'event_date', 'operator' => 'is greater than or equal to', 'value' => '', 'dynamic_value' => 'current date'),
+);
 // A list of the Events form's events from today on, the nearest first.
-$event_list_config = function ($more) {
+$event_list_config = function ($more) use ($coming_events) {
     return array_merge(array(
         'regionType'          => 'form_list_view',
         'custom_form_page_id' => '{{tab:event_new}}',
         'detail_page_id'      => '{{tab:event}}',
         'order_by_field'      => 'event_date',
         'order_by_direction'  => 'ASC',
-        'filters'             => array(
-            array('field' => 'event_date', 'operator' => 'is greater than or equal to', 'value' => '', 'dynamic_value' => 'current date'),
-        ),
+        'filters'             => $coming_events,
         'empty_message'       => lang('No events planned right now. Subscribe to the newsletter to hear about the next ones.'),
     ), $more);
 };
@@ -326,8 +341,10 @@ $menu_pages[] = $menu_staff_page('dish_new', lang('new-dish'), lang('New Dish'),
         'confirmation_page_id' => '{{tab:menu}}',
         // The template's dishes are written in when the form is made, so
         // the menu and the home page do not open empty
-        // (pg_cf_seed_sample_records()).
-        'sample_records'       => $dish_records,
+        // (pg_cf_seed_sample_records()). It dates the first record the
+        // newest and the lists start at the oldest, so the last dish goes
+        // first.
+        'sample_records'       => array_reverse($dish_records),
         // The photo is the dish's share image (pg_cf_share_image_field_id()).
         'share_image_field'    => 'photo',
     ));
@@ -609,6 +626,7 @@ $menu_widgets['event_detail'] = array(
         'regionType'          => 'form_item_view',
         'custom_form_page_id' => '{{tab:event_new}}',
         'access_control'      => 'public',
+        'filters'             => $coming_events,
         'not_found_message'   => lang('This event could not be found. It may have passed, or the page was renamed.'),
     ),
     'tree'   => $widget_root(array(
@@ -641,7 +659,7 @@ $menu_widgets['event_detail'] = array(
                         $para($event_sample['summary'], 'lead text-body-secondary mb-4', $bind('summary')),
                         $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
                             $link(lang('Reserve a place'), '{{page:reserve}}', 'btn btn-primary px-4', array(),
-                                $page_link('reserve', array('event' => 'title'))),
+                                $event_link()),
                             $link(lang('All events'), '{{page:events}}', 'btn btn-outline-primary px-4'),
                         )),
                     ), '6', '5'),

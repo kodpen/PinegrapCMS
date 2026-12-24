@@ -6400,6 +6400,7 @@ function pg_indexnow_key_save($new_key)
             @unlink($old_file_path);
         }
 
+        pg_cloudflare_note_files(db_values("SELECT id FROM files WHERE name = '" . escape($old_file_name) . "'"));
         db("DELETE FROM files WHERE name = '" . escape($old_file_name) . "'");
     }
 
