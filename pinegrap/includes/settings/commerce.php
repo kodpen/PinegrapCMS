@@ -52,7 +52,7 @@ $commerce_head = '
 // tax zone (or, where the switch is on, its country's rate), and a shipped
 // product goes out by a method whose zone lists a country.
 $commerce_tax_set = ($ecommerce_tax != 1) || pg_tax_by_country_on()
-    || (bool) db_value("SELECT 1 FROM tax_zones INNER JOIN tax_zones_countries_xref ON tax_zones_countries_xref.tax_zone_id = tax_zones.id LIMIT 1");
+    || (bool) db_value(pg_tax_zone_covers_sql());
 $commerce_method_set = ($ecommerce_shipping != 1) || (bool) db_value(pg_shipping_method_reaches_sql());
 
 // ── Store ──

@@ -168,6 +168,17 @@ function pg_commerce_fold_unconnected($methods)
 }
 
 /**
+ * The query that finds one tax zone that covers a country; with none no
+ * address is taxed by a zone.
+ *
+ * @return string
+ */
+function pg_tax_zone_covers_sql()
+{
+    return "SELECT 1 FROM tax_zones INNER JOIN tax_zones_countries_xref ON tax_zones_countries_xref.tax_zone_id = tax_zones.id LIMIT 1";
+}
+
+/**
  * The query that finds one enabled shipping method whose zone lists a
  * country; with none the checkout refuses every order that ships.
  *

@@ -3029,6 +3029,7 @@
     "No tasting tickets on sale right now. Ask in the taproom for the next tasting.": "Şu anda satışta tadım bileti yok. Bir sonraki tadımı tadım salonunda sorun.",
     "No tax number or e-mail on the row; the name alone was matched.": "Satırda vergi numarası ya da e-posta yok; yalnız ad eşleşti.",
     "No tax zone": "Vergi bölgesi yok",
+    "No tax zone and no shipping method reaches a country yet": "Henüz bir ülkeyi kapsayan vergi bölgesi ve gönderim yöntemi yok",
     "No tax zone covers a country yet, so no tax is charged, not even a product's own rate.": "Henüz hiçbir vergi bölgesi bir ülkeyi kapsamıyor; bu yüzden vergi alınmıyor, ürünün kendi oranı da uygulanmıyor.",
     "No team member is called @{var:1}.": "Ekipte @{var:1} adlı kimse yok.",
     "No team members yet. Add the first one.": "Henüz ekip üyesi yok. İlkini ekleyin.",
