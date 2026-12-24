@@ -337,6 +337,7 @@ function ws_ai_parity_writes()
             'customers.subscriptions.pause'  => 'owed:a customer\'s subscription paused, resumed or cancelled',
             'customers.subscriptions.resume' => 'owed:a customer\'s subscription paused, resumed or cancelled',
             'customers.subscriptions.cancel' => 'owed:a customer\'s subscription paused, resumed or cancelled',
+            'customers.subscriptions.address' => 'owed:a customer\'s subscription delivered to another address',
         ),
         'offers' => array(
             'gift_cards.create' => 'propose_change:gift_card',

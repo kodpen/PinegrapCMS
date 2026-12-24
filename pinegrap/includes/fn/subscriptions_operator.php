@@ -308,6 +308,20 @@ function pg_subscription_product_name_sql()
 }
 
 /**
+ * The e-mail address a subscription's customer is written to: the account's
+ * current one, where the receipts of its renewals go
+ * (pg_subscription_account_email()), else the first order's. Every place that
+ * names a subscription's customer reads it here. An SQL expression over the
+ * aliases u (user) and o (orders), both LEFT JOINed. Pure.
+ *
+ * @return string
+ */
+function pg_subscription_customer_email_sql()
+{
+    return "COALESCE(CASE WHEN u.user_email LIKE '%@%' THEN u.user_email END, o.billing_email_address, '')";
+}
+
+/**
  * The columns the list and the row page read: the subscription, its product's
  * name and code, the customer on the first order and their account.
  *
@@ -322,7 +336,7 @@ function pg_subscription_operator_select_sql()
             COALESCE(o.order_number, '') AS order_number,
             COALESCE(o.id, 0) AS order_row,
             TRIM(CONCAT(COALESCE(o.billing_first_name, ''), ' ', COALESCE(o.billing_last_name, ''))) AS customer_name,
-            COALESCE(o.billing_email_address, '') AS customer_email,
+            " . pg_subscription_customer_email_sql() . " AS customer_email,
             COALESCE(u.user_username, '') AS customer_username,
             (s.user_id > 0 AND u.user_id IS NULL) AS account_deleted
         FROM subscriptions AS s

@@ -11,6 +11,8 @@
  * resume, cancel at the end of the paid period:
  * includes/fn/subscriptions_operator.php). Refunds stay on the renewal
  * order's own screen.
+ * Staff also see and choose the address the renewals are delivered to
+ * (includes/fn/subscription_address_shop.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -30,6 +32,25 @@ if (!defined('ECOMMERCE') || (ECOMMERCE !== true)) {
 
 $liveform = new liveform('view_subscriptions');
 $subscription_id = is_scalar($_GET['id'] ?? null) ? max(0, (int) $_GET['id']) : 0;
+
+// Another delivery address, from the row page.
+if (($_SERVER['REQUEST_METHOD'] === 'POST') && (($_POST['action'] ?? '') === 'address')) {
+    validate_token_field();
+
+    $subscription_id = is_scalar($_POST['id'] ?? null) ? max(0, (int) $_POST['id']) : 0;
+    $change = pg_subscription_address_shop_change($subscription_id, $_POST['entry_id'] ?? null, pg_subscription_operator_detail($user));
+
+    if ($change['done']) {
+        $liveform->add_notice(h($change['text']));
+    } else {
+        $liveform->mark_error('_error', h($change['text']));
+    }
+
+    // A row that is gone has no page to show the error on.
+    $exists = pg_subscriptions_ready() && (pg_subscription_address_row($subscription_id) !== null);
+
+    go(PATH . SOFTWARE_DIRECTORY . '/view_subscriptions.php' . ($exists ? '?id=' . $subscription_id : ''));
+}
 
 // Pause, resume or cancel at the end of the period, from the row page.
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -139,6 +160,13 @@ if ($subscription_id > 0) {
         $facts[] = array(lang('Tax'), h($tax_fact));
     }
 
+    // Where its renewals are delivered; none for a product that is not sent.
+    $address = pg_subscription_address_shop_state($row);
+
+    if ($address !== null) {
+        $facts[] = array(lang('Delivery address'), pg_subscription_address_shop_fact($address));
+    }
+
     if ((int) $row['cancelled_at'] > 0) {
         $facts[] = array(lang('Cancelled'), $output_date($row['cancelled_at']));
     }
@@ -185,6 +213,14 @@ if ($subscription_id > 0) {
         }
     }
 
+    $output_address = '';
+
+    if ($address !== null) {
+        $output_secondary .= '
+                <button type="button" class="pg-button pg-button-quiet" data-bs-toggle="dialog" data-bs-target="#subscription_address_dialog"><i class="bi bi-geo-alt" aria-hidden="true"></i>' . h(lang('Change address')) . '</button>';
+        $output_address = pg_subscription_address_shop_dialog($row, $address, get_token_field());
+    }
+
     $output_events = '';
 
     foreach ($record['events'] as $event) {
@@ -224,7 +260,7 @@ if ($subscription_id > 0) {
                     <dl class="row mb-0">' . $output_facts . '
                     </dl>
                 </div>
-            </div>
+            </div>' . $output_address . '
             <div class="card pg-card my-7">
                 <h2 class="card-header bg-reset border-0 pg-title-section">' . h(lang('Renewal orders')) . '</h2>
                 <div class="card-body p-0 table-responsive">' . (($output_orders !== '') ? '
@@ -268,7 +304,7 @@ if ($subscription_id > 0) {
     $title = lang('Subscriptions');
     $breadcrumb[] = array('label' => $title);
     $filter = pg_subscription_operator_filter($_GET);
-    $rows = $ready ? pg_subscription_operator_rows($filter, $limit) : array();
+    $rows = pg_subscription_rows_addresses($ready ? pg_subscription_operator_rows($filter, $limit) : array());
     // Every subscription of the filter is printed: the list table driver
     // sorts and searches them in the browser (browser mode). Pause, resume
     // and cancel are moves with their own checks and mails on the
@@ -304,6 +340,7 @@ if ($subscription_id > 0) {
                 'next_charge' => pg_list_cell_export(pg_list_cell($output_date($next), 'align-middle', array('data-pg-sort-value' => $next)), 'date', $next ?: null),
                 'card' => pg_list_cell(h((string) $row['card_last4'])),
                 'service' => pg_list_cell(h(pg_subscription_driver_name($row['driver']))),
+                'address' => pg_list_cell(h(pg_subscription_address_line($row['delivery']['address'] ?? null))),
             ),
         );
     }
@@ -318,6 +355,7 @@ if ($subscription_id > 0) {
         'next_charge' => array('heading' => lang('Next charge'), 'kind' => 'date', 'card' => true),
         'card' => array('heading' => lang('Card')),
         'service' => array('heading' => lang('Payment service')),
+        'address' => array('heading' => lang('Delivery address'), 'hidden' => true),
     );
     $sort_columns = array();
 
