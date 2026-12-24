@@ -1043,6 +1043,7 @@ function ws_mail_phone_reply_send($viewer, $conversation_id, $request, $files = 
     db("UPDATE ws_mail_conversations SET last_out_at = '" . (int) $now . "', status = 'waiting', closed_at = 0,
             first_reply_at = IF(first_reply_at = 0, '" . (int) $now . "', first_reply_at), updated_at = '" . (int) $now . "'
         WHERE id = '" . (int) $conversation['id'] . "'");
+    ws_mail_notice_answered($conversation);
 
     $state = ws_mail_phone_dispatch(array('id' => $item_id, 'send_state' => 'queued', 'outbox_id' => 0, 'body_text' => $text), $conversation, 0, $now, $send);
 

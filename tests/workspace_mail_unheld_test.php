@@ -162,6 +162,10 @@ ws_mail_notice_settle($conversation, array('assignee_id' => 1));
 $out['taken'] = lines();
 $inbox = array();
 tell();
+ws_mail_notice_answered($conversation);
+$out['answered'] = lines();
+$inbox = array();
+tell();
 ws_mail_notice_settle($conversation, array('status' => 'closed'));
 $out['closed'] = lines();
 $inbox = array();
@@ -178,6 +182,7 @@ PHP
 
 	pg_assert_same(array('1 mail_unheld 100', '2 mail_unheld 100'), $run['still'] ?? null, 'waiting, or given back: unread');
 	pg_assert_same($read, $run['taken'] ?? null, 'taken: read for everybody');
+	pg_assert_same($read, $run['answered'] ?? null, 'answered without being taken');
 	pg_assert_same($read, $run['closed'] ?? null, 'closed too');
 	pg_assert_same(array(array(), array()), $run['rule'] ?? null, 'a closed one tells nobody');
 }
@@ -202,6 +207,12 @@ function test_workspace_mail_unheld_silent()
 function test_workspace_mail_unheld_wiring()
 {
 	pg_assert_contains('ws_mail_notice_settle($conversation, $checked[\'fields\']);', pg_test_function_source('ws_mail_conversation_set'), 'taken or closed by hand, by a flow or over the API');
+
+	foreach (array('mail_reply', 'mail_send', 'mail_phone', 'mail_sent_folder') as $file) {
+		pg_assert_same(1, substr_count((string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php'), 'ws_mail_notice_answered($conversation);'), $file . ' says it was answered');
+	}
+
+	pg_assert_true(strpos(pg_test_function_source('ws_mail_auto_reply_send'), 'ws_mail_notice_answered') === false, 'an automatic answer is none');
 	pg_assert_contains('ws_mail_notice_tell($conversation_id, $channel, (int) $message_id, $opened, ws_mail_notice_phone_facts($message));', pg_test_function_source('ws_mail_phone_ingest'), 'WhatsApp and SMS');
 	pg_assert_contains('ws_mail_notice_read($user_id, $conversation_id);', pg_test_function_source('ws_mail_read_mark'), 'opened on the E-mails screen or in an app');
 	pg_assert_contains('ws_mail_notice_read($user_id, 0);', pg_test_function_source('ws_mail_read_all'), 'Mark all as read');

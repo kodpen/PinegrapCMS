@@ -7,7 +7,7 @@
  * wake of the device. The holder of the conversation hears it alone; while
  * nobody holds it, the people of its box do, with one line a conversation
  * (inbox kind mail_unheld) that a later message renews and that is read for
- * everybody once somebody takes the conversation or it is closed.
+ * everybody once somebody takes or answers the conversation or it is closed.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -27,6 +27,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * correction or a line of WhatsApp's own (pg_whatsapp_inbox_wakes()). What
  * is not stored never gets here: a bounce, a loop, a held mail, a blocked
  * sender's, a message delivered twice. Pure.
+ *
+ * The event workspace.mail.received stays silent for fewer: only for what is
+ * not stored. It wakes nobody, and a flow may well start on a newsletter, a
+ * mail a rule closed or a stop word; stopping it there would end flows that
+ * run today.
  *
  * @param array $facts ruled (assign | close | ''), automatic, stop, no_text (bool)
  * @return bool
@@ -151,6 +156,20 @@ function ws_mail_notice_settle($conversation, $fields)
         return array();
     }
 
+    return ws_inbox_settled(array('mail_unheld'), 'message_id', (int) $conversation['message_id'], ws_team_ids());
+}
+
+/**
+ * A person answered the customer without taking the conversation: its line
+ * is read for everybody, as when it is taken. Called where an answer is
+ * written (mail_reply.php, mail_send.php, mail_phone.php) or found in the
+ * mailbox's Sent folder; an automatic answer goes another way and is none.
+ *
+ * @param array $conversation ws_mail_conversations row
+ * @return int[] whose line was read
+ */
+function ws_mail_notice_answered($conversation)
+{
     return ws_inbox_settled(array('mail_unheld'), 'message_id', (int) $conversation['message_id'], ws_team_ids());
 }
 
