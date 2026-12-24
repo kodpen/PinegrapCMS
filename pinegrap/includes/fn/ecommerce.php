@@ -1990,7 +1990,8 @@ function pg_order_mark_paid(int $order_id, int $user_id = 0): bool
 /**
  * What waits for an order to be paid, run once it is: the invoice a store
  * issues on its own (pg_erp_auto_invoice()), the designed form's record whose
- * fee the order charged, the booking whose deposit it charged, the sale
+ * fee the order charged, the booking whose deposit it charged, the access
+ * its products open when the order is paid, the sale
  * and its payment for the connected accounting service, and the review
  * request of an order shipped before it was paid.
  *
@@ -2006,6 +2007,9 @@ function pg_order_paid_steps(int $order_id)
     // whose deposit it charged, is now paid.
     pg_form_payment_mark_paid($order_id);
     pg_booking_deposit_mark_paid($order_id);
+
+    // The access its products open when the order is paid.
+    pg_order_paid_access_open($order_id);
 
     // The sale and its payment wait for the connected accounting service.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync.php');
@@ -12733,6 +12737,12 @@ function pg_product_copy_extra_sql($row, $ai_fields, $now = null)
         $values .= "'" . (((string) $row['gives_tickets'] === '1') ? 1 : 0) . "',";
     }
 
+    // When the access it sells opens: a copy keeps the product's choice.
+    if (array_key_exists('access_when_paid', $row)) {
+        $columns .= 'access_when_paid,';
+        $values .= "'" . (((string) $row['access_when_paid'] === '1') ? 1 : 0) . "',";
+    }
+
     if (array_key_exists('bundle', $row) && array_key_exists('bundle_pricing', $row) && array_key_exists('bundle_discount_bp', $row)) {
         $bp = (int) $row['bundle_discount_bp'];
 
@@ -15149,6 +15159,9 @@ function pg_order_restore_cancelled_locked($order_id, $status = 'complete', &$re
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_membership_back.php');
     pg_order_membership_give_again($order_id);
 
+    // What still waits for the payment opens if the order is paid.
+    pg_order_paid_access_open($order_id);
+
     // The event tickets the cancellation voided; the units whose ticket
     // comes back are the ones whose places are taken again.
     $void_before = pg_order_event_tickets_void_units($order_id);
@@ -17121,6 +17134,7 @@ function pg_products_import_fixed_column($heading)
         'grant_private_access' => 'grant_private_access',
         'private_folder_id' => 'private_folder',
         'private_days' => 'private_days',
+        'access_when_paid' => 'access_when_paid',
         'start_page_id' => 'send_to_page',
         'reward_points' => 'reward_points',
         'gift_card' => 'gift_card',

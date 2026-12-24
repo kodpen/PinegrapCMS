@@ -660,8 +660,19 @@ if (!$_POST) {
                 ORDER BY c.id");
         }
 
+        // Cash rounded to a coin: the rows name the cash, the difference has
+        // its own and counts as paid.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/cash_rounding.php');
+        $counter_rounded = pg_cash_rounding_of(array_column($counter_receipts, 'id'));
+        $counter_rounding = array_sum(array_column($counter_rounded, 'amount'));
+
+        foreach ($counter_receipts as $key => $counter_receipt) {
+            $counter_receipts[$key]['amount'] -= min(0, $counter_rounded[(int) $counter_receipt['id']]['amount'] ?? 0);
+        }
+
         $counter_payment = pg_order_view_counter_payment(array(
             'erp' => $counter_erp,
+            'rounding' => $counter_rounding,
             'receipts' => $counter_receipts,
             'total' => $total_cents,
             'cancelled' => ($status == 'cancelled'),
@@ -677,6 +688,10 @@ if (!$_POST) {
                 $counter_opens_receipt
                     ? '<a class="pg-link-secondary" href="erp_receipt.php?id=' . (int) $counter_receipt['id'] . '" title="' . h(lang('Receipt') . ' #' . (int) $counter_receipt['id']) . '">' . $counter_amount . '</a>'
                     : $counter_amount);
+        }
+
+        if ($counter_rounding !== 0) {
+            $counter_rows .= pg_order_view_kv(lang('Cash rounding'), '<span class="pg-tabular">' . (($counter_rounding < 0) ? '-' : '') . $order_amount(abs($counter_rounding) / 100) . '</span>');
         }
 
         $output_payment_method =

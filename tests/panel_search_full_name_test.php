@@ -27,8 +27,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/panel/search.php');
 function test_panel_search_person_one_word_asks_each_column()
 {
 	pg_assert_same(
-		'(' . pg_panel_search_match_sql(array('contacts.company', 'contacts.first_name', 'contacts.last_name', 'contacts.email_address'), 'yildiz', 'utf8mb4') . ')',
-		pg_panel_search_record_sql('contact', 'yildiz', 'utf8mb4')
+		'(' . pg_panel_search_match_sql(array('contacts.company', 'contacts.first_name', 'contacts.last_name', 'contacts.email_address'), 'yildiz', 'utf8mb4') . ' OR (0 = 1))',
+		pg_panel_search_record_sql('contact', 'yildiz', 'utf8mb4'),
+		'a word is no phone number: that part finds none'
 	);
 }
 
@@ -36,7 +37,7 @@ function test_panel_search_person_two_words_ask_the_full_name()
 {
 	$name = ws_record_name_sql('contacts.first_name', 'contacts.last_name');
 	$sql = pg_panel_search_record_sql('contact', 'Ada Moss', '');
-	pg_assert_same("((contacts.company LIKE '%Ada Moss%' OR contacts.email_address LIKE '%Ada Moss%') OR (" . $name . " LIKE '%Ada Moss%'))", $sql);
+	pg_assert_same("((contacts.company LIKE '%Ada Moss%' OR contacts.email_address LIKE '%Ada Moss%') OR (0 = 1) OR (" . $name . " LIKE '%Ada Moss%'))", $sql);
 }
 
 function test_panel_search_person_doubled_spaces_are_one_in_the_name_only()

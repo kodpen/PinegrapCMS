@@ -1260,6 +1260,11 @@ function pg_pb_common_from_post($metric = null)
         $common['gives_tickets'] = $switch('gives_tickets');
     }
 
+    // "Open when the order is paid" (includes/fn/order_access_paid.php).
+    if (pg_schema_has('products', 'access_when_paid')) {
+        $common['access_when_paid'] = $switch('access_when_paid');
+    }
+
     /* ---------------------------------------------------- checkout */
 
     $common['required_product'] = $post('required_product');
@@ -1855,6 +1860,13 @@ function pg_pb_create_product($product, $relations = array())
     // screen shows, instead of the column's NULL.
     if (!isset($product['default_quantity']) || !is_numeric($product['default_quantity']) || (int) $product['default_quantity'] < 1) {
         $product['default_quantity'] = 1;
+    }
+
+    // The access a new product sells opens when the order is paid, unless its
+    // maker says otherwise. The column's 0 is for the products there were
+    // before the setting.
+    if (!isset($product['access_when_paid']) && pg_schema_has('products', 'access_when_paid')) {
+        $product['access_when_paid'] = 1;
     }
 
     // address_name needs the row's own id to disambiguate, so it is written in
@@ -5193,6 +5205,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
             'enabled'   => TRUE,
             'taxable'   => pg_new_product_taxable(pg_tax_switched_on(), !empty($values['gift_card'])),
             'shippable' => (defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING == TRUE),
+            'access_when_paid' => TRUE,
         ), $values);
     }
 
@@ -5960,7 +5973,8 @@ function pg_pb_render_product_screen($values = array(), $context = array())
         // so buying early does not cost the customer the days they already paid for.
         lang('An existing membership is extended rather than restarted.'),
         // The days are multiplied by the ordered quantity.
-        lang('The number of days is multiplied by the ordered quantity.'),
+        // The screen's script puts the sum for two in its place.
+        '<span id="pg_pb_membership_quantity">' . lang('The number of days is multiplied by the ordered quantity.') . '</span>',
         // contacts.member_id is set from the order reference code the first time,
         // and every contact sharing that member id is extended together.
         lang('Customers who share a membership number are extended together.'),
@@ -6098,6 +6112,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
         'images_applied'     => lang('Images applied to {count} variants.'),
         'Create'             => lang('Create'),
         'Create & Continue'  => lang('Create & Continue'),
+        'days_for_two'       => lang('A quantity adds the days up: two give 2 × {days} = {sum} days.'),
         'membership_summary' => lang('Buying this extends the customer\'s membership by {days} days.'),
         'single_summary'     => lang('A single product will be created. No catalog group is added.'),
         'group_summary'      => lang('{count} products and one product group covering them will be created.'),
@@ -6858,12 +6873,20 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                                             <input type="text" name="private_days" id="private_days" class="form-ghost" size="7" maxlength="7" inputmode="numeric" style="text-align:right;" value="' . h($v('private_days')) . '" />
                                                         </label>
                                                         <div class="form-text text-end">' . lang('leave blank for no expiration') . '</div>
+                                                        <div class="form-text text-end d-none" id="pg_pb_access_quantity"></div>
                                                     </div>
                                                     <div class="col-12 pg-field-span-6">
                                                         <label class="form-label" for="send_to_page">' . lang('Set Customer\'s Start Page to') . '</label>
                                                         ' . pg_picker_field('page', 'send_to_page', $v('send_to_page')) . '
                                                     </div>',
                                             ))) . '
+                                    ' . (pg_schema_has('products', 'access_when_paid') ? pg_pb_render_switch_row(
+                                            pg_pb_render_switch(array(
+                                                'id'    => 'access_when_paid',
+                                                'name'  => 'access_when_paid',
+                                                'label' => lang('Open when the order is paid'),
+                                                'help'  => lang('While an order waits for its payment, the membership days and the private access wait too; their days count from the payment. Off, they open with the order.'),
+                                            )), (((int) $v('membership_renewal') > 0) || $v('grant_private_access')) ? '' : 'd-none') : '') . '
                                                 </div>
                                             </div>
                                     </details>
