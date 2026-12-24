@@ -21,8 +21,8 @@ module: shipping
 ## Why does the marketplace link differ?
 - `mp_sync_shipment_link()` still reads the code alone and reports only a carrier named for the parcel. A link once reported cannot be taken back, and a carrier chosen on the method later was not said of a parcel saved before. Such a parcel waits until its carrier is chosen on View Order (`trendyol-own-carrier-shipping.md`).
 
-## What still shows only the row's carrier?
-- The delivery problems list and its filter, the carrier scorecard and the API's shipment list: they read `shipping_tracking_numbers.carrier` and name none for such a parcel.
+## How do a list, its filter and a report read it?
+- The delivery problems list and its carrier filter, `GET /shipments/problems` and its `carrier`, the carrier scorecard with `GET /reports/delivery`, the nightly summary and the hourly problem pass name the same carrier as the screens above.
 - A custom layout a site saved before 2026.11.0 calls `get_shipping_tracking_url()` with the code itself (`classic-order-page-parcels.md`).
 
 Test: `tests/shipment_method_carrier_test.php`.
