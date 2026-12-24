@@ -58,6 +58,11 @@ $result = array('ran' => false, 'reason' => 'off');
 // scheduled-task health indicator stays green, and nothing else happens.
 if (defined('ERP_ENABLED') && ERP_ENABLED) {
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+
+    // An invoice of 0 owes nothing: one still stored as issued reads as paid,
+    // whether or not the reminders are on.
+    erp_zero_invoices_settle();
+
     $result = erp_overdue_check(false, true);
 }
 

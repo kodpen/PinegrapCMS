@@ -1183,6 +1183,7 @@ function erp_invoice_from_order_locked($order_id, $options = array())
 
     $totals = $built['totals'];
     $sale = erp_order_sale_fields($order);
+    $issued = erp_invoice_issue_state((int) $totals['grand_total'], $issue_date, $sale['payment_date']);
 
     $ok = erp_query("INSERT INTO erp_invoices SET
             direction = 'sales',
@@ -1208,10 +1209,10 @@ function erp_invoice_from_order_locked($order_id, $options = array())
             tax_total = '" . (int) $totals['tax_total'] . "',
             grand_total = '" . (int) $totals['grand_total'] . "',
             grand_total_base = '" . erp_to_base((int) $totals['grand_total'], $money['rate']) . "',
-            status = 'issued',
+            status = '" . escape($issued['status']) . "',
             is_internet_sale = '" . (int) $sale['is_internet_sale'] . "',
             payment_method = '" . escape($sale['payment_method']) . "',
-            payment_date = '" . escape($sale['payment_date']) . "',
+            payment_date = '" . escape($issued['payment_date']) . "',
             shipment_date = '" . escape($sale['shipment_date']) . "',
             carrier_title = '" . escape($sale['carrier_title']) . "',
             carrier_vkn = '" . escape($sale['carrier_vkn']) . "',

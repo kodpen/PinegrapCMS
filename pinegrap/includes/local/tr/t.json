@@ -1558,6 +1558,7 @@
     "That invoice does not belong to this account.": "Bu fatura seçilen cariye ait değil.",
     "That invoice has been cancelled.": "Bu fatura iptal edilmiş.",
     "That invoice is already closed.": "Bu fatura zaten kapalı.",
+    "That invoice takes the part off stock, so do not scan it here as well.": "Parçayı stoktan o fatura düşer; burada bir de okutmayın.",
     "That is a parent category. Pick one of the categories inside it.": "Bu bir üst kategori. İçindeki kategorilerden birini seçin.",
     "That is all": "Hepsi bu kadar",
     "That is all of it.": "Hepsi bu kadar.",
