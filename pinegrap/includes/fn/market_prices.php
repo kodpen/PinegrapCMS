@@ -455,20 +455,21 @@ function pg_market_price_export_cells(array $markets, array $prices)
 }
 
 /**
- * Every fixed price, product id => (market id => minor units), for the
- * export.
+ * The fixed prices of several products, product id => (market id => minor
+ * units), for the export.
  *
+ * @param array $product_ids
  * @return array
  */
-function pg_market_prices_by_product()
+function pg_market_prices_by_product(array $product_ids)
 {
-    if (!pg_market_prices_ready()) {
+    if (!$product_ids || !pg_market_prices_ready()) {
         return array();
     }
 
     $by_product = array();
 
-    foreach ((array) db_items("SELECT market_id, product_id, price FROM market_prices") as $row) {
+    foreach ((array) db_items("SELECT market_id, product_id, price FROM market_prices WHERE product_id IN (" . implode(',', array_map('intval', $product_ids)) . ")") as $row) {
         $by_product[(int) $row['product_id']][(int) $row['market_id']] = (int) $row['price'];
     }
 
