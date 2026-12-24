@@ -7124,6 +7124,13 @@ function show_or_hide_ecommerce_payment_gateway() {
         row.style.display = (card_on && (row.getAttribute('data-pg-gateway-connection') === chosen_gateway)) ? '' : 'none';
     });
 
+    // Running subscriptions another service still charges
+    // (pg_subscription_left_drivers_html()): the chosen gateway's own line
+    // says nothing.
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pg-gateway-left]'), function (line) {
+        line.style.display = (line.getAttribute('data-pg-gateway-left') === chosen_gateway) ? 'none' : '';
+    });
+
     // The fields of the driver-based gateways name the gateway they belong to
     // (pg_payment_settings_card_rows()), so a new driver needs no case here.
     // Such a gateway takes the store's Transaction Type; its keys say whether

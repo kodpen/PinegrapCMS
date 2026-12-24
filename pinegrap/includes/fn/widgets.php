@@ -5800,16 +5800,17 @@ function _render_system_widget_login_form($tree_json, $widget_id, $cfg = array()
     if (!empty($cfg['redirect_page_id']) && (int)$cfg['redirect_page_id'] > 0) {
         $send_to = _pg_member_page_url($cfg['redirect_page_id']);
     }
-    // An order's address that asked for this sign-in goes before that page.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
-    $order_return = pg_order_sign_in_return(_pg_member_query_path('send_to'));
-    if ($order_return !== '') $send_to = $order_return;
-    // Whether that is the site's own choice or what the visitor asked for:
-    // only the first is passed over while it is closed to the account.
+    $asked = _pg_member_query_path('send_to');
+    // That page is the site's own choice, passed over while it is closed to
+    // the account; noted before a refused page takes its place, as the sign-in
+    // falls back to it.
     if ($mode !== 'edit' && !pg_preview_as_viewer()['preview']) {
-        $asked = _pg_member_query_path('send_to');
-        pg_sign_in_site_page_note(($send_to !== '') ? ($cfg['redirect_page_id'] ?? 0) : 0, $send_to, ($asked !== '') ? $asked : _pg_member_query_path('redirect'));
+        pg_sign_in_site_page_note($cfg['redirect_page_id'] ?? 0, $send_to, ($asked !== '') ? $asked : _pg_member_query_path('redirect'));
     }
+    // A page that refused this visitor, an order's too, goes before that page.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
+    $refused_return = pg_order_sign_in_return($asked, $send_to);
+    if ($refused_return !== '') $send_to = $refused_return;
     if ($send_to === '') $send_to = _pg_member_query_path('send_to');
     if ($send_to === '') $send_to = _pg_member_query_path('redirect');
 
@@ -8996,6 +8997,10 @@ function _render_system_widget_registration($tree_json, $widget_id, $cfg = array
     if (!empty($cfg['redirect_page_id']) && (int)$cfg['redirect_page_id'] > 0) {
         $send_to = _pg_member_page_url($cfg['redirect_page_id']);
     }
+    // A page that refused this visitor goes before that page.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
+    $refused_return = pg_order_sign_in_return(_pg_member_query_path('send_to'), $send_to);
+    if ($refused_return !== '') $send_to = $refused_return;
     if ($send_to === '') $send_to = _pg_member_query_path('send_to');
 
     $login_url = '';
@@ -9446,6 +9451,17 @@ function pg_ov_layout_flags_named($tree_json)
 //     Signed-in owner only; asking needs ECOMMERCE_ORDER_RETURNS_ALLOWED. A
 //     layout that places neither token gets both after the widget.
 //
+//   What the order brought beside its lines (includes/fn/widgets_order_told.php):
+//     __new_account_email      the account the order opened, on the receipt only
+//     __new_account_set_password_url  its set password link, for the customer
+//     __access_waiting_text    what was bought is not open yet
+//     __no_renewal_text        the subscription will not renew by itself
+//     __access_return_url      the page the buyer was refused at before
+//     visibility flags: has_new_account, has_set_password_link,
+//                       has_access_waiting, has_no_renewal, has_access_return
+//     A layout that places none of them gets one block above the order; so
+//     does the membership's line without ^^__item_member_line^^ in the row.
+//
 //   Legacy (kept for backward compat):
 //     __shipping_address — same as __shipping_full_address (or billing fallback)
 //
@@ -9463,6 +9479,7 @@ function pg_ov_layout_flags_named($tree_json)
 //   ^^__item_total^^            line total, formatted
 //   ^^__item_url^^              detail page link (products.address_name)
 //   ^^__item_ship_to^^          per-item shipping address summary (one-liner)
+//   ^^__item_member_line^^      member number and where the membership is open (HTML)
 //
 // Note: while the shop is off (ECOMMERCE) only the order this session has just
 // completed is drawn, without the parts whose endpoints refuse then (cancel,
@@ -9600,6 +9617,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     if (!$order) {
         return $render_not_found();
     }
+
+    // A counter sale belongs to its buyer: its user_id is the cashier.
+    $order['user_id'] = pg_order_rights_user_id($order);
 
     // Order ids are sequential, so an arbitrary visitor must never see an order.
     // Only the logged-in owner, or the visitor whose session just completed
@@ -10315,7 +10335,21 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         'shows_custom_field_1'   => false,
         'shows_custom_field_2'   => false,
         'shows_shipped_quantity' => false,
+        // What the order brought beside its lines (pg_order_view_told_flags()),
+        // set below.
+        'has_new_account'        => false,
+        'has_set_password_link'  => false,
+        'has_access_waiting'     => false,
+        'has_no_renewal'         => false,
+        'has_access_return'      => false,
     );
+    // The account the order opened, access that waits, the membership's line
+    // and the way back to the page the buyer came for.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_order_told.php');
+    $_ov_told = pg_order_view_told($order, $just_completed, !empty($sw_ctx['email']));
+    $_ov_vis_ctx = array_merge($_ov_vis_ctx, pg_order_view_told_flags($_ov_told));
+    // What the layout places no token for stands above the order.
+    pg_transfer_html_into_tree($tree_decoded, pg_order_view_told_html($_ov_told, json_encode($tree_decoded)));
     // A converted classic layout's flags: the order's further columns and
     // the shipped quantities read only when the tree names one.
     $_ov_tree_json = json_encode($tree_decoded);
@@ -10423,6 +10457,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 // Per-item shipping (one-liner; empty for digital products)
                 '__item_ship_to'           => h($item['ship_to']),
                 '__item_preorder_label'    => h($item['preorder_label']),
+                // HTML: the number and a link (pg_order_receipt_member_words()).
+                '__item_member_line'       => isset($_ov_told['members'][(int)$item['id']]) ? $_ov_told['members'][(int)$item['id']] : '',
                 // Whether the item's product form answers and gift cards
                 // have rows (the item form and gift card parts' boxes).
                 '__item_has_form_data'     => !empty($item['has_form_data']) ? '1' : '',
@@ -10592,7 +10628,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         // The key the order lists read outside a list of recipients: the
         // whole order.
         '__ship_to_key'             => '0',
-    );
+    ) + pg_order_view_told_values($_ov_told);
     // The order's allow-listed values (pg_sw_entity_fields('order')), read
     // in one more query only when the tree names one; dates as the widget's
     // other dates read.
@@ -10681,6 +10717,10 @@ function _render_system_widget_membership($tree_json, $widget_id, $cfg = array()
     if (!empty($cfg['redirect_page_id']) && (int)$cfg['redirect_page_id'] > 0) {
         $send_to = _pg_member_page_url($cfg['redirect_page_id']);
     }
+    // A page that refused this visitor goes before that page.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
+    $refused_return = pg_order_sign_in_return(_pg_member_query_path('send_to'), $send_to);
+    if ($refused_return !== '') $send_to = $refused_return;
     if ($send_to === '') $send_to = _pg_member_query_path('send_to');
 
     $login_url = '';

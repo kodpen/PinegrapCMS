@@ -460,3 +460,27 @@ function test_booking_messages_whole_day()
 
 	pg_assert_same('18:00 – 00:00', $evening['time'], 'an evening keeps its times');
 }
+
+// booking.rescheduled says where the booking stood, so a new time and a new
+// staff member can be told apart; both movers hand the row they read.
+function test_booking_messages_rescheduled_names_what_was_before()
+{
+	$row = booking_messages_test_row();
+	$moved = pg_booking_event_payload($row, array('start_at' => '1793343600', 'staff_id' => '4', 'staff_name' => 'Deniz Kaya'));
+
+	pg_assert_same(
+		array('previous_start_at' => '2026-10-30T07:00:00Z', 'previous_staff_id' => 4, 'previous_staff_name' => 'Deniz Kaya'),
+		array_diff_key($moved, pg_booking_event_payload($row)));
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/webhook_payloads.php');
+
+	$events = api_webhook_event_payloads();
+	$fields = array('previous_start_at', 'previous_staff_id', 'previous_staff_name');
+
+	foreach ($fields as $field) {
+		pg_assert_true(isset($events['booking.rescheduled']['fields'][$field], $events['booking.rescheduled']['sample'][$field]), $field);
+		pg_assert_false(isset($events['booking.confirmed']['fields'][$field]), $field . ' is a move\'s alone');
+	}
+
+	pg_assert_contains("pg_booking_changed(\$id, 'rescheduled', true, \$row);", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/booking_manage.php'));
+}

@@ -332,13 +332,41 @@ function pg_cf_contact_is_someone_else($typed, $contact_id, $sql_update)
 }
 
 /**
+ * Whether a form's own contact group is a mailing list: the e-mail
+ * preferences screen shows it, and sending the form asks for its mail.
+ *
+ * @param int $form_group_id the form's own contact group, 0 for none
+ * @return bool
+ */
+function pg_cf_group_is_list($form_group_id)
+{
+    return ((int) $form_group_id > 0)
+        && ((int) db_value("SELECT email_subscription FROM contact_groups WHERE id = '" . (int) $form_group_id . "'") === 1);
+}
+
+/**
+ * The e-mail opt-in a contact made by a submission starts with, as the SET
+ * list of its INSERT: a sign-up to a mailing list is a yes, any other form
+ * starts it off and marked as not asked. A field bound to opt_in that the
+ * visitor answered is written over it.
+ *
+ * @param int $form_group_id the form's own contact group, 0 for none
+ * @return string
+ */
+function pg_cf_new_contact_opt_in_sql($form_group_id)
+{
+    return pg_cf_group_is_list($form_group_id) ? pg_contact_opt_in_sql(true, true, 1) : pg_contact_opt_in_sql(false, true, 0);
+}
+
+/**
  * custom_form.php: whether a contact the submission just made takes the
- * e-mail opt-out of the other contacts with its address. contacts.opt_in
- * starts at 1, so without this an address that turned off all e-mail
- * ("unsubscribe from all", one-click unsubscribe) became a recipient of
- * commercial campaigns again by sending any form, as each submission of a
- * visitor who is not signed in makes a contact of its own. The contact
- * import keeps the opt-out the same way. Left alone when the form asked the
+ * e-mail opt-out of the other contacts with its address. An opt-in field the
+ * visitor did not see can still write a 1, and an address that turned off all
+ * e-mail ("unsubscribe from all", one-click unsubscribe) would become a
+ * recipient of commercial campaigns again by sending the form, as each
+ * submission of a visitor who is not signed in makes a contact of its own.
+ * With the opt-out taken over the new contact is a refusal too, not one
+ * nobody asked. The contact import keeps the opt-out the same way. Left alone when the form asked the
  * opt-in question (the posted answer is the person's) and when the form's
  * own group is a mailing list (the e-mail preferences screen shows it): a
  * sign-up to a list is the person asking for mail again.
@@ -377,8 +405,7 @@ function pg_cf_new_contact_keep_opt_out($contact_id, $opt_in_asked, $form_group_
         return false;
     }
 
-    $sign_up_list = ((int) $form_group_id > 0)
-        && ((int) db_value("SELECT email_subscription FROM contact_groups WHERE id = '" . (int) $form_group_id . "'") === 1);
+    $sign_up_list = pg_cf_group_is_list($form_group_id);
 
     $address_opted_out = (int) db_value(
         "SELECT COUNT(*)

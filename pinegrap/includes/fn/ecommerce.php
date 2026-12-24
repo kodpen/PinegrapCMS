@@ -11318,7 +11318,9 @@ function check_quantity($liveform)
     foreach (pg_cart_price_change_notices((int) ($_SESSION['ecommerce']['order_id'] ?? 0)) as $price_notice) {
         $liveform->add_notice($price_notice);
     }
-    // Get order items that have a minimum or maximum quantity.
+    // Get order items that have a minimum or maximum quantity, or whose
+    // product one account needs only once (access without an end).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_sale.php');
     $order_items = db_items("SELECT
 
             order_items.id,
@@ -11334,6 +11336,8 @@ function check_quantity($liveform)
             products.minimum_quantity,
 
             products.maximum_quantity,
+
+            IF(" . pg_order_access_one_is_enough_sql() . ", 1, 0) AS one_is_enough,
 
             products.name,
 
@@ -11357,9 +11361,12 @@ function check_quantity($liveform)
 
                 OR (products.maximum_quantity != '0')
 
+                OR " . pg_order_access_one_is_enough_sql() . "
+
             )");
     foreach ($order_items as $order_item) {
-        $limit = pg_cart_line_quantity_limit($order_item['quantity'], $order_item['minimum_quantity'], $order_item['maximum_quantity'], $order_item['added_by_offer']);
+        $one_is_enough = !empty($order_item['one_is_enough']);
+        $limit = pg_cart_line_quantity_limit($order_item['quantity'], $order_item['minimum_quantity'], $one_is_enough ? 1 : $order_item['maximum_quantity'], $order_item['added_by_offer']);
         if ($limit['kind'] === '') {
             continue;
         }
@@ -11389,7 +11396,9 @@ function check_quantity($liveform)
             $product_description = lang('an item');
         }
         $vars = array(pg_format_number($limit['quantity'], 0), h($product_description));
-        if ($limit['kind'] === 'fixed') {
+        if ($one_is_enough) {
+            $liveform->add_notice(pg_order_access_one_is_enough_html(($order_item['short_description'] != '') ? $order_item['short_description'] : $product_description));
+        } elseif ($limit['kind'] === 'fixed') {
             $liveform->add_notice(lang(array('string' => 'We\'re sorry, we require a quantity of {var:1} for {var:2}, so we have updated the quantity for you.', 'vars' => $vars)));
         } elseif ($limit['kind'] === 'minimum') {
             $liveform->add_notice(lang(array('string' => 'We\'re sorry, we require a minimum quantity of {var:1} for {var:2}, so we have increased the quantity for you.', 'vars' => $vars)));
