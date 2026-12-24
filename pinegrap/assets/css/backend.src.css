@@ -6549,6 +6549,32 @@ body.toolbar {
   height: 40px;
   border-radius: 12px;
 }
+/* Values a connection of the person's offers for the open screen, between
+   the talk and the writing box: seen wherever the talk is scrolled to, and
+   never so tall that the talk is gone. */
+.pg-assistant-outside {
+  flex: none;
+  max-height: 50%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 12px;
+}
+.pg-assistant-outside[hidden] {
+  display: none;
+}
+/* One that is over: its Close in the corner, clear of its first line. */
+.pg-assistant-outside-card {
+  position: relative;
+}
+.pg-assistant-outside-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+.pg-assistant-outside-card .pg-assistant-card-title,
+.pg-assistant-outside-card > .pg-assistant-card-done {
+  padding-right: 32px;
+}
 /* The writing box: one rounded box, always in reach. */
 .pg-assistant-foot {
   flex: none;

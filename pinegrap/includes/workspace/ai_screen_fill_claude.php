@@ -111,20 +111,22 @@ function ws_claude_fill_refusal($why)
  * item that says anything else (a screen, a person) or leaves its value out
  * is refused, never read as an empty value. Pure.
  *
- * @param mixed $fill
+ * @param mixed  $fill
+ * @param string $name    the field's name in the call
+ * @param string $nothing what did not happen
  * @return string
  */
-function ws_claude_fill_shape($fill)
+function ws_claude_fill_shape($fill, $name = 'fill', $nothing = 'Nothing was posted.')
 {
-    $wrong = 'fill is a list of objects with key and value and nothing else';
+    $wrong = $name . ' is a list of objects with key and value and nothing else';
 
     if (!is_array($fill) || !$fill || (array_values($fill) !== $fill)) {
-        return $wrong . '. Nothing was posted.';
+        return $wrong . '. ' . $nothing;
     }
 
     foreach ($fill as $index => $one) {
         if (!is_array($one) || (count($one) !== 2) || !is_string($one['key'] ?? null) || !array_key_exists('value', $one) || ($one['value'] === null)) {
-            return $wrong . ': item ' . ($index + 1) . ' is not. Nothing was posted.';
+            return $wrong . ': item ' . ($index + 1) . ' is not. ' . $nothing;
         }
     }
 
@@ -293,13 +295,14 @@ function ws_claude_fill_fields($row)
 /**
  * How a value is written, by its field's type. Pure.
  *
+ * @param string[] $but types left out
  * @return string
  */
-function ws_claude_fill_types_text()
+function ws_claude_fill_types_text($but = array())
 {
     $kinds = array();
 
-    foreach (ws_ai_fill_types() as $type => $words) {
+    foreach (array_diff_key(ws_ai_fill_types(), array_flip($but)) as $type => $words) {
         $kinds[] = $type . ': ' . $words;
     }
 

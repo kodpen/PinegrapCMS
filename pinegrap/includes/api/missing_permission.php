@@ -25,11 +25,12 @@ require_once(dirname(__FILE__) . '/scopes.php');
 // The permissions a caller of $kind (oauth, device or server) can never be
 // given, so no answer sends a person to tick them: a subscription's
 // permission is not handed out by sign-in (pg_oauth_ceiling()), and a
-// person's own plans and a reply in a person's name are no application key's.
+// person's own plans, the screen they have open and a reply in a person's name
+// are no application key's.
 function api_missing_never($kind) {
 
 	return ($kind === 'server')
-		? array('workspace:personal_plans', 'forms:reply')
+		? array('workspace:personal_plans', 'workspace:screen', 'forms:reply')
 		: array('webhooks:manage');
 
 }
