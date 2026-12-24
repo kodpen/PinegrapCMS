@@ -10,9 +10,10 @@ module: order_page_facts
 - The custom layout gets the same list in `$recipient['shipping_tracking_numbers']`: `number`, `carrier_name`, `url` for each parcel. A row without a number is no parcel; a cart has none.
 - Symptom (#19431): a parcel sent with another carrier than its shipping method's was linked to the method's carrier, which did not know the number.
 
-## Does a custom layout saved earlier follow?
-- No. It holds its own copy of the template, which calls `get_shipping_tracking_url()` with the address's shipping method. It works as before; to follow the row it prints `$shipping_tracking_number['url']` instead.
-- The layout converter (`_pg_lc_view_order_map()`) knows both forms.
+## Does a custom layout follow?
+- A page on the custom layout nobody edited reads the shipped template (`includes/templates/view_order.php`), so it follows.
+- A layout edited and saved earlier is the site's own file: it still calls `get_shipping_tracking_url()` with the address's shipping method and works as before. To follow the row it prints `$shipping_tracking_number['url']` instead.
+- The layout converter (`_pg_lc_view_order_map()`) knows both forms by their exact text: a changed parcel line in the template needs its entry there.
 
 ## What do the other places a buyer meets a parcel number do?
 - Order View widget and the shipping e-mail: `pg_shipment_view()` with the method's code, the same rule.
