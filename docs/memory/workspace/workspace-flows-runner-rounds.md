@@ -7,6 +7,10 @@ description: What drives a flow run and how late it can be; runner rounds (#3473
 - `ws_scheduled_run()` calls `ws_flow_advance()` from `ws_tick`, `job.php` and `workspace_recurring_job.php` (`automation-flows-gate.md`); a start by hand or by the API advances at once.
 - A due Wait waits at most for the next job tick or open screen; a task box is looked at hourly too (`WS_FLOW_RECHECK`); events wake waiting boxes and end leaving runs (`ws_events_process()`).
 
+## In what order are the waiting boxes looked at? (#19185)
+- A box whose own moment has come (a Wait, the next try, sending hours, a deadline) goes before the hourly looks at open tasks and approvals; the hourly looks go on in batches while the call has time left, and one flow's many open tasks do not hold another flow's back.
+- Before, one call looked at 20 boxes, oldest first: with 600 open tasks a Wait that had ended was carried on half an hour late, though the call had used 14 ms of its 25 seconds.
+
 ## How does one call share its boxes? (`ws_flow_advance_boxes()`)
 - Batches of ready boxes, oldest first; a round gives each run at most `WS_FLOW_BOXES_PER_RUN` (3), then the run goes in `$full` and later batches leave it out.
 - When no run under its share has a box to start and some run had its share, a new round clears `$full` and the counts; a batch starting nothing with `$full` empty ends the call.
