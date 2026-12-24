@@ -81,6 +81,16 @@ function api_reports_sales($params) {
 
 	$joins = $carts ? api_reports_sales_cart_joins($from, $to, pg_order_item_active_sql('cart_items')) : '';
 
+	$group_by = isset($params['group_by']) ? (string)$params['group_by'] : '';
+
+	// Grouped by something else than time, the whole window is one period: its
+	// figures are the totals.
+	if ($group_by !== '') {
+
+		$period = "''";
+
+	}
+
 	// One row past the most an answer carries tells a window that holds more
 	// apart from one that holds exactly that many.
 	$rows = api_rows("SELECT " . $period . " AS period,
@@ -94,13 +104,17 @@ function api_reports_sales($params) {
 
 	// What each order of the window sold in gift cards, by the period it falls
 	// in; nothing is read for a window the answer refuses.
+	$sales = array();
+
 	$cards = array();
 
 	if (count($rows) <= $max) {
 
 		require_once(PG_FUNCTIONS_DIR . '/includes/fn/gift_card_sales.php');
 
-		$cards = api_reports_sales_cards(pg_gift_card_sales("SELECT orders.id FROM orders " . $where), $interval);
+		$sales = pg_gift_card_sales("SELECT orders.id FROM orders " . $where);
+
+		$cards = ($group_by !== '') ? array('' => array_sum(array_column($sales, 'sold'))) : api_reports_sales_cards($sales, $interval);
 
 	}
 
@@ -127,15 +141,26 @@ function api_reports_sales($params) {
 
 	}
 
+	$grouped = array('groups' => array(), 'groups_left_out' => 0);
+
+	if ($group_by !== '') {
+
+		$grouped = api_reports_sales_grouped($group_by, $where, $joins, $carts, $sales, isset($params['limit']) ? (int)$params['limit'] : 50);
+
+	}
+
 	api_ok(array(
 		'from'     => api_time($from),
 		'to'       => api_time($to),
-		'interval' => ($interval === 'month') ? 'month' : 'day',
+		'interval' => ($group_by !== '') ? null : (($interval === 'month') ? 'month' : 'day'),
+		'group_by' => ($group_by !== '') ? $group_by : null,
 		'statuses' => $statuses,
 		// Minor units, like every other amount this API reports, and the code
 		// is on /meta beside the rest of the store's money settings.
 		'totals'   => $tally['totals'],
-		'periods'  => $tally['periods']
+		'periods'  => ($group_by !== '') ? array() : $tally['periods'],
+		'groups'   => $grouped['groups'],
+		'groups_left_out' => $grouped['groups_left_out']
 	));
 
 }
@@ -166,6 +191,391 @@ function api_reports_sales_where($statuses, $from, $to) {
 	}
 
 	return $where;
+
+}
+
+// The values of group_by and the Order Report's levels each stands for, the
+// first level first. No level that names a person or a card is here. Pure.
+function api_reports_sales_levels() {
+
+	return array(
+		'offer'           => array('offer'),
+		'offer_code'      => array('special_offer_code'),
+		'referral_source' => array('referral_source_code'),
+		'payment_method'  => array('payment_method'),
+		'country'         => array('billing_country'),
+		'region'          => array('billing_country', 'billing_state'),
+		'currency'        => array('currency_code'),
+		'status'          => array('order_status'),
+		'utm_source'      => array('utm_source'),
+		'utm_medium'      => array('utm_medium'),
+		'utm_campaign'    => array('utm_campaign'),
+		'utm_term'        => array('utm_term'),
+		'utm_content'     => array('utm_content')
+	);
+
+}
+
+// The sales of a window by one of those values, filed as the Order Report
+// files them: an order of two offers stands under both, and spellings that
+// differ by case are one group. The database adds up by the exact stored
+// bytes, because its collation would also join Çorum and Corum, which the
+// report keeps apart; pg_order_report_group_keys() joins the rest.
+//
+// A row holds one currency, the one its orders were charged in, so a group
+// sold in two is two rows; base_total and base_net_sales read each order at
+// its own rate. $limit counts the groups that have a value, the largest first;
+// what is past it comes as a rest row for each currency.
+//
+// $where and $joins pick and read the orders as api_reports_sales() does,
+// $sales is pg_gift_card_sales() of the same orders.
+function api_reports_sales_grouped($group_by, $where, $joins, $carts, $sales, $limit) {
+
+	$levels = api_reports_sales_levels()[$group_by];
+
+	$by_offer = ($levels === array('offer'));
+
+	$charged = pg_order_charged_ready() ? 'orders.charged_currency' : "''";
+
+	$values = array();
+
+	foreach ($levels as $level) {
+
+		$values[] = $by_offer ? 'offer_marks.offer_id' : pg_order_report_level_column($level);
+
+	}
+
+	// The offers of the picked orders, a row an order and offer.
+	$marks = function($picked) use ($by_offer) {
+
+		return $by_offer ? 'LEFT JOIN (' . pg_order_report_offer_marks_sql($picked, pg_order_item_active_sql()) . ') AS offer_marks ON offer_marks.order_id = orders.id' : '';
+
+	};
+
+	$sums = 'COUNT(*) AS orders';
+
+	foreach (api_reports_sales_figures($carts) as $name => $expr) {
+
+		$sums .= ', SUM(' . $expr . ') AS ' . $name;
+
+		if (in_array($name, array('subtotal', 'discount', 'total'), true)) {
+
+			$sums .= ', SUM(' . pg_order_base_sql($expr) . ') AS base_' . $name;
+
+		}
+
+	}
+
+	$select = array();
+
+	$group = array();
+
+	foreach ($values as $number => $value) {
+
+		$select[] = 'MIN(' . $value . ') AS level_' . $number;
+
+		$group[] = $by_offer ? $value : 'CAST(' . $value . ' AS BINARY)';
+
+	}
+
+	$picked = 'SELECT orders.id FROM orders ' . $where;
+
+	// In the order the orders were placed, so a group is named by its first
+	// order's spelling, as on the screen.
+	$rows = api_rows('SELECT ' . implode(', ', $select) . ', MIN(' . $charged . ') AS charged, MIN(orders.id) AS first_id, ' . $sums . '
+		FROM orders ' . $marks($picked) . ' ' . $joins . '
+		' . $where . '
+		GROUP BY ' . implode(', ', $group) . ', ' . $charged . '
+		ORDER BY first_id ASC');
+
+	$groups = array();
+
+	$index = array();
+
+	$place = function($row) use ($levels, &$groups, &$index) {
+
+		$names = array();
+
+		foreach (array_keys($levels) as $number) {
+
+			$names[] = trim((string)$row['level_' . $number]);
+
+		}
+
+		$key = implode('/', pg_order_report_group_keys($index, $names));
+
+		if (!isset($groups[$key])) {
+
+			$groups[$key] = array('names' => $names, 'rows' => array());
+
+		}
+
+		return $key;
+
+	};
+
+	foreach ($rows as $row) {
+
+		api_reports_sales_group_add($groups[$place($row)]['rows'], $row);
+
+	}
+
+	// The gift cards the orders sold, each in the groups its order stands in.
+	$card_groups = array();
+
+	foreach (array_chunk(array_keys($sales), 500) as $chunk) {
+
+		$in = 'WHERE orders.id IN (' . implode(',', array_map('intval', $chunk)) . ')';
+
+		$select = array('orders.id', $charged . ' AS charged');
+
+		foreach ($values as $number => $value) {
+
+			$select[] = $value . ' AS level_' . $number;
+
+		}
+
+		foreach (api_rows('SELECT ' . implode(', ', $select) . ' FROM orders ' . $marks('SELECT orders.id FROM orders ' . $in) . ' ' . $in) as $row) {
+
+			$key = $place($row);
+
+			$sale = $sales[(int)$row['id']];
+
+			api_reports_sales_group_add($groups[$key]['rows'], array('charged' => $row['charged'], 'gift_cards_sold' => $sale['sold_charged'], 'base_gift_cards_sold' => $sale['sold']));
+
+			$card_groups[(int)$row['id']][$key] = (string)$row['charged'];
+
+		}
+
+	}
+
+	$groups = api_reports_sales_group_names($group_by, $groups);
+
+	uasort($groups, function($a, $b) {
+
+		if ($a['known'] !== $b['known']) {
+
+			return $a['known'] ? -1 : 1;
+
+		}
+
+		return ($b['base_total'] <=> $a['base_total']) ?: strnatcasecmp($a['name'], $b['name']);
+
+	});
+
+	$known = array_filter($groups, function($group) {
+
+		return $group['known'];
+
+	});
+
+	$left = array_slice($known, max(1, (int)$limit), null, true);
+
+	$out = array();
+
+	foreach (array_diff_key($groups, $left) as $group) {
+
+		$out = array_merge($out, api_reports_sales_group_rows($group, false));
+
+	}
+
+	if ($left) {
+
+		$rest = array();
+
+		if ($by_offer) {
+
+			// Two offers left out can hold the same order, which the rest
+			// counts once: it is added up from the orders again.
+			$kept = array(0);
+
+			foreach (array_diff_key($known, $left) as $group) {
+
+				$kept[] = (int)$group['names'][0];
+
+			}
+
+			$rows = api_rows('SELECT MIN(' . $charged . ') AS charged, ' . $sums . '
+				FROM orders ' . $joins . '
+				' . $where . '
+					AND orders.id IN (SELECT left_marks.order_id
+						FROM (' . pg_order_report_offer_marks_sql($picked, pg_order_item_active_sql()) . ') AS left_marks
+						WHERE left_marks.offer_id NOT IN (' . implode(',', $kept) . '))
+				GROUP BY ' . $charged);
+
+			foreach ($rows as $row) {
+
+				api_reports_sales_group_add($rest, $row);
+
+			}
+
+			foreach ($card_groups as $id => $keys) {
+
+				if (array_intersect_key($keys, $left)) {
+
+					api_reports_sales_group_add($rest, array('charged' => reset($keys), 'gift_cards_sold' => $sales[$id]['sold_charged'], 'base_gift_cards_sold' => $sales[$id]['sold']));
+
+				}
+
+			}
+
+		} else {
+
+			foreach ($left as $group) {
+
+				foreach ($group['rows'] as $currency => $figures) {
+
+					api_reports_sales_group_add($rest, array('charged' => $currency) + $figures);
+
+				}
+
+			}
+
+		}
+
+		$out = array_merge($out, api_reports_sales_group_rows(array('group' => null, 'name' => lang('Other'), 'country' => null, 'rows' => $rest), true));
+
+	}
+
+	return array('groups' => $out, 'groups_left_out' => count($left));
+
+}
+
+// Adds a row of sums to a group's figures of the currency it was charged in;
+// an order without one was charged in the base currency. Pure.
+function api_reports_sales_group_add(&$rows, $sums) {
+
+	$currency = pg_order_currency_code($sums['charged']);
+
+	$currency = ($currency === '') ? pg_order_currency_code(BASE_CURRENCY_CODE) : $currency;
+
+	if (!isset($rows[$currency])) {
+
+		$rows[$currency] = array_fill_keys(array_merge(array('orders'), array_keys(api_reports_sales_figures(false)),
+			array('gift_cards_sold', 'base_total', 'base_subtotal', 'base_discount', 'base_gift_cards_sold')), 0);
+
+	}
+
+	foreach ($rows[$currency] as $name => $value) {
+
+		$rows[$currency][$name] = $value + (int)($sums[$name] ?? 0);
+
+	}
+
+}
+
+// The groups with what they answer as (group, name, country), whether they
+// have a value at all, and their total in base currency.
+function api_reports_sales_group_names($group_by, $groups) {
+
+	$offers = array();
+
+	if ($group_by === 'offer') {
+
+		$ids = array();
+
+		foreach ($groups as $group) {
+
+			$ids[] = $group['names'][0];
+
+		}
+
+		$numbers = array_filter(array_map('intval', $ids));
+
+		$offers = pg_order_report_offer_names($ids, $numbers ? api_rows('SELECT id, code, description FROM offers WHERE id IN (' . implode(',', $numbers) . ')') : array());
+
+	}
+
+	$levels = api_reports_sales_levels()[$group_by];
+
+	$countries = ($levels[0] === 'billing_country') ? pg_report_view_country_names() : array();
+
+	foreach ($groups as $key => $group) {
+
+		$value = $group['names'][count($levels) - 1];
+
+		$country = ($levels[0] === 'billing_country') ? $group['names'][0] : '';
+
+		$known = (implode('', $group['names']) !== '');
+
+		if ($group_by === 'offer') {
+
+			$name = $offers[$value] ?? $value;
+
+		} elseif ($country === '') {
+
+			$name = pg_order_report_level_name($value, $levels[count($levels) - 1]);
+
+		} else {
+
+			$name = pg_report_view_country_name('billing_country', $country, $countries);
+
+			if (($group_by === 'region') && ($value !== '')) {
+
+				$name = $value . ', ' . $name;
+
+			}
+
+		}
+
+		$groups[$key] += array(
+			// A known country without a state is a region of its own, so its
+			// value is '' and not null.
+			'group'      => $known ? $value : null,
+			'name'       => $name,
+			'country'    => ($country !== '') ? $country : null,
+			'known'      => $known,
+			'base_total' => array_sum(array_column($group['rows'], 'base_total'))
+		);
+
+	}
+
+	return $groups;
+
+}
+
+// A group's rows of the answer, one a currency, the largest in base currency
+// first. Pure.
+function api_reports_sales_group_rows($group, $rest) {
+
+	$rows = array();
+
+	foreach ($group['rows'] as $currency => $figures) {
+
+		$row = array(
+			'group'    => $group['group'],
+			'name'     => $group['name'],
+			'country'  => $group['country'],
+			'currency' => (string)$currency,
+			'rest'     => $rest,
+			'orders'   => $figures['orders']
+		);
+
+		foreach (array_keys(api_reports_sales_figures(false)) as $name) {
+
+			$row[$name] = api_money($figures[$name]);
+
+		}
+
+		$row['gift_cards_sold'] = api_money($figures['gift_cards_sold']);
+
+		$row['net_sales'] = $row['subtotal'] - $row['discount'] - $row['gift_cards_sold'];
+
+		$row['base_total'] = api_money($figures['base_total']);
+
+		$row['base_net_sales'] = api_money($figures['base_subtotal'] - $figures['base_discount'] - $figures['base_gift_cards_sold']);
+
+		$rows[] = $row;
+
+	}
+
+	usort($rows, function($a, $b) {
+
+		return ($b['base_total'] <=> $a['base_total']) ?: strcmp($a['currency'], $b['currency']);
+
+	});
+
+	return $rows;
 
 }
 
@@ -418,10 +828,22 @@ function api_sales_report_schema() {
 	return array(
 		'from'     => 'string?',
 		'to'       => 'string?',
-		'interval' => 'string',
+		'interval' => 'string?',
+		'group_by' => 'string?',
 		'statuses' => 'string[]',
 		'totals'   => $figures,
-		'periods'  => array(array_merge(array('period' => 'string'), $figures))
+		'periods'  => array(array_merge(array('period' => 'string'), $figures)),
+		'groups'   => array(array_merge(array(
+			'group'    => 'string?',
+			'name'     => 'string',
+			'country'  => 'string?',
+			'currency' => 'string',
+			'rest'     => 'boolean'
+		), $figures, array(
+			'base_total'     => 'integer',
+			'base_net_sales' => 'integer'
+		))),
+		'groups_left_out' => 'integer'
 	);
 
 }
