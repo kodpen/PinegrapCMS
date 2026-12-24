@@ -3674,6 +3674,12 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             return $refuse(lang(array('string' => 'A {var:1} takes the actions {var:2}.', 'vars' => array($type, implode(', ', $types[$type]['actions'])))));
         }
 
+        // "500-BLK" is not record 500. The site's settings are one row, whatever
+        // id came with them.
+        if (($type !== 'setting') && !in_array($change['id'] ?? null, array(null, ''), true) && !pg_is_whole_number($change['id'])) {
+            return $refuse(lang(array('string' => '{var:1} must be a whole number.', 'vars' => 'id')));
+        }
+
         $record_id = (int) ($change['id'] ?? 0);
 
         // The new record's name within the list (change_new.php).

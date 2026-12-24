@@ -963,6 +963,8 @@ function pg_comment_delete_record_thread($form_id)
                     @unlink(FILE_DIRECTORY_PATH . '/' . basename((string) $file['name']));
                 }
 
+                pg_image_derivative_forget(array($file['id']));
+
                 $deleted[] = (string) $file['name'];
             } else {
                 _pg_comment_db_failed();
