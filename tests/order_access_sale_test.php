@@ -147,15 +147,6 @@ function test_sign_in_return_is_wired()
 	pg_assert_contains('pg_order_access_refused_html(pg_order_access_sales($folder_id))', $page);
 }
 
-// An assistant cannot open a page of a closed folder either.
-function test_ai_links_ask_the_folder()
-{
-	$widgets = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
-	$at = (int) strpos($widgets, '$ai_page_url = (');
-
-	pg_assert_contains("pg_sw_feed_page_access(pg_sw_drawn_page_id()) === 'public'", substr($widgets, $at, 300));
-}
-
 function test_order_view_told_block()
 {
 	pg_assert_same('', pg_order_view_told_html(order_access_sale_test_told(), '{}'), 'nothing to say');

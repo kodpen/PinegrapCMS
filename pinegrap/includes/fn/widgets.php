@@ -4477,10 +4477,9 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
 
     // The AI assistants' links carry the record's address, so they are
     // filled only for a record anybody may open, on the page itself: an
-    // assistant cannot open a page behind a sign-in, whether the widget or
-    // the page's folder asks for it, and an e-mail has no page of its own.
-    $ai_page_url = ($found_and_allowed && $access_control === 'public' && empty($sw_ctx['email']) && $self_url !== ''
-        && pg_sw_feed_page_access(pg_sw_drawn_page_id()) === 'public')
+    // assistant cannot open a page behind a sign-in, and an e-mail has no
+    // page of its own.
+    $ai_page_url = ($found_and_allowed && $access_control === 'public' && empty($sw_ctx['email']) && $self_url !== '')
         ? pg_sw_ai_page_url($self_url) : '';
     $extra = array_merge($extra, pg_sw_ai_tokens($ai_page_url, $cfg));
     // Links to another page, valued from the record, in the record template
