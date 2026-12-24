@@ -1225,7 +1225,36 @@ function api_users_delete($params) {
 
 	$row = api_user_writable_row_or_fail($id, $owner);
 
-	api_dry_run_stop('deleted', 'user', array('id' => $id));
+	// The subscriptions go on being charged after the account is gone, so
+	// they are named; only the field cancels them first.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
+
+	$running = pg_user_running_subscription_ids($id);
+
+	if (!empty($params['cancel_subscriptions'])) {
+
+		// The scope of POST /customers/{id}/subscriptions/{subscription_id}/cancel.
+		api_require_scope('customers:write');
+
+	}
+
+	api_dry_run_stop('deleted', 'user', array('id' => $id, 'running_subscriptions' => $running));
+
+	if (!empty($params['cancel_subscriptions'])) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/customers.php');
+
+		$cancelled = pg_user_cancel_subscriptions(api_subscription_move_detail($app), $running);
+
+		if ($cancelled['reason'] !== '') {
+
+			api_fail(409, 'subscription_move_refused', pg_user_cancel_refused_text((string)$row['user_username'], $cancelled));
+
+		}
+
+		$running = pg_user_running_subscription_ids($id);
+
+	}
 
 	pg_user_delete($id, (int) $owner['id']);
 
@@ -1240,6 +1269,6 @@ function api_users_delete($params) {
 		'role'     => $row['user_role']
 	)));
 
-	api_ok(array('id' => $id, 'deleted' => true));
+	api_ok(array('id' => $id, 'deleted' => true, 'running_subscriptions' => $running));
 
 }

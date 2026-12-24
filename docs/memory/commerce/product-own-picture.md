@@ -8,16 +8,17 @@ module: product_own_picture
 - The main picture (`products.image_name`) or a row of the gallery (`products_images_xref`) that is no placeholder: a file of the folder "Product placeholders" (`product-placeholder-picture.md`). A placeholder as the main picture with a real one in the gallery is a picture.
 - Not the product group's: the cart, the order, a list of products and the feeds draw the product's alone. A variant is not told for nothing, as a new variant without pictures gets copies of its set's (`pg_catalog_variant_set_create()`).
 - An attribute and its options have no pictures.
-- A name whose file is gone from the File Manager still counts: `image_name` may also be an address on another site, so it is not looked up among the files.
+- A name whose file was deleted is no picture, an address on another site is one (`product-picture-deleted.md`).
 
 ## Which function answers?
-- `pg_product_no_picture_sql()` (`includes/fn/product_own_picture.php`) is the one condition on `products`. The list's view reads it with `enabled = '1'`; `pg_products_without_picture($ids)` reads it for some products.
-- `pg_product_pictures_none($names)` answers for pictures a product is about to get.
+- `pg_product_no_picture_sql()` (`includes/fn/product_own_picture.php`) is the one condition on `products`. The list's view reads it with `enabled = '1'`; `pg_products_picture_missing($ids)` reads it for some products (the SEO check too) and says `none` or `gone`.
+- `pg_product_pictures_missing($names)` answers the same for pictures a product is about to get. The test holds both to one table of cases.
 - The tiles are a subquery too, `pg_product_placeholder_names_sql()`.
 
 ## What does it cost?
 - `products_images_xref` and `files.folder` have no index. The subqueries name nothing of the outer row, so each table is read once and hashed; a correlated EXISTS would read the gallery again for every product. Do not rewrite it as one.
-- Measured on MariaDB 10.11 with 50,000 products, 90,000 gallery rows and 65,000 files: 0.1 s for the count.
+- The files are joined by their indexed name; `IN (every file's name)` took three times as long.
+- Measured on MariaDB 10.11 (50,000 products, 90,000 gallery rows, 65,000 files): 0.5 s for the count, 0.2 s for a page of 100, 0.5 s for 500 products by id, 1.5 s for the nightly SEO look. The condition before it, which did not look at the files, took 0.7 to 0.9 s on the same machine.
 
 ## Where is it said?
 - Edit Product: a warning over the form each time it opens, with "Add a picture" down to the Pictures card (`#pg_pb_sec_images`).

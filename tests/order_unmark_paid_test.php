@@ -246,6 +246,7 @@ function test_order_payment_undo_question()
 	pg_assert_same(0, pg_order_payment_undo_cancel_days($old, 30, $now), 'not old enough');
 	pg_assert_same(0, pg_order_payment_undo_cancel_days(array('erp_invoice_id' => 5) + $old, 7, $now), 'invoiced');
 	pg_assert_same(0, pg_order_payment_undo_cancel_days(array('erp_on_account' => 1) + $old, 7, $now), 'on account');
+	pg_assert_same(0, pg_order_payment_undo_cancel_days(array('erp_invoiced_outside' => 1) + $old, 7, $now), 'invoiced outside Pinegrap');
 }
 
 function test_order_unpaid_log_text()

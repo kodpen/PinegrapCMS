@@ -23,6 +23,7 @@ validate_calendars_access($user);
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_waits.php');
 $liveform = new liveform('add_calendar_event');
 
 // if the form was not just submitted
@@ -313,6 +314,9 @@ if (!$_POST) {
             $result = db_q($query, array((string) $calendar_event_id, (string) $calendar_event_location['id'])) or output_error('Query failed.');
         }
     }
+
+    // Those who may publish read in the bell that it waits.
+    pg_calendar_event_waits_saved($calendar_event_id, $user);
 
     // Translate on save: the event's texts go to the engine.
     pg_tr_owner_auto_saved('calendar_event', (int) $calendar_event_id, (int) $user['id']);

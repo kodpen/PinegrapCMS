@@ -53,6 +53,7 @@ if ($bulk_gone_text !== '') {
 if ($user_ids) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
     $number_of_users = 0;
+    $number_of_cancelled = 0;
     $left_behind = array();
     $closed_texts = array();
     $deleted_addresses = array();
@@ -87,6 +88,24 @@ if ($user_ids) {
             // administrator cannot sign in, so it does not count as another
             // one. Asked per user, after the deletions before it.
             if (($user_role != 0) || !pg_user_is_last_admin($user_id)) {
+                // The switch in the question: the person's subscriptions are
+                // cancelled first; when one of them goes on, the account
+                // stays and the next one is taken.
+                if (($_POST['cancel_subscriptions'] ?? '') === '1') {
+                    $cancelled = pg_user_cancel_subscriptions(pg_subscription_operator_detail($user), pg_user_running_subscription_ids($user_id));
+
+                    foreach ($cancelled['notes'] as $cancel_note) {
+                        $liveform_view_users->add_warning(h($cancel_note));
+                    }
+
+                    if ($cancelled['reason'] !== '') {
+                        $liveform_view_users->add_error(h(pg_user_cancel_refused_text($row['user_username'], $cancelled)));
+                        continue;
+                    }
+
+                    $number_of_cancelled += $cancelled['cancelled'];
+                }
+
                 // What is closed with the account is said by the deletion.
                 $left_behind[] = array_diff_key(pg_user_left_behind($user_id), array('flows' => 0, 'waiting' => 0));
                 $closed = pg_user_delete($user_id, (int) $user['id']);
@@ -112,6 +131,10 @@ if ($user_ids) {
 
         log_activity($users_deleted_text, $_SESSION['sessionusername']);
         $liveform_view_users->add_notice($users_deleted_text);
+
+        if ($number_of_cancelled > 0) {
+            $liveform_view_users->add_notice(h(pg_user_cancelled_text($number_of_cancelled)));
+        }
 
         foreach ($closed_texts as $closed_text) {
             $liveform_view_users->add_notice(h($closed_text));

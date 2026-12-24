@@ -1,12 +1,13 @@
 ---
 name: rich-text-profiles
-description: pg_sanitize_rich_text() profiles: visitor (default, site output) drops class, layout styles and outside images and marks links ugc; staff keeps the shared allow-list; which callers pass staff.
+description: pg_sanitize_rich_text() profiles: visitor (default, site output), staff (the shared allow-list), editor (staff with marks as typed); what each drops and who passes which.
 module: editor
 ---
 
 ## Which profiles does `pg_sanitize_rich_text($content, $profile)` have?
-- One allow-list (`includes/fn/editor.php`): script-like elements, event handlers, id/name/data-*, `javascript:`/`data:` addresses and CSS with `url()`/`expression` go in both.
+- One allow-list (`includes/fn/editor.php`): script-like elements, event handlers, data-*, `javascript:`/`data:` addresses and CSS with `url()`/`expression` go in all. An `id` (or an `<a name>`) is printed under the prefix `t-` ([[rich-text-marks]]).
 - `'staff'`: that allow-list, unchanged (class, any safe style, rel, outside images stay).
+- `'editor'`: `staff` with marks and the links to them as typed; for the staff's editor and what staff store, never printed.
 - `'visitor'` (the default; an unknown name is visitor too) adds:
   - `class` removed (no Bootstrap `fixed-top`, `position-fixed` overlays).
   - `style` rebuilt from text formatting only (`_pg_rich_text_visitor_style()`): colour, background colour, font, text align/decoration/transform/indent, line height, vertical align, left/right margin and padding (editor indent), list style, direction, border. Position, z-index, display, width/height and the rest drop; so do negative lengths and viewport units (vw, vh, vmin, vmax). No declaration left: no attribute.
@@ -16,12 +17,13 @@ module: editor
 - Decided by the owner on 2026-10-28 (security audit item 8, `workflow/decisions-made-product-39.md`): visitor HTML could restyle or cover the page and call outside servers.
 
 ## Who passes which profile?
-- Staff: `edit_field.php` and `view_fields.php` (information text), `includes/api/resources/calendars.php` (API event description), `edit_submitted_form.php` (below).
+- Staff: `edit_field.php` and `view_fields.php` (information text), `includes/api/resources/calendars.php` (API event description).
+- Editor: Edit Submitted Form (below), a record's older version, an imported record.
 - Everything printed on the site or stored from a visitor keeps the default: designed and classic forms, cart/express order fields, form item/list views, confirmation screen, widget tokens, signatures.
 - A new panel screen that prints staff-written HTML passes `'staff'`; a site screen never does.
 
 ## What does the submitted form editor do with a stored value?
-- `edit_submitted_form.php` runs a rich text area's stored string through the staff profile before `prepare_rich_text_editor_content_for_output()`. It covers `standard` rows that were never filtered: answers saved before the field became rich text, and API writes. Symptom fixed: such a row loaded raw into the staff editor, which parses it as HTML.
+- `edit_submitted_form.php` runs a rich text area's stored string through the `'editor'` profile before `prepare_rich_text_editor_content_for_output()`. It covers `standard` rows that were never filtered: answers saved before the field became rich text, and API writes. Symptom fixed: such a row loaded raw into the staff editor, which parses it as HTML.
 - The staff save path (`includes/forms/submitted_form_form.php`) is unchanged.
 - A video put in with the media button was saved, printed nowhere, and gone with the next save, without a word. The screen offers no media button now (`get_wysiwyg_editor_code()`, `$media` false) and says under the editor what the site leaves out (#19344).
 

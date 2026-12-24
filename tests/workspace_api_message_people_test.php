@@ -114,6 +114,10 @@ function test_ws_api_message_read_receipts()
 	pg_assert_same(array_keys(ws_api_message_read_receipt_schema()), array_keys($shown['read'][0]));
 	pg_assert_same(4, $shown['read'][0]['user_id']);
 	pg_assert_true(is_string($shown['read'][0]['read_at']), 'when it was read');
+	pg_assert_same(false, $shown['read'][0]['before_change']);
+
+	$older = ws_api_message_read_receipts(array('read' => array(array('id' => 4, 'name' => 'Ayla', 'at' => 1700000000, 'before_change' => true))));
+	pg_assert_same(true, $older['read'][0]['before_change'], 'a receipt older than the last edit');
 	pg_assert_same(array(array('user_id' => 5, 'name' => 'Bora')), $shown['unread']);
 }
 

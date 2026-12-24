@@ -33,7 +33,18 @@ if (pg_list_edit_requested()) {
         return ((int) $user['role'] < 3) || (($user['manage_forms'] ?? false) == true);
     });
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_meanwhile.php');
+    $stored_editor = db_value("SELECT user.user_username FROM forms INNER JOIN user ON user.user_id = forms.form_editor_user_id WHERE forms.id = '" . (int) $edit['id'] . "'");
+
     $saved = pg_submitted_form_quick_update($edit['user'], $edit['id'], $edit['field'], $edit['value'], $_GET['list_tab'] ?? '');
+
+    // Said beside the saved cell: a form editor somebody gave since the list
+    // was drawn has just been replaced.
+    $replaced_notice = ($saved['ok'] ?? false) ? pg_submitted_form_quick_replaced_notice($edit['field'], $edit['was'], (string) $stored_editor, (string) ($saved['value'] ?? '')) : '';
+
+    if ($replaced_notice !== '') {
+        $saved['notice'] = $replaced_notice;
+    }
 
     pg_list_edit_reply($saved, ($saved['ok'] ?? false) ? 200 : (((($saved['code'] ?? '') === 'denied')) ? 403 : 422));
 }

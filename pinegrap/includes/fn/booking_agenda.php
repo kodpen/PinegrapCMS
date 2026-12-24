@@ -919,14 +919,17 @@ function pg_booking_agenda_list_row(array $row, array $staff, $deposit = '')
 
 /**
  * The customer card of a booking: the contact with the booking's e-mail
- * address, else the linked account's contact; 0 when there is none.
+ * address, of several the person it names (pg_contact_of_person()), else the
+ * linked account's contact; 0 when there is none.
  *
  * @param array $booking
  * @return int contact id
  */
 function pg_booking_agenda_contact_id($booking)
 {
-    $id = pg_contact_of_address($booking['email'] ?? '');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+
+    $id = pg_contact_of_person($booking['email'] ?? '', $booking['name'] ?? '', (int) ($booking['user_id'] ?? 0));
 
     if ($id > 0) {
         return $id;

@@ -1,0 +1,144 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Works out Profit and loss, Profitability and the orders' own profit for the
+ * shop given as JSON in the first argument, on an in-memory SQLite copy of the
+ * tables they read, in a PHP of its own so its stubs meet no other test's
+ * functions. Prints one JSON object for tests/erp_profit_gift_card_test.php.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (PHP_SAPI !== 'cli') {
+    exit;
+}
+
+error_reporting(E_ALL);
+set_error_handler(function ($severity, $message, $file, $line) {
+    if (!(error_reporting() & $severity)) {
+        return false;
+    }
+    throw new ErrorException($message, 0, $severity, $file, $line);
+});
+date_default_timezone_set('UTC');
+
+$shop = json_decode((string) $argv[1], true);
+
+define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
+define('PG_ERP_ENTRY', true);
+define('ERP_ENABLED', true);
+define('ECOMMERCE', true);
+define('BASE_CURRENCY_CODE', $shop['base']);
+
+$pdo = new PDO('sqlite::memory:');
+$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+
+$tables = array(
+    'products' => 'id INTEGER PRIMARY KEY, name, short_description, tax_rate, start DEFAULT 0, selection_type DEFAULT \'\', gift_card INTEGER DEFAULT 0',
+    'orders' => 'id INTEGER PRIMARY KEY, order_number, status DEFAULT \'complete\', order_date INTEGER, subtotal INTEGER DEFAULT 0, discount INTEGER DEFAULT 0,'
+        . ' tax INTEGER DEFAULT 0, shipping INTEGER DEFAULT 0, surcharge INTEGER DEFAULT 0, installment_charges INTEGER DEFAULT 0, total INTEGER DEFAULT 0,'
+        . ' gift_card_discount INTEGER DEFAULT 0, refunded_amount INTEGER DEFAULT 0, payment_method DEFAULT \'\', erp_invoice_id INTEGER DEFAULT 0,'
+        . ' erp_account_id INTEGER DEFAULT 0, contact_id INTEGER DEFAULT 0, charged_currency DEFAULT \'\', charged_rate REAL DEFAULT 0,'
+        . ' billing_company DEFAULT \'\', billing_first_name DEFAULT \'\', billing_last_name DEFAULT \'\'',
+    'order_items' => 'id INTEGER PRIMARY KEY, order_id INTEGER, product_id INTEGER, product_name DEFAULT \'\', quantity INTEGER DEFAULT 1, price INTEGER DEFAULT 0,'
+        . ' tax_total INTEGER DEFAULT 0, tax_rate DEFAULT NULL, saved_for_later INTEGER DEFAULT 0, recurring_payment_period DEFAULT \'\', recurring_start_date DEFAULT \'\'',
+    'gift_cards' => 'id INTEGER PRIMARY KEY, order_id INTEGER, order_item_id INTEGER',
+    'ship_tos' => 'order_id INTEGER, shipping_method_id INTEGER, shipping_cost INTEGER',
+    'erp_accounts' => 'id INTEGER PRIMARY KEY, title',
+    'erp_invoices' => 'id INTEGER PRIMARY KEY, direction DEFAULT \'sales\', doc_type DEFAULT \'invoice\', status DEFAULT \'issued\', parent_invoice_id INTEGER DEFAULT 0,'
+        . ' issue_date, currency, exchange_rate REAL DEFAULT 1, account_id INTEGER DEFAULT 0, account_title DEFAULT \'\'',
+    'erp_invoice_items' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_no INTEGER DEFAULT 1, product_id INTEGER DEFAULT 0, description DEFAULT \'\', quantity REAL DEFAULT 1,'
+        . ' line_total INTEGER DEFAULT 0, discount_amount INTEGER DEFAULT 0, parent_line_id INTEGER DEFAULT 0',
+    'erp_stock_moves' => 'id INTEGER PRIMARY KEY, invoice_id INTEGER, line_id INTEGER, product_id INTEGER, kind, quantity REAL DEFAULT 1, cost_total INTEGER',
+    'erp_product_costs' => 'product_id INTEGER PRIMARY KEY, avg_cost INTEGER, last_cost INTEGER DEFAULT 0',
+    'erp_cost_rates' => 'kind, rate_key, percent REAL, fixed INTEGER',
+    'erp_order_costs' => 'id INTEGER PRIMARY KEY, order_id INTEGER, kind, source, source_ref, amount INTEGER, created_at, updated_at, UNIQUE (order_id, kind, source_ref)',
+    'erp_order_profit' => 'order_id INTEGER PRIMARY KEY, order_date INTEGER, channel, revenue INTEGER, cost_product INTEGER, cost_payment INTEGER, cost_marketplace INTEGER,'
+        . ' cost_shipping INTEGER, cost_other INTEGER, net INTEGER, margin, state, basis DEFAULT \'\', stale INTEGER DEFAULT 0, computed_at',
+);
+
+foreach ($tables as $name => $columns) {
+    $pdo->exec('CREATE TABLE ' . $name . ' (' . $columns . ')');
+
+    foreach ($shop[$name] ?? array() as $row) {
+        $pdo->prepare('INSERT INTO ' . $name . ' (' . implode(', ', array_keys($row)) . ') VALUES (' . implode(', ', array_fill(0, count($row), '?')) . ')')
+            ->execute(array_values($row));
+    }
+}
+
+// MySQL's words in SQLite's; SQLite divides two integers as integers.
+function pg_test_sql($sql, $params = array())
+{
+    global $pdo;
+
+    $sql = str_replace(array('LEAST(', 'GREATEST(', ' / NULLIF(', 'ON DUPLICATE KEY UPDATE'), array('MIN(', 'MAX(', ' * 1.0 / NULLIF(', 'ON CONFLICT DO UPDATE SET'), $sql);
+    $sql = preg_replace(array('/= VALUES\((\w+)\)/', '/CONCAT\(([\w.]+), \' \', ([\w.]+)\)/'), array('= excluded.$1', '($1 || \' \' || $2)'), $sql);
+    $statement = $pdo->prepare($sql);
+    $statement->execute(array_values((array) $params));
+
+    return $statement;
+}
+function db($sql) { return pg_test_sql($sql); }
+function db_q($sql, $params = array()) { return pg_test_sql($sql, $params); }
+function db_items($sql) { return (strpos($sql, 'SHOW COLUMNS') === 0) ? array() : pg_test_sql($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : ''; }
+function db_value($sql) { $row = pg_test_sql($sql)->fetch(PDO::FETCH_NUM); return $row ? $row[0] : ''; }
+function db_values($sql) { return pg_test_sql($sql)->fetchAll(PDO::FETCH_COLUMN); }
+function e($value) { return str_replace("'", "''", (string) $value); }
+function escape($value) { return e($value); }
+function lang($text) { return is_array($text) ? $text['string'] : $text; }
+function pg_schema_has($table, $column = null)
+{
+    return in_array($table, db_values("SELECT name FROM sqlite_master WHERE type = 'table'"), true)
+        && (($column === null) || in_array($column, array_column(pg_test_sql('PRAGMA table_info(' . $table . ')')->fetchAll(PDO::FETCH_ASSOC), 'name'), true));
+}
+function waf_table_has_column($table, $column) { return pg_schema_has($table, $column); }
+function pg_config_text($key) { return ''; }
+function pg_config_text_save($key, $value) { return true; }
+function erp_shipping_taxed() { return false; }
+function erp_stock_ready() { return true; }
+function erp_stock_cost($product_id) { return db_item("SELECT avg_cost, last_cost FROM erp_product_costs WHERE product_id = '" . (int) $product_id . "'") ?: array('avg_cost' => 0, 'last_cost' => 0); }
+function pg_base_move_erp_refusal() { return ''; }
+function pg_list_search_fold($text) { return strtolower((string) $text); }
+// The report's small remainders, closed on invoices: this shop closed none.
+function erp_remainder_profit(&$totals, &$months, $from, $to) {}
+
+foreach (array('fn/ecommerce', 'fn/order_discount_donation', 'erp/money', 'erp/fx', 'erp/order_bridge', 'erp/accountant', 'erp/vat_report', 'erp/profit', 'erp/order_profit', 'erp/profitability', 'erp/order_profit_view') as $file) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/' . $file . '.php');
+}
+
+$out = array('run' => erp_order_profit_run(function () { return 60; }));
+
+// A second pass finds nothing to compute again.
+$out['again'] = erp_order_profit_run(function () { return 60; })['done'];
+
+foreach (array('invoices' => false, 'all' => true) as $name => $orders) {
+    $report = erp_profit_report('2026-01-01', '2026-12-31', array('orders' => $orders));
+    $totals = $report['totals'];
+    $out[$name] = array(
+        'revenue' => (int) $totals['revenue'], 'cogs' => (int) $totals['cogs'], 'net' => (int) $totals['net'],
+        'uncosted' => (int) $report['uncosted_lines'], 'estimated' => (int) $report['estimated_lines'],
+        'products' => array_column($report['products'], 'revenue', 'product_id'),
+        'accounts' => array_sum(array_column($report['accounts'], 'revenue')),
+        'orders' => array((int) $report['orders']['count'], (int) $report['orders']['net']),
+    );
+}
+
+$out['order'] = array();
+foreach (db_items('SELECT * FROM erp_order_profit ORDER BY order_id') as $row) {
+    $costs = db_items("SELECT kind, source, source_ref, amount FROM erp_order_costs WHERE order_id = '" . (int) $row['order_id'] . "' ORDER BY id");
+    $out['order'][(int) $row['order_id']] = array((int) $row['revenue'], (int) $row['cost_product'], (int) $row['net'], (string) $row['state'], array_column($costs, 'source_ref'));
+}
+
+$report = erp_profitability_report('2026-01-01', '2026-12-31');
+$out['profitability_orders'] = (int) $report['orders'];
+$out['profitability'] = array();
+foreach ($report['groups'] as $group) {
+    $out['profitability'][(int) $group['product_id']] = array((int) $group['revenue'], (int) $group['cost_product'], (int) $group['net']);
+}
+
+echo json_encode($out);

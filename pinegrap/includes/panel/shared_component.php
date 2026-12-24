@@ -201,6 +201,14 @@ function pg_panel_shared_component($request, $action)
             if ($sc_src_cfg !== false && $sc_src_cfg !== null && ($sc_src_cfg === '' || json_decode($sc_src_cfg) === null)) {
                 respond(array('status' => 'error', 'message' => lang('Invalid system region config.')));
             }
+            // A form widget: the questions with answers this takes off the
+            // pages it stands on go only when the request names them.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
+            $sc_refusal = pg_form_answers_refusal(pg_form_answers_widget_losses($sc_id, $sc_tree, $sc_src_cfg),
+                isset($request['form_answers']) ? $request['form_answers'] : null);
+            if ($sc_refusal !== null) {
+                respond($sc_refusal);
+            }
             $sc_cfg_clause = '';
             if ($sc_src_cfg !== false) {
                 $sc_cfg_clause = ($sc_src_cfg === null)
@@ -905,10 +913,12 @@ function pg_panel_shared_component($request, $action)
             // collection_kind and reference_page_id the kind of a collection
             // field and the form a reference points into. information and
             // default_value (an information block's text, a field's default) give
-            // the canvas a sample answer of the field's own.
+            // the canvas a sample answer of the field's own; rules says which
+            // field is a video's address, whose player Bind Data offers.
             $sc_ff_rows = db_items(
                 "SELECT id, name, label, type, rss_field, wysiwyg, office_use_only, information, default_value"
                      . (pg_schema_has('form_fields', 'translate_values') ? ", translate_values" : "")
+                     . (pg_schema_has('form_fields', 'rules') ? ", rules" : "")
                      . (pg_coll_ready() ? ", collection_kind, reference_page_id" : "") . "
                      FROM form_fields
                      WHERE page_id = '$sc_ff_pid'

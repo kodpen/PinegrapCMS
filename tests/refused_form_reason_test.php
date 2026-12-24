@@ -73,7 +73,7 @@ function refused_form_reason_probe($folder, $kilobytes)
 		ini_set("session.use_cookies", "0");
 		ini_set("session.cache_limiter", "");
 		ini_set("session.use_strict_mode", "1");
-		@session_start();
+		@pg_session_install_open();
 		$_SESSION["software"]["token"] = "t1";
 		$answer = array(pg_session_store_keeps(), $_SESSION);
 		$status = session_status();
@@ -82,8 +82,12 @@ function refused_form_reason_probe($folder, $kilobytes)
 		$answer[] = $_SESSION;
 		$answer[] = session_status() === PHP_SESSION_NONE;
 		$_SESSION = array();
-		@session_start();
+		@pg_session_install_open();
 		$answer[] = $_SESSION;
+		// Whose session it is stays in it; the storage mark must not.
+		foreach (array(1, 3, 5) as $at) {
+			unset($answer[$at][PG_SESSION_INSTALL_KEY]);
+		}
 		echo json_encode($answer);', array($folder), $kilobytes);
 }
 

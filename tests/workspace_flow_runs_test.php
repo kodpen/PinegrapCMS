@@ -970,9 +970,82 @@ function test_workspace_flow_runs_advance_budgets()
 	$advance = ws_flow_runs_test_source('ws_flow_advance');
 
 	pg_assert_contains('ws_flow_advance_boxes(', $advance);
-	pg_assert_contains('run_id NOT IN (', $advance);
+	pg_assert_contains('ws_flow_steps_ready($only, $full)', $advance);
+	pg_assert_contains('run_id NOT IN (', ws_flow_runs_test_source('ws_flow_steps_ready'));
 	pg_assert_contains('ws_flow_step_claim($row)', $advance);
 	pg_assert_contains('ws_flow_step_run(ws_flow_step_claimed($row', $advance);
+}
+
+// A box whose own moment has come goes before the hourly looks at open tasks
+// and approvals, however old those are, and the flows take turns in both: one
+// flow's hundreds of open tasks hold back neither a Wait nor another flow.
+function test_workspace_flow_runs_own_moment_before_the_hourly_looks()
+{
+	$now = 1000000;
+	$rows = array();
+
+	for ($i = 1; $i <= 600; $i++) {
+		$rows[] = array('id' => $i, 'flow_id' => 1, 'wait_key' => 'task:' . $i, 'claimed_at' => $now - 7200);
+	}
+
+	$rows[] = array('id' => 601, 'flow_id' => 2, 'wait_key' => 'approval:9', 'claimed_at' => $now - 7200);
+	$rows[] = array('id' => 602, 'flow_id' => 3, 'wait_key' => ws_flow_delay_key($now - 60), 'claimed_at' => $now - 3660);
+	$rows[] = array('id' => 603, 'flow_id' => 3, 'wait_key' => ws_flow_retry_key($now), 'claimed_at' => $now - 300);
+	$rows[] = array('id' => 604, 'flow_id' => 4, 'wait_key' => 'task:9999', 'claimed_at' => $now - 3600);
+	$rows[] = array('id' => 605, 'flow_id' => 4, 'wait_key' => 'task:10000', 'claimed_at' => $now - 3599);
+
+	$sorted = ws_flow_looks_sorted($rows, function ($row) {
+		return ws_flow_timeout_at(((int) $row['flow_id'] === 4) ? array('timeout' => 1) : array(), $row['claimed_at']);
+	}, $now);
+
+	pg_assert_same(array(602, 604, 603), array_column($sorted['own'], 'id'), 'the Wait, the task past its deadline and the next try, the flows in turns');
+	pg_assert_same(array(1, 601, 605, 2), array_slice(array_column($sorted['hourly'], 'id'), 0, 4), 'the other flows right behind the first look of the big one');
+	pg_assert_same(602, count($sorted['hourly']));
+	pg_assert_same(array(), ws_flow_rows_in_turns(array()));
+
+	pg_assert_false(ws_flow_look_hourly('hours:5', 0, $now), 'sending hours that opened');
+	pg_assert_true(ws_flow_look_hourly('task:5', $now + 1, $now), 'a deadline still to come');
+
+	// The order of a call: the own moments, the ready boxes, the hourly looks.
+	$advance = ws_flow_runs_test_source('ws_flow_advance');
+
+	pg_assert_true(strpos($advance, "ws_flow_steps_recheck(\$looks['own']") < strpos($advance, "\$result['ran'] = \$boxes("));
+	pg_assert_true(strpos($advance, "\$result['ran'] = \$boxes(") < strpos($advance, 'ws_flow_steps_recheck($hourly'));
+
+	// A look is made by the one request whose write moved it.
+	$recheck = ws_flow_runs_test_source('ws_flow_steps_recheck');
+
+	pg_assert_contains("AND status = 'waiting' AND wake_at = '\" . (int) \$look['wake_at'] . \"'", $recheck);
+	pg_assert_true(strpos($recheck, 'mysqli_affected_rows(') < strpos($recheck, 'ws_flow_step_recheck($step)'));
+	pg_assert_same(0, ws_flow_steps_recheck(array(array('id' => 1, 'wake_at' => 1)), 0.0), 'no look once the time is spent');
+}
+
+// A job carries boxes out while it has time, past the share of a screen.
+function test_workspace_flow_runs_job_goes_on_past_the_screens_share()
+{
+	$left = 200;
+	$select = function ($full) use (&$left) {
+		$rows = array();
+
+		for ($i = 0; ($i < 20) && ($i < $left); $i++) {
+			$rows[] = array('id' => $left - $i, 'run_id' => $left - $i);
+		}
+
+		return $rows;
+	};
+	$claim = function ($row) use (&$left) {
+		$left--;
+
+		return true;
+	};
+	$carry = function ($row) {
+	};
+
+	pg_assert_same(200, ws_flow_advance_boxes($select, $claim, $carry, microtime(true) + 60, PHP_INT_MAX));
+
+	$left = 200;
+	pg_assert_same(WS_FLOW_ADVANCE_MAX, ws_flow_advance_boxes($select, $claim, $carry, microtime(true) + 60));
+	pg_assert_contains('$job ? PHP_INT_MAX : WS_FLOW_ADVANCE_MAX', ws_flow_runs_test_source('ws_flow_advance'));
 }
 
 // Runs that ended more than WS_FLOW_RUNS_KEEP ago are swept with their boxes,
