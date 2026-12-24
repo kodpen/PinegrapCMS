@@ -1290,6 +1290,8 @@ function pg_product_feed_products($options = array(), $each = null)
         return $result;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures.php');
+
     $market = pg_product_feed_market(isset($options['market_id']) ? $options['market_id'] : 0);
 
     if ($market === false) {
@@ -1357,15 +1359,20 @@ function pg_product_feed_products($options = array(), $each = null)
             $groups[(int) $row['product']][] = (int) $row['product_group'];
         }
 
-        // products_images_xref has no id column: the gallery is read in file
-        // name order, as the product page shows it.
+        // products_images_xref has no order column: the rows come back as they
+        // were written, which is the order the Pictures card saved.
         $gallery = array();
 
         foreach ((array) db_items("SELECT product, file_name FROM products_images_xref
-            WHERE (product IN (" . $ids . ")) AND (file_name != '')
-            ORDER BY product ASC, file_name ASC") as $row) {
+            WHERE (product IN (" . $ids . ")) AND (file_name != '')") as $row) {
             $gallery[(int) $row['product']][] = (string) $row['file_name'];
         }
+
+        // A deleted picture leaves its name on the product, and a shopping
+        // service turns a product down whose picture address does not open.
+        $open_pictures = pg_product_pictures_open(array_merge(
+            array_column($products, 'image_name'),
+            $gallery ? call_user_func_array('array_merge', array_values($gallery)) : array()));
 
         // The choices each variant stands for (Size: Large), by the label the
         // shop shows; the "nothing selected" option is no choice.
@@ -1414,10 +1421,14 @@ function pg_product_feed_products($options = array(), $each = null)
                 continue;
             }
 
+            $pictures = pg_product_pictures_keep_open(
+                array_merge(array($product['image_name']), isset($gallery[$id]) ? $gallery[$id] : array()), $open_pictures);
+            $product['image_name'] = $pictures ? $pictures[0] : '';
+
             $items[] = pg_product_feed_item($product, array(
                 'category_path' => $placement['category_path'],
                 'group_id'      => $placement['group_id'],
-                'gallery'       => isset($gallery[$id]) ? $gallery[$id] : array(),
+                'gallery'       => array_slice($pictures, 1),
                 'choices'       => isset($choices[$id]) ? $choices[$id] : array(),
                 'sale_price'    => isset($sale_prices[$id]) ? $sale_prices[$id] : null,
                 'sale_end'      => isset($sale_ends[$id]) ? $sale_ends[$id] : '',
