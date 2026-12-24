@@ -7584,20 +7584,19 @@
     // layers (in the file's order) that moves, its index n (its group's
     // class pgm-n), the centre it turns about and frames [percent, opacity,
     // x, y, scale, rot]. A wipe, a drawn stroke or typed letters show as the
-    // share revealed, faded: a style sheet cannot cut them. null when
-    // nothing moves.
+    // share revealed, faded: a style sheet cannot cut them. A clipped layer
+    // whose masks move otherwise than it does (clipApart()) lies inside
+    // them, not at the top of the file: its entry is marked deep, and each
+    // of its masks that moves has a deep entry of its own ({ of: l's id,
+    // mask: the mask's id }), numbered after the layers. null when nothing
+    // moves.
     function svgMotion(doc, layers) {
-        var m = docMotion(doc), out = [];
-
-        (layers || []).forEach(function (l, n) {
-            if (!attachMoves((doc && doc.layers) || layers, l) || (l.type === 'redact')) {
-                return;
-            }
-
+        var m = docMotion(doc), out = [], all = (doc && doc.layers) || layers, next = (layers || []).length;
+        var add = function (l, n, stateAt, more) {
             var frames = [], len = Array.from(String(l.text || '')).length;
 
             for (var i = 0; i <= SVG_MOTION_STEPS; i++) {
-                var t = Math.min(m.duration - 1, m.duration * i / SVG_MOTION_STEPS), st = groupMotionAt((doc && doc.layers) || layers, l, t, m.duration);
+                var t = Math.min(m.duration - 1, m.duration * i / SVG_MOTION_STEPS), st = stateAt(all, l, t, m.duration);
                 var shown = (st.clip ? clamp(Number(st.clip.f) || 0, 0, 1) : 1) * clamp(st.draw, 0, 1) * ((st.chars !== null) && len ? clamp(st.chars / len, 0, 1) : 1);
 
                 frames.push([Math.round(10000 * i / SVG_MOTION_STEPS) / 100].concat([clamp(st.opacity, 0, 1) * shown, st.x, st.y, st.scale, st.rot].map(function (v) {
@@ -7612,7 +7611,21 @@
                 return !a || !b || (f.slice(1).join() !== a.slice(1).join()) || (f.slice(1).join() !== b.slice(1).join());
             });
 
-            out.push({ n: n, cx: Math.round(((Number(l.x) || 0) + (Number(l.w) || 0) / 2) * 1000) / 1000, cy: Math.round(((Number(l.y) || 0) + (Number(l.h) || 0) / 2) * 1000) / 1000, frames: frames });
+            out.push(Object.assign({ n: n, cx: Math.round(((Number(l.x) || 0) + (Number(l.w) || 0) / 2) * 1000) / 1000, cy: Math.round(((Number(l.y) || 0) + (Number(l.h) || 0) / 2) * 1000) / 1000, frames: frames }, more));
+        };
+
+        (layers || []).forEach(function (l, n) {
+            var apart = clipApart({ layers: all, motion: doc && doc.motion }, l);
+
+            if (attachMoves(all, l) && (l.type !== 'redact')) {
+                add(l, n, groupMotionAt, apart ? { deep: true } : null);
+            }
+
+            (apart ? clipMasks(all, l) : []).forEach(function (k) {
+                if (attachMoves(all, k)) {
+                    add(k, next++, clipMotionAt, { deep: true, of: l.id, mask: k.id });
+                }
+            });
         });
 
         return out.length ? { duration: m.duration, loop: m.loop, layers: out } : null;
@@ -15201,6 +15214,58 @@
         return c;
     }
 
+    // The mask m at playhead t on a timeline of end ms, a state as
+    // groupMotionAt() gives a drawn layer: its own keys and presets, its
+    // target's motion and its groups' keys, as place, size and turn alone.
+    // A mask cuts with its whole shape at every moment, so its opacity, a
+    // wipe, a drawn stroke and typed letters are left out, and past an end
+    // of its own (out.at) it stays where its exit left it.
+    function clipMotionAt(layers, m, t, end) {
+        var st;
+
+        if ((t !== null) && (t !== undefined) && (motionAt0(m && m.anim) !== null) && (t >= layerUntil(m, end))) {
+            m = clone(m);
+            m.anim.out.delay = end - layerUntil(m, end);
+            delete m.anim.out.at;
+        }
+
+        st = groupMotionAt(layers, m, t, end);
+
+        return Object.assign(motionRest(), { x: st.x, y: st.y, scale: st.scale, rot: st.rot });
+    }
+
+    // State st of layer l (motionAt()) as a matrix: moved by st.x, st.y,
+    // turned and scaled around the centre of l's box, as the stage and a
+    // frame's canvas place the layer.
+    function motionMatrix(l, st) {
+        var cx = (Number(l.x) || 0) + (Number(l.w) || 0) / 2, cy = (Number(l.y) || 0) + (Number(l.h) || 0) / 2;
+
+        return mul(mul(translate(cx + st.x, cy + st.y), rotate(st.rot)), mul(scale(st.scale), translate(-cx, -cy)));
+    }
+
+    // Whether a mask clipping l ever moves otherwise than l does, so that a
+    // file cannot carry the two in one moving group: a motion of the mask's
+    // own, or of l's own under a mask that stands still. A redaction never
+    // moves, nor does what clips it.
+    function clipApart(doc, l) {
+        var layers = (doc && doc.layers) || [], masks = clipMasks(layers, l), end = docMotion(doc).duration;
+
+        return !!l && (l.type !== 'redact') && masks.some(function (m) {
+            for (var i = 0; i <= SVG_MOTION_STEPS; i++) {
+                var t = Math.min(end - 1, end * i / SVG_MOTION_STEPS), a, b;
+
+                a = motionMatrix(l, groupMotionAt(layers, l, t, end));
+                b = motionMatrix(m, clipMotionAt(layers, m, t, end));
+
+                if (a.some(function (v, k) { return Math.abs(v - b[k]) > ((k < 4) ? 1e-6 : 1e-3); })) {
+                    return true;
+                }
+            }
+
+            return false;
+        });
+    }
+
     // The group path copies of list (duplicate, paste) are kept inside: the
     // groups around list down to the innermost clipping group that still
     // clips in layers and whose mask is not among them, so a copy made in a
@@ -15228,7 +15293,7 @@
     var CLIPMASK = {
         clipMaskable: clipMaskable, clipIsMask: clipIsMask, clipMaskLayer: clipMaskLayer, clipMasks: clipMasks, clipShows: clipShows,
         clipMake: clipMake, clipOfSelection: clipOfSelection, clipRelease: clipRelease, clipCan: clipCan, clipSolid: clipSolid,
-        clipCopyInto: clipCopyInto
+        clipCopyInto: clipCopyInto, clipMotionAt: clipMotionAt, clipApart: clipApart, motionMatrix: motionMatrix
     };
 
     // ---- ATTACH (pg_image_editor_layers.js, the menu, the Path tab) ----
