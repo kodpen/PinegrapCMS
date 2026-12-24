@@ -233,6 +233,7 @@ switch ($_REQUEST['action'] ?? '') {
 
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/recipient_answers.php');
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
 
         $output_orders = '';
         $sent_orders = array();
@@ -275,6 +276,15 @@ switch ($_REQUEST['action'] ?? '') {
                 // If the customer has a member id, then include that in a note.
                 if ($order['member_id'] != '') {
                     $output_member_id = '<Note>' . pg_product_feed_xml_text(MEMBER_ID_LABEL) . ': ' . pg_product_feed_xml_text($order['member_id']) . '</Note>';
+                }
+
+                // What the buyer wrote with the order. ShipWorks' schema calls a
+                // note public that is for "customer comments and the like"; a
+                // private one is the staff's own.
+                $output_buyer_note = pg_order_note($order['id']);
+
+                if ($output_buyer_note !== '') {
+                    $output_buyer_note = '<Note public="true">' . pg_product_feed_xml_text(lang('Buyer\'s note') . ': ' . $output_buyer_note) . '</Note>';
                 }
 
                 $count = 0;
@@ -349,6 +359,8 @@ switch ($_REQUEST['action'] ?? '') {
                     if (empty($order['payment_ready'])) {
                         $output_notes .= '<Note>Payment has not been received yet.</Note>';
                     }
+
+                    $output_notes .= $output_buyer_note;
 
                     // Loop through the form fields in order to output a note for each field.
                     foreach ($form_fields as $form_field) {

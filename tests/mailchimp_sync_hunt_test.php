@@ -92,6 +92,6 @@ function test_mailchimp_sync_hunt_order_without_an_address_is_not_sent()
 	$orders = mailchimp_sync_hunt_test_source('mailchimp.php', 'function mailchimp_sync_orders()', 'function mailchimp_request(');
 	$check = strpos($orders, "if (!pg_mailchimp_customer_sendable(\$mailchimp_order['customer']['email_address']))");
 	pg_assert_true($check !== false, 'the sync asks');
-	pg_assert_true($check < strpos($orders, 'FROM contacts'), 'before an opt-in is read by an empty address');
+	pg_assert_true($check < strpos($orders, 'ORDER BY timestamp DESC'), 'before an opt-in is read by an empty address');
 	pg_assert_contains('SET mailchimp_sync_timestamp', substr($orders, (int) $check, 300), 'and marks the order, so it does not come back every run');
 }

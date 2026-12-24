@@ -56,6 +56,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_reach_fields.php');
 // The site settings fields a change may name (kind setting).
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/settings_fields.php');
 
+// The rule a new contact is held to, one with the contact screens'.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_identity.php');
+
 // The checks of a task or a note change and the data they write (kinds task
 // and note below).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_ws_writes.php');
@@ -297,7 +300,7 @@ function ws_change_types()
             'tag'      => 'contact',
             'table'    => 'contacts',
             'actions'  => array('update', 'create', 'delete'),
-            'required' => array('first_name', 'last_name', 'company', 'email'),
+            'required' => ws_change_contact_required(),
             'names'    => array('first_name', 'last_name', 'company', 'email_address'),
             'fields'   => array(
                 'salutation'      => array('text', 50, lang('Salutation'), 'salutation'),
@@ -4044,6 +4047,21 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
 }
 
 /**
+ * The fields of a contact of which one has to be filled, by their names in
+ * the Workspace: the contact screens' own rule (pg_contact_identity_fields()).
+ *
+ * @return string[]
+ */
+function ws_change_contact_required()
+{
+    $names = array('email_address' => 'email', 'mobile_phone' => 'phone');
+
+    return array_map(function ($column) use ($names) {
+        return $names[$column] ?? $column;
+    }, pg_contact_identity_fields());
+}
+
+/**
  * Why a new record cannot be made from these fields, or ''.
  *
  * @param string $type
@@ -4065,10 +4083,10 @@ function ws_change_create_check($type, $list)
     });
 
     if (!empty($required) && empty($has)) {
-        // A contact needs one of its names or an address to write to; the
-        // others need their name.
+        // A contact needs one of the fields that say who it is; the others
+        // need their name.
         return ($type === 'contact')
-            ? lang('A customer needs at least a name, a company or an e-mail address.')
+            ? pg_contact_identity_message()
             : lang(array('string' => '{var:1} is required', 'vars' => array($required[0])));
     }
 

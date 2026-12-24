@@ -6,7 +6,7 @@ module: sms, order_page_list, order_report, picker, event_check_in, event_check_
 
 ## Which reader does a phone box use?
 - `pg_phone_search_national()` (`includes/fn/sms.php`): `+44 20 7946 0958` finds `020 7946 0958` and `+1 (555) 123-4567` finds `555.123.4567`, and the other way round. Never `pg_phone_search_digits()` alone: it drops only Turkey's code, which is how these boxes missed every other country's (PR #20088).
-- The column goes through `pg_sms_number_sql()`; `pg_phone_search_or_sql($columns, $text)` writes both as " OR …". The calling codes come from `pg_ad_conversion_calling_codes()` alone.
+- The column goes through `pg_sms_number_sql()`; `pg_phone_search_or_sql($columns, $text)` writes both as " OR …", the digits in their order asked first (`LIKE '%5%5%…'`), which costs an eighth of the stripped column alone. The calling codes come from `pg_ad_conversion_calling_codes()` alone.
 - Fewer than seven digits: the text as typed.
 
 ## Which places look for a phone, and are they right?
@@ -21,7 +21,7 @@ module: sms, order_page_list, order_report, picker, event_check_in, event_check_
 | Ticket check-in: search | buyer's phone, form phones | since #20088 |
 | Assistant's agenda: booking by phone | `bookings.phone` | since #20088; an all-digit number was read only as a booking's id |
 | Ctrl+K and Workspace search: booking | `bookings.phone` as typed | no, issue #20102 |
-| Ctrl+K and Workspace search: order | not looked for | no, issue #19174 |
+| Ctrl+K and Workspace search: order | billing and shipping phone | yes, since #20069 |
 | Submitted forms, form list views | form text as typed | no: the column is any field's |
 | Workspace inbox (WhatsApp, SMS) | name, e-mail, subject | phone not looked for |
 

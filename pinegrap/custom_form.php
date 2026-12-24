@@ -18,6 +18,7 @@
 
 // this script processes a submitted custom form
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
 // The visitor is back from a payment service's 3-D Secure or hosted page for
 // a form's fee: the service's request carries no form token
@@ -97,11 +98,17 @@ $query =
     WHERE page.page_id = ?";
 $result = db_q($query, array((string) ((isset($_POST['page_id']) && is_string($_POST['page_id'])) ? $_POST['page_id'] : ''))) or output_error('Query failed.');
 
-if (mysqli_num_rows($result) == 0) {
-    output_error(lang('The page, for the form you submitted, can no longer be found.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
-}
-
 $row = mysqli_fetch_assoc($result);
+
+// A page the visitor may not open is answered as one that does not exist. One
+// that opens to whoever signs in, or goes on as a guest, is asked for below.
+if (!$row || (pg_page_for_visitor($_POST['page_id'], 'custom form', true) === null)) {
+    if ($row) {
+        log_activity(pg_log_lang(array('string'=>'access denied to submit data to custom form ({var:1})','vars'=>$row['form_name'])), $_SESSION['sessionusername'] ?? '');
+    }
+
+    pg_page_not_found();
+}
 
 $folder_id = $row['page_folder'];
 $form_name = $row['form_name'];

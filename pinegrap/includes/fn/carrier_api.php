@@ -779,6 +779,196 @@ function pg_carrier_api_error_text($data, $status)
 }
 
 /**
+ * What a carrier still needs to know about the place parcels are sent from,
+ * '' when nothing. Pure.
+ *
+ * USPS and UPS are asked here for parcels inside the United States alone
+ * (pg_usps_rate_request(), pg_ups_rate_request()), so their origin is a ZIP
+ * code whatever the country. FedEx takes the organization's own country: the
+ * postal code where the country has them, else the town.
+ *
+ * @param string $carrier usps, ups or fedex
+ * @param array  $address address_1, address_2, city, state, zip_code
+ * @param bool   $zip_used whether the organization's country uses postal codes
+ * @return string address (nobody typed one), zip_code (USPS, UPS),
+ *                postal_code or city (FedEx), ''
+ */
+function pg_carrier_origin_missing($carrier, $address, $zip_used)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    $zip_code = trim((string) ($address['zip_code'] ?? ''));
+
+    if (!pg_organization_address_given($address)) {
+        return 'address';
+    }
+
+    // The sample address an older site started with. A postal code the owner
+    // typed over the sample's is an origin, whatever street stands beside it.
+    if ((pg_organization_address_state($address) === 'sample') && in_array($zip_code, array_column(pg_organization_address_samples(), 'zip_code'), true)) {
+        return 'address';
+    }
+
+    if ($zip_code !== '') {
+        return '';
+    }
+
+    if ($carrier !== 'fedex') {
+        return 'zip_code';
+    }
+
+    if ($zip_used) {
+        return 'postal_code';
+    }
+
+    return (trim((string) ($address['city'] ?? '')) === '') ? 'city' : '';
+}
+
+/**
+ * The organization's country as FedEx takes it, two letters. The setting is
+ * free text (a code or a name); one that names no country is the United
+ * States, the only origin the request once knew.
+ *
+ * @return string
+ */
+function pg_carrier_origin_country()
+{
+    $country = defined('ORGANIZATION_COUNTRY') ? trim((string) ORGANIZATION_COUNTRY) : '';
+
+    if ($country === '') {
+        return 'US';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/sales_map.php');
+
+    $code = (string) pg_sales_map_country_code($country);
+
+    return preg_match('/^[A-Z]{2}$/D', $code) ? $code : 'US';
+}
+
+/**
+ * The place parcels are sent from, as the site's settings hold it: the
+ * organization's address. A stock location has a name and one free text, no
+ * parts a carrier reads, and a shipping method has no origin of its own.
+ *
+ * @param string $carrier usps, ups or fedex
+ * @return array address_1, address_2, city, state, zip_code, country,
+ *               missing (pg_carrier_origin_missing())
+ */
+function pg_carrier_origin($carrier)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    $origin = pg_organization_address();
+
+    if (!is_array($origin)) {
+        $origin = array('address_1' => '', 'address_2' => '', 'city' => '', 'state' => '', 'zip_code' => '');
+    }
+
+    $origin['country'] = 'US';
+    $zip_used = true;
+
+    if ($carrier === 'fedex') {
+        $origin['country'] = pg_carrier_origin_country();
+        $zip_used = ($origin['country'] === 'US')
+            || ((int) db_value("SELECT zip_code_required FROM countries WHERE code = '" . e($origin['country']) . "' ORDER BY id LIMIT 1") === 1);
+    }
+
+    $origin['missing'] = pg_carrier_origin_missing($carrier, $origin, $zip_used);
+
+    return $origin;
+}
+
+/**
+ * What the owner reads about a carrier that is not asked.
+ *
+ * @param string $carrier usps, ups or fedex
+ * @param string $missing pg_carrier_origin_missing()
+ * @return string plain text, '' when nothing is missing
+ */
+function pg_carrier_origin_line($carrier, $missing)
+{
+    $vars = array(pg_carrier_api_definition($carrier)['label']);
+
+    switch ($missing) {
+        case 'address':
+            return lang(array('string' => '{var:1} is not asked for rates or delivery dates, because the organization\'s address is not filled in. A carrier has to know where a parcel is sent from.', 'vars' => $vars));
+
+        case 'zip_code':
+            return lang(array('string' => '{var:1} is not asked for rates or delivery dates, because the organization\'s address has no ZIP code. This site asks it only about parcels sent within the United States.', 'vars' => $vars));
+
+        case 'postal_code':
+            return lang(array('string' => '{var:1} is not asked for rates or delivery dates, because the organization\'s address has no postal code.', 'vars' => $vars));
+
+        case 'city':
+            return lang(array('string' => '{var:1} is not asked for rates or delivery dates, because the organization\'s address has neither a postal code nor a city.', 'vars' => $vars));
+    }
+
+    return '';
+}
+
+/** Which carriers' missing origin the Site Log already holds. */
+function pg_carrier_origin_state_path()
+{
+    return PG_FUNCTIONS_DIR . '/data/temp/carrier_origin.json';
+}
+
+/**
+ * The place parcels are sent from, for a request to the carrier, or null when
+ * the carrier cannot be asked. The Site Log says why once, not at every
+ * checkout: again only after the address was given in between, or when
+ * something else is missing.
+ *
+ * @param string $carrier usps, ups or fedex
+ * @return array|null pg_carrier_origin()
+ */
+function pg_carrier_origin_ask($carrier)
+{
+    $origin = pg_carrier_origin($carrier);
+    $path = pg_carrier_origin_state_path();
+    $told = is_file($path) ? json_decode((string) @file_get_contents($path), true) : null;
+    $told = is_array($told) ? $told : array();
+    $before = isset($told[$carrier]) ? $told[$carrier] : '';
+
+    if ($before !== $origin['missing']) {
+        $told[$carrier] = $origin['missing'];
+        @file_put_contents($path, json_encode($told), LOCK_EX);
+
+        if ($origin['missing'] !== '') {
+            log_activity(pg_staff_lang(function () use ($carrier, $origin) {
+                return pg_carrier_origin_line($carrier, $origin['missing']);
+            }));
+        }
+    }
+
+    return ($origin['missing'] === '') ? $origin : null;
+}
+
+/**
+ * The notice where the owner sets a carrier up (the Shipping card and the
+ * carrier's page of Connections): it is connected and still not asked.
+ *
+ * @param string $carrier usps, ups or fedex
+ * @param string $class   classes beside the alert's own
+ * @return string HTML, '' when there is nothing to say
+ */
+function pg_carrier_origin_notice($carrier, $class = 'mb-0')
+{
+    if (!pg_carrier_api_connected($carrier)) {
+        return '';
+    }
+
+    $line = pg_carrier_origin_line($carrier, pg_carrier_origin($carrier)['missing']);
+
+    if ($line === '') {
+        return '';
+    }
+
+    return '<div class="alert theme-warning ' . h($class) . '"><div>' . h($line)
+        . ' <a href="' . h(pg_settings_link('general', 'pgset-organization')) . '">' . h(lang('Fill in the organization\'s address')) . '</a></div></div>';
+}
+
+/**
  * A carrier on the Shipping settings card: its connection (the client ID
  * and secret are typed on its page of Connections), why rates stopped when
  * only the retired credentials are on file, and the environment.
@@ -801,6 +991,13 @@ function pg_carrier_api_settings_fields($carrier, $legacy_set)
             <div class="col-12"><div class="alert theme-warning mb-0">' . lang(array(
                 'string' => '{var:1} retired the sign-in with the old credentials. Real-time {var:1} information stays off until the new credentials are entered on its page of Connections. The old values are kept but no longer used.',
                 'vars'   => array(h($definition['label'])))) . '</div></div>';
+    }
+
+    $notice = pg_carrier_origin_notice($carrier);
+
+    if ($notice !== '') {
+        $html .= '
+            <div class="col-12">' . $notice . '</div>';
     }
 
     $html .= pg_payment_connection_block_html('pgsub-carrier-' . $carrier . '-connection', $definition['label'], $ready, $ready
@@ -1138,7 +1335,8 @@ function pg_fedex_transit_days($words)
  * The Rate API body asking every service for its transit time, for one
  * package of the given weight shipped on the given day.
  *
- * @param array  $shipper zip_code
+ * @param array  $shipper zip_code, country (two letters, US when left out),
+ *                         city (sent where there is no postal code)
  * @param array  $recipient zip_code, country (two letters)
  * @param string $ship_date Y-m-d
  * @param float  $weight pounds
@@ -1153,14 +1351,23 @@ function pg_fedex_rate_request($shipper, $recipient, $ship_date, $weight, $accou
         $country = 'US';
     }
 
+    $origin = array();
+
+    // A country without postal codes is known by its town (Hong Kong, the
+    // Emirates).
+    if (trim((string) $shipper['zip_code']) !== '') {
+        $origin['postalCode'] = (string) $shipper['zip_code'];
+    } elseif (trim((string) ($shipper['city'] ?? '')) !== '') {
+        $origin['city'] = trim((string) $shipper['city']);
+    }
+
+    $origin['countryCode'] = (string) ($shipper['country'] ?? 'US');
+
     return array(
         'accountNumber'                => array('value' => (string) $account),
         'rateRequestControlParameters' => array('returnTransitTimes' => true),
         'requestedShipment'            => array(
-            'shipper'                   => array('address' => array(
-                'postalCode'  => (string) $shipper['zip_code'],
-                'countryCode' => 'US',
-            )),
+            'shipper'                   => array('address' => $origin),
             'recipient'                 => array('address' => array(
                 'postalCode'  => (string) $recipient['zip_code'],
                 'countryCode' => $country,

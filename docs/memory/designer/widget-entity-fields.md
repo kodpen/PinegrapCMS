@@ -26,4 +26,4 @@ module: widgets_entity_fields
 - Nothing of the owner's allow-list; what stays off: [[widget-entity-fields-list]].
 
 ## What is not done yet?
-- The detail page's variant switch (`pg_civ_variants.js`) does not rewrite these values: they show the product the page opened with.
+- The detail page's variant switch (`pg_civ_variants.js`) rewrites the three sizes ([[widget-entity-measures]]), not the other values: they show the product the page opened with.

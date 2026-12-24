@@ -17,11 +17,18 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
 // Nothing is sold while the shop is switched off.
 pg_shop_off_refuse();
 
 validate_token_field();
+
+// The form names the page it was posted from; the visitor comes back to it on
+// an error and its settings hold the next page.
+if (pg_page_for_visitor($_POST['page_id'] ?? '', 'shipping method', true) === null) {
+    pg_page_not_found();
+}
 
 initialize_order();
 
@@ -366,10 +373,11 @@ if ($liveform->check_form_errors() == false) {
             
             // if billing information is not complete, send user to billing information screen
             if ($billing_complete == 0) {
-                // A next page that is not set, deleted or in the Recycle Bin:
-                // the billing information page is found instead. None: the
-                // method stays saved and the visitor comes back here.
-                $pg_next_page_id = pg_checkout_next_page_id('shipping_method', (int) ($_POST['page_id'] ?? 0), (int) ($_POST['next_page_id'] ?? 0));
+                // The next page this page has set. One that is not set,
+                // deleted or in the Recycle Bin: the billing information page
+                // is found instead. None: the method stays saved and the
+                // visitor comes back here.
+                $pg_next_page_id = pg_checkout_posted_next_page_id('shipping_method', (int) $_POST['page_id'], $_POST['next_page_id'] ?? '');
                 $pg_next_page_name = ($pg_next_page_id > 0) ? (string) get_page_name($pg_next_page_id) : '';
                 if ($pg_next_page_name === '') {
                     $liveform->mark_error('', pg_checkout_next_page_missing_message());

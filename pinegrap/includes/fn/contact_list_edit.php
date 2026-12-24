@@ -362,7 +362,7 @@ function pg_contact_quick_change($field, $value, $filter, $valid = 'validate_ema
 
 /**
  * Whether writing a value to a column empties the last field that says who
- * the contact is (pg_contact_form_identity_fields(): a name, a company, an
+ * the contact is (pg_contact_identity_fields(): a name, a company, an
  * e-mail address or a phone): Create and Edit Contact refuse such a contact
  * (pg_contact_form_refusal_at()), so the list's cell does too. A contact
  * that was already empty is not refused for a change. Pure.
@@ -375,7 +375,7 @@ function pg_contact_quick_change($field, $value, $filter, $valid = 'validate_ema
 function pg_contact_quick_leaves_empty(array $stored, $column, $value)
 {
     $identified = function (array $contact) {
-        foreach (pg_contact_form_identity_fields() as $name) {
+        foreach (pg_contact_identity_fields() as $name) {
             if (trim((string) ($contact[$name] ?? '')) !== '') {
                 return true;
             }
@@ -480,7 +480,7 @@ function pg_contact_quick_update($user, $contact_id, $field, $value, $filter, ar
         }
 
         if (pg_contact_quick_leaves_empty($stored, $change['column'], $change['value'])) {
-            return $refuse(lang('Enter a name, a company, an e-mail address or a phone number.'));
+            return $refuse(pg_contact_identity_message());
         }
 
         $audit_before = pg_audit_fetch('contacts', $contact_id);

@@ -12,7 +12,8 @@
  * currency and time zone (includes/install/countries.php) and no tax zone,
  * shipping zone or shipping method. The date order and the clock are the
  * language's, not the country's: a language of the shipped list brings its
- * own (pg_install_region_config()).
+ * own; only English takes its date order from the country
+ * (pg_install_region_config()).
  *
  * A name a region file gives as array('string' => ...) is English and is
  * written through lang() in the site's language; codes, state names and the
@@ -408,9 +409,11 @@ function pg_install_region_problems($data)
 
 // The config values a new site starts with: the region's, with the date and
 // time format the language has in pg_software_language_catalog(). A language
-// outside that list keeps the region's. A value given as
-// array('string' => ...) is written in the site's language.
-function pg_install_region_config($config, $language)
+// outside that list keeps the region's. English is written in both orders, so
+// its date order is the country's: month first in the countries countries.php
+// names, day first in any other; without a country it keeps the language's. A
+// value given as array('string' => ...) is written in the site's language.
+function pg_install_region_config($config, $language, $country = '')
 {
     $catalog = function_exists('pg_software_language_catalog') ? pg_software_language_catalog() : array();
     $language = (string) $language;
@@ -419,6 +422,10 @@ function pg_install_region_config($config, $language)
         if (isset($catalog[$language][$column])) {
             $config[$column] = $catalog[$language][$column];
         }
+    }
+
+    if (($language === 'en') && ($country !== '')) {
+        $config['date_format'] = in_array($country, pg_install_countries_data()['month_first'], true) ? 'month_day' : 'day_month';
     }
 
     foreach ($config as $column => $value) {
@@ -554,7 +561,7 @@ function pg_install_region_statements($data, $language)
 
     $set = array();
 
-    foreach (pg_install_region_config($data['config'], $language) as $column => $value) {
+    foreach (pg_install_region_config($data['config'], $language, $data['country']) as $column => $value) {
         $set[] = $column . ' = ' . $quote($value);
     }
 

@@ -30,6 +30,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_search.php');
 
 /**
  * Every kind of token a text can hold, whatever the reader may see: what the
@@ -120,6 +121,8 @@ function ws_record_kinds()
                 'names'  => array('orders.billing_company'),
                 'exact'  => array('orders.order_number', 'contacts.email_address'),
                 'people' => array(array('orders.billing_first_name', 'orders.billing_last_name'), array('contacts.first_name', 'contacts.last_name')),
+                // The address, the phones and the parcels the order carries.
+                'by'     => 'pg_order_search_own_sql',
                 'number' => true,
                 'sort'   => 'orders.id DESC',
             ),
@@ -689,9 +692,13 @@ function ws_record_search_where($kind, $query, $match)
         $parts[] = call_user_func($match, $names, $search['exact'], $query);
     }
 
-    // A kind with a search of its own: a product by its codes and name.
-    if (isset($search['by'])) {
-        $parts[] = call_user_func($search['by'], $query);
+    // A kind with a search of its own: a product by its codes and name, an
+    // order by the address, phone or parcel it carries ('' when what is
+    // typed can be none of them).
+    $own = isset($search['by']) ? (string) call_user_func($search['by'], $query) : '';
+
+    if ($own !== '') {
+        $parts[] = $own;
     }
 
     if ($joined) {
@@ -1856,10 +1863,12 @@ function ws_order_ref_customer($row)
 /**
  * What a contact tag shows a reader who may open the contact: its name
  * (pg_contact_heading_name()); beside a person's name the
- * company, else the address, never the label a second time. Every one of
- * these columns may be NULL, which reads as empty. Pure.
+ * company, else the address, never the label a second time. One known by a
+ * phone number alone is called by it. Every one of these columns may be NULL,
+ * which reads as empty. Pure.
  *
- * @param array $row contacts row (first_name, last_name, company, email_address)
+ * @param array $row contacts row (first_name, last_name, company,
+ *                   email_address, mobile_phone, business_phone, home_phone)
  * @return array label ('' when nothing is known), meta
  */
 function ws_contact_ref_text($row)
@@ -1868,6 +1877,7 @@ function ws_contact_ref_text($row)
     $email = trim((string) ($row['email_address'] ?? ''));
 
     $label = pg_contact_heading_name($row);
+    $label = ($label !== '') ? $label : pg_phone_search_shown($row, array('mobile_phone', 'business_phone', 'home_phone'));
     $meta = (($label !== $company) && ($company !== '')) ? $company : $email;
 
     return array('label' => $label, 'meta' => ($meta !== $label) ? $meta : '');
@@ -2074,7 +2084,7 @@ function ws_refs_resolve($viewer, $tokens)
         // contact merged into another shows the one that stayed, under the
         // number the text holds, and the right is asked for the one shown.
         $contact_rows = function ($contact_ids) {
-            return array_column((array) db_items("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE id IN (" . implode(',', array_map('intval', $contact_ids)) . ")"), null, 'id');
+            return array_column((array) db_items("SELECT id, first_name, last_name, company, email_address, mobile_phone, business_phone, home_phone FROM contacts WHERE id IN (" . implode(',', array_map('intval', $contact_ids)) . ")"), null, 'id');
         };
         $rows = $contact_rows($ids['contact']);
         $gone = array_diff($ids['contact'], array_keys($rows));

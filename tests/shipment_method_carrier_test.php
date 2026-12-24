@@ -78,6 +78,7 @@ $ready = true;
 $asked = array();
 function e($text) { return addslashes($text); }
 function pg_shipment_rows_ready() { return $GLOBALS['ready']; }
+function pg_shipment_recipient_names($ship_to_ids) { return ''; }
 function db_items($sql) {
 	if (strpos($sql, 'shipping_method_code') !== false) {
 		$GLOBALS['asked'][] = preg_replace('/\s+/', ' ', $sql);

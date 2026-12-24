@@ -1133,21 +1133,13 @@ function pg_privacy_export_collect(array $found)
         }
     }
 
-    // Form submissions: the person's own, and those that name their address
-    // in a field (a contact form sent before they had an account).
-    $form_ids = array();
-
-    if ($emails) {
-        $form_ids = _pg_privacy_export_ids(db_values("SELECT DISTINCT form_id FROM form_data WHERE (form_id > 0) AND " . _pg_privacy_export_in('data', $emails) . " LIMIT " . ($limit + 1)));
-        $form_ids = pg_privacy_address_form_ids($form_ids, $meant);
-    }
-
-    // What the erasure finds by more than an id or an address is read from
-    // its own scope, so both name the same rows.
+    // Form submissions: the ones the erasure takes, read from its own scope as
+    // is all it finds by more than an id or an address.
     $erase_scope = pg_privacy_erase_scope($found);
+    $form_ids = $erase_scope['form_ids'];
 
     $form_where = pg_privacy_export_forms_where($user_ids, $contact_ids, $form_ids, 'f.', $erase_scope['member_ids']);
-    $sections['unsure_forms'] = pg_privacy_unsure_forms(array('form_ids' => array_merge($erase_scope['form_ids'], $form_ids)) + $erase_scope);
+    $sections['unsure_forms'] = pg_privacy_unsure_forms($erase_scope);
 
     $sections['form_submissions'] = _pg_privacy_export_select(
         "SELECT f.*, p.form_name
@@ -1171,6 +1163,8 @@ function pg_privacy_export_collect(array $found)
             $sections['form_submissions']['rows'][$index]['fields'] = isset($fields[(int) $row['id']]) ? $fields[(int) $row['id']] : array();
         }
     }
+
+    $sections['form_submissions'] = pg_privacy_export_join(array($sections['form_submissions'], pg_privacy_export_named_in($erase_scope['cell_ids'])));
 
     // Signatures given in a form, each with how it was given
     // (pg_privacy_export_signature_row()).
@@ -1800,6 +1794,59 @@ function pg_privacy_export_forms_where(array $user_ids, array $contact_ids, arra
         _pg_privacy_export_in($alias . 'contact_id', $contact_ids),
         _pg_privacy_export_in($alias . 'id', $form_ids),
     ));
+}
+
+/**
+ * The submissions that are not the person's and name their address in a
+ * field, which the erasure empties: that field alone, with the form and the
+ * day.
+ *
+ * @param int[] $cell_ids pg_privacy_erase_scope()
+ * @return array  rows, truncated
+ */
+function pg_privacy_export_named_in(array $cell_ids)
+{
+    $limit = pg_privacy_export_row_limit();
+    $cells = !$cell_ids ? array() : (array) db_items("SELECT d.form_id, f.page_id, p.form_name, f.submitted_timestamp, d.form_field_id, d.name, d.data, d.type
+        FROM form_data AS d
+        INNER JOIN forms AS f ON f.id = d.form_id
+        LEFT JOIN custom_form_pages AS p ON p.page_id = f.page_id
+        WHERE " . _pg_privacy_export_in('d.id', $cell_ids) . "
+        ORDER BY d.form_id, d.id
+        LIMIT " . ($limit + 1));
+
+    return array('rows' => pg_privacy_export_named_rows(array_slice($cells, 0, $limit)), 'truncated' => count($cells) > $limit);
+}
+
+/**
+ * Those fields as rows of the submissions section, one a record. Pure but for
+ * lang().
+ *
+ * @param array[] $cells
+ * @return array[]  id, page_id, form_name, submitted_timestamp, note, fields
+ */
+function pg_privacy_export_named_rows(array $cells)
+{
+    $rows = array();
+
+    foreach ($cells as $cell) {
+        $id = (int) $cell['form_id'];
+
+        if (!isset($rows[$id])) {
+            $rows[$id] = array(
+                'id'                  => $id,
+                'page_id'             => (int) $cell['page_id'],
+                'form_name'           => (string) $cell['form_name'],
+                'submitted_timestamp' => (int) $cell['submitted_timestamp'],
+                'note'                => lang('This submission is not this person\'s: only the field that holds their address is given.'),
+                'fields'              => array(),
+            );
+        }
+
+        $rows[$id]['fields'][] = array_intersect_key($cell, array('form_field_id' => 1, 'name' => 1, 'data' => 1, 'type' => 1));
+    }
+
+    return array_values($rows);
 }
 
 /**
