@@ -116,6 +116,7 @@ function pg_sw_list_order_sources()
                 array('__item_image_alt', lang('Image alt text')),
                 array('__item_url', lang('Product detail page URL')),
                 array('__item_ship_to', lang('This item\'s shipping address')),
+                array('__item_contents', lang('Contents of the bundle as it was sold')),
                 array('__item_has_form_data', lang('Has product form answers (1 or empty)')),
                 array('__item_has_gift_card', lang('Has gift cards (1 or empty)')),
             ), pg_sw_list_order_entity_tokens('order_line'), pg_sw_list_order_entity_tokens('product')),
@@ -601,6 +602,7 @@ function pg_sw_list_order_item_row($item)
         '__item_image_alt'         => pg_product_store_name($g('short_description'), $g('name')),
         '__item_url'               => $g('url'),
         '__item_ship_to'           => $g('ship_to'),
+        '__item_contents'          => $g('contents'),
         '__item_has_form_data'     => !empty($item['has_form_data']) ? '1' : '',
         '__item_has_gift_card'     => !empty($item['has_gift_card']) ? '1' : '',
     ) + $entity;

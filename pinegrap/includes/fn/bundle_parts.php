@@ -401,6 +401,128 @@ function pg_bundle_price_gaps_note($bundle_id)
 }
 
 /**
+ * The words that say what a bundle line holds: "2 × Mug, 1 × Tea", the pieces
+ * counted for the whole line. A part is named as the store names its product,
+ * in the page's language. Plain text, '' for no part. Pure but for the
+ * language.
+ *
+ * @param array $parts    rows with quantity (in one bundle), and name and
+ *                        short_description, both null for a deleted product
+ * @param int   $quantity the line's quantity
+ * @return string
+ */
+function pg_bundle_contents_words($parts, $quantity)
+{
+    $words = array();
+
+    foreach ((array) $parts as $part) {
+        $name = pg_product_title_text(pg_product_store_name($part['short_description'] ?? '', $part['name'] ?? ''));
+        $words[] = pg_format_number(max(0, (int) $part['quantity']) * max(0, (int) $quantity), 0) . ' × '
+            . (($name !== '') ? pg_tr_data_text($name) : lang('A removed product'));
+    }
+
+    return implode(', ', $words);
+}
+
+/**
+ * What the buyer of an order reads under each bundle line: the contents the
+ * sale kept (order_item_components), so a later change of the bundle changes
+ * no order. The sale keeps the product and its pieces and no name, so a part
+ * reads by its product's name, as the line itself does.
+ *
+ * The receipt e-mail is drawn before the lines are carried out
+ * (pg_order_receipt_audience()): a bundle line in it reads the contents the
+ * sale is about to keep. A line without kept contents says nothing anywhere
+ * else: it was sold before they were kept.
+ *
+ * @param int $order_id
+ * @return array order item id => array(name: the line's product as the store
+ *               names it, words: pg_bundle_contents_words()), plain text
+ */
+function pg_bundle_order_contents($order_id)
+{
+    $order_id = (int) $order_id;
+
+    if (($order_id <= 0) || !pg_bundles_ready() || !pg_schema_has('order_item_components')) {
+        return array();
+    }
+
+    $drawn_first = (pg_order_receipt_audience() !== 'screen');
+    $parts = array();
+
+    foreach ((array) db_items(
+        "SELECT order_item_components.order_item_id, order_item_components.quantity, products.name, products.short_description
+        FROM order_item_components
+        LEFT JOIN products ON products.id = order_item_components.product_id
+        WHERE order_item_components.order_id = '" . $order_id . "'
+        ORDER BY order_item_components.id") as $part) {
+        $parts[(int) $part['order_item_id']][] = $part;
+    }
+
+    if (!$parts && !$drawn_first) {
+        return array();
+    }
+
+    $contents = array();
+
+    foreach ((array) db_items(
+        "SELECT order_items.id, order_items.product_id, order_items.product_name, order_items.quantity, products.short_description, products.bundle
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.order_id = '" . $order_id . "')" . pg_order_item_active_sql() . "
+        ORDER BY order_items.id") as $line) {
+        $id = (int) $line['id'];
+
+        if (!isset($parts[$id]) && $drawn_first && !empty($line['bundle'])) {
+            $parts[$id] = pg_bundle_items($line['product_id']);
+        }
+
+        $words = pg_bundle_contents_words($parts[$id] ?? array(), $line['quantity']);
+
+        if ($words !== '') {
+            $contents[$id] = array(
+                'name'  => pg_tr_data_text(pg_product_title_text(pg_product_store_name($line['short_description'], $line['product_name']))),
+                'words' => $words);
+        }
+    }
+
+    return $contents;
+}
+
+/**
+ * One line's "Contents: ..." for the buyer. Plain text, '' for a line that is
+ * not a bundle.
+ *
+ * @param array $contents      pg_bundle_order_contents()
+ * @param int   $order_item_id
+ * @return string
+ */
+function pg_bundle_contents_line($contents, $order_item_id)
+{
+    $words = $contents[(int) $order_item_id]['words'] ?? '';
+
+    return ($words !== '') ? lang('Contents') . ': ' . $words : '';
+}
+
+/**
+ * Every bundle of an order with its contents, for a layout that has no place
+ * under the line. HTML, one row a bundle.
+ *
+ * @param array $contents pg_bundle_order_contents()
+ * @return string[]
+ */
+function pg_bundle_contents_named($contents)
+{
+    $rows = array();
+
+    foreach ((array) $contents as $order_item_id => $line) {
+        $rows[] = '<strong>' . h($line['name']) . '</strong> - ' . h(pg_bundle_contents_line($contents, $order_item_id));
+    }
+
+    return $rows;
+}
+
+/**
  * Tells the channels of the bundles that hold a product that they ship on
  * another day, after a save that moved the product's own: their stock and
  * price did not change, so nothing else queues them.

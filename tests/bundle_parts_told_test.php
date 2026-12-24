@@ -231,8 +231,51 @@ function test_bundle_parts_told_price_gaps()
 	pg_assert_contains('role="status"><p>N</p>', $card);
 }
 
+function test_bundle_parts_told_contents_words()
+{
+	$parts = array(
+		array('quantity' => '2', 'name' => 'MUG', 'short_description' => '<b>Mug</b>'),
+		array('quantity' => '1', 'name' => 'TEA', 'short_description' => ''),
+		array('quantity' => '1', 'name' => null, 'short_description' => null),
+	);
+
+	pg_assert_same('4 × Mug, 2 × TEA, 2 × A removed product', pg_bundle_contents_words($parts, 2), 'counted for the whole line');
+	pg_assert_same('', pg_bundle_contents_words(array(), 2), 'an older order');
+
+	$contents = array(7 => array('name' => 'Set <A>', 'words' => '1 × Mug & Tea'));
+	pg_assert_same('Contents: 1 × Mug & Tea', pg_bundle_contents_line($contents, 7));
+	pg_assert_same('', pg_bundle_contents_line($contents, 8));
+}
+
 // Page, HTML mail and plain text take it from the receipt's notes; a layout
 // of the page's own without the place gets it above the order.
+function test_bundle_parts_told_contents_on_the_receipt()
+{
+	$notes = array('members' => array(), 'no_renewal' => false, 'booking' => null, 'contents' => array(7 => array('name' => 'Set <A>', 'words' => '1 × Mug & Tea')));
+
+	pg_assert_same('<div class="pg-order-receipt-contents">Contents: 1 × Mug &amp; Tea</div>', pg_order_receipt_line_html($notes, 7));
+	pg_assert_same("  Contents: 1 × Mug & Tea\n", pg_order_receipt_line_text($notes, 7));
+	pg_assert_same('', pg_order_receipt_line_html($notes, 8));
+	pg_assert_same(array(), pg_order_receipt_layout_messages($notes, null), 'the built-in layout prints it under the line');
+	pg_assert_same(array(), pg_order_receipt_layout_messages($notes, '<?=$item[\'member_line\']?>'));
+	pg_assert_same(array('contents_line' => '<p><strong>Set &lt;A&gt;</strong> - Contents: 1 × Mug &amp; Tea</p>'), pg_order_receipt_layout_messages($notes, '<table>'));
+
+	$told = array('account_email' => '', 'account_url' => '', 'account_mine' => false, 'waiting' => '', 'no_renewal' => '', 'members' => array(), 'contents' => $notes['contents'], 'return_url' => '');
+	pg_assert_contains('Contents: 1 × Mug &amp; Tea', pg_order_view_told_html($told, '{}'), 'a designed page without the token');
+	pg_assert_same('', pg_order_view_told_html($told, '{"text":"^^__item_contents^^"}'), 'with it, under the line');
+
+	$row = pg_sw_list_order_item_row(array('id' => 7, 'contents' => 'Contents: 1 × Mug & Tea'));
+	pg_assert_same('Contents: 1 × Mug & Tea', $row['__item_contents'], 'the items list');
+}
+
+function test_bundle_parts_told_contents_on_the_other_papers()
+{
+	pg_assert_same(3, substr_count(bundle_parts_told_test_source('get_view_order_screen_content.php'), 'pg_order_receipt_line_html($line_notes,'), 'My Account: both tables and the layout\'s rows');
+	pg_assert_same(2, substr_count(bundle_parts_told_test_source('includes/templates/view_order.php'), "\$item['member_line']"), 'both tables of the layout');
+	pg_assert_same(2, substr_count(bundle_parts_told_test_source('order_invoice_print.php'), '$line_contents($it)'), 'the printed summary');
+	pg_assert_contains("pg_order_receipt_audience() !== 'screen'", bundle_parts_told_test_body('includes/fn/bundle_parts.php', 'pg_bundle_order_contents'), 'the mail is drawn before the sale keeps the contents');
+}
+
 // The order's screen tells staff what to hand over.
 function test_bundle_parts_told_on_the_order_screen()
 {

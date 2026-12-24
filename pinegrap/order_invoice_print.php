@@ -138,6 +138,13 @@ $line_address = function ($item) use ($shipping) {
         ? '<div class="to">' . h($address['line_label']) . '</div>' : '';
 };
 
+// What a bundle held when it was sold, under its line.
+$bundle_contents = pg_bundle_order_contents($order_id);
+$line_contents = function ($item) use ($bundle_contents) {
+    $contents = pg_bundle_contents_line($bundle_contents, $item['item_id']);
+    return ($contents !== '') ? '<div class="to">' . h($contents) . '</div>' : '';
+};
+
 // Site name from the boot-time config constants (init.php), hostname as a last resort.
 $site_name = '';
 if (defined('ORGANIZATION_NAME')) $site_name = trim((string)ORGANIZATION_NAME);
@@ -326,7 +333,7 @@ header('Content-Type: text/html; charset=utf-8');
                 $line = (int)$it['line_total'];
             ?>
                 <tr>
-                    <td><?= h(trim((string)($it['short_description'] ?? '')) !== '' ? pg_tr_data_text((string)$it['short_description']) : (string)$it['product_name']) ?><?= $line_address($it) ?></td>
+                    <td><?= h(trim((string)($it['short_description'] ?? '')) !== '' ? pg_tr_data_text((string)$it['short_description']) : (string)$it['product_name']) ?><?= $line_contents($it) ?><?= $line_address($it) ?></td>
                     <td><?= h((string)$it['product_name']) ?></td>
                     <td class="num"><?= h((string)$qty) ?></td>
                     <td class="num"><?= h($fmt($unit)) ?></td>
@@ -363,7 +370,7 @@ header('Content-Type: text/html; charset=utf-8');
             <tbody>
                 <?php foreach ($print_lines['later'] as $it): ?>
                     <tr>
-                        <td><?= h(trim((string)($it['short_description'] ?? '')) !== '' ? pg_tr_data_text((string)$it['short_description']) : (string)$it['product_name']) ?><?= $line_address($it) ?></td>
+                        <td><?= h(trim((string)($it['short_description'] ?? '')) !== '' ? pg_tr_data_text((string)$it['short_description']) : (string)$it['product_name']) ?><?= $line_contents($it) ?><?= $line_address($it) ?></td>
                         <td><?= h(pg_short_time_text(strtotime((string)$it['starts']), 'date')) ?></td>
                         <td class="num"><?= h((string)(int)$it['quantity']) ?></td>
                         <td class="num"><?= h($fmt((int)$it['price'])) ?></td>

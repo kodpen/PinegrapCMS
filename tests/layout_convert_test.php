@@ -1046,7 +1046,7 @@ function test_lc_view_order_template()
 		pg_assert_contains($flag, $flags, 'flag ' . $flag);
 	}
 	$bound = array_merge(_test_lc_bound($r['tree'], 'text'), _test_lc_bound($r['tree'], 'href'));
-	foreach (array('__order_no', '__order_date', '__shipping_full_address', '__tracking_link', '__tracking_code', '__item_name', '__item_qty',
+	foreach (array('__order_no', '__order_date', '__shipping_full_address', '__tracking_link', '__tracking_code', '__item_name', '__item_qty', '__item_contents',
 		'__item_gift_card_html', '__item_form_data_html', '__order_total', '__payment_method_pretty', '__reorder_url', '__my_account_url') as $token) {
 		pg_assert_contains($token, $bound, 'bound ' . $token);
 	}
