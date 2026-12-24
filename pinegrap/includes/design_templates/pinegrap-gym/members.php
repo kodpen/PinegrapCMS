@@ -60,7 +60,7 @@ foreach ($plans as $key => $p) {
 $membership_products[] = array(
     'sku'             => 'GYM-UNLIMITED-MONTHLY',
     'title'           => lang('Unlimited, Renewed Monthly'),
-    'description'     => lang('The Unlimited plan paid by card each month and renewed for you, so your training never stops; pause or cancel it from your account.') . ' ' . implode(' · ', $plans['unlimited']['points']),
+    'description'     => lang('The Unlimited plan paid each month and renewed for you, so your training never stops; pause or cancel it from your account.') . ' ' . implode(' · ', $plans['unlimited']['points']),
     'price'           => $plans['unlimited']['price'],
     'shippable'       => false,
     'membership_days' => 31,
@@ -189,7 +189,7 @@ $member_pages[] = array(
                             $icon('bi-arrow-repeat', 'fs-4 text-primary'),
                             $el('div', '', lang('Text'), array(
                                 $heading('h3', lang('Rather not buy every month?'), 'pgy-display h6 mb-1'),
-                                $para(lang('Choose Unlimited, Renewed Monthly: your card is charged each month and your membership carries on until you pause or cancel it under My Account.'), 'small text-body-secondary mb-0'),
+                                $para(lang('Choose Unlimited, Renewed Monthly: you pay each month and your membership carries on until you pause or cancel it under My Account.'), 'small text-body-secondary mb-0'),
                             )),
                         ), $searchable('gy-monthly-renewal', lang('subscription, auto-renew, monthly payment, cancel, pause'))),
                     ), '', '6'),
