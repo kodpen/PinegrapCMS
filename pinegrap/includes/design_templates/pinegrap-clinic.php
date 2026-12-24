@@ -2889,7 +2889,7 @@ $widgets = array(
                 array('field' => 'preferred_date', 'operator' => 'is greater than or equal to', 'value' => '', 'dynamic_value' => 'current date'),
             ),
             'search_enabled'      => true,
-            'search_fields'       => array('first_name', 'last_name', 'department', 'doctor', 'status'),
+            'search_fields'       => array('first_name', 'last_name', 'department', 'doctor', 'status', 'reference_code'),
             'search_width'        => 'half',
             'search_label'        => lang('Search by patient, service or status...'),
             'empty_message'       => lang('No appointments from today on.'),

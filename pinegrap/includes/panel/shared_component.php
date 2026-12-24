@@ -947,7 +947,13 @@ function pg_panel_shared_component($request, $action)
                 $sc_ff_row['options'] = isset($sc_ff_by_field[(int)$sc_ff_row['id']]) ? $sc_ff_by_field[(int)$sc_ff_row['id']] : array();
             }
             unset($sc_ff_row);
-            respond(array('status' => 'success', 'fields' => $sc_ff_rows));
+            // The columns of the record a list's search can read beside them.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_list_search.php');
+            respond(array(
+                'status'         => 'success',
+                'fields'         => $sc_ff_rows,
+                'search_columns' => pg_sw_list_search_choices(array_column($sc_ff_rows, 'name'), pg_form_payment_ready()),
+            ));
             break;
 
         // ── TEMPLATE LAYOUTS ────────────────────────────────────────────

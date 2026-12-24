@@ -330,6 +330,7 @@ const StyleDesigner = (function () {
     var _systemRenameFn       = null; // assigned inside initLeftPanel — exposes _renameSystemWidget
     var _customFormsCache     = null; // [{page_id, page_name, page_title}, …] — list of all custom forms
     var _formFieldsCache      = {};   // page_id (form id) → [{id, name, label, type}, …]
+    var _formSearchColumns    = {};   // page_id (form id) → [{name, label}, …]: record columns a list's search can read
     // Detail-page candidates for form_list_view widgets. Keyed by the widget's
     // selected `custom_form_page_id` because each form_item_view page is bound
     // to ONE custom form via form_item_view_pages.custom_form_page_id; mixing
@@ -1987,6 +1988,24 @@ const StyleDesigner = (function () {
         }, true);
     }
 
+    // ── Searchable names of a list ───────────────────────────────────────
+    // search_fields holds names of the form's fields and of the record's
+    // columns; the server reads them trimmed and without regard to case.
+    function _swSearchNameKey(name) {
+        return String(name).trim().toLowerCase();
+    }
+    function _swSearchNameOn(names, token) {
+        return Array.isArray(names) && names.some(function (n) { return _swSearchNameKey(n) === _swSearchNameKey(token); });
+    }
+    // The names after one switch: only that one changes, so a name the
+    // screen has no switch for stays.
+    function _swSearchNamesSwitched(names, token, on) {
+        var list = Array.isArray(names) ? names.slice() : [];
+        if (on) return _swSearchNameOn(list, token) ? list : list.concat([token]);
+        return list.filter(function (n) { return _swSearchNameKey(n) !== _swSearchNameKey(token); });
+    }
+    // ── end of searchable names ──────────────────────────────────────────
+
     // Fetch the form_fields rows for a given custom form page_id. Caches per page_id.
     // Calls cb(items) on completion. Idempotent unless `force` is true.
     function _fetchFormFields(formPageId, cb, force) {
@@ -2004,6 +2023,7 @@ const StyleDesigner = (function () {
             try {
                 var resp = JSON.parse(xhr.responseText);
                 _formFieldsCache[formPageId] = (resp && resp.status === 'success' && Array.isArray(resp.fields)) ? resp.fields : [];
+                _formSearchColumns[formPageId] = (resp && Array.isArray(resp.search_columns)) ? resp.search_columns : [];
             } catch (e) { _formFieldsCache[formPageId] = []; }
             if (cb) cb(_formFieldsCache[formPageId]);
         };
@@ -46796,17 +46816,19 @@ const StyleDesigner = (function () {
                 var _fieldsLoading = (_ff === null);
                 if (!_ff) _ff = [];
 
-                // Searchable-fields list — one pill toggle per form field, only
-                // shown when search is enabled. Wire-format stays the same: each
+                // Searchable-fields list — one pill toggle per form field and
+                // per column of the record the search can read (the server's
+                // list, _formSearchColumns), only shown when search is enabled. Wire-format stays the same: each
                 // selected toggle's data-token contributes to system_region_config
                 // .search_fields (string[]). Toggles are independent, so the user
                 // can flip them one-at-a-time without losing other selections —
                 // matching the rest of the props panel's UX (no Ctrl-click).
                 var _searchFieldsRows = '';
-                _ff.forEach(function (ff) {
+                var _searchCols = _formSearchColumns[_curFormId] || [];
+                _ff.concat(_searchCols).forEach(function (ff) {
                     var token = (ff.name && ('' + ff.name).trim()) || ('field_' + ff.id);
                     var label = ff.label || ff.name || ('#' + ff.id);
-                    var on    = _searchFlds.indexOf(token) !== -1;
+                    var on    = _swSearchNameOn(_searchFlds, token);
                     _searchFieldsRows +=
                         '<label class="sd-prop-switch sd-sw-search-field-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0">' +
                             '<span class="sd-sw-search-field-label" style="font-size:.7rem;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + esc(label) + '">' + esc(label) + '</span>' +
@@ -46821,11 +46843,12 @@ const StyleDesigner = (function () {
                     ? row(_sdT('Searchable fields'),
                         (_fieldsLoading
                             ? '<div style="font-size:.7rem;color:#888;padding:4px"><span class="bi bi-hourglass-split me-1"></span>' + esc(_sdT('Loading the fields...')) + '</div>'
-                            : (_ff.length
+                            : (_searchFieldsRows
                                 ? ('<div class="sd-sw-search-fields-list" style="display:flex;flex-direction:column;gap:1px;padding:2px 0">' +
                                    _searchFieldsRows +
                                    '</div>' +
-                                   '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('Turn on the form fields the search should match.')) + '</div>')
+                                   '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('Turn on what the search should match.')) +
+                                   (_searchCols.length ? ' ' + esc(_sdT('For visitors, the search reads the record\'s own details, such as the reference code or the sender, only where the list shows them. Staff can search all of them.')) : '') + '</div>')
                                 : '<div style="font-size:.7rem;color:#888;padding:4px">' + esc(_sdT('This form has no fields.')) + '</div>')
                         )
                     )
@@ -49712,7 +49735,6 @@ const StyleDesigner = (function () {
                 // toggle has to repaint the canvas to stay honest.
                 _patchSysCfg(sid, function (cfg) {
                     cfg.search_enabled = on;
-                    if (!on) cfg.search_fields = [];
                 }, { afterSave: function () { render(); renderProperties(); } });
             });
         }
@@ -49770,21 +49792,18 @@ const StyleDesigner = (function () {
             });
         }
 
-        // ── search_fields (one pill toggle per form field) ─────────────────
-        // Each toggle owns a single token; rebuilding the array from the live
-        // DOM on every change keeps the persisted order reflecting on-screen
-        // order and is robust against missed events. Same wire-format the PHP
-        // renderer expects: string[] of form_fields.name tokens.
+        // ── search_fields (one pill toggle per name) ───────────────────────
+        // Each toggle owns a single name and changes that one in the stored
+        // list: a name without a toggle stays. Same wire-format the PHP
+        // renderer expects: string[] of names.
         var sfToggles = document.querySelectorAll('.sd-sw-search-field');
         sfToggles.forEach(function (el) {
             el.addEventListener('change', function () {
                 var sid = parseInt(this.dataset.swId, 10);
                 if (!sid) return;
-                var picked = [];
-                document.querySelectorAll('.sd-sw-search-field').forEach(function (t) {
-                    if (t.checked && t.dataset.token) picked.push(t.dataset.token);
-                });
-                _patchSysCfg(sid, function (cfg) { cfg.search_fields = picked; });
+                var token = this.dataset.token, on = !!this.checked;
+                if (!token) return;
+                _patchSysCfg(sid, function (cfg) { cfg.search_fields = _swSearchNamesSwitched(cfg.search_fields, token, on); });
             });
         });
 

@@ -2061,7 +2061,9 @@ function pg_sw_filter_sql_closed($filter_sql, $record_view = false)
 //   search_enabled      bool (default false)
 //   search_fields       array<string>  form_fields.name tokens to search on,
 //                                      and columns of the record itself, e.g.
-//                                      reference_code (pg_sw_list_search_columns())
+//                                      reference_code (pg_sw_list_search_columns()),
+//                                      for a visitor where the list shows them
+//                                      (pg_sw_list_search_allowed())
 //   empty_message       string         shown when no records match (default: the
 //                                      translated "No records found."); a search
 //                                      that finds nothing says so instead
@@ -2400,6 +2402,12 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
             // record, its reference code first.
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_list_search.php');
             $search_columns = pg_sw_list_search_columns($search_fields, $search_field_names, pg_form_payment_ready());
+            $search_columns = pg_sw_list_search_allowed(
+                $search_columns,
+                pg_sw_template_tokens($loop_template) + pg_sw_page_link_tokens($page_links),
+                isset($cfg['detail_page_id']) ? (int)$cfg['detail_page_id'] : 0,
+                $custom_form_page_id
+            );
         }
     }
     $search_active = $search_enabled && $search_query !== '' && (!empty($search_field_ids) || !empty($search_columns));

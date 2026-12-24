@@ -20,6 +20,97 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * The names of the record columns a list's search can read, the one place
+ * they are listed. Pure.
+ *
+ * @param bool $payment whether forms has the fee columns
+ *                      (pg_form_payment_ready())
+ * @return string[]
+ */
+function pg_sw_list_search_names($payment)
+{
+    $names = array('reference_code', 'submitted_form_id', 'submitter_name', 'submitter');
+    if ($payment) $names[] = 'order_number';
+
+    return $names;
+}
+
+/**
+ * The record columns the designer's "Searchable fields" offers beside a
+ * form's own fields, each with its label. A column whose name a field of the
+ * form has is left out, as that field is what the search reads.
+ *
+ * @param array $form_field_names names of the form's fields
+ * @param bool  $payment          pg_form_payment_ready()
+ * @return array[] rows of name, label
+ */
+function pg_sw_list_search_choices($form_field_names, $payment)
+{
+    $standard = pg_sw_standard_fields();
+    $choices  = array();
+    foreach (pg_sw_list_search_columns(pg_sw_list_search_names($payment), $form_field_names, $payment) as $name) {
+        $label = isset($standard[$name]) ? $standard[$name]['label'] : '';
+        if ($name === 'order_number') $label = lang('Order Number');
+        $choices[] = array('name' => $name, 'label' => (string)$label);
+    }
+
+    return $choices;
+}
+
+/**
+ * The searched columns a list itself gives its visitor: those its rows
+ * print, and the reference code when their links carry it. Pure.
+ *
+ * @param string[] $columns     pg_sw_list_search_columns()'s answer
+ * @param array    $tokens      the identifiers the rows print, as keys
+ * @param bool     $code_linked whether the link to the record holds its code
+ * @return string[]
+ */
+function pg_sw_list_search_shown($columns, $tokens, $code_linked)
+{
+    $shown = array();
+    foreach ($columns as $column) {
+        if (isset($tokens[$column])
+            || ($column === 'reference_code' && $code_linked && (isset($tokens['form_item_view']) || isset($tokens['__detail_url'])))
+        ) {
+            $shown[] = $column;
+        }
+    }
+
+    return $shown;
+}
+
+/**
+ * The record columns this visitor's search reads: all of them for staff, for
+ * whoever may edit the form and on a page in a private folder, otherwise
+ * those the list shows (pg_sw_list_search_shown()).
+ *
+ * @param string[] $columns             pg_sw_list_search_columns()'s answer
+ * @param array    $tokens              the identifiers the rows print, as keys
+ * @param int      $detail_page_id      the list's detail page
+ * @param int      $custom_form_page_id the list's form
+ * @return string[]
+ */
+function pg_sw_list_search_allowed($columns, $tokens, $detail_page_id, $custom_form_page_id)
+{
+    if (!$columns) return array();
+
+    $viewer = pg_preview_as_viewer();
+    if (!$viewer['preview'] && $viewer['signed_in']) {
+        if ($viewer['role'] !== null && (int)$viewer['role'] < 3) return $columns;
+        $folder_id = (int)db_value("SELECT page_folder FROM page WHERE page_id = '" . (int)$custom_form_page_id . "'");
+        if ($folder_id > 0 && check_edit_access($folder_id) === true) return $columns;
+    }
+    if (pg_sw_feed_page_access(_pg_sw_current_page_id()) === 'private') return $columns;
+
+    // A name the form's own field answers to prints that field, not the column.
+    foreach (pg_sw_form_yields($tokens, $custom_form_page_id) as $name) unset($tokens[$name]);
+    $target = pg_sw_list_detail_target($detail_page_id, $custom_form_page_id);
+
+    return pg_sw_list_search_shown($columns, $tokens, $target['page_name'] !== '' && !$target['pretty']);
+}
+
+/**
  * The record columns among a list's search_fields. A field of the form with
  * the same name wins, as such a list already searches it. Pure.
  *
@@ -36,9 +127,7 @@ function pg_sw_list_search_columns($search_fields, $form_field_names, $payment)
         $taken[mb_strtolower(trim((string)$name), 'UTF-8')] = true;
     }
 
-    $known = array('reference_code', 'submitted_form_id', 'submitter_name', 'submitter');
-    if ($payment) $known[] = 'order_number';
-
+    $known   = pg_sw_list_search_names($payment);
     $columns = array();
     foreach ((array)$search_fields as $name) {
         if (!is_scalar($name)) continue;

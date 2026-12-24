@@ -3906,7 +3906,7 @@ $widgets = array(
                 array('field' => 'reservation_date', 'operator' => 'is greater than or equal to', 'value' => '', 'dynamic_value' => 'current date'),
             ),
             'search_enabled'       => true,
-            'search_fields'        => array('first_name', 'last_name', 'cafe', 'status'),
+            'search_fields'        => array('first_name', 'last_name', 'cafe', 'status', 'reference_code'),
             'search_width'         => 'half',
             'search_label'         => lang('Search by guest, café or status...'),
             'empty_message'        => lang('No bookings from today on.'),

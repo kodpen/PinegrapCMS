@@ -21,7 +21,7 @@ module: widgets_list_search
 
 ## Which templates name the reference code?
 - The staff lists of requests, bookings, orders and applications of the shipped templates whose record page shows the sender the code. The resident's own list has no search box.
-- Not yet: the Cafe, Clinic and Forum templates' staff lists (#19765); `design_template_widget_map_test` names them, and fails for a new staff list without the code.
+- Not yet: the Forum template's two staff lists (#19765); `design_template_widget_map_test` names them, and fails for a new staff list without the code.
 
 ## Can the designer's "Searchable fields" offer the reference code?
-- No: it lists the form's fields only, and switching one drops a column's name the list had (#19765).
+- Yes, with the other columns: [[form-list-search-choices]], which also says for whom each is read.
