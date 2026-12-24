@@ -113,7 +113,7 @@ if (!pg_waiting_way_open($qk_place, 'kiosk')) {
 
 // Each service's card says how many wait for it, with the estimate for a
 // number taken now once there is one.
-$qk_waiting = pg_waiting_place_waiting($qk_place['id'], pg_waiting_today());
+$qk_waiting = pg_waiting_place_waiting($qk_place['id'], pg_waiting_place_day($qk_place));
 $qk_counts = pg_waiting_count_by_service($qk_waiting);
 $qk_single = (count($qk_place['services']) === 1);
 $qk_cards = '';

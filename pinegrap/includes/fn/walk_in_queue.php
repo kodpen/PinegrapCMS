@@ -22,7 +22,8 @@
  *   site's ENCRYPTION_KEY (pg_booking_key()), only its sha256 stored, the
  *   way a booking's manage link is.
  *
- * Times are unix UTC; a day and its hours are in the site's zone.
+ * Times are unix UTC; a day and its hours are in the site's zone. A place
+ * open past midnight stays on the day its opening began (pg_waiting_day()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -266,10 +267,101 @@ function pg_waiting_join_refusal($taken_today, $cap, $estimate_seconds, $now, $c
 }
 
 /**
- * The end of the open range a moment falls in, 0 when the place is closed
- * then. Hours and dated exceptions are in the bookings' shapes
- * (pg_booking_hours_clean(), pg_booking_exceptions_clean()); a dated entry
- * replaces the weekday's hours and an empty one is a day off.
+ * The open ranges of a calendar day: its dated exception when there is one
+ * (an empty one is a day off), else its weekday's hours. Hours and dated
+ * exceptions are in the bookings' shapes (pg_booking_hours_clean(),
+ * pg_booking_exceptions_clean()).
+ *
+ * @param mixed  $hours      JSON text or array
+ * @param mixed  $exceptions JSON text or array
+ * @param string $date       'YYYY-MM-DD'
+ * @return array list of array('HH:MM', 'HH:MM')
+ */
+function pg_waiting_day_ranges($hours, $exceptions, $date)
+{
+    $dated = pg_booking_exceptions_clean($exceptions);
+
+    if (array_key_exists($date, $dated)) {
+        return $dated[$date];
+    }
+
+    $weekly = pg_booking_hours_clean($hours);
+    $weekday = (int) (new DateTime($date . ' 12:00:00', new DateTimeZone('UTC')))->format('N');
+
+    return isset($weekly[$weekday]) ? $weekly[$weekday] : array();
+}
+
+/**
+ * When the opening of a day's evening ends after midnight, 0 when it does
+ * not run on. Hours past midnight are kept as two ranges: one until 24:00
+ * and one from 00:00 on the day after. A day open from 00:00 to 24:00 is an
+ * opening of its own: were it joined to the evening before, a place that
+ * never closes would stay on one day for ever, and its count and its daily
+ * cap would never start again.
+ *
+ * @param mixed        $hours      JSON text or array
+ * @param mixed        $exceptions JSON text or array
+ * @param string       $date       'YYYY-MM-DD', the day of the evening
+ * @param DateTimeZone $zone       the site's zone
+ * @return int
+ */
+function pg_waiting_night_ends_at($hours, $exceptions, $date, $zone)
+{
+    $evening = pg_waiting_day_ranges($hours, $exceptions, $date);
+    $next = pg_waiting_date_shift($date, 1);
+    $morning = pg_waiting_day_ranges($hours, $exceptions, $next);
+
+    if (!$evening || !$morning || ($evening[count($evening) - 1][1] !== '24:00')
+        || ($morning[0][0] !== '00:00') || ($morning[0][1] === '24:00')) {
+        return 0;
+    }
+
+    return pg_booking_wall_time($next, $morning[0][1], $zone);
+}
+
+/**
+ * A calendar day moved by some days.
+ *
+ * @param string $date 'YYYY-MM-DD'
+ * @param int    $days
+ * @return string 'YYYY-MM-DD'
+ */
+function pg_waiting_date_shift($date, $days)
+{
+    return (new DateTime($date . ' 12:00:00', new DateTimeZone('UTC')))->modify(sprintf('%+d days', (int) $days))->format('Y-m-d');
+}
+
+/**
+ * Which day it is for a place at a moment: the day its opening began. While
+ * the hours that run on from midnight last, a place open past midnight is
+ * still on the evening before, so its numbers, its waiting people, its count
+ * and its daily cap go on until it closes. Any other place, and one closed
+ * at that moment, is on the calendar day in the site's zone.
+ *
+ * Every reader of a number's day asks this (pg_waiting_place_day()).
+ *
+ * @param mixed        $hours      JSON text or array
+ * @param mixed        $exceptions JSON text or array
+ * @param int          $now
+ * @param DateTimeZone $zone       the site's zone
+ * @return int YYYYMMDD
+ */
+function pg_waiting_day($hours, $exceptions, $now, $zone)
+{
+    $date = (new DateTime('@' . (int) $now))->setTimezone($zone)->format('Y-m-d');
+    $before = pg_waiting_date_shift($date, -1);
+
+    if ((int) $now < pg_waiting_night_ends_at($hours, $exceptions, $before, $zone)) {
+        $date = $before;
+    }
+
+    return (int) str_replace('-', '', $date);
+}
+
+/**
+ * The moment the place closes, 0 when it is closed now: the end of the open
+ * range a moment falls in, and for one until midnight that runs on, the end
+ * of the hours after it.
  *
  * @param mixed        $hours      JSON text or array
  * @param mixed        $exceptions JSON text or array
@@ -279,25 +371,15 @@ function pg_waiting_join_refusal($taken_today, $cap, $estimate_seconds, $now, $c
  */
 function pg_waiting_closes_at($hours, $exceptions, $now, $zone)
 {
-    $moment = (new DateTime('@' . (int) $now))->setTimezone($zone);
-    $day = $moment->format('Y-m-d');
-    $dated = pg_booking_exceptions_clean($exceptions);
+    $day = (new DateTime('@' . (int) $now))->setTimezone($zone)->format('Y-m-d');
 
-    if (array_key_exists($day, $dated)) {
-        $ranges = $dated[$day];
-    } else {
-        $weekly = pg_booking_hours_clean($hours);
-        $weekday = (int) $moment->format('N');
-        $ranges = isset($weekly[$weekday]) ? $weekly[$weekday] : array();
-    }
-
-    foreach ($ranges as $range) {
+    foreach (pg_waiting_day_ranges($hours, $exceptions, $day) as $range) {
 
         $start = pg_booking_wall_time($day, $range[0], $zone);
         $end = pg_booking_wall_time($day, $range[1], $zone);
 
         if (((int) $now >= $start) && ((int) $now < $end)) {
-            return $end;
+            return ($range[1] === '24:00') ? max($end, pg_waiting_night_ends_at($hours, $exceptions, $day, $zone)) : $end;
         }
 
     }

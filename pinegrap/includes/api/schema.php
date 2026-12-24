@@ -7286,7 +7286,7 @@ function api_schema() {
 			'handler' => 'api_queue_places',
 			'returns' => array('list' => 'QueuePlace'),
 			'summary' => 'Walk-in queue places',
-			'description' => 'The places of Calendars > Queue by name, in one page: status open, paused or closed, the services with their key, name and letter, the desks with their services, state closed, open or paused and the user who has one open, and the numbers waiting and taken today. An owner with the user role reaches only the places whose staff list names them.',
+			'description' => 'The places of Calendars > Queue by name, in one page: status open, paused or closed, the services with their key, name and letter, the desks with their services, state closed, open or paused and the user who has one open, and the numbers waiting and taken today (the evening before, while a place is open past midnight). An owner with the user role reaches only the places whose staff list names them.',
 			'details' => 'address is null when none is given. A desk\'s user_id is null while it is closed. 503 service_unavailable until the database update that adds the queue has run.',
 			'params'  => array()
 		),
@@ -7300,10 +7300,10 @@ function api_schema() {
 			'returns' => array('list' => 'QueueTicket'),
 			'summary' => 'The numbers of a queue place',
 			'description' => 'A place\'s numbers of one day in the order they were taken, cursor paged. state: waiting, called (at a desk), served, left (left the queue) or no_show (Not here). number is what the person sees, such as A-012; source is qr, site, kiosk or staff. Times are ISO-8601 UTC. The order desks call in is not this one: priority and bookings stand some numbers earlier.',
-			'details' => 'day is the site\'s day, YYYY-MM-DD, today when left out. name, phone and email are null once the place\'s keep period cleared them, and null when none was given. priority is the key of the place\'s priority group. A number sent to another service takes that service\'s letter and count.',
+			'details' => 'day is the day the place\'s opening began, in the site\'s zone, YYYY-MM-DD: a number taken at 00:30 at a place open from 18:00 to 02:00 is on the evening before. Left out, it is the day the place is on now. name, phone and email are null once the place\'s keep period cleared them, and null when none was given. priority is the key of the place\'s priority group. A number sent to another service takes that service\'s letter and count.',
 			'params'  => array(
 				array('name' => 'place_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'required' => true),
-				array('name' => 'day',      'in' => 'query', 'type' => 'string', 'max_length' => 10, 'description' => 'The day, YYYY-MM-DD in the site\'s zone; today when left out.'),
+				array('name' => 'day',      'in' => 'query', 'type' => 'string', 'max_length' => 10, 'description' => 'The day, YYYY-MM-DD in the site\'s zone; the place\'s day now when left out.'),
 				array('name' => 'state',    'in' => 'query', 'type' => 'enum', 'values' => array('waiting', 'called', 'served', 'left', 'no_show')),
 				array('name' => 'limit',    'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
 				array('name' => 'cursor',   'in' => 'query', 'type' => 'string', 'max_length' => 200)

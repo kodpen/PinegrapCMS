@@ -236,12 +236,15 @@ $qd_priority_menu = function ($ticket) use ($qd_place) {
 };
 
 foreach ($qd_waiting as $ticket) {
+    // Without pills no empty box is left between the service and the time:
+    // on a phone it would push both onto a line of their own.
+    $qd_ticket_pills = $qd_pills($ticket);
     $qd_rows .= '<div class="pg-card-inner-row flex-wrap">'
         . '<strong class="pg-list-row-title pg-tabular text-nowrap" style="flex:0 0 6rem">' . h($qd_number($ticket)) . '</strong>'
         . '<span class="pg-text-2 text-truncate" style="flex:0 1 12rem">' . h($qd_service_names[$ticket['service']] ?? '') . '</span>'
-        . '<span class="d-flex flex-wrap gap-2 flex-grow-1">' . $qd_pills($ticket) . '</span>'
-        . '<span class="pg-text-meta text-nowrap">' . h(lang(array('string' => '{var:1} min', 'vars' => array(pg_waiting_minutes_since($ticket['joined_at'], $qd_now))))) . '</span>'
-        . $qd_priority_menu($ticket)
+        . (($qd_ticket_pills !== '') ? '<span class="d-flex flex-wrap gap-2 flex-grow-1">' . $qd_ticket_pills . '</span>' : '')
+        . '<span class="d-flex align-items-center gap-3 ms-auto"><span class="pg-text-meta text-nowrap">' . h(lang(array('string' => '{var:1} min', 'vars' => array(pg_waiting_minutes_since($ticket['joined_at'], $qd_now))))) . '</span>'
+        . $qd_priority_menu($ticket) . '</span>'
         . '</div>';
 }
 
