@@ -6,7 +6,7 @@ module: ecommerce
 
 ## What does the checkout store for a card order?
 - `submit_order.php` writes `orders.card_verification_number = ''` always: the security code is never stored, masked or not (owner decision 2026-10-28, `workflow/decisions-made-product-39.md`).
-- A gateway took the payment (`$transaction_id` set) or saved the card for a subscription: the number masked (`protect_credit_card_number()`, last four digits).
+- With a payment gateway chosen, an order keeps the card's last four digits (`protect_credit_card_number()`; `card-last-four-with-gateway.md`).
 - No gateway (`ECOMMERCE_PAYMENT_GATEWAY == ''`, staff run the card by hand): the number sealed in the authenticated form (`encrypt_credit_card_number()`, AES-256-GCM, `core/sealed-authenticated-form.md`); without encryption it is stored as `''`, never in clear.
 
 ## What does such an order read until the card is run?

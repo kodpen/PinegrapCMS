@@ -405,8 +405,13 @@ if (!empty($_POST['orders'])) {
         // if the user selected to remove card data for orders, then do that
         case 'remove_card_data':
             // The number is masked to its last four digits and the security
-            // code emptied (pg_order_card_data_clear()).
-            foreach ($_POST['orders'] as $order_id) {
+            // code emptied (pg_order_card_data_clear()). The orders of
+            // pg_order_card_data_kept_where() only by somebody who may see
+            // card data.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_card_data.php');
+            $card_data_split = pg_order_card_data_split($_POST['orders'], $user);
+
+            foreach ($card_data_split['ids'] as $order_id) {
                 if (pg_order_card_data_clear($order_id)) {
                     $number_of_orders++;
                 }
@@ -419,6 +424,12 @@ if (!empty($_POST['orders'])) {
             
             $liveform_view_orders = new liveform('view_orders');
             $liveform_view_orders->add_notice( lang(array('string'=>'Card data was removed from {var:1} order(s).','vars'=>array(pg_format_number($number_of_orders, 0)))) );
+
+            if ($card_data_split['left'] > 0) {
+                $liveform_view_orders->add_warning(h(pg_order_card_data_left_alone_text($card_data_split['left'])));
+            }
+
+            pg_order_card_data_recount();
             
             break;
             

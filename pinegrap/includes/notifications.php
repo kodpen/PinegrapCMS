@@ -502,6 +502,14 @@ function pg_notification_visible($notification, $rights)
 		return ((ECOMMERCE === true) && $rights['manage_ecommerce'] && (!isset($rights['orders_read']) || $rights['orders_read']));
 	}
 
+	// Orders that need only their card's last four digits
+	// (includes/fn/order_card_data.php): for the administrators, while one is
+	// left.
+	if ($action == 'order_card_data') {
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_card_data.php');
+		return pg_order_card_data_bell_open($rights, pg_order_card_data_left()['count'], pg_order_card_data_gateway());
+	}
+
 	// Anything else - a message written by the software itself - is for
 	// everybody who can sign in.
 	return true;
@@ -1687,6 +1695,20 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['badge']       = 'assets/images/notification-order-badge.png';
 		$display['glyph']       = 'bi-bank';
 		$display['action']      = $action;
+
+	} elseif ($action == 'order_card_data') {
+
+		// The figures are those of the last count, not of the day it was told.
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_card_data.php');
+		$card_data_left = pg_order_card_data_left();
+
+		$display['title']       = lang('Card Data');
+		$display['description'] = h(pg_order_card_data_text($card_data_left['count']));
+		$display['url']         = pg_order_card_data_orders_url($card_data_left['oldest'], time());
+		$display['icon']        = 'assets/images/notification-order.png';
+		$display['badge']       = 'assets/images/notification-order-badge.png';
+		$display['glyph']       = 'bi-credit-card-2-front';
+		$display['action']      = $action;
 	}
 
 	return $display;
@@ -2053,8 +2075,8 @@ function pg_notification_module($action)
 	}
 
 	// Unpaid bank transfer orders held back from being cancelled, old ones
-	// that were.
-	if (($action === 'transfer_cancel_wait') || ($action === 'transfer_cancel_old')) {
+	// that were; orders that need only their card's last four digits.
+	if (($action === 'transfer_cancel_wait') || ($action === 'transfer_cancel_old') || ($action === 'order_card_data')) {
 		return 'shop';
 	}
 

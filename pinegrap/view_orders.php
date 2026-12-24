@@ -64,6 +64,15 @@ if (isset($_POST['selection'])) {
         output_error(lang('Too many orders are selected. Select fewer orders and try again.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
     }
 
+    // The question of Remove Card Data for Selected: how many orders of the
+    // whole selection it is about.
+    if (isset($_POST['card_data_question'])) {
+        $card_data_split = pg_order_card_data_split($_POST['orders'], $user);
+        header('Content-Type: application/json; charset=utf-8');
+        echo encode_json(pg_order_card_data_question(count($card_data_split['ids']), $card_data_split['left']));
+        exit;
+    }
+
     // The question of Delete Selected, before it is asked: what the selected
     // orders still hold of the stock.
     if (isset($_POST['delete_question'])) {
@@ -301,6 +310,9 @@ if ($order_product_id > 0) {
     $output_product_filter = pg_order_list_product_note_html($order_product_id, (string) ($order_product['short_description'] ?? ''), (string) ($order_product['name'] ?? ''), $list_tab,
         $order_product_bundled ? $order_product_bundles : null);
 }
+
+// The card data filter named above the list, with the link that takes it off.
+$output_card_data_filter = $orders_filter['card_data'] ? pg_order_card_data_note_html($list_tab) : '';
 
 // The question of "Mark Shipped Selected" promises the shipping e-mail only
 // where an enabled "Order Shipped" e-mail sends it; with none it warns and
@@ -573,10 +585,16 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
              $where", $sql_status, $sql_type_only, $sql_type_rest));
     $hidden_note = pg_order_list_hidden_note((int) $number_of_results, (int) ($hidden_counts['without_type'] ?? 0), (int) ($hidden_counts['without_status'] ?? 0), (int) ($hidden_counts['without_both'] ?? 0));
 
+    // None is left on the filtered list: the line of System Status and of the
+    // bell go now rather than with the next count.
+    if ($orders_filter['card_data'] && ($number_of_results === 0)) {
+        pg_order_card_data_recount();
+    }
+
     // Narrowed past Type and Status: a quick filter, the profit filter, the
     // product or an advanced filter, so "no order in these dates" would not
     // be true.
-    $hidden_narrowed = ($quick_filter !== '') || (trim($sql_type_rest) !== '') || ($order_product_id > 0)
+    $hidden_narrowed = ($quick_filter !== '') || (trim($sql_type_rest) !== '') || ($order_product_id > 0) || $orders_filter['card_data']
         || (($_SESSION['software']['ecommerce']['view_orders']['advanced_filters'] ?? false)
             && pg_advanced_filters_count($_SESSION['software']['ecommerce']['view_orders'] ?? array(), pg_order_advanced_filters_empty(AFFILIATE_PROGRAM == true, ECOMMERCE_MULTICURRENCY === true, ECOMMERCE_SHIPPING == true)) > 0);
     $output_hidden = pg_order_list_hidden_html($hidden_note, USER_MANAGE_ECOMMERCE, $hidden_narrowed, $list_tab);
@@ -1204,6 +1222,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                 </nav>
                 ' . $output_quick_filters . '
                 ' . $output_product_filter . '
+                ' . $output_card_data_filter . '
                 ' . $output_advanced_filters . '
                 ' . $output_order_stats . '
                 <form name="form" action="view_orders.php" method="post" class="view_orders disable_shortcut">
@@ -1213,7 +1232,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                     <input type="hidden" name="selection">
                     ' . (((int) $number_of_results === 0) ? $output_hidden : $output_hidden . pg_list_table_html($list_source, $list_page, lang('View Orders'), '
                                         ' . $output_generate_xlsl_button . '
-                                        <button type="button" value="Remove Card Data for Selected" class="btn btn-sm btn-solid theme-primary" title="' . h(lang('Remove Card Data for Selected')) . '" data-confirm-content="' . lang(array('string'=>'WARNING: {var:1} will be permanently removed from the selected order(s).','vars'=>array(lang('Card Data')))) . '"><i class="bi bi-credit-card-2-front me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string'=>'Remove Card Data for Selected') ) . '</span></button>
+                                        <button type="button" value="Remove Card Data for Selected" class="btn btn-sm btn-solid theme-primary" title="' . h(lang('Remove Card Data for Selected')) . '" data-confirm-ask="card_data_question" data-confirm-content="' . h(lang(array('string'=>'WARNING: {var:1} will be permanently removed from the selected order(s).','vars'=>array(lang('Card Data')))) . ' ' . pg_order_card_data_subscription_text()) . '"><i class="bi bi-credit-card-2-front me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string'=>'Remove Card Data for Selected') ) . '</span></button>
                                         <button type="button" value="Mark Shipped Selected" class="btn btn-sm btn-solid theme-success" title="' . h(lang('Mark Shipped Selected')) . '" ' . $output_mark_shipped_confirm . '><i class="bi bi-truck me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Mark Shipped Selected') . '</span></button>
                                         ' . ($paid_at_column_exists ? '<button type="button" class="no-submit btn btn-sm btn-solid theme-success" id="order_payments_open" title="' . h(lang('Payment Received')) . '" data-bs-toggle="dialog" data-bs-target="#order_payments_dialog"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Payment Received') . '</span></button>' : '') . '
                                         ' . $output_shipment_label_buttons . '
