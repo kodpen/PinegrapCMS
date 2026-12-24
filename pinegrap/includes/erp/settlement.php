@@ -396,6 +396,11 @@ function erp_invoice_refresh_paid($invoice_id)
     if ($updated && ((int) $invoice['order_id'] > 0) && function_exists('pg_order_unmark_paid')
         && erp_invoice_stops_being_paid((string) $invoice['status'], $status, $due)) {
         pg_order_unmark_paid((int) $invoice['order_id'], 0);
+
+        // Its buyer hears of one payment, not of each time it is recorded.
+        if (pg_order_is_counter_sale(db_item("SELECT type FROM orders WHERE id = '" . (int) $invoice['order_id'] . "'"))) {
+            pg_order_paid_mail_counter_undone((int) $invoice['order_id'], true);
+        }
     }
 
     return $updated;

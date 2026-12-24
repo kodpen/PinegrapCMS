@@ -26,9 +26,10 @@ require_once(__DIR__ . '/helpers/source_reader.php');
  * @param array  $order   orders row
  * @param string $address pg_order_mail_address()'s answer
  * @param array  $invoice what the receipts of a counter sale's invoice add up to
+ * @param bool   $undone  the sale was paid once and its receipt undone
  * @return array to, log (Site Log lines written)
  */
-function order_mails_contact_address_paid(array $order, $address, array $invoice = array())
+function order_mails_contact_address_paid(array $order, $address, array $invoice = array(), $undone = false)
 {
 	$space = 'PgOrderMailsContactAddressTest';
 
@@ -37,6 +38,7 @@ function order_mails_contact_address_paid(array $order, $address, array $invoice
 			. ' function defined($name) { return $name === "EMAIL_ADDRESS"; }'
 			. ' function db_item($sql) { return $GLOBALS["pg_contact_address_rows"][(strpos($sql, "erp_invoices") !== false) ? "invoice" : "order"]; }'
 			. ' function pg_schema_has($table, $column = null) { return true; }'
+			. ' function pg_order_paid_mail_counter_undone($order_id) { return $GLOBALS["pg_contact_address_rows"]["undone"]; }'
 			. ' function pg_order_mail_address($order_id) { return $GLOBALS["pg_contact_address_rows"]["address"]; }'
 			. ' function pg_order_mail_lang($order, $build) { return $build(); }'
 			. ' function pg_order_paid_mail_url($order) { return ""; }'
@@ -51,7 +53,7 @@ function order_mails_contact_address_paid(array $order, $address, array $invoice
 		eval($code);
 	}
 
-	$GLOBALS['pg_contact_address_rows'] = array('order' => $order, 'invoice' => $invoice, 'address' => $address, 'to' => '', 'log' => 0);
+	$GLOBALS['pg_contact_address_rows'] = array('order' => $order, 'invoice' => $invoice, 'address' => $address, 'undone' => $undone, 'to' => '', 'log' => 0);
 	call_user_func($space . '\\pg_order_paid_mail_send', 9);
 
 	return array($GLOBALS['pg_contact_address_rows']['to'], $GLOBALS['pg_contact_address_rows']['log']);
@@ -70,6 +72,7 @@ function test_order_mails_contact_address_counter_sale_paid_later()
 	pg_assert_same(array('ada@example.test', 1), order_mails_contact_address_paid($sale, 'ada@example.test', $paid), 'the contact is told, and the log says so');
 	pg_assert_same(array('', 0), order_mails_contact_address_paid($sale, '', $paid), 'a walk-in sale');
 	pg_assert_same(array('', 0), order_mails_contact_address_paid($sale, 'ada@example.test'), 'no receipt stands');
+	pg_assert_same(array('', 0), order_mails_contact_address_paid($sale, 'ada@example.test', $paid, true), 'paid before, undone and recorded again');
 	pg_assert_same(array('', 0), order_mails_contact_address_paid(array('status' => 'cancelled') + $sale, 'ada@example.test', $paid), 'cancelled');
 }
 
@@ -119,6 +122,7 @@ function test_order_mails_contact_address_the_receipt_asks_once()
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/settlement.php');
 
 	pg_assert_contains("if (((string) \$invoice['status'] !== 'paid') && is_array(\$order_row) && pg_order_is_counter_sale(\$order_row)) {", $source, 'only when the invoice becomes paid');
+	pg_assert_contains("pg_order_paid_mail_counter_undone((int) \$invoice['order_id'], true);", $source, 'and not again after an undo');
 }
 
 function test_order_mails_contact_address_asked_by_every_mail()

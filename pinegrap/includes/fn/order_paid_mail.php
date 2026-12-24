@@ -106,7 +106,8 @@ function pg_order_paid_mail_url(array $order)
  * When a counter sale was paid, from the receipts on its own ERP invoice: its
  * orders.paid_at stays 0, the till keeps the money there. 0 while the
  * receipts are short of the whole invoice, when goods brought back closed it,
- * and when the money was recorded more than a day ago and only allocated now:
+ * when the sale was paid once before and its receipt undone, and when the
+ * money was recorded more than a day ago and only allocated now:
  * the buyer paid long since.
  *
  * @param int $order_id
@@ -115,6 +116,10 @@ function pg_order_paid_mail_url(array $order)
 function pg_order_paid_mail_counter_paid_at($order_id)
 {
     if (!pg_schema_has('orders', 'erp_invoice_id') || !pg_schema_has('erp_settlements')) {
+        return 0;
+    }
+
+    if (pg_order_paid_mail_counter_undone($order_id)) {
         return 0;
     }
 
@@ -144,6 +149,31 @@ function pg_order_paid_mail_counter_told(array $row, $now)
     $paid_at = (int) ($row['paid_at'] ?? 0);
 
     return (($total > 0) && ((int) ($row['paid'] ?? 0) >= $total) && ($paid_at > (int) $now - 86400)) ? $paid_at : 0;
+}
+
+/**
+ * Whether a counter sale was paid once and its payment undone (a receipt
+ * cancelled or an allocation taken off): kept as a config_text row, written
+ * with the undo and so rolled back with it. The sale's own row has no place
+ * for it, its paid_at stays 0.
+ *
+ * @param int       $order_id
+ * @param bool|null $set true to keep it, null to ask
+ * @return bool
+ */
+function pg_order_paid_mail_counter_undone($order_id, $set = null)
+{
+    $name = 'order_payment_undone_' . (int) $order_id;
+
+    if (!pg_schema_has('config_text')) {
+        return false;
+    }
+
+    if ($set) {
+        return (bool) pg_config_text_save($name, '1');
+    }
+
+    return (string) db_value("SELECT value FROM config_text WHERE name = '" . e($name) . "'") !== '';
 }
 
 /**
