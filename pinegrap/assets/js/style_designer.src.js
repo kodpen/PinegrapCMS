@@ -53693,7 +53693,8 @@ const StyleDesigner = (function () {
             ['__price_formatted',       _sdT('Price (with symbol)')],
             ['__image_url',             _sdT('Image URL')],
             ['__image_alt',             _sdT('Image alt text')],
-            ['__out_of_stock_message',  _sdT('Out of stock message')]
+            ['__out_of_stock_message',  _sdT('Out of stock message')],
+            ['__preorder_label',        _sdT('Pre-order note')]
         ]},
         { label: _sdT('Links (href)'), tokens: [
             ['__cart_url',              _sdT('Cart page address (the link drops when the site has none)')]
@@ -54441,6 +54442,7 @@ const StyleDesigner = (function () {
             ['__item_recurring_schedule_html',    _sdT('Payment schedule fields (HTML)')],
             ['__item_recurring_period',           _sdT('Payment period of a recurring product')],
             ['__item_out_of_stock_message',       _sdT('Out of stock message')],
+            ['__item_preorder_label',             _sdT('Pre-order note')],
             ['__item_calendar_event_name',        _sdT('Reserved calendar event')],
             ['__item_calendar_event_dates',       _sdT('Reserved event date and time')]
         ]},
@@ -56165,6 +56167,7 @@ const StyleDesigner = (function () {
                 bound('div', 'fw-semibold text-nowrap', _sdT('Amount (HTML)'), '__line_amount_html')
             ]),
             bound('div', 'small text-danger', _sdT('Out of stock message (HTML)'), '__line_stock_html', when('__line_has_stock_note', 'not_empty')),
+            bound('div', 'small fw-semibold', _sdT('Pre-order note'), '__line_preorder_label', when('__line_preorder_label', 'not_empty')),
             _sdPartEl('div', 'small', _sdT('Event'), when('__line_event', 'not_empty'), [
                 sentence('span', '', _sdT('Event'), '{var:1} — {var:2}', ['__line_event', '__line_event_dates'], when('__line_event_dates', 'not_empty')),
                 bound('span', '', _sdT('Event'), '__line_event', when('__line_event_dates', 'empty'))
@@ -77697,6 +77700,7 @@ const StyleDesigner = (function () {
                 ['__line_amount_html',    _sdT('Amount (HTML)')],
                 ['__line_stock_html',     _sdT('Out of stock message (HTML)')],
                 ['__line_has_stock_note', _sdT('Out of stock (1 or empty)')],
+                ['__line_preorder_label', _sdT('Pre-order note')],
                 ['__line_event',          _sdT('Event')],
                 ['__line_event_dates',    _sdT('Event dates')],
                 ['__line_recurring',      _sdT('Payment schedule')],
@@ -77817,6 +77821,7 @@ const StyleDesigner = (function () {
         __line_amount_html:    '<span style="white-space: nowrap">₺900,00</span>',
         __line_stock_html:     '',
         __line_has_stock_note: '',
+        __line_preorder_label: '',
         __line_event:          '',
         __line_event_dates:    '',
         __line_recurring:      '',

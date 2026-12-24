@@ -157,6 +157,7 @@ function pg_sw_list_checkout_sources()
                 array('__line_amount_html', lang('Amount (HTML)')),
                 array('__line_stock_html', lang('Out of stock message (HTML)')),
                 array('__line_has_stock_note', lang('Out of stock (1 or empty)')),
+                array('__line_preorder_label', lang('Pre-order note')),
                 array('__line_event', lang('Event')),
                 array('__line_event_dates', lang('Event dates')),
                 array('__line_recurring', lang('Payment schedule')),

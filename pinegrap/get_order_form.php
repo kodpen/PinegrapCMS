@@ -88,6 +88,9 @@ function get_order_form($properties) {
     // form, before prices turn into amounts.
     $reference_prices = (count($products) > 0) ? pg_price_reference_page(pg_price_reference_page_items($products, $discounted_product_prices)) : array();
 
+    // preorder_label: "Pre-order, ships from <date>", '' when none runs.
+    $products = pg_preorder_label_rows($products);
+
     if ($layout_type == 'system') {
         
         // set $shippable_products to false until we determine that there is at least one shippable product
@@ -337,7 +340,7 @@ function get_order_form($properties) {
                     $output_products .= 
                         '<tr class="products data row_' . ($row_count % 2) . '">
                             <td class="mobile_left" style="vertical-align: top">' . $edit_button . h($product['name']) . '</td>
-                            <td class="mobile_right mobile_width" style="vertical-align: top">' . $product['full_description'] . '</td> 
+                            <td class="mobile_right mobile_width" style="vertical-align: top">' . $product['full_description'] . pg_preorder_note_html($product['preorder_label']) . '</td> 
                             <td class="mobile_left" style="vertical-align: top; text-align: right; white-space: nowrap">' . $output_price . '</td>';
 
                     if ($device_type == 'mobile') {
@@ -482,6 +485,8 @@ function get_order_form($properties) {
                         
                         $label .= ' - ' . h($message);
                     }
+
+                    $label .= h(pg_preorder_list_text($product['preorder_label']));
 
                     $product_labels[$product['id']] = $label;
                     $product_skus[$product['id']] = h($product['name']);
@@ -933,6 +938,8 @@ function get_order_form($properties) {
                     
                     $label .= ' - ' . h($message);
                 }
+
+                $label .= h(pg_preorder_list_text($product['preorder_label']));
 
                 $product_labels[$product['id']] = $label;
                 $product_skus[$product['id']] = h($product['name']);

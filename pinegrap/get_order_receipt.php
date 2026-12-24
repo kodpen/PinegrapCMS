@@ -117,6 +117,9 @@ function get_order_receipt_content($properties) {
     // a subscription that will not renew.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
     $receipt_notes = pg_order_receipt_notes($order_id);
+
+    // The pre-order notes of the lines, by line: the day each was sold with.
+    $preorder_labels = pg_preorder_order_labels($order_id);
     $no_renewal_text = pg_order_receipt_no_renewal_text($receipt_notes);
 
     // The e-mail's recurring charges name the frequency under the description:
@@ -383,6 +386,8 @@ function get_order_receipt_content($properties) {
                         $output_description = h($short_description);
                     }
                     
+                    $output_description .= pg_preorder_note_html($preorder_labels[$order_item_id] ?? '');
+
                     // if calendars is enabled and this order item is for a calendar event reservation, then add calendar event name and date and time range to the description
                     if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
                         $calendar_event = get_calendar_event($calendar_event_id, $recurrence_number);
@@ -1929,6 +1934,9 @@ function get_order_receipt_content($properties) {
                 ) {
                     $order_receipt_messages[$item['product_id']] = $item['order_receipt_message'];
                 }
+
+                // The pre-order note the line was sold with, '' without one.
+                $item['preorder_label'] = $preorder_labels[$item['id']] ?? '';
 
                 // What stands under a membership or a booking's deposit, HTML.
                 $item['member_line'] = pg_order_receipt_line_html($receipt_notes, $item['id']);

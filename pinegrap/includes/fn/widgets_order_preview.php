@@ -558,6 +558,7 @@ function pg_op_recipient_rows($d)
                 'qty' => (string)(int)$item['quantity'], 'price_html' => isset($item['price_info']) ? (string)$item['price_info'] : null,
                 'amount_html' => (string)$item['amount_info'],
                 'stock_html' => !empty($item['show_out_of_stock_message']) ? (string)$item['out_of_stock_message'] : '',
+                'preorder' => (string)($item['preorder_label'] ?? ''),
                 'event' => '', 'event_dates' => null, 'recurring' => '', 'cards' => array(), 'forms_html' => '',
             );
             if (!empty($item['calendar_event']['name'])) {
@@ -594,7 +595,8 @@ function _pg_op_recipients_html($d)
  * pg_op_recipient_rows(): the ship-to heading with its address, arrival
  * date and shipping method, the custom shipping form's answers, then each
  * item with its quantity, price and amount, an out-of-stock note, its
- * event, a recurring item's schedule, its gift cards and product forms.
+ * pre-order note, its event, a recurring item's schedule, its gift cards
+ * and product forms.
  * Pure; the designer canvas draws its twin (_sdOpRecipientsHtml()).
  *
  * @param array $rows
@@ -630,6 +632,9 @@ function pg_op_recipients_html($rows)
                 . '<div class="fw-semibold text-nowrap">' . $line['amount_html'] . '</div></div>';
             if ($line['stock_html'] !== '') {
                 $html .= '<div class="small text-danger">' . $line['stock_html'] . '</div>';
+            }
+            if (($line['preorder'] ?? '') !== '') {
+                $html .= '<div class="small fw-semibold">' . h($line['preorder']) . '</div>';
             }
             if ($line['event'] !== '') {
                 $html .= '<div class="small">' . h($line['event']) . ($line['event_dates'] !== null ? ' — ' . $line['event_dates'] : '') . '</div>';
@@ -725,6 +730,7 @@ function pg_op_list_rows($d)
                 '__line_key' => $line['key'], '__line_title_html' => $line['title_html'], '__line_name' => $line['name'],
                 '__line_qty' => $line['qty'], '__line_price_html' => (string)$line['price_html'], '__line_has_price' => $line['price_html'] !== null ? '1' : '',
                 '__line_amount_html' => $line['amount_html'], '__line_stock_html' => $line['stock_html'], '__line_has_stock_note' => $line['stock_html'] !== '' ? '1' : '',
+                '__line_preorder_label' => $line['preorder'],
                 '__line_event' => $line['event'], '__line_event_dates' => (string)$line['event_dates'],
                 '__line_recurring' => $line['recurring'], '__line_forms_html' => $line['forms_html'], '__line_has_forms' => $line['forms_html'] !== '' ? '1' : '',
             );
@@ -874,6 +880,7 @@ function pg_op_recipients_part()
             $bound('div', 'fw-semibold text-nowrap', lang('Amount (HTML)'), '__line_amount_html'),
         )),
         $bound('div', 'small text-danger', lang('Out of stock message (HTML)'), '__line_stock_html', $when('__line_has_stock_note', 'not_empty')),
+        $bound('div', 'small fw-semibold', lang('Pre-order note'), '__line_preorder_label', $when('__line_preorder_label', 'not_empty')),
         $el('div', 'small', lang('Event'), $when('__line_event', 'not_empty'), array(
             $sentence('span', '', lang('Event'), '{var:1} — {var:2}', array('__line_event', '__line_event_dates'), $when('__line_event_dates', 'not_empty')),
             $bound('span', '', lang('Event'), '__line_event', $when('__line_event_dates', 'empty')),

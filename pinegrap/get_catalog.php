@@ -353,6 +353,10 @@ function get_catalog($properties) {
                 // featured and new items show, read for them all at once.
                 $reference_prices = pg_price_reference_catalog_items(array_merge($featured_items, $new_items), $discounted_product_prices);
 
+                // The pre-order note of every product shown.
+                $featured_items = pg_preorder_label_rows($featured_items);
+                $new_items = pg_preorder_label_rows($new_items);
+
                 // if there is at least one featured item, then prepare top item and prepare to output top item heading for a featured item
                 if (count($featured_items) > 0) {
                     $top_item_type = 'featured';
@@ -517,7 +521,7 @@ function get_catalog($properties) {
                         ' . $output_edit_container_start . '
                         ' . $output_top_item_full_description . '
                         ' . $output_top_item_keywords . '
-                        ' . $output_top_item_price . '
+                        ' . $output_top_item_price . pg_preorder_note_html($top_item['preorder_label']) . '
                         ' . $output_top_item_more_detail . '
                         ' . $output_edit_container_end . '
                     </div>';
@@ -672,7 +676,7 @@ function get_catalog($properties) {
                                 $output_featured_items .=
                                             $output_image . '
                                             ' . $output_short_description . '
-                                            ' . $output_price . '
+                                            ' . $output_price . pg_preorder_note_html($featured_item['preorder_label']) . '
                                         </div>
                                         <div style="clear: both"></div>
                                     ' . $output_edit_container_end;
@@ -844,7 +848,7 @@ function get_catalog($properties) {
                                 $output_new_items .=
                                             $output_image . '
                                             ' . $output_short_description . '
-                                            ' . $output_price . '
+                                            ' . $output_price . pg_preorder_note_html($new_item['preorder_label']) . '
                                         </div>
                                         <div class="mobile_no_clear" style="clear: both"></div>
                                     ' . $output_edit_container_end;
@@ -982,6 +986,9 @@ function get_catalog($properties) {
             // The price before the discount of every product listed, read
             // for the whole list at once.
             $reference_prices = pg_price_reference_catalog_items($items, $discounted_product_prices);
+
+            // preorder_label: "Pre-order, ships from <date>", '' when none runs.
+            $items = pg_preorder_label_rows($items);
 
             // initialize variable that will store output for item rows
             $output_item_rows = '';
@@ -1172,7 +1179,7 @@ function get_catalog($properties) {
                             <div class="item mobile_left" style="'. $output_cell_height . '"' . $output_keywords . '>
                                 ' . $output_image . '
                                 ' . $output_short_description . '
-                                ' . $output_price . '
+                                ' . $output_price . pg_preorder_note_html($item['preorder_label']) . '
                             </div>
                             <div style="clear: both"></div>
                             ' . $output_edit_container_end . '
@@ -1596,6 +1603,9 @@ function get_catalog($properties) {
             // The price before the discount of every product listed, read
             // for the whole list at once, before prices turn into amounts.
             $reference_prices = pg_price_reference_catalog_items($items, $discounted_product_prices);
+
+            // preorder_label: "Pre-order, ships from <date>", '' when none runs.
+            $items = pg_preorder_label_rows($items);
 
             // Loop through the catalog items in order to prepare more info.
             foreach ($items as $key => $item) {

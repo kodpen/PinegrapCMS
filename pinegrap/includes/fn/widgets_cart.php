@@ -3655,6 +3655,8 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         );
         // The Preview's case "Long": the lines with the most text first.
         if (is_array($items)) $items = pg_preview_as_rows($items, array('product_name', 'short_description', 'full_description'));
+        // preorder_label: "Pre-order, ships from <date>", '' when none runs.
+        if (is_array($items)) $items = pg_preorder_label_rows($items, 'product_id');
     }
     $cart_count = is_array($items) ? count($items) : 0;
 

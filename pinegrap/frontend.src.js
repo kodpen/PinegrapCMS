@@ -5150,6 +5150,12 @@ var software = {
                 }
             }
 
+            // The chosen product's pre-order note ("Pre-order, ships from <date>"),
+            // none while more than one product still matches.
+            software_$('.software_catalog_detail .preorder_label:first').text(
+                (matched_products.length == 1) ? (matched_products[0].preorder_label || '') : ''
+            );
+
             // If there is only one matched product, and it is different from the
             // current matched product, then get product info.
             if (
