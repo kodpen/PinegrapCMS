@@ -174,6 +174,40 @@ function pg_product_attribute_several_tells_apart($attribute_id, $members)
 }
 
 /**
+ * Why products that have nothing a shopper chooses by cannot become a
+ * variant set, '' when they can: two of them differ in a marked attribute,
+ * which the set's page would not show. Products that differ in nothing at
+ * all are let through, as before; so are products that have other options,
+ * which the set's own check holds against each other.
+ *
+ * @param array    $members product id => the options a shopper chooses by
+ * @param callable $read    db_items, or api_rows inside the API
+ * @return string plain text
+ */
+function pg_product_attribute_several_switch_refusal($members, $read = 'db_items')
+{
+    $marked = pg_product_attribute_several_ids();
+
+    if (!$marked || (count($members) < 2) || array_filter($members)) {
+        return '';
+    }
+
+    $qualities = array_fill_keys(array_map('intval', array_keys($members)), array());
+
+    foreach (call_user_func($read, "SELECT product_id, attribute_id, option_id FROM products_attributes_xref
+        WHERE product_id IN (" . implode(',', array_keys($qualities)) . ") AND attribute_id IN (" . implode(',', $marked) . ")
+        ORDER BY attribute_id, option_id") as $row) {
+        $qualities[(int) $row['product_id']][(int) $row['attribute_id']][] = (int) $row['option_id'];
+    }
+
+    if (count(array_unique(array_map('json_encode', $qualities))) < 2) {
+        return '';
+    }
+
+    return pg_product_attribute_several_axis_refusal(array_keys(array_replace(...array_values($qualities))), $read);
+}
+
+/**
  * The variant sets with this attribute whose members it tells apart, or
  * those it does not: they only lose its selector once it is marked. Every
  * member counts, switched off or binned too, as the set's own checks count

@@ -21,6 +21,8 @@ module: product_attribute_several
 - The mark on an attribute that tells two members of a variant set apart (compared on everything else they have, one without the option counts as different): the sentence names the sets. API: 409 `attribute_in_use`.
 - Taking it off while a product holds two options of it: names the products.
 - A marked attribute in a new variant set, on every path through `pg_catalog_variant_set_check()` (Create Product, the API, a Workspace card, the import, supplier feeds), and in the list Edit Product Group posts.
+- A category (Display Type browse) turned into a set, or a product put into a set, by any route, when only the mark's attribute sets it apart from another: the set check's own refusal. A set whose products have no options at all takes such a product as one more without options, listed by name.
+- A browse category never refuses the mark: every link the software makes sends it to the catalogue page. Its product page opened by hand then lists the products by name and price.
 
 ## Why does the mark not ask product groups to let go of it?
 - Edit Product Group writes every attribute of a group's products to `product_groups_attributes_xref`, a plain category's too, and has no button to take one off. Where the attribute tells nobody apart, giving the mark deletes those rows. Architect (2026-12-24): refused only where it tells a set's members apart. The form names, before the save, the sets that lose the selector.

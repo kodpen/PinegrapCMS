@@ -206,6 +206,54 @@ function test_product_attribute_several_form_names_the_sets_that_lose_a_selector
 	pg_assert_contains('pg_product_attribute_form_several_losing($losing)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/product_attribute_form.php'), 'drawn under the switch');
 }
 
+// A category made a variant set: its products are held against each other
+// without the marked attribute.
+function test_product_attribute_several_category_turned_into_a_set()
+{
+	$switch = function ($rows, $type_before) {
+		$read = function ($sql) use ($rows) {
+			if (strpos($sql, 'FROM product_attributes') !== false) {
+				return array(array('name' => 'Fits', 'label' => ''));
+			}
+
+			$marked = (strpos($sql, 'NOT IN (9)') === false);
+
+			return array_values(array_filter($rows, function ($row) use ($marked) {
+				return ($row['attribute_id'] === 9) === $marked;
+			}));
+		};
+
+		return pg_product_group_form_variant_set_refusal($type_before, 'select', array(201), array(201, 202), array(), null, $read, function () {
+			return 'CAP-1';
+		});
+	};
+	$row = function ($product_id, $attribute_id, $option_id) {
+		return array('product_id' => $product_id, 'attribute_id' => $attribute_id, 'option_id' => $option_id);
+	};
+
+	product_attribute_several_test_marked(array(9), function () use ($switch, $row) {
+		$red = array($row(201, 1, 10), $row(202, 1, 10));
+		$lead = lang('This product group cannot be a variant set while its products do not fit together.');
+
+		pg_assert_contains($lead, $switch(array_merge($red, array($row(201, 9, 91), $row(202, 9, 92))), 'browse'), 'two reds that fit different machines');
+		pg_assert_contains('Fits.', $switch(array($row(201, 9, 91), $row(202, 9, 92)), 'browse'), 'told apart by nothing but what they fit');
+		pg_assert_contains($lead, $switch(array($row(201, 9, 91)), ''), 'a new set, one product with a quality and one without');
+		pg_assert_same('', $switch(array($row(201, 9, 91), $row(202, 9, 91)), 'browse'), 'alike in it: products without options, as before');
+		pg_assert_same('', $switch(array(), 'browse'), 'no options at all, as before');
+		pg_assert_same('', $switch(array($row(201, 1, 10), $row(202, 1, 11), $row(201, 9, 91)), 'browse'), 'the color tells them apart');
+	});
+}
+
+// A category's product page is only reached by an address typed by hand. It
+// draws the plain list of products once no attribute is left to choose by.
+function test_product_attribute_several_category_page_lists_the_products()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_catalog_detail.php');
+
+	pg_assert_contains("if (\$output_product_attribute_table == '') {", $source, 'without selectors the product list is drawn');
+	pg_assert_contains("(product_groups.display_type = 'select')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_several.php'), 'only a variant set refuses the mark');
+}
+
 // The queries themselves need a database; that each asks the one function is
 // read from the source.
 function test_product_attribute_several_every_reader_asks_the_one_function()
