@@ -33,7 +33,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `customer-value-*`: 6 files.
 - `delivery-tower-*`: 9 files; start at `delivery-tower.md`.
 - `event-tickets-*`: 12 files; start at `event-tickets.md`.
-- `express-order-*`: 19 files; start at `express-order-overview.md`.
+- `express-order-*`: 20 files; start at `express-order-overview.md`.
 - `gift-card-*`: 15 files; start at `gift-card-overview.md`.
 - `marketplace-order-*`: 6 files.
 - `order-cancel-*`: 14 files; start at `order-cancel-overview.md`.
