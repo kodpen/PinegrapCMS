@@ -928,8 +928,11 @@ function ws_ai_agenda_rows($viewer, $kind, $try, $id, $max)
         return array();
     }
 
-    $where = ($id > 0) ? "b.id = '" . (int) $id . "'" : (ctype_digit($try) ? "b.id = '" . (int) $try . "'"
-        : (($try !== '') ? "(b.name LIKE '%" . $like . "%' OR b.email LIKE '%" . $like . "%' OR b.phone LIKE '%" . $like . "%')" : '1 = 1'));
+    // The customer's phone number, however it is typed and stored; seven
+    // digits or more may be one, so they are not only a booking's id.
+    $phone = pg_phone_search_or_sql(array('b.phone'), $try);
+    $where = ($id > 0) ? "b.id = '" . (int) $id . "'" : (ctype_digit($try) ? "(b.id = '" . (int) $try . "'" . $phone . ')'
+        : (($try !== '') ? "(b.name LIKE '%" . $like . "%' OR b.email LIKE '%" . $like . "%' OR b.phone LIKE '%" . $like . "%'" . $phone . ')' : '1 = 1'));
     $rows = (array) db_items("SELECT b.id, b.service_id, s.name AS service, b.staff_id, b.start_at, b.end_at, b.status, b.hold_until, b.name, b.email, b.phone
         FROM bookings b LEFT JOIN booking_services s ON s.id = b.service_id
         WHERE " . $where . str_replace('bookings.', 'b.', pg_booking_agenda_scope_sql($scope)) . " ORDER BY b.id DESC LIMIT " . (int) $max);

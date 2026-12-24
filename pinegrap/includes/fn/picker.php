@@ -2016,7 +2016,7 @@ function pg_picker_erp_account_matches($rows, $query)
 {
     $needle = pg_picker_fold($query);
     $code = pg_picker_erp_account_code($query);
-    $digits = pg_phone_search_digits($query);
+    $digits = pg_phone_search_national($query);
     $groups = array(array(), array(), array());
 
     if ($needle === '') {

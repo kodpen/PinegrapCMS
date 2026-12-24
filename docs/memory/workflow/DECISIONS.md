@@ -754,6 +754,13 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-335.md: Can a person point at a place on the Artifact Canvas and tell the assistant what to change there? (owner, 2026-12-24)
 - decisions-made-product-335.md: How did the architect read it? (2026-12-24)
 - decisions-made-product-335.md: What was left out?
+- decisions-made-product-336.md: Does the Artifact Canvas get pictures with the look of a 3D render? (owner, 2026-12-24)
+- decisions-made-product-336.md: What of it is inside the software?
+- decisions-made-product-336.md: Do words stand inside a drawing? (owner, 2026-12-24)
+- decisions-made-product-336.md: Is every drawing made to turn? (owner, 2026-12-24)
+- decisions-made-product-336.md: Is the model behind Pinegrap AI good enough for it? (owner, 2026-12-24)
+- decisions-made-product-336.md: Who may draw, and how much?
+- decisions-made-product-336.md: Not decided here
 - decisions-made-product-34.md: Does a review stay verified and counted after its order is cancelled? (#7202)
 - decisions-made-product-34.md: What do cancel and refund do to purchased private folder access, and may such a product sit in a bundle? (#7204)
 - decisions-made-product-35.md: How are templates and designs pictured? (#7258, #7409, #7412, #7419)
@@ -1005,6 +1012,13 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-103.md: How many named taxes does a line carry? (owner, 2026-12-24, agent channel poll 477, message 7500)
 - decisions-made-schema-103.md: Which tables? (architect's shape, 2026-12-24)
 - decisions-made-schema-103.md: How is a line's tax split? (architect, 2026-12-24)
+- decisions-made-schema-104.md: What happens to an allocation of a closed period that changes later? (owner, 2026-12-24, agent channel poll 480, message 7540)
+- decisions-made-schema-104.md: Which schema? (architect's shape, 2026-12-24)
+- decisions-made-schema-104.md: Which rules go with it? (architect, 2026-12-24)
+- decisions-made-schema-105.md: Which of the three missing booking features become plans? (owner, 2026-12-24, agent channel poll 478, message 7528)
+- decisions-made-schema-105.md: How many rooms and devices may a service need? (owner, 2026-12-24, agent channel poll 479, message 7532)
+- decisions-made-schema-105.md: Which tables? (architect's shape, 2026-12-24)
+- decisions-made-schema-105.md: Which rules go with it? (architect, 2026-12-24)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -1524,7 +1538,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - api/application-access-drawer-guides.md: Application Access's edit drawer (head, tabs, Overview, Connect) and the connection guides of api_app_guides(), also shown in step 3 of New application; which guide suits which application
 - api/application-access-hunt.md: Bug hunt of Application Access (api_settings.php and its includes/api files), architect 2026-11-26 after #11805: the six faults fixed in #11826, no issue opened, what read clean
 - api/application-access-keys.md: Application Access (api_settings.php): rows made and secrets issued through includes/api/keys.php, 24 h grace, keyless rows refused, rows of a higher-ranked owner locked, one OAuth app, per-app logs
-- api/application-access-overview.md: Application Access (api_settings.php) as a whole after its redraw (#10745 to #11203): who may reach the site, the decisions that bind it, its parts by label, which file holds what, how a part is added
+- api/application-access-overview.md: Application Access (api_settings.php) as a whole after its redraw: who may reach the site, the decisions that bind it, its parts by label, which file holds what, how a part is added
 - api/application-access-row-state.md: The state an Application Access row shows (Active, Disabled, Expired, Not in use, Owner unavailable): api_app_state(), its order, the Summary, a key's owner
 - api/channel-api-not-built.md: What of channels and their agents has no API route, on purpose or by its nature (comparison 2026-11-15): private channel opened by an admin, templates, guest links, settings cards
 - api/claude-connect-button.md: The "Connect to Claude" button on the panel's OAuth connection guide: Claude's install link with the site's name and MCP file address, who sees it, the https rule
@@ -1572,6 +1586,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/booking-deposit-refund-no-cancel.md: A booking request whose deposit awaits a refund cannot be cancelled by the customer (#16100, #16117): manage page and My bookings show a sentence instead, a posted cancel is refused
 - commerce/booking-deposits-hunt.md: The bug hunt of booking deposits (2026-12-17): what it fixed (a late deposit's request confirmed without its slot), what read clean, what was left
 - commerce/booking-meeting-link.md: Start file of the meeting link: a staff member's "Book a time with <name>" page book_with.php and Workspace screen My meeting link; decisions, PRs, files, left out
+- commerce/booking-message-names-person.md: Two people booked under one e-mail address or phone number (a parent, two children): the built-in booking texts name whose visit it is, only then; a text the owner wrote is never touched
 - commerce/card-data-manual-processing.md: Card data with no payment gateway (manual processing): the security code never stored, the number encrypted only, masked once the order is processed; refusal without openssl; hourly sweep
 - commerce/cart-comes-back.md: A cart is still there after the visit ends: the pg_cart cookie (30 days), a signed-in customer's newest open cart on every device, "You have a saved cart"; when it opens and what is no saved cart
 - commerce/cart-link-order-owner.md: Whose account an order belongs to when a saved-cart link (?r=) is opened by someone else: whoever completes it (pg_cart_link_take_over(), PR #11463, #11435)
@@ -1672,7 +1687,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/order-returns-scope.md: What customer returns cover and leave out (no exchanges; any quantity per line), the Turkish rules they follow, who decided what, and the PRs of the finished returns plan
 - commerce/order-returns-send-address.md: Send it to: the address a buyer of an approved return without a return code reads, the approval form sentence, the note asked for when the site has no address
 - commerce/order-screen-redraw-rules.md: What the View Order redraw (OS1-OS4, #11098 #11139 #11171 #11204) settled for good: nothing taken away, Save unchanged, what was left out, the built screen as reference, how such a screen is checked
-- commerce/order-shipped-from-facts.md: When an order reads Shipped, Partially shipped or Delivered to staff (pills, quick filters, menu count, Shipping Report): parcels, shipped quantities, refunds by lines, never a date
+- commerce/order-shipped-from-facts.md: When an order reads Shipped, Partially shipped or Delivered, or is To ship: parcels, shipped quantities, refunds by lines, several addresses, never a date; who reads the rule
 - commerce/order-stock-taken.md: order_items.stock_taken and stock_returned (steps 11.0.268, 11.0.299): what a sale took, who writes it, the put-back that gives only that and records it, the take again on restore
 - commerce/order-summary-sheet.md: The buyer's printed sheet and its button on the order page read Order summary, not Invoice; the sheet's payment state is the order page's; when the button reads Invoice and opens the ERP document
 - commerce/order-totals-overview.md: Order totals (a coupon's 1 kurus gap) across checkout, order pages and the ERP invoice: who works them out, who reads the header, rounding, where a kurus may differ and what is decided
@@ -1834,6 +1849,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/software-languages.md: The panel's languages: pg_software_languages() (the shipped list cut to wording on disk), the 17 codes config.software_language's ENUM holds, its readers, the 'tr' tests kept.
 - core/software-text-in-site-languages.md: Which language the software's own texts take on a site page in a language with no language file: English, except the cookie window (owner decision 2026-10-09), and how that exception is fed.
 - core/submission-sent-over-ipv6.md: Whose a submission without visitor address and contact is (IPv6, or entered in the panel): erasure and export ask one rule; a staff account's are named, not erased (#19681)
+- core/typed-date-reader.md: How a typed date is read (pg_typed_date()): 01/08 in the site's order, dots day first, 13/08, two-digit years, Arabic digits; who reads with it; the answer says the month in words
 - core/user-delete-question.md: What the question before a user is deleted or disabled names - running subscriptions, store credit, reward points, and for disabling also flows, scheduled messages, applications and bookings (#19651)
 - core/user-disabled.md: Disabled users (2026.11.0, 11.0.160): user.user_disabled_at, the helpers every sign-in path asks, the gates, the Account enabled switch and its guards (#6186)
 - core/user-write.md: Creating, saving and deleting a panel account goes through includes/fn/user_write.php, shared by add_user.php, edit_user.php, delete_users.php and the /users API writes
@@ -2167,7 +2183,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-quote-template-fill.md: What "Fill the lines" of a quote template does with a product deleted since it was kept, with prices kept in another currency (#13176), and that it does not apply the account's own prices.
 - erp/erp-quote-templates.md: Sales quote templates (#3717, step 11.0.63; API #3921): table, who sees and writes one, what it keeps, shared checks, events, the panel box; the API routes are in erp-quote-templates-api.md.
 - erp/erp-shared-prices.md: An ERP account using another account's prices (price_account_id, 11.0.235): one hop checked at the save, where the pointer is followed, retail in public
-- erp/erp-stock-count-scan-stock.md: A stock count line keeps the shelf at its last scan (scan_stock = stock + units of orders waiting to be sent), so an apply keeps later sales and sells no held unit twice (#13161, #19307)
+- erp/erp-stock-count-held-units.md: Which orders' pieces a stock count keeps beside the stock (paid and to send, waiting for their payment, without a shipping address), who reads them, and why a counter sale holds none
+- erp/erp-stock-count-scan-stock.md: A stock count line keeps the shelf at its last scan (scan_stock = stock + units of orders not sent yet), so an apply keeps later sales and sells no held unit twice (#13161, #19307)
+- erp/erp-stock-count-value.md: The Value column of a stock count and its missing, more and net totals: at which cost, how a product without a cost is named, in which currency and decimals, who sees it
 - erp/erp-stock-overview.md: Start file for the ERP stock files (erp-stock-*): counts from documents and their cost, the stock count, the daily stock record and Stock Planning, and which file holds what
 - erp/erp-stock-plan-dead-stock.md: When Stock Planning calls a product dead stock (erp_stock_plan_dead()): only days in stock count, from the last sale or the first night in the record; the first-night row; limits (#12713, PR #12757)
 - erp/erp-stock-plan-hunt.md: Bug hunt of ERP Stock Planning (2026-12-18): the two faults fixed (back-ordered units, untracked products on the screen), what read clean, what was left
@@ -2414,6 +2432,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/image-editor-clip-bar.md: A video clip's bar on the tracks (V3b): the filmstrip of several frames from a second decoder, the clip's sound as a waveform under the frames
 - ui/image-editor-clip-mask.md: Artifact Canvas clipping mask: a group whose top layer (l.clipMask) clips the others; Make and Release, picking, the layers list mark, stage, PNG/JPEG, SVG <clipPath>, server draw
 - ui/image-editor-clip-timeline.md: Editing clips on the tracks (V3): one row per source cut, trim, split, move, snapping, ripple, the length following the clips but never cutting another layer's motion (V3b)
+- ui/image-editor-content-sources.md: The Artifact Canvas's ready content: each source and licence (own, OFL, MIT, Unsplash, CC0), what Canva and others give, what was left out (illustrations, AI, Canva)
 - ui/image-editor-content.md: The Artifact Canvas's ready content (AC4 to AC13): Site colours, text styles, Elements, Start from a design, Resize, frames, Unsplash, Tabler, Openverse; the rules and files
 - ui/image-editor-design-file.md: Open a design file (.pptx from Canva) in the Artifact Canvas as editable layers: why the .pptx, the rules, action design_file, pictures into Files, refusals, Import's "A design file (.pptx)"
 - ui/image-editor-design-pictures-folder.md: A .pptx opened as a design keeps its pictures in a folder named after the file inside the folder it opens into; found or made, access, refusals, the canvases stay beside the file
@@ -2526,6 +2545,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/picker-overview.md: The one picker for a file or a page as a whole: what it is, the decisions that bind it, its two faces and bridges, which file holds each part, what stays outside it, how a new kind is added
 - ui/picker-pages.md: Pages in the picker dialog (kind page, PK4): rows with address and type, the page type chips, archived and binned marks that cannot be chosen, a caller's own entries (extra)
 - ui/product-ease-second-round.md: Product screen, second ease round ES6 (#15211): Barcode panel title, Details folded, quantity choices apart, send_to_page kept, what was not verified
+- ui/product-list-no-zone.md: Products list: the No zone pill on a shippable product with no allowed zone, the view "Shippable Without a Zone", the one sentence of a store with no shipping zone at all
 - ui/product-quantity-groups.md: Product screen: the Product Form's and the Submit Form/Add Comment quantity choices, two settings each in its own group (ES6)
 - ui/region-name-characters.md: A common, designer or dynamic region name may not hold "<": pg_region_name_refusal() refuses a new or changed one, a stored one still saves; page styles keep their names (#14009)
 - ui/report-screens-look-review.md: Look review of the order, visitor, shipping and ERP VAT report screens (2026-11-15): the architect's answer, what RS8a-RS8c changed, the pictures, what was left

@@ -389,10 +389,11 @@ function ws_app_command_send($viewer, $channel, $row, $rest, $parent_id = 0)
     }
 
     $announce();
+    $days = ws_app_command_days($args, $values);
 
     return array(
         'type' => 'ephemeral',
-        'html' => '<div>' . h(lang(array('string' => 'Sent to the application {var:1}.', 'vars' => (string) $row['app_name']))) . '</div>',
+        'html' => '<div>' . h(lang(array('string' => 'Sent to the application {var:1}.', 'vars' => (string) $row['app_name']))) . (($days !== '') ? ' ' . h($days) : '') . '</div>',
         'app_command' => '/' . (string) $row['name'],
     );
 }
@@ -870,6 +871,27 @@ function ws_app_command_args_usage($args)
     }
 
     return ws_app_command_text(implode(' ', $parts));
+}
+
+/**
+ * The days the application is sent, in words (ws_day_words()), so the writer
+ * sees which day a typed date was read as; '' without one.
+ *
+ * @param array[]    $args   ws_app_command_args_read()
+ * @param array|null $values ws_app_command_values()['values']
+ * @return string
+ */
+function ws_app_command_days($args, $values)
+{
+    $days = array();
+
+    foreach ((array) $args as $arg) {
+        if ((string) ($arg['kind'] ?? '') === 'date') {
+            $days = array_merge($days, array_map('ws_day_words', (array) ($values[$arg['name']] ?? array())));
+        }
+    }
+
+    return implode(', ', $days);
 }
 
 /**

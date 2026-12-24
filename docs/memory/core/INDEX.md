@@ -214,6 +214,7 @@
 - form-rich-answer-in-plain-text.md: How a form's rich text answer reads where only plain text fits: e-mail, subject line, a flow's value, the orders CSV, ShipWorks notes, WhatsApp, a Workspace request; which outputs keep the HTML
 - form-saved-again-after-back.md: Sent again after Back, a submitted form, invoice, quote, delivery note or comment is stored once; how a comment is recognised without a key, what counts as a change, how to drive it
 - form-single-opt-in-resubscribe.md: A signed-in visitor's sign-up through a single opt-in form: the group's opt_in row 1 again after leaving, contacts.opt_in switched on for a mailing list, consent_log [decision: decisions-made-product-330.md]
+- form-token-of-the-session.md: A classic form sent back with its typed values carries the present form token and the page, record and drawing it was drawn for, never those of the last send (liveform)
 - functions-php-split-rules.md: Why functions.php became a manifest over includes/fn/ modules (2026-09-12), what it loads, and the rules for adding a function or a module, paths, PHPMailer use and old line references.
 - get-file-shared-code.md: get_file.php never loads functions.php: the shared files (authentication.php, image_engine.php, http_range.php, record_files.php), what they may call, and the copies check_copies.php allows.
 - guest-page-language.md: The language and direction of a page only an outsider opens by a mailed link: pg_guest_page_language(), what it writes for staff, where the pages are listed
@@ -236,7 +237,7 @@
 - js-function-name-twins.md: A test fails when a script source declares one function name twice in a scope (tests/js_function_names_test.php): why node --check misses it, what the scanner reads, the known twin
 - json-endpoint-rules.md: Endpoints that speak JSON: rejections and CSRF failures in JSON with the right status, api.php reads a JSON body (FormData gets "Invalid action."), no pg_post_body_discarded() on a JSON body.
 - jsonld-script-escaping.md: How JSON-LD is printed inside <script type="application/ld+json"> so no value can break out of the element or swallow the page.
-- lang-compiled-cache.md: The compiled language cache data/temp/lang_<code>.php that pg_lang_map() reads through opcache: speed, the signature that rebuilds it, atomic write, no writable data/temp, the gate (PR #1933)
+- lang-compiled-cache.md: The compiled language cache data/temp/lang_<code>.php (opcache) and, without OPcache, the word index lang_<code>.idx: speed, the signature that rebuilds them, atomic write, the gate
 - lang-file-writes.md: Language file writes refuse text that is not UTF-8 instead of emptying a shard
 - lang-files.md: Turkish wording as sorted shards in includes/local/tr/: why, layout, pg_lang_map() the one reader, old tr.json on updated sites, tr_add.php (adding, removing), tr_resolve.php, check_lang.php, speed
 - lang-function-syntax.md: lang() call forms: plain, variables {var:N}, case modifiers |c |u |l, plural suffix, no text concatenated outside lang(), and the lang(['info' => true]) active-language query.
@@ -266,6 +267,7 @@
 - mail-bounces.md: The bounce record (mail_bounces, one row per address) and the send gate the mail queue and campaigns ask before a send; complaint withdraws e-mail consent; resubscribe or address change clears [decision: decisions-made-product-19.md]
 - mail-campaign-way.md: How campaign e-mail leaves: the layers email() reads, the campaigns' ways sheet and its stored way (config_text campaign_mail_way), why a site that never chose keeps today's order [decision: here]
 - mail-encoded-merge-fields.md: A link to a mail-merge field the editor stored percent-encoded (%5E%5Ereview_url%5E%5E) in the page of a campaign, order, gift card or form e-mail: which function reads it back, and in which mails
+- mail-failed-notice-link.md: Where the bell's "An e-mail could not be sent" leads (#20061): that message in Communication › Sends, several to the failed ones of 90 days; what the screen says when it is gone
 - mail-failure-reason.md: Screens that send an e-mail at once show the mail server's reason on failure through pg_mail_failure_sentence(), not a pointer at the log
 - mail-merge-values-once.md: replace_variables() and a form's e-mails (get_variable_submitted_form_data_for_content()) fill every ^^field^^ in one pass; a filled-in value is never read again as a field.
 - mail-page-addresses.md: How the links and pictures of a page sent as a mail become whole addresses on a site in a subfolder, which addresses stay as written, and why a name in angle brackets stays in the plain text part
@@ -304,6 +306,7 @@
 - no-spaces-letters-hunt.md: Bug hunt of a site in Japanese, Chinese, Korean or Thai (2026-12-24): texts without spaces or Latin letters in search, mail, exports, Enter while composing; fixed, clean, left
 - opt-in-not-asked.md: What is written to contacts.opt_in where the e-mail box was not shown: an existing contact keeps its value, a new one starts at 0 with the mark opt_in_unasked (pg_contact_opt_in_columns()) [decision: decisions-made-product-281.md, decisions-made-product-321.md]
 - output-escaping.md: Escaping output: h() for every value in HTML, liveform values raw, lang() in handlers via json_encode(), raw & in query strings, lang() {var:N} values, form labels as text, _sdT(), PHP tags [decision: decisions-made-product-39.md]
+- outside-mails-language.md: The language of an e-mail to an affiliate, a member or a person who asked about their data: pg_outside_mail_lang(), what the software knows about them, and every email() call to an outsider
 - outside-translator-hunt.md: Bug hunt of an outside translator on the Translations screen (2026-12-23): two people on one row, typed words lost, a "<" cut, an old file imported, the earlier wording; what is left
 - page-by-type-recycle-bin.md: A link whose page is found by its type (shop, product, calendar event, import redirect, Mailchimp product address) skips a page in the Recycle Bin: which lookups, which helper, what is left
 - page-messages-defuse.md: Liveform messages (errors, notices, warnings) are HTML printed into the page before the page eval and marker expansion; pg_defuse_page_message() on store and on print, and the escaped upload refusal
@@ -487,6 +490,8 @@
 - two-step-sign-in-expiry.md: Second step (mfa.php) and device-limit question that waited past 10 minutes, and Cancel: the reason on the origin sign-in screen or designed login page, account name and send_to kept (PR #3309)
 - two-step-sign-in-hunt.md: Bug hunt of two-step sign-in (2026-12-15): the second step's way back to a designed login page and the account page's recovery code field fixed; what read clean
 - two-step-sign-in.md: Two-step sign-in (TOTP + recovery codes, 2026.4.8 step 8.40): where the gate sits in every sign-in path, storage, API and ShipWorks behaviour, recovery, encryption key risk [decision: decisions-made-product-232.md]
+- two-step-without-script.md: The second step of a sign-in (mfa.php) with scripts off: the link to the recovery code box, which box opens, why the box takes nine characters
+- typed-date-reader.md: How a typed date is read (pg_typed_date()): 01/08 in the site's order, dots day first, 13/08, two-digit years, Arabic digits; who reads with it; the answer says the month in words [decision: here]
 - unspaced-text.md: Chinese, Japanese, Thai and Korean texts: how the site search looks inside a run without blanks, word counts, short searches, CSV code pages, full-width typing, Enter in an input method
 - unsubscribe-old-link.md: An e-mail's preferences link opens the whole page only for the contact it was sent to: how it is signed, who builds it, the unsubscribe card in every other case, what the card may do and never tells [decision: decisions-made-product-304.md]
 - user-delete-question.md: What the question before a user is deleted or disabled names - running subscriptions, store credit, reward points, and for disabling also flows, scheduled messages, applications and bookings (#19651) [decision: here]

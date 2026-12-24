@@ -189,7 +189,7 @@ function erp_drawer_account($account_id)
             . (((int) $account['einvoice_user'] === 1) ? ' <span class="badge theme-success">' . lang('e-Invoice taxpayer') . '</span>' : ''),
         lang('Tax Office') => h((string) $account['tax_office']),
         lang('Email') => ((string) $account['email'] !== '') ? '<a href="mailto:' . h($account['email']) . '" class="pg-link-body-emphasis">' . h($account['email']) . '</a>' : '',
-        lang('Phone') => h((string) $account['phone']),
+        lang('Phone') => pg_phone_call_link($account['phone']),
         lang('Address') => h($address),
     ));
 

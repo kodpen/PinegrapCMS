@@ -526,18 +526,26 @@ function pg_sms_marketing_settings_fields()
 
 /**
  * One event's message with its fields filled in: the site's template, or the
- * built-in one while the template is empty.
+ * built-in one while the template is empty. The built-in one is in the
+ * reader's page language or the site's, never in the panel language of the
+ * member of staff whose act sends it.
  *
  * @param string     $event    pg_sms_message_events()
- * @param array      $fields   name => value; store is added when missing
+ * @param array      $fields   name => value; store is added when missing;
+ *                             built_in: values the built-in text takes in
+ *                             place of these
  * @param array|null $settings pg_sms_message_settings(), read when null
  * @return string
  */
 function pg_sms_message_text($event, $fields, $settings = null)
 {
-    $definitions = pg_sms_message_events();
     $settings = is_array($settings) ? $settings : pg_sms_message_settings();
-    $template = (isset($settings[$event]) && ($settings[$event]['text'] !== '')) ? $settings[$event]['text'] : $definitions[$event]['text'];
+    $template = isset($settings[$event]) ? $settings[$event]['text'] : '';
+
+    if ($template === '') {
+        $template = pg_site_lang('pg_sms_message_events', true)[$event]['text'];
+        $fields = ($fields['built_in'] ?? array()) + $fields;
+    }
 
     $fields += array('store' => defined('ORGANIZATION_NAME') ? ORGANIZATION_NAME : '');
 
@@ -549,7 +557,8 @@ function pg_sms_message_text($event, $fields, $settings = null)
  * a number that is not a mobile one sends nothing and stops nothing.
  *
  * @param string $event  pg_sms_message_events()
- * @param string $to     the phone number as the customer typed it
+ * @param string $to     the phone number, with its country code where the
+ *                       caller knows the customer's country
  * @param array  $fields name => value
  * @param string $reference
  * @param int    $until  the time after which the message says nothing any
@@ -605,12 +614,13 @@ function pg_sms_order_texted($order)
  * @param int      $order_id
  * @param int      $ship_to_id the address that was shipped, 0 for none
  * @param string[] $numbers    its tracking numbers as stored
- * @return array|null phone, fields, language (a row for pg_order_mail_lang())
+ * @return array|null phone (with its country code, '' when no text can go to
+ *                    it), fields, language (a row for pg_order_mail_lang())
  */
 function pg_sms_message_order($order_id, $ship_to_id = 0, $numbers = array())
 {
     $order = db_item(
-        "SELECT order_number, billing_first_name, billing_phone_number, total, type" . (pg_order_charged_ready() ? ", charged_currency" : "") . (pg_schema_has('orders', 'legal_acceptance') ? ", legal_acceptance" : "") . "
+        "SELECT order_number, billing_first_name, billing_phone_number, billing_country, total, type" . (pg_order_charged_ready() ? ", charged_currency" : "") . (pg_schema_has('orders', 'legal_acceptance') ? ", legal_acceptance" : "") . "
         FROM orders
         WHERE id = '" . (int) $order_id . "'");
 
@@ -631,7 +641,8 @@ function pg_sms_message_order($order_id, $ship_to_id = 0, $numbers = array())
     });
 
     return array(
-        'phone'    => (string) $order['billing_phone_number'],
+        // Read here, where the billing country is known.
+        'phone'    => pg_sms_dial(pg_sms_number((string) $order['billing_phone_number'], (string) $order['billing_country'])),
         'fields'   => $fields,
         'language' => $language,
     );

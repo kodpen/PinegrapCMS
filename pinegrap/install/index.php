@@ -295,6 +295,16 @@ if(defined('EDITION')){
 }else{
 	define('EDITION', 'CE');
 }
+
+// The installer comes without init.php, which raises PHP's memory limit for
+// every other request before the code is read.
+if (!defined('PG_FUNCTIONS_DIR')) {
+	define('PG_FUNCTIONS_DIR', dirname(dirname(__FILE__)));
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/memory_limit.php');
+pg_memory_limit_raise();
+
 require (dirname(__FILE__) . '/../functions.php');
 
 // The "Site name" field of the Administrator step.
@@ -1194,6 +1204,17 @@ function get_install_system_checks() {
 	}
 
 	$checks[] = array('label' => lang('PHP version'), 'value' => PHP_VERSION, 'state' => $php_state);
+
+	// Advice only: Pinegrap runs without OPcache and under PHP's default memory limit.
+	$memory_raised = pg_memory_limit_raise();
+	$memory_advice = pg_memory_limit_advice(pg_lang_cache_useful(), pg_memory_limit_given(), $memory_raised);
+
+	$checks[] = array(
+		'label' => lang('PHP memory'),
+		'value' => (pg_memory_limit_given() > 0) ? get_install_size_label(pg_memory_limit_given()) : lang('No limit'),
+		'state' => ($memory_advice === '') ? 'ok' : 'warning',
+		'detail' => $memory_advice
+	);
 
 	$database_value = lang('Not available');
 

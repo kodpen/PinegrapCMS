@@ -169,7 +169,7 @@ function test_erp_order_on_road_sql_keeps_what_is_on_its_way()
 	$db->exec('CREATE TABLE erp_invoices (id INT, order_id INT)');
 	$db->exec('CREATE TABLE orders (id INT, status TEXT, payment_method TEXT, paid_at INT, erp_on_account INT, order_date INT)');
 	$db->exec('CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, quantity INT, shipped_quantity INT, show_shipped_quantity INT)');
-	$db->exec('CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, status TEXT, shipped_at INT)');
+	$db->exec("CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, status TEXT, source TEXT DEFAULT '', shipped_at INT, delivered_at INT DEFAULT 0)");
 
 	$kept = array();
 

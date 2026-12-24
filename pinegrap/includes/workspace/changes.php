@@ -66,6 +66,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_moves.php');
 // The line of a product that goes on sale without a picture.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_picture_line.php');
 
+// The line of a product switched off that goes on being sold.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_off_sale_line.php');
+
 // Who reads a change's values, and what its record is called.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_names.php');
 
@@ -4637,6 +4640,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                 'reason'       => $sees ? ws_plain_text($viewer, (string) $row['reason'], $refs) : '',
                 'warning'      => '',
                 'picture'      => ($pending && $sees) ? ws_picture_line_bulk($spec, $viewer) : null,
+                'off_sale'     => $sees ? ws_off_sale_line_bulk($spec, $row, $viewer) : null,
                 'bulk'         => array(
                     'total'    => $bulk['total'],
                     'delete'   => is_array($spec) && (($spec['action'] ?? '') === 'delete'),
@@ -4968,6 +4972,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             'reason'       => $sees ? ws_plain_text($viewer, (string) $row['reason'], $refs) : '',
             'warning'      => $warning,
             'picture'      => ($pending && $sees) ? ws_picture_line_change($type, $action, (int) $row['record_id'], $values) : null,
+            'off_sale'     => $sees ? ws_off_sale_line_change($type, $action, (int) $row['record_id'], $values, (string) $row['status']) : null,
             'status'       => (string) $row['status'],
             'error'        => (string) $row['error'],
             'asker'        => (string) ($people[(int) $row['requested_by']]['name'] ?? ''),
@@ -5258,7 +5263,8 @@ function ws_change_apply_record_check($viewer, $change)
  *                            allows the agent that proposed it
  *                            (agent_tiers.php), 'assist' by an assistant's
  *                            job as its box allows (assist_jobs.php)
- * @return array ok, error, stale, decision_id
+ * @return array ok, error, stale, decision_id, warnings (once written: what
+ *               the writer has to say beside the change, plain sentences)
  */
 function ws_change_apply($viewer, $change_id, $by_app = false)
 {
@@ -5381,6 +5387,12 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
 
     $record_id = ($action === 'create') ? (int) $done['id'] : (int) $change['record_id'];
 
+    // What the writer has to say beside the change itself, such as where a
+    // cancelled order's units went: in the decision, and to who applied it,
+    // as a change on a task leaves no decision.
+    $notice = (string) ($done['notice'] ?? '');
+    $warnings = ($notice !== '') ? explode("\n", $notice) : array();
+
     // So is what a task's change altered (task_whole.php).
     if (($by_kind !== '') && !empty($done['undo'])) {
         $change['snapshot'] = json_encode(array('task_undo' => $done['undo']), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -5403,17 +5415,21 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
         ws_change_told_job($change);
         ws_change_new_decided('change:' . (int) $change['id'], 0);
 
-        return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => 0);
+        return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => 0, 'warnings' => $warnings);
     }
 
     $label = (($types[$type]['tag'] === '') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, $record_id) : '';
     $decision = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, ws_change_decision_named($viewer, $type, is_array($record) ? $record : $values, $channel));
     $body = $decision['body'];
 
-    // What the writer has to say beside the change itself, such as where a
-    // cancelled order's units went.
-    if ((string) ($done['notice'] ?? '') !== '') {
-        $body .= "\n" . $done['notice'];
+    if ($notice !== '') {
+        $body .= "\n" . $notice;
+    }
+
+    $off_sale = ws_off_sale_said(ws_off_sale_facts_after($type, $action, $record, $values));
+
+    if ($off_sale !== '') {
+        $body .= "\n" . $off_sale;
     }
 
     if (function_exists('ws_ai_voice')) {
@@ -5460,7 +5476,7 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     ws_change_told_job($change);
     ws_change_new_decided('change:' . (int) $change['id'], (int) $change['message_id']);
 
-    return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => $decision_id);
+    return array('ok' => true, 'error' => '', 'stale' => false, 'decision_id' => $decision_id, 'warnings' => $warnings);
 }
 
 /**
@@ -8284,8 +8300,10 @@ function ws_change_setting_heading(array $names)
 /**
  * Fields of the site's settings, written through the check their card's save
  * uses (pg_settings_fields_write()), then the Site Log's line naming them.
+ * The notice is what that write has to say: where the old company name or
+ * address still stands, a sentence a line.
  *
- * @return array ok, error, id
+ * @return array ok, error, id, notice
  */
 function ws_change_write_setting($viewer, $action, $record, $values)
 {
@@ -8307,5 +8325,5 @@ function ws_change_write_setting($viewer, $action, $record, $values)
 
     ws_change_log($line);
 
-    return array('ok' => true, 'error' => '', 'id' => 1);
+    return array('ok' => true, 'error' => '', 'id' => 1, 'notice' => implode("\n", $done['said']));
 }

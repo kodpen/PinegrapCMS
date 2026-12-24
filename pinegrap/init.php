@@ -66,6 +66,18 @@ try {
 require_once(dirname(__FILE__) . '/includes/db_guard.php');
 pg_db_guard_check();
 
+// Without OPcache the product's code alone is 75 MB, 130 with the Workspace, so
+// PHP's default memory_limit is raised here for every request, before the code
+// is read. For every request, not only the heavy ones: a PHP worker keeps the
+// memory of a heavy request for the next one, which then has no room left
+// under a lower limit.
+if (!defined('PG_FUNCTIONS_DIR')) {
+    define('PG_FUNCTIONS_DIR', dirname(__FILE__));
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/memory_limit.php');
+pg_memory_limit_raise();
+
 require(dirname(__FILE__) . '/functions.php');
 pg_error_install(); // Record uncaught exceptions and fatal errors in data/temp/php_errors.log.
 

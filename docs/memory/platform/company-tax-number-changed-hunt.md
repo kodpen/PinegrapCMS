@@ -25,8 +25,3 @@ module: company_renamed
 ## What does saving a cash or bank account say about its old IBAN?
 
 - When an active account gets another IBAN, or is made passive, the notice after the save names the settings and places that still say the old one (`pg_company_iban_changed_lines()`), written in one piece or in groups of four. An invoice template or an offline payment label kept sending customers to the closed account.
-
-## What is still not told?
-
-- A change made by a Workspace proposal, the Site API or the site assistant stores the details, but nobody is shown what still holds the old ones (`pg_settings_fields_write()`).
-- A course certificate carries today's name when it is printed again.

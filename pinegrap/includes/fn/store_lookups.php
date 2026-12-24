@@ -383,6 +383,26 @@ function pg_shipping_report_column($ship_date, $start_date, $end_date)
 }
 
 /**
+ * The first and last order date of the lines the Shipping Report counts under
+ * "No date": the period its heading opens All Orders with.
+ *
+ * @param array $order_items rows with order_date (Unix time) and ship_date
+ * @return string[]|null array(first, last), YYYY-MM-DD; null without one
+ */
+function pg_shipping_report_no_date_bounds(array $order_items)
+{
+    $times = array();
+
+    foreach ($order_items as $order_item) {
+        if (pg_shipping_report_column($order_item['ship_date'] ?? '', '', '') === 'no_date') {
+            $times[] = (int) $order_item['order_date'];
+        }
+    }
+
+    return $times ? array(date('Y-m-d', min($times)), date('Y-m-d', max($times))) : null;
+}
+
+/**
  * The Shipping Report's rows and its Grand Total row: the units of each
  * product by column (pg_shipping_report_column()) and in all. Each line
  * counts once, so the columns always add up to the total. Pure.

@@ -219,6 +219,81 @@ function pg_submitted_form_not_asked($posted, $stored)
 }
 
 /**
+ * The fields the form's rules ("Show this field if", and those of a group or
+ * a step around it) hide for a submission's answers, as id => true. The site's
+ * form neither asks nor requires such a field, so an empty one is no missing
+ * answer on the staff's screens either.
+ *
+ * @param int   $page_id the form's page
+ * @param int   $form_id forms.id, 0 for a record not written yet
+ * @param array $given   field id => the value being saved, over the stored one
+ * @return array
+ */
+function pg_submitted_form_rule_hidden($page_id, $form_id, $given = array())
+{
+    if (!pg_schema_has('form_fields', 'rules')) {
+        return array();
+    }
+
+    $fields = (array) db_items(
+        "SELECT id, name, type, rules FROM form_fields
+         WHERE (page_id = '" . (int) $page_id . "') AND (type != 'information')
+         ORDER BY sort_order");
+
+    if (!array_filter(array_column($fields, 'rules'))) {
+        return array();
+    }
+
+    $rows = ((int) $form_id > 0)
+        ? (array) db_items("SELECT form_field_id, data, file_id FROM form_data WHERE form_id = '" . (int) $form_id . "' ORDER BY id")
+        : array();
+
+    return pg_submitted_form_rule_hidden_in($fields, $rows, $given);
+}
+
+/**
+ * pg_submitted_form_rule_hidden() of the rows read. Pure.
+ *
+ * @param array $fields form_fields rows: id, name, type, rules
+ * @param array $rows   form_data rows: form_field_id, data, file_id
+ * @param array $given  field id => the value being saved
+ * @return array
+ */
+function pg_submitted_form_rule_hidden_in($fields, $rows, $given)
+{
+    return pg_cf_shown_when_hidden($fields, $given + pg_cf_quiz_stored_values($fields, $rows, true));
+}
+
+/**
+ * The answers a post carries, as the rules read them: field id => value. A
+ * box group with nothing ticked is not posted at all; $whole_form says the
+ * post is of a screen that draws every field, so a missing one is empty.
+ *
+ * @param object $liveform
+ * @param array  $fields     form_fields rows: id, type
+ * @param bool   $whole_form
+ * @return array
+ */
+function pg_submitted_form_posted_answers($liveform, $fields, $whole_form)
+{
+    $given = array();
+
+    foreach ($fields as $field) {
+        $id = (string) $field['id'];
+
+        if (($field['type'] == 'file upload') || ($field['type'] == 'signature')) {
+            if (!empty($_FILES[$id]['name'])) {
+                $given[$id] = $_FILES[$id]['name'];
+            }
+        } elseif (isset($_POST[$id]) || ($whole_form && ($field['type'] == 'check box'))) {
+            $given[$id] = $liveform->get_field_value($id);
+        }
+    }
+
+    return $given;
+}
+
+/**
  * A stored answer as Edit Submitted Form puts it into the field: an answer
  * older than the field's type as it was given, a rich text answer through the
  * staff profile (rows stored as 'standard' were never filtered, and the
@@ -1026,6 +1101,7 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                                 <i class="bi bi-paperclip" aria-hidden="true"></i>
                                 <span class="text-truncate">' . h($attachment['name']) . ' (' . convert_bytes_to_string($file['size']) . ')</span>
                             </a>
+                            <div class="d-none pg-print-block">' . h($attachment['name']) . '</div>
                         </div>';
                         $output_upload_label = '<div class="pg-field-help mt-0 mb-2">' . lang('Replace File') . ':</div>';
 
@@ -1055,9 +1131,11 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                     <div class="pg-card-inner p-4">
                         <label class="form-label" for="' . h($field['id']) . '">' . h($field['label']) . '</label>
                         ' . $output_file_note . $output_file_info . '
-                        ' . $output_upload_label . $liveform->output_field($file_attributes) . '
-                        ' . $output_choose_again . '
-                        ' . $output_delete_option . '
+                        <div class="' . ($existing ? 'pg-print-none' : '') . '">
+                            ' . $output_upload_label . $liveform->output_field($file_attributes) . '
+                            ' . $output_choose_again . '
+                            ' . $output_delete_option . '
+                        </div>
                         ' . ($existing ? '' : $field_required) . '
                     </div>
                 </div>';

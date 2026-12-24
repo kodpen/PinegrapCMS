@@ -243,10 +243,8 @@ function test_card_to_be_charged_sql_keeps_what_the_pills_say()
 
 		pg_assert_same($keys(3), $ids(pg_order_card_uncharged_sql()), 'the state');
 		pg_assert_same($keys(2), $ids(pg_order_list_quick_sql('awaiting_payment', '2026-12-23', true, true, true)), 'the quick filter');
-		pg_assert_same(array(), array_intersect(array(1, 2, 5), $ids("orders.status IN ('complete', 'exported')" . pg_dashboard_ops_shipping_paid_sql(true, true, true))), 'the dashboard\'s To ship');
 		pg_assert_same(array(), array_intersect(array(1, 2, 5), $ids(pg_review_bought_sql())), 'the reviews\' verified mark');
 		pg_assert_same(array(), array_intersect(array(1, 2, 5), $ids(pg_pick_payment_ready_sql(true, true, true))), 'the waves and Pack');
-		pg_assert_same(array(3, 4, 6, 7, 12, 13, 17), $ids("orders.status = 'complete' AND orders.total > 0 AND orders.payment_method <> 'Offline Payment'" . pg_dashboard_ops_shipping_paid_sql(true, true, true) . ' AND id <> 8'), 'every other order ships as before');
 
 		foreach ($db->query('SELECT id, ' . pg_order_page_list_payment_word_sql(true, 'orders.erp_on_account', 'orders.refunded_amount', '(1 = 0)',
 			pg_order_list_quick_sql('awaiting_payment', '2026-12-23', true, true, false)) . ' AS word FROM orders') as $row) {

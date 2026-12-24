@@ -1883,7 +1883,7 @@ function ws_ai_step($row)
                 $ran = array();
 
                 foreach ($inside as $written) {
-                    $ran[] = array('tool' => $written['name'], 'result' => ws_ai_tool_run($row, $state, $written['name'], $written['args']));
+                    $ran[] = array('tool' => $written['name'], 'result' => ws_ai_permission_tool_run($row, $state, $written['name'], $written['args']));
                 }
 
                 $state['messages'][] = ws_ai_tool_message($call['id'], array('ran' => $ran), 'The answer had tool calls written into its text. They were made now; their results are in "ran" below. Fix what they report, then call answer again with only the words for the person, no tool calls in them.');
@@ -1959,8 +1959,8 @@ function ws_ai_step($row)
         }
 
         // A stop for a permission of the application is kept for the card
-        // under the answer (assistant_permission_card.php).
-        $result = ws_ai_permission_stop($row, ws_ai_tool_run($row, $state, $name, $call['args']));
+        // under the answer (assistant_permission_needs.php).
+        $result = ws_ai_permission_tool_run($row, $state, $name, $call['args']);
         $held = $held || ws_ai_holds_answer($name, $result);
 
         if (isset($result['error']) && in_array($name, array('propose_task', 'propose_change', 'propose_bulk_change'), true)) {
@@ -3728,7 +3728,7 @@ function ws_ai_propose_change($row, &$state, $args)
             . (($new !== '') ? ws_ai_new_told_name($new) : '')
             . ((!$checked['ok'] && ($action === 'create')) ? ' Still missing for the new record: ' . preg_replace('/^changes\[0\]: /', '', $checked['error']) : '')
             . (!empty($waits) ? ' Still missing for this change, call propose_change for it now: ' . implode(', ', $waits) . '.' : ''),
-    );
+    ) + ws_off_sale_told($checked['ok'] ? $checked['rows'] : array(), ws_ai_viewer((int) $row['requested_by']));
 }
 
 /**
@@ -3814,7 +3814,7 @@ function ws_ai_propose_bulk($row, &$state, $args)
         'note'    => ((($bulk['action'] ?? '') === 'create')
             ? 'Proposed, not done: it makes ' . $checked['matched'] . ' new products, off sale unless a row sets enabled, when the person who asked applies it. Then call answer, saying what you propose and how many products it makes.'
             : 'Proposed, not done: it reaches ' . $checked['matched'] . ' records and the person who asked applies it. Then call answer, saying what you propose and how many records it reaches.'),
-    );
+    ) + ws_off_sale_told(array(array('action' => 'bulk', 'fields' => $checked['spec'])), $asker);
 }
 
 /**
@@ -5955,7 +5955,7 @@ function ws_ai_tools_picked_for($row)
  */
 function ws_ai_tools_offered($row, $state)
 {
-    $tools = ws_ai_tools($row);
+    $tools = ws_ai_request_tools($row);
 
     if (!ws_ai_tools_picked_for($row)) {
         return $tools;
@@ -6028,7 +6028,7 @@ function ws_ai_load_tools_run($row, &$state, $args)
 {
     $offered = array_map(function ($tool) {
         return (string) ($tool['function']['name'] ?? '');
-    }, ws_ai_tools($row));
+    }, ws_ai_request_tools($row));
     $done = ws_ai_load_tools_groups($args['names'] ?? array(), $offered, (array) ($state['tools_loaded'] ?? array()));
 
     if (empty($done['names'])) {

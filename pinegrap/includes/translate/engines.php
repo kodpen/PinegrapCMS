@@ -58,8 +58,13 @@ function pg_tr_engines()
     }
 
     $google_key = pg_tr_google_key();
-    $ai = pg_ai_state();
-    $claude = pg_tr_claude_state();
+
+    // Only whether each can work is asked here, not the whole module.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/parts.php');
+    ws_part('assistant');
+
+    $ai = pg_ai_state_read();
+    $claude = pg_tr_claude_state_read();
 
     $engines = array(
         'manual' => array(

@@ -192,7 +192,7 @@ if (!$_POST) {
             form_editor_user.user_username as form_editor_username,
             contacts.member_id,
             contacts.id as contact_id,
-            CONCAT(contacts.first_name, ' ', contacts.last_name) as contact_name,
+            TRIM(CONCAT_WS(' ', contacts.first_name, contacts.last_name)) as contact_name,
             submitted_user.user_username as submitted_username,
             forms.submitted_timestamp,
             last_modified_user.user_username as last_modified_username,
@@ -922,6 +922,10 @@ if (!$_POST) {
             }
         }
 
+        // The questions the form's own rules hide for these answers: their
+        // sender never saw them, so none of them is a missing answer.
+        $rule_hidden = pg_submitted_form_rule_hidden($page_id, $id, pg_submitted_form_posted_answers($liveform, $fields, $submitted_forms_manager));
+
         // Loop through fields in order to validate them.
         foreach ($fields as $field) {
             $not_asked = false;
@@ -943,6 +947,7 @@ if (!$_POST) {
             // answer to a question its sender never saw.
             if (
                 $field['required']
+                and !isset($rule_hidden[(string) $field['id']])
                 and !($not_asked and $complete and $submitted_forms_manager)
                 and
                 (
