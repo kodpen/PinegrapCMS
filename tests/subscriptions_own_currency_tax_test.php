@@ -270,7 +270,7 @@ function test_own_currency_told_is_charged()
 
 					pg_assert_same(array($told . ' ' . $currency), $run['asked'], $label);
 					pg_assert_same($told, (int) $run['row']['amount'], $label);
-					pg_assert_same(pg_format_number($told / 100, 2) . ' ' . $currency . ' | 2027-02-01', $run['mailed'][0] ?? '', $label . ': the mail');
+					pg_assert_same(pg_money_figure($told / 100, $currency) . ' ' . $currency . ' | 2027-02-01', $run['mailed'][0] ?? '', $label . ': the mail');
 					pg_assert_same(0, $told % $step, $label . ': whole units');
 
 					$own = subscriptions_own_currency_days(array('product_price' => (string) $price) + $over, $days, $currency);
