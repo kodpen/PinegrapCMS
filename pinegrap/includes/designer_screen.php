@@ -4443,6 +4443,12 @@ function pg_designer_screen_post($ctx)
             'vars'   => array(strip_tags(implode(', ', $cf_refused))),
         ));
     }
+    foreach (pg_cf_option_notes() as $cf_note) {
+        // Plain text where a message is markup: an option may be "a < b".
+        $cf_text = strtr($cf_note['text'], array('<' => '‹', '>' => '›'));
+        if ($cf_note['warning']) $warnings[] = $cf_text;
+        else $notes[] = $cf_text;
+    }
     foreach (pg_cf_quiz_refused() as $cf_label) {
         $warnings[] = lang(array(
             'string' => 'The right answers of the field "{var:1}" do not fit in 255 characters and were not saved. The answer it had stays; a field that had none is not scored.',
