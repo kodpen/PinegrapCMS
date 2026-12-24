@@ -7187,9 +7187,9 @@ function pg_pb_render_product_screen($values = array(), $context = array())
             token: ' . str_replace('</', '<\/', encode_json($_SESSION['software']['token'])) . ',
             // Host only, the way a search result prints it — no scheme.
             siteUrl: ' . str_replace('</', '<\/', encode_json(HOSTNAME . PATH)) . ',
-            // The accent table the save transliterates an address with, so the
+            // The letters the save spells an address with, so the
             // search result preview shows the address the save will write.
-            asciiTable: ' . str_replace('</', '<\/', encode_json(pg_transliterate_ascii_table())) . ',
+            asciiTable: ' . str_replace('</', '<\/', encode_json(pg_address_ascii_table())) . ',
             // On Edit, a blank Catalog Name box keeps the stored address
             // (the save rebuilds it only when the box changed), so the preview
             // shows that address instead of one made from the description.

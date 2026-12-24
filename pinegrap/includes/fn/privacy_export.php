@@ -454,7 +454,7 @@ function pg_privacy_export_filename(array $person, $extension, $time = null)
         $who = 'fediverse';
     }
 
-    $who = strtolower(pg_transliterate_to_ascii($who));
+    $who = strtolower(pg_address_to_ascii($who));
     $who = trim((string) preg_replace('/[^a-z0-9]+/', '-', $who), '-');
     $who = substr($who, 0, 60);
     $extension = preg_replace('/[^a-z0-9]/', '', strtolower((string) $extension));

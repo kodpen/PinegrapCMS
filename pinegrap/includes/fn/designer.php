@@ -9407,7 +9407,7 @@ function pg_design_template_suggestions_unknown($tpl)
  * dash ("menü" is "menu", "bilans de santé" is "bilans-de-sante"), so its
  * address reads the same when it is copied. A name in plain letters already
  * stays as it is, and the slashes of a name in parts are kept. '' for a name
- * with no letter the Latin alphabet has. Pure.
+ * in a script an address is not written from (Arabic, Chinese). Pure.
  *
  * @param mixed $name
  * @return string
