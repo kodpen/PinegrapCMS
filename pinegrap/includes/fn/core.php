@@ -1384,29 +1384,49 @@ function escape_csv($string)
     return str_replace('"', '""', $string);
 }
 
-// Prefixes a leading formula trigger (=, +, -, @, tab or carriage return)
-// with an apostrophe so spreadsheet software shows untrusted text instead of
-// evaluating it. Only for text cells: a negative amount would gain the
-// apostrophe too and stop being a number.
+// The signs a spreadsheet program may start a formula with: = + - @, their
+// full-width forms (Japanese, Chinese and Korean keyboards type them, and a
+// spreadsheet set to one of those languages reads them as the plain ones), and
+// a leading tab or carriage return, which it skips.
+function pg_csv_formula_signs()
+{
+    return array('=', '+', '-', '@', "\t", "\r", "\u{FF1D}", "\u{FF0B}", "\u{FF0D}", "\u{FF20}");
+}
+
+// Whether a cell starts with such a sign, or with apostrophes and then one.
+function pg_csv_formula_starts($value)
+{
+    $rest = ltrim($value, "'");
+
+    foreach (pg_csv_formula_signs() as $sign) {
+        if (strncmp($rest, $sign, strlen($sign)) === 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// Puts an apostrophe before a text cell that a spreadsheet program could
+// read as a formula, so it shows the text. Only for text cells: a negative
+// amount would gain the apostrophe too and stop being a number. A text that
+// itself starts with an apostrophe and then a sign gets one more, so that
+// the import gives it back as it was.
 function pg_csv_formula_guard($value)
 {
     $value = (string) $value;
-    if (($value !== '') && (strpos("=+-@\t\r", $value[0]) !== false)) {
-        $value = "'" . $value;
-    }
-    return $value;
+
+    return pg_csv_formula_starts($value) ? "'" . $value : $value;
 }
 
 // The inverse of pg_csv_formula_guard() for a cell read back from a CSV:
-// drops the apostrophe only when a formula trigger follows it, so importing
-// an unchanged export keeps '+90 532…' or '@name' as they were entered.
+// drops one apostrophe only when a sign follows it, so importing an
+// unchanged export keeps '+90 532…' or '@name' as they were entered.
 function pg_csv_formula_unguard($value)
 {
     $value = (string) $value;
-    if ((strlen($value) > 1) && ($value[0] === "'") && (strpos("=+-@\t\r", $value[1]) !== false)) {
-        $value = substr($value, 1);
-    }
-    return $value;
+
+    return (($value !== '') && ($value[0] === "'") && pg_csv_formula_starts($value)) ? substr($value, 1) : $value;
 }
 
 // The escape character of fputcsv() and fgetcsv() for a panel export and its
