@@ -14,6 +14,7 @@ module: booking_settings
 ## How is a staff member added, and with which hours?
 - "Add a staff member" in the Staff row's head (only while a panel user can be added) opens `pgset-booking-member-new`: the picker `booking_staff_add` (Panel user) and the weekly grid `booking_staff[new][h…]`. Save adds the member with every enabled service and the hours shown.
 - The hours: the picked user's own working days in Team and working hours (`ws_profiles.workdays`), else the company's week (`ws_workweek()`), else Monday to Friday; each day 09:00-17:00 (`pg_booking_settings_new_member_hours()`). Each option carries its prefill (`data-pg-booking-hours`); a pick fills the grid, which can be changed before Save.
+- The drawer's Save posts `booking_staff_add_save`: with nobody chosen it is refused at Panel user ("Choose the panel user to add.") and the drawer keeps what was typed. The pane's Save, which posts no such name, adds nobody (#19015; before, both said saved and the hours were lost).
 - The save checks the posted grid as a member's grid and stores it as posted (an emptied grid is no hours); a post without the grid gets the prefill. Rows already stored do not change.
 - Before (#11089): a new member always got Monday to Friday, 09:00 to 17:00, whatever their working days, and the picker sat at the card's foot.
 

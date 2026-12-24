@@ -594,6 +594,8 @@
     "Saved with this page; other pages that show this widget keep their own.": "Bu sayfayla kaydedilir; bu widget'ı gösteren diğer sayfalar kendi ayarlarını korur.",
     "Saved without being checked with Meta. The test message below shows whether it works.": "Meta ile denetlenmeden kaydedildi. Çalışıp çalışmadığını aşağıdaki deneme mesajı gösterir.",
     "Saved {var:1} by {var:2}": "{var:1} {var:2} tarafından kaydedildi",
+    "Saved, but bookings already made fall on these days: {var:1}. They still stand and the customers were told nothing.": "Kaydedildi, ancak önceden alınmış randevular bu günlere denk geliyor: {var:1}. Hâlâ geçerliler ve müşterilere bir şey bildirilmedi.",
+    "Saved, but bookings already made with {var:1} fall on these days: {var:2}. They still stand and the customers were told nothing.": "Kaydedildi, ancak {var:1} ile önceden alınmış randevular bu günlere denk geliyor: {var:2}. Hâlâ geçerliler ve müşterilere bir şey bildirilmedi.",
     "Saved.": "Kaydedildi.",
     "Saved. Add the fields of the new form with the link below.": "Kaydedildi. Yeni formun alanlarını aşağıdaki bağlantıdan ekleyin.",
     "Saved. Drafts stay off the site.": "Kaydedildi. Taslaklar sitede görünmez.",

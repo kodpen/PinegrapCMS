@@ -142,6 +142,11 @@ $booking_candidates = ($booking_add > 0) ? pg_booking_settings_candidates($booki
 if (($booking_add > 0) && !isset($booking_candidates[$booking_add])) {
     $liveform->mark_error('booking_staff_add', lang('Choose a panel user who does not take bookings yet.'));
     pg_settings_drawer_refused(pg_booking_settings_error_drawer('booking_staff_add', '', ''));
+} elseif (($booking_add <= 0) && post_value('booking_staff_add_save')) {
+    // The add drawer's own Save with nobody chosen: with the pane's Save the
+    // same empty picker says nobody is being added.
+    $liveform->mark_error('booking_staff_add', lang('Choose the panel user to add.'));
+    pg_settings_drawer_refused(pg_booking_settings_error_drawer('booking_staff_add', '', ''));
 }
 
 // The new member's weekly hours are the add drawer's grid as it was posted,
