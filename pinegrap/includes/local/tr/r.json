@@ -3116,6 +3116,7 @@
     "referral, refer a friend, friend, invite, store credit, reward": "referral, refer a friend, friend, invite, store credit, reward, davet, arkadaş davet et, arkadaş, mağaza kredisi, ödül, referans",
     "refractor, reflector, solar telescope, mirror, lens": "mercekli teleskop, aynalı teleskop, Güneş teleskobu, ayna, mercek",
     "refresh every {var:1} seconds": "{var:1} saniyede bir yenilenir",
+    "refs is a list of records, each as {type, id} or a tag such as <#order:1045>.": "refs bir kayıt listesidir; her kayıt {type, id} ya da <#order:1045> gibi bir etiket olarak yazılır.",
     "refund, cancel, money back": "iade, iptal, para iadesi",
     "refund, money back, return": "iade, para iadesi, geri ödeme",
     "refuse what the policy does not allow": "politikanın izin vermediğini reddet",

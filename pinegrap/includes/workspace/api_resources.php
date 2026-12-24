@@ -6380,7 +6380,7 @@ function ws_api_task_check($viewer, $after, $people, $force)
 
     $check = ws_assignment_check($viewer, $after, $people);
 
-    if ($check['hard'] && (!$force || !ws_may_override_api($viewer, (int) ($after['department_id'] ?? 0)))) {
+    if ($check['hard'] && (!$force || !ws_may_override($viewer, (int) ($after['department_id'] ?? 0)))) {
         $messages = array();
 
         foreach ($check['items'] as $item) {
@@ -6399,17 +6399,6 @@ function ws_api_task_check($viewer, $after, $people, $force)
     }
 
     return $warnings;
-}
-
-/**
- * ws_may_override() lives with the panel's actions; the API asks the same.
- *
- * @return bool
- */
-function ws_may_override_api($viewer, $department_id)
-{
-    return $viewer['board'] || ($viewer['role'] < 3)
-        || (($department_id > 0) && in_array($department_id, ws_lead_departments($viewer['id']), true));
 }
 
 function ws_api_tasks_create($params)
@@ -6433,6 +6422,18 @@ function ws_api_tasks_create($params)
         }
 
         $data['status'] = $picked;
+    }
+
+    // Its steps, as items of its description's checklist.
+    if (!empty($params['checklist'])) {
+        $steps = ws_task_whole_value(array('task_items', array(WS_CHANGES_LIST_MAX, 500)), $params['checklist']);
+        $data['description'] = ws_task_items_added((string) ($data['description'] ?? ''), (array) $steps);
+
+        if (($steps === null) || (mb_strlen($data['description']) > 8000)) {
+            api_fail_validation(($steps === null)
+                ? lang(array('string' => 'A checklist is a list of texts: at most {var:1} items of {var:2} characters.', 'vars' => array(WS_CHANGES_LIST_MAX, 500)))
+                : lang('The description is full: the item does not fit.'), 'checklist');
+        }
     }
 
     $after = array(
@@ -6547,23 +6548,13 @@ function ws_api_tasks_create($params)
  */
 function ws_api_task_create_stage($viewer, $channel_id, $ref)
 {
-    if ($channel_id <= 0) {
-        api_fail_validation(lang('A board column needs the task\'s channel.'), 'column');
+    $found = ws_task_whole_stage($viewer, $channel_id, $ref);
+
+    if ($found['error'] !== '') {
+        api_fail_validation($found['error'], 'column');
     }
 
-    $channel = ws_channel($channel_id);
-
-    if (!ws_can_read_channel($viewer, $channel) || !ws_channel_stages_ready() || !ws_channel_board_available($channel)) {
-        api_fail_validation(lang('This task\'s channel has no board.'), 'column');
-    }
-
-    $stage = ws_channel_stage_find(ws_channel_stages_view($channel), $ref);
-
-    if ($stage === null) {
-        api_fail_validation(lang('That column is not on this board.'), 'column');
-    }
-
-    return $stage;
+    return $found['stage'];
 }
 
 /**

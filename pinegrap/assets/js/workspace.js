@@ -22678,6 +22678,45 @@
             return fold;
         },
 
+        // A task's steps on its card: a box each, ticked where the change
+        // ticks it, those past the sixth folded until they are opened.
+        changeSteps: function (change, field) {
+            var self = this;
+            var box = el('div', 'ws-change-to');
+            var list = el('ul', 'ws-change-steps');
+            var key = change.id + ':' + field.name;
+
+            self.bulkUnfolded = self.bulkUnfolded || {};
+            field.steps.forEach(function (step) {
+                var item = el('li');
+
+                item.appendChild(icon(step.done ? 'bi-check-square' : 'bi-square'));
+                item.appendChild(el('span', '', step.text));
+                list.appendChild(item);
+            });
+            box.appendChild(list);
+
+            if (field.steps.length > 6) {
+                var fold = button('pg-button pg-button-ghost pg-button-sm', '');
+                var tell = function () {
+                    var open = !!self.bulkUnfolded[key];
+
+                    Array.prototype.forEach.call(list.children, function (item, index) { item.hidden = !open && (index >= 6); });
+                    fold.textContent = open ? t('bulk_rows_fewer') : t('bulk_rows_all', field.steps.length);
+                    fold.setAttribute('aria-expanded', open ? 'true' : 'false');
+                };
+
+                fold.addEventListener('click', function () {
+                    self.bulkUnfolded[key] = !self.bulkUnfolded[key];
+                    tell();
+                });
+                tell();
+                box.appendChild(fold);
+            }
+
+            return box;
+        },
+
         // A flow draft's card: at rest a picture of the flow
         // (ws_flow_draft_card_graph_read(), flowWindowDraw() without
         // per-box tools), so the channel stays light and its wheel scrolls
@@ -23206,6 +23245,8 @@
 
                             wrap.appendChild(table);
                             value.appendChild(wrap);
+                        } else if (field.steps) {
+                            value.appendChild(self.changeSteps(change, field));
                         } else if (field.html) {
                             // Records the change names: products, a parent group.
                             var chips = el('span', 'ws-change-to');

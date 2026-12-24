@@ -499,7 +499,8 @@ function ws_talk_change_card($change, $icon)
     foreach ($fields as $field) {
         $from = (string) ($field['from'] ?? '');
         $to = (string) ($field['to'] ?? '');
-        $rows[] = array('label' => (string) ($field['label'] ?? ''), 'from' => $from, 'to' => $to, 'html' => (string) ($field['html'] ?? ''));
+        $rows[] = array('label' => (string) ($field['label'] ?? ''), 'from' => $from, 'to' => $to, 'html' => (string) ($field['html'] ?? ''))
+            + (isset($field['steps']) ? array('steps' => $field['steps']) : array());
 
         if (($from !== '') || ($action === 'update')) {
             $compare[] = array('label' => (string) ($field['label'] ?? ''), 'from' => !empty($field['stands']) ? $to : $from, 'to' => $to);
@@ -556,6 +557,9 @@ function ws_talk_change_card($change, $icon)
     // card, those past the first ones folded; a row that was not written
     // is named with its reason.
     $pictures = $bulk && !empty($bulk['pictures']);
+    // So is every part of a task given whole (task_whole.php).
+    $folds = $pictures || (((string) ($change['type'] ?? '') === 'task') && ($action === 'create'));
+    $more = ($folds && !$pictures) ? 0 : $more;
 
     // E-mail conversations: what was left as it was and why, and how an
     // Undo went (ai_mail_kinds.php).
@@ -605,8 +609,8 @@ function ws_talk_change_card($change, $icon)
         'action'      => (string) ($change['action_label'] ?? ''),
         'name'        => $name,
         'record_html' => ($name === '') ? (string) ($change['record_html'] ?? '') : '',
-        'rows'        => $pictures ? $rows : array_slice($rows, 0, WS_TALK_CARD_ROWS),
-        'fold'        => $pictures ? WS_TALK_CARD_ROWS : 0,
+        'rows'        => $folds ? $rows : array_slice($rows, 0, WS_TALK_CARD_ROWS),
+        'fold'        => $folds ? WS_TALK_CARD_ROWS : 0,
         'take_out'    => $pictures && !empty($bulk['take_out']),
         'more'        => $more,
         'hidden'      => !empty($change['hidden']),
@@ -641,7 +645,7 @@ function ws_talk_change_card($change, $icon)
         'elsewhere'   => (!$here && !$draft && ($status === 'pending')) ? lang('Decide it in the Workspace.') : '',
         'compare'     => ($here && !$bulk && !$mcp && ($action !== 'create') && !empty($compare) && empty($change['hidden'])) ? $compare : array(),
         // A card of a kind with rows: every row under "Compare".
-        'table'       => ($here && !$mcp && !$pictures && empty($change['hidden'])) ? ws_talk_change_table($change) : null,
+        'table'       => ($here && !$mcp && !$folds && empty($change['hidden'])) ? ws_talk_change_table($change) : null,
     );
 }
 

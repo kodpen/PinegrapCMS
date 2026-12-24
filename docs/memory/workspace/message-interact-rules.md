@@ -4,7 +4,7 @@ description: What interact.php allows for reactions, ticks and poll votes, chang
 ---
 
 ## Who keeps a tick when a message with a checklist is edited?
-- The tick follows its item word for word (`ws_checks_remap_rows()`, pure) and keeps who gave it: `guest_id` and `app_id` are written back where the table has them (`ws_checks`; `ws_task_checks` has neither).
+- The tick follows its item word for word (`ws_checks_remap_rows()`, pure; of two equal items each keeps its own tick) and keeps who gave it: `guest_id` and `app_id` are written back where the table has them (`ws_checks`; `ws_task_checks` has neither).
 - Before the bug hunt of 2026-11-29 an edit dropped both, so a guest's or an application's tick read as a person's (an application's as its owner's, a guest's as nobody).
 
 ## May a tick be given in an earlier version of a cleared conversation?

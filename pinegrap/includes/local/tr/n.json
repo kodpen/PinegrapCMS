@@ -2136,6 +2136,7 @@
     "No item has a New on Date yet.": "Henüz Yeni Tarihi olan öğe yok.",
     "No item is featured yet. Choose All and type a number in Featured Order.": "Henüz öne çıkan öğe yok. Tümü'nü seçip Öne Çıkan Sıralama kutusuna bir sayı yazın.",
     "No item matches": "Eşleşen öğe yok",
+    "No item of the checklist reads “{var:1}”. Its items are: {var:2}": "Kontrol listesinde “{var:1}” yazan bir madde yok. Maddeleri: {var:2}",
     "No items could be imported.": "Hiçbir öğe içe aktarılamadı.",
     "No items have been added.": "Henüz ürün eklenmedi.",
     "No items in cart.": "Sepette ürün yok.",
