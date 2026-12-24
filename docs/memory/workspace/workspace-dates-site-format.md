@@ -29,4 +29,4 @@ description: Workspace dates a person reads follow the site's date order and clo
 
 ## What is still to be moved?
 - `actions.php`, `ai.php`, `flows.php`, `refs.php`: the "Still to be moved" list in `tests/workspace_dates_site_format_test.php`. That test fails on a new `'d.m…'` line in `includes/workspace/`; when a file is moved, lower or drop its number there.
-- Built without `date()`, so the test does not see them: the `date` fields of a change card (`ws_change_show()` in `changes.php`, `ws_assist_rd_date_text()` in `assist_review.php`), `dmy()` and "The reminder goes on …" in `workspace.js` (#19080).
+- Moved in #19080: the `date` fields of a change card (`ws_change_show()`), the review date of an assistant's card (`ws_assist_rd_date_text()`), a Data table's deleted rows ("deleted for good on"). They were put together without `date()`, or outside `includes/workspace/`.

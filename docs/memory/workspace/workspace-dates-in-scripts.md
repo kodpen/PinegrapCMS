@@ -11,6 +11,7 @@ description: PGWsDates.text() (workspace_dates.js) writes a moment in the site's
 ## Who uses it?
 - Copied messages (`copySelected()`), a rule's last runs in a board's Automations, a page card's versions, a Data table card's "changed" day after a week, My highlights, a channel's Memory (last change, "until"), the conversation timeline.
 - The task drawer: a repeat's end and next copies (`workspace_recurrence.js`), the due and start chips and the due time (`workspace_task_read.js`). A `YYYY-MM-DD` day is handed over as noon UTC with the zone `UTC`, so no zone moves it.
+- `dmy()` of `workspace.js` (the kit's `h.dmy`), which writes a `YYYY-MM-DD` day this way: the calendar's coming copies, "moved from", a task's and an event's span, My Calendar, the timeline's date filter; and the drawer's "The reminder goes on …" (#19080).
 - The timeline and the runs wrote the month as a word ("22 Ara"); they now write "22.12" or "12/22" as the message times do, and add the year to an earlier year's time.
 - The date field of a memory entry's form opens with the site's day (`iso`), the zone the server reads it in (`ws_memory_panel_expiry()`). It took the browser's day before, a day off for a reader in another zone.
 
