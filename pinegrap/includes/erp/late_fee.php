@@ -551,7 +551,7 @@ function erp_late_fee_invoices($account_id, $charged, $as_of)
  * An order that is paid (erp_overdue_unpaid_documents()) owes nothing from
  * the day its payment came, though its invoice waits for the receipt. An
  * order paid at the door owes nothing before it is delivered: its whole amount
- * is off from the start and owed again from that day. As reductions both also
+ * is off on the due date and owed again from that day. As reductions both also
  * keep the invoice from taking a share of the money the account holds
  * (erp_held_money_cover()).
  *
@@ -573,7 +573,7 @@ function erp_late_fee_order_facts($invoices, $orders, $owed_from)
         }
 
         if (isset($owed_from[$order_id]) && ($owed_from[$order_id] > (string) $invoice['effective_due'])) {
-            $invoices[$key]['reductions'][] = array('date' => '1000-01-01', 'amount' => (int) $invoice['grand_total']);
+            $invoices[$key]['reductions'][] = array('date' => (string) $invoice['effective_due'], 'amount' => (int) $invoice['grand_total']);
             $invoices[$key]['reductions'][] = array('date' => $owed_from[$order_id], 'amount' => -(int) $invoice['grand_total']);
         }
     }
