@@ -1056,6 +1056,7 @@
     "{var:1} bots fetched pages": "{var:1} bot sayfa okudu",
     "{var:1} bottom": "{var:1} alt",
     "{var:1} bottom {var:2}": "{var:1} alt {var:2}",
+    "{var:1} bought label(s) were marked as sent from a CSV file": "Bir CSV dosyasından {var:1} satın alınmış etiket gönderildi olarak işaretlendi",
     "{var:1} bounced": "{var:1} karşılıksız",
     "{var:1} bounced back": "{var:1} geri döndü",
     "{var:1} bounced: the movement that took it in and the one that sent it back cancel each other out, so neither is allocated to an invoice.": "{var:1} karşılıksız çıktı: onu alan hareketle geri gönderen hareket birbirini sıfırlıyor, bu yüzden ikisi de faturaya tahsis edilmez.",

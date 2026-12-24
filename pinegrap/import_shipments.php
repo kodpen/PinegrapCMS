@@ -116,6 +116,7 @@ print
                         </h2>
                         <div class="card-body pt-0">
                             <p class="pg-text-2">' . h(lang('One row per parcel with the columns order_number, number and carrier. The carrier may be left empty; the header row is optional. Numbers are added to the ones the order already has. Orders that ship to more than one address are skipped.')) . '</p>
+                            <p class="pg-text-2">' . h(lang('The number of a shipping label you bought marks its parcel as sent.')) . '</p>
                             <pre class="bg-1 p-3 rounded-4 pg-text-meta mb-0">order_number,number,carrier
 10045,1234567890,Yurtiçi Kargo
 10046,1Z999AA10123456784,</pre>

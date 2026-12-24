@@ -558,6 +558,7 @@
     "Marked": "İşaretlendi",
     "Marked as not sold in this shop.": "Bu mağazada satılmıyor olarak işaretlendi.",
     "Marked as refunded: the money went back from the order screen.": "Ücreti iade edildi olarak işaretlendi: para sipariş ekranından geri ödendi.",
+    "Marked as sent": "Gönderildi olarak işaretlendi",
     "Marked by {var:1}": "{var:1} işaretledi",
     "Marked files cannot be chosen.": "İşaretli dosyalar seçilemez.",
     "Marked for site map but not publicly accessible": "Site haritası için işaretli ama herkese açık değil",

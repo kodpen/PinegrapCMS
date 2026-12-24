@@ -9,11 +9,12 @@ module: shipping_import, order_ship_mark, shipping
 - Whether it is news is `pg_order_ship_report_new()`, the rule of POST /orders/{id}/shipment. Before #19542 the row was "Already on the order", nothing was written and the order stayed Unshipped.
 
 ## How does a second upload know?
-- The import turns the row's `source` from `carrier` to `csv` (`pg_shipment_label_reported()`, `includes/fn/shipping.php`): from then on it is a parcel the customer was told of (`pg_order_ship_mark_told()`), and the row answers "Already on the order". `shipped_at` becomes that moment unless the carrier moved the parcel before.
-- A label whose lines are counted already ("Mark as shipped" by hand, or the first of two labels counted them) answers "Already marked as sent": no line, date or mail changes, only `source`.
+- The import turns the row's `source` from `carrier` to `csv` and its `created_at` to that moment (`pg_shipment_label_reported()`, `includes/fn/shipping.php`): from then on it reads as a number the file added (`pg_order_ship_mark_told()`), and the row answers "Already on the order". `shipped_at` moves too, unless the carrier moved the parcel before.
+- `created_at` moves because `pg_shipping_sent_boxes()` counts a told parcel only when it was recorded since the short close: a label bought before the close and reported after it would else be no box, and the next parcel would never count the missing pieces.
+- A label whose lines are counted already ("Mark as shipped" by hand, or the first of two labels counted them) answers "Already marked as sent": no line, ship date or mail changes, only the label's own row.
 
 ## Two labels on one address, one of which has left?
-- Only the numbers told before and those the file names count as boxes (`pg_shipping_import_left_numbers()`); a label the file does not name is still in the shop. After a pack closed "Short" the first label leaves the missing pieces unsent, the second counts them (`shipment-counts-lines.md`).
+- Only the numbers told before and those the file names count as boxes (`pg_shipping_import_left_numbers()`); a label the file does not name is still in the shop, but one bought before the close stays the pack's own box. After a pack closed "Short" the first label leaves the missing pieces unsent, the second counts them (`shipment-counts-lines.md`).
 
 ## Which rows are refused?
 - A number not yet on the order whose label was cancelled: "The shipping label with this number was cancelled."
