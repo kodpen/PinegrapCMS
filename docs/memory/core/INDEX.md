@@ -18,7 +18,7 @@
 - api-php-credentials-in-body.md: api.php accepting username/password in the request body: API_USERNAME vs API_AUTHENTICATED, CSRF skip, remember-me, login throttle, WAF rate buckets.
 - api-php-role-gate-and-actions.md: api.php general role gate before handlers, the exempt column, the designer endpoint's content-role allowlist, read vs write gates on shared_component, and the role numbers to compare against.
 - application-entries-hunt.md: Code bug hunt of the application review desk's Entries, Decisions and Report tabs, Excel, API and events (2026-12-19): two faults fixed, what read clean, what was left open [decision: decisions-made-product-262.md]
-- application-entry-paths.md: Which paths write a completed record's entry in the form's open application programme (site form, Edit, list Status, designer Publish, Add, Site API, Import), apart from the e-mails [decision: here]
+- application-entry-paths.md: Which paths write a completed record's entry in the form's open application programme (site form, Edit, Status, Publish, Add, API, Import), and how the entry follows an answer changed later [decision: here]
 - application-jurors-hunt.md: Code bug hunt of the application review desk's outside jurors, correction link and Reviewers tab (2026-12-19): what was fixed, what read clean, what was left
 - application-programs-hunt.md: Code bug hunt of application programmes (2026-12-18): the list, Set-up, Open and Close, the site's period check and entry row; two faults fixed, what read clean, what was left
 - application-review-correction-link.md: A not eligible application entry's correction link (AR4, V4): sent from the submitted form's Application card, application_fix.php with the named fields, the re-check, until the programme closes
@@ -391,6 +391,7 @@
 - rights-changed-while-signed-in-hunt.md: A person's rights, role or account changed while signed in: what ends a Login as User session and a waiting sign-in, what a deleted account closes, who gets the mail
 - rights-new-screens-hunt.md: Bug hunt of rights by role on the 2026.11.0 screens (volunteers, queue, pick and pack, Hot Contacts, launch journey, share links, prototype settings): two faults fixed in #11374
 - role-gates-hunt.md: Bug hunt of the panel's role gates and permission columns (2026-12-17, #15950): the product form upload viewer's commerce right; what read clean in the gates, helpers and root endpoints
+- school-term-hunt.md: Bug hunt of one term of a small school (2026-12-23), from the application form to the copied next term: what was fixed between the modules, what read clean, what was left
 - sdt-designer-js-text-rules.md: How visible text in style_designer.src.js must use _sdT('English') keys: literal-key rule, server key scan and cache, variables instead of built keys, escaping, PHP/JS default twins, the checks.
 - sealed-authenticated-form.md: The one authenticated form every value sealed with the site's key is written in (pgenc2:, AES-256-GCM): its pair of functions, its key, how readers tell it, its length
 - sealed-values-census.md: Values sealed at rest with the site's encryption key: each sealed form, its cipher and MAC, how readers tell a wrong key, copies Reset Encryption Key misses [decision: decisions-made-product-292.md]
