@@ -38,6 +38,12 @@
  * field the person changed since keeps what they gave it, and so does the
  * filled field their value needs (the country of the state they chose).
  *
+ * outside() draws a fill that no answer brought: a connection of the
+ * person's (Claude over MCP) offers values for this screen
+ * (includes/workspace/ai_screen_outside.php). Its card names the fields and
+ * waits: "Fill" asks the server for the values and writes them through the
+ * same run() with the same card after it, "Dismiss" takes it away.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -1857,6 +1863,9 @@
     // The server keeps what was written, so the card reads the same after a
     // reload; the values themselves are not sent again then.
     function report(job) {
+        if (job.ended) {
+            job.ended(job.state);
+        }
         if ((job.state !== "done") && (job.state !== "undone")) {
             return;
         }
@@ -1864,8 +1873,9 @@
     }
 
     // Under an answer: its card, null for an answer that fills nothing. The
-    // first drawing writes the values, one fill after another.
-    function under(item, column, send) {
+    // first drawing writes the values, one fill after another. ended is told
+    // the state each writing or undoing came to.
+    function under(item, column, send, ended) {
         var fill = item.fill;
         var job = fill ? jobs[item.id] : null;
 
@@ -1873,7 +1883,7 @@
             return null;
         }
         if (!job) {
-            job = {fill: fill, column: column, send: send, state: "", rows: [], left: [], also: [], labels: {}, marks: {}};
+            job = {fill: fill, column: column, send: send, ended: ended, state: "", rows: [], left: [], also: [], labels: {}, marks: {}};
             if (fill.result) {
                 job.state = fill.result.state;
                 job.rows = fill.result.rows || [];
@@ -1881,6 +1891,9 @@
                 job.old = true;
             } else if (!looks[fill.look]) {
                 job.state = "away";
+                if (ended) {
+                    ended(job.state);
+                }
             } else {
                 job.state = "working";
                 line = line.then(function () {
@@ -1903,9 +1916,233 @@
         return job.node;
     }
 
+    // The cards in box of fills that came from outside the talk: one that
+    // waits at most, and those already written until they are closed, so
+    // their Undo stays.
+    function outside(box, column, send) {
+        // The card that waits: its data, its node, whether a press is under
+        // way.
+        var waiting = null;
+
+        function shown() {
+            box.hidden = !box.childNodes.length;
+        }
+
+        function take(node) {
+            if (node.parentNode) {
+                node.parentNode.removeChild(node);
+            }
+            shown();
+        }
+
+        // The person's place after a card they decided has gone.
+        function home(node) {
+            var field = column.querySelector("#pg_assistant_field");
+
+            if (field && node.contains(document.activeElement)) {
+                field.focus();
+            }
+        }
+
+        function press(className, text, does) {
+            var node = el("button", "pg-button pg-button-sm " + className, text);
+
+            node.type = "button";
+            node.addEventListener("click", does);
+
+            return node;
+        }
+
+        // A card that is over, with its Close.
+        function over(node, words) {
+            var holder = el("div", "pg-assistant-outside-card");
+            var close = el("button", "pg-icon-button pg-icon-button-sm pg-assistant-outside-close no-popover");
+
+            close.type = "button";
+            close.title = words.close;
+            close.setAttribute("aria-label", words.close);
+            close.appendChild(icon("bi-x-lg"));
+            close.addEventListener("click", function () {
+                home(holder);
+                take(holder);
+            });
+            holder.appendChild(node);
+            holder.appendChild(close);
+
+            return holder;
+        }
+
+        function gone(words) {
+            var line = el("p", "pg-text-meta pg-assistant-card-done");
+
+            line.setAttribute("role", "status");
+            line.appendChild(icon("bi-info-circle"));
+            line.appendChild(el("span", "", words.gone));
+
+            return over(line, words);
+        }
+
+        function put(node) {
+            var old = waiting && waiting.node;
+
+            if (old && old.parentNode) {
+                old.parentNode.replaceChild(node, old);
+            } else {
+                box.insertBefore(node, box.firstChild);
+            }
+            shown();
+        }
+
+        function act(what, extra) {
+            return send(Object.assign({action: "assistant_screen", "do": what, id: waiting.data.id, rev: waiting.data.rev}, extra || {}));
+        }
+
+        function busy(on) {
+            waiting.busy = on;
+            Array.prototype.forEach.call(waiting.node.querySelectorAll(".pg-assistant-card-foot button"), function (button) {
+                button.disabled = on;
+            });
+        }
+
+        function failedTo() {
+            var line = waiting.node.querySelector("[role='alert']") || waiting.node.appendChild(el("p", "pg-text-meta"));
+
+            line.setAttribute("role", "alert");
+            line.textContent = waiting.data.words.failed;
+            busy(false);
+        }
+
+        // The values, and the card any written fill has.
+        function write(fill) {
+            var words = waiting.data.words;
+            var data = waiting.data;
+            var ended = function (state) {
+                if ((state === "away") || (state === "closed")) {
+                    send({action: "assistant_screen", "do": "dismiss", id: data.id, left: 1});
+                }
+            };
+            var holder = over(under({id: data.id + "#" + data.rev, fill: fill}, column, send, ended), words);
+
+            put(holder);
+            waiting = null;
+        }
+
+        function draw() {
+            var data = waiting.data;
+            var words = data.words;
+            var node = el("div", "pg-card-inner pg-assistant-card pg-assistant-fill");
+            var title = el("div", "pg-assistant-card-title");
+
+            title.setAttribute("role", "status");
+            title.appendChild(icon("bi-input-cursor-text"));
+            title.appendChild(el("span", "", data.title));
+            node.appendChild(title);
+            data.rows.forEach(function (row, index) {
+                var one = el("div", "pg-assistant-card-row");
+
+                one.appendChild(el("span", "pg-assistant-card-label", row.label + ": "));
+                one.appendChild(document.createTextNode(row.said));
+                one.hidden = !waiting.open && (index >= ROWS);
+                node.appendChild(one);
+            });
+            if (data.rows.length > ROWS) {
+                var more = el("button", "pg-assistant-card-undo pg-assistant-card-fold", waiting.open ? words.fewer : counted(words.all, data.rows.length));
+
+                more.type = "button";
+                more.setAttribute("aria-expanded", waiting.open ? "true" : "false");
+                more.addEventListener("click", function () {
+                    waiting.open = !waiting.open;
+                    draw();
+                    waiting.node.querySelector(".pg-assistant-card-fold").focus();
+                });
+                node.appendChild(more);
+            }
+            node.appendChild(el("p", "pg-text-meta", words.unsaved));
+
+            var foot = el("div", "pg-assistant-card-foot");
+
+            foot.appendChild(press("pg-button-fill", words.fill, function () {
+                busy(true);
+                act("take").done(function (answer) {
+                    var got = (answer && (answer.status === "success")) ? (answer.data || {}) : null;
+
+                    if (!got) {
+                        failedTo();
+                    } else if (got.fill) {
+                        write(got.fill);
+                    } else if (got.card) {
+                        // Other values came since it was drawn: they are
+                        // shown, nothing is written.
+                        waiting.data = got.card;
+                        waiting.busy = false;
+                        draw();
+                    } else {
+                        put(gone(words));
+                        waiting = null;
+                    }
+                }).fail(failedTo);
+            }));
+            foot.appendChild(press("pg-button-ghost pg-assistant-card-dismiss", words.dismiss, function () {
+                busy(true);
+                act("dismiss").done(function (answer) {
+                    if (!answer || (answer.status !== "success")) {
+                        failedTo();
+                        return;
+                    }
+                    home(waiting.node);
+                    take(waiting.node);
+                    waiting = null;
+                }).fail(failedTo);
+            }));
+            node.appendChild(foot);
+            put(node);
+            waiting.node = node;
+        }
+
+        return {
+            // What waits as the server has it now: null for nothing. A
+            // press under way is left alone.
+            set: function (fill) {
+                if (waiting && waiting.busy) {
+                    return;
+                }
+                if (!fill) {
+                    if (waiting) {
+                        put(gone(waiting.data.words));
+                        waiting = null;
+                    }
+                    return;
+                }
+                if (waiting && (waiting.data.id === fill.id) && (waiting.data.rev === fill.rev)) {
+                    return;
+                }
+                send({action: "assistant_screen", "do": "card", id: fill.id, rev: fill.rev}).done(function (answer) {
+                    var card = answer && answer.data && answer.data.card;
+
+                    if (card && !(waiting && waiting.busy)) {
+                        waiting = {data: card, node: waiting && waiting.node, open: false, busy: false};
+                        draw();
+                    }
+                });
+            },
+            // The switch went off: what waited is gone with it.
+            drop: function () {
+                if (waiting && !waiting.busy) {
+                    take(waiting.node);
+                    waiting = null;
+                }
+            }
+        };
+    }
+
     window.pgAssistantFill = {
         form: form,
         under: under,
+        outside: outside,
+        // This loading of the page, the first part of each look's id, and
+        // the screen's title.
+        page: page,
+        title: titleNow,
         // The parts without a page, for the tests.
         told: {choice: choiceOf, money: moneyText, number: moneyNumber, iso: isoOf, closed: closedScreen, variants: variantsText}
     };

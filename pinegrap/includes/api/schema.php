@@ -931,6 +931,7 @@ function api_schema() {
 				array('name' => 'status',              'in' => 'body', 'type' => 'enum', 'values' => array('complete', 'exported', 'cancelled')),
 				array('name' => 'cancellation_reason', 'in' => 'body', 'type' => 'string', 'max_length' => 500),
 				array('name' => 'put_stock_back',      'in' => 'body', 'type' => 'bool', 'description' => 'With status cancelled: put the units the sale took back in stock. Left out: yes unless the order has a tracking number.'),
+				array('name' => 'cancel_subscriptions', 'in' => 'body', 'type' => 'bool', 'description' => 'With status cancelled: cancel the running subscriptions this order started too, so the card is not charged again; a dry run lists them. Left out: yes. false leaves them running. One whose renewal is being charged at that moment keeps running: read GET /subscriptions?order_id=. A restore starts none again.'),
 				array('name' => 'notes',               'in' => 'body', 'type' => 'string', 'max_length' => 2000)
 			)
 		),

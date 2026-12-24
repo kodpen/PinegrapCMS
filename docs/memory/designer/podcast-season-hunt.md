@@ -22,6 +22,6 @@ module: media_types
 ## What was left?
 - One person who is comment administrator and the record's submitter gets two e-mails about a comment: `bug` issue.
 - The template has no: hour of going out (`aired` is a date), play count, iTunes feed fields, picture of an episode, jump to a chapter, closed season. The podcast's own feed is the outside host's (`design-template-podcast.md`).
-- The feed's enclosure is the first media field: with a picture and a sound file both marked as media, the upper one in the form wins.
+- The feed's enclosure was the upper media field of the form, a picture too: since fixed, `feed-sound-before-picture.md`.
 
 Related: docs/memory/designer/design-template-podcast.md, docs/memory/designer/rss-feeds-hunt.md, docs/memory/designer/magazine-month-hunt.md, docs/memory/platform/get-file-byte-ranges.md

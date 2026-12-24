@@ -4920,8 +4920,10 @@ function pg_import_contact_yes_no_columns()
 }
 
 /**
- * A yes/no cell as 1 or 0: 1/0, yes/no, y/n, true/false, on/off and the
- * Turkish evet/hayır, e/h, in any case; null for anything else.
+ * A yes/no cell as 1 or 0: 1/0, y/n, true/false, on/off, the Turkish e/h,
+ * yes and no in every shipped language (pg_yes_no_words()) and what a
+ * spreadsheet writes for TRUE and FALSE in them, in any case, with or without
+ * the accents; null for anything else.
  *
  * @param string $value the trimmed cell
  * @return int|null
@@ -4938,7 +4940,15 @@ function pg_import_yes_no($value)
         return 0;
     }
 
-    return null;
+    $words = pg_yes_no_words() + array(
+        'dogru' => true, 'yanlis' => false,
+        'wahr' => true, 'falsch' => false,
+        'verdadero' => true, 'falso' => false,
+        'vrai' => true, 'faux' => false,
+    );
+    $yes = $words[$word] ?? $words[pg_list_search_bare($word)] ?? null;
+
+    return ($yes === null) ? null : (int) $yes;
 }
 
 /**
@@ -14035,10 +14045,17 @@ function get_protected_shipping_method_filter()
  *                                 number (pg_order_cancel_puts_stock_back());
  *                                 TRUE / FALSE force it. A marketplace's own
  *                                 cancel passes TRUE.
+ * @param bool|null $cancel_subscriptions NULL (default) or TRUE cancels the
+ *                                 running subscriptions the order started
+ *                                 (subscriptions.order_id) with it; FALSE,
+ *                                 the cancel window's switch turned off,
+ *                                 leaves them running.
  * @return array also 'stock_put_back' => units put back (0 on every answer
- *               but 'success')
+ *               but 'success') and, on 'success', 'subscriptions' => the
+ *               order's subscriptions as 'cancelled', 'left' (could not be
+ *               cancelled) and 'kept'
  */
-function process_order_cancellation($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null)
+function process_order_cancellation($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null, $cancel_subscriptions = null)
 {
     $order_id = (int) $order_id;
 
@@ -14047,7 +14064,7 @@ function process_order_cancellation($order_id, $reason = '', $is_admin = false, 
     }
 
     try {
-        return process_order_cancellation_locked($order_id, $reason, $is_admin, $user_id, $attempt_refund, $put_stock_back);
+        return process_order_cancellation_locked($order_id, $reason, $is_admin, $user_id, $attempt_refund, $put_stock_back, $cancel_subscriptions);
     } finally {
         pg_order_cancel_unlock($order_id);
     }
@@ -14093,7 +14110,7 @@ function pg_order_cancel_busy_message()
 
 // The cancellation itself, the order's cancel lock held. Only
 // process_order_cancellation() calls it.
-function process_order_cancellation_locked($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null)
+function process_order_cancellation_locked($order_id, $reason = '', $is_admin = false, $user_id = 0, $attempt_refund = null, $put_stock_back = null, $cancel_subscriptions = null)
 {
     $order_id = (int) $order_id;
     if ($order_id <= 0) {
@@ -14247,6 +14264,14 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
     }
 
     log_activity($cancel_line);
+
+    // ── Cancel the subscriptions the order started ─────────────────────
+    // Before the payment is voided, so a slow payment service there cannot
+    // keep the card from being let go. One that could not be cancelled (a
+    // renewal charging it at this moment) does not undo the order's cancel:
+    // the answer and the log name it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_subscriptions.php');
+    $subscriptions = pg_order_subscriptions_cancel_step($order_id, $order_log_number, $cancel_subscriptions, $is_admin, $user_id);
 
     // ── Void the affiliate commissions of this order ───────────────────
     // Only the request that cancelled the order (the guarded write above)
@@ -14455,6 +14480,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         'refund_status' => $refund_status_outcome,
         'order_id'      => $order_id,
         'stock_put_back' => $stock_put_back,
+        'subscriptions'  => $subscriptions,
     );
 }
 

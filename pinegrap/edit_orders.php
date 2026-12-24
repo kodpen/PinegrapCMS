@@ -480,6 +480,8 @@ if (!empty($_POST['orders'])) {
             // reports interpret as "customer self-service".
             $cancel_admin_user_id = (int) (isset($user['id']) ? $user['id'] : 0);
             $bulk_cancelled = 0;
+            // What became of the subscriptions the cancelled orders started.
+            $bulk_subscription_notices = array();
             // The orders left as they are, by reason, each by its number.
             $bulk_left = array('already' => array(), 'incomplete' => array(), 'shipped' => array(), 'busy' => array(), 'gone' => array(), 'failed' => array());
             // The cancelled orders with their refund outcome, for the money
@@ -512,6 +514,7 @@ if (!empty($_POST['orders'])) {
                         'order'         => ((array) db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'")) + array('id' => (int) $order_id),
                         'refund_status' => (string) ($res['refund_status'] ?? ''),
                     );
+                    $bulk_subscription_notices = array_merge($bulk_subscription_notices, pg_order_subscriptions_cancel_notices($res['subscriptions'] ?? array()));
                 }
                 switch ($res['status']) {
                     case 'success':   $bulk_cancelled++; break;
@@ -550,6 +553,9 @@ if (!empty($_POST['orders'])) {
             $bulk_numbers = function (array $numbers) {
                 return '#' . implode(', #', $numbers);
             };
+            foreach ($bulk_subscription_notices as $subscription_notice) {
+                $liveform_view_orders->{$subscription_notice['warning'] ? 'add_warning' : 'add_notice'}($subscription_notice['html']);
+            }
             if ($bulk_refunds['refunded']) {
                 $liveform_view_orders->add_notice(lang(array(
                     'string' => 'The payment has been refunded for order(s) {var:1}.',
