@@ -996,7 +996,7 @@ function pg_record_revision_load($liveform, $form_id, $page_id, $revision, $fill
             $value = pg_record_revision_form_value(isset($values[$id]) ? $values[$id] : array());
 
             if ($field['type'] === 'text area' && (int) $field['wysiwyg'] === 1 && is_string($value)) {
-                $value = prepare_rich_text_editor_content_for_output(pg_sanitize_rich_text($value, 'staff'));
+                $value = prepare_rich_text_editor_content_for_output(pg_sanitize_rich_text($value, 'editor'));
             }
 
             $liveform->assign_field_value($field['id'], prepare_form_data_for_output($value, $field['type'], false));
@@ -1398,7 +1398,7 @@ function pg_record_revision_restore_values($form_id, $page_id, $revision)
                 array(
                     (string) $form_id,
                     (string) (int) $field_id,
-                    ($row['type'] === 'html') ? pg_sanitize_rich_text($row['data'], 'staff') : $row['data'],
+                    ($row['type'] === 'html') ? pg_sanitize_rich_text($row['data'], 'editor') : $row['data'],
                     $row['name'],
                     $row['type'],
                 ));
