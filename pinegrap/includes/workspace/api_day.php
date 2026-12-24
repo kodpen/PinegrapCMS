@@ -294,6 +294,7 @@ function ws_api_plan_items_get($params)
  */
 function ws_api_plan_item_input($params, $current = null)
 {
+    $before = null;
     $data = array(
         'id' => 0, 'kind' => 'meeting', 'scope' => 'people', 'department_id' => 0, 'people' => array(),
         'title' => '', 'note' => '', 'start' => '', 'end' => '', 'start_time' => '', 'end_time' => '', 'all_day' => 0,
@@ -316,6 +317,7 @@ function ws_api_plan_item_input($params, $current = null)
             'end_time'      => $all_day ? '' : date('H:i', (int) $current['ends_at']),
             'all_day'       => $all_day ? 1 : 0,
         );
+        $before = $data;
     }
 
     foreach (array('kind', 'scope', 'title', 'note') as $field) {
@@ -326,12 +328,6 @@ function ws_api_plan_item_input($params, $current = null)
 
     if (array_key_exists('start_date', $params)) {
         $start = ws_api_plan_day($params['start_date'], 'start_date');
-
-        // Moved without a new end, an item keeps its length in days.
-        if (($current !== null) && !array_key_exists('end_date', $params)) {
-            $length = (int) round((strtotime($data['end'] . ' 12:00:00') - strtotime($data['start'] . ' 12:00:00')) / 86400);
-            $data['end'] = date('Y-m-d', strtotime($start . ' 12:00:00 +' . max(0, $length) . ' days'));
-        }
 
         $data['start'] = $start;
     }
@@ -348,6 +344,11 @@ function ws_api_plan_item_input($params, $current = null)
         if (array_key_exists($field, $params)) {
             $data[$field] = ws_api_plan_time($params[$field], $field);
         }
+    }
+
+    // Moved without a new end, an item keeps its length in days.
+    if (($before !== null) && ((string) $data['start'] !== '') && !array_key_exists('end_date', $params)) {
+        $data['end'] = ws_plan_kept_end_day($before, $data['start'], empty($data['all_day']) ? $data['start_time'] : '', $data['end_time']);
     }
 
     if (array_key_exists('department_id', $params)) {

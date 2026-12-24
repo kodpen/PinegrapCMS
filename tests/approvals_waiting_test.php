@@ -110,11 +110,12 @@ class db { public static $con = null; }
 
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function pg_schema_has($table) { return true; }
-function ws_eras_ready() { return $GLOBALS['ready']; }
-function ws_message_in_past($message) { return (int) $message['id'] <= $GLOBALS['floor']; }
+function waf_table_has_column($table, $column) { return $GLOBALS['ready']; }
+function db_value($sql) { return $GLOBALS['floor']; }
 function db_items($sql) { $GLOBALS['asked'][] = preg_replace('/\s+/', ' ', $sql); return $GLOBALS['answers'][count($GLOBALS['asked']) - 1] ?? array(); }
 function ws_channel($id) { return array('id' => (int) $id, 'kind' => 'public', 'archived_at' => 0); }
 
+require PG_FUNCTIONS_DIR . '/includes/workspace/eras.php';
 require PG_FUNCTIONS_DIR . '/includes/workspace/approvals.php';
 PHP
 	. "\n" . $script);
@@ -132,8 +133,8 @@ function test_approvals_waiting_leaves_out_a_cleared_conversation()
 	}
 
 	pg_assert_false(isset($result['error']), (string) ($result['error'] ?? ''));
-	pg_assert_contains('INNER JOIN ws_channels ch ON ch.id = a.channel_id AND a.message_id > ch.era_floor', (string) $result['sql'], 'the list');
-	pg_assert_contains('INNER JOIN ws_channels ch ON ch.id = a.channel_id AND a.message_id > ch.era_floor', (string) $result['from'], 'the shared part');
+	pg_assert_contains('INNER JOIN ws_channels live ON live.id = a.channel_id AND a.message_id > live.era_floor', (string) $result['sql'], 'the list');
+	pg_assert_contains('INNER JOIN ws_channels live ON live.id = a.channel_id AND a.message_id > live.era_floor', (string) $result['from'], 'the shared part');
 }
 
 // A database without the versions of a conversation has no such column.
@@ -206,4 +207,38 @@ echo json_encode(array("reminded" => $result["reminded"], "messages" => $notifie
 	}
 
 	pg_assert_same(array('reminded' => 1, 'messages' => array(61)), $result, 'message 60 is under the floor, 61 is not');
+}
+
+// What waits in a channel is counted alike: approvals, read receipts and the
+// channel's line of open items all begin after the message it was cleared at.
+function test_approvals_waiting_counts_as_receipts_and_open_items_do()
+{
+	$result = pg_test_php_run('define("PG_FUNCTIONS_DIR", $pg_dir);
+define("OUTPUT_PATH", "/");
+define("OUTPUT_SOFTWARE_DIRECTORY", "pinegrap");
+$asked = array();
+function lang($text) { return is_array($text) ? $text["string"] : $text; }
+function pg_schema_has($table) { return true; }
+function waf_table_has_column($table, $column) { return true; }
+function db_value($sql) { $GLOBALS["asked"][] = $sql; return 60; }
+function db_items($sql) { $GLOBALS["asked"][] = $sql; return array(); }
+require PG_FUNCTIONS_DIR . "/includes/workspace/eras.php";
+require PG_FUNCTIONS_DIR . "/includes/workspace/acks.php";
+require PG_FUNCTIONS_DIR . "/includes/workspace/approvals.php";
+ws_acks_waiting(array("id" => 7));
+ws_approvals_waiting(array("id" => 7), 5);
+echo json_encode(array("asked" => implode(" | ", $asked), "floor" => ws_channel_floor(3)));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_false(isset($result['error']), (string) ($result['error'] ?? ''));
+
+	$asked = (string) preg_replace('/\s+/', ' ', (string) $result['asked']);
+
+	pg_assert_contains('INNER JOIN ws_channels live ON live.id = m.channel_id AND m.id > live.era_floor', $asked, 'read receipts');
+	pg_assert_contains('INNER JOIN ws_channels live ON live.id = a.channel_id AND a.message_id > live.era_floor', $asked, 'approvals');
+	pg_assert_same(60, $result['floor'], 'the floor the line of open items reads is the same column');
+	pg_assert_contains('ws_channel_floor($channel_id)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/open_items.php'), 'the line of open items');
 }
