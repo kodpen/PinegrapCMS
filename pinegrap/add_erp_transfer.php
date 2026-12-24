@@ -109,7 +109,7 @@ if (!$_POST) {
                                 <div class="form-field">
                                     <label for="amount" class="form-label"><span id="erp_transfer_amount_label" data-one="' . h(lang('Amount')) . '" data-two="' . h(lang('Amount that left')) . '">' . lang('Amount') . '</span></label>
                                     <label class="form-control form-adorn form-adorn-end">
-                                        <span id="erp_transfer_amount_currency" class="form-adorn-text" aria-hidden="true">' . ($fx_on ? lang('in the till currency') : BASE_CURRENCY_SYMBOL) . '</span>
+                                        <span class="form-adorn-text" aria-hidden="true">' . ($fx_on ? lang('in the till currency') : BASE_CURRENCY_SYMBOL) . '</span>
                                         ' . $liveform->output_field(array(
                                             'type' => 'text', 'id' => 'amount', 'name' => 'amount',
                                             'class' => 'form-ghost text-end', 'maxlength' => '15',
@@ -196,7 +196,7 @@ if (!$_POST) {
     var mark = ' . json_encode((string) erp_number_separators()['decimal'], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ';
     var get = function (id) { return document.getElementById(id); };
     var from = get("from_id"), to = get("to_id"), left = get("amount"), arrived = get("amount_received");
-    var label = get("erp_transfer_amount_label"), leftCode = get("erp_transfer_amount_currency"), rate = get("erp_transfer_rate");
+    var label = get("erp_transfer_amount_label"), leftCode = left.parentNode.querySelector(".form-adorn-text"), rate = get("erp_transfer_rate");
     var inTill = leftCode.textContent;
 
     // The last separator with at most two digits behind it is the decimal
