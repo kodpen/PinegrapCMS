@@ -2070,6 +2070,112 @@ function ws_flow_last_runs($viewer, $flows)
 }
 
 /**
+ * What a flow that shows no last run says instead. Runs are swept
+ * WS_FLOW_RUNS_KEEP after they ended, so no run says only that there was none
+ * in those days; "Not run yet" is said where it is known: a flow never
+ * published, or first published within them. Pure.
+ *
+ * @param bool $unread          a run is there that the person may not read
+ * @param int  $first_published when its first version was published, 0 for never
+ * @param int  $last_start      when it last started on its own, 0 when not known
+ * @param int  $now
+ * @return string
+ */
+function ws_flow_no_run_text($unread, $first_published, $last_start, $now)
+{
+    if ($unread) {
+        return lang('No run to show');
+    }
+
+    $days = (int) (WS_FLOW_RUNS_KEEP / 86400);
+
+    if ((int) $last_start > 0) {
+        return lang(array('string' => 'No run in the last {var:1} days; last started on {var:2}', 'vars' => array($days, pg_short_time_text($last_start, 'date'))));
+    }
+
+    if (((int) $first_published <= 0) || ((int) $first_published > (int) $now - WS_FLOW_RUNS_KEEP)) {
+        return lang('Not run yet');
+    }
+
+    return lang(array('string' => 'No run in the last {var:1} days', 'vars' => $days));
+}
+
+/**
+ * When flows last started on their own, from the starts their anchors keep
+ * (ws_scheduled_runs, which are not swept). Only starts older than the runs
+ * kept: a later one would have its run. A flow on customers who stopped
+ * ordering looks for them every hour, whether it finds one or not, so its
+ * looks are no starts.
+ *
+ * @param int[] $flow_ids
+ * @param int   $before   only starts before this moment
+ * @return array flow id => Unix time
+ */
+function ws_flows_last_starts($flow_ids, $before)
+{
+    $ids = array_values(array_filter(array_map('intval', (array) $flow_ids)));
+    $out = array();
+
+    if (empty($ids) || !function_exists('ws_scheduled_anchor_ready') || !ws_scheduled_anchor_ready()) {
+        return $out;
+    }
+
+    foreach ((array) db_items("SELECT a.flow_id, MAX(r.started_at) AS started_at
+        FROM ws_scheduled_actions AS a
+        INNER JOIN ws_scheduled_runs AS r ON r.action_id = a.id AND r.status = 'done' AND r.started_at < '" . (int) $before . "'
+        INNER JOIN ws_flows AS f ON f.id = a.flow_id
+        LEFT JOIN ws_flow_versions AS v ON v.id = f.version_id
+        WHERE a.flow_id IN (" . implode(',', $ids) . ") AND a.anchor IN ('hidden', 'converted') AND a.last_run_at > 0
+            AND IFNULL(v.graph, '') NOT LIKE '%\"kind\":\"no_order\"%'
+        GROUP BY a.flow_id") as $row) {
+        $out[(int) $row['flow_id']] = (int) $row['started_at'];
+    }
+
+    return $out;
+}
+
+/**
+ * What each flow listed without a last run says instead
+ * (ws_flow_no_run_text()), in a few reads for the whole list.
+ *
+ * @param array[] $flows ws_flows rows
+ * @param array   $last  ws_flow_last_runs() of them
+ * @return array flow id => text, only for the flows without a last run
+ */
+function ws_flows_no_run_texts($flows, $last)
+{
+    $ids = array();
+    $out = array();
+
+    foreach ((array) $flows as $flow) {
+        if (!isset($last[(int) $flow['id']])) {
+            $ids[] = (int) $flow['id'];
+        }
+    }
+
+    if (empty($ids)) {
+        return $out;
+    }
+
+    $now = time();
+    $in = implode(',', $ids);
+    $unread = array_fill_keys(array_map('intval', (array) db_values("SELECT DISTINCT flow_id FROM ws_flow_runs WHERE flow_id IN (" . $in . ")")), true);
+    $published = array();
+
+    foreach ((array) db_items("SELECT flow_id, MIN(published_at) AS published_at FROM ws_flow_versions WHERE flow_id IN (" . $in . ") GROUP BY flow_id") as $row) {
+        $published[(int) $row['flow_id']] = (int) $row['published_at'];
+    }
+
+    $starts = ws_flows_last_starts($ids, $now - WS_FLOW_RUNS_KEEP);
+
+    foreach ($ids as $id) {
+        $out[$id] = ws_flow_no_run_text(isset($unread[$id]), $published[$id] ?? 0, $starts[$id] ?? 0, $now);
+    }
+
+    return $out;
+}
+
+/**
  * How many flows are running now for the person: flows with a run still
  * going (running, or waiting for an answer, a time or an event:
  * ws_flow_run_open()) that they may read (ws_flow_run_access()), each flow

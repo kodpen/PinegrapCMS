@@ -2256,7 +2256,7 @@
                 }
             }));
         } else {
-            last.appendChild(el('span', 'fg-secondary', opens ? t('fl_list_never') : '—'));
+            last.appendChild(el('span', 'fg-secondary', opens ? (flow.no_run || t('fl_list_never')) : '—'));
         }
 
         var cells = [[startCell, 'fl_col_start'], [stateCell, 'fl_col_state'], [last, 'fl_flag_last']];
@@ -2376,7 +2376,7 @@
     // gives the list's start words and home channel name too); what an answer
     // does not carry stays as the list had it.
     function keepEntry(flow) {
-        var brief = { id: flow.id, name: flow.name, status: flow.status, access: flow.access, mine: flow.mine, channel_id: flow.channel_id, draft_rev: flow.draft_rev, version: flow.version, start: flow.start, start_text: flow.start_text, channel_name: flow.channel_name, last_run: null };
+        var brief = { id: flow.id, name: flow.name, status: flow.status, access: flow.access, mine: flow.mine, channel_id: flow.channel_id, draft_rev: flow.draft_rev, version: flow.version, start: flow.start, start_text: flow.start_text, channel_name: flow.channel_name, no_run: flow.no_run, last_run: null };
         var found = false;
 
         state.flows = state.flows.map(function (item) {
@@ -2384,7 +2384,7 @@
                 found = true;
                 // The flow's own answer carries no runs: its last one stays.
                 brief.last_run = item.last_run || null;
-                ['start_text', 'channel_name', 'owner_gone'].forEach(function (key) {
+                ['start_text', 'channel_name', 'owner_gone', 'no_run'].forEach(function (key) {
                     if (brief[key] === undefined) {
                         brief[key] = item[key];
                     }
@@ -8361,7 +8361,7 @@
             } }));
             fact(t('fl_flag_last'), flag);
         } else {
-            fact(t('fl_flag_last'), t('fl_list_never'));
+            fact(t('fl_flag_last'), flow.no_run || t('fl_list_never'));
         }
 
         published.appendChild(statusPill(flow));
@@ -18363,6 +18363,14 @@
         return line;
     }
 
+    // What an empty list of every run says. The server knows whether the
+    // flow never ran or its runs were swept (ws_flow_no_run_text()).
+    function noRunText() {
+        var known = state.flow.no_run;
+
+        return (known && (known !== t('fl_list_never'))) ? known + '. ' + t('fl_runs_kept') : t('fl_runs_none');
+    }
+
     function runsSide() {
         var list = state.runs;
         var head = el('div', 'wsf-side-title', t('fl_runs_title'));
@@ -18377,7 +18385,7 @@
         }
 
         var more = sideRunList(list, head, {
-            none: t('fl_runs_none'),
+            none: noRunText(),
             more: 'pg-button pg-button-ghost pg-button-sm',
             load: loadRuns,
             row: function (run, item) {

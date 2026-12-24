@@ -904,6 +904,8 @@ function ws_handle_action($action, $request)
             // Each flow's last run, for its flag in the list and on the canvas.
             $last = ws_flow_last_runs($viewer, $rows);
             $run_numbers = ws_flow_version_numbers($last);
+            // What a flow without one says: runs are swept after a while.
+            $no_run = ws_flows_no_run_texts($rows, $last);
             // The rows whose owner's account was deleted say so.
             $gone = ws_flow_owners_gone($rows);
 
@@ -923,7 +925,7 @@ function ws_handle_action($action, $request)
 
             // The scheduled actions the conversion refused are the
             // Workspace's: with it off the list does not end with them.
-            return ws_action_ok(array('cell_notices' => $cell, 'menu_notices' => ws_notice_menu_count($viewer, $cell), 'scheduled' =>($runnable || !ws_enabled()) ? null : ws_flows_scheduled_rows($viewer), 'flows' => ws_notice_mark_rows(array_map(function ($row) use ($viewer, $numbers, $starts, $channels, $next, $last, $run_numbers, $gone, $closed) {
+            return ws_action_ok(array('cell_notices' => $cell, 'menu_notices' => ws_notice_menu_count($viewer, $cell), 'scheduled' =>($runnable || !ws_enabled()) ? null : ws_flows_scheduled_rows($viewer), 'flows' => ws_notice_mark_rows(array_map(function ($row) use ($viewer, $numbers, $starts, $channels, $next, $last, $run_numbers, $no_run, $gone, $closed) {
                 if (isset($closed[(int) $row['id']])) {
                     return ws_flow_gone_brief($row, $numbers[(int) $row['version_id']] ?? 0);
                 }
@@ -938,6 +940,7 @@ function ws_handle_action($action, $request)
                     'owner_gone'   => isset($gone[(int) $row['owner_id']]),
                     'gone_bin'     => ws_flow_gone_row($viewer, $row, isset($gone[(int) $row['owner_id']])),
                     'last_run'     => $run ? ws_action_flow_run_present($viewer, $run, $run_numbers[(int) $run['version_id']] ?? 0) : null,
+                    'no_run'       => $no_run[(int) $row['id']] ?? '',
                 );
             }, $all), $noticed)));
 

@@ -434,7 +434,7 @@ function ws_api_flow_answer($viewer, $id, $full = true)
 
 /**
  * What a supervisor reads of each flow given, in a few reads for a whole
- * list: last_run, its newest run (null when it has none, or when the owner
+ * list: last_run, its newest run (null when it has none kept, or when the owner
  * of the application does not reach the newest one, as the panel's flag
  * shows no older one: ws_flow_last_runs()); next_run, when a live flow that
  * starts at a time runs next (ws_flows_next_runs()); changed, whether its
