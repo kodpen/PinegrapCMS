@@ -2078,8 +2078,9 @@ const StyleDesigner = (function () {
      *   rules               visitor rules (form_fields.rules): min_date
      *                       'today' on a day picker, required_when and
      *                       shown_when {join, conds: [{field, op, answers}]}
-     *                       (or the first shape {field, answers}); on the
-     *                       field's first control
+     *                       (or the first shape {field, answers}), and
+     *                       kind {is, …} (_cfKindOf()); on the field's
+     *                       first control
      *   url_param           the page-address parameter the field starts with
      *                       (?topic=…), on the field's first control
      *                       (_cfFieldLeadOf); read when the page is drawn
@@ -4444,6 +4445,8 @@ const StyleDesigner = (function () {
             _cfRuleNodesOf(root).forEach(function (n) {
                 var rules = _cfRulesOf(n);
                 ['required_when', 'shown_when'].forEach(function (kind) { _cfRuleRenameField(rules[kind], was, name); });
+                // An update time counts from the field it names.
+                if (rules.kind && rules.kind.is === 'updated' && String(rules.kind.after || '').toLowerCase() === was) rules.kind.after = name;
             });
         }
         return true;
@@ -60036,6 +60039,8 @@ const StyleDesigner = (function () {
         var _swCfg = _isItemView ? _sdSystemWidgetCfgOf(node) : null;
         var _withLabels = !!(_swCfg && _swCfg.show_field_labels);
         var _labelToken = function (ff) { return _swFormFieldToken(ff).toLowerCase() + '__label'; };
+        // What prints a video field's play button (pg_sw_player_suffix()).
+        var _playerToken = function (ff) { return _swFormFieldToken(ff).toLowerCase() + '__player'; };
 
         // No form selected → render guidance instead of empty dropdowns
         if (!formId) {
@@ -60087,7 +60092,7 @@ const StyleDesigner = (function () {
                     if (ff.type) label += ' (' + ff.type + ')';
                     html += '<option value="' + esc(token) + '"' + (token === currentVal ? ' selected' : '') + '>' + esc(label) + '</option>';
                     if (prop === 'text' && _swFieldIsVideo(ff)) {
-                        var player = _swFormFieldToken(ff).toLowerCase() + '__player';
+                        var player = _playerToken(ff);
                         html += '<option value="' + esc(player) + '"' + (player === currentVal ? ' selected' : '') + '>' + esc(_sdT('{var}: player', ff.label || ff.name)) + '</option>';
                     }
                 });
@@ -60122,6 +60127,7 @@ const StyleDesigner = (function () {
                               !_listRows.some(function (o) { return o.token === currentVal; }) &&
                               !formFields.some(function (ff) { return ((ff.name && ('' + ff.name).trim()) || ('field_' + ff.id)) === currentVal; }) &&
                               !(_withLabels && formFields.some(function (ff) { return _labelToken(ff) === currentVal; })) &&
+                              !(prop === 'text' && formFields.some(function (ff) { return _swFieldIsVideo(ff) && _playerToken(ff) === currentVal; })) &&
                               !_builtins.some(function (o) { return o[0] === currentVal; }));
             html += '<option value="__custom"' + (isCustom ? ' selected' : '') + '>' + esc(_sdT('Custom…')) + '</option>';
             return { html: html, isCustom: isCustom };

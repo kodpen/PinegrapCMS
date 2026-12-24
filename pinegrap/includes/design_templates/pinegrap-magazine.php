@@ -3866,7 +3866,7 @@ $widgets['desk_messages'] = array(
 // ── The forms ───────────────────────────────────────────────────────────
 
 // The Magazine Stories form, on the author desk. What an author fills in
-// sits in five groups; the fields after them are for the editors only
+// sits in four groups; the fields after them are for the editors only
 // (office use): each in a box of its own with its label and no hint, so an
 // author's form keeps nothing of them. A new story stores their selected
 // option or nothing: Awaiting review, Standard, Online only, no publication
@@ -3889,13 +3889,11 @@ $widgets['article_form'] = array(
                 lang('One sentence from your story that we may print large beside it.')),
             $field_help('mg-tags', lang('Topics'), $input('mg-tags', 'text', 'tags', 'off', false), lang('Separate them with commas.')),
         )),
-        $fieldset(lang('Photo'), array(
+        $fieldset(lang('Photo and video'), array(
             $field_help('mg-cover', lang('Cover Image'), pg_cf_with_role($file('mg-cover', 'cover_image', 'public', 'image/*'), 'media'),
                 lang('A wide photo, at least 1600 pixels across, that you may publish.')),
             $field('mg-caption', lang('Photo caption'), $input('mg-caption', 'text', 'image_caption', 'off', false)),
             $field('mg-credit', lang('Photo credit'), $input('mg-credit', 'text', 'image_credit', 'off', false, array(), array('placeholder' => lang('Who took the photo')))),
-        )),
-        $fieldset(lang('Video'), array(
             $field_help('mg-video', lang('Video'), $input('mg-video', 'text', 'video', 'off', false,
                 array('rules' => array('kind' => array('is' => 'video'))), array('inputmode' => 'url')),
                 lang('Optional. Paste the address of a YouTube or Vimeo video as your browser shows it. It plays in the story, above the text.')),

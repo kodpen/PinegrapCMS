@@ -4164,7 +4164,7 @@ $fieldset = function ($legend, $children) use ($el) {
 };
 
 // The News Articles form, on the author desk. What an author fills in sits
-// in five groups; the fields after them are for the editors only (office
+// in four groups; the fields after them are for the editors only (office
 // use): each in a box of its own with its label and no hint, so an author's
 // form keeps nothing of them. A new article stores their selected option or
 // nothing: Awaiting review, Standard, No, no publication time.
@@ -4182,12 +4182,10 @@ $widgets['article_form'] = array(
             $field('nw-body', lang('Article text'), $textarea('nw-body', 'body', 18, true, '', array('wysiwyg' => true))),
             $field_help('nw-tags', lang('Topics'), $input('nw-tags', 'text', 'tags', 'off', false), lang('Separate them with commas.')),
         )),
-        $fieldset(lang('Photo'), array(
+        $fieldset(lang('Photo and video'), array(
             $field('nw-cover', lang('Cover Image'), pg_cf_with_role($file('nw-cover', 'cover_image', 'public', 'image/*'), 'media')),
             $field('nw-caption', lang('Photo caption'), $input('nw-caption', 'text', 'image_caption', 'off', false)),
             $field('nw-credit', lang('Photo credit'), $input('nw-credit', 'text', 'image_credit', 'off', false, array(), array('placeholder' => lang('Who took the photo')))),
-        )),
-        $fieldset(lang('Video'), array(
             $field_help('nw-video', lang('Video'), $input('nw-video', 'text', 'video', 'off', false,
                 array('rules' => array('kind' => array('is' => 'video'))), array('inputmode' => 'url')),
                 lang('Optional. Paste the address of a YouTube or Vimeo video as your browser shows it. It plays in the article, under the photo.')),

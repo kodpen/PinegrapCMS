@@ -905,10 +905,12 @@ function pg_panel_shared_component($request, $action)
             // collection_kind and reference_page_id the kind of a collection
             // field and the form a reference points into. information and
             // default_value (an information block's text, a field's default) give
-            // the canvas a sample answer of the field's own.
+            // the canvas a sample answer of the field's own; rules says which
+            // field is a video's address, whose player Bind Data offers.
             $sc_ff_rows = db_items(
                 "SELECT id, name, label, type, rss_field, wysiwyg, office_use_only, information, default_value"
                      . (pg_schema_has('form_fields', 'translate_values') ? ", translate_values" : "")
+                     . (pg_schema_has('form_fields', 'rules') ? ", rules" : "")
                      . (pg_coll_ready() ? ", collection_kind, reference_page_id" : "") . "
                      FROM form_fields
                      WHERE page_id = '$sc_ff_pid'

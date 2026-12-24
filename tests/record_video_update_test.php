@@ -229,3 +229,45 @@ function test_record_prints_a_player_or_nothing()
 		$draw('https://youtu.be/aqz-KE-bpKQ', $rule, '<i title="^^video__player^^"></i>'), 'an attribute gets the address');
 	pg_assert_same('https://youtu.be/aqz-KE-bpKQ', $draw('https://youtu.be/aqz-KE-bpKQ', $rule, '^^video^^'), 'the field prints as written');
 }
+
+// The API refuses the same addresses as the forms.
+function test_api_answer_of_a_video_field()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
+	$field = array('id' => 1, 'type' => 'text box', 'name' => 'video', 'rules' => '{"kind":{"is":"video"}}');
+	pg_assert_same('', api_form_answer_format_refusal($field, 'https://vimeo.com/1084537'), 'a video passes');
+	pg_assert_true(strpos(api_form_answer_format_refusal($field, 'https://example.com/film'), 'video') !== false, 'another address is refused by the field\'s name');
+	pg_assert_same('', api_form_answer_format_refusal(array('rules' => '') + $field, 'https://example.com/film'), 'a text box takes any text');
+}
+
+// The Style Designer reads the two kinds as the server does, and offers the
+// player where the server prints it.
+function test_designer_twin_of_the_two_kinds()
+{
+	$js = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	foreach (array('sd-cf-video', 'sd-cf-updated', 'sd-cf-updated-after') as $control) {
+		pg_assert_true(substr_count($js, "'" . $control . "'") >= 2, $control . ' is drawn and heard');
+	}
+	pg_assert_true(strpos($js, "return _swFormFieldToken(ff).toLowerCase() + '" . pg_sw_player_suffix() . "';") !== false, 'the player\'s token');
+
+	$out = array();
+	$code = 1;
+	if (function_exists('exec')) @exec('node --version 2>&1', $out, $code);
+	if ($code !== 0) return;
+	$a = strpos($js, "\n    function _swFieldIsVideo(");
+	$b = strpos($js, "\n    }\n", $a) + 6;
+	$cases = array(
+		array('type' => 'text box', 'rules' => '{"kind":{"is":"video"}}'),
+		array('type' => 'text area', 'rules' => '{"kind":{"is":"video"}}'),
+		array('type' => 'text box', 'rules' => null),
+		array('type' => 'text box', 'rules' => 'not json'),
+		array('type' => 'date and time', 'rules' => '{"kind":{"is":"updated","after":"x"}}'),
+	);
+	$file = tempnam(sys_get_temp_dir(), 'pgvid');
+	file_put_contents($file, substr($js, $a, $b - $a) . 'console.log(JSON.stringify(' . json_encode($cases) . '.map(_swFieldIsVideo)));');
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+	$php = array_map(function ($f) { return pg_cf_field_kind($f)['is'] === 'video'; }, $cases);
+	pg_assert_same(json_encode($php), implode("\n", $out), 'both sides name the same fields');
+}
