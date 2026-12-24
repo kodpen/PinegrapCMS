@@ -499,6 +499,7 @@ function pg_sw_apply_tokens($template, $row, $custom = array(), $extra = array()
         } elseif (isset($custom[$name])) {
             $type = (string)$custom[$name]['type'];
             $data = (string)$custom[$name]['data'];
+            if (!empty($custom[$name]['duration'])) $data = pg_duration_shown($data, $custom[$name]['duration']);
             // Markup from a WYSIWYG area was typed by the submitter, so it is
             // filtered rather than escaped. It is printed raw, so PHP open
             // tags are defused before the page's PHP_REGIONS eval.
@@ -1205,6 +1206,9 @@ function pg_sw_index_form_data($data_rows)
                     // existed, they are.
                     'translate' => (isset($data_row['field_translate']) && (string)$data_row['field_translate'] === '0') ? 0 : 1,
                 );
+                // The value stays as stored; its token prints it shorter.
+                $unit = isset($data_row['field_coll_kind']) ? pg_duration_unit(pg_coll_field_kind($data_row['field_coll_kind'], $type)) : '';
+                if ($unit !== '') $index[$form_id][$key]['duration'] = $unit;
             }
         }
     }
@@ -1929,6 +1933,22 @@ function pg_sw_form_list_filter_sql($custom_form_page_id, $filters, $request = n
             $type     = (string)$custom[$key]['type'];
             $number_field = pg_coll_field_kind(isset($custom[$key]['collection_kind']) ? $custom[$key]['collection_kind'] : '', $type) === 'number';
 
+            // A length is compared by its seconds. An address value is kept
+            // as stored, so ?time=59:07 and ?time=0:59:07 name one page, and
+            // printed as a page shows it; one that is no length lists none.
+            $unit = pg_duration_unit(pg_coll_field_kind(isset($custom[$key]['collection_kind']) ? $custom[$key]['collection_kind'] : '', $type));
+            $duration_sql = ($unit === '') ? '' : pg_duration_filter_sql($field_id, $unit, $operator, $value);
+            if ($duration_sql !== '') {
+                if ($url_param !== '') {
+                    $stored = pg_duration_read($value, $unit, true);
+                    $out['params'][$url_param] = ($stored === null) ? $value : $stored;
+                    if ($stored !== null) $out['labels'][$url_param] = pg_duration_shown($stored, $unit);
+                    if ($operator === 'is equal to') $out['exact'] .= ' AND ' . $duration_sql; else $out['inexact'] = true;
+                }
+                $out['where'] .= ' AND ' . $duration_sql;
+                continue;
+            }
+
             $reference = null;
             if (($operator === 'is equal to' || $operator === 'is not equal to') && $value !== ''
                 && pg_coll_field_kind(isset($custom[$key]['collection_kind']) ? $custom[$key]['collection_kind'] : '', $type) === 'reference'
@@ -2234,6 +2254,10 @@ function pg_sw_form_list_field_order($alias, $field_id, $type, $multiple, $colle
 
     if (pg_coll_field_kind((string)$collection_kind, $type) === 'number') {
         return array('sql' => pg_coll_number_order_sql($alias, $direction), 'join' => $join);
+    }
+    $unit = pg_duration_unit(pg_coll_field_kind((string)$collection_kind, $type));
+    if ($unit !== '') {
+        return array('sql' => pg_duration_order_sql($alias, $unit, $direction), 'join' => $join);
     }
 
     return array('sql' => "$alias.data $direction", 'join' => $join);
@@ -2819,6 +2843,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
             form_fields.wysiwyg AS field_wysiwyg,
             form_fields.office_use_only AS field_office_use,
             form_fields.rss_field AS field_rss,"
+            . (pg_coll_ready() ? " form_fields.collection_kind AS field_coll_kind," : "")
             . (pg_schema_has('form_fields', 'rules') ? " form_fields.rules AS field_rules," : "")
             . (pg_schema_has('form_fields', 'translate_values') ? " form_fields.translate_values AS field_translate," : "") . "
             files.name          AS file_name
@@ -4502,6 +4527,7 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
                 form_fields.office_use_only AS field_office_use,
                 form_fields.rss_field AS field_rss,
                 form_fields.contact_field AS field_contact,"
+                . (pg_coll_ready() ? " form_fields.collection_kind AS field_coll_kind," : "")
                 . (pg_schema_has('form_fields', 'rules') ? " form_fields.rules AS field_rules," : "")
                 . (pg_schema_has('form_fields', 'translate_values') ? " form_fields.translate_values AS field_translate," : "") . "
                 files.name          AS file_name
@@ -4547,7 +4573,7 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
         $new_account_email = pg_cf_new_account_email((int)$form_row['id']);
         $new_account_link  = ($new_account_email !== '') ? pg_cf_new_account_link((int)$form_row['id']) : '';
         $new_account_note  = ($new_account_email !== '')
-            ? pg_cf_new_account_password_note($new_account_link, pg_cf_new_account_for_submitter()) : '';
+            ? pg_cf_new_account_password_note($new_account_link, pg_cf_new_account_for_submitter(), pg_cf_new_account_link_mailed((int)$form_row['id'])) : '';
 
         // The record's edit link, for whoever may edit this form's
         // submissions: the designer on this page and record where the
@@ -4640,6 +4666,12 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
         $rendered = ($designer_url !== '')
             ? pg_sw_add_edit_chip($rendered, $designer_url, lang('Edit record'), 'forms')
             : pg_sw_add_edit_chip($rendered, $panel_edit_url, lang('Edit the record'), 'forms');
+    }
+    // In kiosk mode the set password link went by e-mail alone: a layout that
+    // does not print the note says so above the record.
+    if ($found_and_allowed && pg_cf_new_account_link_mailed((int)$form_row['id'])
+        && strpos($loop_template . $static_html, '^^__new_account_password^^') === false) {
+        $rendered = '<div class="alert alert-info pg-form-told" role="status">' . $extra['__new_account_password'] . '</div>' . $rendered; /* @pg-site-output */
     }
     if ($static === '') return _pg_sw_resolve_visibility($rendered, $flags);
     return _pg_sw_resolve_visibility(str_replace('<!--pg-loop-slot-->', $rendered, $static), $flags);
@@ -9849,30 +9881,12 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
 
     // Build addresses — full one-line (legacy) AND per-line variants
     // (each on its own paragraph for cleaner designer composition).
-    $billing_name_parts = array_filter(array(
-        trim((string)$order['billing_first_name']),
-        trim((string)$order['billing_last_name']),
-    ));
-    $billing_name = implode(' ', $billing_name_parts);
-    // A province named like its city (İzmir / IZMIR) is written once, as
-    // the address book widget does.
-    $billing_city_line_parts = array_filter(array(
-        trim((string)$order['billing_zip_code']),
-        trim((string)$order['billing_city']),
-        pg_order_view_same_place($order['billing_state'], $order['billing_city'])
-            ? '' : trim((string)$order['billing_state']),
-    ));
-    $billing_city_line = implode(' ', $billing_city_line_parts);
-    $billing_full_parts = array_filter(array(
-        $billing_name,
-        (string)$order['billing_company'],
-        (string)$order['billing_address_1'],
-        (string)$order['billing_address_2'],
-        $billing_city_line,
-        // The address names the country in the site language; the
-        // __billing_country token keeps the stored code.
-        pg_geo_country_label_site($order['billing_country']),
-    ));
+    $billing_name = pg_person_name($order['billing_first_name'], $order['billing_last_name'], $order['billing_country']);
+    // The address names the country in the site language; the
+    // __billing_country token keeps the stored code.
+    $billing_full_parts = pg_address_lines(array(
+        'name' => $billing_name, 'country_label' => pg_geo_country_label_site($order['billing_country']),
+    ) + pg_address_of($order, 'billing_'));
     $billing_full_address = implode(', ', $billing_full_parts);
 
     // Multi-line variant — designer can drop ^^__billing_address_html^^ to get
@@ -9897,26 +9911,10 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
          LIMIT 1"
     );
     if (!is_array($ship_to)) $ship_to = array();
-    $shipping_name_parts = array_filter(array(
-        trim((string)($ship_to['first_name'] ?? '')),
-        trim((string)($ship_to['last_name']  ?? '')),
-    ));
-    $shipping_name = implode(' ', $shipping_name_parts);
-    // "zip district city state", the district only when it differs from the city.
-    $shipping_city_line = _pg_sw_list_order_city_line(
-        (string)($ship_to['zip_code'] ?? ''),
-        (string)($ship_to['city'] ?? ''),
-        (string)($ship_to['state'] ?? ''),
-        (string)($ship_to['district'] ?? '')
-    );
-    $shipping_full_parts = array_filter(array(
-        $shipping_name,
-        (string)($ship_to['company']   ?? ''),
-        (string)($ship_to['address_1'] ?? ''),
-        (string)($ship_to['address_2'] ?? ''),
-        $shipping_city_line,
-        pg_geo_country_label_site($ship_to['country'] ?? ''),
-    ));
+    $shipping_name = pg_person_name($ship_to['first_name'] ?? '', $ship_to['last_name'] ?? '', $ship_to['country'] ?? '');
+    $shipping_full_parts = pg_address_lines(array(
+        'name' => $shipping_name, 'country_label' => pg_geo_country_label_site($ship_to['country'] ?? ''),
+    ) + $ship_to);
     $shipping_full_address = implode(', ', $shipping_full_parts);
     $shipping_address_html = implode('<br>', array_map('h', $shipping_full_parts));
     $has_shipping = !empty($ship_to);
@@ -11092,9 +11090,10 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
     if ($form_page_id > 0
         && isset($_GET[$form_page_id . '_confirmation'])
         && $_GET[$form_page_id . '_confirmation'] === 'true'
-        && pg_cf_confirmation_shows_message($cf_page_row['confirmation_type'] ?? '', $cf_page_row['confirmation_page_id'] ?? 0)) {
+        && (pg_cf_confirmation_shows_message($cf_page_row['confirmation_type'] ?? '', $cf_page_row['confirmation_page_id'] ?? 0)
+            || pg_form_account_page_shut((int)($cf_page_row['confirmation_page_id'] ?? 0)))) {
         $cf_done = pg_cf_confirmation_message_or_default($cf_page_row['confirmation_message'] ?? '');
-        return '<div class="confirmation_message alert alert-success">' . $cf_done . '</div>';
+        return '<div class="confirmation_message alert alert-success">' . $cf_done . pg_form_account_message_html() . '</div>';
     }
 
     // Error / success messages from session

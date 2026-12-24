@@ -3003,6 +3003,14 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 $field_id = (int) ($record['__answer_kinds'][$name]['id'] ?? 0);
                 $rows_kinds = function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds((int) ($record['page_id'] ?? 0)) : array();
 
+                // An answer nobody changed may be older than its field's kind.
+                $refusal = ((string) ($record['__answers'][$name] ?? '') === (string) $answer) ? ''
+                    : pg_duration_answer_refusal($rows_kinds, $field_id, $answer, (string) $name);
+
+                if ($refusal !== '') {
+                    return $refusal;
+                }
+
                 if (is_array($record) && pg_coll_is_rows_field($field_id, $rows_kinds)) {
                     $refusal = pg_coll_rows_outside_refusal($answer, $rows_kinds[$field_id]['reference_page_id'], (int) $record['id'], $field_id, (string) $name);
 
@@ -3881,6 +3889,12 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
 
                     if (!empty($unknown)) {
                         return $refuse(lang(array('string' => 'The form has no text field named {var:1}. Its text fields are: {var:2}.', 'vars' => array(implode(', ', $unknown), implode(', ', array_keys($from))))));
+                    }
+
+                    // A length of time as its field stores it, so that undo
+                    // finds the record as the change left it.
+                    foreach ($to as $answer_name => $answer) {
+                        $to[$answer_name] = pg_duration_answer(pg_coll_field_kinds((int) ($record['page_id'] ?? 0)), (int) ($record['__answer_kinds'][$answer_name]['id'] ?? 0), $answer);
                     }
 
                     $to = array_merge($from, $to);

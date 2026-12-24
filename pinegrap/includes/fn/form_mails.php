@@ -417,6 +417,10 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
     // Stands in for an empty subject, the sender's in their language.
     $form_name = (string) db_value("SELECT form_name FROM custom_form_pages WHERE page_id = '" . (int) $page_id . "'");
 
+    // Every copy, the administrator's too: none of them is the page that tells
+    // the sender about a new account.
+    pg_cf_new_account_mailing(true);
+
     // One e-mail to each recipient of the sender's copy: they do not see each
     // other's address.
     foreach ($plan['submitter'] as $to_email_address) {
@@ -525,7 +529,7 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
 
         }
         
-        email(array(
+        $sent = email(array(
             'to' => $to_email_address,
             'from_name' => ORGANIZATION_NAME,
             'from_email_address' => $from_email_address,
@@ -539,6 +543,10 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
                 || pg_cf_mail_links_in($subject . $body, $mail_link_values),
             'source' => 'form:' . (int) $form_id,
             'queue' => true));
+
+        if ($sent && ($to_email_address == $submitter_email_address)) {
+            pg_form_account_link_mailed(pg_cf_new_account_link($form_id), $body);
+        }
 
         pg_cf_mail_links_context(false);
 
@@ -632,4 +640,6 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
             'queue' => true));
 
     }
+
+    pg_cf_new_account_mailing(false);
 }

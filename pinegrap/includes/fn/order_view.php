@@ -1417,43 +1417,38 @@ function pg_order_view_address_parts(array $address)
 }
 
 /**
- * An order address as the lines of a postal address, plain text: "name ·
- * company", the street lines, "district, city, state postcode, country". An empty
- * part is left out, and a line left with nothing is not printed; the
- * country is named as pg_order_view_country() names it.
+ * An order address as the lines of a postal address, plain text, in the order
+ * of its country (pg_address_rows()); the country is named as
+ * pg_order_view_country() names it.
  *
  * @param array $address see pg_order_view_address_parts(), and district
+ * @return array rows of text and parts, empty when nothing is stored
+ */
+function pg_order_view_address_rows(array $address)
+{
+    $a = pg_order_view_address_parts($address);
+
+    return pg_address_rows(array(
+        'district' => $address['district'] ?? '',
+        'salutation' => $address['salutation'] ?? '',
+        'country_label' => pg_order_view_country($a['country']),
+    ) + $a, 'panel');
+}
+
+/**
+ * pg_order_view_address_rows() as plain texts, for the copy button.
+ *
+ * @param array $address
  * @return array list of strings, empty when nothing is stored
  */
 function pg_order_view_address_lines(array $address)
 {
-    $a = pg_order_view_address_parts($address);
-
-    $join = function (array $parts, $glue) {
-        return implode($glue, array_filter($parts, 'strlen'));
-    };
-
-    // A shipping address's district, when it does not repeat the city,
-    // comes before it (the billing address has none).
-    $place = $join(array(
-        trim((string) pg_order_view_district($address['district'] ?? '', $a['city'])),
-        $a['city'],
-        $join(array($a['state'], $a['zip_code']), ' '),
-        trim((string) pg_order_view_country($a['country'])),
-    ), ', ');
-
-    return array_values(array_filter(array(
-        $join(array($join(array($a['first_name'], $a['last_name']), ' '), $a['company']), ' · '),
-        $a['address_1'],
-        $a['address_2'],
-        $place,
-    ), 'strlen'));
+    return array_column(pg_order_view_address_rows($address), 'text');
 }
 
 /**
  * The address block (Design examples, "Address block"): the address's lines
- * escaped, the name line set apart. A name and no company, or a company
- * alone, is the first line; with neither the street comes first.
+ * escaped, the name set apart, or the company of an address without one.
  *
  * @param array  $address see pg_order_view_address_parts()
  * @param string $id      the block's id, for a copy button's selection
@@ -1461,23 +1456,31 @@ function pg_order_view_address_lines(array $address)
  */
 function pg_order_view_address_block(array $address, $id = '')
 {
-    $lines = pg_order_view_address_lines($address);
+    $rows = pg_order_view_address_rows($address);
 
-    if ($lines === array()) {
+    if ($rows === array()) {
         return '';
     }
 
     $a = pg_order_view_address_parts($address);
-    $html = array_map('h', $lines);
+    // The person, or the company of an address that names nobody.
+    $set_apart = (($a['first_name'] . $a['last_name']) !== '') ? 'N' : 'O';
+    $html = array();
 
-    if ((($a['first_name'] !== '') || ($a['last_name'] !== '')) && ($a['company'] !== '')) {
-        $name = trim($a['first_name'] . ' ' . $a['last_name']);
-        $html[0] = '<span class="pg-address-name">' . pg_rtl_isolate(h($name)) . '</span> · ' . pg_rtl_isolate(h($a['company']));
-    } elseif (($a['first_name'] !== '') || ($a['last_name'] !== '') || ($a['company'] !== '')) {
-        $html[0] = '<span class="pg-address-name">' . $html[0] . '</span>';
+    foreach ($rows as $row) {
+        $line = $row['text'];
+        $name = $row['parts'][$set_apart] ?? '';
+
+        if ($name === '') {
+            $html[] = pg_rtl_isolate(h($line));
+        } elseif ($name === $line) {
+            $html[] = '<span class="pg-address-name">' . pg_rtl_isolate(h($name)) . '</span>';
+        } else {
+            $html[] = '<span class="pg-address-name">' . pg_rtl_isolate(h($name)) . '</span> · ' . pg_rtl_isolate(h($row['parts']['O']));
+        }
     }
 
-    return '<address class="pg-address"' . (((string) $id !== '') ? ' id="' . h((string) $id) . '"' : '') . '>' . implode('<br>', array_map('pg_rtl_isolate', $html)) . '</address>';
+    return '<address class="pg-address"' . (((string) $id !== '') ? ' id="' . h((string) $id) . '"' : '') . '>' . implode('<br>', $html) . '</address>';
 }
 
 /**

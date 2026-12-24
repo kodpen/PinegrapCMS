@@ -4467,7 +4467,9 @@ function get_system_status_checks()
                 // expiry date or has no available owner, and something nothing
                 // is sent to must not be counted as active.
                 $webhook_list = @mysqli_query(db::$con,
-                    "SELECT api_webhooks.url, api_webhooks.status, " . api_app_state_columns('app_') . "
+                    "SELECT api_webhooks.url, api_webhooks.status, api_webhooks.app_id, api_webhooks.events,
+                        api_apps.scopes AS app_scopes, api_apps.owner_user_id AS app_owner_user_id,
+                        " . api_app_state_columns('app_') . "
                         FROM api_webhooks
                         LEFT JOIN api_apps ON api_apps.id = api_webhooks.app_id" . api_app_state_join() . "
                         ORDER BY api_webhooks.id ASC
@@ -4497,6 +4499,15 @@ function get_system_status_checks()
                 $webhook_now
             );
 
+            // Delivered to by its application, yet sent nothing for want of a
+            // permission (api_webhook_hook_state()).
+            if (($webhook_row_state === 'active') && api_webhook_hook_state(
+                api_webhook_hook_app($webhook_row),
+                (array) json_decode((string) $webhook_row['events'], true)
+            )['stopped']) {
+                $webhook_row_state = 'not_permitted';
+            }
+
             if ($webhook_row_state === 'failing') {
 
                 $webhook_failing++;
@@ -4517,6 +4528,11 @@ function get_system_status_checks()
 
                 $webhook_state = 'fail';
                 $webhook_when = lang('Owner unavailable');
+
+            } elseif ($webhook_row_state === 'not_permitted') {
+
+                $webhook_state = 'fail';
+                $webhook_when = lang('Not delivered');
 
             } elseif ($webhook_row_state === 'no_application') {
 

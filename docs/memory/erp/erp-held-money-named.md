@@ -1,11 +1,12 @@
 ---
 name: erp-held-money-named
-description: Money an ERP account holds that no invoice has taken, named to the customer on My Invoices and in the reconciliation letter, and set against the late payment fee from the day it came in
+description: Money an ERP account holds that no invoice has taken, named to the customer on My Invoices, in the invoice's e-mail and in the reconciliation letter, and set against the late payment fee
 ---
 
 ## Where is a customer told that the account holds money? (#19575)
 - My Invoices and the reconciliation letter: per currency the amount held, what the open invoices of that currency come to and what is left after it, then once "Please let us know what this money is for." The open invoices and their sums stay as they are; nothing is allocated by itself.
-- Before, both asked for the open invoices, and the late fee ran on, though the money was there.
+- The invoice's e-mail says it under Amount due, by hand and automatic (`erp_mail_invoice_held()`, #20195): only money in the invoice's currency, not on the invoice of a paid order, a paid invoice or a return. Before, a customer who had paid a deposit was asked for the whole sum.
+- Before, My Invoices and the letter asked for the open invoices, and the late fee ran on, though the money was there.
 - Only while something is open; money in a currency no open invoice has is named with that reason. Currencies are never added together.
 - What counts is `erp_aging_unallocated()` alone (`erp-money-on-account.md`), so a deposit for an order not invoiced yet counts too, and a refund given as store credit does not.
 - Code: `includes/erp/held_money.php`: `erp_held_money()` the figures, `erp_held_money_texts()` the words (a supplier's letter: "We have paid you ...").
@@ -27,6 +28,6 @@ description: Money an ERP account holds that no invoice has taken, named to the 
 - An allocation counts from its receipt's date, so the next calculation covers that invoice from then on instead of the oldest one.
 - Days an issued fee charged stay charged and are never opened again: the next fee starts after `late_fee_through`. An issued fee and a waiting draft keep their figures.
 
-Tests: `tests/erp_held_money_test.php`.
+Tests: `tests/erp_held_money_test.php`, `tests/erp_kitchen_to_order_test.php`.
 
 Related: docs/memory/erp/erp-money-on-account.md, docs/memory/erp/erp-late-fee.md, docs/memory/erp/erp-reconciliation-letter.md

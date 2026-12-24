@@ -30,7 +30,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
  * @param array $order          the orders row: id, user_id, status
  * @param bool  $just_completed this session has just placed the order
  * @param bool  $is_mail        the order's own receipt e-mail is drawn
- * @return array account_email, account_url, account_mine (bool), waiting,
+ * @return array account_email, account_url, account_mine (bool),
+ *               account_link_mailed (bool), waiting,
  *               no_renewal, members (order item id => HTML), contents
  *               (pg_bundle_order_contents()), bookings (order item id => plain
  *               text), return_url
@@ -48,6 +49,7 @@ function pg_order_view_told(array $order, $just_completed, $is_mail)
         $told['account_email'] = pg_order_new_account_email();
         $told['account_mine'] = pg_order_new_account_drawn_for_customer();
         $told['account_url'] = pg_order_new_account_link();
+        $told['account_link_mailed'] = pg_order_new_account_link_mailed();
     }
 
     // That an order is cancelled its status already says.
@@ -148,6 +150,8 @@ function pg_order_view_told_html(array $told, $tree_json)
 
     if (($told['account_email'] !== '') && !$placed(array('__new_account_email', '__new_account_set_password_url', 'has_new_account', 'has_set_password_link'))) {
         $lines[] = pg_order_view_told_account_html($told);
+    } elseif (!empty($told['account_link_mailed'])) {
+        $lines[] = h(pg_form_account_no_link_text(true));
     }
 
     if (!empty($told['contents']) && !$placed(array('__item_contents'))) {
@@ -194,5 +198,5 @@ function pg_order_view_told_account_html(array $told)
         . '<br>' . h(lang('Email')) . ': <span translate="no">' . h($told['account_email']) . '</span><br>'
         . (($told['account_url'] !== '')
             ? '<a href="' . h($told['account_url']) . '">' . h(lang('Set your password')) . '</a>'
-            : h(lang('You can set a password with "Forgot password" on the sign-in page.')));
+            : h(pg_form_account_no_link_text(!empty($told['account_link_mailed']))));
 }

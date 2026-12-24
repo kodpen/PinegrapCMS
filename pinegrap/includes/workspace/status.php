@@ -996,7 +996,7 @@ function ws_status_js_strings()
         'ci_left'          => ws_js_template('Not answered: {var:1}', 1),
         'ci_on_leave'      => ws_js_template('{var:1} (on leave)', 1),
         'ci_answer'        => lang('Your answer'),
-        'ci_send'          => lang('Answer'),
+        'ci_send'          => (lang(array('string' => 'Answer (button)', 'if_known' => true)) ?? lang('Answer')),
         'ci_change'        => lang('Change my answer'),
         'ci_sa_question'   => lang('Question'),
         'ci_sa_help'       => lang('Set it to repeat every week to ask the same question each time.'),

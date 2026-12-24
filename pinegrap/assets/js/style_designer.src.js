@@ -2578,8 +2578,14 @@ const StyleDesigner = (function () {
         product:   ['pick list'],
         page:      ['pick list'],
         slug:      ['text box'],
-        rows:      ['text box']
+        rows:      ['text box'],
+        duration:  ['text box']
     };
+    // The Duration kind of a text box (assets/js/pg_duration_kind.js).
+    var _cfDurationApi = null;
+    function _cfDuration() {
+        return _cfDurationApi || (_cfDurationApi = window.PGDurationKind({ _sdT: _sdT, esc: esc, attr: _cfNodeAttr, hint: _cfHint }));
+    }
     // A rows field (_CF_KINDS.rows) has no control on the site yet
     // (pg_cf_apply_field_bindings() leaves it out); the canvas shows three
     // sample rows in place of its text box.
@@ -2611,7 +2617,8 @@ const StyleDesigner = (function () {
             product:   _sdT('Product'),
             page:      _sdT('Page'),
             slug:      _sdT('Address name (slug)'),
-            rows:      _sdT('Record rows')
+            rows:      _sdT('Record rows'),
+            duration:  _sdT('Duration')
         };
         return Object.keys(_CF_KINDS).filter(function (k) { return _CF_KINDS[k].indexOf(type) !== -1; })
             .map(function (k) { return [k, labels[k]]; });
@@ -3147,13 +3154,16 @@ const StyleDesigner = (function () {
         // A collection field's kind, where the control's type can have one
         // (pg_coll_field_kind()); a reference names the form it points into.
         // Offered on a form marked as a collection, and kept in view on a
-        // field that already has a kind.
+        // field that already has a kind; a duration is a visitor's answer
+        // too (a call's length), so any form offers it.
         var kinds = _cfKindsFor(leadType);
-        if (kinds.length && (parseInt(settings.collection || 0, 10) || rec.kind)) {
+        if (!parseInt(settings.collection || 0, 10) && !rec.kind) kinds = kinds.filter(function (k) { return k[0] === 'duration'; });
+        if (kinds.length) {
             if ((rec.kind === 'reference' || rec.kind === 'rows') && !_customFormsCache && typeof _fetchCustomForms === 'function') {
                 _fetchCustomForms(function () { _sdSchedulePropsRefresh(); });
             }
-            var kindNow = (kinds.some(function (k) { return k[0] === rec.kind; })) ? rec.kind : '';
+            var durUnit = _cfDuration().unit(rec.kind);
+            var kindNow = (kinds.some(function (k) { return k[0] === (durUnit ? 'duration' : rec.kind); })) ? (durUnit ? 'duration' : rec.kind) : '';
             html += row(_sdT('Kind'),
                 _cfSel('sd-cf-kind', kindNow, kinds, _sdT('— As its type —')) +
                 (kindNow === 'reference'
@@ -3172,6 +3182,7 @@ const StyleDesigner = (function () {
                       '</select>' +
                       _cfHint(esc(_sdT('Each row is a record of that collection, added, removed and ordered on this record\'s form. Only forms used as a collection are listed.')))
                     : '') +
+                (kindNow === 'duration' ? _cfDuration().unitHtml(durUnit, rowId > 0, _cfNodeAttr(lead, 'value')) : '') +
                 '');
         }
 
@@ -4612,10 +4623,14 @@ const StyleDesigner = (function () {
         });
         on('sd-cf-kind', 'change', function (el) {
             var r = _cfRec(lead);
-            if (el.value) r.kind = el.value; else delete r.kind;
+            if (el.value) r.kind = (el.value === 'duration') ? 'duration:seconds' : el.value; else delete r.kind;
             if (el.value !== 'reference' && el.value !== 'rows') delete r.ref;
             // An empty `_cf` turns into an array on the server's round trip.
             if (!Object.keys(r).length) delete lead.props._cf;
+            commit(true);
+        });
+        on('sd-cf-unit', 'change', function (el) {
+            _cfRec(lead).kind = 'duration:' + el.value;
             commit(true);
         });
         on('sd-cf-ref', 'change', function (el) {
@@ -8291,7 +8306,7 @@ const StyleDesigner = (function () {
                         '" aria-label="' + esc(_sdT('Close')) + '"></button>';
                 }
                 d.innerHTML = close + '<h5 class="alert-heading description">' + esc(_sdT('An error occurred')) + ':</h5>' +
-                    '<p class="error">' + esc(_sdT('Sample error: please fill in the required fields.')) + '</p>';
+                    '<p class="error mb-0">' + esc(_sdT('Sample error: please fill in the required fields.')) + '</p>';
                 return d;
             },
             toHTML: function (p, pad) {
@@ -18571,6 +18586,7 @@ const StyleDesigner = (function () {
             if (innerEl !== wrapper) wrapper.appendChild(innerEl);
             // A rows field draws three sample rows in place of its text box.
             _cfRowsSample(doc, node, wrapper, innerEl);
+            if (node.props._cf && /^duration/.test(node.props._cf.kind)) _cfDuration().sample(doc, node, wrapper, innerEl);
 
             // Image wrapper expansion: when p.width is a percentage the wrapper's inline-block
             // default would prevent the percentage from taking effect (circular constraint).
@@ -49037,7 +49053,8 @@ const StyleDesigner = (function () {
                                 '<label class="" for="sd-sw-cf-autoreg" style="font-size:.72rem">' + esc(_sdT('Open an account for a visitor who has none')) + '</label>' +
                             '</div>' +
                             '<div style="font-size:.66rem;color:#888;margin-top:3px;line-height:1.45">' +
-                                esc(_sdT('The account is opened with the email the form asks for and the visitor is signed in. A next page with a Form Item View widget can show the sign-in details (the "the form just opened an account" condition).')) +
+                                esc(_sdT('The account is opened with the email the form asks for and the visitor is signed in. A next page with a Form Item View widget can show the sign-in details (the "the form just opened an account" condition).')) + ' ' +
+                                esc(_sdT('On a device several people use, open the form in kiosk mode: the account is opened and the browser stays signed out.')) +
                             '</div>'
                         ) +
                         row(_sdT('Membership and quiz'),
@@ -50108,7 +50125,8 @@ const StyleDesigner = (function () {
             if (dynEl) dynEl.addEventListener('change', function () { save(_swReadFilters(key), true); });
             ['.sd-sw-filter-op', '.sd-sw-filter-value', '.sd-sw-filter-days'].forEach(function (c) {
                 var inp = el.querySelector(c);
-                if (inp) inp.addEventListener('change', function () { save(_swReadFilters(key), false); });
+                // A length's line says whether the value can be read.
+                if (inp) inp.addEventListener('change', function () { save(_swReadFilters(key), el.hasAttribute('data-length')); });
             });
             // The name being edited is stored normalised (lower case, a-z,
             // 0-9 and _ only, at most 32 characters; the re-rendered input
@@ -76910,6 +76928,13 @@ const StyleDesigner = (function () {
         var ff = _swFilterFormFields(fields).filter(function (f) { return String(f.name).trim().toLowerCase() === lc; })[0];
         return ff ? String(ff.type || '') : '';
     }
+    // A duration field's unit, '' for any other field a filter names.
+    function _swFilterDurationUnit(field, fields) {
+        var lc = String(field || '').toLowerCase();
+        var ff = _swStandardYields(field, fields) || !_SW_FILTER_STANDARD.some(function (s) { return s[0] === field; })
+            ? _swFilterFormFields(fields).filter(function (f) { return String(f.name).trim().toLowerCase() === lc; })[0] : null;
+        return (ff && ff.type === 'text box') ? _cfDuration().unit(ff.collection_kind) : '';
+    }
     // `withUrl`: a list's filters may also read their value from the page
     // address, or take the code of the record the page shows (twin of
     // pg_sw_form_list_filter_sql()'s 'shown record'). A record view's may
@@ -77114,8 +77139,11 @@ const StyleDesigner = (function () {
             // stays visible here instead of reading as "is equal to".
             var opBad = !opKnown && field !== '';
             var op = opKnown ? rawOp : 'is equal to';
+            // A length is shorter or longer, never less or greater.
+            var lengthUnit = _swFilterDurationUnit(field, fields);
+            var lengthOps = lengthUnit ? _cfDuration().operators() : {};
             var opOpts = _SW_FILTER_OPERATORS.map(function (o) {
-                return '<option value="' + o[0] + '"' + (!opBad && o[0] === op ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+                return '<option value="' + o[0] + '"' + (!opBad && o[0] === op ? ' selected' : '') + '>' + esc(lengthOps[o[0]] || o[1]) + '</option>';
             }).join('');
             if (opBad) opOpts += '<option value="' + esc(rawOp) + '" selected>' + esc(rawOp) + ' ' + esc(_sdT('(incompatible — choose again)')) + '</option>';
 
@@ -77136,7 +77164,7 @@ const StyleDesigner = (function () {
             var valueHook = { date: ' data-pg-date', 'datetime-local': ' data-pg-datetime', time: ' data-pg-time' }[inputType] || '';
 
             html +=
-                '<div class="sd-sw-filter" data-idx="' + i + '"' + keyAttr + (dynBad ? ' data-attr="' + esc(dynAttr) + '"' : '') + ' style="display:flex;flex-direction:column;gap:4px;padding:6px;margin-bottom:6px;border:1px solid rgba(128,128,128,.25);border-radius:4px">' +
+                '<div class="sd-sw-filter" data-idx="' + i + '"' + keyAttr + (dynBad ? ' data-attr="' + esc(dynAttr) + '"' : '') + (lengthUnit ? ' data-length=""' : '') + ' style="display:flex;flex-direction:column;gap:4px;padding:6px;margin-bottom:6px;border:1px solid rgba(128,128,128,.25);border-radius:4px">' +
                     '<div style="display:flex;gap:4px">' +
                         '<select class="form-control form-control-sm sd-sw-filter-field" data-sw-id="' + sid + '" aria-label="' + esc(_sdT('Field')) + '">' + fieldOpts + '</select>' +
                         '<button type="button" class="btn btn-sm btn-outline theme-danger sd-sw-filter-del" data-sw-id="' + sid + '" title="' + esc(_sdT('Delete')) + '"><span class="bi bi-trash"></span></button>' +
@@ -77146,6 +77174,7 @@ const StyleDesigner = (function () {
                         : '') +
                     '<select class="form-control form-control-sm sd-sw-filter-op" data-sw-id="' + sid + '" aria-label="' + esc(_sdT('Operator')) + '">' + opOpts + '</select>' +
                     '<input type="' + inputType + '" class="form-control form-control-sm sd-sw-filter-value" data-sw-id="' + sid + '"' + valueHook + ' value="' + esc(val) + '" maxlength="255" placeholder="' + esc(_sdT('Value')) + '"' + (dyn ? ' disabled' : '') + '>' +
+                    (lengthUnit && !dyn && op.indexOf('contain') === -1 ? _cfDuration().valueHtml(val, lengthUnit) : '') +
                     (dynOpts.length
                         ? '<div style="display:flex;gap:4px">' +
                               '<select class="form-control form-control-sm sd-sw-filter-dyn" data-sw-id="' + sid + '" aria-label="' + esc(_sdT('Dynamic Value')) + '">' +

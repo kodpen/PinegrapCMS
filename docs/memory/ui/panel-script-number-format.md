@@ -24,4 +24,7 @@ module: innodb, geo
 ## What was the symptom?
 - A Turkish panel showed `1.5 MB`, `2.5 GB`, `3,456,789` and, with an English browser, `1,234.50` prices beside server figures in `1.234,50`; the visitor KPI switched shape after a period click. Pinned by `tests/panel_number_format_test.php`.
 
+## And on a page of the site?
+- The same function gives the separators of the page's language, not the panel's ([[page-language-figures]]).
+
 Related: docs/memory/ui/money-field-input-mask.md, docs/memory/erp/erp-number-input-and-display.md

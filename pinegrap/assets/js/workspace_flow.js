@@ -1683,6 +1683,7 @@
         ui.map.addEventListener('pointermove', mapMove);
         ui.stage.appendChild(ui.map);
         drawStrip();
+        stripWatch();
 
         // The strip takes its narrow shape by the canvas's own width, not
         // the window's: drawn again when the stage crosses STRIP_NARROW.
@@ -1690,8 +1691,6 @@
             new window.ResizeObserver(function () {
                 if (stripNarrow() !== !!ui.stripNarrow) {
                     drawStrip();
-                } else {
-                    stripLift();
                 }
             }).observe(ui.stage);
         }
@@ -1707,16 +1706,22 @@
 
     // The map stands above the strip when the strip reaches under it (the
     // narrow shape always; the whole strip on a canvas of a tablet or
-    // beside the side card): the map's 16 px inset, its width and 8 px.
-    function stripLift() {
-        if (!ui.strip || !ui.stage || !ui.strip.getBoundingClientRect) {
+    // beside the side card): the map's 16 px inset, its width and 8 px. The
+    // strip's own place is watched, not what may move it (the canvas's
+    // width, a card opened or closed, other tools in the strip): the
+    // browser reports each time the strip enters or leaves the map's
+    // column. Above, below and at the right the edge is far away, so only
+    // the left one counts; a strip not laid out (0 px) lifts nothing.
+    function stripWatch() {
+        if (!window.IntersectionObserver) {
             return;
         }
 
-        var stage = ui.stage.getBoundingClientRect();
-        var strip = ui.strip.getBoundingClientRect();
+        new window.IntersectionObserver(function (entries) {
+            var last = entries[entries.length - 1];
 
-        ui.strip.classList.toggle('wsf-strip-lift', (strip.width > 0) && (strip.left - stage.left < 16 + MAP.w + 8));
+            ui.strip.classList.toggle('wsf-strip-lift', (last.boundingClientRect.width > 0) && (last.intersectionRatio < 1));
+        }, { root: ui.stage, rootMargin: '9999px 9999px 9999px -' + (16 + MAP.w + 8) + 'px', threshold: [0, 1] }).observe(ui.strip);
     }
 
     // The strip centred over the canvas's bottom: Undo and Redo while the
@@ -1822,7 +1827,6 @@
             ui.strip.appendChild(stripMore(more));
         }
 
-        stripLift();
         drawMap();
     }
 

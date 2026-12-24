@@ -15,7 +15,7 @@ description: Bug hunt of ERP Stock Planning (2026-12-18): the two faults fixed (
 - Numbers and dates on the screen go through `pg_format_number()` and `prepare_form_data_for_output(..., 'date')`.
 
 ## What was left?
-- A returned item on a completed order still counts as sold (returns are not read). Architect (2026-12-19, agent channel message 3805): it stays so; the speed is the demand and a return puts nothing back into the stock count.
+- A returned item on a completed order still counts as sold (returns are not read). Architect (2026-12-19, agent channel message 3805): it stays so; the speed is the demand (`erp-stock-plan-returns.md`).
 - A rebuild that resumes after midnight finishes with the new day's date; the rows built before midnight are one day old until the next night.
 - The screen and the filled order form were not opened in a browser in this hunt.
 

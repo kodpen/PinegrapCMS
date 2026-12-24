@@ -16,7 +16,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-// this script processes a submitted custom form
+// this script processes a submitted custom form; init.php asks whose entry it is
+define('PG_CUSTOM_FORM_ENTRY', true);
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
@@ -1333,6 +1334,7 @@ if ($liveform->check_form_errors() == false) {
             $_SESSION['software']['custom_form_auto_registration'][$form_id] = array(
                 'email_address' => $submitter_email_address,
                 'user_id'       => (int) $user_id,
+                'kiosk'         => pg_form_account_in_kiosk($_SESSION),
             );
 
             // If there is a registration contact group, then add the user to it.
@@ -1342,8 +1344,11 @@ if ($liveform->check_form_errors() == false) {
 
             // If the user is not already logged in, then auto-login user.
             // The user might already be logged in if connect-to-contact was disabled.
-            if (!USER_LOGGED_IN) {
+            // A kiosk's browser is the next visitor's too and stays signed out:
+            // the set password link goes by e-mail (pg_form_account_kiosk_mail()).
+            if (!USER_LOGGED_IN && !pg_form_account_in_kiosk($_SESSION)) {
                 pg_session_sign_in($user_id, $username);
+                pg_form_account_mark($user_id);
 
                 // Bind this fresh session to a device token while the device
                 // limit is on, so it counts toward the limit and can be signed
@@ -1818,6 +1823,11 @@ if ($liveform->check_form_errors() == false) {
         'fee_owed'                      => ($form_fee !== null),
         'address_held'                  => ($form_address_outcome === 'hold'),
     ));
+
+    // An account opened in kiosk mode is handed over by e-mail alone.
+    if (!empty($_SESSION['software']['custom_form_auto_registration'][$form_id]['kiosk'])) {
+        $_SESSION['software']['custom_form_auto_registration'][$form_id] = pg_form_account_kiosk_mail($_SESSION['software']['custom_form_auto_registration'][$form_id]);
+    }
     
     // If the user is allowed to select to be a watcher
     // and there is a user for this submitted form
@@ -2022,7 +2032,10 @@ if ($liveform->check_form_errors() == false) {
     // If the confirmation type is message, or the next page was never chosen
     // or no longer exists, then forward visitor to send to with confirmation
     // parameter in query string, so that message can be outputted.
-    if (pg_cf_confirmation_shows_message($confirmation_type, $confirmation_page_id)) {
+    // So does a form sent in kiosk mode whose next page is only for those who
+    // signed in: nobody is.
+    if (pg_cf_confirmation_shows_message($confirmation_type, $confirmation_page_id)
+        || pg_form_account_page_shut((int) $confirmation_page_id)) {
         $url = build_url(array(
             'url' => $send_to,
             'scheme' => URL_SCHEME,

@@ -361,6 +361,7 @@ function pg_import_record_cell_address($cell)
  *
  * - Rich text area: the prepared HTML, else a plain cell as escaped
  *   paragraphs. Other text area: plain text; text box: one line.
+ *   A length of time as its field stores it, else a note.
  * - E-mail address: the address when it is one, else a note.
  * - Date, date and time: the cell read as a time, else a note.
  * - File upload: the fetched file, else the fetch's note.
@@ -400,9 +401,12 @@ function pg_import_record_column_rows($cell, $field, $prepared)
     } elseif (in_array($type, array('text area', 'text box'), true)) {
         $text = pg_import_record_cell_is_html($cell) ? pg_import_record_plain_text($cell) : $cell;
         $text = ($type === 'text box') ? trim(preg_replace('/\s+/u', ' ', $text)) : $text;
+        $unit = pg_duration_unit($field['kind'] ?? '');
 
-        if ($text !== '') {
-            $add($text);
+        if (($unit !== '') && (pg_duration_read($text, $unit) === null)) {
+            $notes[] = pg_duration_refusal($name, $unit) . ' (' . $text . ')';
+        } elseif ($text !== '') {
+            $add(($unit !== '') ? pg_duration_read($text, $unit) : $text);
         }
     } elseif ($type === 'email address') {
         $cell = pg_email_one_spelling($cell);
