@@ -51,6 +51,22 @@ function test_user_left_behind_names_bookings_ahead()
 	pg_assert_contains("bookings.status IN ('requested', 'confirmed') AND bookings.end_at >", $source, 'only what is still to come');
 }
 
+// A customer visit on the plan goes on standing there with nobody going: the
+// question named the open tasks of a sales rep and none of their visits.
+function test_user_left_behind_names_customer_visits_ahead()
+{
+	pg_assert_same('What is left behind: customer visits ahead that lose this person: 2; open tasks given to the account: 1.', pg_user_left_behind_text(array('tasks' => 1, 'visits' => 2)));
+	pg_assert_same(
+		'Disable this account? Customer visits ahead with this person, which stay as they are: 2.',
+		pg_user_disable_question(array('visits' => 2), array('subscriptions' => array(), 'credit' => '', 'points' => 0)),
+		'a disabled person goes to none of them either'
+	);
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
+	pg_assert_contains("e.kind = 'visit' AND e.ends_at >", $source, 'only what is still to come');
+	pg_assert_contains("'visits'  => array('ws_event_people', 'user_id',", $source, 'counted where the plan is there');
+}
+
 // Deleting ends the credit and the points; a subscription goes on.
 function test_user_still_has_names_what_a_customer_keeps()
 {

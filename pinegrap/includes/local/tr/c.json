@@ -5589,6 +5589,7 @@
     "Customer stories": "Müşteri hikâyeleri",
     "Customer visit": "Müşteri ziyareti",
     "Customer visits": "Müşteri ziyaretleri",
+    "Customer visits ahead with this person, which stay as they are: {var:1}.": "Bu kişiyle ileri tarihli müşteri ziyaretleri, olduğu gibi kalır: {var:1}.",
     "Customer visits on the Work Calendar": "İş Takvimindeki müşteri ziyaretleri",
     "Customer's IP Address": "Müşterinin IP Adresi",
     "Customer's first name": "Müşterinin adı",
@@ -6155,5 +6156,6 @@
     "customer account opened through an application ({var:1})": "bir uygulama üzerinden müşteri hesabı açıldı ({var:1})",
     "customer sign-in through an application was refused (email or username: {var:1})": "bir uygulama üzerinden müşteri girişi reddedildi (e-posta veya kullanıcı adı: {var:1})",
     "customer signed in through an application ({var:1})": "müşteri bir uygulama üzerinden oturum açtı ({var:1})",
-    "customer signed out through an application ({var:1})": "müşteri bir uygulama üzerinden oturumu kapattı ({var:1})"
+    "customer signed out through an application ({var:1})": "müşteri bir uygulama üzerinden oturumu kapattı ({var:1})",
+    "customer visits ahead that lose this person: {var:1}": "bu kişiyi kaybeden ileri tarihli müşteri ziyaretleri: {var:1}"
 }
