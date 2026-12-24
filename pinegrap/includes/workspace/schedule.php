@@ -1339,6 +1339,25 @@ function ws_event_contacts_ready()
 }
 
 /**
+ * The department a plan item is for, as its form names it. The departments in
+ * use are read by everybody on the team; the name of an archived one goes only
+ * to a person who may change the item, whose form sends it back. Pure.
+ *
+ * @param string     $scope    the item's
+ * @param array|null $row      ws_department()
+ * @param bool       $can_edit ws_can_edit_event()
+ * @return array|null id, name
+ */
+function ws_event_department_of($scope, $row, $can_edit)
+{
+    if (((string) $scope !== 'department') || !is_array($row) || (((int) $row['archived'] === 1) && !$can_edit)) {
+        return null;
+    }
+
+    return array('id' => (int) $row['id'], 'name' => (string) $row['name']);
+}
+
+/**
  * The customer a plan item names, as its form shows it: the contact's name
  * (else its company, else its e-mail address) when the person may open it;
  * hidden when they may not, so the form keeps it without telling who it is.

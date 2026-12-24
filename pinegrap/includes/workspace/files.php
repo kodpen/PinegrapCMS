@@ -1110,14 +1110,22 @@ function ws_file_preview_width($wanted)
  * get_file.php makes after its Workspace access checks, in the picture's own
  * format (the copy ws_file_preview() makes for the API at that size), instead
  * of the original. A GIF (it may move), a vector or an address that already
- * asks for a width stays as it is. Pure.
+ * asks for a width stays as it is, and so does a picture on another site,
+ * which makes no copies.
  *
  * @param string $url the picture's address, with or without a query
  * @return string
  */
 function ws_file_thumb_url($url)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/asset_version.php');
+
     $url = (string) $url;
+
+    if (pg_address_is_outside($url)) {
+        return $url;
+    }
+
     $question = strpos($url, '?');
     $path = ($question === false) ? $url : substr($url, 0, $question);
     $query = ($question === false) ? '' : substr($url, $question + 1);

@@ -15,6 +15,7 @@
  */
 
 include('init.php');
+pg_guest_page_language();
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/mail_link_landing.php');
 
 // A personal answer: never kept by a cache, never indexed, and the signed
@@ -51,6 +52,7 @@ if (($pg_fs_link !== null) && (pg_fs_group($pg_fs_link['g']) !== null)) {
 }
 
 if ($pg_fs_post && ($pg_fs_state === 'confirm')) {
+    $pg_fs_was_off = pg_fs_global_opt_out($pg_fs_contact_id);
     $pg_fs_state = pg_fs_confirm($pg_fs_contact_id, $pg_fs_link['g'], $pg_fs_email) ? 'confirmed' : 'failed';
 
     // The double opt-in's yes is the person's own act: the browser that
@@ -66,7 +68,9 @@ switch ($pg_fs_state) {
         break;
 
     case 'confirmed':
-        $pg_fs_message = lang('Your subscription is confirmed. Thank you.');
+        $pg_fs_message = $pg_fs_was_off
+            ? lang('Your subscription is confirmed, and campaign e-mails are now on for this address.')
+            : lang('Your subscription is confirmed. Thank you.');
         break;
 
     case 'member':
@@ -86,12 +90,6 @@ switch ($pg_fs_state) {
 }
 
 $pg_fs_content = '<p>' . h($pg_fs_message) . '</p>';
-
-// Confirming one group does not undo "unsubscribe from all" (pg_fs_confirm()),
-// so the address owner is told why the group's mail will not come yet.
-if ((($pg_fs_state === 'confirmed') || ($pg_fs_state === 'member')) && pg_fs_global_opt_out($pg_fs_contact_id)) {
-    $pg_fs_content .= '<p>' . h(lang('All e-mails from this site are turned off for this address. Turn them back on in your e-mail preferences to receive this list.')) . '</p>';
-}
 
 if (($pg_fs_state === 'confirm') || ($pg_fs_state === 'failed')) {
     $pg_fs_content .=

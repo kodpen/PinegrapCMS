@@ -238,6 +238,8 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     $google_analytics_web_property_id = $row['google_analytics_web_property_id'];
     $cookie_consent = (int) ($row['cookie_consent'] ?? 0);
     $cookie_consent_policy_url = (string) ($row['cookie_consent_policy_url'] ?? '');
+    // Known video players wait for the answer (includes/fn/consent_players.php).
+    $cookie_consent_players = pg_config_text(pg_consent_players_setting_name()) === '1';
     // Product feeds (2026.11.0, 11.0.4; includes/fn/product_feeds.php). The
     // group list the card offers is read by the card itself
     // (pg_product_feed_screen_groups()): it walks the catalogs, which only the

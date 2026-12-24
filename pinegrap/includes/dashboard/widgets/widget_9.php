@@ -707,8 +707,8 @@ function pg_dashboard_ops_stock()
     // A picture deleted in the File Manager leaves image_name behind; the
     // badge then keeps its icon instead of an empty <img>.
     $thumb = function ($row, $icon) {
-        return (!empty($row['image_name']) && is_file(FILE_DIRECTORY_PATH . '/' . basename($row['image_name'])))
-            ? '<img src="' . PATH . h($row['image_name']) . '" alt="">'
+        return (!empty($row['image_name']) && ((pg_product_picture_outside($row['image_name']) !== '') || is_file(FILE_DIRECTORY_PATH . '/' . basename($row['image_name']))))
+            ? '<img src="' . h(pg_product_picture_url($row['image_name'], PATH)) . '" alt="">'
             : '<i class="bi ' . $icon . '"></i>';
     };
 

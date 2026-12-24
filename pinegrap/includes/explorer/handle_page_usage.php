@@ -22,9 +22,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 // Whether a text links to the page's address. A page is reached at
 // OUTPUT_PATH . page_name, so a link carries "/<name>" (a site path or a
-// full address; "\/<name>" in JSON), followed by the end of the address: a
-// quote, a query, a fragment, a space or the end of the text. "/about"
-// is not found in "/about-us" nor in "/about/team", which no page answers.
+// full address; "\/<name>" in JSON), "{path}<name>" as the rich text editor
+// stores it (prepare_rich_text_editor_content_for_input()) or the bare name
+// in an href, followed by the end of the address: a quote, a query, a
+// fragment, a space, the full stop of a sentence or the end of the text.
+// "/about" is not found in "/about-us", "/about.html" nor "/about/team",
+// which no page answers.
 function pg_explorer_page_link_found($text, $name)
 {
     $text = (string) $text;
@@ -34,12 +37,36 @@ function pg_explorer_page_link_found($text, $name)
         return false;
     }
 
-    return (bool) preg_match('~/' . preg_quote($name, '~') . '(?=$|["\'?#<>\s)\\\\&,;])~i', $text);
+    $forms = array();
+
+    foreach (pg_explorer_file_usage_name_forms($name) as $form) {
+        $forms[] = preg_quote($form, '~');
+    }
+
+    return (bool) preg_match('~(?:/|\{path\}|\bhref=\\\\*["\'])(?:' . implode('|', $forms) . ')(?=$|["\'?#<>\s)\\\\&,;]|[.!:](?:$|[\s<]))~i', $text);
+}
+
+// The LIKE patterns that narrow a table to the rows whose text may link to
+// the page: every way of writing the link pg_explorer_page_link_found()
+// takes, which then drops the longer names.
+function pg_explorer_page_link_likes($name)
+{
+    $likes = array();
+
+    foreach (pg_explorer_file_usage_name_forms($name) as $form) {
+        foreach (array('/', '{path}', 'href="', "href='", 'href=\\"', "href=\\'") as $start) {
+            $likes[] = '%' . escape_like($start . $form) . '%';
+        }
+    }
+
+    return $likes;
 }
 
 // The columns of a table that hold a page another page or record chooses:
-// every "<something>_page_id", never the owner's own page_id. The product
-// table's two older columns (send_to_page, email_page) are named outright.
+// every "<something>_page_id", never the owner's own page_id, and the cart
+// page's two next pages (next_page_id_with_shipping, ..._without_shipping).
+// The product table's two older columns (send_to_page, email_page) are named
+// outright.
 function pg_explorer_page_usage_pointer_columns($columns)
 {
     $out = array();
@@ -47,7 +74,7 @@ function pg_explorer_page_usage_pointer_columns($columns)
     foreach ((array) $columns as $column) {
         $column = (string) $column;
 
-        if (($column !== 'page_id') && (preg_match('/^[a-z0-9_]+_page_id$/', $column) || in_array($column, array('send_to_page', 'email_page'), true))) {
+        if (($column !== 'page_id') && (preg_match('/^[a-z0-9_]+_page_id(_with(out)?_shipping)?$/', $column) || in_array($column, array('send_to_page', 'email_page'), true))) {
             $out[] = $column;
         }
     }
@@ -161,7 +188,7 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
 
     $usage_page_id = (int) $usage_page['page_id'];
     $usage_name = pg_explorer_usage_search_name($usage_page['page_name'], $usage_page_id);
-    $usage_like = '%/' . escape_like($usage_name) . '%';
+    $usage_likes = pg_explorer_page_link_likes($usage_name);
     $usage_groups = array();
     $usage_total = 0;
     $usage_cap = 40;
@@ -187,6 +214,12 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
         }
 
         return ($wanted === null) ? $usage_column_cache[$table] : array_values(array_intersect($wanted, $usage_column_cache[$table]));
+    };
+
+    // The texts of a table that can hold a link: one list with a file's.
+    $usage_text_columns = pg_explorer_file_usage_text_columns();
+    $usage_texts = function ($table) use ($usage_columns, $usage_text_columns) {
+        return $usage_columns($table, $usage_text_columns[$table]);
     };
 
     $usage_folder_answers = array();
@@ -249,13 +282,13 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
         $usage_menus = ($usage_role == 3) ? array_map('intval', (array) get_items_user_can_edit('menus', $user['id'])) : array();
 
         $usage_add(lang('Menu Items'), pg_explorer_page_usage_take_paged(
-            function ($offset, $limit) use ($usage_page_id, $usage_like, $usage_name) {
+            function ($offset, $limit) use ($usage_page_id, $usage_likes, $usage_name) {
                 return db_items(
                     "SELECT menu_items.id, menu_items.name, menu_items.menu_id, menu_items.link_page_id, menu_items.link_url, menus.name AS menu_name
                     FROM menu_items
                     LEFT JOIN menus ON menus.id = menu_items.menu_id
                     WHERE menu_items.link_page_id = '" . $usage_page_id . "'
-                    OR menu_items.link_url LIKE '" . e($usage_like) . "'
+                    OR " . pg_explorer_file_usage_like_where(array('menu_items.link_url'), $usage_likes) . "
                     OR menu_items.link_url LIKE '" . e(escape_like($usage_name)) . "%'
                     ORDER BY menus.name, menu_items.sort_order, menu_items.id
                     LIMIT " . (int) $offset . ", " . (int) $limit);
@@ -298,21 +331,17 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
 
     // Content that links to the page's address. LIKE narrows the rows, the
     // address test drops "/about-us" for "/about".
-    $usage_scan = function ($table, $columns, $select, $label, $item, $order) use ($usage_like, $usage_name, $usage_window, $usage_max_rows, $usage_cap, $usage_add) {
+    $usage_scan = function ($table, $columns, $select, $label, $item, $order) use ($usage_likes, $usage_name, $usage_window, $usage_max_rows, $usage_cap, $usage_add) {
 
         if (count($columns) == 0) {
             return;
         }
 
-        $where = array();
-
-        foreach ($columns as $column) {
-            $where[] = $column . " LIKE '" . e($usage_like) . "'";
-        }
+        $where = pg_explorer_file_usage_like_where($columns, $usage_likes);
 
         $usage_add($label, pg_explorer_page_usage_take_paged(
             function ($offset, $limit) use ($select, $columns, $table, $where, $order) {
-                return db_items("SELECT " . $select . ", " . implode(', ', $columns) . " FROM " . $table . " WHERE (" . implode(' OR ', $where) . ") ORDER BY " . $order . " LIMIT " . (int) $offset . ", " . (int) $limit);
+                return db_items("SELECT " . $select . ", " . implode(', ', $columns) . " FROM " . $table . " WHERE (" . $where . ") ORDER BY " . $order . " LIMIT " . (int) $offset . ", " . (int) $limit);
             },
             function ($row) use ($columns, $usage_name) {
                 foreach ($columns as $column) {
@@ -333,7 +362,7 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
 
     $usage_scan(
         'pregion LEFT JOIN page ON pregion.pregion_page = page.page_id',
-        $usage_columns('pregion', array('pregion_content')) ? array('pregion.pregion_content') : array(),
+        $usage_texts('pregion') ? array('pregion.pregion_content') : array(),
         'pregion.pregion_name, page.page_id, page.page_name, page.page_folder',
         lang('Page Regions'),
         function ($row) use ($usage_folder_editable) {
@@ -346,7 +375,7 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
 
     $usage_scan(
         'page',
-        $usage_columns('page', array('page_tree_code', 'page_tree_json')),
+        $usage_texts('page'),
         'page_id, page_name, page_folder, page_type',
         lang('Pages'),
         $usage_page_item,
@@ -354,7 +383,7 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
 
     $usage_scan(
         'cregion',
-        $usage_columns('cregion', array('cregion_content')),
+        $usage_texts('cregion'),
         'cregion_id, cregion_name, cregion_designer_type',
         lang('Common Regions'),
         function ($row) use ($usage_role) {
@@ -367,7 +396,7 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
 
     $usage_scan(
         'style',
-        $usage_columns('style', array('style_code', 'style_head', 'style_tree_json')),
+        $usage_texts('style'),
         'style_id, style_name, style_layout',
         lang('Styles'),
         function ($row) use ($usage_role) {
@@ -384,7 +413,7 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
     // Edited inside whichever design uses them: named without a link.
     $usage_scan(
         'shared_components',
-        $usage_columns('shared_components', array('tree_json')),
+        $usage_texts('shared_components'),
         'id, name',
         lang('Shared Components'),
         function ($row) {
@@ -399,7 +428,7 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
 
         $usage_scan(
             'ads',
-            $usage_columns('ads', array('content', 'caption')),
+            $usage_texts('ads'),
             'id, name, ad_region_id',
             lang('Ads'),
             function ($row) use ($usage_role, $usage_ad_regions) {
@@ -411,8 +440,8 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
             'id');
     }
 
-    // Product, product group and calendar event descriptions and e-mail
-    // campaign bodies are rich text that links to pages too.
+    // The texts of products, product groups and calendar events and e-mail
+    // campaign bodies link to pages too.
     $usage_calendars = (bool) validate_calendars_access($user, true);
 
     $usage_event_item = function ($row) use ($usage_role, $usage_calendars, $user) {
@@ -434,15 +463,15 @@ function pg_explorer_handle_page_usage($type, $request, $user, $folders_that_use
             };
         };
 
-        $usage_scan('products', $usage_columns('products', array('full_description', 'details', 'short_description')), 'id, name', lang('Products'), $usage_commerce_item('edit_product.php?id='), 'id');
-        $usage_scan('product_groups', $usage_columns('product_groups', array('description', 'short_description')), 'id, name', lang('Product Groups'), $usage_commerce_item('edit_product_group.php?id='), 'id');
+        $usage_scan('products', $usage_texts('products'), 'id, name', lang('Products'), $usage_commerce_item('edit_product.php?id='), 'id');
+        $usage_scan('product_groups', $usage_texts('product_groups'), 'id, name', lang('Product Groups'), $usage_commerce_item('edit_product_group.php?id='), 'id');
     }
 
-    $usage_scan('calendar_events', $usage_columns('calendar_events', array('full_description')), 'id, name, published', lang('Calendar Events'), $usage_event_item, 'id');
+    $usage_scan('calendar_events', $usage_texts('calendar_events'), 'id, name, published', lang('Calendar Events'), $usage_event_item, 'id');
 
     $usage_scan(
         'email_campaigns',
-        $usage_columns('email_campaigns', array('body')),
+        $usage_texts('email_campaigns'),
         'id, subject, created_user_id',
         lang('Email Campaigns'),
         function ($row) use ($usage_role, $user) {

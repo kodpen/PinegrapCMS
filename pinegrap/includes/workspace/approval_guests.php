@@ -601,7 +601,7 @@ function ws_approval_guest_view($token, $count = true)
 
     // A deadline that passed is settled before the page says where it stands.
     if (((int) $approval['closed_at'] === 0) && ((int) $approval['closes_at'] > 0) && ((int) $approval['closes_at'] <= time())) {
-        ws_approval_evaluate($approval);
+        ws_approval_guest_evaluate($approval);
         $approval = ws_approval($approval['id']);
     }
 
@@ -629,6 +629,21 @@ function ws_approval_guest_view($token, $count = true)
         'decided'  => ((int) $guest['decided_at'] > 0) ? pg_short_time_text($guest['decided_at']) : '',
         'outcome'  => $outcomes[(string) $approval['outcome']] ?? '',
     );
+}
+
+/**
+ * ws_approval_evaluate() from the outside approver's page. What settling a
+ * request writes (the channel's line, the task's note) is read by the staff,
+ * so it takes the panel's language, not the page's.
+ *
+ * @param array $approval
+ * @return string
+ */
+function ws_approval_guest_evaluate($approval)
+{
+    return pg_staff_lang(function () use ($approval) {
+        return ws_approval_evaluate($approval);
+    });
 }
 
 /**
@@ -694,14 +709,14 @@ function ws_approval_guest_decide($token, $decision, $note)
     $vars = array((string) $approval['title'], (string) $guest['name'], (string) $guest['email'], (string) $guest['token_hint']);
 
     log_activity(($decision === 'approve')
-        ? lang(array('string' => 'workspace approval request "{var:1}" was approved by {var:2} ({var:3}) from outside the team, through the link {var:4}…', 'vars' => $vars))
-        : lang(array('string' => 'workspace approval request "{var:1}" was rejected by {var:2} ({var:3}) from outside the team, through the link {var:4}…', 'vars' => $vars)));
+        ? pg_log_lang(array('string' => 'workspace approval request "{var:1}" was approved by {var:2} ({var:3}) from outside the team, through the link {var:4}…', 'vars' => $vars))
+        : pg_log_lang(array('string' => 'workspace approval request "{var:1}" was rejected by {var:2} ({var:3}) from outside the team, through the link {var:4}…', 'vars' => $vars)));
 
     ws_message_touch($approval['message_id']);
 
     // The person who asked hears of an answer that did not settle it; a
     // settled request tells everybody concerned (ws_approval_settle()).
-    if (ws_approval_evaluate($approval) === 'open') {
+    if (ws_approval_guest_evaluate($approval) === 'open') {
         ws_notify((int) $approval['created_by'], 'approval_answered', array('channel_id' => (int) $approval['channel_id'], 'message_id' => (int) $approval['message_id'], 'actor_id' => 0));
     }
 

@@ -13,7 +13,7 @@ description: What a cancellation does to the payment (pg_order_cancel_payment_pl
 
 ## How is a bank transfer refund worded? (PR #4312, #4298)
 - A received bank transfer (`paid_at > 0`) cancelled is `manual`: before, `Offline Payment` was always `none`, so a paid transfer raised no flag, banner, list card or dashboard lane, while the window of an unpaid one still said "refund it in your payment provider's panel".
-- `pg_order_refund_instruction($method)` gives the banner and the post-cancel notices (view_order.php, cancel_order.php) "send the amount back by bank transfer" for `Offline Payment`, the provider sentence otherwise; the window and the `REFUND ACTION REQUIRED` log line have the same two wordings.
+- `pg_order_refund_instruction($method, $provider)` names the provider when it is known ("Refund it on the provider's own screen (Stripe)"); without one it gives the banner and the post-cancel notices (view_order.php, cancel_order.php) "send the amount back by bank transfer" for `Offline Payment`, the provider sentence otherwise; the window and the `REFUND ACTION REQUIRED` log line have the same two wordings.
 
 ## How do the auto refund log lines name the order? (PR #4312, #4299)
 - `pg_payment_cancel_outcome($order_number, …)` (payments.php) takes `pg_order_log_number()`, not the row id: its SUCCESS / FAILED / EXCEPTION lines name the order number like the cancellation's other lines.
@@ -22,7 +22,7 @@ description: What a cancellation does to the payment (pg_order_cancel_payment_pl
 - A driver's `cancel` takes no amount: it reverses the whole payment. After a partial refund the remaining amount is flagged instead, with a second log line naming what was refunded before; the window says how much was refunded and that the rest is not returned automatically.
 
 ## What did it fix? (PR #1222, #974)
-- A return refund (`pg_return_refund()`) leaves the order `complete` with `refunded_amount = total`. Cancelling it later asked iyzico to cancel the whole payment; iyzico refused and the order got `manual_required`, the "Refund Pending · <whole total>" banner, a MANUAL REFUND REQUIRED line and the mail's manual refund paragraph.
+- A return refund (`pg_return_refund()`) leaves the order `complete` with `refunded_amount = total`. Cancelling it later asked iyzico to cancel the whole payment; iyzico refused and the order got `manual_required` and the "Refund Pending · <whole total>" banner.
 - Now such an order is cancelled without touching the payment: no driver call, no flag, no refund paragraph in the mail; the window says the payment was already refunded in full.
 
 ## What do the screens show?

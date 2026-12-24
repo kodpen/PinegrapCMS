@@ -213,7 +213,7 @@ function test_marina_events_entries()
 	pg_assert_same('comments', $d['widgets']['entry_messages']['config']['regionType']);
 	pg_assert_true(!empty($d['widgets']['my_entries_list']['config']['viewer_filter_submitter']), 'my entries: the skipper\'s own');
 	$fields = array_keys($c);
-	foreach ($d['widgets']['staff_entries_list']['config']['search_fields'] as $f) pg_assert_true(in_array($f, $fields, true), "the staff search reads $f");
+	foreach ($d['widgets']['staff_entries_list']['config']['search_fields'] as $f) pg_assert_true($f === 'reference_code' || in_array($f, $fields, true), "the staff search reads $f");
 	foreach (array('email_entry_admin', 'email_entry_client') as $mail) pg_assert_same('public', $d['widgets'][$mail]['config']['access_control']);
 	pg_assert_contains('{{page:entry_view}}?r=^^reference_code^^', json_encode($d['widgets']['email_entry_admin']['tree'], JSON_UNESCAPED_SLASHES));
 	$system = array('form_item_view', 'reference_code', 'number_of_comments', 'submitted_date_and_time', 'not_found',
