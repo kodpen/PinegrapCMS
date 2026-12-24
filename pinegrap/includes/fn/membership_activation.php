@@ -262,13 +262,36 @@ function pg_membership_activation_ready()
 }
 
 /**
+ * Brings the rows whose contact is gone to the contact it was merged into;
+ * those of a deleted contact go.
+ *
+ * @return void
+ */
+function pg_membership_activation_follow()
+{
+    foreach ((array) db_items(
+        "SELECT membership_activations.*
+        FROM membership_activations
+        LEFT JOIN contacts ON contacts.id = membership_activations.contact_id
+        WHERE contacts.id IS NULL") as $row) {
+        pg_membership_activation_read($row);
+    }
+}
+
+/**
  * Deletes the requests whose links are too old. A row with an account waits
- * for staff and has no end.
+ * for staff and has no end. Runs with each request and once a day
+ * (membership_job.php).
  *
  * @return void
  */
 function pg_membership_activation_sweep()
 {
+    if (!pg_membership_activation_ready()) {
+        return;
+    }
+
+    pg_membership_activation_follow();
     db_q("DELETE FROM membership_activations WHERE (user_id = 0) AND (expires_at <= ?)", array(time()));
 }
 
@@ -336,7 +359,18 @@ function pg_membership_activation_read($row)
     }
 
     if ($contact_id !== (int) $row['contact_id']) {
+        // One row per contact: an account that waits goes before a request.
+        if ((int) $row['user_id'] > 0) {
+            db_q("DELETE FROM membership_activations WHERE (contact_id = ?) AND (user_id = 0)", array($contact_id));
+        }
+
         db_q("UPDATE IGNORE membership_activations SET contact_id = ? WHERE id = ?", array($contact_id, (int) $row['id']));
+
+        if (mysqli_affected_rows(db::$con) !== 1) {
+            pg_membership_activation_forget($row['id']);
+
+            return null;
+        }
     }
 
     $data = json_decode((string) $row['data'], true);
@@ -381,6 +415,8 @@ function pg_membership_activation_waiting($contact_id)
     if (!pg_membership_activation_ready()) {
         return null;
     }
+
+    pg_membership_activation_follow();
 
     $row = pg_membership_activation_read(db_item(
         "SELECT * FROM membership_activations WHERE (contact_id = '" . (int) $contact_id . "') AND (user_id > 0) LIMIT 1"));
@@ -469,6 +505,44 @@ function pg_membership_activation_contact($number, $last_name, $email)
         LIMIT 1");
 
     return (is_array($contact) && $contact) ? $contact : null;
+}
+
+/**
+ * The entrance page of a site's own layout without the password boxes of its
+ * sign-up form: each with its label, and the element around the two when
+ * nothing else stands in it. The sign-in form and any other form stay. Pure.
+ *
+ * @param string $html
+ * @return string
+ */
+function pg_membership_activation_form_html($html)
+{
+    $changed = preg_replace_callback('/<form\b.*?<\/form>/is', function ($match) {
+        $form = $match[0];
+
+        if (preg_match('/\bname=["\']member_id["\']/i', $form) !== 1) {
+            return $form;
+        }
+
+        foreach (array('password', 'password_verify', 'password_hint') as $name) {
+            if (preg_match('/<input\b[^>]*\bname=["\']' . $name . '["\'][^>]*>/i', $form, $input) !== 1) {
+                continue;
+            }
+
+            $form = str_replace($input[0], '<!--pg-gone-->', $form);
+
+            if (preg_match('/\bid=["\']([^"\']+)["\']/i', $input[0], $id) === 1) {
+                $form = (string) preg_replace('/<label\b[^>]*\bfor=["\']' . preg_quote($id[1], '/') . '["\'][^>]*>.*?<\/label>\s*/is', '', $form, 1);
+            }
+
+            $form = (string) preg_replace('/<(div|p|li)\b[^>]*>\s*<!--pg-gone-->\s*<\/\1>\s*/i', '', $form, 1);
+            $form = str_replace('<!--pg-gone-->', '', $form);
+        }
+
+        return $form;
+    }, (string) $html);
+
+    return is_string($changed) ? $changed : (string) $html;
 }
 
 /**
@@ -827,7 +901,7 @@ function pg_membership_activation_card($contact_id)
     }
 
     return '
-                <form action="edit_contact.php" method="post" class="alert theme-warning d-flex flex-wrap align-items-center gap-3 mb-5">
+                <form action="edit_contact.php" method="post" class="alert theme-warning d-flex align-items-start gap-3 mb-5">
                     ' . get_token_field() . '
                     <input type="hidden" name="id" value="' . (int) $contact_id . '">
                     <i class="bi bi-person-vcard" aria-hidden="true"></i>
@@ -835,10 +909,10 @@ function pg_membership_activation_card($contact_id)
                         <strong>' . h(lang('An account waits for this membership')) . '</strong>
                         <div>' . h($row['account_name']) . ' · ' . h($row['account_email']) . ' · ' . h(prepare_form_data_for_output(date('Y-m-d', (int) $row['created_at']), 'date')) . '</div>
                         <div class="small">' . h(lang('It was opened with this contact\'s member number and last name, and the contact has no e-mail address. Make sure it is the member: the account then reads the orders, the addresses and the membership of this contact, and the contact takes its e-mail address.')) . '</div>
-                    </div>
-                    <div class="d-flex flex-wrap gap-2">
-                        <button type="submit" name="membership_account" value="refuse" class="btn btn-sm btn-outline theme-secondary">' . h(lang('Refuse')) . '</button>
-                        <button type="submit" name="membership_account" value="confirm" class="btn btn-sm btn-solid theme-primary">' . h(lang('Confirm the account')) . '</button>
+                        <div class="d-flex flex-wrap gap-2 mt-3">
+                        <button type="submit" name="membership_account" value="refuse" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Refuse')) . '</button>
+                        <button type="submit" name="membership_account" value="confirm" class="pg-button pg-button-fill pg-button-sm">' . h(lang('Confirm the account')) . '</button>
+                        </div>
                     </div>
                 </form>';
 }
@@ -859,13 +933,9 @@ function pg_membership_activation_contact_columns(array $row)
         $columns['first_name'] = $row['first_name'];
     }
 
-    $opt_in = pg_consent_contact_opt_in(!empty($opts['opt_in_asked']), false, (string) ($row['data']['opt_in'] ?? '0'));
-
-    if ($opt_in !== null) {
-        $columns['opt_in'] = $opt_in;
-    }
-
-    return $columns + pg_member_activate_contact_fields($opts);
+    return $columns
+        + pg_contact_opt_in_columns(!empty($opts['opt_in_asked']), false, (string) ($row['data']['opt_in'] ?? '0'))
+        + pg_member_activate_contact_fields($opts);
 }
 
 /**

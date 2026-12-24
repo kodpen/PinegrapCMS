@@ -57,7 +57,7 @@ function test_membership_activation_link_state()
         'refuse_hash' => hash('sha256', 'no'),
         'expires_at'  => 1000,
         'user_id'     => 0,
-        'sent_to'     => 'grace@example.com',
+        'sent_to'     => pg_membership_activation_mailbox('grace@example.com'),
         'on_file'     => 'Grace@example.com',
     );
     $state = 'pg_membership_activation_link_state';
@@ -72,7 +72,7 @@ function test_membership_activation_link_state()
     pg_assert_same('invalid', $state(array('user_id' => 5) + $pending, 'yes', 999), 'used');
     pg_assert_same('invalid', $state(array('on_file' => 'new@example.com') + $pending, 'yes', 999), 'the address on file changed since');
     pg_assert_same('refuse', $state(array('on_file' => 'new@example.com') + $pending, 'no', 999), 'refusing still works');
-    pg_assert_same('confirm', $state(array('on_file' => '', 'sent_to' => 'a@example.com') + $pending, 'yes', 999), 'no address on file');
+    pg_assert_same('confirm', $state(array('on_file' => '', 'sent_to' => pg_membership_activation_mailbox('a@example.com')) + $pending, 'yes', 999), 'no address on file');
     pg_assert_same('invalid', $state(array('token_hash' => '', 'refuse_hash' => '') + $pending, 'yes', 999), 'no hash kept');
 }
 
@@ -88,4 +88,67 @@ function test_membership_activation_mail_hides_the_other_address()
     $same = pg_membership_activation_mail('on_file', true, 'grace@example.net', 'My Club', 'https://a/yes', 'https://a/no');
 
     pg_assert_contains('with this e-mail address', $same['body']);
+}
+
+// The body of a function of auth.php or membership_activation.php.
+function membership_activation_test_body($file, $name)
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . $file);
+
+	return preg_match('/^function ' . $name . '\(.*?^}/ms', $source, $match) ? $match[0] : '';
+}
+
+// A request writes nothing: every write of an activation stands behind the
+// confirmed address.
+function test_membership_activation_request_writes_nothing()
+{
+	$request = membership_activation_test_body('/includes/fn/auth.php', 'pg_member_activate');
+
+	pg_assert_true($request !== '', 'found');
+	pg_assert_same(0, preg_match('/UPDATE\s+contacts|INSERT\s+INTO|create_member_user\(|pg_session_sign_in\(/', $request), 'no contact, account or session');
+	pg_assert_contains('return pg_membership_activation_request(', $request);
+
+	$module = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/membership_activation.php');
+
+	pg_assert_same(3, substr_count($module, 'pg_member_activate_write($form'), 'the proven address, the link, and the account that waits');
+	pg_assert_contains("if (\$route === 'activate') {\n        return pg_member_activate_write(", $module, 'at once only for the proven address on file');
+}
+
+// Opening a link changes nothing: the page acts on a POST with its token.
+function test_membership_activation_page_acts_on_a_post()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/confirm_membership.php');
+
+	pg_assert_same(1, substr_count($source, 'pg_membership_activation_confirm('), 'one confirmation');
+	pg_assert_same(1, substr_count($source, 'pg_membership_activation_refuse('), 'one refusal');
+	pg_assert_contains("if (\$pg_ma_post && (\$pg_ma_state === 'confirm')) {", $source);
+	pg_assert_contains("if (\$pg_ma_post && (\$pg_ma_state === 'refuse')) {", $source);
+	pg_assert_contains("if (\$pg_ma_post) {\n    validate_token_field();", $source);
+	pg_assert_contains('t', waf_credential_params('confirm_membership.php'), 'the firewall log masks the token');
+}
+
+function test_membership_activation_bell_is_for_who_edits_contacts()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/notifications.php');
+
+	$row = array('action' => 'membership_waits', 'reference_id' => 0, 'target_user_id' => 0);
+	$rights = array('id' => 1, 'role' => 0, 'manage_ecommerce' => false, 'manage_forms' => false, 'manage_erp' => false, 'manage_erp_cash' => false, 'manage_contacts' => true);
+
+	pg_assert_true(pg_notification_visible($row, $rights), 'staff');
+	pg_assert_false(pg_notification_visible($row, array('role' => 3, 'manage_contacts' => false) + $rights), 'a person without contacts');
+	pg_assert_false(pg_notification_visible($row, array('orders_read' => true) + $rights), 'an application without customers:read');
+}
+
+// A site's own layout may still draw the password boxes: they go, the rest of
+// the page stays.
+function test_membership_activation_takes_the_password_boxes_out_of_a_layout()
+{
+	$login = '<form><input type="password" name="password" id="other"><input name="email"></form>';
+	$html = $login . '<form><div class="a"><label for="n">Number</label><input name="member_id" id="n"></div>'
+		. '<div class="b"><label for="pw">Password*</label> <input type="password" name="password" id="pw"></div>'
+		. '<div class="c"><p>Keep</p><label for="pv">Again</label><input type="password" name="password_verify" id="pv"></div>'
+		. '<button>Go</button></form>';
+
+	pg_assert_same($login . '<form><div class="a"><label for="n">Number</label><input name="member_id" id="n"></div>'
+		. '<div class="c"><p>Keep</p></div><button>Go</button></form>', pg_membership_activation_form_html($html));
 }

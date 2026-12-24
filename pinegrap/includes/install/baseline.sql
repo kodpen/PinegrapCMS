@@ -4064,6 +4064,24 @@ CREATE TABLE `markets` (
   PRIMARY KEY (`id`),
   KEY `idx_order` (`sort_order`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `membership_activations` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `contact_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `user_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `email` varchar(100) NOT NULL DEFAULT '',
+  `first_name` varchar(50) NOT NULL DEFAULT '',
+  `username` varchar(100) NOT NULL DEFAULT '',
+  `data` text DEFAULT NULL,
+  `token_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `refuse_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
+  `created_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `expires_at` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_contact` (`contact_id`),
+  UNIQUE KEY `uniq_token` (`token_hash`),
+  UNIQUE KEY `uniq_refuse` (`refuse_hash`),
+  KEY `idx_expires` (`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `menu_items` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `menu_id` int(10) unsigned NOT NULL DEFAULT 0,

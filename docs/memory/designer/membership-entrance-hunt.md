@@ -15,7 +15,7 @@ module: signin
 - An expired membership is still activated on purpose; the confirmation says it ended: `commerce/membership-expired-activation.md` (#15178).
 
 ## What read clean?
-- Member id: number and surname on file must match a contact with no account, one message for every failure (`pg_member_activate()`); the error text puts `h(MEMBER_ID_LABEL)` into an unescaped alert, which is right.
+- Member id, surname and what the screen answers: [[membership-by-member-number]].
 - A repeated wrong id: the script is in `waf_sensitive_scripts()`, so posts are rate limited; the login half has the throttle and question gates.
 - Redirects: `send_to` is urlencoded into the handler's own address, followed only through `pg_safe_redirect_path()` (`send_user_to_login_home()`, the confirmation's Continue link); `return_to` likewise.
 - Escaping: hidden `send_to` fields, labels and prefilled values go through `h()` / `output_field()`.

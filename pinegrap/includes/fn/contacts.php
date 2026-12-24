@@ -86,6 +86,8 @@ function pg_contact_holders()
         'lead_visits'                  => array('column' => 'contact_id', 'merge' => 'move', 'erase' => 'find'),
         'contact_journey'              => array('column' => 'contact_id', 'merge' => 'move', 'erase' => 'find'),
         'contact_scores'               => array('column' => 'contact_id', 'merge' => 'drop', 'erase' => 'find'),
+        // Follows a merged contact by itself (pg_membership_activation_read()).
+        'membership_activations'       => array('column' => 'contact_id', 'merge' => 'keep', 'erase' => 'find'),
         'ws_wtable_cells'              => array('table' => 'ws_wtable_rows', 'column' => 'cells', 'merge' => 'cells', 'erase' => 'scope'),
         'ws_wtable_bin_cells'          => array('table' => 'ws_wtable_row_bin', 'column' => 'cells', 'merge' => 'cells', 'erase' => 'scope'),
         'cart_quotes'                  => array('column' => 'contact_id', 'merge' => 'move', 'erase' => 'find'),

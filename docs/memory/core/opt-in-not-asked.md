@@ -13,7 +13,7 @@ module: privacy, contact_unasked
 ## Which function decides, and who calls it?
 - `pg_consent_contact_opt_in($asked, $new_contact, $answer)` in `includes/fn/privacy.php`, pure: '1', '0', or null (write nothing). `pg_contact_opt_in_columns()` and `pg_contact_opt_in_sql()` (`includes/fn/contact_unasked.php`) take the same three and give both columns; the writers call these.
 - `pg_member_register()`: the new contact's INSERT takes it with `$opts['opt_in_asked']`; the other contacts with the same address are updated only when something is written.
-- `pg_member_activate()`: the matched member contact and the same-address contacts take `opt_in` only when something is written.
+- `pg_member_activate_write()`: the matched member contact and the same-address contacts take `opt_in` only when something is written.
 - `pg_signin_create_member()` (provider sign-up, `includes/fn/signin.php`): the new contact takes `pg_contact_opt_in_sql(false, true, 0)`; no other contact is written.
 - Checkout: billing_information.php, express_order.php (update-cart post), submit_order.php (express block) build `$sql_opt_in` from it, asked when the post carries `opt_in_displayed === 'true'`; the new contact is `$new_contact_id` / `$contact_made_here`.
 - The INSERT of billing_information.php, express_order.php and submit_order.php takes `pg_contact_opt_in_sql(false, true, 0)` too, so a buyer who leaves "update my contact" off gets a contact at 0; the UPDATE writes an asked answer after it.

@@ -6415,10 +6415,10 @@ function pg_registration_entrance_default_cards(array $args)
 /**
  * The membership entrance's default screen (a site without a Membership
  * Entrance page, get_membership_entrance()): Login and Register cards on one
- * liveform. $args: form (liveform), action_url, send_to, password_required
- * ('true', or '' after a provider sign-in that proved who this is),
+ * liveform. $args: form (liveform), action_url, send_to,
  * forgot_password_link (bool), signin_buttons (HTML). The names and hidden
- * fields are the system layout's.
+ * fields are the system layout's; the password is asked for after the link of
+ * the e-mail (confirm_membership.php).
  */
 function pg_membership_entrance_default_cards(array $args)
 {
@@ -6460,8 +6460,6 @@ function pg_membership_entrance_default_cards(array $args)
         </form>'
         . ($args['forgot_password_link'] ? '<p class="mt-5 mb-0 text-center">' . pg_secure_forgot_password_link($args['send_to']) . '</p>' : '');
 
-    $rules = pg_secure_password_rules();
-
     $register =
         '<form action="' . $action . '" method="post" id="register-form">
             ' . get_token_field() . '
@@ -6473,9 +6471,7 @@ function pg_membership_entrance_default_cards(array $args)
         array('first_name', 'text', lang('First Name'), 'given-name', 'true'),
         array('last_name', 'text', lang('Last Name'), 'family-name', 'true'),
         array('username', 'text', lang('Username'), 'username', 'true'),
-        array('email_address', 'email', lang('Email'), 'email', 'true'),
-        array('password', 'password', lang('Password'), 'new-password', $args['password_required']),
-        array('password_verify', 'password', lang('Confirm Password'), 'new-password', $args['password_required'])) as $field) {
+        array('email_address', 'email', lang('Email'), 'email', 'true')) as $field) {
 
         $register .= pg_secure_field_row(h($field[2]), $field[0], $form->field(array(
             'type' => $field[1],
@@ -6484,16 +6480,7 @@ function pg_membership_entrance_default_cards(array $args)
             'class' => 'pg-input',
             'required' => $field[4],
             'autocomplete' => $field[3],
-            'spellcheck' => 'false')), ($field[0] === 'password') ? $rules : '');
-    }
-
-    if (PASSWORD_HINT == true) {
-        $register .= pg_secure_field_row(h(lang('Password Hint')), 'password_hint', $form->field(array(
-            'type' => 'text',
-            'id' => 'password_hint',
-            'name' => 'password_hint',
-            'maxlength' => '100',
-            'class' => 'pg-input')));
+            'spellcheck' => 'false')));
     }
 
     if (REMEMBER_ME == true) {

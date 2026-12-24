@@ -359,8 +359,8 @@ function get_membership_entrance($properties = array()) {
         $form->set('username', 'autocomplete', 'username');
         $form->set('email_address', 'autocomplete', 'email');
         // The password is chosen after the link of the e-mail
-        // (confirm_membership.php): what a layout of the site still asks for
-        // here is not read, so nothing makes the browser demand it.
+        // (confirm_membership.php): the boxes a site's own layout still draws
+        // are taken out below, with the rules above them.
         $strong_password_help = '';
 
         $register_system =
@@ -387,7 +387,8 @@ function get_membership_entrance($properties = array()) {
             'register_system' => $register_system,
             'google_signin' => $signin_buttons));
 
-        $output = $form->prepare($output);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership_activation.php');
+        $output = pg_membership_activation_form_html($form->prepare($output));
         
     }
 
