@@ -315,6 +315,18 @@ if (ECOMMERCE && function_exists('pg_eu_vat_rate_notice_run')) {
     pg_job_part_failed($pg_job_thrown);
 }
 
+pg_job_part('automatic_mail_wait');
+try {
+// Automatic e-mails that wait for a campaign job switched off or not running:
+// one bell line for the managers (includes/fn/automatic_mail_wait.php).
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/automatic_mail_wait.php');
+
+pg_automatic_mail_bell_run(time());
+
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
 pg_job_part('customer_rhythm');
 try {
 // Customer rhythm (includes/fn/customer_rhythm_pass.php): each customer's
