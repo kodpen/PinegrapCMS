@@ -418,6 +418,32 @@ function pg_order_payment_card_type($payment_method, $card_type, $card_brand)
 }
 
 /**
+ * The card's last four digits and expiry a completion from a payment message
+ * writes, as the visitor's return would have: for a Credit/Debit Card order
+ * that keeps no number yet; nothing otherwise. Pure.
+ *
+ * @param string      $payment_method orders.payment_method
+ * @param string|null $card_number    orders.card_number
+ * @param array       $paid           the message's card_last4, card_exp_month,
+ *                                    card_exp_year
+ * @return array card_number (masked), expiration_month, expiration_year, or empty
+ */
+function pg_order_payment_card_digits($payment_method, $card_number, array $paid)
+{
+    $last4 = (string) ($paid['card_last4'] ?? '');
+
+    if (((string) $payment_method !== 'Credit/Debit Card') || (trim((string) $card_number) !== '') || (preg_match('/^[0-9]{4}$/D', $last4) !== 1)) {
+        return array();
+    }
+
+    return array(
+        'card_number'      => str_repeat('*', 12) . $last4,
+        'expiration_month' => (string) ($paid['card_exp_month'] ?? ''),
+        'expiration_year'  => (string) ($paid['card_exp_year'] ?? ''),
+    );
+}
+
+/**
  * What auto-registration did for an order: nothing.
  *
  * @return array see pg_order_auto_register()
@@ -557,7 +583,9 @@ function pg_order_auto_register($email_address, $contact_id)
  * @param array  $paid   amount (hundredths taken), installments (0 when
  *                       not known) and card_brand (optional: the card's
  *                       brand or the method that paid, kept by a card order
- *                       that holds none) and transaction_id (optional: the
+ *                       that holds none), card_last4, card_exp_month and
+ *                       card_exp_year (optional: the card's, kept the same
+ *                       way) and transaction_id (optional: the
  *                       payment's id, recorded on the order); array() keeps
  *                       the order's total
  * @param string|null $driver the driver that took the payment, '' for none
@@ -579,7 +607,7 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
             billing_address_1, billing_address_2, billing_city, billing_state,
             billing_zip_code, billing_country, billing_phone_number, billing_fax_number,
             billing_email_address, custom_field_1, custom_field_2, po_number,
-            reference_code, special_offer_code, affiliate_code, payment_method, card_type,
+            reference_code, special_offer_code, affiliate_code, payment_method, card_type, card_number,
             subtotal, discount, tax, shipping, gift_card_discount, surcharge, total,
             transaction_id, IFNULL(INET_NTOA(NULLIF(ip_address, 0)), '') AS ip_text"
             . ($page_column ? ', checkout_page_id' : '')
@@ -692,7 +720,7 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
 
     $order_number = pg_order_complete(
         $order_id,
-        array_merge(pg_order_payment_completion_values($order, $status, $now, ($user_id > 0) ? $user_id : '', $commission, $key_code, $page_column), $paid_totals, pg_order_payment_card_type($order['payment_method'], $order['card_type'], $paid['card_brand'] ?? ''), ($driver === null) ? array() : pg_payment_provider_values($driver)),
+        array_merge(pg_order_payment_completion_values($order, $status, $now, ($user_id > 0) ? $user_id : '', $commission, $key_code, $page_column), $paid_totals, pg_order_payment_card_type($order['payment_method'], $order['card_type'], $paid['card_brand'] ?? ''), pg_order_payment_card_digits($order['payment_method'], $order['card_number'], $paid), ($driver === null) ? array() : pg_payment_provider_values($driver)),
         $legal['types'],
         array(
             'lines' => $lines,
@@ -707,6 +735,7 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
             'new_account' => $registration['account'],
             'auto_registration' => $registration['type'],
             'card_saved' => !empty($paid['saved']),
+            'card_last4' => (string) ($paid['card_last4'] ?? ''),
             'key_code' => $key_code,
             'affiliate_rate' => $affiliate_rate,
             'recurring_products' => $charged['recurring'],
