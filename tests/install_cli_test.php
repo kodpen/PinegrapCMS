@@ -499,13 +499,6 @@ function test_install_cli_read_refuses_a_starter_with_a_design()
 	pg_assert_same(array(), install_cli_read(install_cli_test_env() + array('PG_INSTALL_DESIGN' => 'later', 'PG_INSTALL_STARTER' => ''), array(), array('english_default' => 'en'))['problems'], 'an empty one is not set');
 }
 
-// What the last line calls the site it installed.
-function test_install_cli_installed_name()
-{
-	pg_assert_same('english_default 2026.11.0', install_cli_installed_name('english_default', '2026.11.0', false));
-	pg_assert_same('a new site 2026.11.0, closed to visitors until its first design is on it', install_cli_installed_name(':baseline', '2026.11.0', true));
-}
-
 // The install service of the compose file hands every variable of the new path to the installer.
 function test_install_cli_docker_passes_the_variables()
 {

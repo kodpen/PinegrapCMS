@@ -4995,7 +4995,8 @@ else {
 		// The language of the new site's content, '' for a backup. A new site with a design
 		// template or "later" starts from the baseline, its words and region written in the
 		// chosen language (pg_install_from_baseline()); the classic sample site loads the English
-		// starter folder whatever the language; so does the command line without PG_INSTALL_DESIGN.
+		// starter folder whatever the language; the command line without
+		// PG_INSTALL_DESIGN loads the folder it posts.
 		$install_new_site_language = get_starter_site_language($liveform->get_field_value('install_from_folder'));
 
 		$install_baseline = pg_install_from_baseline($install_new_site_language, (string) $liveform->get_field_value('design_template'), is_file(pg_restore_dump_path(pg_restore_baseline_name())));
@@ -6522,10 +6523,14 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 		// The command line has printed the steps; its last line says what is where.
 		if ($install_cli == true) {
 
-			$install_cli_summary = 'installed ' . install_cli_installed_name($install_directory_path, $software_version, $install_baseline) .
+			// A site from the baseline has no starter folder to name.
+			$install_cli_name = ($install_baseline == true) ? 'a new site' : $install_directory_path;
+
+			$install_cli_summary = 'installed ' . $install_cli_name . ' ' . $software_version .
 				' into ' . $liveform->get_field_value('db_database') . '@' . $liveform->get_field_value('db_host') .
 				'; administrator ' . $liveform->get_field_value('admin_username') . ' (' . $liveform->get_field_value('admin_email_address') . ')' .
-				'; control panel ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
+				'; control panel ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/' .
+				(($install_baseline == true) ? '; closed to visitors until its first design is on it' : '');
 
 			$liveform->remove_form('install');
 

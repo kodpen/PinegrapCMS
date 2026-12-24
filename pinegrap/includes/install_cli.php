@@ -384,20 +384,6 @@ function install_cli_usage() {
 
 }
 
-// What the last line says was installed: the starter site's folder, or for a site from the
-// baseline, which has no folder of its own, that it is a new site and still closed.
-function install_cli_installed_name($folder, $version, $baseline) {
-
-	if ($baseline == true) {
-
-		return 'a new site ' . $version . ', closed to visitors until its first design is on it';
-
-	}
-
-	return $folder . ' ' . $version;
-
-}
-
 function install_cli_print($line) {
 
 	if (defined('STDOUT')) {
