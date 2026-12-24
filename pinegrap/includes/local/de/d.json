@@ -1963,6 +1963,7 @@
     "Dynamic regions stay PHP, edited from their node.": "Dynamische Bereiche bleiben PHP und werden über ihren Knoten bearbeitet.",
     "Dynamic: ": "Dynamisch: ",
     "d ago": "T. her",
+    "daily ERP job marked {var:1} issued invoice(s) of 0 as paid": "Der tägliche ERP-Job hat {var:1} ausgestellte Rechnung(en) über 0 als bezahlt markiert",
     "daily routine, timetable, schedule, lunch, nap": "Tagesablauf, Stundenplan, Zeiten, Mittagessen, Mittagsschlaf",
     "daily routine, timetable, schedule, lunch, nap, pick-up, drop-off": "Tagesablauf, Stundenplan, Zeiten, Mittagessen, Mittagsschlaf, Abholen, Bringen",
     "daily sitemap.xml check alerted search engines about updated sitemap.xml": "Die tägliche sitemap.xml-Prüfung hat Suchmaschinen über die aktualisierte sitemap.xml benachrichtigt",
