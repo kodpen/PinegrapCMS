@@ -157,7 +157,7 @@ function test_erp_auto_receipt_back_part_then_the_rest_by_a_cancel()
 		$waits = erp_auto_receipt_back_for_order(9);
 		$pdo->exec("UPDATE orders SET refund_status = \'refunded\'");
 		$rest = erp_auto_receipt_back_for_order(9);
-		$out = array($first["done"], $again["skipped"], $waits["skipped"], $rest["done"], $out_rows(), count($logs), db_value("SELECT amount FROM erp_cash_transactions WHERE id = 1"), $locks);',
+		$out = array($first["done"], $again["skipped"], $waits["skipped"], $rest["done"], $out_rows(), count($logs), (int) db_value("SELECT amount FROM erp_cash_transactions WHERE id = 1"), $locks);',
 		array(true, 'nothing', 'nothing', true, array('1|40|9|3000|GBP|card|0', '1|40|9|7000|GBP|card|0'), 2, 10000, array('take', 'give', 'take', 'give', 'take', 'give', 'take', 'give')),
 		'the receipt itself stays as it was');
 }

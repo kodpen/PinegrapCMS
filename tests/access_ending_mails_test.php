@@ -272,7 +272,7 @@ function test_access_ending_link_and_throw()
 $GLOBALS["rows"][] = array("user_id" => "12", "folder_id" => "5", "expiration_date" => "2027-05-10");
 $GLOBALS["rows"][0]["user_id"] = "13";
 $GLOBALS["lines"][12] = $GLOBALS["lines"][11];
-$GLOBALS["lines"][13] = array("broken");', 'echo json_encode(array(pg_access_ending_mails_run($now), count($GLOBALS["log"])));');
+$GLOBALS["lines"][13] = array(new stdClass());', 'echo json_encode(array(pg_access_ending_mails_run($now), count($GLOBALS["log"])));');
 	pg_assert_same(array(1, 1), $out, 'the next person is still told, the throw is logged');
 }
 
