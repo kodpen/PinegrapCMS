@@ -1265,6 +1265,7 @@ function pg_passkey_signin_button($send_to = '', $autofill = false)
     $texts = json_encode(array(
         'cancelled' => lang('The passkey was not used. Please try again.'),
         'failed'    => lang('Your browser could not use a passkey here.'),
+        'network'   => lang('The site did not answer. Check the connection and try again.'),
     ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
     return '<div class="pg-signin-button pg-signin-passkey" style="margin-top:1em;text-align:center" hidden="hidden">'
@@ -1758,7 +1759,7 @@ function pg_passkey_account_section($user_id, $password_algo, $action_url, $toke
                         sent.textContent = message;
                         send.disabled = false;
                     }).catch(function (error) {
-                        notice.textContent = (error && error.message) || texts.failed;
+                        notice.textContent = (error && error.message) || ((error && (error.code === "network")) ? texts.network : texts.failed);
                         send.disabled = false;
                     });
                 });
@@ -1795,6 +1796,7 @@ function pg_passkey_account_section($user_id, $password_algo, $action_url, $toke
                         || (((code === "NotAllowedError") || (code === "AbortError")) ? texts.cancelled
                         : (code === "InvalidStateError") ? texts.duplicate
                         : (code === "attempts") ? texts.attempts
+                        : (code === "network") ? texts.network
                         : texts.failed);
                 });
             });
@@ -1806,9 +1808,9 @@ function pg_passkey_account_section($user_id, $password_algo, $action_url, $toke
  * The sentences the add a passkey script shows when the browser or the
  * server refuses: the classic section's and the account security widget's.
  *
- * @return array cancelled, duplicate, attempts, failed, unsupported, and
- *               for the recovery codes (PgPasskey.showRecoveryCodes())
- *               title, intro, download, continue
+ * @return array cancelled, duplicate, attempts, failed, network (no answer
+ *               came), unsupported, and for the recovery codes
+ *               (PgPasskey.showRecoveryCodes()) title, intro, download, continue
  */
 function pg_passkey_add_texts()
 {
@@ -1821,6 +1823,7 @@ function pg_passkey_add_texts()
         'duplicate'   => pg_passkey_refusal('duplicate', 'register'),
         'attempts'    => pg_mfa_reauth_message('attempts'),
         'failed'      => lang('Your browser could not use a passkey here.'),
+        'network'     => lang('The site did not answer. Check the connection and try again.'),
         'unsupported' => lang('This browser cannot create passkeys.'),
     );
 }
@@ -1944,7 +1947,7 @@ function pg_passkey_add_form_script()
                             sent.textContent = message;
                             send.disabled = false;
                         }).catch(function (error) {
-                            notice.textContent = (error && error.message) || texts.failed;
+                            notice.textContent = (error && error.message) || ((error && (error.code === "network")) ? texts.network : texts.failed);
                             send.disabled = false;
                         });
                     });
@@ -1986,6 +1989,7 @@ function pg_passkey_add_form_script()
                             || (((code === "NotAllowedError") || (code === "AbortError")) ? texts.cancelled
                             : (code === "InvalidStateError") ? texts.duplicate
                             : (code === "attempts") ? texts.attempts
+                            : (code === "network") ? texts.network
                             : texts.failed);
                     });
                 });

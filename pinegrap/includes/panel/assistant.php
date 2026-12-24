@@ -14,6 +14,8 @@
  *   pg_panel_assistant_talk_command a command typed with "/", run for the talk
  *   pg_panel_assistant_talk_decide  Apply, Dismiss or Undo on a proposal's card
  *   pg_panel_assistant_talk_filled  what the column wrote of an answer's fill
+ *   pg_panel_assistant_screen       a look at the screen from outside the talk
+ *                                   answered, its waiting fill drawn or decided
  *   pg_panel_assistant_talk_leave   a button of a job's leave card
  *   pg_panel_assistant_talk_piece   a piece drawn in the background by this tab
  *   pg_panel_assistant_talk_download a design's, a presentation's or a document's download
@@ -137,6 +139,14 @@ function pg_panel_assistant_talk_filled($request, $action)
     validate_token();
     $user = pg_panel_assistant_gate();
     respond(ws_ai_fill_report(ws_viewer($user), $request));
+}
+
+function pg_panel_assistant_screen($request, $action)
+{
+    pg_panel_assistant_session();
+    validate_token();
+    $user = pg_panel_assistant_gate();
+    respond(ws_ai_outside_act(ws_viewer($user), $request));
 }
 
 function pg_panel_assistant_talk_send($request, $action)

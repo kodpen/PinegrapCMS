@@ -1453,7 +1453,7 @@ if (!$_POST) {
             
             print
                 '<tr class="pg-report-l1">
-                    <th scope="row" class="align-middle text-nowrap" colspan="' . $number_of_summarize_bys . '">' . nl2br(h($summarize_by_1_name)) . '</th>
+                    <th scope="row" class="align-middle" colspan="' . $number_of_summarize_bys . '">' . nl2br(h($summarize_by_1_name)) . '</th>
                     ' . $output_report_detail_cells . '
                     <td class="align-middle text-end">' . pg_format_number($summarize_by_1_result['count'], 0) . '</td>
                     <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number($count_percentage, 2)))) . '</td>
@@ -1504,7 +1504,7 @@ if (!$_POST) {
                     print
                         '<tr class="pg-report-l2">
                             <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
-                            <th scope="row" class="align-middle text-nowrap" colspan="' . $colspan . '">' . nl2br(h($summarize_by_2_name)) . '</th>
+                            <th scope="row" class="align-middle" colspan="' . $colspan . '">' . nl2br(h($summarize_by_2_name)) . '</th>
                             ' . $output_report_detail_cells . '
                             <td class="align-middle text-end">' . pg_format_number($summarize_by_2_result['count'], 0) . '</td>
                             <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number($count_percentage, 2)))) . '</td>
@@ -1554,7 +1554,7 @@ if (!$_POST) {
                                 '<tr class="pg-report-l3">
                                     <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
                                     <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
-                                    <th scope="row" class="align-middle text-nowrap">' . nl2br(h($summarize_by_3_name)) . '</th>
+                                    <th scope="row" class="align-middle">' . nl2br(h($summarize_by_3_name)) . '</th>
                                     ' . $output_report_detail_cells . '
                                     <td class="align-middle text-end">' . pg_format_number($summarize_by_3_result['count'], 0) . '</td>
                                     <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number($count_percentage, 2)))) . '</td>
@@ -1811,7 +1811,7 @@ if (!$_POST) {
     
                     print
                         '<tr class="pg-report-total">
-                            <th scope="row" class="align-middle text-nowrap" colspan="' . $number_of_summarize_bys . '">' . lang('Grand Total') . '</th>
+                            <th scope="row" class="align-middle" colspan="' . $number_of_summarize_bys . '">' . lang('Grand Total') . '</th>
                             ' . $output_report_detail_cells . '
                             <td class="align-middle text-end">' . pg_format_number($grand_count, 0) . '</td>
                             <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number(pg_visitor_report_share($grand_count, $grand_count), 2)))) . '</td>
@@ -1887,6 +1887,9 @@ if (!$_POST) {
             exit();
         }
         
+        // A level the table's columns do not list would be stored as none.
+        pg_report_levels_mark_refused($liveform, 'visitor_reports', 'get_summarize_by_column');
+
         // A filter with no known field would be stored and stop the report
         // from opening; an unreadable date or a day count that is not a whole
         // number would be stored as a filter that passes every visit (or

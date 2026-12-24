@@ -356,6 +356,8 @@ if (!$_POST) {
             if (!$liveform->field_in_session($form_field['id']) && !in_array($form_field['type'], array('file upload', 'signature', 'information'), true)) {
                 $liveform->assign_field_value($form_field['id'] . '_was', pg_submitted_form_was_value(pg_submitted_form_default_answer($form_field,
                     db_items("SELECT value, default_selected FROM form_field_options WHERE form_field_id = '" . (int) $form_field['id'] . "' ORDER BY sort_order"))));
+            } elseif ($form_field['type'] == 'file upload') {
+                $liveform->assign_field_value($form_field['id'] . '_opened', pg_submitted_form_opened_mark(pg_submitted_form_stored_file($id, $form_field['id'])['file_id']));
             }
         }
 
@@ -411,10 +413,10 @@ if (!$_POST) {
     // Where it was talked about in the workspace, and the tasks about it.
     $output_workspace_button = '';
 
-    // The fee of a designed form (includes/fn/form_payments.php): a Paid or
-    // Unpaid pill for staff, the order's link for those who may open
-    // orders, and, for an offline payment the order still waits on, the
-    // order screen's own Payment Received path from here.
+    // The fee of a designed form (includes/fn/form_payments.php): the
+    // Payment pill of the Submitted Forms list for staff, the order's link
+    // for those who may open orders, and, for an offline payment the order
+    // still waits on, the order screen's own Payment Received path from here.
     $output_payment = '';
     $output_payment_button = '';
     $output_payment_form = '';
@@ -424,9 +426,8 @@ if (!$_POST) {
         $payment_order = $form_payment['order'];
         $may_open_orders = (($user['role'] < 3) || $user['manage_ecommerce']);
 
-        $payment_value = (($form_payment['state'] === 'paid')
-            ? '<span class="pg-pill pg-tone-teal">' . lang('Paid') . '</span>'
-            : '<span class="pg-pill pg-tone-amber">' . lang('Unpaid') . '</span>');
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
+        $payment_value = pg_submitted_form_list_payment_badge($form_payment);
 
         if ($payment_order && $may_open_orders) {
             $payment_value .= ' <a class="pg-link-secondary" href="view_order.php?id=' . $payment_order['id'] . '">'
@@ -620,7 +621,7 @@ if (!$_POST) {
             output_error(lang('Access denied.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
         }
 
-        if (!$payment_order || !pg_order_awaiting_payment($payment_order)) {
+        if (!$payment_order || ($form_payment['state'] !== 'unpaid') || !pg_order_awaiting_payment($payment_order)) {
             $liveform->mark_error('_error', lang('This order is not awaiting payment.'));
         } else {
             $audit_before = pg_audit_fetch('orders', $payment_order['id']);
@@ -778,6 +779,10 @@ if (!$_POST) {
         $liveform->add_fields_to_session();
         
         $sql_form_editor = "";
+
+        // The changes somebody else made while this form was open that this
+        // save replaces (includes/fn/submitted_form_meanwhile.php).
+        $replaced_changes = array();
         
         // if the user is a submitted forms manager for this submitted form
         // (i.e. manager or above or has access to manage forms and has edit access to the folder for the custom form)
@@ -812,6 +817,10 @@ if (!$_POST) {
             // else a username was not entered, so prepare to set an empty form editor
             } else {
                 $sql_form_editor = "form_editor_user_id = '0',";
+            }
+
+            if (pg_submitted_form_replaces_change(array('type' => 'text box'), $liveform->get_field_value('form_editor_username'), $liveform->get_field_value('form_editor_username_opened'), $stored_form_editor)) {
+                $replaced_changes[] = pg_submitted_form_replaced_item(array('label' => lang('Form Editor')), array($stored_form_editor));
             }
         }
         
@@ -989,7 +998,7 @@ if (!$_POST) {
         // written (includes/fn/collection_rows.php); a record saved
         // incomplete asks no row field to be filled. An office use only
         // rows field is written by whoever the save loop below lets write it.
-        pg_coll_rows_screen_keep($liveform, $page_id, $id, $office_use_only_access);
+        $replaced_rows = pg_coll_rows_screen_keep($liveform, $page_id, $id, $office_use_only_access);
         pg_coll_rows_screen_check($liveform, $page_id, (string) $id,
             ($new_complete == 1) || ($pressed_button === 'save_button'),
             $office_use_only_access);
@@ -1044,6 +1053,12 @@ if (!$_POST) {
             // What to say of each upload the server could not keep.
             $uploads_failed = array();
 
+            foreach ($fields as $field) {
+                if (in_array((int) $field['id'], $replaced_rows, true)) {
+                    $replaced_changes[] = pg_submitted_form_replaced_item($field, array(pg_coll_rows_stored($id, $field['id'])), 'rows');
+                }
+            }
+
             // Whether this save is the one that completes the record.
             $completed_now = $new_complete && pg_submitted_form_take_complete($id);
 
@@ -1090,10 +1105,15 @@ if (!$_POST) {
                                 }
 
                                 $files_changed[] = $field['id'];
+                                $replaced_changes[] = pg_submitted_form_replaced_file($field, $liveform->get_field_value($field['id'] . '_opened'), pg_submitted_form_stored_file($id, $field['id']));
 
                                 // The file it replaces goes, with the field's rows
                                 // (the same replacement the API's update uses).
                                 $removed_file = pg_submitted_form_set_upload($id, $field, $file_id);
+
+                                // A corrected document sent under the same name keeps
+                                // the address the first one was shared by.
+                                pg_submitted_form_upload_take_name($file_id, (string) $_FILES[$field['id']]['name'], $removed_file);
 
                                 if ($removed_file !== '') {
                                     log_activity(lang(array('string'=>'file ({var:1}) was deleted because a visitor uploaded a new file to replace it for the submitted form (form name: {var:2}, reference code: {var:3})','vars'=>array($removed_file,$form_name,$reference_code) )), $_SESSION['sessionusername']);
@@ -1105,6 +1125,7 @@ if (!$_POST) {
                                 && ($liveform->get_field_value($field['id'] . '_delete_file') == 1)
                             ) {
                                 $files_changed[] = $field['id'];
+                                $replaced_changes[] = pg_submitted_form_replaced_file($field, $liveform->get_field_value($field['id'] . '_opened'), pg_submitted_form_stored_file($id, $field['id']));
 
                                 $removed_file = pg_submitted_form_remove_upload($id, $field['id']);
 
@@ -1131,6 +1152,13 @@ if (!$_POST) {
                     } else {
                         // if field appeared on form
                         if ((isset($_POST[$field['id']]) == true) && !in_array($field['id'], $untouched_answers, true)) {
+                            $stored_answer = $stored_answers[(int) $field['id']] ?? array();
+
+                            if ($stored_answer && pg_submitted_form_replaces_change($field, $liveform->get_field_value($field['id']), $liveform->get_field_value($field['id'] . '_opened'),
+                                pg_submitted_form_shown_answer($field, (count($stored_answer) > 1) ? $stored_answer : $stored_answer[0]))) {
+                                $replaced_changes[] = pg_submitted_form_replaced_item($field, $stored_answer);
+                            }
+
                             // delete existing values for this field
                             $query = "DELETE FROM form_data
                                      WHERE (form_id = ?) AND (form_id != '0') AND (form_field_id = ?)";
@@ -1158,6 +1186,10 @@ if (!$_POST) {
             $rows_failed = array_merge($uploads_failed, pg_coll_rows_screen_write($liveform, $page_id, $id, ($new_complete == 1), $user['id'], $office_use_only_access));
 
             pg_record_revision_after($id, $revision_before, $restore_revision ? 'restore' : 'edit', $user['id']);
+
+            // After the revision: the notice links to the one that holds
+            // the text this save replaced.
+            $save_warnings = array_merge($rows_failed, pg_submitted_form_replaced_notices($id, array_filter($replaced_changes), (int) $user['id'], $submitted_forms_manager));
 
             // Incomplete before and completed now: what a completed record
             // sends (notification e-mails, auto e-mail campaigns, the entry
@@ -1208,8 +1240,8 @@ if (!$_POST) {
                 // add notice that submitted form has been saved
                 $liveform_form_item_view->add_notice($message);
 
-                foreach ($rows_failed as $rows_message) {
-                    $liveform_form_item_view->add_warning($rows_message);
+                foreach ($save_warnings as $save_warning) {
+                    $liveform_form_item_view->add_warning($save_warning);
                 }
 
                 $send_to = $_POST['send_to'];
@@ -1248,8 +1280,8 @@ if (!$_POST) {
                 // add notice that submitted form has been saved
                 $liveform_view_submitted_forms->add_notice($message);
 
-                foreach ($rows_failed as $rows_message) {
-                    $liveform_view_submitted_forms->add_warning($rows_message);
+                foreach ($save_warnings as $save_warning) {
+                    $liveform_view_submitted_forms->add_warning($save_warning);
                 }
                 
                 header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/view_submitted_forms.php');

@@ -160,7 +160,7 @@ if (
 
 // else if there was a send to page selected for this user        
 } elseif ($user_home) {
-    $login_url = URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path(pg_live_page_name($user_home));
+    $login_url = URL_SCHEME . HOSTNAME_SETTING . pg_user_login_path((int) ($_POST['user_id'] ?? 0), $user_role, $user_home);
 }
 
 // Issued after the password update, which leaves the token columns alone.

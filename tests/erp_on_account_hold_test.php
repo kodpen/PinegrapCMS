@@ -50,6 +50,8 @@ function lang($text) { return is_array($text) ? (string) $text['string'] : (stri
 function e($value) { return addslashes((string) $value); }
 function escape($value) { return addslashes((string) $value); }
 function erp_money_out($kurus) { return (string) $kurus; }
+function pg_config_text($name) { return ''; }
+function pg_schema_has($table, $column = null) { return true; }
 function waf_table_has_column($table, $column) { return true; }
 function pg_order_base_sql($expr) { return $expr; }
 
@@ -83,6 +85,7 @@ function db_item($sql)
 function db_items($sql) { throw new Exception('unexpected db_items: ' . $sql); }
 
 require $pg_dir . '/includes/erp/credit.php';
+require $pg_dir . '/includes/erp/books_start.php';
 require $pg_dir . '/includes/erp/storefront.php';
 
 $result = erp_storefront_on_account_hold(7, $GLOBALS['total']);

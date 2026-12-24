@@ -208,7 +208,7 @@ function ws_js_strings()
         // The channel's export (workspace_channel_export.php).
         'chx_menu'               => lang('Export'),
         'chx_title'              => lang('Export the channel'),
-        'chx_help'               => lang('What you see in the channel, oldest first, with its decisions and file list. Leave the dates empty for all messages.'),
+        'chx_help'               => lang('What you see in the channel, oldest first, with its decisions and file list. Leave the dates empty for the whole current conversation; earlier versions are not in it.'),
         'chx_from'               => lang('First day'),
         'chx_to'                 => lang('Last day'),
         'chx_format'             => lang('Format'),
@@ -425,6 +425,8 @@ function ws_js_strings()
         'person'                 => lang('Team member'),
         'pick_channel'           => lang('Choose a channel from the channel list, or create one.'),
         'plan_saved'             => lang('The plan was saved.'),
+        // Under the hours of a plan that passes midnight (formParts.night()).
+        'plan_next_day'          => ws_js_template('Ends the next day, {var:1}.', 1),
         'planning_board'         => lang('Planning Board'),
         'poll_add_option'        => lang('Add an option'),
         'poll_anonymous'         => lang('Anonymous'),

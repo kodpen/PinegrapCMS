@@ -1767,7 +1767,7 @@ function pg_payment_stripe_refund_with($order, $amount, $settings, $http)
     $units = pg_payment_stripe_amount($amount, $settings['currency']);
 
     if (preg_match('/^(pi|ch)_[A-Za-z0-9]{1,250}$/', $transaction_id, $kind) !== 1) {
-        return pg_payment_failure(lang('This payment cannot be refunded here. Refund it on Stripe\'s own screen.'));
+        return pg_payment_not_own_failure('Stripe', $transaction_id);
     }
 
     // A fraction of a whole-unit currency's unit: only the whole rest goes
@@ -1869,7 +1869,7 @@ function pg_payment_stripe_cancel_with($order, $transaction_id, $settings, $http
     }
 
     if (preg_match('/^pi_[A-Za-z0-9]{1,250}$/', $transaction_id) !== 1) {
-        return pg_payment_failure(lang('This payment cannot be refunded here. Refund it on Stripe\'s own screen.'), array('message' => 'not a Stripe payment id: ' . $transaction_id));
+        return pg_payment_not_own_failure('Stripe', $transaction_id);
     }
 
     $void = pg_payment_stripe_void_with($transaction_id, $settings, $http);

@@ -236,3 +236,57 @@ function pg_order_receipt_plain_parts(array $parts)
 {
     return implode(', ', array_filter(array_map('strval', $parts), 'strlen'));
 }
+
+/**
+ * The parcels of an address as My Account's order page lists them, oldest
+ * first: each at the carrier and the link its row names, else the ones worked
+ * out from the shipping method (pg_shipment_view()). A row without a number
+ * is no parcel. The custom layout loops over the same list.
+ *
+ * @param array  $rows    rows of pg_shipment_rows()
+ * @param string $method  ship_tos.shipping_method_code
+ * @param string $default the site's default carrier (pg_shipping_default_carrier())
+ * @return array list of pg_shipment_view() rows (number, carrier_name, url)
+ */
+function pg_order_page_parcels($rows, $method, $default)
+{
+    $parcels = array();
+
+    foreach ((array) $rows as $row) {
+        $view = pg_shipment_view($row, $method, $default);
+
+        if ($view['number'] !== '') {
+            $parcels[] = $view;
+        }
+    }
+
+    return $parcels;
+}
+
+/**
+ * The parcels' line under an address of My Account's order page: every number,
+ * linked when there is a page to follow it at, with its carrier's name. Pure.
+ *
+ * @param array $parcels pg_order_page_parcels()
+ * @return string HTML, '' without a parcel
+ */
+function pg_order_page_parcels_html(array $parcels)
+{
+    if (!$parcels) {
+        return '';
+    }
+
+    $shown = array();
+
+    foreach ($parcels as $parcel) {
+        $number = h($parcel['number']);
+
+        if ($parcel['url'] !== '') {
+            $number = '<a href="' . h($parcel['url']) . '" target="_blank" rel="noopener">' . $number . '</a>';
+        }
+
+        $shown[] = $number . (($parcel['carrier_name'] !== '') ? ' (' . h($parcel['carrier_name']) . ')' : '');
+    }
+
+    return '<div style="margin-bottom: .5em">' . h(count($parcels) > 1 ? lang('Tracking Numbers') : lang('Tracking Number')) . ': ' . implode(', ', $shown) . '</div>';
+}

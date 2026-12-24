@@ -1652,6 +1652,8 @@ if ($ship_to_exists) {
     }
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
 echo
 output_header_secure(
     array(
@@ -1744,11 +1746,8 @@ legend { font-size: .9em; font-weight: bold; }
                 <div>' . lang('Status') . ': ' . lang(ucwords($status)) . $output_status_note . '</div>
             </td>
             <td style="text-align:right;vertical-align:top">
-                <strong>' . h(ORGANIZATION_NAME) . '</strong><br/>
-                ' . h(ORGANIZATION_ADDRESS_1) . '<br/>
-                ' . (ORGANIZATION_ADDRESS_2 != '' ? h(ORGANIZATION_ADDRESS_2) . '<br/>' : '') . '
-                ' . h(ORGANIZATION_CITY) . (ORGANIZATION_STATE != '' ? ', ' . h(ORGANIZATION_STATE) : '') . ' ' . h(ORGANIZATION_ZIP_CODE) . '<br/>
-                ' . (ORGANIZATION_COUNTRY != '' ? h(pg_order_view_country(ORGANIZATION_COUNTRY)) : '') . '
+                <strong>' . h(ORGANIZATION_NAME) . '</strong>
+                <div>' . pg_organization_address_html(pg_organization_address(), h(pg_order_view_country(ORGANIZATION_COUNTRY))) . '</div>
             </td>
         </tr>
     </table>

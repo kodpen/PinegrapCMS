@@ -3146,6 +3146,7 @@ $widgets = array(
         'config' => array(
             'regionType'             => 'search_results',
             'search_scope'           => 'all',
+            'result_order'           => 'pages',
             'results_per_page'       => 10,
             'empty_message'          => lang('Nothing matched your search. Try fewer or different words.'),
             'product_group_id'       => '{{product_group:boutique}}',
@@ -3420,7 +3421,6 @@ $catalog = array(
     'details' => array(
         lang('Gift-wrapped for free and sent within one working day.'),
         lang('Returns within 30 days of delivery.'),
-        lang('A sample product of the template: change its name, price and pictures in the catalog, or remove it.'),
     ),
     'groups' => array(
         'boutique' => array(
@@ -3549,7 +3549,7 @@ $boutique_css = implode("\n", array(
 
 return array(
     'name'        => lang('Boutique'),
-    'version'     => '1.6.1',
+    'version'     => '1.6.2',
     'framework'   => 'bootstrap5',
     'order'       => 30,
     'icon'        => 'bi-gem',

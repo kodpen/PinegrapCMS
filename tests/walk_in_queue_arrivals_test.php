@@ -107,11 +107,18 @@ function test_walk_in_queue_arrivals_day_bounds_are_the_site_day()
 	$zone = date_default_timezone_get();
 	date_default_timezone_set('Europe/Istanbul');
 	// 2026-11-23 10:00 in Istanbul (UTC+3).
-	list($start, $end) = pg_waiting_day_bounds(1763881200);
+	list($start, $end) = pg_waiting_day_bounds(array('hours' => array(), 'exceptions' => array()), 1763881200);
+	// Friday 2026-11-27 23:50 and 00:10 of a place open until 02:00.
+	$night = array('hours' => array(5 => array(array('18:00', '24:00')), 6 => array(array('00:00', '02:00'))), 'exceptions' => array());
+	$midnight = mktime(0, 0, 0, 11, 28, 2026);
+	$evening = pg_waiting_day_bounds($night, $midnight - 600);
+	$after = pg_waiting_day_bounds($night, $midnight + 600);
 	date_default_timezone_set($zone);
 
 	pg_assert_same(1763845200, $start, 'midnight in the site zone');
 	pg_assert_same(86400, $end - $start);
+	pg_assert_same(array($midnight - 86400, $midnight + 7200), $evening, 'to the end of the night');
+	pg_assert_same($evening, $after, 'a booking of 23:45 is found at 00:10');
 }
 
 function test_walk_in_queue_arrivals_on_the_way_is_offered_once_to_a_site_number()

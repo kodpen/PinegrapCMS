@@ -145,6 +145,9 @@ function test_workspace_ai_search_tools_days()
 	pg_assert_contains("kind <> 'system'", $where);
 	pg_assert_contains("created_at >= '" . $times['start'] . "'", $where);
 	pg_assert_contains("created_at < '" . $times['end'] . "'", $where);
+
+	// Words on both sides of a line end, as the search box finds them.
+	pg_assert_contains(ws_palette_text_sql('body', 'agreed price'), ws_search_ai_message_where(' agreed price ', array('start' => 0, 'end' => 0)));
 }
 
 // search_records takes the filters of the kinds offered, and only then.

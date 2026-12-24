@@ -60,7 +60,7 @@ function test_return_refund_texts_pass_the_order()
 
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_return.php');
 	pg_assert_true(strpos($screen, 'BASE_CURRENCY_SYMBOL') === false, 'View Return writes no base symbol');
-	pg_assert_same(4, substr_count($screen, "\$refunded['amount_text']"), 'the four refund notices');
+	pg_assert_same(5, substr_count($screen, "\$refunded['amount_text']"), 'the five refund notices');
 	pg_assert_contains("pg_return_money_text((int) \$cents, \$refund_plan['order'])", $screen, 'the refund card');
 	pg_assert_contains("pg_return_money_text((int) \$return['refund_amount'], \$order ? \$order : null)", $screen, 'the refunded row');
 }

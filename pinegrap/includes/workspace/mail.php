@@ -111,6 +111,34 @@ function ws_mail_loop_reason($parsed, $box_address)
 }
 
 /**
+ * The customer of a mail the box's former mailbox forwarded as a message
+ * of its own: From is then an address this very box had before
+ * (ws_mail_box_former()) and only Reply-To names who wrote. The first
+ * Reply-To that is not the box's own; no other sender's Reply-To is read.
+ * Pure.
+ *
+ * @param array $parsed pg_mail_parse()
+ * @param array $box    ws_mail_boxes row
+ * @return array|null email (lower case), name; null when From is the sender
+ */
+function ws_mail_former_customer($parsed, $box)
+{
+    if (!in_array(strtolower(trim((string) ($parsed['from']['email'] ?? ''))), ws_mail_box_former($box), true)) {
+        return null;
+    }
+
+    foreach ((array) ($parsed['reply_to'] ?? array()) as $address) {
+        $email = strtolower(trim((string) ($address['email'] ?? '')));
+
+        if (filter_var($email, FILTER_VALIDATE_EMAIL) && !ws_mail_answer_own($email, (string) ($box['address'] ?? ''), ws_mail_answer_aliases($box))) {
+            return array('email' => $email, 'name' => (string) ($address['name'] ?? ''));
+        }
+    }
+
+    return null;
+}
+
+/**
  * A delivery status notification (RFC 3464, "multipart/report;
  * report-type=delivery-status") that says a mail could not be delivered:
  * the Message-ID of the mail it returns, whom it did not reach and why.
@@ -983,6 +1011,15 @@ function ws_mail_ingest($raw, $box, $options = array())
         return array_merge($result, array('status' => 'loop', 'reason' => $loop));
     }
 
+    // From here on the sender of a mail the box's former mailbox forwarded is
+    // the customer its Reply-To names.
+    $forwarded = ws_mail_former_customer($parsed, $box);
+
+    if ($forwarded) {
+        $parsed['from'] = $forwarded;
+        $from_email = mb_substr($forwarded['email'], 0, 255);
+    }
+
     $now = time();
     $blocks = function_exists('ws_mail_blocks_ready') && ws_mail_blocks_ready();
 
@@ -1003,6 +1040,12 @@ function ws_mail_ingest($raw, $box, $options = array())
 
     $settings = json_decode((string) ($box['settings'] ?? ''), true);
     $auth = ws_mail_auth($parsed['headers'], is_array($settings) ? (string) ($settings['auth_server'] ?? '') : '');
+
+    // The server vouched for the former address, never for the Reply-To.
+    if ($forwarded && ($auth === 'pass')) {
+        $auth = 'none';
+    }
+
     $conversation = ws_mail_find_conversation($box, $parsed, $from_email);
     // An answer stays where its conversation is; a new one follows the
     // box's routes (mail_route.php). One to a conversation left in an
@@ -1074,13 +1117,16 @@ function ws_mail_ingest($raw, $box, $options = array())
     } else {
         // Only a sender the box's server vouched for is tied to a record; a
         // request a site form opened brings the customer the site knows
-        // (support_forms.php), whose address it checked itself.
+        // (support_forms.php), whose address it checked itself. People who
+        // share the address are told apart by the sender's name.
         if (isset($options['tie']) && is_array($options['tie'])) {
             $contact_id = max(0, (int) ($options['tie']['contact_id'] ?? 0));
             $user_id = max(0, (int) ($options['tie']['user_id'] ?? 0));
         } else {
-            $contact_id = ($auth === 'pass') ? pg_contact_of_address($from_email) : 0;
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+
             $user_id = ($auth === 'pass') ? (int) db_value("SELECT user_id FROM user WHERE user_email = '" . e($from_email) . "' ORDER BY user_id LIMIT 1") : 0;
+            $contact_id = ($auth === 'pass') ? pg_contact_of_person($from_email, $from_name, $user_id) : 0;
         }
 
         $opened_row = db("INSERT INTO ws_mail_conversations (box_id, channel_id, subject, customer_email, customer_name, contact_id, user_id,

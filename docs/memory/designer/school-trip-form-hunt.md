@@ -14,7 +14,7 @@ description: Bug hunt of a school trip (a designed form with a signature and a f
 
 ## What became an issue?
 - #19106: after Back a field shown by a rule stays hidden while its answer is back, and the form is refused for it.
-- #19107: Edit Submitted Form and the widgets' `paid` field still go by `forms.paid_at` alone; whether the API's `paid` follows.
+- #19107: Edit Submitted Form, the widgets' `paid` field and the API's `paid` went by `forms.paid_at` alone; fixed in #19560 (`custom-form-fee-ended.md`).
 - #19108: a submission typed in by staff for a form with a fee has no payment to record (decision).
 
 ## What read clean?

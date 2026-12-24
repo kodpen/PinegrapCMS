@@ -222,7 +222,7 @@ $wedding_css = implode("\n", array(
 
 return array(
     'name'        => lang('Wedding Planner and Venue'),
-    'version'     => '2.2.5',
+    'version'     => '2.2.7',
     // Sample bookings Publish makes while Settings › Bookings has no
     // service (includes/fn/design_template_booking.php): prices in
     // minor units, the weekly hours of the staff member.

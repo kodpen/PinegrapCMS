@@ -25,7 +25,7 @@ module: calendar_event_changed
 
 ## What was left?
 - A calendar file already saved is not updated by itself: the visitor opens the new one.
-- A waiting campaign keeps the text it had at the sign-up, so a join link typed into it stays the old one.
+- A join link typed into a campaign profile reaches the reminders still waiting (`core/campaign-waiting-present-text.md`).
 - A reminder already sent is not sent again for the new date.
 - Not read: the waiting list, the recording's page, the consent of the next invitation, the figures.
 

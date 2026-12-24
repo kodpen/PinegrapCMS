@@ -100,7 +100,7 @@ if (!$is_gateway_return) {
     // The billing, payment and quick add fields post one value each, and so do each
     // recipient's address, arrival date and shipping method; the custom forms' fields are
     // checked by submit_custom_form(), the totals by submit_order().
-    pg_liveform_single_values($liveform, array('billing_salutation', 'billing_first_name', 'billing_last_name', 'billing_company', 'billing_address_1', 'billing_address_2', 'billing_city', 'billing_state', 'billing_zip_code', 'billing_country', 'billing_phone_number', 'billing_fax_number', 'billing_email_address', 'billing_same_as_shipping', 'custom_field_1', 'custom_field_2', 'opt_in', 'opt_in_displayed', 'opt_in_sms', 'opt_in_sms_shown', 'tax_exempt', 'tax_number', 'tax_office', 'po_number', 'referral_source', 'update_contact', 'offline_payment_allowed', 'special_offer_code', 'gift_card_code', 'payment_method', 'card_number', 'cardholder', 'expiration', 'expiration_month', 'expiration_year', 'card_verification_number', 'installment', 'notes', 'terms', 'legal_preinfo', 'legal_contract', 'legal_kvkk', 'quick_add_product_id', 'quick_add_quantity', 'quick_add_amount', 'quick_add_ship_to', 'quick_add_add_name'));
+    pg_liveform_single_values($liveform, array('billing_salutation', 'billing_first_name', 'billing_last_name', 'billing_company', 'billing_address_1', 'billing_address_2', 'billing_city', 'billing_state', 'billing_zip_code', 'billing_country', 'billing_phone_number', 'billing_fax_number', 'billing_email_address', 'billing_same_as_shipping', 'custom_field_1', 'custom_field_2', 'opt_in', 'opt_in_displayed', 'opt_in_sms', 'opt_in_sms_shown', 'tax_exempt', 'tax_number', 'tax_office', 'po_number', 'referral_source', 'update_contact', 'update_contact_displayed', 'offline_payment_allowed', 'special_offer_code', 'gift_card_code', 'payment_method', 'card_number', 'cardholder', 'expiration', 'expiration_month', 'expiration_year', 'card_verification_number', 'installment', 'notes', 'terms', 'legal_preinfo', 'legal_contract', 'legal_kvkk', 'quick_add_product_id', 'quick_add_quantity', 'quick_add_amount', 'quick_add_ship_to', 'quick_add_add_name'));
     pg_liveform_salutation_values($liveform, array('billing_salutation'));
 
     foreach (db_values("SELECT id FROM ship_tos WHERE order_id = '" . e($_SESSION['ecommerce']['order_id'] ?? '') . "'") as $pg_ship_to_id) {
@@ -108,6 +108,13 @@ if (!$is_gateway_return) {
         pg_liveform_single_values($liveform, array($pg_prefix . 'salutation', $pg_prefix . 'first_name', $pg_prefix . 'last_name', $pg_prefix . 'company', $pg_prefix . 'address_1', $pg_prefix . 'address_2', $pg_prefix . 'city', $pg_prefix . 'district', $pg_prefix . 'state', $pg_prefix . 'zip_code', $pg_prefix . 'country', $pg_prefix . 'address_type', $pg_prefix . 'phone_number', $pg_prefix . 'arrival_date', $pg_prefix . 'method'));
         pg_liveform_single_values($liveform, array($pg_prefix . 'custom_arrival_date_' . $liveform->get_field_value($pg_prefix . 'arrival_date')));
         pg_liveform_salutation_values($liveform, array($pg_prefix . 'salutation'));
+    }
+
+    // An offer code box nobody touched is not an answer: the order keeps the
+    // code it holds by now, and the page shows that one.
+    if (pg_express_order_code_untouched($_POST['special_offer_code'] ?? null, $_POST['special_offer_code_drawn'] ?? null)) {
+        unset($_POST['special_offer_code']);
+        $liveform->assign_field_value('special_offer_code', (string) db_value("SELECT special_offer_code FROM orders WHERE id = '" . e($_SESSION['ecommerce']['order_id'] ?? '') . "'"));
     }
 
     // Errors of the previous submit go before this one is checked; every
@@ -431,12 +438,24 @@ if ($order_submitted && !$is_gateway_return && pg_express_order_quantities_chang
     $liveform->add_notice(lang('Your quantities have been updated. Please review the new total and submit the order again.'));
 }
 
+// A gift card code typed and sent with "Complete Order" is taken as an update
+// takes it, and the page shown again: the order is never charged in full with
+// the card left in its box. Asked before the offer code, so both are taken.
+$gift_card_sent_with_purchase = false;
+if ($order_submitted && !$is_gateway_return && pg_checkout_gift_card_typed($_POST['gift_card_code'] ?? null, ECOMMERCE_GIFT_CARD == TRUE)) {
+    $gift_card_sent_with_purchase = true;
+}
+
 // So is an offer or affiliate code typed, replaced or emptied and sent with
 // "Complete Order": the notice waits for the code to be accepted below.
 $offer_code_sent_with_purchase = false;
 if ($order_submitted && !$is_gateway_return && pg_express_order_code_changed($_POST['special_offer_code'] ?? null, db_value("SELECT special_offer_code FROM orders WHERE id = '" . e($_SESSION['ecommerce']['order_id'] ?? '') . "'"))) {
     $order_submitted = false;
     $offer_code_sent_with_purchase = true;
+}
+
+if ($gift_card_sent_with_purchase) {
+    $order_submitted = false;
 }
 
 // if the order has not been submitted yet, then update order items
@@ -865,6 +884,10 @@ if ($order_submitted == false) {
                 
                 // clear the gift card code form field
                 $liveform->assign_field_value('gift_card_code', '');
+
+                if ($gift_card_sent_with_purchase) {
+                    $liveform->add_notice(lang('Your gift card has been applied. Please review the new total and submit the order again.'));
+                }
             }
         }
     }
@@ -1047,15 +1070,12 @@ if ($order_submitted == false) {
             // The contact starts opted out: an answer of the e-mail box is
             // written below, and only when the buyer lets the contact be updated.
             $query =
-                "INSERT INTO contacts (
-                    opt_in,
-                    user,
-                    timestamp)
-                VALUES (
-                    ?,
-                    ?,
-                    UNIX_TIMESTAMP())";
-            $result = db_q($query, array(pg_consent_contact_opt_in(false, true, 0), (string) $user_id)) or output_error('Query failed.');
+                "INSERT INTO contacts
+                SET
+                    " . pg_contact_opt_in_sql(false, true, 0) . ",
+                    user = ?,
+                    timestamp = UNIX_TIMESTAMP()";
+            $result = db_q($query, array((string) $user_id)) or output_error('Query failed.');
             $contact_id = mysqli_insert_id(db::$con);
             $new_contact_id = $contact_id;
 
@@ -1112,7 +1132,7 @@ if ($order_submitted == false) {
             // The box's answer where the screen drew it; without the box a contact
             // made above starts at 0 and one found keeps its own opt_in.
             $contact_opt_in = pg_consent_contact_opt_in(($liveform->get_field_value('opt_in_displayed') === 'true'), !empty($new_contact_id), $opt_in);
-            $sql_opt_in = ($contact_opt_in !== null) ? ("opt_in = '" . $contact_opt_in . "', ") : '';
+            $sql_opt_in = ($contact_opt_in !== null) ? (pg_contact_opt_in_sql(($liveform->get_field_value('opt_in_displayed') === 'true'), !empty($new_contact_id), $opt_in) . ', ') : '';
 
             $contact_old_email = db_value("SELECT email_address FROM contacts WHERE id = '" . (int) $contact_id . "'");
 
@@ -1151,6 +1171,11 @@ if ($order_submitted == false) {
                 pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('billing_email_address'), true, ((int) $user_id > 0));
             }
 
+            // A no on the drawn box is the address's: its other contacts go off too.
+            if (($contact_opt_in === '0') && ($liveform->get_field_value('opt_in_displayed') === 'true')) {
+                pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('billing_email_address'), true);
+            }
+
             pg_email_move_waiting_mail($contact_old_email, $liveform->get_field_value('billing_email_address'));
 
             if (empty($new_contact_id)) {
@@ -1162,11 +1187,17 @@ if ($order_submitted == false) {
             // be submitted, and the contact keeps the answer then too.
             pg_consent_log_checkout($liveform->get_field_value('billing_email_address'), $user_id, $contact_id, $liveform->get_field_value('opt_in_displayed'), $ghost, $opt_in,
                 pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms')));
-        } elseif ($liveform->field_in_session('tax_number')) {
-            // The card is not updated from the billing block, but a card with no
-            // tax number still takes the one typed here: the order keeps none of
-            // its own, and the account its invoice goes to is opened from the card.
-            pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (int) $user_id, empty($new_contact_id));
+        } else {
+            if ($liveform->field_in_session('tax_number')) {
+                // The card is not updated from the billing block, but a card with no
+                // tax number still takes the one typed here: the order keeps none of
+                // its own, and the account its invoice goes to is opened from the card.
+                pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (int) $user_id, empty($new_contact_id));
+            }
+
+            // So does a card without a phone, when the form had no "Update my
+            // contact info" box for the buyer to answer.
+            pg_checkout_fill_contact_phone((int) $contact_id, (string) $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('update_contact_displayed'), (int) $user_id, empty($new_contact_id));
         }
 
         // Announced only now: the row above was created empty and has just been

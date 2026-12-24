@@ -160,15 +160,16 @@ function api_queue_ticket_joined_schema() {
 
 }
 
-// A day of GET /queue/tickets: Y-m-d to YYYYMMDD, today when empty, null
-// when it cannot be read. Pure.
-function api_queue_day($value, $now) {
+// A day of GET /queue/tickets: Y-m-d to YYYYMMDD, the place's day now when
+// empty (pg_waiting_day(): a place open past midnight stays on that evening
+// until its next opening), null when it cannot be read. Pure but for the zone.
+function api_queue_day($value, $place, $now) {
 
 	$value = trim((string)$value);
 
 	if ($value === '') {
 
-		return pg_waiting_today($now);
+		return pg_waiting_place_day($place, $now);
 
 	}
 
@@ -300,7 +301,9 @@ function api_queue_tickets($params) {
 
 	$place = api_queue_place_or_fail($params['place_id'], $scope);
 
-	$day = api_queue_day(isset($params['day']) ? $params['day'] : '', time());
+	$now = time();
+
+	$day = api_queue_day(isset($params['day']) ? $params['day'] : '', $place, $now);
 
 	if ($day === null) {
 
@@ -310,7 +313,12 @@ function api_queue_tickets($params) {
 
 	$limit = (int)$params['limit'];
 
-	$where = array("place_id = '" . (int)$place['id'] . "'", "day = '" . (int)$day . "'");
+	// A day asked for is that day's numbers. With none, the queue as it stands
+	// now: at a place that did not close at midnight, whoever waits or is
+	// called since the day before is in it.
+	$days = (isset($params['day']) && (trim((string)$params['day']) !== '')) ? array($day) : pg_waiting_place_queue_days($place, $now);
+
+	$where = array("place_id = '" . (int)$place['id'] . "'", pg_waiting_queue_days_sql($days));
 
 	if (isset($params['state']) && ($params['state'] !== '')) {
 
@@ -431,7 +439,7 @@ function api_queue_tickets_create($params) {
 
 	}
 
-	$ahead = (int)pg_waiting_ahead(pg_waiting_place_waiting($place['id'], $facts['ticket']['day']), $taken['id'], (int)$place['settings']['grace_minutes'] * 60);
+	$ahead = (int)pg_waiting_ahead(pg_waiting_place_waiting($place['id'], pg_waiting_place_queue_days($place)), $taken['id'], (int)$place['settings']['grace_minutes'] * 60);
 
 	api_ok(array(
 		'ticket' => api_queue_ticket_present($facts['ticket'], $facts['place'], ''),

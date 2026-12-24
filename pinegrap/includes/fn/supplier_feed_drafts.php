@@ -605,6 +605,7 @@ function pg_supplier_feed_draft_set($feed, $mapping, $model, $drafts, $user_id)
     $set = pg_import_product_variant_set(
         array('sku' => $model, 'name' => pg_supplier_feed_set_name($names), 'enabled' => false, 'keywords' => '', 'weight' => '', 'price' => 0, 'stock' => null),
         $variants, array_fill(0, count($variants), array()), $parent, $images, $user_id);
+    $set['zone_ids'] = pg_pb_new_product_zone_ids();
     $set['full_description'] = pg_sanitize_rich_text($description, 'staff');
     $set['common']['brand'] = pg_supplier_feed_cut($brand, 100);
 

@@ -165,15 +165,25 @@ function pg_waiting_lobby_board($calls, $desk_names)
  * The statement that reads a day's calls for the lobby board. The numbers
  * still called come first, so a desk serving a long case keeps its number
  * on the board however many calls the other desks made since; the rest are
- * the newest calls, enough for the calls before. Pure.
+ * the newest calls, enough for the calls before. Of the days before, at a
+ * place that did not close since, the numbers still called and those done
+ * with since the day began. Pure.
  *
- * @param int $place_id
- * @param int $day YYYYMMDD
+ * @param int   $place_id
+ * @param int   $day     YYYYMMDD
+ * @param int[] $earlier the days before of pg_waiting_place_queue_days()
+ * @param int   $since   when the day began
  * @return string
  */
-function pg_waiting_lobby_calls_sql($place_id, $day)
+function pg_waiting_lobby_calls_sql($place_id, $day, $earlier = array(), $since = 0)
 {
-    return "SELECT id, letter, number, state, desk_id, called_at FROM waiting_tickets WHERE place_id = '" . (int) $place_id . "' AND day = '" . (int) $day . "' AND called_at > 0 AND state <> 'waiting'"
+    $days = "day = '" . (int) $day . "'";
+
+    if ($earlier) {
+        $days = '(' . $days . ' OR (day IN (' . implode(', ', array_map('intval', $earlier)) . ") AND (state = 'called' OR done_at >= '" . (int) $since . "')))";
+    }
+
+    return "SELECT id, letter, number, state, desk_id, called_at FROM waiting_tickets WHERE place_id = '" . (int) $place_id . "' AND " . $days . " AND called_at > 0 AND state <> 'waiting'"
         . " ORDER BY (state = 'called') DESC, called_at DESC, id DESC LIMIT " . PG_WAITING_LOBBY_ROWS;
 }
 
@@ -186,7 +196,10 @@ function pg_waiting_lobby_calls_sql($place_id, $day)
  */
 function pg_waiting_lobby_read($place, $now = null)
 {
-    $calls = (array) db_items(pg_waiting_lobby_calls_sql($place['id'], pg_waiting_today($now)));
+    $earlier = pg_waiting_place_queue_days($place, $now);
+    $day = array_shift($earlier);
+    $since = pg_booking_wall_time((string) preg_replace('/^(\d{4})(\d{2})(\d{2})$/', '$1-$2-$3', (string) $day), '00:00', new DateTimeZone(date_default_timezone_get()));
+    $calls = (array) db_items(pg_waiting_lobby_calls_sql($place['id'], $day, $earlier, $since));
 
     return array(
         'place' => (string) $place['name'],

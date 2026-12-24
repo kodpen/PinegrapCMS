@@ -1709,6 +1709,36 @@
     color: var(--pgd-strong);
   }
 
+  /* The quiet line under a lane or the rows for work from before their
+     window: muted, a link by its underline. */
+  .pg-dash-olders {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .pg-dash-older {
+    align-self: flex-start;
+    margin-top: .375rem;
+    font-size: .75rem;
+    color: var(--pgd-muted);
+    text-decoration: underline;
+    text-underline-offset: .15em;
+  }
+
+  .pg-dash-older:hover {
+    color: var(--pgd-strong);
+  }
+
+  /* A phone: a 44 px target. */
+  @media (max-width: 639.98px) {
+    .pg-dash-older {
+      display: inline-flex;
+      align-items: center;
+      min-height: 2.75rem;
+      margin-top: 0;
+    }
+  }
+
   .pg-dash-skeleton {
     display: flex;
     flex-direction: column;

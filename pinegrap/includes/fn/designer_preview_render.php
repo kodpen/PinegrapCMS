@@ -187,7 +187,8 @@ function pg_preview_as_like($term)
  * $args: form_page_id, join, where (pg_sw_record_filter_clause()),
  *   group (product group, 0 = every product), calendar_ids (int[], the
  *   calendars the record may be in), id (pick 'chosen'), like (an escaped
- *   pg_preview_as_like(), pick 'search'), limit (pick 'search'), now
+ *   pg_preview_as_like(), pick 'search'), query (the text as typed, pick
+ *   'search' of a product), limit (pick 'search'), now
  *   ('Y-m-d H:i:s', pick 'default' of an event).
  * Picks: 'default', 'chosen', 'longest', 'sold_out' (products), 'search'.
  * '' when the pick cannot be asked (no form, no calendar, a pick the source
@@ -241,7 +242,7 @@ function pg_preview_as_record_sql($source, $pick, $args)
             return $sql . " AND products.inventory = '1' AND products.inventory_quantity <= 0 AND products.backorder = '0' ORDER BY products.id ASC LIMIT 1";
         }
         if ($pick === 'search') {
-            return $sql . " AND (products.name LIKE '" . $like . "' OR products.short_description LIKE '" . $like . "')"
+            return $sql . ' AND ' . pg_product_search_sql((string) ($args['query'] ?? ''))
                  . " ORDER BY products.name ASC LIMIT " . $limit;
         }
         return '';
@@ -359,6 +360,7 @@ function pg_preview_as_record_search($cfg, $page_id, $q, $user)
     $args = _pg_preview_as_source_args($source, $cfg, (int)$page_id, $user);
     if ($args === null) return array();
     $args['like']  = e(pg_preview_as_like(pg_preview_as_search_term($q)));
+    $args['query'] = pg_preview_as_search_term($q);
     $args['limit'] = 20;
     $sql = pg_preview_as_record_sql($source, 'search', $args);
     if ($sql === '') return array();

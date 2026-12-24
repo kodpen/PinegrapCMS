@@ -1,6 +1,6 @@
 ---
 name: workspace-task-timer-guards
-description: The task timer's guards (PR #11413): a drawer's Stop stops only its task's timer, one running timer per person, the drawer total over every entry, one repeat series per task
+description: The task timer (PR #11413): Stop stops only its own task's timer, one running timer per person, the drawer total, one repeat series; a forgotten timer is in its own file
 ---
 
 ## What does the drawer's Stop stop?
@@ -18,4 +18,4 @@ description: The task timer's guards (PR #11413): a drawer's Stop stops only its
 ## Can one task get two repeat series?
 - No. `ws_recurrence_save()` ties a new series with `ws_recurrence_attach_where()`: only while the task still holds the series it was read with. A save that loses the race deletes its series and answers unchanged.
 
-Related: docs/memory/workspace/workspace-api-task-time.md, docs/memory/workspace/workspace-command-plan-items.md
+Related: docs/memory/workspace/task-timer-forgotten.md, docs/memory/workspace/workspace-api-task-time.md, docs/memory/workspace/workspace-command-plan-items.md

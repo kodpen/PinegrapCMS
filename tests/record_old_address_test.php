@@ -34,7 +34,8 @@ function test_record_old_address_kept()
 function test_record_old_address_overflow_drops_the_oldest()
 {
 	pg_assert_same(array(), pg_record_old_address_overflow(array(3, 1, 2), 20), 'under the limit');
-	pg_assert_same(array(2, 1), pg_record_old_address_overflow(array('1', '5', '2', '4', '3'), 3), 'the lowest ids go');
+	pg_assert_same(array(3, 2), pg_record_old_address_overflow(array('1', '5', '2', '4', '3'), 3), 'the lowest ids go, the first name stays');
+	pg_assert_same(array(3, 2, 1), pg_record_old_address_overflow(array(1, 2, 3), 0), 'none kept');
 	pg_assert_same(array(), pg_record_old_address_overflow(array(), 20), 'no rows');
 	pg_assert_same(20, PG_RECORD_OLD_ADDRESS_MAX, 'twenty a record');
 }
@@ -43,7 +44,7 @@ function test_record_old_address_overflow_drops_the_oldest()
 // database that records every statement. $ids are the record's row ids the
 // trim reads; $row is what the lookup's query answers. Null when PHP cannot
 // be started.
-function record_old_address_run($old, $new, $complete, array $ids, $row = null)
+function record_old_address_run($old, $new, $complete, array $ids, $row = null, $has = '')
 {
 	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
 		return null;
@@ -60,6 +61,7 @@ function record_old_address_run($old, $new, $complete, array $ids, $row = null)
 		. '$GLOBALS["args"] = ' . var_export(array($old, $new, $complete), true) . ';' . "\n"
 		. '$GLOBALS["ids"] = ' . var_export($ids, true) . ';' . "\n"
 		. '$GLOBALS["row"] = ' . var_export($row, true) . ';' . "\n"
+		. '$GLOBALS["has"] = ' . var_export($has, true) . ';' . "\n"
 		. <<<'PHP'
 $GLOBALS['written'] = array();
 $GLOBALS['read'] = array();
@@ -67,6 +69,7 @@ function e($value) { return addslashes((string) $value); }
 function pg_schema_has($table, $column = null) { return $table === 'form_old_address'; }
 function db($sql) { $GLOBALS['written'][] = trim(preg_replace('/\s+/', ' ', $sql)); return true; }
 function db_values($sql) { return $GLOBALS['ids']; }
+function db_value($sql) { return $GLOBALS['has']; }
 function db_item($sql) { $GLOBALS['read'][] = trim(preg_replace('/\s+/', ' ', $sql)); return $GLOBALS['row']; }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_old_address.php');
@@ -101,15 +104,19 @@ function test_record_old_address_saved_on_rename()
 	}
 
 	$w = $run['written'];
-	pg_assert_same(4, count($w), 'four statements: ' . implode(' | ', $w));
-	pg_assert_same("DELETE FROM form_old_address WHERE form_id = '12' AND address_name = 'travel'", $w[0], 'one row per name of a record');
-	pg_assert_true(strpos($w[1], "INSERT INTO form_old_address (form_id, page_id, address_name, created_at) VALUES ('12', '7', 'travel', '") === 0, 'the old name kept: ' . $w[1]);
-	pg_assert_same("DELETE FROM form_old_address WHERE page_id = '7' AND address_name = 'journeys'", $w[2], 'the live name is nobody\'s old name');
-	pg_assert_same("DELETE FROM form_old_address WHERE id IN (2,1)", $w[3], 'the two oldest beyond twenty go');
+	pg_assert_same(3, count($w), 'three statements: ' . implode(' | ', $w));
+	pg_assert_true(strpos($w[0], "INSERT INTO form_old_address (form_id, page_id, address_name, created_at) VALUES ('12', '7', 'travel', '") === 0, 'the old name kept: ' . $w[0]);
+	pg_assert_same("DELETE FROM form_old_address WHERE page_id = '7' AND address_name = 'journeys' AND form_id != '12'", $w[1], 'the live name is nobody else\'s old name');
+	pg_assert_same("DELETE FROM form_old_address WHERE id IN (3,2)", $w[2], 'the two oldest beyond twenty go, the first name stays');
+
+	// A name the record keeps already is not written again: its row would
+	// move behind the later ones, and the first name would be another.
+	$again = record_old_address_run('travel', 'journeys', true, array(1), null, '1');
+	pg_assert_same(array("DELETE FROM form_old_address WHERE page_id = '7' AND address_name = 'journeys' AND form_id != '12'"), $again['written'], 'kept once, where it stood');
 }
 
-// A draft, or a record that had no name, keeps nothing; its new name still
-// clears that name's old rows on the form page.
+// A draft, or a record that had no name, keeps nothing. A draft is not on the
+// site, so its name leaves another record's old address answering.
 function test_record_old_address_saved_keeps_nothing_for_a_draft()
 {
 	$run = record_old_address_run('travel', 'journeys', false, array(1));
@@ -118,7 +125,10 @@ function test_record_old_address_saved_keeps_nothing_for_a_draft()
 		return;
 	}
 
-	pg_assert_same(array("DELETE FROM form_old_address WHERE page_id = '7' AND address_name = 'journeys'"), $run['written'], 'only the live name is cleared');
+	pg_assert_same(array(), $run['written'], 'a draft takes no old name from another record');
+
+	$run = record_old_address_run('', 'journeys', true, array());
+	pg_assert_same(array("DELETE FROM form_old_address WHERE page_id = '7' AND address_name = 'journeys' AND form_id != '12'"), $run['written'], 'a record on the site does');
 
 	$run = record_old_address_run('', '', true, array());
 	pg_assert_same(array(), $run['written'], 'no name before or after: nothing');
@@ -138,6 +148,7 @@ function test_record_old_address_record_lookup()
 	$sql = $run['read'][0];
 	pg_assert_true(strpos($sql, 'INNER JOIN forms ON forms.id = form_old_address.form_id AND forms.page_id = form_old_address.page_id') !== false, 'joined to its record');
 	pg_assert_true(strpos($sql, 'forms.complete = 1') !== false, 'complete records only');
+	pg_assert_true(strpos($sql, 'forms.address_name != form_old_address.address_name') !== false, 'a record is never sent on from its own name to itself');
 	pg_assert_true(strpos($sql, "form_old_address.address_name = 'travel'") !== false, 'compared under the collation');
 	pg_assert_true(strpos($sql, 'ORDER BY form_old_address.id DESC') !== false, 'the newest holder wins');
 

@@ -20,6 +20,7 @@ if (!validate_erp_access($user)) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_count_screen.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_stock_count');
 
@@ -51,10 +52,26 @@ if ($_POST) {
     $counted_shown = is_array($_POST['counted_shown'] ?? null) ? $_POST['counted_shown'] : array();
 
     if ($action === 'scan') {
+        // Corrections typed in the list and not saved yet come with the scan.
+        if (isset($_POST['counted'])) {
+            $saved = erp_stock_count_screen_save($count_id, (array) $_POST['counted'], $counted_shown);
+
+            if (!$saved['success']) {
+                $liveform->mark_error('_error', h($saved['error']));
+            }
+        }
+
         $quantity = erp_stock_count_scan_quantity((string) ($_POST['quantity'] ?? ''));
 
         if ($quantity === null) {
             $liveform->mark_error('code', h(lang('A count is a whole number of pieces.')));
+            go($self);
+        }
+
+        $refusal = erp_stock_count_code_refusal((string) ($_POST['code'] ?? ''));
+
+        if ($refusal !== '') {
+            $liveform->mark_error('code', h($refusal));
             go($self);
         }
 
@@ -70,7 +87,7 @@ if ($_POST) {
     }
 
     if ($action === 'save') {
-        $saved = erp_stock_count_save($count_id, (array) ($_POST['counted'] ?? array()), $counted_shown);
+        $saved = erp_stock_count_screen_save($count_id, (array) ($_POST['counted'] ?? array()), $counted_shown);
 
         if (!$saved['success']) {
             $liveform->mark_error('_error', h($saved['error']));
@@ -85,7 +102,7 @@ if ($_POST) {
         // What is typed in the boxes counts as saved: the operator applies
         // what the screen shows.
         if (isset($_POST['counted'])) {
-            $saved = erp_stock_count_save($count_id, (array) $_POST['counted'], $counted_shown);
+            $saved = erp_stock_count_screen_save($count_id, (array) $_POST['counted'], $counted_shown);
 
             if (!$saved['success']) {
                 $liveform->mark_error('_error', h($saved['error']));
@@ -119,6 +136,8 @@ if ($_POST) {
         if (erp_stock_count_cancel($count_id)) {
             log_activity(lang(array('string' => 'erp stock count ({var:1}) was cancelled', 'vars' => (string) $count['title'])), $_SESSION['sessionusername']);
             $liveform->add_notice(h(lang('The count was cancelled; no stock was changed.')));
+        } else {
+            $liveform->mark_error('_error', h(lang('Only an open count can be changed.')));
         }
 
         go($self);
@@ -132,6 +151,9 @@ $status = $statuses[(string) $count['status']] ?? array((string) $count['status'
 $applied = ((string) $count['status'] === 'applied');
 $items = erp_stock_count_items($count_id);
 $bundles = pg_bundle_ids_among(array_column($items, 'product_id'));
+
+// What an applied count really changed, where the stock history knows it.
+$moved = $applied ? erp_stock_count_moved($count) : null;
 
 // With several stock locations the count is of all of them together.
 $stock_locations = $open ? pg_stock_locations() : array();
@@ -147,17 +169,29 @@ foreach ($items as $item) {
     // A product that stopped tracking stock or became a bundle while the
     // count was open is not applied: it has no difference to set.
     $skip = erp_stock_count_line_skip((string) $item['inventory'] === '1', isset($bundles[(int) $item['product_id']]));
+
+    // One the apply did change shows it, whatever became of it since.
+    if (isset($moved[(int) $item['product_id']])) {
+        $skip = '';
+    }
+
     // The difference is what the apply changes (or changed): the count
     // moved by what was sold or received since the line was counted.
     $scan_stock = erp_stock_count_line_scan_stock($item);
     $diff = ($skip === '') ? erp_stock_count_target((int) $item['counted'], $scan_stock, $system) - $system : 0;
-    $total_diff += abs($diff);
     $note = '';
     $places = '';
 
+    if ($applied && ($skip === '')) {
+        list($diff, $note) = erp_stock_count_line_made($moved, (int) $item['product_id'], $system, $diff);
+        $note = (($note === '') && ($scan_stock !== null)) ? erp_stock_count_applied_note((int) $item['counted'], $system + $diff) : $note;
+    }
+
+    $total_diff += abs($diff);
+
     if ($open && ($skip === '')) {
         $places = ($locations_text !== '') ? erp_stock_count_places_text($stock_locations, pg_stock_rows((int) $item['product_id']), $system) : '';
-        $note = erp_stock_count_line_note((int) $item['counted'], $scan_stock, $system);
+        $note = erp_stock_count_line_note((int) $item['counted'], $scan_stock, $system, (($scan_stock === null) || ($scan_stock === $system)) ? 0 : pg_pack_held_total((int) $item['product_id']));
         $unkept += ($scan_stock === null) ? 1 : 0;
     }
 
@@ -173,6 +207,22 @@ foreach ($items as $item) {
         </tr>';
 }
 
+// The lines of products deleted since, so the count tells the same number of
+// products as the list of counts.
+$gone = erp_stock_count_gone_items($count_id);
+
+foreach ($gone as $item) {
+    $row = erp_stock_count_gone_row($item, (string) $count['status'], $moved);
+    $total_diff += abs($row['diff']);
+    $output_rows .= '
+        <tr>
+            <td class="text-wrap text-break fg-secondary" style="max-width:14rem">' . h($row['name']) . '</td>
+            <td class="text-end" data-sort="' . (int) $row['system'] . '">' . (($row['system'] === null) ? '&ndash;' : h(erp_quantity_text($row['system']))) . (($row['note'] !== '') ? '<div class="pg-text-2 fg-secondary">' . h($row['note']) . '</div>' : '') . '</td>
+            <td style="width:6rem" data-sort="' . $row['counted'] . '"><span class="d-block text-end">' . h(erp_quantity_text($row['counted'])) . '</span></td>
+            <td class="text-end fw-semibold ' . (($row['diff'] < 0) ? 'fg-danger' : (($row['diff'] > 0) ? 'fg-success' : 'fg-secondary')) . '" data-sort="' . $row['diff'] . '">' . ($applied ? (($row['diff'] > 0) ? '+' : '') . h(erp_quantity_text($row['diff'])) : '&ndash;') . '</td>
+        </tr>';
+}
+
 if ($output_rows === '') {
     // Only an open count the user can change has the scan form above.
     $output_rows = '<tr data-pg-sort-fixed><td colspan="4" class="text-center fg-secondary py-7">'
@@ -182,6 +232,7 @@ if ($output_rows === '') {
 // The dates the Summary shows; a count not applied has no applied date.
 $created_at = prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $count['created_at']), 'date and time');
 $applied_at = ((int) $count['applied_at'] > 0) ? prepare_form_data_for_output(date('Y-m-d H:i:s', (int) $count['applied_at']), 'date and time') : '';
+$applied_by = $applied_at ? (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $count['applied_by'] . "'") : '';
 
 $form_action = function ($action, $label, $class, $icon, $confirm) use ($count_id) {
     return '<form method="post" action="erp_stock_count.php" class="d-inline disable_shortcut">' . get_token_field()
@@ -218,7 +269,7 @@ pg_page_shell([
     ' . (($locations_text !== '') ? '<div class="alert theme-info mb-7" role="note">' . h($locations_text) . '</div>' : '') . '
     <div class="row">
         <div class="col-12 lg:col-8 2xl:col-9 order-1">
-            ' . ($open ? '<form method="post" action="erp_stock_count.php" class="card mb-7 disable_shortcut" autocomplete="off">
+            ' . ($open ? '<form method="post" action="erp_stock_count.php" id="erp_stock_count_scan" class="card mb-7 disable_shortcut" autocomplete="off">
                 ' . get_token_field() . '
                 <input type="hidden" name="id" value="' . $count_id . '" />
                 <input type="hidden" name="erp_action" value="scan" />
@@ -246,6 +297,7 @@ pg_page_shell([
                         <button type="submit" class="btn btn-solid theme-primary w-100">' . lang('Add to the count') . '</button>
                     </div>
                     </div>
+                    <p class="form-text mt-3 mb-0">' . lang('Count the pieces of paid orders waiting to be sent too: they stay reserved for those orders.') . '</p>
                 </div>
             </form>' : '') . '
 
@@ -265,7 +317,7 @@ pg_page_shell([
                             <tbody>' . $output_rows . '</tbody>
                         </table>
                     </div>
-                    <div class="form-text px-5 pb-5">' . h(lang(array('string' => '{var:1} product(s) on the count; {var:2} piece(s) of difference in all. Products not on the count are left as they are.', 'vars' => array(count($items), erp_quantity_text($total_diff))))) . '</div>
+                    <div class="form-text px-5 pb-5">' . h(lang(array('string' => '{var:1} product(s) on the count; {var:2} piece(s) of difference in all. Products not on the count are left as they are.', 'vars' => array(count($items) + count($gone), erp_quantity_text($total_diff))))) . '</div>
             </form>
         </div>
         <div class="col-12 lg:col-4 2xl:col-3 order-2">
@@ -283,7 +335,7 @@ pg_page_shell([
                             </div>
                             <div class="d-flex justify-content-between gap-3 py-2 border-bottom">
                                 <dt class="fw-normal">' . lang('Products') . '</dt>
-                                <dd class="mb-0 fw-bold text-end">' . count($items) . '</dd>
+                                <dd class="mb-0 fw-bold text-end">' . (count($items) + count($gone)) . '</dd>
                             </div>
                             <div class="d-flex justify-content-between gap-3 py-2 border-bottom">
                                 <dt class="fw-normal">' . lang('Difference') . '</dt>
@@ -295,7 +347,7 @@ pg_page_shell([
                             </div>
                             ' . ($applied_at ? '<div class="d-flex justify-content-between gap-3 py-2">
                                 <dt class="fw-normal">' . lang('Applied') . '</dt>
-                                <dd class="mb-0 text-end">' . h($applied_at) . '</dd>
+                                <dd class="mb-0 text-end">' . h($applied_at) . (($applied_by !== '') ? '<div class="pg-text-2">' . h($applied_by) . '</div>' : '') . '</dd>
                             </div>' : '') . '
                         </dl>
                     </div>
@@ -315,7 +367,33 @@ pg_page_shell([
             </nav>
         </div>' : '') . '
     </div>
-</main>' .
+</main>' . ($open ? '
+<script>
+// The scan form is sent on its own: the boxes of the list that were changed
+// and not saved yet go with it, or the page would come back without them.
+(function () {
+    var scan = document.getElementById("erp_stock_count_scan");
+
+    scan.addEventListener("submit", function () {
+        scan.querySelectorAll("[data-count-carried]").forEach(function (field) { field.remove(); });
+
+        document.querySelectorAll("#erp_stock_count_lines input[name^=\"counted[\"]").forEach(function (box) {
+            if (box.value === box.defaultValue) {
+                return;
+            }
+
+            [[box.name, box.value], [box.name.replace("counted[", "counted_shown["), box.defaultValue]].forEach(function (pair) {
+                var field = document.createElement("input");
+                field.type = "hidden";
+                field.name = pair[0];
+                field.value = pair[1];
+                field.setAttribute("data-count-carried", "");
+                scan.appendChild(field);
+            });
+        });
+    });
+})();
+</script>' : '') .
 output_footer();
 
 $liveform->remove_form();

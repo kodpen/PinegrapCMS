@@ -153,7 +153,7 @@ function pg_explorer_new_name_check($kind, $typed)
         }
     }
 
-    if (check_name_availability(array('name' => $name)) == false) {
+    if (pg_file_name_available($name) == false) {
         return array('name' => '', 'message' => lang('That name is already in use. Please choose a different name.'));
     }
 
@@ -506,6 +506,38 @@ function pg_explorer_rename_page_name($name, $page_type)
     return array('name' => $clean['name'], 'error' => $clean['error']);
 }
 
+/**
+ * What a file's new name does to its short links: the old address is kept when
+ * the rename asked for it ('name_redirect') and the person may make short links
+ * (a manager area), and a link that held the new name goes.
+ *
+ * @param array  $request
+ * @param array  $user
+ * @param int    $file_id
+ * @param string $old_name
+ * @param string $new_name
+ * @param int    $folder_id The folder the file is in now
+ * @return array array('notes' => string[], 'warnings' => string[])
+ */
+function pg_explorer_file_renamed_links($request, $user, $file_id, $old_name, $new_name, $folder_id)
+{
+    $redirect = pg_explorer_file_redirect_asked($request, $user['role']);
+    $public = ((int) $folder_id > 0)
+        && (get_access_control_type($folder_id) === 'public')
+        && !pg_files_include_erp_document(array((int) $file_id));
+
+    return pg_short_link_file_renamed_messages(
+        pg_short_link_file_renamed($file_id, $old_name, $new_name, $redirect, (int) $user['id'], $public),
+        PATH);
+}
+
+// Whether a rename asks for the old address and the person may have it: short
+// links are a manager area, as on Edit Page. Pure.
+function pg_explorer_file_redirect_asked($request, $role)
+{
+    return ((int) $role < 3) && isset($request['name_redirect']) && is_scalar($request['name_redirect']) && ((string) $request['name_redirect'] === '1');
+}
+
 // A new name for one folder, page or file.
 function pg_explorer_handle_rename($type, $request, $user)
 {
@@ -678,7 +710,9 @@ function pg_explorer_handle_rename($type, $request, $user)
                 respond(array('status' => 'success', 'request' => $type, 'name' => $name));
             }
 
-            if (check_name_availability(array('name' => $name, 'ignore_item_id' => $item_id, 'ignore_item_type' => 'file')) == false) {
+            // A redirect from the file's own old address, or one another
+            // file's rename left, does not hold the name.
+            if (pg_file_name_available($name, $item_id) == false) {
                 respond(array('status' => 'error', 'message' => lang('That name is already in use. Please choose a different name.')));
             }
 
@@ -706,13 +740,15 @@ function pg_explorer_handle_rename($type, $request, $user)
             // The site-wide pictures that name it keep naming it.
             pg_file_rename_follow_settings($file['name'], $name);
 
+            $links_said = pg_explorer_file_renamed_links($request, $user, $item_id, $file['name'], $name, (int) $file['folder']);
+
             // Renamed to a style sheet or a script, a stored file has to be
             // on the disk.
             pg_file_storage_bring_home(array($item_id));
 
             log_activity(lang(array('string' => 'file ({var:1}) was modified', 'vars' => $name)), $_SESSION['sessionusername']);
 
-            respond(array('status' => 'success', 'request' => $type, 'name' => $name));
+            respond(array('status' => 'success', 'request' => $type, 'name' => $name, 'notes' => $links_said['notes'], 'warnings' => $links_said['warnings']));
             break;
     }
 

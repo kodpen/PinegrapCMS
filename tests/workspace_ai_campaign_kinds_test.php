@@ -229,3 +229,11 @@ function test_ws_ai_campaign_groups_stay_with_their_readers()
 	pg_assert_contains('ws_change_reader_field($type, $name)', pg_test_function_source('ws_api_change_fields_present'), 'the API as the card');
 	pg_assert_contains('ws_ai_cn_groups_show($viewer', pg_test_function_source('ws_changes_map'));
 }
+
+function test_ws_ai_campaign_guide_says_who_sends_a_ready_one()
+{
+	pg_assert_contains('the e-mail job send it', ws_ai_campaign_status_guide(true), 'with the job on the job sends');
+	pg_assert_contains('Send Campaign', ws_ai_campaign_status_guide(false), 'with the job off a person presses the button');
+	pg_assert_same(false, strpos(ws_ai_campaign_status_guide(false), 'lets the e-mail job'), 'no sending is promised');
+	pg_assert_contains(ws_ai_campaign_status_guide(email_campaign_job_enabled()), ws_ai_campaign_kinds()['campaign']['guide'], 'the kind carries it');
+}

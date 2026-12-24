@@ -984,7 +984,7 @@ function pg_submitted_form_list_filter($user)
 
     // The Not answered filter and the dashboard's "last 24 hours" chip
     // (pg_submitted_form_list_reply_conditions()).
-    if ((pg_submitted_form_list_value($state, 'answered') === 'no') || (pg_submitted_form_list_value($state, 'recent') === '1')) {
+    if ((pg_submitted_form_list_value($state, 'answered') === 'no') || in_array(pg_submitted_form_list_value($state, 'recent'), array('1', 'older'), true)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
 
         $conditions = array_merge($conditions, pg_submitted_form_list_reply_conditions(
@@ -1121,6 +1121,10 @@ function pg_submitted_form_list_reply_conditions($state, $none_waits, $now, arra
 
     if (pg_submitted_form_list_value($state, 'recent') === '1') {
         $conditions[] = pg_submitted_form_list_recent_sql($now);
+    } elseif (pg_submitted_form_list_value($state, 'recent') === 'older') {
+        // The dashboard's line for what waits from before those 24 hours.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/older_waiting.php');
+        $conditions[] = pg_older_forms_sql($now);
     }
 
     return $conditions;
@@ -1607,7 +1611,8 @@ function pg_submitted_form_list_kept_source($user)
 }
 
 /**
- * The forms Delete Selected acts on: the selection the list table driver
+ * The forms a bulk action (Delete Selected, Form Editor, Status) acts on: the
+ * selection the list table driver
  * posted (JSON), read with the list's own query and rights.
  *
  * @param array $user      the signed-in user
@@ -2079,6 +2084,13 @@ function pg_submitted_form_answer_cells($fields, $ids)
 
     $cells = array();
     $kinds = pg_submitted_form_reference_kinds($field_ids);
+
+    // The names of the batch are read together, not one query an answer.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/reference_labels.php');
+
+    foreach ($kinds as $field_id => $kind) {
+        pg_reference_labels_prepare($kind, array_column(array_merge(array(), ...array_column($stored, $field_id)), 'data'));
+    }
 
     foreach ($stored as $id => $values) {
         foreach ($fields as $key => $field) {

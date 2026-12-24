@@ -3098,6 +3098,28 @@ function connections_signin_apple_page($page, $may_manage, $can_seal) {
 
 }
 
+/* The "Where it is used" row of a payment service that still charges running
+   subscriptions: they stay with the service that keeps their card when
+   another gateway takes the cards, so its keys are still needed. */
+
+function connections_subscriptions_use_row($running, $connected) {
+
+	if ((int) $running <= 0) {
+		return '';
+	}
+
+	return '
+				<a class="pg-card-inner-row connections-row" href="view_subscriptions.php">
+					<span class="connections-row-main">
+						<span class="connections-row-name">' . h(lang('Subscriptions')) . '</span>
+						<span class="pg-text-meta d-block">' . h(lang(array('string' => 'Running subscriptions whose cards it keeps and charges: {var:1}.', 'vars' => pg_format_number((int) $running, 0)))) . '</span>
+					</span>
+					<span class="connections-row-side">' . connections_state_pill($connected ? 'connected' : 'not_connected') . '</span>
+					<i class="bi bi-chevron-right connections-row-chevron" aria-hidden="true"></i>
+				</a>';
+
+}
+
 /* A card gateway's page (iyzico, Stripe (classic), PayPal Payflow Pro,
    PayPal Payments Pro, Authorize.Net, ClearCommerce, First Data, Sage):
    "Connection details" holds the keys the Payment Methods card held (a
@@ -3113,6 +3135,8 @@ function connections_gateway_page($page, $id, $may_manage) {
 	$connected = pg_payment_gateway_connected($definition, $stored);
 	$active = defined('ECOMMERCE_PAYMENT_GATEWAY') && (ECOMMERCE_PAYMENT_GATEWAY === $definition['gateway'])
 		&& defined('ECOMMERCE_CREDIT_DEBIT_CARD') && ECOMMERCE_CREDIT_DEBIT_CARD;
+	$driver = pg_payment_driver_for_gateway($definition['gateway']);
+	$running = $may_manage ? pg_subscription_driver_running($driver) : 0;
 
 	if ($may_manage && in_array('details', $page['cards'], true)) {
 
@@ -3184,7 +3208,8 @@ function connections_gateway_page($page, $id, $may_manage) {
 				<button type="button" class="pg-button pg-button-sm pg-button-danger connections-action" data-action="gateway_remove" data-id="0"
 					data-confirm="' . h($active
 						? lang(array('string' => 'The {var:1} keys are removed from this site: card payments stop at checkout until they are entered again or another gateway is chosen.', 'vars' => $definition['label']))
-						: lang(array('string' => 'The {var:1} keys are removed from this site.', 'vars' => $definition['label']))) . '">
+						: lang(array('string' => 'The {var:1} keys are removed from this site.', 'vars' => $definition['label'])))
+						. h(pg_connections_disconnect_leftovers($running, ($driver !== '') && pg_payment_can($driver, 'refund'))) . '">
 					<i class="bi bi-x-circle me-1" aria-hidden="true"></i>' . h(lang('Disconnect')) . '</button>
 			</div>';
 		}
@@ -3200,7 +3225,7 @@ function connections_gateway_page($page, $id, $may_manage) {
 					</span>
 					<span class="connections-row-side">' . connections_state_pill(($connected && $active) ? 'connected' : 'not_connected') . '</span>
 					<i class="bi bi-chevron-right connections-row-chevron" aria-hidden="true"></i>
-				</a>';
+				</a>' . connections_subscriptions_use_row($running, $connected);
 
 	return $page;
 
@@ -3253,6 +3278,7 @@ function connections_driver_page($page, $id, $may_manage) {
 		? (defined('ECOMMERCE_CREDIT_DEBIT_CARD') && ECOMMERCE_CREDIT_DEBIT_CARD && defined('ECOMMERCE_PAYMENT_GATEWAY') && (ECOMMERCE_PAYMENT_GATEWAY === $definition['gateway']))
 		: $settings['enabled'];
 	$connected = pg_payment_driver_keys_complete($fields, $settings);
+	$running = $may_manage ? pg_subscription_driver_running($id) : 0;
 
 	if ($may_manage && in_array('details', $page['cards'], true)) {
 
@@ -3342,7 +3368,8 @@ function connections_driver_page($page, $id, $may_manage) {
 						? ($card
 							? lang(array('string' => 'The {var:1} keys are removed from this site: card payments stop at checkout until they are entered again or another gateway is chosen.', 'vars' => $definition['label']))
 							: lang(array('string' => 'The {var:1} keys are removed from this site: it is no longer offered at checkout until they are entered again.', 'vars' => $definition['label'])))
-						: lang(array('string' => 'The {var:1} keys are removed from this site.', 'vars' => $definition['label']))) . '">
+						: lang(array('string' => 'The {var:1} keys are removed from this site.', 'vars' => $definition['label'])))
+						. h(pg_connections_disconnect_leftovers($running, pg_payment_can($id, 'refund'))) . '">
 					<i class="bi bi-x-circle me-1" aria-hidden="true"></i>' . h(lang(array('string' => 'Disconnect {var:1}', 'vars' => $definition['label']))) . '</button>
 			</div>';
 		}
@@ -3366,7 +3393,7 @@ function connections_driver_page($page, $id, $may_manage) {
 					</span>
 					<span class="connections-row-side">' . connections_state_pill(($connected && $active) ? 'connected' : 'not_connected') . '</span>
 					<i class="bi bi-chevron-right connections-row-chevron" aria-hidden="true"></i>
-				</a>';
+				</a>' . connections_subscriptions_use_row($running, $connected);
 
 	return $page;
 

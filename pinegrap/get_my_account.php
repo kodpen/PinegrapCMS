@@ -33,8 +33,9 @@ function get_my_account($properties) {
     $form = new liveform('my_account');
 
     // If the user has a start page then prepare info for that. A start page
-    // that was deleted, lies in the Recycle Bin or is in a private folder the
-    // user cannot open now has no name: the row is left out.
+    // that was deleted, lies in the Recycle Bin or is in a private or
+    // membership folder the user cannot open now has no name: the row is
+    // left out.
     $start_page_name = '';
     $start_page_url = '';
 
@@ -418,7 +419,7 @@ function get_my_account($properties) {
                         $recipient['update_url'] = '';
                     }
 
-                    $recipient['remove_url'] = PATH . SOFTWARE_DIRECTORY . '/remove_recipient.php?id=' . $recipient['id'] . '&token=' . $_SESSION['software']['token'];
+                    $recipient['remove_url'] = pg_address_book_remove_url(PATH . SOFTWARE_DIRECTORY, $recipient['id']);
 
                     $recipients[$key] = $recipient;
 
@@ -476,11 +477,16 @@ function get_my_account($properties) {
         'update_address_book_url' => get_page_type_url('update address book'),
         'recipients' => $recipients));
 
+    // The page asks before an address is removed, a site's own layout too.
+    $output .= pg_address_book_remove_dialog($recipients, 'pg-address-book-remove');
+
     $form->remove();
 
+    // Outside the layout, so that a page with a saved layout of its own says
+    // it too.
     return
         '<div class="software_my_account">
-            ' . $output . '
+            ' . pg_membership_account_note(USER_ID) . $output . '
         </div>';
 
 }

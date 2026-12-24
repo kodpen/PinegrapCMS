@@ -2234,6 +2234,15 @@
         }
 
         starts.appendChild(el('span', '', opens ? startSentence(flow) : '—'));
+
+        // The record it starts on is not there any more: it never starts.
+        if (opens && flow.start_gone) {
+            var gone = startCell.appendChild(el('div', 'wsf-flow-gone small fg-danger'));
+
+            gone.appendChild(K.icon('bi-exclamation-triangle'));
+            gone.appendChild(el('span', '', flow.start_gone));
+        }
+
         stateCell.appendChild(statusBadge(flow, true));
 
         if (flow.gone_bin) {
@@ -2256,7 +2265,7 @@
                 }
             }));
         } else {
-            last.appendChild(el('span', 'fg-secondary', opens ? t('fl_list_never') : '—'));
+            last.appendChild(el('span', 'fg-secondary', opens ? (flow.no_run || t('fl_list_never')) : '—'));
         }
 
         var cells = [[startCell, 'fl_col_start'], [stateCell, 'fl_col_state'], [last, 'fl_flag_last']];
@@ -2376,7 +2385,7 @@
     // gives the list's start words and home channel name too); what an answer
     // does not carry stays as the list had it.
     function keepEntry(flow) {
-        var brief = { id: flow.id, name: flow.name, status: flow.status, access: flow.access, mine: flow.mine, channel_id: flow.channel_id, draft_rev: flow.draft_rev, version: flow.version, start: flow.start, start_text: flow.start_text, channel_name: flow.channel_name, last_run: null };
+        var brief = { id: flow.id, name: flow.name, status: flow.status, access: flow.access, mine: flow.mine, channel_id: flow.channel_id, draft_rev: flow.draft_rev, version: flow.version, start: flow.start, start_text: flow.start_text, channel_name: flow.channel_name, no_run: flow.no_run, start_gone: flow.start_gone, last_run: null };
         var found = false;
 
         state.flows = state.flows.map(function (item) {
@@ -2384,7 +2393,7 @@
                 found = true;
                 // The flow's own answer carries no runs: its last one stays.
                 brief.last_run = item.last_run || null;
-                ['start_text', 'channel_name', 'owner_gone'].forEach(function (key) {
+                ['start_text', 'channel_name', 'owner_gone', 'no_run', 'start_gone'].forEach(function (key) {
                     if (brief[key] === undefined) {
                         brief[key] = item[key];
                     }
@@ -3194,6 +3203,9 @@
             var form = recordForm({ record: 'form', page_id: answers.form });
             var table = stepLists().tables.filter(function (item) { return item.id === answers.table; })[0];
             var columns = answerColumns(table);
+            // The answers alone: a column is told a field, not the title
+            // beside it (form_answer_<field id>_title).
+            var outputs = form ? form.outputs.filter(function (output) { return /^form_answer_\d+$/.test(output.key); }) : [];
 
             K.clear(box);
             answers.cells = {};
@@ -3203,9 +3215,9 @@
                 return;
             }
 
-            answers.cells = answersByName(columns, form.outputs);
+            answers.cells = answersByName(columns, outputs);
             columns.forEach(function (column) {
-                var pick = K.select([['0', t('fl_tpl_cells_none')]].concat(form.outputs.map(function (output) {
+                var pick = K.select([['0', t('fl_tpl_cells_none')]].concat(outputs.map(function (output) {
                     return [String(answerField(output)), output.label];
                 })), String(answers.cells[column.id] || 0));
 
@@ -8361,7 +8373,7 @@
             } }));
             fact(t('fl_flag_last'), flag);
         } else {
-            fact(t('fl_flag_last'), t('fl_list_never'));
+            fact(t('fl_flag_last'), flow.no_run || t('fl_list_never'));
         }
 
         published.appendChild(statusPill(flow));
@@ -18264,9 +18276,34 @@
             state.runs = list = { flow: flow.id, items: [], next: null, loading: false, error: '' };
         }
 
-        loadRunList(list, Object.assign({ flow_id: flow.id }, list.filter ? { node: list.filter.node, state: list.filter.state, days: list.filter.days } : {}), more, function () {
+        if (!more && !list.filter) {
+            loadStartsWaiting(flow);
+        }
+
+        loadRunList(list, Object.assign({ flow_id: flow.id }, list.filter ? { node: list.filter.node, state: list.filter.state, days: list.filter.days } : { status: list.status || '' }), more, function () {
             return (state.runs === list) && (state.panel === 'runs') && !state.run && (!state.selected || state.outline);
         });
+    }
+
+    // How many joins wait to start the flow, read again as its list of runs
+    // is: the flow may have been open for hours. Only a flow that starts on a
+    // join says a number. A read that failed leaves the one read last.
+    function loadStartsWaiting(flow) {
+        if (!flow.starts_waiting) {
+            return;
+        }
+
+        K.api('ws_flow_get', { flow_id: flow.id }).then(function (data) {
+            if ((state.flow !== flow) || !data.flow) {
+                return;
+            }
+
+            flow.starts_waiting = data.flow.starts_waiting;
+
+            if ((state.panel === 'runs') && !state.run && (!state.selected || state.outline)) {
+                keepFocus(function () { drawSettings(true); });
+            }
+        }).catch(function () {});
     }
 
     // A page of runs read into its list, the flow's (loadRuns()) or a
@@ -18321,8 +18358,9 @@
 
         noteLastRun(run);
 
-        // A list narrowed to a count is read as the server counts it.
-        if (!state.flow || (list.flow !== run.flow_id) || list.filter) {
+        // A list narrowed to a count, to the open or to the failed runs is
+        // read as the server finds them.
+        if (!state.flow || (list.flow !== run.flow_id) || list.filter || list.status) {
             return;
         }
 
@@ -18333,6 +18371,8 @@
         list.items = list.items.map(function (item) {
             if (item.id === run.id) {
                 found = true;
+                // A run read alone carries no contact's name; the list did.
+                brief.about = brief.about || item.about || '';
                 return brief;
             }
 
@@ -18363,6 +18403,170 @@
         return line;
     }
 
+    // The filters over the list, which runs it shows: all, those still going,
+    // or the failed ones; one pressed reads the list again.
+    function runsStatusLine(list) {
+        var line = el('div', 'pg-seg wsf-runs-filter');
+
+        line.setAttribute('role', 'group');
+        line.setAttribute('aria-label', t('fl_runs_filter'));
+
+        [['', 'fl_list_all_runs'], ['open', 'fl_runs_open'], ['failed', 'fl_run_failed']].forEach(function (filter) {
+            var button = K.lookButton('pg-seg-item', t(filter[1]), '');
+
+            button.setAttribute('aria-pressed', ((list.status || '') === filter[0]) ? 'true' : 'false');
+            button.setAttribute('data-refocus', 'runs-filter-' + (filter[0] || 'all'));
+            button.addEventListener('click', function () {
+                state.runs = { flow: state.flow.id, items: [], next: null, loading: false, error: '', status: filter[0] };
+                state.refocus = 'runs-filter-' + (filter[0] || 'all');
+                loadRuns(false);
+                drawSettings();
+            });
+            line.appendChild(button);
+        });
+
+        return line;
+    }
+
+    // "Try the failed ones again", for the flow's owner: which box and which
+    // days, and before anything is done how many runs that is and what doing
+    // the box a second time may do, as the server counts it. node and days
+    // are what the question begins with.
+    function askFailedAgain(node, days, button) {
+        var flow = state.flow;
+        var names = [];
+
+        button.disabled = true;
+
+        K.api('ws_flow_counts', { flow_id: flow.id, days: 30 }).then(function (data) {
+            var failed = ((data.counts || {}).boxes || []).filter(function (item) { return item.failed > 0; });
+
+            names = failed.map(function (item) {
+                var known = nodeById(item.node);
+
+                return [item.node, known ? nameOf(known) : item.node];
+            });
+
+            if (!names.some(function (item) { return item[0] === node; })) {
+                node = names.length ? names[0][0] : '';
+            }
+
+            return node ? K.api('ws_flow_runs_again', { flow_id: flow.id, node: node, days: days, check: 1 }) : null;
+        }).then(function (first) {
+            button.disabled = false;
+
+            if (state.flow !== flow) {
+                return;
+            }
+
+            if (!first) {
+                K.toast(t('fl_again_none'), 'info');
+                return;
+            }
+
+            openFailedAgain(flow, names, first);
+        }).catch(function (error) {
+            button.disabled = false;
+            K.fail(error);
+        });
+    }
+
+    // The question itself: names are the boxes that failed, first the
+    // server's answer for the one it begins with.
+    function openFailedAgain(flow, names, first) {
+        var part = K.form;
+        var form = el('div');
+        var said = el('p', 'mt-3 mb-2');
+        var warning = el('p', 'mb-0 fg-secondary');
+        var box = part.select(names, first.node);
+        var from = part.input('date', first.from);
+        var to = part.input('date', first.to);
+        var asked = 0;
+
+        // What was counted, and the button only while there is a run to try.
+        var show = function (data) {
+            var dialog = form.closest('dialog');
+            var ok = dialog ? dialog.querySelector('[data-ws-ask-ok]') : null;
+
+            said.textContent = data ? data.said : t('loading');
+            warning.textContent = data ? data.warning : '';
+
+            if (ok) {
+                ok.disabled = !data || !(data.runs > 0);
+            }
+        };
+
+        // Another box or other days: counted again, the last choice's answer
+        // alone drawn.
+        var look = function () {
+            var seq = ++asked;
+
+            show(null);
+
+            K.api('ws_flow_runs_again', { flow_id: flow.id, node: box.value, from: from.value, to: to.value, check: 1 }).then(function (data) {
+                if (seq === asked) {
+                    show(data);
+                }
+            }).catch(function (error) {
+                if (seq === asked) {
+                    show({ runs: 0, said: (error && error.message) || t('error_generic'), warning: '' });
+                }
+            });
+        };
+
+        said.setAttribute('role', 'status');
+        part.keepDays(from, to);
+        form.appendChild(part.field(t('fl_again_box'), box));
+        form.appendChild(part.pair(part.field(t('fl_again_from'), from), part.field(t('fl_again_to'), to)));
+        form.appendChild(said);
+        form.appendChild(warning);
+        [box, from, to].forEach(function (control) { control.addEventListener('change', look); });
+
+        K.ask(t('fl_again'), t('fl_again_ok'), false, form, { run: function () {
+            return K.api('ws_flow_runs_again', { flow_id: flow.id, node: box.value, from: from.value, to: to.value }).then(function (answer) {
+                K.toast(answer.said, 'success');
+            });
+        } }).then(function (yes) {
+            state.refocus = 'runs-again runs-title counts-title';
+
+            if (yes && (state.flow === flow)) {
+                refreshAfterAgain();
+            }
+
+            refocus();
+        });
+        show(first);
+    }
+
+    // The list that stood behind the question, read again: the runs tried
+    // again are no failed ones any more.
+    function refreshAfterAgain() {
+        if (countShown()) {
+            loadCountRuns(false);
+        } else if (state.panel === 'runs') {
+            loadRuns(false);
+        }
+
+        loadCounts();
+    }
+
+    function failedAgainButton(node, days) {
+        var button = K.lookButton('pg-button pg-button-ghost pg-button-sm', t('fl_again'), 'bi-arrow-repeat');
+
+        button.setAttribute('data-refocus', 'runs-again');
+        button.addEventListener('click', function () { askFailedAgain(node, days, button); });
+
+        return button;
+    }
+
+    // What an empty list of every run says. The server knows whether the
+    // flow never ran or its runs were swept (ws_flow_no_run_text()).
+    function noRunText() {
+        var known = state.flow.no_run;
+
+        return (known && (known !== t('fl_list_never'))) ? known + '. ' + t('fl_runs_kept') : t('fl_runs_none');
+    }
+
     function runsSide() {
         var list = state.runs;
         var head = el('div', 'wsf-side-title', t('fl_runs_title'));
@@ -18374,10 +18578,20 @@
 
         if (list.filter) {
             ui.side.appendChild(runsFilterLine(list));
+        } else {
+            ui.side.appendChild(runsStatusLine(list));
+        }
+
+        if (!list.filter && state.flow.starts_waiting && (state.flow.starts_waiting.count > 0)) {
+            ui.side.appendChild(el('p', 'small fg-secondary', t((state.flow.status === 'paused') ? 'fl_runs_waiting_paused' : 'fl_runs_waiting', state.flow.starts_waiting.count, state.flow.starts_waiting.hourly)));
+        }
+
+        if (state.flow.manage && list.items.length && (list.filter ? (list.filter.state === 'failed') : (list.status === 'failed'))) {
+            ui.side.appendChild(el('div', 'mb-3')).appendChild(failedAgainButton(list.filter ? list.filter.node : '', list.filter ? list.filter.days : 30));
         }
 
         var more = sideRunList(list, head, {
-            none: t('fl_runs_none'),
+            none: list.filter ? t('fl_counts_none') : ({ open: t('fl_runs_none_open'), failed: t('fl_runs_none_failed') }[list.status] || noRunText()),
             more: 'pg-button pg-button-ghost pg-button-sm',
             load: loadRuns,
             row: function (run, item) {
@@ -18387,6 +18601,11 @@
                 top.appendChild(el('span', 'fw-semibold', t('fl_run_name', run.id)));
                 top.appendChild(el('span', 'ms-auto small fg-secondary', t('fl_run_version', run.version)));
                 item.appendChild(top);
+
+                if (run.about) {
+                    item.appendChild(el('span', 'wsf-run-item-about text-truncate', run.about));
+                }
+
                 item.appendChild(el('span', 'wsf-run-item-line', t('fl_run_by', personName(run.started_by))));
                 item.appendChild(el('span', 'wsf-run-item-line', t('fl_run_at', when(run.started_at))));
                 item.appendChild(el('span', 'wsf-run-item-line', run.finished_at ? t('fl_run_ended', when(run.finished_at)) : t('fl_run_open')));
@@ -19967,6 +20186,11 @@
             openCountInRuns(chosen);
         });
         foot.appendChild(all);
+
+        if (state.flow.manage && (chosen.state === 'failed')) {
+            foot.appendChild(failedAgainButton(chosen.node, chosen.days));
+        }
+
         ui.side.appendChild(foot);
     }
 

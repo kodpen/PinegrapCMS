@@ -495,12 +495,45 @@ if (!$_POST) {
         $delete_note  = pg_user_own_account_delete_message();
     }
 
-    // The question names what stops or stays closed with the account.
+    // The question names what stops or stays closed with the account, and what
+    // the person still has with the shop.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
+    $left_behind = pg_user_left_behind($id);
+    $still_has = pg_user_still_has($id);
     $output_delete_button = pg_user_form_delete_button($allow_delete, $delete_note);
 
     if ($allow_delete) {
-        $output_delete_button = pg_user_left_behind_button($output_delete_button, pg_user_left_behind_text(pg_user_left_behind($id)));
+        $output_delete_button = pg_user_delete_question_button($output_delete_button, pg_user_left_behind_text($left_behind), $still_has);
+    }
+
+    // Save asks the same before it disables the account, when there is
+    // something to tell: the question is on the button only while the switch
+    // is off.
+    $output_disable_question_script = '';
+
+    if (($output_account_enabled_field !== '') && $account_enabled && $may_disable) {
+        $disable_question = pg_user_disable_question($left_behind, $still_has);
+
+        if ($disable_question !== '') {
+            $output_disable_question_script = '
+                <script>
+                    (function () {
+                        var box = document.getElementById("account_enabled");
+                        var save = document.getElementById("create_button");
+                        var question = ' . json_encode($disable_question, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) . ';
+                        var ask = function () {
+                            if (box.checked) {
+                                save.removeAttribute("data-confirm-content");
+                            } else {
+                                save.setAttribute("data-confirm-content", question);
+                            }
+                        };
+
+                        box.addEventListener("change", ask);
+                        ask();
+                    }());
+                </script>';
+        }
     }
 
     $output_password_hint_field = "";
@@ -1285,6 +1318,7 @@ if (!$_POST) {
 
                     ' . $permission_ui['panels'] . '
                 </form>
+                ' . $output_disable_question_script . '
                 ' . $output_sessions_panel . '
                 ' . (pg_credit_staff_allowed($user) ? pg_credit_staff_panel_html($id, isset($_REQUEST['send_to']) && is_string($_REQUEST['send_to']) ? $_REQUEST['send_to'] : '', time(), ($liveform_credit->get_field_value('id') === (string) $id) ? $liveform_credit : null) : '') . '
             </div>
@@ -1332,11 +1366,34 @@ if (!$_POST) {
 
         // if the user is allowed to be deleted
         if ($allow_delete == true) {
+            // The switch in the question: the subscriptions are cancelled
+            // first, and the account stays when one of them goes on.
+            $cancelled = array('cancelled' => 0, 'reason' => '', 'notes' => array());
+
+            if (($_POST['cancel_subscriptions'] ?? '') === '1') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_left_behind.php');
+                $cancelled = pg_user_cancel_subscriptions(pg_subscription_operator_detail($user), pg_user_running_subscription_ids($audit_user_id));
+
+                foreach ($cancelled['notes'] as $cancel_note) {
+                    $liveform_view_users->add_warning(h($cancel_note));
+                }
+
+                if ($cancelled['reason'] !== '') {
+                    $liveform_view_users->add_error(h(pg_user_cancel_refused_text($deleted_username, $cancelled)));
+                    header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($_REQUEST['send_to'] ?? '', PATH . SOFTWARE_DIRECTORY . '/view_users.php'));
+                    exit();
+                }
+            }
+
             $closed = pg_user_delete($audit_user_id, (int) $user['id']);
 
             log_activity(lang(array('string'=>'user ({var:1}) was deleted','vars'=>$deleted_username)), $_SESSION['sessionusername']);
             
             $liveform_view_users->add_notice(lang('The user has been deleted.'));
+
+            if ($cancelled['cancelled'] > 0) {
+                $liveform_view_users->add_notice(h(pg_user_cancelled_text($cancelled['cancelled'])));
+            }
 
             // Its flows switched off and its scheduled messages cancelled.
             if ($closed !== '') {
@@ -1479,17 +1536,13 @@ if (!$_POST) {
             // the other contacts of the address keep theirs.
             if (($contact_id < 1) || ($contact_found < 1)) {
                 $result = db_q(
-                    "INSERT INTO contacts (
-                        email_address,
-                        opt_in,
-                        user,
-                        timestamp)
-                    VALUES (
-                        ?,
-                        ?,
-                        ?,
-                        UNIX_TIMESTAMP())",
-                    array((string) ($saved_user['user_email'] ?? ''), pg_consent_contact_opt_in(false, true, 0), (string) $user['id'])) or output_error('Query failed.');
+                    "INSERT INTO contacts
+                    SET
+                        email_address = ?,
+                        " . pg_contact_opt_in_sql(false, true, 0) . ",
+                        user = ?,
+                        timestamp = UNIX_TIMESTAMP()",
+                    array((string) ($saved_user['user_email'] ?? ''), (string) $user['id'])) or output_error('Query failed.');
 
                 $contact_id = (int) mysqli_insert_id(db::$con);
 

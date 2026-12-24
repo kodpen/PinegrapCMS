@@ -151,7 +151,10 @@ function test_install_region_date_order_and_clock_follow_the_language()
 		pg_assert_contains("date_format = '" . $formats[0] . "'", $config, $language . ' date order');
 		pg_assert_contains("time_format = '" . $formats[1] . "'", $config, $language . ' clock');
 		pg_assert_contains("timezone = '" . $data['config']['timezone'] . "'", $config, $language . ' time zone');
-		pg_assert_contains("organization_country = '" . $data['config']['organization_country'] . "'", $config, $language . ' sample address');
+		pg_assert_contains("organization_country = '" . $data['config']['organization_country'] . "'", $config, $language . ' country');
+		foreach (array('address_1', 'city', 'state', 'zip_code') as $part) {
+			pg_assert_same('', $data['config']['organization_' . $part], $language . ': no ' . $part . ' nobody typed');
+		}
 	}
 }
 
@@ -270,6 +273,7 @@ function test_install_region_tr_adds_the_turkiye_zone_and_abc_kargo()
 
 	pg_assert_same(array('us_domestic', 'us_territories', 'international', 'turkiye'), array_keys($data['zones']));
 	pg_assert_same(array('TR'), $data['zones']['turkiye']['countries']);
+	pg_assert_same(array(), array_values(array_intersect(array('US', 'TR'), $data['zones']['international']['countries'])), 'International is neither the US nor Türkiye');
 	pg_assert_same(81, count($data['zones']['turkiye']['states']['TR']));
 
 	$method = end($data['shipping_methods']);

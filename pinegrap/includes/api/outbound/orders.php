@@ -926,6 +926,10 @@ function mp_order_line_drop($account, $order_id, $order_number, $line, $units, $
 
 	}
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
+
+	$mark = pg_stock_put_back_mark();
+
 	$kept = mp_order_line_returned_values($item_id);
 
 	$bundle = function_exists('pg_bundle_return_stock') ? pg_bundle_return_stock($item_id, $units, 'marketplace') : false;
@@ -944,6 +948,10 @@ function mp_order_line_drop($account, $order_id, $order_number, $line, $units, $
 	}
 
 	mp_order_line_returned_restore($kept);
+
+	// Units back at a location that is turned off: nobody sits in front of
+	// this, so the log says it and the order screen shows it.
+	pg_stock_put_back_log($order_id, $order_number, $mark);
 
 	$left = (int)$item['quantity'] - $units;
 
@@ -1575,8 +1583,9 @@ function mp_order_match_product($account, $line) {
 // The customer, found or made.
 //
 // Found by e-mail, which is the only thing a marketplace reliably gives that
-// this shop also holds; of two contacts with the address the oldest is taken
-// (pg_contact_of_address()).
+// this shop also holds; of several contacts with the address the one the buyer's
+// name is, else the oldest (pg_contact_of_person()). A corporate order may
+// name only the company.
 //
 // A marketplace that hides the address behind a relay - most do - means every
 // order from it lands on one contact. That is wrong, so an address that does
@@ -1592,7 +1601,17 @@ function mp_order_contact($customer, $billing) {
 
 	if (($email !== '') && mp_order_email_is_personal($email)) {
 
-		$found = pg_contact_of_address($email);
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+
+		$name = trim($first . ' ' . $last);
+
+		if (($name === '') && isset($customer['company'])) {
+
+			$name = trim((string)$customer['company']);
+
+		}
+
+		$found = pg_contact_of_person($email, $name);
 
 		if ($found) {
 
@@ -1629,7 +1648,7 @@ function mp_order_contact($customer, $billing) {
 		business_country = '" . e(mb_substr(isset($billing['country']) ? (string)$billing['country'] : '', 0, 50)) . "',
 		business_phone   = '" . e(mb_substr(isset($customer['phone']) ? (string)$customer['phone'] : '', 0, 50)) . "',
 		nickname         = '" . e(mp_order_nickname($customer)) . "',
-		opt_in           = 0,
+		" . pg_contact_opt_in_sql(false, true, 0) . ",
 		timestamp        = UNIX_TIMESTAMP()");
 
 	return (int) mysqli_insert_id(db::$con);

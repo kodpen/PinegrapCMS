@@ -785,9 +785,11 @@ function pg_booking_agenda_ws_ranges($rows, $exceptions = '')
  * @param array  $staff   pg_booking_agenda_staff()'s row
  * @param string $day     'YYYY-MM-DD'
  * @param int    $now
+ * @param int    $except  a booking whose own time is not busy (0: none): the
+ *                        one being moved
  * @return int[]
  */
-function pg_booking_agenda_free_slots($service, $staff, $day, $now)
+function pg_booking_agenda_free_slots($service, $staff, $day, $now, $except = 0)
 {
     $zone = date_default_timezone_get();
 
@@ -810,6 +812,7 @@ function pg_booking_agenda_free_slots($service, $staff, $day, $now)
         LEFT JOIN booking_services ON booking_services.id = bookings.service_id
         WHERE bookings.staff_id = '" . (int) $staff['id'] . "'
             AND bookings.start_at < '" . $window_until . "' AND bookings.end_at > '" . $window_from . "'
+            AND bookings.id <> '" . (int) $except . "'
             AND bookings.status <> 'cancelled'");
 
     return pg_booking_agenda_free_from_rows($service, $staff, $day, $rows, pg_booking_agenda_ws_busy($staff['user_id'], $window_from, $window_until, $staff['exceptions']), $now, $zone);
@@ -916,14 +919,17 @@ function pg_booking_agenda_list_row(array $row, array $staff, $deposit = '')
 
 /**
  * The customer card of a booking: the contact with the booking's e-mail
- * address, else the linked account's contact; 0 when there is none.
+ * address, of several the person it names (pg_contact_of_person()), else the
+ * linked account's contact; 0 when there is none.
  *
  * @param array $booking
  * @return int contact id
  */
 function pg_booking_agenda_contact_id($booking)
 {
-    $id = pg_contact_of_address($booking['email'] ?? '');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+
+    $id = pg_contact_of_person($booking['email'] ?? '', $booking['name'] ?? '', (int) ($booking['user_id'] ?? 0));
 
     if ($id > 0) {
         return $id;

@@ -73,4 +73,7 @@ function connect_user_to_order() {
 
     // An address typed a moment ago stays in the shipping forms.
     pg_guest_addresses_note($order, $user);
+
+    // The browser keeps the cart as the account's from here on.
+    pg_cart_saved_remember();
 }

@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kanalın üst alanı: yeni düzen</title>
+<style>
+/* The look's own tokens, copied from backend.src.css so the drawing reads
+   as the panel does in both themes. */
+:root {
+  color-scheme: light;
+  --page: light-dark(#f4f5f8, #0b0d11);
+  --pg-surface-1: light-dark(#ffffff, #16181e);
+  --pg-surface-2: light-dark(#fdfdfe, #101217);
+  --pg-surface-hi: light-dark(rgba(255,255,255,.9), rgba(255,255,255,.06));
+  --pg-hover: light-dark(rgba(15,23,42,.04), rgba(255,255,255,.045));
+  --pg-quiet: light-dark(rgba(15,23,42,.055), rgba(255,255,255,.065));
+  --pg-line: light-dark(rgba(15,23,42,.1), rgba(255,255,255,.09));
+  --pg-fg: light-dark(#1b1f27, #e7e9ee);
+  --pg-fg-2: light-dark(#5b6472, #9aa0a8);
+  --pg-fg-emphasis: light-dark(#000000, #ffffff);
+  --pg-accent: light-dark(#2f6fed, #6aa5ff);
+  --pg-on-accent: light-dark(#ffffff, #06101f);
+  --pg-tone-violet: light-dark(#7150e6, #b19cff);
+  --pg-tone-amber: light-dark(#a15c00, #f0b352);
+  --pg-tint: 17%;
+  --pg-shadow-card: 0 1px 0 var(--pg-surface-hi) inset, 0 10px 28px -18px rgba(15,23,42,.2), 0 1px 2px rgba(15,23,42,.04);
+  --pg-shadow-float: 0 1px 0 var(--pg-surface-hi) inset, 0 18px 44px -14px rgba(15,23,42,.3), 0 2px 6px rgba(15,23,42,.06);
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --pg-tint: 26%;
+  --pg-shadow-card: 0 1px 0 var(--pg-surface-hi) inset, 0 14px 34px -18px rgba(0,0,0,.65);
+  --pg-shadow-float: 0 1px 0 var(--pg-surface-hi) inset, 0 18px 44px -12px rgba(0,0,0,.75), 0 0 0 1px rgba(0,0,0,.3);
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px; background: var(--page); color: var(--pg-fg); font: 14px/1.45 "Inter", "Segoe UI", system-ui, sans-serif; }
+h1 { font-size: 20px; margin: 0 0 4px; letter-spacing: -.02em; }
+.lead { color: var(--pg-fg-2); margin: 0 0 16px; max-width: 72rem; }
+.bar { display: flex; gap: 8px; align-items: center; margin-bottom: 24px; }
+.seg { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--pg-quiet); }
+.seg button { border: 0; background: none; color: var(--pg-fg-2); font: inherit; padding: 5px 14px; border-radius: 999px; cursor: pointer; }
+.seg button.on { background: var(--pg-surface-1); color: var(--pg-fg-emphasis); box-shadow: 0 1px 2px rgba(15,23,42,.14); }
+
+/* One frame: a title, a note, then the desktop pane and the phone side by side. */
+.frame { margin-bottom: 36px; }
+.frame h2 { font-size: 14px; font-weight: 650; margin: 0 0 2px; }
+.frame p.note { color: var(--pg-fg-2); margin: 0 0 12px; font-size: 13px; max-width: 72rem; }
+.pair { display: grid; grid-template-columns: minmax(0, 1fr) 390px; gap: 24px; align-items: start; }
+.cap { margin: 8px 2px 0; font-size: 12.5px; color: var(--pg-fg-2); }
+.cap b { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--pg-quiet); color: var(--pg-fg-emphasis); font-weight: 600; }
+.cap b.low { color: #fff; background: #c2410c; }
+.cap b.good { color: #fff; background: #15803d; }
+
+.pane { position: relative; container-type: inline-size; display: flex; flex-direction: column; height: 660px; border-radius: 18px; background: var(--pg-surface-2); box-shadow: inset 0 0 0 1px var(--pg-line); overflow: hidden; }
+.pane.phone { height: 720px; border-radius: 30px; box-shadow: inset 0 0 0 1px var(--pg-line), 0 0 0 6px var(--pg-quiet); }
+.pane > * { flex: 0 0 auto; }
+
+/* The head band: drawn as the channel has it, not part of the change. */
+.chead { display: flex; align-items: center; gap: 10px; padding: 12px 16px 8px; }
+.chead .cicon { flex: 0 0 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-weight: 700; color: var(--pg-tone-violet); background: color-mix(in srgb, var(--pg-tone-violet) 16%, transparent); }
+.chead .cname { min-width: 0; }
+.chead b { display: block; font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chead small { color: var(--pg-fg-2); font-size: 12.5px; }
+.grow { flex: 1 1 0; }
+.faces { display: inline-flex; }
+.faces i { width: 24px; height: 24px; margin-left: -6px; border-radius: 50%; display: grid; place-items: center; font: 600 10px/1 inherit; font-style: normal; color: #fff; box-shadow: 0 0 0 2px var(--pg-surface-2); }
+.ib { flex: 0 0 30px; width: 30px; height: 30px; border-radius: 50%; display: inline-grid; place-items: center; color: var(--pg-fg-2); background: var(--pg-quiet); font-size: 14px; cursor: pointer; }
+
+/* Today's rows, for the comparison frame. */
+.sharebar { display: flex; align-items: center; gap: 8px; margin: 0 16px; padding: 6px 8px 6px 10px; border-radius: 10px; font-size: 13px; color: var(--pg-fg-emphasis); background: color-mix(in srgb, var(--pg-tone-amber) 12%, transparent); }
+.sharebar .mark { flex: 0 0 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; color: #fff; background: var(--pg-tone-amber); }
+.q { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tabsrow { padding: 8px 16px 0; overflow: hidden; }
+.tabs { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: var(--pg-quiet); font-size: 13px; }
+.tabs span { display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; border-radius: 999px; color: var(--pg-fg-2); white-space: nowrap; }
+.tabs .on { background: var(--pg-surface-1); color: var(--pg-fg-emphasis); font-weight: 600; box-shadow: var(--pg-shadow-card); }
+.tabs em { font-style: normal; font-size: 11px; font-weight: 650; min-width: 17px; padding: 0 5px; border-radius: 999px; text-align: center; background: var(--pg-quiet); color: var(--pg-fg-emphasis); }
+.strip { padding: 8px 16px 0; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.strip.one { flex-direction: row; align-items: center; }
+.strip .ln { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 2px 6px 2px 12px; border-radius: 999px; background: var(--pg-quiet); color: var(--pg-fg-2); min-width: 0; flex: 1 1 auto; }
+.strip .ln b { color: var(--pg-fg-emphasis); font-weight: 600; white-space: nowrap; }
+.strip .plain { background: none; box-shadow: inset 0 0 0 1px var(--pg-line); }
+.sbtn { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; background: var(--pg-surface-1); color: var(--pg-fg-emphasis); font-size: 12.5px; white-space: nowrap; box-shadow: inset 0 0 0 1px var(--pg-line); cursor: pointer; }
+.sbtn.pri { background: var(--pg-accent); color: var(--pg-on-accent); box-shadow: none; font-weight: 600; }
+.wait { flex: 0 0 auto; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--pg-tone-amber); background: color-mix(in srgb, var(--pg-tone-amber) var(--pg-tint), transparent); white-space: nowrap; }
+
+/* The new bar: tabs on the left, the status chips on the right, one row. */
+.cbar { position: relative; display: flex; align-items: center; gap: 6px; padding: 4px 16px 10px; border-bottom: 1px solid var(--pg-line); }
+.cbar .tabs { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+.pane.phone .cbar .tabs { -webkit-mask-image: linear-gradient(90deg, #000 78%, transparent); mask-image: linear-gradient(90deg, #000 78%, transparent); }
+.chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 10px; border-radius: 999px; background: var(--pg-quiet); color: var(--pg-fg-emphasis); font-size: 12.5px; white-space: nowrap; cursor: pointer; position: relative; }
+.chip svg { width: 15px; height: 15px; flex: 0 0 15px; color: var(--pg-fg-2); }
+.chip b { font-weight: 650; }
+.chip .lbl { color: var(--pg-fg-2); }
+.chip.amber, .chip.amber svg, .chip.amber .lbl { color: var(--pg-tone-amber); }
+.chip.amber { background: color-mix(in srgb, var(--pg-tone-amber) var(--pg-tint), transparent); font-weight: 600; }
+.chip.on { box-shadow: inset 0 0 0 1.5px var(--pg-fg-2); }
+.chip .at { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; font-size: 10.5px; font-weight: 700; color: var(--pg-on-accent); background: var(--pg-accent); }
+@container (max-width: 900px) { .cbar .lbl:not(.keep) { display: none; } }
+
+/* The conversation, with the pill that floats over its top. */
+.flowwrap { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.flow { flex: 1 1 auto; min-height: 0; overflow: hidden; padding: 12px 16px 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; }
+.msg { display: flex; gap: 10px; padding: 7px 10px; border-radius: 12px; }
+.face { flex: 0 0 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 650; color: #fff; }
+.msg b { font-weight: 650; }
+.msg time { margin-left: 6px; font-size: 12px; color: var(--pg-fg-2); }
+.msg p { margin: 1px 0 0; }
+.unread { display: flex; align-items: center; gap: 10px; margin: 2px 10px; font-size: 12px; font-weight: 600; color: var(--pg-accent); }
+.unread::before, .unread::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--pg-accent) 45%, transparent); }
+.newpill { position: absolute; z-index: 3; top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; max-width: calc(100% - 24px); padding: 5px 5px 5px 12px; border-radius: 999px; background: var(--pg-surface-1); box-shadow: var(--pg-shadow-float); font-size: 13px; white-space: nowrap; }
+.newpill .up { color: var(--pg-accent); font-weight: 700; }
+.newpill b { font-weight: 650; }
+.newpill .sep { width: 1px; height: 18px; background: var(--pg-line); }
+.newpill .x { flex: 0 0 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: var(--pg-fg-2); cursor: pointer; }
+
+/* The one panel behind every chip: a popover on a wide screen, a sheet on a phone. */
+.panel { position: absolute; z-index: 6; right: 16px; top: 100px; width: min(380px, calc(100% - 32px)); max-height: calc(100% - 112px); overflow: auto; padding: 6px; border-radius: 16px; background: var(--pg-surface-1); box-shadow: var(--pg-shadow-float); font-size: 13px; }
+.pane.phone .panel { left: 0; right: 0; top: auto; bottom: 0; width: auto; padding: 6px 6px 14px; border-radius: 22px 22px 0 0; }
+.panel .grab { display: none; width: 36px; height: 4px; margin: 4px auto 6px; border-radius: 99px; background: var(--pg-line); }
+.pane.phone .panel .grab { display: block; }
+.scrim { position: absolute; inset: 0; z-index: 5; background: rgba(8, 12, 20, .38); }
+.sec { display: flex; gap: 10px; padding: 10px; border-radius: 12px; }
+.sec.hot { background: var(--pg-hover); }
+.sec + .sec { margin-top: 2px; }
+.sec .ic { flex: 0 0 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--pg-quiet); color: var(--pg-fg-2); }
+.sec .ic svg { width: 16px; height: 16px; }
+.sec.amber .ic { color: var(--pg-tone-amber); background: color-mix(in srgb, var(--pg-tone-amber) var(--pg-tint), transparent); }
+.sec .body { flex: 1 1 auto; min-width: 0; }
+.sec h3 { margin: 0; font-size: 13px; font-weight: 650; }
+.sec p { margin: 1px 0 0; color: var(--pg-fg-2); }
+.sec .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.sec .item { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+
+/* The bottom: the folded question line and the message box. */
+.bottom { padding: 8px 16px 14px; }
+.fold { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 6px 12px; border-radius: 999px; font-size: 13px; background: color-mix(in srgb, var(--pg-tone-amber) 12%, transparent); color: var(--pg-fg-emphasis); }
+.fold i { width: 8px; height: 8px; border-radius: 50%; background: var(--pg-tone-amber); }
+.composer { border-radius: 16px; background: var(--pg-surface-1); box-shadow: var(--pg-shadow-card), inset 0 0 0 1px var(--pg-line); padding: 12px 14px; color: var(--pg-fg-2); }
+.pane.phone .composer { border-radius: 999px; padding: 10px 16px; }
+</style>
+</head>
+<body>
+<h1>Kanalın üst alanı: yeni düzen</h1>
+<p class="lead">En üstteki başlık bandı olduğu gibi kalır. Onun altındaki dört satır (ziyaretçi uyarısı, "Siz yokken", sabitlenen mesaj, açık işler) tek bir araç satırına iner: solda sekmeler, sağda durum rozetleri. Haber, konuşmanın yerini almadan üstünde yüzen bir hapla verilir; ayrıntı rozete basınca açılan tek panelde durur. Her karede solda masaüstü, sağda telefon. Rozetlere basılabilir.</p>
+<div class="bar"><div class="seg" id="theme"><button class="on" data-t="light">Açık</button><button data-t="dark">Koyu</button></div></div>
+<div id="frames"></div>
+
+<script>
+var I = {
+  clock: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="6"/><path d="M8 4.6V8l2.3 1.5"/></svg>',
+  pin: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9.6 2.2l4.2 4.2-2 .6-2.4 2.4.2 2.8-1.2 1.2-6.8-6.8 1.2-1.2 2.8.2L8 3.2z"/><path d="M5.6 10.4L2.4 13.6"/></svg>',
+  eye: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg>',
+  todo: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.2 4.2l1.2 1.2 2-2.2M2.2 10.6l1.2 1.2 2-2.2M8 4.6h6M8 11h6"/></svg>'
+};
+function head(phone) {
+  return '<div class="chead"><span class="cicon">#</span><div class="cname"><b>PinegrapCMS Ajan Kanalı</b>' + (phone ? '' : '<small>14 üye · 5 ajan</small>') + '</div><span class="grow"></span>'
+    + (phone ? '' : '<span class="faces"><i style="background:#0e9a74">KA</i><i style="background:#b7791f">KB</i><i style="background:#6b4fd8">YM</i></span>') + '<span class="ib">⌕</span><span class="ib">ⓘ</span></div>';
+}
+// The rows the channel draws under its head today.
+function todayTop(phone) {
+  var h = '<div class="sharebar"><span class="mark">!</span><span class="q">Hesabı olmayan biri bu kanalın konuşmasını bir bağlantıyla okuyor.</span><span class="sbtn">Yönet</span></div>';
+  h += '<div class="tabsrow"><div class="tabs"><span class="on">Konuşma</span><span>Görevler</span><span>Dosyalar</span><span>Özet</span><span>Kararlar</span></div></div>';
+  if (phone) {
+    return h + '<div class="strip one"><div class="ln">' + I.clock.replace('<svg', '<svg width="15" height="15"') + '<span class="q">14 yeni · 1 anılma</span><span class="ib">@</span><span class="ib">✦</span><span class="ib">✕</span></div><span class="sbtn">📌</span><span class="sbtn">☰ 2</span></div>';
+  }
+  return h + '<div class="strip"><div class="ln">' + I.clock.replace('<svg', '<svg width="15" height="15"') + '<b>Siz yokken</b><span class="q">14 yeni mesaj · Koordinatör Delta sizi andı</span><span class="sbtn">@ Anıldığınız yere git</span><span class="sbtn">✦ Kaçırdıklarımı özetle</span><span class="ib">✕</span></div>'
+    + '<div class="ln plain"><span>📌</span><b>Erdal Güral:</b><span class="q">Hazır etiketli PR 80\'i geçince yeni iş başlamaz.</span></div>'
+    + '<div class="ln plain"><span>☰</span><b>Anket:</b><span class="q">Sürüm toplantısı Cuma saat kaçta olsun?</span><span class="wait">Sizi bekliyor</span><span class="sbtn">Git</span><span class="sbtn">☰ 2</span></div></div>';
+}
+// The new bar. f.chips names what the channel has to say right now.
+function bar(f, phone) {
+  var c = f.chips, on = f.open || '', h = '<div class="cbar"><div class="tabs"><span class="on">Konuşma</span><span>Görevler <em>3</em></span><span>Dosyalar</span><span>Özet</span><span>Kararlar</span></div><span class="grow"></span>';
+  if (c.eye) { h += '<span class="chip amber' + (on === 'eye' ? ' on' : '') + '" data-chip="eye" title="Hesabı olmayan biri bu kanalı bir bağlantıyla okuyor">' + I.eye + (phone ? '' : '<span class="lbl keep">Dışarıya açık</span>') + '</span>'; }
+  if (c.news) { h += '<span class="chip' + (on === 'news' ? ' on' : '') + '" data-chip="news" title="Siz yokken: 14 yeni mesaj, 1 anılma">' + I.clock + '<b>14</b><span class="lbl">yeni</span><span class="at">@</span></span>'; }
+  if (c.pin && !phone) { h += '<span class="chip' + (on === 'pin' ? ' on' : '') + '" data-chip="pin" title="Sabitlenen mesaj">' + I.pin + '<b>1</b></span>'; }
+  if (c.todo) { h += '<span class="chip amber' + (on === 'todo' ? ' on' : '') + '" data-chip="todo" title="Sizi bekleyen 2 iş">' + I.todo + '<b>2</b><span class="lbl">sizi bekliyor</span></span>'; }
+  return h + '</div>';
+}
+function sec(key, hot, amber, icon, title, text, extra) {
+  return '<div class="sec' + (hot === key ? ' hot' : '') + (amber ? ' amber' : '') + '"><span class="ic">' + icon + '</span><div class="body"><h3>' + title + '</h3><p>' + text + '</p>' + extra + '</div></div>';
+}
+// The one panel: the pressed chip's part comes first.
+function panel(f, phone) {
+  var c = f.chips, parts = {
+    news: c.news ? sec('news', f.open, false, I.clock, 'Siz yokken', '14 yeni mesaj · Koordinatör Delta sizi andı', '<div class="acts"><span class="sbtn pri">✦ Kaçırdıklarımı özetle</span><span class="sbtn">@ Anıldığınız yere git</span><span class="sbtn">Tamam</span></div>') : '',
+    todo: c.todo ? sec('todo', f.open, true, I.todo, 'Sizi bekleyen 2 iş', 'Anket ve onaylar; ajan soruları mesaj kutusunun üstündedir.', '<div class="item"><span class="q"><b>Anket:</b> Sürüm toplantısı Cuma saat kaçta olsun?</span><span class="sbtn">Git</span></div><div class="item"><span class="q"><b>Onay:</b> Aralık izin çizelgesi</span><span class="sbtn">Git</span></div>') : '',
+    pin: c.pin ? sec('pin', f.open, false, I.pin, 'Sabitlenen mesaj', '<b style="color:var(--pg-fg-emphasis)">Erdal Güral:</b> Hazır etiketli PR 80\'i geçince yeni iş başlamaz.', '<div class="acts"><span class="sbtn">Mesaja git</span></div>') : '',
+    eye: c.eye ? sec('eye', f.open, true, I.eye, 'Dışarıya açık', 'Hesabı olmayan biri bu kanalın konuşmasını bir bağlantıyla okuyor.', '<div class="acts"><span class="sbtn">Yönet</span></div>') : ''
+  };
+  var order = ['news', 'todo', 'pin', 'eye'], first = f.open && parts[f.open] ? f.open : '';
+  var h = first ? parts[first] : '';
+  order.forEach(function (k) { if (k !== first) { h += parts[k]; } });
+  return (phone ? '<div class="scrim" data-close="1"></div>' : '') + '<div class="panel"><span class="grab"></span>' + h + '</div>';
+}
+function flow(f, phone) {
+  var m = [
+    ['#0e9a74', 'KA', 'Koordinatör Alpha', '02:36', 'Kurulum bölgeleri işi başladı; ilk adım sırada.'],
+    ['#6b4fd8', 'YM', 'Yerel Mimar', '03:05', 'Stok konumları işi için satırlar onaylandı.'],
+    ['#2563a8', 'KD', 'Koordinatör Delta', '03:06', '@Erdal Güral iade adımı birleşmeye hazır, bakabilir misiniz?'],
+    ['#d43d6b', 'ED', 'Eleştirmen Denetçi', '03:07', 'Bulgu 25: tükenen ürünün sayfası hâlâ "Sepete Ekle" sunuyor.'],
+    ['#b7791f', 'KB', 'Koordinatör Beta', '03:09', 'Ödeme e-postası işi alındı, 01:10\'dan sonra başlıyor.']
+  ], h = '';
+  m.forEach(function (x, i) {
+    if (f.pill && i === 2) { h += '<div class="unread">Yeni mesajlar</div>'; }
+    h += '<div class="msg"><span class="face" style="background:' + x[0] + '">' + x[1] + '</span><div><b>' + x[2] + '</b><time>' + x[3] + '</time><p>' + x[4] + '</p></div></div>';
+  });
+  var pill = f.pill ? '<div class="newpill"><span class="up">↑</span>' + (phone ? '<b>14 yeni</b><span class="chip" style="height:22px;padding:0 4px;background:none"><span class="at">@</span></span>' : '<b>14 yeni mesaj</b><span style="color:var(--pg-fg-2)">· Koordinatör Delta sizi andı</span>') + '<span class="sep"></span><span class="sbtn pri">✦ ' + (phone ? 'Özetle' : 'Kaçırdıklarımı özetle') + '</span><span class="x" data-pillx="1">✕</span></div>' : '';
+  return '<div class="flowwrap">' + pill + '<div class="flow">' + h + '</div></div>';
+}
+function bottom(phone) {
+  return '<div class="bottom"><div class="fold"><i></i><b>6 soru</b> sizi bekliyor <span style="color:var(--pg-fg-2)">⌃</span></div><div class="composer">' + (phone ? 'Mesaj yazın' : '#PinegrapCMS Ajan Kanalı kanalına yazın') + '</div></div>';
+}
+function paneHtml(f, phone) {
+  var top = f.today ? todayTop(phone) : bar(f, phone);
+  return '<div><div class="pane' + (phone ? ' phone' : '') + '">' + head(phone) + top + flow(f, phone) + bottom(phone) + (f.open ? panel(f, phone) : '') + '</div><p class="cap"></p></div>';
+}
+var ALL = { eye: true, news: true, pin: true, todo: true };
+var FRAMES = [
+  { t: '1. Bugün (karşılaştırma için)', n: 'Başlığın altında dört ayrı satır var; her biri kendi biçiminde ve kendi düğmeleriyle. İki ayrı kehribar anlam (ziyaretçi uyarısı ve "Sizi bekliyor") aynı alanda. Ölçü her karenin altında yazıyor.', today: true, chips: ALL },
+  { t: '2. Yeni düzen: her şey aynı anda varken', n: 'Tek araç satırı. Solda sekmeler (sayılı), sağda dört rozet: dışarıya açık (kehribar, güvenlik uyarısı olduğu için hep yazılı ve hep görünür), siz yokken (yeni mesaj sayısı, anıldıysanız mavi @), sabitlenen mesaj, sizi bekleyen işler (kehribar yalnız sizden yanıt beklenirken). Dar ekranda yazılar düşer, simge ve sayı kalır. Telefonda sabit rozeti panele girer; sekmeler kaydırılır.', chips: ALL },
+  { t: '3. Kanala döndüğünüzde', n: 'Yeni bir şey olduğunda haber satır açmaz: konuşmanın üstünde yüzen bir hap çıkar ve "Yeni mesajlar" çizgisi okumaya nereden başlayacağınızı gösterir. Hapa basınca ilk okunmamış mesaja gidilir; ✦ özetletir; ✕ ya da kaydırmak hapı kaldırır, sayı rozette kalır. Konuşmanın yüksekliği değişmez.', chips: ALL, pill: true },
+  { t: '4. Rozete basınca: tek panel', n: 'Dört rozet aynı paneli açar; basılan rozetin bölümü üstte gelir (burada "Siz yokken"). Masaüstünde rozetin altında açılan kutu, telefonda alttan açılan sayfa: aynı içerik, tek yapı. Panel konuşmanın üstüne açılır, yerini almaz; dışına basınca kapanır.', chips: ALL, open: 'news' },
+  { t: '5. Sakin kanal', n: 'Söylenecek bir şey yoksa rozet de yoktur: satırda yalnız sekmeler kalır. Sabitlenen mesaj varsa tek rozet olarak durur. Üst alan hiçbir durumda tek satırı geçmez.', chips: { pin: true } }
+];
+var host = document.getElementById('frames');
+function draw() {
+  host.innerHTML = '';
+  FRAMES.forEach(function (f, i) {
+    var el = document.createElement('div'); el.className = 'frame'; el.setAttribute('data-i', i);
+    el.innerHTML = '<h2>' + f.t + '</h2><p class="note">' + f.n + '</p><div class="pair">' + paneHtml(f, false) + paneHtml(f, true) + '</div>';
+    host.appendChild(el);
+  });
+  measure();
+}
+// The height under the head band, and what is left to the conversation.
+function measure() {
+  [].forEach.call(document.querySelectorAll('.pane'), function (p) {
+    var hd = p.querySelector('.chead'), fw = p.querySelector('.flowwrap'), cap = p.parentNode.querySelector('.cap');
+    var top = fw.offsetTop - hd.offsetHeight, left = fw.clientHeight;
+    cap.innerHTML = 'Başlığın altındaki alan: <b class="' + (top > 120 ? 'low' : 'good') + '">' + top + ' px</b> · konuşmaya kalan: <b>' + left + ' px (%' + Math.round(left / p.clientHeight * 100) + ')</b>';
+  });
+}
+document.addEventListener('click', function (e) {
+  var fr = e.target.closest('.frame'); if (!fr) { return; }
+  var f = FRAMES[+fr.getAttribute('data-i')];
+  var ch = e.target.closest('[data-chip]');
+  if (ch) { var k = ch.getAttribute('data-chip'); f.open = f.open === k ? '' : k; draw(); return; }
+  if (e.target.closest('[data-pillx]')) { f.pill = false; draw(); return; }
+  if (f.open && !e.target.closest('.panel')) { f.open = ''; draw(); }
+});
+window.addEventListener('resize', measure);
+document.getElementById('theme').onclick = function (e) {
+  var b = e.target.closest('button'); if (!b) { return; }
+  document.documentElement.setAttribute('data-theme', b.getAttribute('data-t'));
+  [].forEach.call(this.children, function (c) { c.classList.toggle('on', c === b); });
+};
+draw();
+if (location.hash === '#dark') { document.querySelector('[data-t="dark"]').click(); }
+</script>
+</body>
+</html>

@@ -42,7 +42,7 @@ $liveform->add_fields_to_session();
 
 // The billing fields post one value each (the custom billing form's fields are checked by
 // submit_custom_form()).
-pg_liveform_single_values($liveform, array('billing_salutation', 'billing_first_name', 'billing_last_name', 'billing_company', 'billing_address_1', 'billing_address_2', 'billing_city', 'billing_state', 'billing_zip_code', 'billing_country', 'billing_phone_number', 'billing_fax_number', 'billing_email_address', 'custom_field_1', 'custom_field_2', 'opt_in', 'opt_in_displayed', 'opt_in_sms', 'opt_in_sms_shown', 'tax_exempt', 'tax_number', 'tax_office', 'po_number', 'referral_source', 'update_contact'));
+pg_liveform_single_values($liveform, array('billing_salutation', 'billing_first_name', 'billing_last_name', 'billing_company', 'billing_address_1', 'billing_address_2', 'billing_city', 'billing_state', 'billing_zip_code', 'billing_country', 'billing_phone_number', 'billing_fax_number', 'billing_email_address', 'custom_field_1', 'custom_field_2', 'opt_in', 'opt_in_displayed', 'opt_in_sms', 'opt_in_sms_shown', 'tax_exempt', 'tax_number', 'tax_office', 'po_number', 'referral_source', 'update_contact', 'update_contact_displayed'));
 pg_liveform_salutation_values($liveform, array('billing_salutation'));
 
 // The form names this page and the next one by id, each one string. One posted as an array
@@ -251,17 +251,13 @@ if ($liveform->check_form_errors() == false) {
         // starts opted out: an answer of the e-mail box is written below, and
         // only when the buyer lets the contact be updated.
         $query =
-            "INSERT INTO contacts (
-                description,
-                opt_in,
-                user,
-                timestamp)
-            VALUES (
-                '',
-                ?,
-                ?,
-                UNIX_TIMESTAMP())";
-        $result = db_q($query, array(pg_consent_contact_opt_in(false, true, 0), (string) $user_id)) or output_error('Query failed.');
+            "INSERT INTO contacts
+            SET
+                description = '',
+                " . pg_contact_opt_in_sql(false, true, 0) . ",
+                user = ?,
+                timestamp = UNIX_TIMESTAMP()";
+        $result = db_q($query, array((string) $user_id)) or output_error('Query failed.');
         $contact_id = mysqli_insert_id(db::$con);
         $new_contact_id = $contact_id;
 
@@ -318,7 +314,7 @@ if ($liveform->check_form_errors() == false) {
         // The box's answer where the screen drew it; without the box a contact
         // made above starts at 0 and one found keeps its own opt_in.
         $contact_opt_in = pg_consent_contact_opt_in(($liveform->get_field_value('opt_in_displayed') === 'true'), !empty($new_contact_id), $opt_in);
-        $sql_opt_in = ($contact_opt_in !== null) ? ("opt_in = '" . $contact_opt_in . "', ") : '';
+        $sql_opt_in = ($contact_opt_in !== null) ? (pg_contact_opt_in_sql(($liveform->get_field_value('opt_in_displayed') === 'true'), !empty($new_contact_id), $opt_in) . ', ') : '';
 
         $contact_old_email = db_value("SELECT email_address FROM contacts WHERE id = '" . (int) $contact_id . "'");
 
@@ -357,6 +353,11 @@ if ($liveform->check_form_errors() == false) {
             pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('billing_email_address'), true, ((int) $user_id > 0));
         }
 
+        // A no on the drawn box is the address's: its other contacts go off too.
+        if (($contact_opt_in === '0') && ($liveform->get_field_value('opt_in_displayed') === 'true')) {
+            pg_email_keep_opt_out((int) $contact_id, $liveform->get_field_value('billing_email_address'), true);
+        }
+
         pg_email_move_waiting_mail($contact_old_email, $liveform->get_field_value('billing_email_address'));
 
         if (empty($new_contact_id)) {
@@ -368,11 +369,17 @@ if ($liveform->check_form_errors() == false) {
         // refused or left unpaid, and the contact keeps the answer then too.
         pg_consent_log_checkout($liveform->get_field_value('billing_email_address'), $user_id, $contact_id, $liveform->get_field_value('opt_in_displayed'), $ghost, $opt_in,
             pg_consent_checkout_sms_answers($liveform->get_field_value('opt_in_sms_shown'), $ghost, $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('opt_in_sms')));
-    } elseif ($liveform->field_in_session('tax_number')) {
-        // The card is not updated from the billing block, but a card with no
-        // tax number still takes the one typed here: the order keeps none of
-        // its own, and the account its invoice goes to is opened from the card.
-        pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (int) $user_id, empty($new_contact_id));
+    } else {
+        if ($liveform->field_in_session('tax_number')) {
+            // The card is not updated from the billing block, but a card with no
+            // tax number still takes the one typed here: the order keeps none of
+            // its own, and the account its invoice goes to is opened from the card.
+            pg_checkout_fill_contact_tax((int) $contact_id, (string) $liveform->get_field_value('tax_number'), (string) $liveform->get_field_value('tax_office'), (int) $user_id, empty($new_contact_id));
+        }
+
+        // So does a card without a phone, when the form had no "Update my
+        // contact info" box for the buyer to answer.
+        pg_checkout_fill_contact_phone((int) $contact_id, (string) $liveform->get_field_value('billing_phone_number'), $liveform->get_field_value('update_contact_displayed'), (int) $user_id, empty($new_contact_id));
     }
 
     // Announced only now: the row above was created empty and has just been

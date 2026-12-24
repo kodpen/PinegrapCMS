@@ -1091,6 +1091,7 @@ function get_billing_information($properties) {
             <input type="hidden" name="page_id" value="' . $page_id . '">
             <input type="hidden" name="next_page_id" value="' . $next_page_id . '">
             <input type="hidden" name="opt_in_displayed" value="' . $opt_in_displayed_value . '">
+            <input type="hidden" name="update_contact_displayed" value="true">
             <input type="hidden" name="folder_id" value="' . $folder_id_for_default_value . '">';
 
         // If there is at least one rich-text editor field,
@@ -1140,7 +1141,8 @@ function get_billing_information($properties) {
             'submit_button_label' => $submit_button_label,
             'system' => $system));
 
-        $output = $form->prepare($output);
+        $output = pg_checkout_opt_in_marker($form->prepare($output));
+        $output = pg_checkout_update_contact_marker($output);
 
     }
 

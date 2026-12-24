@@ -8876,6 +8876,70 @@
             });
         },
 
+        // A plan of one day whose hours pass midnight ends on the next day, as
+        // the server reads it (plan_night.php): the last day is moved at once
+        // and the line, for under the hours, names it. The day goes back when
+        // the hours no longer pass midnight, unless it was chosen by hand.
+        // whole() tells a plan of whole days; again() runs it after that.
+        night: function (first, last, from, until, whole) {
+            var line = el('div', 'pg-field-help ws-mycal-lasts d-none');
+            var ours = false;
+
+            line.setAttribute('role', 'status');
+
+            function minutes(value) {
+                var part = /^(\d{1,2}):(\d{2})/.exec(value || '');
+
+                return part ? part[1] * 60 + +part[2] : -1;
+            }
+
+            function next(day) {
+                return /^\d{4}-\d{2}-\d{2}$/.test(day) ? new Date(Date.parse(day + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10) : '';
+            }
+
+            function passes() {
+                return !whole() && minutes(from.value) >= 0 && minutes(until.value) >= 0 && minutes(until.value) <= minutes(from.value);
+            }
+
+            function view() {
+                var day = next(first.value);
+                var night = passes() && day !== '';
+
+                if (night && (last.value === '' || last.value === first.value)) {
+                    last.value = day;
+                    ours = true;
+                    dateShown(last);
+                } else if (!night && ours && last.value === day) {
+                    last.value = first.value;
+                    ours = false;
+                    dateShown(last);
+                }
+
+                var said = (night && last.value === day)
+                    ? t('plan_next_day', new Date(day + 'T00:00:00Z').toLocaleDateString(CFG.locale || undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })) : '';
+
+                // Written only when it changed: a status line is read aloud.
+                if (line.textContent !== said) {
+                    line.textContent = said;
+                }
+
+                line.classList.toggle('d-none', !said);
+            }
+
+            // A saved night plan: its last day is the night's.
+            ours = passes() && last.value !== '' && last.value === next(first.value);
+            [first, from, until].forEach(function (control) {
+                control.addEventListener('change', view);
+            });
+            last.addEventListener('change', function () {
+                ours = false;
+                view();
+            });
+            view();
+
+            return { line: line, again: view };
+        },
+
         // Two fields side by side, on every width.
         pair: function () {
             var row = el('div', 'ws-plan-pair');
@@ -22652,7 +22716,7 @@
                             // A variant set: its attributes, a row per variant
                             // and the price each will be written with.
                             var wrap = el('div', 'table-responsive');
-                            var table = el('table', 'table table-sm table-borderless mb-0 ws-change-matrix');
+                            var table = el('table', 'table table-sm table-borderless my-0 ws-change-matrix');
                             var headRow = el('tr');
 
                             field.matrix.head.forEach(function (name, index) {
@@ -36078,6 +36142,13 @@
         var times = part.pair(part.field(t('start_time'), startTime), part.field(t('end_time'), endTime));
         body.appendChild(times);
 
+        function wholeDays() {
+            return allDay.checked || kind.value === 'leave' || kind.value === 'holiday';
+        }
+
+        var night = part.night(start, end, startTime, endTime, wholeDays);
+        body.appendChild(night.line);
+
         // Who: chosen people, a department (a lead or a settings holder),
         // the whole company (a settings holder), as before.
         var scopes = [['people', t('scope_people')]];
@@ -36133,8 +36204,8 @@
         scopeView();
 
         function timeView() {
-            var whole = allDay.checked || kind.value === 'leave' || kind.value === 'holiday';
-            times.classList.toggle('d-none', whole);
+            times.classList.toggle('d-none', wholeDays());
+            night.again();
         }
 
         allDay.addEventListener('change', timeView);
@@ -36753,6 +36824,10 @@
         if (data.picture) {
             section.appendChild(pictureLine(data.picture));
         }
+
+        (data.notices || []).forEach(function (line) {
+            section.appendChild(pictureLine(line));
+        });
 
         toggle.addEventListener('click', function () {
             var opening = form.classList.contains('d-none');

@@ -23,6 +23,7 @@ if (!validate_erp_access($user, 'settings')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/auto_receipts.php');
 include_once('liveform.class.php');
 $liveform = new liveform('erp_settings');
 
@@ -39,7 +40,7 @@ $doc_url = $self_url . (($doc === 'invoice') ? '' : '?doc=' . $doc);
 
 // Every field of the three forms is one value. One posted as an array counts
 // as not given: (string) read it as "Array" and saved that as the template.
-pg_request_single_values(array('rules', 'vat_net_withholding', 'vat_exemption_code', 'late_fee', 'late_fee_rate', 'late_fee_tax_rate', 'efatura_threshold', 'erp_efatura_web_threshold', 'erp_efatura_general_threshold', 'stock_plan', 'stock_plan_safety_days', 'stock_plan_cover_days', 'stock_plan_dead_days', 'reset', 'template'));
+pg_request_single_values(array('rules', 'vat_net_withholding', 'vat_exemption_code', 'late_fee', 'late_fee_rate', 'late_fee_tax_rate', 'remainder', 'erp_remainder_limit', 'efatura_threshold', 'erp_efatura_web_threshold', 'erp_efatura_general_threshold', 'stock_plan', 'stock_plan_safety_days', 'stock_plan_cover_days', 'stock_plan_dead_days', 'reset', 'template'));
 
 // The Site Settings dialog and screens are for role < 3. For them the
 // seller, the accounting rules, the late payment fee and the e-Fatura
@@ -54,9 +55,13 @@ $can_site_settings = ((int) $user['role'] < 3);
 $card_forms = array(
     'rules' => array('#erp_rules', lang('The accounting rules were saved.')),
     'late_fee' => array('#erp_late_fee', lang('The late payment fee terms were saved.')),
+    'remainder' => array('#erp_remainder', lang('The limit for small remainders was saved.')),
     'efatura_threshold' => array('#erp_efatura_threshold', lang('The e-Fatura thresholds were saved.')),
     'stock_plan' => array('#erp_stock_plan', lang('The Stock Planning settings were saved.')),
+    'auto_receipts' => array('#erp_auto_receipts_card', lang('The automatic receipt settings were saved.')),
 );
+
+pg_request_single_values(array('auto_receipts'));
 
 foreach ($card_forms as $card => $card_form) {
 
@@ -73,7 +78,7 @@ foreach ($card_forms as $card => $card_form) {
             go($self_url);
         }
 
-        $saved = erp_settings_cards_save($_POST, array($card));
+        $saved = ($card === 'auto_receipts') ? erp_auto_receipts_save($_POST) : erp_settings_cards_save($_POST, array($card));
 
         if (!$saved['success']) {
             $liveform->mark_error($saved['field'], h($saved['error']));
@@ -239,6 +244,7 @@ $placeholders = array(
         'lines' => lang('The lines of the document; repeat a block with {{#lines}} ... {{/lines}}'),
         'no' => lang('Line number'),
         'description' => lang('Description'),
+        'product_code' => lang('Product ID / SKU'),
         'quantity' => lang('Quantity'),
         'unit' => lang('Unit code'),
         'unit_price' => lang('Unit price'),
@@ -324,6 +330,7 @@ $output_cards = '';
 $output_seller = '';
 $output_seller_title = '';
 $output_late_fee = '';
+$output_remainder = '';
 $output_efatura_threshold = '';
 $output_stock_plan = '';
 $stock_plan_fields = $can_site_settings ? '' : erp_settings_stock_plan_fields();
@@ -341,6 +348,8 @@ if ($stock_plan_fields !== '') {
             </form>';
 }
 
+$output_auto_receipts = $can_site_settings ? '' : erp_auto_receipts_card();
+
 if (!$can_site_settings && erp_late_fee_ready()) {
     $output_late_fee = '
             <form action="erp_settings.php" method="post" id="erp_late_fee" class="card my-7">
@@ -349,6 +358,19 @@ if (!$can_site_settings && erp_late_fee_ready()) {
                 <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Late payment fee') . '</h2>
                 <div class="card-body">
                     ' . erp_settings_late_fee_fields() . '
+                    <div class="mt-5"><button type="submit" class="pg-button pg-button-fill"><i class="bi bi-check2" aria-hidden="true"></i>' . lang('Save') . '</button></div>
+                </div>
+            </form>';
+}
+
+if (!$can_site_settings && erp_remainder_ready()) {
+    $output_remainder = '
+            <form action="erp_settings.php" method="post" id="erp_remainder" class="card my-7">
+                ' . get_token_field() . '
+                <input type="hidden" name="remainder" value="1">
+                <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Small remainders') . '</h2>
+                <div class="card-body">
+                    ' . erp_settings_remainder_fields() . '
                     <div class="mt-5"><button type="submit" class="pg-button pg-button-fill"><i class="bi bi-check2" aria-hidden="true"></i>' . lang('Save') . '</button></div>
                 </div>
             </form>';
@@ -409,6 +431,10 @@ if (!$can_site_settings) {
     foreach (erp_settings_cards_guide() as $guide_card => $guide_entries) {
         $guide_face = pg_accounting_fold_face($guide_card);
         $output_guides .= pg_accounting_guide_drawer($guide_card, (string) ($guide_face['name'] ?? ''), pg_accounting_guide_body($guide_entries));
+    }
+
+    if ($output_auto_receipts !== '') {
+        $output_guides .= pg_accounting_guide_drawer('auto-receipts', lang('Automatic receipts'), pg_accounting_guide_body(erp_auto_receipts_guide()));
     }
 }
 
@@ -471,8 +497,11 @@ echo pg_page_shell(array(
         <div class="col-12 lg:col-8 2xl:col-9 order-1">
 ' . $output_cards . '
 ' . $output_late_fee . '
+' . $output_remainder . '
 ' . $output_efatura_threshold . '
 ' . $output_stock_plan . '
+
+' . $output_auto_receipts . '
 
             <form name="form" id="erp_template" action="erp_settings.php" method="post" class="card my-7">
                 ' . get_token_field() . '

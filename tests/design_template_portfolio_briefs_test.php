@@ -116,7 +116,7 @@ function test_portfolio_brief_pages_and_widgets()
 	foreach ($b['pages'] as $p) $keys[] = $p['key'];
 	pg_assert_same(array(
 		'brief', 'brief_view', 'my_briefs', 'staff_briefs', 'privacy',
-		'email_brief_new', 'email_brief_received', 'email_reply',
+		'email_brief_new', 'email_brief_received', 'email_reply', 'email_comment',
 		'email_new_message', 'email_message_received', 'email_welcome',
 	), $keys, 'the brief pages in order');
 
@@ -207,7 +207,7 @@ function test_portfolio_brief_pages_and_widgets()
 	$known = array_flip(array(
 		'home', 'services', 'process', 'about', 'faq', 'project_new', 'work', 'project',
 		'brief', 'brief_view', 'my_briefs', 'staff_briefs', 'privacy',
-		'email_brief_new', 'email_brief_received', 'email_reply',
+		'email_brief_new', 'email_brief_received', 'email_reply', 'email_comment',
 		'email_new_message', 'email_message_received', 'email_welcome',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'my_account', 'staff', 'blog_new', 'login', 'register', 'forgot_password',
