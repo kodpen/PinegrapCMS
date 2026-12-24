@@ -14,7 +14,7 @@ description: A Workspace channel screen as a whole: header, tabs and the channel
 
 ## Which parts are there? (label on screen, code name)
 - Header: name with its tags, people, search, Channel info, New task, the tour, the ⋯ menu (`workspace-channel-head.md`). Search in this channel, "Only in #channel", reads its discussions too (`workspace-channel-search-scope.md`).
-- Beside the tabs: the channel bar's chips and their panel (Shared outside, While you were away, Pinned message, Waiting for you): `workspace-channel-bar.md`; counts with an empty due date: `workspace-channel-greeting-task-counts.md`.
+- Beside the tabs: the channel bar's chips and their panel (Shared outside, catch-up, pin, Waiting for you): `workspace-channel-bar.md`; counts with an empty due date: `workspace-channel-greeting-task-counts.md`.
 - Messages: grouped lines, the hover bar (reaction, Reply, discussion, Make a task of it, More), the decision tag, the discussion line, Convert to text (`workspace-channel-messages.md`); a reply's box `reply-box-channel.md`; system lines `channel-event-lines-rule.md`.
 - Writing box: one row, Aa for the marks, a phone's tools switch (`workspace-channel-composer.md`).
 - Menu groups, Mark as unread, typing line, Make the owner: `channel-comforts.md`.
@@ -33,5 +33,5 @@ description: A Workspace channel screen as a whole: header, tabs and the channel
 
 ## How is a part added?
 - Into the channel menu only the channel's own settings and actions (`channelMenu()`, `tests/workspace_channel_menu_test.php`); onto the hover bar only through `messageActions()`' `tool` number (`tests/workspace_message_bar_test.php`).
-- Check it at desktop and 390 px, light and dark, against `workspace-channel-screen.md`; access through `ws_can_read_channel()` and its siblings.
+- Check wide and 390 px, light and dark, against `workspace-channel-screen.md`; access through `ws_can_read_channel()` and its siblings.
 - A new tab or panel part gets its own `workspace-channel-<name>.md`, named in the parts above.
