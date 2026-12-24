@@ -16,5 +16,6 @@ description: How many event subscriptions one application may hold (50, 409 too_
 - Architect (2026-12-24): refused rather than answered with the first one, whose secret is shown once; the id lets an application that subscribes at every start go on with it. Subscriptions that exist stay; one that is `disabled` or was removed does not count, a `failing` one does. The refusal only ever names one of the application's own.
 - `api_webhook_hold_new()` (`includes/api/resources/webhooks.php`), called above `api_webhook_store()` by `POST /webhooks` and the panel's "New subscription", takes a lock per application, so a retry that overlaps the first call is refused too. It is asked before the limit's refusal is given.
 - With an Idempotency-Key the repeated call gets the first answer, secret included, before any of this runs.
-- Not checked: `POST /webhooks/{id}/update` and the panel's resume, which can still make two alike by moving an address or switching one back on.
+- A change is held to the same rule: `POST /webhooks/{id}/update` (address, events, group, `active`), `POST /webhooks/{id}/retry` of a stopped one, and the panel's resume and Retry. Before, moving an address or switching one back on still made two alike.
+- Two that are alike already stay: a save that makes no new pair passes, and nothing is deleted.
 - Test: `api_webhook_repeat_test.php`.
