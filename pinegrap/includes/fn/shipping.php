@@ -745,6 +745,11 @@ function pg_shipment_prune($ship_to_id, $numbers, $shown = null)
  * parcel added after the address was delivered is stamped without a second
  * announcement, and a parcel's first arrival time is never moved.
  *
+ * A parcel sent long after the goods (pg_shipment_later_ids(): a repaired
+ * piece going back) arrives alone: the goods' own parcels keep that nobody
+ * recorded their arrival, and nothing is announced, since the order was
+ * delivered in its day.
+ *
  * An address with no parcel number (sent without tracking) has no row to keep
  * the record on; there the caller's own guard decides ($opts['first']: the
  * delivery date it has just written was not there before).
@@ -798,6 +803,9 @@ function pg_shipment_delivered($ship_to_id, $time, $opts = array())
 
         if ((int) $parcels['parcels'] > 0) {
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_later.php');
+            $later = pg_shipment_later_ids(pg_shipment_later_parcels($ship_to_id));
+
             db("UPDATE shipping_tracking_numbers
                 SET
                     status = 'delivered',
@@ -806,11 +814,12 @@ function pg_shipment_delivered($ship_to_id, $time, $opts = array())
                 WHERE
                     (ship_to_id = '" . $ship_to_id . "')
                     AND (TRIM(number) != '')
-                    AND (delivered_at = 0)");
+                    AND (delivered_at = 0)"
+                    . ($later ? " AND (id IN (" . implode(',', $later) . "))" : ''));
 
             // Of two calls that both read "nothing arrived yet", only the one
             // whose update changed the rows gets here with a count.
-            $announce = (mysqli_affected_rows(db::$con) > 0) && ((int) $parcels['delivered'] === 0);
+            $announce = (mysqli_affected_rows(db::$con) > 0) && ((int) $parcels['delivered'] === 0) && !$later;
 
         }
 

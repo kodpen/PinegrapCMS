@@ -310,6 +310,18 @@ if ($_POST) {
 
 			$liveform->add_notice(lang('Saved.'));
 
+			$queued_again = mp_matches_send_again($account, array(
+				'status'     => $status,
+				'push_stock' => !empty($_POST['push_stock']),
+				'push_price' => !empty($_POST['push_price'])
+			) + $account);
+
+			if ($queued_again) {
+
+				$liveform->add_notice(lang(array('string' => '{var:1} product(s) queued. They go out on the next run.', 'vars' => array(pg_format_number($queued_again, 0)))));
+
+			}
+
 			if ($mp_pricing !== null) {
 
 				// Left at its defaults with no rule, the tab keeps no row: the

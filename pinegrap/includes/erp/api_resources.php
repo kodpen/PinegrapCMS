@@ -167,6 +167,35 @@ function erp_api_account_select()
     return "SELECT a.*, a.updated_at AS _sort FROM erp_accounts a";
 }
 
+/**
+ * What an account owes in its own currency. The stored balance_fc counts only
+ * the movements made in that currency; for an account kept in the home
+ * currency the ledger's balance is that figure, whatever its money came in.
+ * Pure.
+ *
+ * @param array  $row   erp_accounts row (currency, balance, balance_fc)
+ * @param string $base  erp_base_currency()
+ * @return int  Kurus, signed
+ */
+function erp_api_account_balance_fc($row, $base)
+{
+    $currency = strtoupper(trim((string) $row['currency']));
+
+    return (int) ((($currency === '') || ($currency === $base)) ? $row['balance'] : $row['balance_fc']);
+}
+
+/**
+ * The accounts with_balance asks for: a balance, or for one kept in another
+ * currency an own-currency figure beside a zero balance. Pure.
+ *
+ * @param string $base  erp_base_currency()
+ * @return string
+ */
+function erp_api_accounts_with_balance_sql($base)
+{
+    return "(a.balance <> 0 OR (a.balance_fc <> 0 AND a.currency NOT IN ('', '" . escape($base) . "')))";
+}
+
 function erp_api_account_present($row)
 {
     return array(
@@ -188,7 +217,7 @@ function erp_api_account_present($row)
         ),
         'currency' => (string) $row['currency'],
         'balance' => api_money($row['balance']),
-        'balance_fc' => api_money($row['balance_fc']),
+        'balance_fc' => api_money(erp_api_account_balance_fc($row, erp_base_currency())),
         'contact_id' => (int) $row['contact_id'],
         'payment_days' => (int) ($row['payment_days'] ?? 0),
         'credit_limit' => api_money($row['credit_limit'] ?? 0),
@@ -242,7 +271,7 @@ function erp_api_accounts_list($params)
 
     if (isset($params['search']) && ($params['search'] !== '')) {
         $search = escape(escape_like($params['search']));
-        $where[] = "(a.title LIKE '%" . $search . "%' OR a.tax_number LIKE '%" . $search . "%' OR a.email LIKE '%" . $search . "%')";
+        $where[] = "(a.title LIKE '%" . $search . "%' OR a.tax_number LIKE '%" . $search . "%' OR a.email LIKE '%" . $search . "%'" . pg_phone_search_or_sql(array('a.phone'), $params['search']) . ")";
     }
 
     if (isset($params['kind'])) {
@@ -264,7 +293,7 @@ function erp_api_accounts_list($params)
     }
 
     if (!empty($params['with_balance'])) {
-        $where[] = "(a.balance <> 0 OR a.balance_fc <> 0)";
+        $where[] = erp_api_accounts_with_balance_sql(erp_base_currency());
     }
 
     if (isset($params['updated_since'])) {

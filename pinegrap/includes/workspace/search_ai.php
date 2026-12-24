@@ -571,7 +571,8 @@ function ws_search_ai_product_sql($query, $filter, $limit, $offset = 0, $live = 
  * or exported, never a cart or a cancelled order) placed in the range;
  * the most spent or the most orders first. Pure but for escaping.
  *
- * @param string $query  a word of the contact's name, company or e-mail
+ * @param string $query  a word of the contact's name, company or e-mail, or a phone
+ *                       number
  * @param array  $filter ws_search_ai_shop_filter()'s filter
  * @param int    $limit
  * @param int    $offset the rows of the pages read before
@@ -590,7 +591,8 @@ function ws_search_ai_customer_sql($query, $filter, $limit, $offset = 0, $total 
         $join = ' JOIN contacts c ON c.id = o.contact_id';
         $where[] = "(c.first_name LIKE '%" . $like . "%' OR c.last_name LIKE '%" . $like . "%'"
             . " OR CONCAT(c.first_name, ' ', c.last_name) LIKE '%" . $like . "%'"
-            . " OR c.company LIKE '%" . $like . "%' OR c.email_address LIKE '%" . $like . "%')";
+            . " OR c.company LIKE '%" . $like . "%' OR c.email_address LIKE '%" . $like . "%'"
+            . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $query) . ")";
     }
 
     $times = ws_search_ai_range_times((string) ($filter['from'] ?? ''), (string) ($filter['to'] ?? ''));

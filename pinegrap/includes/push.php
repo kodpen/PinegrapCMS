@@ -990,6 +990,16 @@ function pg_push_queue_run($budget_seconds = 10)
 	$now = time();
 	$woken = 0;
 
+	// Banners held for a day off that is not one any more (ws_push_held_look()).
+	// Asked only while a Workspace banner waits.
+	if ((int) db_value("SELECT COUNT(*) FROM push_queue WHERE source = 'ws' AND send_after > '" . $now . "'") > 0) {
+		require_once(dirname(__FILE__) . '/workspace/bootstrap.php');
+
+		if (ws_ready()) {
+			ws_push_held_look($now);
+		}
+	}
+
 	$due = db_items("SELECT user_id, MIN(id) AS first_id, COUNT(*) AS items
 		FROM push_queue
 		WHERE send_after <= '" . $now . "'

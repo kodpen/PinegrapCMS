@@ -119,6 +119,19 @@ function pg_mailchimp_order_status_sql()
 }
 
 /**
+ * Whether an order's customer can be sent: MailChimp knows a customer by the
+ * address, so orders without one would all be one customer, whom it refuses.
+ * Pure.
+ *
+ * @param mixed $email_address the account's address, else the order's
+ * @return bool
+ */
+function pg_mailchimp_customer_sendable($email_address)
+{
+    return is_scalar($email_address) && (trim((string) $email_address) !== '');
+}
+
+/**
  * Whether MailChimp refused one product, group or variant (400): the row is
  * passed over and the run goes on. A refused key, a server error or a
  * timeout is no answer about the row and stops the run. Pure.

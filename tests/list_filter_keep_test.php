@@ -51,5 +51,5 @@ function test_list_filter_keep_cheque_filters_keep_the_search()
 // bucket forces the view back to "Open", so "All" could never be picked.
 function test_list_filter_keep_invoice_due_date_keeps_the_view()
 {
-	pg_assert_same(array('edoc', 'direction', 'account_id', 'as_of', 'closed'), list_filter_keep_test_names('erp_invoices.php', 'filter'), 'Due date filter keeps the e-Document view, the direction, the account, the as-of date and the view of the wrongly closed');
+	pg_assert_same(array('edoc', 'direction', 'account_id', 'as_of', 'closed', 'search'), list_filter_keep_test_names('erp_invoices.php', 'filter'), 'Due date filter keeps the e-Document view, the direction, the account, the as-of date the view of the wrongly closed and the search');
 }

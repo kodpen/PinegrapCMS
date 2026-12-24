@@ -16431,6 +16431,8 @@
 
                         self.leaveEnd();
                         target.scrollIntoView({ block: 'center' });
+                    } else {
+                        self.messageGone(messageId);
                     }
                 } else {
                     self.scrollToEnd();
@@ -16495,6 +16497,31 @@
 
                 self.drawEmptyCenter();
             });
+        },
+
+        // The channel was opened at a message it does not draw: an address
+        // kept in an e-mail or a note, its message deleted since. It says so
+        // and stands at the place the message had. A message that is there
+        // but drawn inside another (a file of a group) says nothing.
+        messageGone: function (messageId) {
+            var message = this.findMessage(messageId);
+
+            if (message && !message.deleted) {
+                return;
+            }
+
+            toast(t('pal_message_gone'), 'warning');
+
+            for (var i = this.messages.length - 1; i >= 0; i--) {
+                var node = (this.messages[i].id < messageId)
+                    ? this.center.querySelector('[data-ws-message="' + this.messages[i].id + '"]') : null;
+
+                if (node) {
+                    this.leaveEnd();
+                    node.scrollIntoView({ block: 'center' });
+                    return;
+                }
+            }
         },
 
         guestBar: function (channel) {
@@ -37289,6 +37316,30 @@
 
         // ── the first page's extras: channels, counts, closed channels ──
 
+        // Those who decided something and have left the team since, under
+        // the team in the Person filter.
+        function drawLeftPeople(people) {
+            var group = personSelect.querySelector('optgroup');
+
+            if (group) {
+                group.remove();
+            }
+
+            if (people.length) {
+                group = el('optgroup');
+                group.label = t('tl_left_group');
+                people.forEach(function (person) {
+                    var option = el('option', '', person.name);
+
+                    option.value = person.id;
+                    group.appendChild(option);
+                });
+                personSelect.appendChild(group);
+            }
+
+            personSelect.value = String(state.person_id);
+        }
+
         function drawChannels(channels) {
             clear(channelSelect);
             channelSelect.appendChild(el('option', '', t('tl_all_channels')));
@@ -37616,6 +37667,7 @@
                     clear(list);
                     day = { key: '', list: null };
                     drawChannels(data.channels || []);
+                    drawLeftPeople(data.left_people || []);
                     drawSide(data.channels || []);
                     drawSummary(data);
                     drawHidden(data.hidden || []);

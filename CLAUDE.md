@@ -227,9 +227,9 @@ database; run the ones your change touches and the tests of your area:
 `check_audit_rules.php`, `check_copies.php`, `check_bs6.php --strict`, `check_look.php`,
 `build_js.php` and `build_css.php` (to try, never committed),
 `build_code_editor.php --check`, `memory_index.php --files` (all under
-`tools/`, run with `php`), and `bash tools/static_analysis.sh` (PHPStan
-level 0 + PHP 7.1 compatibility; a guarded newer API gets a `phpcs:ignore`
-with the reason, never a baseline entry).
+`tools/`, run with `php`), and `bash tools/static_analysis.sh` (PHPStan, PHP
+7.1 compatibility; a guarded newer API gets a `phpcs:ignore` with the reason,
+no baseline entry). On a PR it and `lint.php` read the changed files alone.
 
 `git push` runs the fast checks first (`tools/pre_push.sh`); if your context
 lacks the line "git push runs tools/pre_push.sh first", run

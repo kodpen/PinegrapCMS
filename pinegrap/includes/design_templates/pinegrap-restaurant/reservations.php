@@ -608,8 +608,8 @@ $not_before_today = array('rules' => array('min_date' => 'today'));
 $reservation_widgets = array(
 
     // The reservation request: the fields are the page's form. The menu,
-    // the event, the time and the occasion start with what a link sends
-    // (?tasting=, ?event=, ?time=, ?occasion=). The Status is the front of
+    // the event, the day, the time and the occasion start with what a link
+    // sends (?tasting=, ?event=, ?day=, ?time=, ?occasion=). The Status is the front of
     // house's (office use only): every request starts as Request received.
     'reservation_form' => array(
         'page'   => 'reserve',
@@ -618,8 +618,8 @@ $reservation_widgets = array(
         'tree'   => $widget_root(array(
             $form_step(1, lang('Your table')),
             $row(array(
-                $col(array($field('rt-rs-date', lang('Date'), $input('rt-rs-date', 'date', 'reservation_date', 'off', true, $not_before_today))), '4'),
-                $col(array($field('rt-rs-time', lang('Hour'), $select('rt-rs-time', 'time', lang('Choose a time…'), $time_choices, true, '', array('url_param' => 'time')))), '4'),
+                $col(array($field('rt-rs-date', lang('Date'), $input('rt-rs-date', 'date', 'reservation_date', 'off', true, array_merge($not_before_today, array('url_param' => 'day'))))), '4'),
+                $col(array($field('rt-rs-time', lang('Hour'), $select('rt-rs-time', 'time', lang('Choose a time…'), array_merge($time_choices, array($event_time_choice)), true, '', array('url_param' => 'time')))), '4'),
                 $col(array($field('rt-rs-guests', lang('Guests'), $select('rt-rs-guests', 'guests', lang('How many?'), $guest_choices, true))), '4'),
             ), '3'),
             $para(lang('Lunch from Friday to Sunday, dinner from Tuesday to Saturday; we are closed on Monday.'), 'form-text mt-n2 mb-3'),
@@ -627,7 +627,11 @@ $reservation_widgets = array(
                 $col(array($field('rt-rs-tasting', lang('Menu'), $select('rt-rs-tasting', 'tasting', '', $tasting_choices, false, $tasting_choices[0], array('url_param' => 'tasting')))), '6'),
                 $col(array($field('rt-rs-occasion', lang('Occasion'), $select('rt-rs-occasion', 'occasion', '', $occasion_choices, false, $occasion_choices[0], array('url_param' => 'occasion')))), '6'),
             ), '3'),
-            $field('rt-rs-event', lang('Event'), $input('rt-rs-event', 'text', 'event', 'off', false, array('url_param' => 'event')), 'mb-3',
+            $field('rt-rs-event', lang('Event'), $input('rt-rs-event', 'text', 'event', 'off', false, array(
+                    'url_param' => 'event',
+                    // An hour left to the event says nothing without its name.
+                    'rules'     => array('required_when' => array('field' => 'time', 'answers' => array($event_time_choice))),
+                )), 'mb-3',
                 lang('Coming for one of our events? Its name is filled in from the event page.')),
             $field('rt-rs-seating', lang('Seating'), $select('rt-rs-seating', 'seating', '', $seating_choices, false, $seating_choices[0])),
             $field('rt-rs-notes', lang('Allergies and wishes'), $textarea('rt-rs-notes', 'notes', 3, false), 'mb-3',

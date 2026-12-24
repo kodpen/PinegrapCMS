@@ -140,9 +140,10 @@ function merge_train_docs_only(array $paths)
 	return true;
 }
 
-// The CI jobs that only write a line to the agent channel. They run with
-// continue-on-error and gate nothing, but a queued one keeps its check run
-// unfinished for as long as GitHub leaves it waiting.
+// Two CI jobs that only wrote a line to the agent channel. The workflows have
+// them no more, but a head checked before still carries their runs; they gate
+// nothing, and a queued one stays unfinished for as long as GitHub leaves it
+// waiting.
 function merge_train_report_jobs()
 {
 	return array(

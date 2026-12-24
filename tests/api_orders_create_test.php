@@ -235,6 +235,9 @@ function test_api_orders_create_refusal_names_product()
 // moment, not a fault in the lines: 503 to try again, not 422 on items.
 function test_api_orders_create_number_refusal_is_503()
 {
+	$out = api_local_sale_refusal(array('line_errors' => array(), 'field' => '', 'code' => 'busy', 'message' => 'Another sale is being completed. Try again.'), array(), 'cash');
+	pg_assert_same(503, $out['status'], 'another sale still running: try again');
+
 	$out = api_local_sale_refusal(array('line_errors' => array(), 'field' => '', 'code' => 'order_number', 'message' => 'The order number could not be taken. Try again.'), array(), 'cash');
 	pg_assert_same(503, $out['status']);
 	pg_assert_same('service_unavailable', $out['code']);

@@ -8,11 +8,11 @@
  * notes, the files posted in channels and the records a tag may point at,
  * and the answer comes back in groups of a few lines each.
  *
- * Each group asks the function its own screen asks - ws_message_search(),
- * ws_tasks_list(), ws_notes_list(), ws_ref_search(), ws_channels_for() - so
- * whatever decides who may see what there decides it here too. The decisions
- * and the files have no search of their own: they are read the way
- * ws_message_search() reads messages, newest first, each one kept only when
+ * Each group asks the function its own screen asks - ws_tasks_list(),
+ * ws_notes_list(), ws_ref_search(), ws_channels_for() - so whatever decides
+ * who may see what there decides it here too. The messages, the decisions and
+ * the files are read the way ws_message_search() reads messages
+ * (ws_message_readable_rows()), newest first, each one kept only when
  * its channel is open to the reader (ws_can_read_channel()), and without the
  * ones the reader deleted for themselves.
  *
@@ -36,6 +36,11 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * Lines per group unless the screen asks for fewer.
  */
 define('WS_PALETTE_LIMIT', 8);
+
+/**
+ * The most lines one group gives when it is asked for alone ("Show more").
+ */
+define('WS_PALETTE_MOST', 500);
 
 /**
  * The groups of an answer, in the order they are shown.
@@ -73,6 +78,44 @@ function ws_palette_mode($q)
     }
 
     return array('mode' => 'all', 'query' => $q);
+}
+
+/**
+ * What a text column is searched in: the column itself and, for more than
+ * one word, the column as a line of the answer reads it. A line end, a
+ * doubled blank or a bold mark between two words is not seen there, so words
+ * that stand next to each other on the screen are found together. Pure.
+ *
+ * @param string $column a column name the caller wrote, never input
+ * @param string $query
+ * @return string[] SQL expressions
+ */
+function ws_palette_text_columns($column, $query)
+{
+    if (!preg_match('/\S\s+\S/u', (string) $query)) {
+        return array($column);
+    }
+
+    $line = "REPLACE(REPLACE(REPLACE(" . $column . ", '**', ''), CHAR(13), ' '), CHAR(10), ' ')";
+
+    // Twice: a blank line with its two line ends is up to four blanks.
+    return array($column, "REPLACE(REPLACE(" . $line . ", '  ', ' '), '  ', ' ')");
+}
+
+/**
+ * The condition that finds the words in a message's text, the Turkish i
+ * folded (ws_text_like_sql()), over line ends and bold marks too.
+ *
+ * @param string      $column  a column name the caller wrote, never input
+ * @param string      $query
+ * @param string|null $charset as for ws_text_like_sql()
+ * @return string parenthesised SQL condition
+ */
+function ws_palette_text_sql($column, $query, $charset = null)
+{
+    return '(' . implode(' OR ', array_map(function ($expression) use ($query, $charset) {
+        return ws_text_like_sql($expression, $query, $charset);
+    }, ws_palette_text_columns($column, $query))) . ')';
 }
 
 /**
@@ -266,7 +309,8 @@ function ws_palette_message_items($viewer, $rows, $type, $query)
 }
 
 /**
- * The channels whose name or subject holds the words.
+ * The channels whose name or subject holds the words: the open ones, then
+ * the archived ones, each of those saying so.
  *
  * @param array  $viewer
  * @param string $query
@@ -278,7 +322,11 @@ function ws_palette_channels($viewer, $query, $limit)
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
     $out = array();
 
-    foreach (ws_channels_for($viewer) as $channel) {
+    $channels = array_merge(ws_channels_for($viewer), array_map(function ($channel) {
+        return array('_archived' => true) + $channel;
+    }, ws_channels_for($viewer, true)));
+
+    foreach ($channels as $channel) {
         if (!ws_text_contains($channel['name'], $query) && !ws_text_contains($channel['topic'], $query)) {
             continue;
         }
@@ -287,7 +335,10 @@ function ws_palette_channels($viewer, $query, $limit)
             'type'       => 'channel',
             'id'         => (int) $channel['id'],
             'title'      => (string) $channel['name'],
-            'sub'        => ws_palette_snippet((string) $channel['topic'], $query, 90),
+            'sub'        => implode(' · ', array_filter(array(
+                !empty($channel['_archived']) ? lang('Archived channel') : '',
+                ws_palette_snippet((string) $channel['topic'], $query, 90),
+            ), 'strlen')),
             'date'       => ($channel['last_message_at'] > 0) ? ws_time_label($channel['last_message_at']) : '',
             'icon'       => (string) $channel['icon'],
             'badge'      => (string) $channel['icon_badge'],
@@ -305,7 +356,23 @@ function ws_palette_channels($viewer, $query, $limit)
 }
 
 /**
- * The tasks whose title holds the words, of those the person may see
+ * The task a search asks for by its number, as the screens write it: "T-41",
+ * in the language of the screen or in English, since a number copied into an
+ * e-mail keeps the letter it was written with. Pure but for the language.
+ *
+ * @param string $query
+ * @return int 0 when the words are no task number
+ */
+function ws_task_number_asked($query)
+{
+    $letters = array_unique(array('T', 'G', 'A', lang('T')));
+
+    return preg_match('/^(?:' . implode('|', array_map('preg_quote', $letters)) . ')-([1-9][0-9]{0,8})$/iu', trim((string) $query), $match) ? (int) $match[1] : 0;
+}
+
+/**
+ * The tasks whose title holds the words, and the task whose number was typed
+ * before them, of those the person may see
  * (ws_tasks_list() asks ws_can_see_task() of each).
  *
  * @param array  $viewer
@@ -316,15 +383,34 @@ function ws_palette_channels($viewer, $query, $limit)
  */
 function ws_palette_tasks($viewer, $query, $channel_id, $limit)
 {
-    // More rows than lines: the list drops the tasks the person may not see
-    // after reading them.
-    $tasks = ws_tasks_list($viewer, array(
-        'scope'      => ((int) $channel_id > 0) ? 'channel' : 'all',
-        'channel_id' => (int) $channel_id,
-        'status'     => 'all',
-        'search'     => $query,
-        'limit'      => max($limit, 40),
-    ));
+    $number = ws_task_number_asked($query);
+    $tasks = array();
+    $after = null;
+
+    if ($number > 0) {
+        $tasks = ws_tasks_list($viewer, array(
+            'scope'      => ((int) $channel_id > 0) ? 'channel' : 'all',
+            'channel_id' => (int) $channel_id,
+            'status'     => 'all',
+            'ids'        => array($number),
+        ));
+    }
+
+    // The list drops the tasks the person may not see after reading them: it
+    // is read on from where it ended until there are lines enough.
+    do {
+        $tasks = array_merge($tasks, ws_tasks_list($viewer, array(
+            'scope'      => ((int) $channel_id > 0) ? 'channel' : 'all',
+            'channel_id' => (int) $channel_id,
+            'status'     => 'all',
+            'search'     => $query,
+            'limit'      => max($limit, 40),
+            'after'      => $after,
+        ), $after));
+    } while (!empty($after) && (count($tasks) < $limit));
+
+    // The one typed by its number may hold it in its title too.
+    $tasks = array_values(array_column($tasks, null, 'id'));
 
     $channels = array();
     $out = array();
@@ -742,6 +828,23 @@ function ws_palette_creates($viewer, $query)
 }
 
 /**
+ * A group of the answer, cut to the lines asked for. Pure.
+ *
+ * @param string  $key
+ * @param array   $head  title, icon
+ * @param array[] $items one more than $limit when others follow
+ * @param int     $limit
+ * @return array key, title, icon, items, more (others follow)
+ */
+function ws_palette_group($key, $head, $items, $limit)
+{
+    return array('key' => $key) + $head + array(
+        'items' => array_slice($items, 0, $limit),
+        'more'  => (count($items) > $limit),
+    );
+}
+
+/**
  * One search, every group the person may see.
  *
  * @param array  $viewer
@@ -749,13 +852,15 @@ function ws_palette_creates($viewer, $query)
  * @param array  $options channel_id (only in that channel), types (the groups to ask), limit,
  *                        record_kinds (the kinds of record that may be looked in;
  *                        every kind the person may tag when left out)
- * @return array mode, query, groups (key, title, icon, items)
+ * @return array mode, query, groups (key, title, icon, items, more)
  */
 function ws_palette_search($viewer, $q, $options = array())
 {
     $read = ws_palette_mode(mb_substr((string) $q, 0, 200));
     $query = $read['query'];
-    $limit = max(1, min(20, (int) ($options['limit'] ?? WS_PALETTE_LIMIT)));
+    $types = array_values(array_intersect(array_keys(ws_palette_groups()), array_map('strval', (array) ($options['types'] ?? array()))));
+    // One group alone may be read far down; every group at once may not.
+    $limit = max(1, min(((count($types) === 1) || ($read['mode'] !== 'all')) ? WS_PALETTE_MOST : 20, (int) ($options['limit'] ?? WS_PALETTE_LIMIT)));
     $channel_id = (int) ($options['channel_id'] ?? 0);
     $record_kinds = isset($options['record_kinds']) ? array_map('strval', (array) $options['record_kinds']) : null;
     $known = ws_palette_groups();
@@ -768,7 +873,7 @@ function ws_palette_search($viewer, $q, $options = array())
     }
 
     if ($read['mode'] === 'people') {
-        $out['groups'][] = array('key' => 'people', 'title' => lang('People'), 'icon' => 'bi-people', 'items' => ws_palette_people($viewer, $query, (int) ($options['here'] ?? $channel_id), $limit));
+        $out['groups'][] = ws_palette_group('people', array('title' => lang('People'), 'icon' => 'bi-people'), ws_palette_people($viewer, $query, (int) ($options['here'] ?? $channel_id), $limit + 1), $limit);
 
         return $out;
     }
@@ -783,7 +888,7 @@ function ws_palette_search($viewer, $q, $options = array())
         $asked = ws_palette_record_type(ws_ref_types($viewer), $query);
 
         if (mb_strlen($asked['query']) >= (($asked['type'] !== '') ? 1 : 2)) {
-            $out['groups'][] = array('key' => 'records') + $known['records'] + array('items' => ws_palette_records($viewer, $asked['query'], $limit, $asked['type'], $record_kinds));
+            $out['groups'][] = ws_palette_group('records', $known['records'], ws_palette_records($viewer, $asked['query'], $limit + 1, $asked['type'], $record_kinds), $limit);
         }
 
         return $out;
@@ -792,8 +897,6 @@ function ws_palette_search($viewer, $q, $options = array())
     if (mb_strlen($query) < 2) {
         return $out;
     }
-
-    $types = array_values(array_intersect(array_keys($known), array_map('strval', (array) ($options['types'] ?? array()))));
 
     if (empty($types)) {
         $types = array_keys($known);
@@ -806,63 +909,46 @@ function ws_palette_search($viewer, $q, $options = array())
 
     $like = e(escape_like($query));
 
+    // One line more than shown is read, to know whether others follow.
+    $read_limit = $limit + 1;
+
     foreach ($types as $key) {
         $items = array();
 
         switch ($key) {
             case 'channels':
-                $items = ws_palette_channels($viewer, $query, $limit);
+                $items = ws_palette_channels($viewer, $query, $read_limit);
                 break;
 
             case 'messages':
-                // The decisions have their own group.
-                $rows = array();
-
-                foreach (ws_message_search($viewer, $query, $channel_id) as $message) {
-                    if ($message['kind'] !== 'decision') {
-                        $rows[] = (int) $message['id'];
-                    }
-
-                    if (count($rows) >= $limit) {
-                        break;
-                    }
-                }
-
-                if (!empty($rows)) {
-                    $found = array();
-
-                    foreach ((array) db_items("SELECT * FROM ws_messages WHERE id IN (" . implode(',', $rows) . ") ORDER BY id DESC") as $row) {
-                        $row['_channel'] = ws_channel($row['channel_id']);
-                        $found[] = $row;
-                    }
-
-                    $items = ws_palette_message_items($viewer, $found, 'message', $query);
-                }
+                // The decisions have their own group. A voice message is
+                // found by its transcript too.
+                $items = ws_palette_message_items($viewer, ws_palette_message_rows($viewer, "kind <> 'decision' AND (" . ws_palette_text_sql('body', $query) . ws_voice_search_or($like) . ')', $channel_id, $read_limit), 'message', $query);
                 break;
 
             case 'decisions':
-                $items = ws_palette_message_items($viewer, ws_palette_message_rows($viewer, "kind = 'decision' AND " . ws_text_like_sql('body', $query), $channel_id, $limit), 'decision', $query);
+                $items = ws_palette_message_items($viewer, ws_palette_message_rows($viewer, "kind = 'decision' AND " . ws_palette_text_sql('body', $query), $channel_id, $read_limit), 'decision', $query);
                 break;
 
             case 'tasks':
-                $items = ws_palette_tasks($viewer, $query, $channel_id, $limit);
+                $items = ws_palette_tasks($viewer, $query, $channel_id, $read_limit);
                 break;
 
             case 'notes':
-                $items = ws_palette_notes($viewer, $query, $limit);
+                $items = ws_palette_notes($viewer, $query, $read_limit);
                 break;
 
             case 'files':
-                $items = ws_palette_message_items($viewer, ws_palette_message_rows($viewer, "file_id > 0 AND (" . ws_text_like_sql('file_name', $query) . ' OR ' . ws_text_like_sql('body', $query) . ws_voice_search_or($like) . ')', $channel_id, $limit), 'file', $query);
+                $items = ws_palette_message_items($viewer, ws_palette_message_rows($viewer, "file_id > 0 AND (" . ws_text_like_sql('file_name', $query) . ' OR ' . ws_palette_text_sql('body', $query) . ws_voice_search_or($like) . ')', $channel_id, $read_limit), 'file', $query);
                 break;
 
             case 'records':
-                $items = ws_palette_records($viewer, $query, $limit, '', $record_kinds);
+                $items = ws_palette_records($viewer, $query, $read_limit, '', $record_kinds);
                 break;
         }
 
         if (!empty($items)) {
-            $out['groups'][] = array('key' => $key) + $known[$key] + array('items' => $items);
+            $out['groups'][] = ws_palette_group($key, $known[$key], $items, $limit);
         }
     }
 
@@ -902,6 +988,9 @@ function ws_palette_js_strings()
         'pal_hint'        => lang('↑ ↓ to move, Enter to open, Shift+Enter for a person\'s account, Esc to close'),
         'pal_no_composer' => lang('Commands are written in a channel\'s writing box: open a channel first.'),
         'pal_profile'     => lang('Open the account'),
+        'pal_more'        => lang('Show more'),
+        'pal_more_end'    => ws_js_template('The first {var:1} are listed. Add a word to find the rest.', 1),
+        'pal_message_gone' => lang('The message this link points at is no longer here. The conversation opens at its place.'),
         'pal_count'       => ws_js_template('{var:1} found', 1),
     );
 

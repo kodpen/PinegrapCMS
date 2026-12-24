@@ -31,6 +31,6 @@ module: contacts
 
 ## What does the erasure do with a run about the erased person?
 - Nothing (`erase` `none`: Workspace records are not reached, `core/personal-data-erasure.md`). The contact is deleted, so an open run finds nobody when it goes on: nothing is sent to the record's person and the contact group box fails.
-- The name and what the event carried stay in the run's context until the run is swept, 30 days after it ended.
+- The name and what the event carried stay in the run's context until the run is swept, 30 days after it ended; in the queue of starts until 30 days after the start (`ws_flow_starts_sweep()`). A run that waits keeps them as long as it waits (#19189).
 
 Related: docs/memory/core/contact-holders.md, docs/memory/workspace/workspace-flows-leave.md, docs/memory/workspace/workspace-flows-runner.md

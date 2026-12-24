@@ -135,6 +135,7 @@ function test_submitted_form_import_heading_never_fills_an_information_block()
 	$text = array('id' => '5', 'name' => 'city', 'type' => 'text box');
 
 	pg_assert_same(null, pg_submitted_form_import_field(array($info), 'notice'), 'an information block takes no column');
+	pg_assert_same(null, pg_submitted_form_import_field(array(array('id' => '5', 'name' => 'sign', 'type' => 'signature')), 'sign'), 'nor does a signature: the export names its file, which signs nothing');
 	pg_assert_same($text, pg_submitted_form_import_field(array($text), 'city'), 'a field does');
 	pg_assert_same(null, pg_submitted_form_import_field(array(), 'city'), 'no field of that name');
 	pg_assert_true(strpos(submitted_form_import_test_map_source(), 'pg_submitted_form_import_field($matches, $field_name)') !== false, 'the screen picks the field through pg_submitted_form_import_field()');
