@@ -478,12 +478,6 @@ function get_shopping_cart_content($properties) {
                         }
                     }
                     
-                    if ($name) {
-                        $output_name = h($name) . ' - ';
-                    } else {
-                        $output_name = '';
-                    }
-                    
                     // if product's selection type is not donation, then prepare to output price
                     if ($selection_type != 'donation') {
                         // assume that the product is not discounted, until we find out otherwise
@@ -502,7 +496,7 @@ function get_shopping_cart_content($properties) {
                         $output_price = '';
                     }
                     
-                    $output_label = $output_name . h($short_description) . $output_price;
+                    $output_label = h(pg_product_pair_name($name, $short_description)) . $output_price;
                     
                     // if the product is out of stock then add message to label
                     if (
@@ -1960,12 +1954,6 @@ function get_shopping_cart_content($properties) {
                     
                     $output_quick_add_products_array .= 'quick_add_products[' . $product['id'] . '] = new Array("' . $product['selection_type'] . '", ' . $product['default_quantity'] . ', ' . $recipient_required . ');' . "\n";
 
-                    $output_name = '';
-
-                    if ($product['name']) {
-                        $output_name = h($product['name']) . ' - ';
-                    }
-
                     $output_price = '';
                     
                     // if product's selection type is not donation, then prepare to output price
@@ -1982,7 +1970,7 @@ function get_shopping_cart_content($properties) {
                         $output_price = ' (' . pg_product_price_output($product['id'], $product['price'] * 100, $product['discounted'], $product['discounted_price'] * 100, 'plain_text') . ')';
                     }
                     
-                    $output_label = $output_name . h($product['short_description']) . $output_price;
+                    $output_label = h(pg_product_pair_name($product['name'], $product['short_description'])) . $output_price;
                     
                     // if the product is out of stock then add message to label
                     if (
