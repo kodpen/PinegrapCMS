@@ -260,7 +260,7 @@ function pg_dashboard_v2_flow_approvals($user_id, $run_ids)
 
         $pending = (int) db_value(
             "SELECT COUNT(*) FROM ws_approval_people p
-             INNER JOIN ws_approvals a ON a.id = p.approval_id AND a.closed_at = 0
+             INNER JOIN ws_approvals a ON a.id = p.approval_id AND a.closed_at = 0" . ws_approvals_live_join_sql() . "
              WHERE p.approval_id = '" . $approval_id . "' AND p.user_id = '" . (int) $user_id . "' AND p.decision = 'pending'");
 
         if ($pending > 0) {
@@ -292,7 +292,7 @@ function pg_dashboard_v2_flow_asked_runs($user_id, $flow_ids)
         return ws_flow_approval_key((int) $id);
     }, (array) db_values(
         "SELECT p.approval_id FROM ws_approval_people p
-         INNER JOIN ws_approvals a ON a.id = p.approval_id AND a.closed_at = 0
+         INNER JOIN ws_approvals a ON a.id = p.approval_id AND a.closed_at = 0" . ws_approvals_live_join_sql() . "
          WHERE p.user_id = '" . (int) $user_id . "' AND p.decision = 'pending'
          ORDER BY p.approval_id DESC LIMIT 500"));
 

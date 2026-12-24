@@ -114,7 +114,6 @@ $catalog = array(
         lang('A health plan starts at your pet\'s first check: the reception calls within a working day to book it.'),
         lang('A plan paid monthly renews until you cancel it under My Account; a year paid at once does not renew.'),
         lang('Pet care products are chosen by our vets and nurses and sent within two working days, or wait for you at the reception.'),
-        lang('A sample product of the template: change its name and price in the catalog, or remove it.'),
     ),
     'groups'  => array(
         'plans' => array(

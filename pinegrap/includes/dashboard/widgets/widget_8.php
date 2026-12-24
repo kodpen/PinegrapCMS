@@ -62,6 +62,10 @@ function pg_dashboard_widget_8($request, $user)
             $output_order_rows = pg_widget_empty('bi-cart4', lang('No orders yet.'));
         }
 
+        // An open order nobody put a line in is no cart, here as on the
+        // Orders list (pg_order_cart_lines_sql()).
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cart.php');
+
         $carts = array();
         $query = "SELECT
                 orders.id,
@@ -74,7 +78,7 @@ function pg_dashboard_widget_8($request, $user)
             FROM orders
             LEFT JOIN user ON orders.user_id = user.user_id
             LEFT JOIN contacts ON orders.contact_id = contacts.id
-            WHERE status = 'incomplete'
+            WHERE orders.status = 'incomplete' AND " . pg_order_cart_lines_sql() . "
             ORDER BY orders.order_date DESC
             LIMIT 50";
         $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
@@ -92,7 +96,8 @@ function pg_dashboard_widget_8($request, $user)
             // loop through the carts, in order to output rows
             foreach ($carts as $cart) {
 
-                // Cart total in minor units; an empty cart has no row.
+                // Cart total in minor units; a cart whose every line is
+                // saved for later has no row.
                 $cart_total = $cart_totals[(int) $cart['id']] ?? 0;
                 $total = pg_order_total_html(array('total' => $cart_total / 100) + $cart);
 

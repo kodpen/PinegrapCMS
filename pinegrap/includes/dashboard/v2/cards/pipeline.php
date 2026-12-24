@@ -28,6 +28,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/figures.php');
 
+// pg_order_cart_lines_sql(): which incomplete orders are carts.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cart.php');
+
 /**
  * Which tasks the Pipeline card's tasks box counts for a person: the ones
  * they opened or were given. One opened in an agent channel counts only when
@@ -458,9 +461,10 @@ function pg_dashboard_v2_pipeline_step($key, $user, $win)
 
         case 'carts':
             // Every order started in the period; the ones still incomplete
-            // are baskets left without ordering.
-            $points = pg_dashboard_v2_pipeline_spans('orders', 'order_date', '', $edges);
-            $left = (int) db_value("SELECT COUNT(*) FROM orders WHERE status = 'incomplete' AND order_date >= " . (int) $start);
+            // are baskets left without ordering. One nobody put a line in is
+            // no cart, in the box, its note or the list it opens.
+            $points = pg_dashboard_v2_pipeline_spans('orders', 'order_date', 'AND ' . pg_order_cart_lines_sql(), $edges);
+            $left = (int) db_value(pg_dashboard_v2_pipeline_left_sql($start));
             return pg_dashboard_v2_pipeline_box($key, lang('Carts'), $points,
                 $count('{var:1} left without ordering', $left),
                 pg_dashboard_v2_pipeline_carts_url($start, $stop));
@@ -536,6 +540,19 @@ function pg_dashboard_v2_pipeline_step($key, $user, $win)
     }
 
     return null;
+}
+
+/**
+ * The query of the Carts box's "left without ordering": the carts started
+ * since $start that are still open, an order without a line left out. Pure.
+ *
+ * @param int $start unix time
+ * @return string SQL
+ */
+function pg_dashboard_v2_pipeline_left_sql($start)
+{
+    return "SELECT COUNT(*) FROM orders WHERE orders.status = 'incomplete' AND orders.order_date >= " . (int) $start
+        . ' AND ' . pg_order_cart_lines_sql();
 }
 
 /**

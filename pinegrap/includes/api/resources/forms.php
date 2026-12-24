@@ -726,7 +726,10 @@ function api_form_submission_present($row, $values) {
 		// The fee of a designed form (includes/fn/form_payments.php): null
 		// for a record without one; the number once the order is completed.
 		'order_number'      => api_form_submission_order_number($row),
+		// False again once the whole amount went back or the order was
+		// cancelled; fee_ended tells that from a fee still waited for.
 		'paid'              => ($state === 'none') ? null : ($state === 'paid'),
+		'fee_ended'         => in_array($state, array('refunded', 'cancelled'), true) ? $state : null,
 		// Where the record is read on the site (api_form_submission_url()),
 		// set by the handler beside the row; null when no page shows it.
 		'url'               => isset($row['record_url']) ? (string)$row['record_url'] : null,
@@ -1592,6 +1595,7 @@ function api_form_submission_select() {
 				forms.contact_id, forms.quiz_score, forms.submitted_timestamp, forms.last_modified_timestamp,
 				" . api_form_submission_quiz_sql() . " AS quiz,
 				forms.order_id, forms.paid_at, orders.order_number,
+				" . pg_form_payment_ended_sql('forms') . " AS fee_ended,
 				" . pg_form_answered_sql('forms') . " AS answered
 			FROM forms
 			LEFT JOIN orders ON orders.id = forms.order_id";
@@ -3569,6 +3573,7 @@ function api_form_submission_schema() {
 		'updated_at'        => 'datetime?',
 		'order_number'      => 'string?',
 		'paid'              => 'boolean?',
+		'fee_ended'         => 'string?',
 		'url'               => 'string?',
 		'visible'           => 'boolean',
 		'preview_url'       => 'string',

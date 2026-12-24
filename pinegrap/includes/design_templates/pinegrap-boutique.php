@@ -3420,7 +3420,6 @@ $catalog = array(
     'details' => array(
         lang('Gift-wrapped for free and sent within one working day.'),
         lang('Returns within 30 days of delivery.'),
-        lang('A sample product of the template: change its name, price and pictures in the catalog, or remove it.'),
     ),
     'groups' => array(
         'boutique' => array(

@@ -36,6 +36,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ics_text.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_staff_bell.php');
 
 /**
  * The campaign profile actions of the bookings, in the order the form lists
@@ -768,16 +769,31 @@ function pg_booking_status_event($from, $to)
 
 /**
  * A new booking (not a hold): booking.created, and booking.confirmed with its
- * mail when it was confirmed at once.
+ * mail when it was confirmed at once. The staff are told of one the customer
+ * made (pg_booking_staff_bell()).
  *
- * @param int    $id
- * @param string $status requested or confirmed
+ * @param int         $id
+ * @param string      $status requested or confirmed
+ * @param string|null $source where it was made or its hold confirmed; null
+ *                            reads the booking's own (a deposit paid)
  * @return void
  */
-function pg_booking_created($id, $status)
+function pg_booking_created($id, $status, $source = null)
 {
-    if (pg_booking_changed($id, 'created') && ($status === 'confirmed')) {
+    if (!pg_booking_changed($id, 'created')) {
+        return;
+    }
+
+    if ($status === 'confirmed') {
         pg_booking_changed($id, 'confirmed');
+    }
+
+    if ($source === null) {
+        $source = (string) db_value("SELECT source FROM bookings WHERE id = '" . (int) $id . "'");
+    }
+
+    if (pg_booking_staff_bell_by_customer($source)) {
+        pg_booking_staff_bell($id, ($status === 'confirmed') ? 'created' : 'requested');
     }
 }
 

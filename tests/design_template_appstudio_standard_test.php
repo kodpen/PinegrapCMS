@@ -92,7 +92,7 @@ function _test_ma_std_page_keys()
 		'home', 'services', 'process', 'about', 'faq', 'press',
 		'app_new', 'apps', 'app',
 		'release_new', 'releases', 'beta', 'beta_view', 'staff_beta',
-		'support', 'support_email', 'support_view', 'my_tickets', 'staff_tickets', 'privacy', 'email_reply',
+		'support', 'support_email', 'support_view', 'my_tickets', 'staff_tickets', 'privacy', 'email_reply', 'email_comment',
 		'hire', 'project_view', 'my_projects', 'staff_projects',
 		'contact', 'inbox', 'conversation', 'newsletter', 'blog', 'blog_post', 'search', 'error',
 		'email_new_message', 'email_message_received', 'email_welcome',
@@ -200,7 +200,7 @@ function test_appstudio_standard_contact_newsletter_and_threads()
 	// support part's reply e-mail.
 	foreach (array('blog_post' => 'post_comments', 'conversation' => 'conversation_replies') as $page_key => $widget) {
 		$p = _test_ma_std_page($page_key);
-		pg_assert_same('{{tab:email_reply}}', $p['comments']['email_page'], "$page_key: reply e-mail");
+		pg_assert_same(($page_key === 'blog_post') ? '{{tab:email_comment}}' : '{{tab:email_reply}}', $p['comments']['email_page'], "$page_key: reply e-mail");
 		pg_assert_contains('"templateWidget":"' . $widget . '"', json_encode($p['tree']), "$page_key places $widget");
 		pg_assert_same('comments', $w[$widget]['config']['regionType']);
 		pg_assert_same($page_key, $w[$widget]['page']);

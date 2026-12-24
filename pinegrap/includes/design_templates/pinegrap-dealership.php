@@ -211,7 +211,7 @@ $booking_price = function (array $prices) use ($base_currency) {
 
 return array(
     'name'        => lang('Car Dealership'),
-    'version'     => '2.2.7',
+    'version'     => '2.2.8',
     // Switched on at the first Publish where they are off: the forms the
     // requests, the stock and the contact page are, and the contact page's
     // map.

@@ -422,6 +422,13 @@ function erp_quote_save($data, $quote_id, $user_id, $shown_hash = '')
             return $fail($error);
         }
 
+        // Announced in the transaction, as a new quote is below: the audit
+        // trail shows who changed the quote, and the total it had before.
+        erp_event_quote((int) $quote_id, 'erp.quote.changed', array(
+            'previous_grand_total' => (int) $existing['grand_total'],
+            'previous_currency' => (string) $existing['currency'],
+        ));
+
         if (!erp_tx_commit()) {
             $error = erp_db_error();
             erp_tx_rollback();

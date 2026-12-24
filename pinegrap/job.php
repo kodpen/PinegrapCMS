@@ -2056,6 +2056,13 @@ if (
         ws_agent_wakes_run();
     }
 
+    // The messages that wait at an agent's hourly brake
+    // (includes/workspace/agent_wait.php): given to it once the hour has
+    // room, on every tick. One small read when none waits.
+    if (ws_enabled() && function_exists('ws_agent_waiting_run')) {
+        ws_agent_waiting_run();
+    }
+
     // The tags of the notes and workflow table rows saved before ws_refs
     // took them (includes/workspace/refs.php), a few seconds a tick until
     // they are through; then one small read of the marker.

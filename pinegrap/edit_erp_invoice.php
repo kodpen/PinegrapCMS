@@ -948,7 +948,8 @@ if (($reminder['phase'] !== 'off') || ($reminder['notified_at'] > 0) || ($remind
 // to write it. The usual order is invoice first, note second, so the button
 // sits here; the note opens filled in from the invoice (its order's goods and
 // address, or its own lines) and ties itself to the invoice. An order whose
-// goods go to several addresses has a card instead, with each one's note.
+// goods go to several addresses has a card instead, with each one's note. An
+// invoice of nothing but donations delivers no goods and has no button.
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/waybill_addresses.php');
 $output_waybill_button = '';
 $output_waybill_card = '';
@@ -971,7 +972,8 @@ if (((string) $invoice['direction'] === 'sales') && !$is_return && !$is_cancelle
         $output_waybill_button .= '<a class="pg-button pg-button-ghost" href="edit_erp_waybill.php?id=' . (int) $invoice_waybill['id'] . '"><i class="bi bi-truck" aria-hidden="true"></i>' . h($invoice_waybill['full_number']) . '</a>';
     }
 
-    if (($output_waybill_button === '') && ($output_waybill_card === '') && !$erp_readonly) {
+    if (($output_waybill_button === '') && ($output_waybill_card === '') && !$erp_readonly
+        && ((erp_waybill_data_from_invoice($invoice_id, 0, false)['code'] ?? '') !== 'no_goods')) {
         $output_waybill_button = '<a class="pg-button pg-button-ghost" href="add_erp_waybill.php?invoice_id=' . $invoice_id . '"><i class="bi bi-truck" aria-hidden="true"></i>' . lang('Issue the Delivery Note') . '</a>';
     }
 }

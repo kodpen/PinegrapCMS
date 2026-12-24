@@ -116,6 +116,8 @@
     "Undo the link between this card and the account? Neither record changes.": "Die Verknüpfung zwischen dieser Karte und dem Konto lösen? Keiner der Datensätze ändert sich.",
     "Undo the previous selection": "Vorherige Auswahl rückgängig machen",
     "Undo the tie": "Verknüpfung lösen",
+    "Undo the tie of the time without a line ({var:1}: {var:2})? It can be invoiced again; the rest stays on the invoice.": "Verknüpfung der Zeit ohne Position lösen ({var:1}: {var:2})? Sie kann erneut abgerechnet werden; der Rest bleibt auf der Rechnung.",
+    "Undo the tie of this time to the draft? The draft keeps its lines: delete it, or the same time can be billed twice.": "Verknüpfung dieser Zeit mit dem Entwurf lösen? Der Entwurf behält seine Positionen: Löschen Sie ihn, sonst kann dieselbe Zeit doppelt abgerechnet werden.",
     "Undo the tie of this time to the invoice? The time can be invoiced again.": "Die Verknüpfung dieser Zeit mit der Rechnung lösen? Die Zeit kann erneut abgerechnet werden.",
     "Undo the {var:1} changes this run applied? A record changed since stays as it is.": "Die {var:1} von diesem Lauf angewendeten Änderungen rückgängig machen? Ein seither geänderter Datensatz bleibt, wie er ist.",
     "Undo this run": "Diesen Lauf rückgängig machen",
