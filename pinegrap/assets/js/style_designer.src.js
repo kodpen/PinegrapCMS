@@ -17528,9 +17528,10 @@ const StyleDesigner = (function () {
             { __gift_card_code: '************9012', __gift_card_amount: '₺10,00', __gift_card_balance: '₺90,00', __gift_card_remove_url: '#' }
         ],
         // The second line of the sample order again: an item that may go to
-        // the address, under the card's restricted one.
+        // the address, under the card's restricted one. Its amount is read when
+        // the row is drawn, in the currency known by then.
         'shipping.items': [
-            { __item_short_description: _sdT('Ceramic Mug'), __item_qty: '1', __item_total: _sdMoney(_sdOrderAmounts().total2), __item_restriction: '', __item_remove_url: '' }
+            { __item_short_description: _sdT('Ceramic Mug'), __item_qty: '1', get __item_total() { return _sdMoney(_sdOrderAmounts().total2); }, __item_restriction: '', __item_remove_url: '' }
         ],
         'cart.offers': [
             { __offer_code: 'SHIP500', __offer_text: _sdT('Free shipping over 500') }
