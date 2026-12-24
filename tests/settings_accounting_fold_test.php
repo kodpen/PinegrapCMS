@@ -69,9 +69,9 @@ function settings_accounting_fold_test_names($html)
 function test_settings_accounting_fold_order_and_names()
 {
 	pg_assert_same(
-		array('erp', 'erp-sales', 'erp-orders', 'erp-accounts', 'erp-currency', 'erp-notices', 'invoice', 'erp-rules', 'late-fee', 'remainder', 'efatura-threshold', 'stock-plan', 'erp-templates'),
+		array('erp', 'erp-sales', 'erp-orders', 'auto-receipts', 'erp-accounts', 'erp-currency', 'erp-notices', 'invoice', 'erp-rules', 'late-fee', 'remainder', 'efatura-threshold', 'stock-plan', 'erp-templates'),
 		pg_accounting_fold_order(),
-		'the ERP\'s six rows first, the module\'s other cards after'
+		'the ERP\'s six rows first with the automatic receipts after the web orders, the module\'s other cards after'
 	);
 
 	$names = array();
@@ -84,7 +84,7 @@ function test_settings_accounting_fold_order_and_names()
 	}
 
 	pg_assert_same(
-		array(lang('Documents'), lang('Sales'), lang('Web orders'), lang('Customer accounts'), lang('Foreign currency'), lang('Reminders and notices'),
+		array(lang('Documents'), lang('Sales'), lang('Web orders'), lang('Automatic receipts'), lang('Customer accounts'), lang('Foreign currency'), lang('Reminders and notices'),
 			lang('E-Invoice'), lang('Accounting rules'), lang('Late payment fee'), lang('Small remainders'), lang('e-Fatura threshold'), lang('Stock planning'), lang('Document templates')),
 		$names,
 		'the rows\' names in sentence case'
