@@ -485,38 +485,48 @@ function pg_oss_report_read($from, $to)
            AND order_date >= '" . $start . "' AND order_date <= '" . $end . "'
          ORDER BY id");
 
-    foreach ($orders as $order) {
-        $day = date('Y-m-d', (int) $order['order_date']);
-        $lines = array();
+    // The lines are read for a batch of orders at once: one query an order
+    // made a busy quarter thousands of queries.
+    foreach (array_chunk($orders, 500) as $batch) {
+        $items = array();
 
         foreach ((array) db_items(
-            "SELECT order_items.id, order_items.price, order_items.quantity, order_items.tax, order_items.tax_total,
+            "SELECT order_items.order_id, order_items.id, order_items.price, order_items.quantity, order_items.tax, order_items.tax_total,
                     order_items.ship_to_id, order_items.recurring_payment_period, order_items.recurring_start_date,
                     ship_tos.country AS ship_country, products.shippable, products.selection_type" . ($with_rate ? ", order_items.tax_rate" : "") . ($with_country ? ", order_items.tax_country" : "") . "
              FROM order_items
              LEFT JOIN ship_tos ON ship_tos.id = order_items.ship_to_id
              LEFT JOIN products ON products.id = order_items.product_id
-             WHERE order_items.order_id = '" . (int) $order['id'] . "'" . pg_order_item_active_sql() . "
+             WHERE order_items.order_id IN (" . implode(',', array_map('intval', array_column($batch, 'id'))) . ")" . pg_order_item_active_sql() . "
              ORDER BY order_items.id") as $item) {
-            $where = pg_oss_line_country($with_country ? $item['tax_country'] : null, $item['ship_to_id'], (string) $item['ship_country'], (string) $order['billing_country'], $order['tax_exempt'], $day);
-            $lines[(int) $item['id']] = array(
-                'amount' => (int) $item['price'] * max(1, (int) $item['quantity']),
-                'rate' => $with_rate ? $item['tax_rate'] : null,
-                'tax' => pg_order_item_line_tax($item['tax_total'], $item['tax'], $item['quantity']),
-                'quantity' => (int) $item['quantity'],
-                'alone' => !pg_order_line_charged_today((string) $item['recurring_payment_period'] !== '', $item['recurring_start_date'], 0, $day, $clearcommerce),
-                'country' => $where['country'],
-                'stored' => $where['stored'],
-                'goods' => pg_oss_line_goods($item['shippable'], $item['ship_to_id']),
-                'donation' => ($item['selection_type'] === 'donation'),
-            );
+            $items[(int) $item['order_id']][] = $item;
         }
 
-        if ($lines) {
-            $order['day'] = $day;
-            $lines = pg_order_discount_order_lines($lines, (int) $order['id']);
-            list($order, $lines) = pg_oss_order_in_base($order, $lines, $base);
-            $report = pg_oss_report_add($report, $order, $lines);
+        foreach ($batch as $order) {
+            $day = date('Y-m-d', (int) $order['order_date']);
+            $lines = array();
+
+            foreach (($items[(int) $order['id']] ?? array()) as $item) {
+                $where = pg_oss_line_country($with_country ? $item['tax_country'] : null, $item['ship_to_id'], (string) $item['ship_country'], (string) $order['billing_country'], $order['tax_exempt'], $day);
+                $lines[(int) $item['id']] = array(
+                    'amount' => (int) $item['price'] * max(1, (int) $item['quantity']),
+                    'rate' => $with_rate ? $item['tax_rate'] : null,
+                    'tax' => pg_order_item_line_tax($item['tax_total'], $item['tax'], $item['quantity']),
+                    'quantity' => (int) $item['quantity'],
+                    'alone' => !pg_order_line_charged_today((string) $item['recurring_payment_period'] !== '', $item['recurring_start_date'], 0, $day, $clearcommerce),
+                    'country' => $where['country'],
+                    'stored' => $where['stored'],
+                    'goods' => pg_oss_line_goods($item['shippable'], $item['ship_to_id']),
+                    'donation' => ($item['selection_type'] === 'donation'),
+                );
+            }
+
+            if ($lines) {
+                $order['day'] = $day;
+                $lines = pg_order_discount_order_lines($lines, (int) $order['id']);
+                list($order, $lines) = pg_oss_order_in_base($order, $lines, $base);
+                $report = pg_oss_report_add($report, $order, $lines);
+            }
         }
     }
 

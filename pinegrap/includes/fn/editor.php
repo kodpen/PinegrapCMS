@@ -23,7 +23,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // gets this editor too.
 // You can pass a $style_theme_name in order to override the activated theme that is loaded for the rich-text editor.
 // If a theme is currently being previewed, then that will be used instead of the style theme.
-function get_wysiwyg_editor_code($editor_ids, $activate_editors = true, $folder_id = 0, $edit_region_dialog = false, $style_theme_name = '')
+// $media false leaves the media button (a player of another site) out, for a text whose printing drops every player.
+function get_wysiwyg_editor_code($editor_ids, $activate_editors = true, $folder_id = 0, $edit_region_dialog = false, $style_theme_name = '', $media = true)
 {
     // get values for page editor buttons from config table so that we will know which buttons to output
     $query = "SELECT
@@ -321,7 +322,7 @@ function get_wysiwyg_editor_code($editor_ids, $activate_editors = true, $folder_
                     ["Bold", "Italic", "Underline", "Strike"],
                     ["JustifyLeft", "JustifyCenter", "JustifyRight", "RemoveFormat"],
                     [ "NumberedList","BulletedList","Outdent","Indent"],
-                    ["Link", "Image", "oembed","Table", "HorizontalRule", "Blockquote", "Anchor", "SpecialChar"], 
+                    ["Link", "Image", ' . ($media ? '"oembed",' : '') . '"Table", "HorizontalRule", "Blockquote", "Anchor", "SpecialChar"], 
                     ["ShowBlocks"' . $output_include_source_plugin . ', "Sourcedialog"]
                 ],
                 ' . $output_editor_properties . '

@@ -138,6 +138,30 @@ function pg_sms_campaign_reference($campaign_id, $contact_id)
 }
 
 /**
+ * The LIKE pattern of every message of one campaign in the SMS queue.
+ *
+ * @param int $campaign_id
+ * @return string
+ */
+function pg_sms_campaign_reference_like($campaign_id)
+{
+    return 'smscampaign:' . (int) $campaign_id . ':%';
+}
+
+/**
+ * Whether a campaign has a result to show: its texts were handed to the SMS
+ * queue, also when it was stopped before all of them went out. Pure.
+ *
+ * @param array $campaign status, queued_at
+ * @return bool
+ */
+function pg_sms_campaign_has_result($campaign)
+{
+    return ($campaign['status'] === 'queued')
+        || (($campaign['status'] === 'cancelled') && ((int) $campaign['queued_at'] > 0));
+}
+
+/**
  * The longest campaign text, in characters: the layer's limit
  * (pg_sms_max_length()) less the line break, sender identity and type label
  * pg_sms_check() appends before it applies that limit.
@@ -451,6 +475,14 @@ function pg_sms_campaigns_run_due($now = null)
             "UPDATE sms_campaigns SET queued_count = ?, refused_count = ? WHERE id = ?",
             array((string) $counts['queued'], (string) $counts['refused'], (string) (int) $campaign['id']));
 
+        // Stopped while its texts were still being queued: those queued after
+        // the stop go as well, and the count is what is left of it.
+        if ((string) db_value("SELECT status FROM sms_campaigns WHERE id = '" . (int) $campaign['id'] . "'") === 'cancelled') {
+            pg_sms_campaign_unqueue($campaign['id']);
+            db_q("UPDATE sms_campaigns SET queued_count = (SELECT COUNT(*) FROM sms_outbox WHERE reference LIKE ?) WHERE id = ?",
+                array(pg_sms_campaign_reference_like($campaign['id']), (string) (int) $campaign['id']));
+        }
+
         pg_announce('campaign.sent', pg_campaign_sent_event('sms', $campaign['id'], 'manual'));
 
         log_activity(lang(array(
@@ -462,6 +494,67 @@ function pg_sms_campaigns_run_due($now = null)
     }
 
     return $done;
+}
+
+/**
+ * The rows the last statement changed.
+ *
+ * @return int
+ */
+function pg_sms_campaign_changed_rows()
+{
+    return (int) mysqli_affected_rows(db::$con);
+}
+
+/**
+ * Takes a campaign's messages that still wait out of the SMS queue. One the
+ * queue run has claimed ('sending') is with the provider and stays.
+ *
+ * @param int $campaign_id
+ * @return int messages taken out
+ */
+function pg_sms_campaign_unqueue($campaign_id)
+{
+    $deleted = db_q("DELETE FROM sms_outbox WHERE (reference LIKE ?) AND (status = 'queued')",
+        array(pg_sms_campaign_reference_like($campaign_id)));
+
+    return ($deleted === false) ? 0 : max(0, pg_sms_campaign_changed_rows());
+}
+
+/**
+ * Stops a campaign whose texts are going out: it is cancelled and what still
+ * waits in the SMS queue is not sent. What went out stays sent and counted.
+ *
+ * @param int $campaign_id
+ * @param int $user_id
+ * @return int messages taken out of the queue; 0 when none waited any more
+ *             (the campaign stays as it is); -1 when it is not being sent
+ */
+function pg_sms_campaign_stop($campaign_id, $user_id)
+{
+    $campaign_id = (string) (int) $campaign_id;
+
+    // Cancelled first: the job, still queueing a large audience, then takes
+    // back what it adds after this.
+    $claimed = db_q("UPDATE sms_campaigns SET status = 'cancelled', updated_at = ?, updated_by = ? WHERE id = ? AND status = 'queued'",
+        array((string) time(), (string) (int) $user_id, $campaign_id));
+
+    if (($claimed === false) || (pg_sms_campaign_changed_rows() !== 1)) {
+        return -1;
+    }
+
+    $stopped = pg_sms_campaign_unqueue($campaign_id);
+
+    if ($stopped === 0) {
+        db_q("UPDATE sms_campaigns SET status = 'queued' WHERE id = ?", array($campaign_id));
+
+        return 0;
+    }
+
+    db_q("UPDATE sms_campaigns SET queued_count = CASE WHEN queued_count > ? THEN queued_count - ? ELSE 0 END WHERE id = ?",
+        array((string) $stopped, (string) $stopped, $campaign_id));
+
+    return $stopped;
 }
 
 /**
@@ -488,7 +581,7 @@ function pg_sms_campaign_outbox_counts($campaign_id)
         FROM sms_outbox
         WHERE reference LIKE ?
         GROUP BY state",
-        array((string) time(), 'smscampaign:' . (int) $campaign_id . ':%'));
+        array((string) time(), pg_sms_campaign_reference_like($campaign_id)));
 
     while ($result && ($row = mysqli_fetch_assoc($result))) {
         $counts[$row['state']] = (int) $row['number'];

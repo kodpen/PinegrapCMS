@@ -23,7 +23,8 @@ description: The three external API callers (application key, team devices sessi
 ## What do routes for devices need?
 - `'public' => true` belongs only to the token routes (`auth.login`, `auth.refresh`, `auth.logout`): such a route skips authentication, the rate bucket, the scope and Idempotency-Key.
 - The OpenAPI security schemes (`api_openapi_security_schemes()`) describe the three callers in the words of the person-only 403s; the Bearer scheme keeps the name `deviceToken`, which generated clients refer to.
-- `/auth/login` follows the website's door (`pg_mfa_gate()`): sign-in throttle and password first, then `pg_mfa_device_step()`: `otp` (401 `mfa_required`), 403 `mfa_unsupported` (passkey only) or 403 `mfa_setup_required` (`two-step-sign-in.md`). An account with no right beyond its own account (a site member) gets no token.
+- `/auth/login` follows the website's door (`pg_mfa_gate()`): sign-in throttle and password first, then `pg_mfa_device_step()`: `otp` (401 `mfa_required`), 403 `mfa_unsupported` (passkey only) or 403 `mfa_setup_required` (`two-step-sign-in.md`).
+- Who may sign in: [[api-device-who-may-sign-in]].
 
 ## How does a session end?
 - Every path that ends a person's sessions (password change or reset, sign out everywhere, account deletion, an e-mail address blocked in the firewall settings) goes through `pg_auth_token_revoke_user()`, which calls `api_devices_revoke_user()`; turning two-step verification on or off uses `pg_mfa_revoke_other_sessions()`, which does the same. Devices and OAuth connections end with them; a new such path calls one of the two.

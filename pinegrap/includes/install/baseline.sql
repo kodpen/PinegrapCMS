@@ -1525,6 +1525,7 @@ CREATE TABLE `contacts` (
   `affiliate_code` varchar(100) NOT NULL DEFAULT '',
   `affiliate_commission_rate` decimal(5,2) unsigned NOT NULL DEFAULT 0.00,
   `opt_in` tinyint(4) NOT NULL DEFAULT 1,
+  `opt_in_unasked` tinyint(1) NOT NULL DEFAULT 0,
   `warning_expiration_date` date NOT NULL DEFAULT '0000-00-00',
   `image` text DEFAULT NULL,
   `file_id` int(10) unsigned NOT NULL DEFAULT 0,

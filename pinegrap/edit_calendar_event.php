@@ -661,6 +661,7 @@ if (!$_POST) {
         // number_of_remaining_spots_was refused the next save as stale.
         $send_to = $liveform->get_field_value('send_to');
         $liveform->remove_form();
+        $send_to = pg_calendar_event_saved_return($send_to, $reserved_words);
 
         // if there is a send to, then send user there
         if ($send_to != '') {

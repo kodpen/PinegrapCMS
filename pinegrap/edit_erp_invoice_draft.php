@@ -270,6 +270,10 @@ if (!$_POST) {
             $liveform_document->add_warning(h($credit_warning));
         }
 
+        foreach (erp_stock_fraction_warnings($invoice_id) as $stock_warning) {
+            $liveform_document->add_warning($stock_warning);
+        }
+
         go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . $invoice_id . $send_to_query);
     }
 

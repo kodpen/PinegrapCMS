@@ -13,7 +13,7 @@ module: contact_list
 
 ## How are counts and rows named?
 - Contact group checkbox counts (and `[None]`) go through `pg_format_number(…, 0)`, like the group select (1.234 in Turkish).
-- Editor link: the picture, aria-label "Edit {var:1}" with `pg_contact_list_row_name()` (full name, else company, else e-mail); rows have no checkbox since the list moved to the list table driver (#6347).
+- Editor link: the picture, aria-label "Edit {var:1}" with `pg_contact_list_card_name()` (full name, else company, else e-mail, else phone number, else "No name"); rows have no checkbox since the list moved to the list table driver (#6347).
 - Opt-In column: `task_alt` is `aria-hidden` with a `visually-hidden` "Yes" (as `pg_user_list_mark()`).
 - Ligatures in the Filters heading and the Update, Merge, Merge/Opt-In/Opt-Out/Delete Selected buttons are `aria-hidden`; the landmarks are `h(lang('Button Bar'))` and `h(lang('data edit buttons'))`.
 - The advanced-filter close link needs no change: `pgInjectAriaAndRequiredMarkers()` copies its translated `title` into `aria-label`.

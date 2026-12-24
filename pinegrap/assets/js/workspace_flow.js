@@ -18264,9 +18264,34 @@
             state.runs = list = { flow: flow.id, items: [], next: null, loading: false, error: '' };
         }
 
+        if (!more && !list.filter) {
+            loadStartsWaiting(flow);
+        }
+
         loadRunList(list, Object.assign({ flow_id: flow.id }, list.filter ? { node: list.filter.node, state: list.filter.state, days: list.filter.days } : {}), more, function () {
             return (state.runs === list) && (state.panel === 'runs') && !state.run && (!state.selected || state.outline);
         });
+    }
+
+    // How many joins wait to start the flow, read again as its list of runs
+    // is: the flow may have been open for hours. Only a flow that starts on a
+    // join says a number. A read that failed leaves the one read last.
+    function loadStartsWaiting(flow) {
+        if (!flow.starts_waiting) {
+            return;
+        }
+
+        K.api('ws_flow_get', { flow_id: flow.id }).then(function (data) {
+            if ((state.flow !== flow) || !data.flow) {
+                return;
+            }
+
+            flow.starts_waiting = data.flow.starts_waiting;
+
+            if ((state.panel === 'runs') && !state.run && (!state.selected || state.outline)) {
+                keepFocus(function () { drawSettings(true); });
+            }
+        }).catch(function () {});
     }
 
     // A page of runs read into its list, the flow's (loadRuns()) or a
@@ -18374,6 +18399,8 @@
 
         if (list.filter) {
             ui.side.appendChild(runsFilterLine(list));
+        } else if (state.flow.starts_waiting && (state.flow.starts_waiting.count > 0)) {
+            ui.side.appendChild(el('p', 'small fg-secondary', t((state.flow.status === 'paused') ? 'fl_runs_waiting_paused' : 'fl_runs_waiting', state.flow.starts_waiting.count, state.flow.starts_waiting.hourly)));
         }
 
         var more = sideRunList(list, head, {

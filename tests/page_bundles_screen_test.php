@@ -188,3 +188,22 @@ function test_page_bundles_screen_tables_fit_a_phone()
 	pg_assert_same(2, substr_count($source, 'pg-card-table pg-card-table-fit'), 'both tables hide their wide columns on a phone instead of scrolling sideways');
 	pg_assert_contains('.pg-card-table.pg-card-table-fit', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css'), 'the rule that lets them');
 }
+
+// A time set on a bundle whose live page changed since: the job would hold
+// it back, so the save says so.
+function test_page_bundle_time_warning()
+{
+	$items = array(
+		array('live_name' => 'home', 'changed' => true),
+		array('live_name' => 'about', 'changed' => false),
+	);
+
+	pg_assert_contains('"home"', pg_page_bundle_time_warning($items, 1800000000));
+	pg_assert_false(strpos(pg_page_bundle_time_warning($items, 1800000000), 'about'), 'an unchanged page is not named');
+	pg_assert_same('', pg_page_bundle_time_warning($items, 0), 'published by hand, the dialog asks');
+	pg_assert_same('', pg_page_bundle_time_warning(array($items[1]), 1800000000), 'nothing in the way');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/page_bundles.php');
+	pg_assert_contains('pg_page_bundle_time_warning(', $screen, 'asked by the settings save');
+	pg_assert_contains('$liveform->get_warnings()', $screen, 'and printed');
+}

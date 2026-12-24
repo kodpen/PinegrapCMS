@@ -10,8 +10,10 @@
  * forged sender; the loop gate and the hold have stopped automatic mail,
  * bounces and floods before the ingest gets here). A conversation given to
  * them by hand, the API or a rule goes to the stand-in, where the stand-in
- * may answer. The range stands on My calendar as an all-day plan the whole
- * team sees, kept through personal_plans.php.
+ * may answer; the stand-in is told when they are named, when the days move
+ * and when they are released. The range stands on My calendar as an all-day
+ * plan the whole team sees, kept through personal_plans.php: the plan moved
+ * or deleted there moves or clears the range.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -284,6 +286,35 @@ function ws_mail_away_timezone($user_id)
 }
 
 /**
+ * Who among these people is away today by their range, each in their own
+ * time zone.
+ *
+ * @param int[] $user_ids
+ * @return int[]
+ */
+function ws_mail_away_now_ids($user_ids)
+{
+    $user_ids = array_filter(array_map('intval', (array) $user_ids));
+
+    if (!$user_ids || !ws_mail_away_ready()) {
+        return array();
+    }
+
+    $out = array();
+
+    foreach ((array) db_items("SELECT user_id, mail_away FROM ws_profiles
+        WHERE user_id IN (" . implode(',', $user_ids) . ") AND mail_away IS NOT NULL") as $row) {
+        $away = ws_mail_away_decode($row['mail_away']);
+
+        if ($away && ws_mail_away_on($away, ws_mail_away_today(ws_mail_away_timezone((int) $row['user_id']), time()))) {
+            $out[] = (int) $row['user_id'];
+        }
+    }
+
+    return $out;
+}
+
+/**
  * Who should hold a conversation given to this person in this channel: the
  * first person along the stand-in chain who is not away today, each
  * stand-in on the team and allowed to answer there (ws_mail_away_chain()).
@@ -546,14 +577,26 @@ function ws_mail_away_plan_kept($old, $today)
  */
 function ws_mail_away_write($viewer, $away, $today)
 {
-    $user_id = (int) $viewer['id'];
-    // Two saves at once (the drawer pressed twice, the drawer and the API)
-    // would both read no plan and both make one: one save at a time, the
-    // kept range read under the lock.
+    ws_mail_away_locked((int) $viewer['id'], function () use ($viewer, $away, $today) {
+        ws_mail_away_write_locked($viewer, $away, $today);
+    });
+}
+
+/**
+ * Runs a write of a person's range alone: two at once (the drawer pressed
+ * twice, the drawer and the API, the plan moved meanwhile) would both read
+ * no plan and both make one, so the kept range is read under the lock.
+ *
+ * @param int      $user_id
+ * @param callable $write
+ */
+function ws_mail_away_locked($user_id, $write)
+{
+    $user_id = (int) $user_id;
     $lock = "CONCAT('pg_ws_mail_away_', MD5(CONCAT(DATABASE(), ':', " . $user_id . ")))";
     $locked = ((int) db_value("SELECT GET_LOCK(" . $lock . ", 5)") === 1);
 
-    ws_mail_away_write_locked($viewer, $away, $today);
+    $write();
 
     if ($locked) {
         db_value("SELECT RELEASE_LOCK(" . $lock . ")");
@@ -574,37 +617,417 @@ function ws_mail_away_write_locked($viewer, $away, $today)
     $old_plan = ws_mail_away_plan_kept($old, $today);
     $plans = function_exists('ws_personal_plans_ready') && ws_personal_plans_ready();
 
-    if (!$away) {
-        // A range not over yet leaves the calendar with it.
-        if ($plans && ($old_plan > 0)) {
+    // The plan is written from here, so its change does not write the range.
+    ws_mail_away_plan_writing(true);
+
+    if ($away) {
+        $plan_id = $plans ? ws_mail_away_plan_write($viewer, $away, $old_plan) : 0;
+        ws_mail_away_keep($user_id, array_merge($away, array('plan_id' => $plan_id)));
+    } else {
+        // A range not over yet leaves the calendar with it; the days they
+        // were away already stay there.
+        if ($plans && ($old_plan > 0) && !ws_mail_away_plan_end($viewer, $old_plan, $old, $today)) {
             ws_personal_plan_delete($viewer, $old_plan);
         }
 
-        db_q("INSERT INTO ws_profiles (user_id, mail_away, updated_at) VALUES (?, NULL, ?)
-            ON DUPLICATE KEY UPDATE mail_away = NULL", array($user_id, time()));
+        ws_mail_away_keep($user_id, null);
+    }
 
+    ws_mail_away_plan_writing(false);
+    ws_mail_away_tell($user_id, $old, $away, $today);
+}
+
+/**
+ * Whether the range itself is writing its plan just now: the plan's change
+ * is then not read back into the range (ws_mail_away_plan_changed()).
+ *
+ * @param bool|null $set
+ * @return bool
+ */
+function ws_mail_away_plan_writing($set = null)
+{
+    static $writing = false;
+
+    if ($set !== null) {
+        $writing = (bool) $set;
+    }
+
+    return $writing;
+}
+
+/**
+ * Keeps the range, or clears it.
+ *
+ * @param int        $user_id
+ * @param array|null $away start, end, text, stand_in, plan_id
+ */
+function ws_mail_away_keep($user_id, $away)
+{
+    $json = $away ? json_encode($away, JSON_UNESCAPED_UNICODE) : null;
+
+    db_q("INSERT INTO ws_profiles (user_id, mail_away, updated_at) VALUES (?, ?, ?)
+        ON DUPLICATE KEY UPDATE mail_away = VALUES(mail_away)", array((int) $user_id, $json, time()));
+    ws_mail_away_plan_of((int) $user_id, true);
+}
+
+/**
+ * Puts the range's days on its plan. One that already stands on them is left
+ * as it is, and one that moves keeps its own words and reminder; without one
+ * a new "Away" plan is made.
+ *
+ * @param array $viewer
+ * @param array $away    start, end
+ * @param int   $plan_id the kept range's plan, 0 for none
+ * @return int the plan's id, 0 when none could be kept
+ */
+function ws_mail_away_plan_write($viewer, $away, $plan_id)
+{
+    $days = array('start' => $away['start'], 'end' => $away['end'], 'all_day' => '1', 'visibility' => 'team');
+    $row = ($plan_id > 0) ? ws_personal_plan((int) $viewer['id'], $plan_id) : null;
+
+    if ($row) {
+        $plan = ws_personal_plan_present($row);
+
+        if ($plan['all_day'] && ($plan['start'] === $away['start']) && ($plan['end'] === $away['end'])) {
+            return (int) $plan_id;
+        }
+
+        $saved = ws_personal_plan_save($viewer, array_merge($plan, $days), $plan_id);
+
+        // Its rule no longer fits the days: they stand once.
+        if (empty($saved['ok'])) {
+            $saved = ws_personal_plan_save($viewer, array_merge($plan, $days, array('repeat' => '')), $plan_id);
+        }
+
+        return !empty($saved['ok']) ? (int) $saved['plan']['id'] : (int) $plan_id;
+    }
+
+    $saved = ws_personal_plan_save($viewer, $days + array('title' => lang('Away'), 'note' => '', 'remind' => ''), 0);
+
+    return !empty($saved['ok']) ? (int) ($saved['plan']['id'] ?? 0) : 0;
+}
+
+/**
+ * The last day a range cleared today leaves on the calendar: yesterday, or
+ * '' when it had not begun before today. Pure.
+ *
+ * @param array  $away  ws_mail_away()
+ * @param string $today the person's today, Y-m-d
+ * @return string Y-m-d or ''
+ */
+function ws_mail_away_been($away, $today)
+{
+    if (!is_array($away) || ((string) $away['start'] >= (string) $today) || ((string) $away['end'] < (string) $today)) {
+        return '';
+    }
+
+    return gmdate('Y-m-d', strtotime($today . ' 12:00:00 UTC') - 86400);
+}
+
+/**
+ * Ends the plan of a running range yesterday, so the days the person was
+ * away stay on the team's calendar.
+ *
+ * @param array  $viewer
+ * @param int    $plan_id
+ * @param array  $away  the kept range
+ * @param string $today the person's today, Y-m-d
+ * @return bool the plan stays; false when no day of it has passed
+ */
+function ws_mail_away_plan_end($viewer, $plan_id, $away, $today)
+{
+    $last = ws_mail_away_been($away, $today);
+    $row = ($last !== '') ? ws_personal_plan((int) $viewer['id'], (int) $plan_id) : null;
+
+    if (!$row) {
+        return false;
+    }
+
+    $saved = ws_personal_plan_save($viewer, array_merge(ws_personal_plan_present($row),
+        array('start' => $away['start'], 'end' => $last, 'all_day' => '1', 'visibility' => 'team')), (int) $plan_id);
+
+    return !empty($saved['ok']);
+}
+
+/**
+ * Is this the plan of the person's "I am away" days? Moved or deleted, it
+ * takes the automatic answer and the stand-in with it.
+ *
+ * @param int $user_id
+ * @param int $plan_id
+ * @return bool
+ */
+function ws_mail_away_plan_is($user_id, $plan_id)
+{
+    return ((int) $plan_id > 0) && (ws_mail_away_plan_of((int) $user_id) === (int) $plan_id);
+}
+
+/**
+ * The plan of a person's range, 0 for none: read once a request, as a list
+ * of plans asks it for each, and again once the range is written.
+ *
+ * @param int  $user_id
+ * @param bool $forget
+ * @return int
+ */
+function ws_mail_away_plan_of($user_id, $forget = false)
+{
+    static $plans = array();
+
+    if ($forget) {
+        unset($plans[(int) $user_id]);
+
+        return 0;
+    }
+
+    if (!isset($plans[(int) $user_id])) {
+        $away = ws_mail_away((int) $user_id);
+        $plans[(int) $user_id] = $away ? (int) $away['plan_id'] : 0;
+    }
+
+    return $plans[(int) $user_id];
+}
+
+/**
+ * Why the "Away" plan may not take these days, or '': it keeps the limit of
+ * the range it stands for. Asked by ws_personal_plan_save_check(), so the
+ * API's dry run meets it too.
+ *
+ * @param int    $user_id
+ * @param int    $plan_id
+ * @param string $start Y-m-d
+ * @param string $end   Y-m-d
+ * @return string
+ */
+function ws_mail_away_plan_refusal($user_id, $plan_id, $start, $end)
+{
+    if (ws_mail_away_plan_writing() || ((strtotime($end . ' 00:00:00 UTC') - strtotime($start . ' 00:00:00 UTC')) / 86400 < WS_MAIL_AWAY_DAYS)
+        || !ws_mail_away_plan_is($user_id, $plan_id)) {
+        return '';
+    }
+
+    return lang(array('string' => 'At most {var:1} days.', 'vars' => array(WS_MAIL_AWAY_DAYS)));
+}
+
+/**
+ * The range after its plan changed on My calendar or over the API: the
+ * plan's new days, or null when the plan was deleted. Null too when nothing
+ * changes, with changed false. Pure.
+ *
+ * @param array|null $away    the kept range
+ * @param int        $plan_id the plan that changed
+ * @param array|null $days    start, end (Y-m-d), plan_id (the plan they stand
+ *                            on now); null for a plan deleted
+ * @return array changed, away
+ */
+function ws_mail_away_after_plan($away, $plan_id, $days)
+{
+    if (!is_array($away) || ((int) $plan_id <= 0) || ((int) $away['plan_id'] !== (int) $plan_id)) {
+        return array('changed' => false, 'away' => null);
+    }
+
+    if ($days === null) {
+        return array('changed' => true, 'away' => null);
+    }
+
+    $new = array_merge($away, array('start' => (string) $days['start'], 'end' => (string) $days['end'], 'plan_id' => (int) $days['plan_id']));
+
+    return ($new === $away) ? array('changed' => false, 'away' => null) : array('changed' => true, 'away' => $new);
+}
+
+/**
+ * The plan of a person's range was moved or deleted: the automatic answer
+ * and the stand-in go by the same days. Called by personal_plans.php after
+ * every change of a plan's days, whoever's screen or route made it (only a
+ * plan's owner may change it).
+ *
+ * @param int        $user_id the plan's owner
+ * @param int        $plan_id
+ * @param array|null $days    ws_mail_away_after_plan()'s
+ */
+function ws_mail_away_plan_changed($user_id, $plan_id, $days)
+{
+    if (ws_mail_away_plan_writing() || !ws_mail_away_plan_is($user_id, $plan_id)) {
         return;
     }
 
-    $plan_id = 0;
+    ws_mail_away_locked($user_id, function () use ($user_id, $plan_id, $days) {
+        $old = ws_mail_away($user_id);
+        $after = ws_mail_away_after_plan($old, $plan_id, $days);
 
-    if ($plans) {
-        $plan = array('title' => lang('Away'), 'note' => '', 'start' => $away['start'], 'end' => $away['end'], 'all_day' => '1',
-            'remind' => '', 'visibility' => 'team');
-        $saved = ws_personal_plan_save($viewer, $plan, $old_plan);
+        if ($after['changed']) {
+            ws_mail_away_keep($user_id, $after['away']);
+            ws_mail_away_tell($user_id, $old, $after['away'], ws_mail_away_today(ws_mail_away_timezone($user_id), time()));
+        }
+    });
+}
 
-        // The old plan was deleted on the calendar: a new one.
-        if (empty($saved['ok']) && ($old_plan > 0)) {
-            $saved = ws_personal_plan_save($viewer, $plan, 0);
+/** The inbox kinds that tell a stand-in: named, the days moved, released. */
+function ws_mail_away_kinds()
+{
+    return array('stand_in_named', 'stand_in_moved', 'stand_in_released');
+}
+
+/**
+ * Who hears what when a range changes: a stand-in newly named, one whose
+ * days moved and one who no longer stands in. A range that is over names
+ * nobody, a save that changes neither the days nor the stand-in tells
+ * nobody, and the person themselves is never told. Pure.
+ *
+ * @param int        $user_id the person who is away
+ * @param array|null $old     the range before
+ * @param array|null $new     the range after
+ * @param string     $today   the person's today, Y-m-d
+ * @return array user id => inbox kind
+ */
+function ws_mail_away_news($user_id, $old, $new, $today)
+{
+    $stand_in = function ($away) use ($user_id, $today) {
+        $id = (is_array($away) && ((string) $away['end'] >= (string) $today)) ? (int) $away['stand_in'] : 0;
+
+        return ($id !== (int) $user_id) ? max(0, $id) : 0;
+    };
+    $before = $stand_in($old);
+    $after = $stand_in($new);
+    $news = array();
+
+    if ($before === $after) {
+        if (($after > 0) && (($old['start'] !== $new['start']) || ($old['end'] !== $new['end']))) {
+            $news[$after] = 'stand_in_moved';
         }
 
-        $plan_id = !empty($saved['ok']) ? (int) ($saved['plan']['id'] ?? 0) : 0;
+        return $news;
     }
 
-    $json = json_encode(array_merge($away, array('plan_id' => $plan_id)), JSON_UNESCAPED_UNICODE);
+    if ($before > 0) {
+        $news[$before] = 'stand_in_released';
+    }
 
-    db_q("INSERT INTO ws_profiles (user_id, mail_away, updated_at) VALUES (?, ?, ?)
-        ON DUPLICATE KEY UPDATE mail_away = VALUES(mail_away)", array($user_id, $json, time()));
+    if ($after > 0) {
+        $news[$after] = 'stand_in_named';
+    }
+
+    return $news;
+}
+
+/**
+ * Tells the stand-ins of ws_mail_away_news() in their inbox. A line about
+ * this person still unread goes with the new one, so only what holds now is
+ * read. An account that is disabled or off the team is not told.
+ *
+ * @param int        $user_id
+ * @param array|null $old
+ * @param array|null $new
+ * @param string     $today
+ */
+function ws_mail_away_tell($user_id, $old, $new, $today)
+{
+    foreach (ws_mail_away_news($user_id, $old, $new, $today) as $stand_in => $kind) {
+        if (!ws_is_team_member($stand_in)) {
+            continue;
+        }
+
+        $unread = "user_id = '" . (int) $stand_in . "' AND kind IN ('" . implode("','", ws_mail_away_kinds()) . "') AND actor_id = '" . (int) $user_id . "' AND read_at = 0";
+
+        // Days that moved before they read that they stand in: that is what
+        // they read, with the days of now.
+        if (($kind === 'stand_in_moved') && db_value("SELECT id FROM ws_inbox WHERE " . $unread . " AND kind = 'stand_in_named' LIMIT 1")) {
+            $kind = 'stand_in_named';
+        }
+
+        ws_inbox_delete($unread);
+        // A line of its own: another person's stand-in line has the same ids.
+        ws_notify((int) $stand_in, $kind, array('actor_id' => (int) $user_id, 'separate' => true));
+    }
+}
+
+/**
+ * A stand-in's inbox line (ws_inbox_describe()). The days are the ones the
+ * person is away now, so an older line never names days that have moved.
+ *
+ * @param array  $row   ws_inbox row
+ * @param string $actor the name of who is away
+ * @param string $base  the panel's address
+ * @return array title, body, url, icon
+ */
+function ws_mail_away_inbox_describe($row, $actor, $base)
+{
+    $away = ((string) $row['kind'] !== 'stand_in_released') ? ws_mail_away((int) $row['actor_id']) : null;
+    $away = ($away && ((int) $away['stand_in'] === (int) $row['user_id'])) ? $away : null;
+
+    if ((string) $row['kind'] === 'stand_in_released') {
+        $title = lang(array('string' => 'You no longer stand in for {var:1}', 'vars' => $actor));
+    } elseif ((string) $row['kind'] === 'stand_in_moved') {
+        $title = lang(array('string' => 'The days you stand in for {var:1} have moved', 'vars' => $actor));
+    } else {
+        $title = lang(array('string' => 'You stand in for {var:1} while they are away', 'vars' => $actor));
+    }
+
+    return array(
+        'title' => $title,
+        'body'  => $away ? ws_mail_away_days_text($away) : '',
+        'url'   => ($away && ws_enabled()) ? $base . 'workspace_my_calendar.php?view=list&date=' . $away['start'] : ws_mail_room_url($base),
+        'icon'  => 'bi-person-check',
+    );
+}
+
+/**
+ * The days of a range as a line says them.
+ *
+ * @param array $away start, end
+ * @return string
+ */
+function ws_mail_away_days_text($away)
+{
+    // The year is said when the days run into the next one.
+    $year = (substr($away['start'], 0, 4) !== substr($away['end'], 0, 4));
+    $first = ws_day_label($away['start'], $year);
+
+    return ($away['start'] === $away['end']) ? $first
+        : lang(array('string' => '{var:1} to {var:2}', 'vars' => array($first, ws_day_label($away['end'], $year))));
+}
+
+/**
+ * The line of a conversation that went to a stand-in. The subject is the
+ * sender's own text: no tag in it stays live. Pure.
+ *
+ * @param string $holder who holds it now
+ * @param string $away   who it was given to
+ * @param string $about  the conversation's subject, or its customer
+ * @return string
+ */
+function ws_mail_away_given_text($holder, $away, $about)
+{
+    $about = mb_substr(trim((string) preg_replace('/\s+/u', ' ', ws_channel_gone_name($about))), 0, 200);
+
+    return lang(array('string' => 'Given to {var:1}, as {var:2} is away: {var:3}', 'vars' => array(
+        ws_channel_gone_name($holder), ws_channel_gone_name($away), ($about !== '') ? $about : lang('(no subject)'))));
+}
+
+/**
+ * Writes that line in the conversation's channel, so whoever comes back
+ * finds what was given on in their name. None for a plain box, which shows
+ * no holder, and none in a mailbox's own room, which draws no system line.
+ *
+ * @param array $conversation ws_mail_conversations row
+ * @param array $channel      its channel
+ * @param int   $meant_for    who it was given to
+ * @param int   $holder       who holds it now
+ * @return int the message, 0 for none
+ */
+function ws_mail_away_given_line($conversation, $channel, $meant_for, $holder)
+{
+    if (((int) $meant_for <= 0) || ((int) $holder <= 0) || ((int) $meant_for === (int) $holder) || !is_array($conversation)
+        || !ws_channel_gone_has_lines($channel) || !ws_mail_box_is_support(ws_mail_box((int) $conversation['box_id']))) {
+        return 0;
+    }
+
+    $people = ws_people(array((int) $meant_for, (int) $holder));
+    $about = array_filter(array_map('trim', array((string) $conversation['subject'], (string) ($conversation['customer_name'] ?? ''),
+        ((string) ($conversation['customer_phone'] ?? '') !== '') ? '+' . $conversation['customer_phone'] : '')), 'strlen');
+
+    return ws_message_system((int) $channel['id'], ws_mail_away_given_text((string) ($people[(int) $holder]['name'] ?? ''),
+        (string) ($people[(int) $meant_for]['name'] ?? ''), (string) reset($about)));
 }
 
 /**

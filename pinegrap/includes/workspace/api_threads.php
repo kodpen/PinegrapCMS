@@ -824,6 +824,7 @@ function ws_api_checkin_schema()
         'question'   => 'string',
         'answers'    => 'WorkspaceCheckinAnswer[]',
         'waiting'    => 'string[]',
+        'on_leave'   => 'string[]',
         'count'      => 'integer',
         'total'      => 'integer',
         'mine'       => 'string?',
@@ -841,7 +842,7 @@ function ws_api_checkin_answer_schema()
  * A check-in as the API shows it, from the card the channel shows under
  * its message (ws_status_cards_map()). Pure.
  *
- * @param array $card       kind checkin: id, question, answers, waiting, count, total, mine, can_answer
+ * @param array $card       kind checkin: id, question, answers, waiting, on_leave, count, total, mine, can_answer
  * @param int   $message_id
  * @param int   $channel_id
  * @return array
@@ -857,6 +858,7 @@ function ws_api_checkin_shape($card, $message_id, $channel_id)
             return array('user_id' => (int) $answer['id'], 'name' => (string) $answer['name'], 'text' => (string) $answer['text']);
         }, (array) $card['answers']),
         'waiting'    => array_values(array_map('strval', (array) $card['waiting'])),
+        'on_leave'   => array_values(array_map('strval', (array) ($card['on_leave'] ?? array()))),
         'count'      => (int) $card['count'],
         'total'      => (int) $card['total'],
         'mine'       => ((string) $card['mine'] !== '') ? (string) $card['mine'] : null,

@@ -260,6 +260,28 @@ function pg_cart_quote_plan(array $lines, array $products)
 }
 
 /**
+ * What the list says under an open quote whose products can no longer all be
+ * ordered: its link leaves them out, or puts nothing in the cart. '' while
+ * each can be. Pure.
+ *
+ * @param array $lines    product_id, quantity
+ * @param array $products pg_cart_quote_products() of these lines
+ * @return string
+ */
+function pg_cart_quote_unorderable_text(array $lines, array $products)
+{
+    $plan = pg_cart_quote_plan($lines, $products);
+
+    if (!$plan['skipped']) {
+        return '';
+    }
+
+    return $plan['add']
+        ? lang(array('string' => '{var:1} of {var:2} products cannot be ordered now.', 'vars' => array(count($plan['skipped']), count($lines))))
+        : lang('None of the products of this cart quote can be ordered now.');
+}
+
+/**
  * The lines of a plan whose product has no line in the cart yet: what a link
  * pressed again adds to the cart it already filled, e.g. a product that was
  * out of stock the first time. Pure.
@@ -994,7 +1016,7 @@ function pg_cart_quote_panel_rows($contact_id = 0, $limit = PG_CART_QUOTE_PANEL_
 
     $lines = array();
 
-    foreach ((array) db_items("SELECT i.cart_quote_id, i.quantity, p.name, p.short_description
+    foreach ((array) db_items("SELECT i.cart_quote_id, i.product_id, i.quantity, p.name, p.short_description
         FROM cart_quote_items AS i
         LEFT JOIN products AS p ON p.id = i.product_id
         WHERE i.cart_quote_id IN (" . implode(',', $ids) . ")
@@ -1002,7 +1024,8 @@ function pg_cart_quote_panel_rows($contact_id = 0, $limit = PG_CART_QUOTE_PANEL_
         $name = trim((string) $line['short_description']);
 
         $lines[(int) $line['cart_quote_id']][] = array(
-            'name'     => ($name !== '') ? $name : (((string) $line['name'] !== '') ? (string) $line['name'] : lang('Deleted product')),
+            'product_id' => (int) $line['product_id'],
+            'name' => ($name !== '') ? $name : (((string) $line['name'] !== '') ? (string) $line['name'] : lang('Deleted product')),
             'quantity' => (int) $line['quantity'],
         );
     }

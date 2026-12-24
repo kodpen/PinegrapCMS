@@ -4462,8 +4462,9 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             }
         }
 
-        // A customer's name is one of the values the reader may not see.
-        if (!$sees && ws_change_decision_private($type)) {
+        // A customer's name is one of the values the reader may not see, and
+        // so is the name of a record only some people open.
+        if (!$sees && (ws_change_decision_private($type) || ($right === ''))) {
             $label = '';
         }
 
@@ -6133,6 +6134,12 @@ function ws_change_write_contact($viewer, $action, $record, $values)
 
             $set[] = $fields[$name][3] . " = '" . (is_bool($value) ? ($value ? '1' : '0') : e($value)) . "'";
         }
+    }
+
+    // Switched on, a contact nobody had asked has its answer. A 0 written over
+    // a 0 is one only for its address (ws_change_contact_address_kept()).
+    if (!empty($values['opt_in']) && pg_contact_unasked_ready()) {
+        $set[] = "opt_in_unasked = '0'";
     }
 
     $set[] = "timestamp = '" . time() . "'";

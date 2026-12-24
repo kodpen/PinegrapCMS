@@ -67,6 +67,8 @@ if (!$_POST) {
 
     log_activity(lang(array('string'=>'shipping method ({var:1}) was created','vars'=>$columns['name'])), $_SESSION['sessionusername']);
 
+    (new liveform('view_shipping_methods'))->add_notice(lang('The shipping method has been created.'));
+
     // A method saved with no zone is offered to no address: the list says so.
     $no_zone_notice = pg_shipping_method_no_zone_notice(pg_shipping_method_stored_zone_ids($saved_id));
 

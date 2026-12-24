@@ -11,6 +11,19 @@ if ( !isset( $_GET['request'] ) && empty( $_GET['request'] ) && ($_GET['request'
     include('init.php');
     $user = validate_user();
     validate_ecommerce_access($user);
+
+    // Profit and loss takes the cost of goods from the lines sold, so stock
+    // taken down here never reaches it.
+    $output_cost_hint = '';
+
+    if (defined('ERP_ENABLED') && ERP_ENABLED) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+        $output_cost_hint = '<div class="col-12"><div class="form-text">'
+            . lang('Stock taken down here is not a cost in Profit and loss. The cost of a part given free or used in a guarantee repair is counted when an invoice carries it at a price of 0.')
+            . (erp_stock_documents_on() ? ' ' . lang('That invoice takes the part off stock, so do not scan it here as well.') : '')
+            . '</div></div>';
+    }
+
     echo   
     pg_page_shell(
         array(
@@ -46,6 +59,7 @@ if ( !isset( $_GET['request'] ) && empty( $_GET['request'] ) && ($_GET['request'
                                     <input type="number" min="1" value="1" class="form-control" id="scanner_quantity_input">
                                     ' . pg_stock_scan_location_field() . '
                                 </div>
+                                ' . $output_cost_hint . '
                             </div>
                             <div id="barcode_status" class="visually-hidden" role="status" aria-live="polite"></div>
                             <div id="barcode_untracked" class="alert theme-warning d-none mb-0" role="alert"></div>

@@ -107,3 +107,15 @@ function test_workspace_checkin_does_not_wait_for_a_disabled_person()
 	pg_assert_contains('$disabled = ws_disabled_ids($user_ids)', $body);
 	pg_assert_contains('!in_array($user_id, $disabled, true)', $body);
 }
+
+// The update counts the approval requests as the channel's open-items line
+// does: not one whose deadline went by, whose message was deleted or that
+// belongs to an earlier version of the conversation.
+function test_workspace_status_counts_the_approvals_still_waiting()
+{
+	$body = pg_test_function_source('ws_status_facts');
+
+	pg_assert_contains('INNER JOIN ws_messages m ON m.id = a.message_id AND m.deleted_at = 0', $body);
+	pg_assert_contains('(a.closes_at = 0 OR a.closes_at > \'" . $now . "\')', $body);
+	pg_assert_contains('a.message_id > \'" . ws_channel_floor($channel_id) . "\'', $body);
+}

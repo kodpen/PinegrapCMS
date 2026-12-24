@@ -1140,7 +1140,7 @@ function get_billing_information($properties) {
             'submit_button_label' => $submit_button_label,
             'system' => $system));
 
-        $output = $form->prepare($output);
+        $output = pg_checkout_opt_in_marker($form->prepare($output));
 
     }
 

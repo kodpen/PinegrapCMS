@@ -88,12 +88,15 @@ function pg_notification_data_kinds()
 // answer came in time to a mail one wrote (mail_no_answer), a mail waiting
 // for its time was held because its writer may no longer answer there
 // (mail_held), an application key one owns reached its daily limit of
-// e-mails sent by itself (mail_app_limit). Mail
+// e-mails sent by itself (mail_app_limit), one stands in for somebody who is
+// away, on other days than before, or no longer (stand_in_named,
+// stand_in_moved, stand_in_released). Mail
 // is read with the Workspace off (ws_mail_on()), so the bell shows them
 // then too. Pure.
 function pg_notification_mail_kinds()
 {
-	return array('mail_assigned', 'mail_customer', 'mail_unsent', 'mail_remind', 'mail_no_answer', 'mail_held', 'mail_app_limit');
+	return array('mail_assigned', 'mail_customer', 'mail_unsent', 'mail_remind', 'mail_no_answer', 'mail_held', 'mail_app_limit',
+		'stand_in_named', 'stand_in_moved', 'stand_in_released');
 }
 
 // The kinds of Workspace inbox line the bell shows with the Workspace off:
@@ -296,6 +299,12 @@ function pg_notification_visible($notification, $rights)
 	// every campaign, manager and above; its maker's own line for them.
 	if ($action == 'campaign_held') {
 		return (($target > 0) || ($rights['role'] < 3));
+	}
+
+	// A person's own connected account that stopped
+	// (includes/fn/connect_stopped.php): addressed to them.
+	if ($action == 'connection_stopped') {
+		return ($target > 0);
 	}
 
 	// A booking's move in a staff member's own calendar that was written back
@@ -545,9 +554,18 @@ function pg_notification_visible_to_user($notification, $user_row)
 	));
 }
 
+// Whether a comment is the reader's own: written from their account. A comment
+// written signed out or brought in from the Fediverse has no account (0) and
+// one that is gone has no row, so neither is anybody's own. Pure.
+function pg_notification_comment_own($writer_id, $reader_id)
+{
+	return ((int) $writer_id > 0) && ((int) $writer_id === (int) $reader_id);
+}
+
 // A comment notification is visible to whoever may edit the page it was left
-// on. Cached per request and per person: the list is walked twice on a dropdown
-// open, and once per account when a device notification is being prepared.
+// on, but not to the person who wrote it. Cached per request and per person:
+// the list is walked twice on a dropdown open, and once per account when a
+// device notification is being prepared.
 function pg_notification_comment_visible($notification, $rights)
 {
 	static $access = array();
@@ -557,12 +575,13 @@ function pg_notification_comment_visible($notification, $rights)
 
 	if (!isset($access[$key])) {
 
-		$folder_id = db_value("SELECT page.page_folder
+		$comment = db_item("SELECT page.page_folder, comments.created_user_id
 			FROM comments
 			LEFT JOIN page ON page.page_id = comments.page_id
 			WHERE comments.id = '" . escape($comment_id) . "'");
 
-		$access[$key] = (pg_folder_edit_access($folder_id, $rights['id'], $rights['role']) == true);
+		$access[$key] = !pg_notification_comment_own($comment['created_user_id'] ?? 0, $rights['id'])
+			&& (pg_folder_edit_access($comment['page_folder'] ?? '', $rights['id'], $rights['role']) == true);
 	}
 
 	return $access[$key];
@@ -1099,6 +1118,21 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['url']         = $held_words['url'];
 		$display['icon']        = 'assets/images/notification-general.png';
 		$display['badge']       = 'assets/images/notification-general-badge.png';
+		$display['action']      = $action;
+
+	} elseif ($action == 'connection_stopped') {
+
+		// title is the account, order_total its provider and reference_id the
+		// connection; the words are made here, in the reader's language.
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/connect_stopped.php');
+
+		$stopped_words = pg_connect_stopped_bell_display($notification);
+		$display['title']       = h($stopped_words['title']);
+		$display['description'] = h($stopped_words['description']);
+		$display['url']         = $stopped_words['url'];
+		$display['icon']        = 'assets/images/notification-general.png';
+		$display['badge']       = 'assets/images/notification-general-badge.png';
+		$display['glyph']       = 'bi-plug';
 		$display['action']      = $action;
 
 	} elseif ($action == 'booking_refused') {
