@@ -4905,10 +4905,10 @@ function _pg_render_cart_item_recurring_schedule($row, $lf, $form_attr)
                 '<select class="form-select' . $invalid('period') . '" required' . $form_attr
               . ' id="' . h($names['period']) . '" name="' . h($names['period']) . '">' . $s['options_html'] . '</select>', true)
           . $field($names['payments'], lang('Number of Payments'),
-                '<input type="number" class="form-control' . $invalid('payments') . '"' . $form_attr
+                '<input type="text" inputmode="numeric" autocomplete="off" class="form-control' . $invalid('payments') . '"' . $form_attr
               . ' id="' . h($names['payments']) . '" name="' . h($names['payments']) . '"'
               . ' value="' . h($s['payments']) . '" min="' . $rules['payments_min'] . '"' . ($rules['payments_max'] > 0 ? ' max="' . $rules['payments_max'] . '"' : '')
-              . ' step="1"' . ($rules['payments_required'] ? ' required' : '') . '>',
+              . ($rules['payments_required'] ? ' required' : '') . '>',
                 $rules['payments_required'], $rules['payments_help']);
     if ($rules['show_start']) {
         $html .= $field($names['start'], lang('Start Date'),

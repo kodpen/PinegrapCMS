@@ -17588,7 +17588,7 @@ const StyleDesigner = (function () {
         ],
         'order.return_delivery_lines': [
             { __return_item_id: '2', __return_item_name: _sdT('Ceramic Mug'), __return_item_ordered: '1', __return_item_left: '1', __return_item_gift_card: '',
-              __return_item_qty_label: _sdT('How many to return: {var:1}', _sdT('Ceramic Mug')), __return_item_qty: '0' }
+              __return_item_qty_label: _sdT('How many to return: {var:1}', _sdT('Ceramic Mug')), __return_item_qty: '0', __return_item_qty_invalid: '' }
         ],
         // The rest of a week after the card's Monday: a month grid draws its
         // seven columns (buildRowListAreaEl()).
@@ -22019,7 +22019,7 @@ const StyleDesigner = (function () {
             __return_delivery_id: '1', __return_delivery_label: _sdT('Delivery 1'), __return_delivery_several: '',
             __return_delivery_deadline: day, __return_item_id: '1', __return_item_name: _sdT('Linen Shirt'),
             __return_item_ordered: '2', __return_item_left: '2', __return_item_gift_card: '',
-            __return_item_qty_label: _sdT('How many to return: {var:1}', _sdT('Linen Shirt')), __return_item_qty: '0',
+            __return_item_qty_label: _sdT('How many to return: {var:1}', _sdT('Linen Shirt')), __return_item_qty: '0', __return_item_qty_invalid: '',
             __return_delivery_note: ''
         };
         _sdOrderSampleMap = out;
@@ -57244,7 +57244,7 @@ const StyleDesigner = (function () {
         return '<form action="#" method="post" class="mb-3">'
             + '<label for="pg_sw_reward_points_convert" class="form-label">' + esc(_sdT('Reward points: {var:1}').replace('{var:1}', points)) + '</label>'
             + '<div class="input-group" style="max-width: 24rem">'
-            + '<input type="number" id="pg_sw_reward_points_convert" name="points" class="form-control" min="1" max="' + esc(points) + '" step="1" value="' + esc(points) + '" required>'
+            + '<input type="text" inputmode="numeric" autocomplete="off" id="pg_sw_reward_points_convert" name="points" class="form-control" value="' + esc(points) + '" required>'
             + '<button type="submit" class="btn btn-outline-primary">' + esc(_sdT('Convert to store credit')) + '</button>'
             + '</div>'
             + '<div class="form-text">' + esc(_sdT('All your points are worth {var:1}.').replace('{var:1}', worth)) + '</div>'
@@ -58049,7 +58049,7 @@ const StyleDesigner = (function () {
     // server gives each its name, value and the gateway's rules.
     var SW_CART_SCHEDULE_CONTROLS = {
         schedule_period:   ['recurring_payment_period_', '__schedule_period', 'select'],
-        schedule_payments: ['recurring_number_of_payments_', '__schedule_payments', 'number'],
+        schedule_payments: ['recurring_number_of_payments_', '__schedule_payments', 'whole'],
         schedule_start:    ['recurring_start_date_', '__schedule_start', 'date']
     };
 
@@ -77625,7 +77625,8 @@ const StyleDesigner = (function () {
                 ['__return_item_left',      _sdT('How many may go back')],
                 ['__return_item_gift_card', _sdT('Gift card (1 or empty)')],
                 ['__return_item_qty_label', _sdT('Label of the quantity box')],
-                ['__return_item_qty',       _sdT('Quantity entered')]
+                ['__return_item_qty',       _sdT('Quantity entered')],
+                ['__return_item_qty_invalid', _sdT('Error class of the quantity box')]
             ]
         },
         'account.orders': {
