@@ -19,6 +19,8 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_messages.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_move.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/expense_recurring.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_recurring.php');
 
 // What pg_booking.js writes into the notes box for an address, asked of
 // Node; null when Node is not there.
@@ -150,4 +152,23 @@ function test_landlord_flats_the_screens_say_that_nobody_was_told()
 	pg_assert_contains(h(pg_booking_untold_text(array())), $quiet, 'the step says that nothing goes out');
 	pg_assert_false(strpos($quiet, lang('Sends the moved-booking e-mail and text.')), 'and promises none');
 	pg_assert_same('', pg_booking_untold_text(array('text')), 'one way is enough');
+}
+
+// ── The rent goes up ────────────────────────────────────────────────────
+
+function test_landlord_flats_a_second_repeat_of_a_tenant_is_named()
+{
+	$row = function ($id, $source, $status = 'issued') {
+		return array('id' => $id, 'source_invoice_id' => $source, 'source_number' => 'INV' . $source, 'source_status' => $status,
+			'every_months' => 1, 'next_date' => '2027-01-01', 'mode' => 'issue', 'total_text' => '1.030,00');
+	};
+	pg_assert_same('', erp_invoice_recurring_beside_html(array(), 'u?id='), 'nothing beside it, nothing said');
+	$one = erp_invoice_recurring_beside_html(array($row(1, 11)), 'u?id=');
+	pg_assert_contains('href="u?id=11#erp-recurring"', $one, 'the way to the repeat to stop');
+	pg_assert_contains('INV11', $one);
+	pg_assert_contains('1.030,00', $one);
+	pg_assert_contains(h(erp_invoice_recurrence_text($row(1, 11))), $one, 'how often and when next');
+	pg_assert_same(2, substr_count(erp_invoice_recurring_beside_html(array($row(1, 11), $row(2, 12)), 'u?id='), '<li'));
+	pg_assert_same('', erp_invoice_recurring_beside_html(array($row(1, 11, 'cancelled')), 'u?id='), 'one whose invoice is cancelled writes no more');
+	pg_assert_contains('erp_invoice_recurring_beside_html(', pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_erp_invoice.php'));
 }

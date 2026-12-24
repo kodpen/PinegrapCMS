@@ -10898,6 +10898,7 @@
     "This WhatsApp message carried a single-use offer code that was switched off when it failed, so it is not sent again. Send the template anew.": "Este mensaje de WhatsApp llevaba un código de oferta de un solo uso que se desactivó cuando falló, así que no se vuelve a enviar. Envíe la plantilla desde cero.",
     "This access token belongs to another Meta app. Generate it for the app whose App ID is entered above.": "Este token de acceso pertenece a otra aplicación de Meta. Genérelo para la aplicación cuyo ID de aplicación se introdujo arriba.",
     "This access token expires on {var:1}. Generate a system user token that never expires.": "Este token de acceso caduca el {var:1}. Genere un token de usuario del sistema que no caduque nunca.",
+    "This account already has a repeating invoice that runs. If this one takes its place, stop that one as well, or both are billed:": "Esta cuenta ya tiene una factura recurrente en marcha. Si esta ocupa su lugar, detenga también la otra; si no, se facturarán las dos:",
     "This account already has an opening balance.": "Esta cuenta ya tiene un saldo inicial.",
     "This account buys at the prices of {var:1}. Its own prices below are kept and are used again when it stops.": "Esta cuenta compra a los precios de {var:1}. Sus propios precios, abajo, se conservan y se vuelven a usar cuando deje de hacerlo.",
     "This account can sign in with Google.": "Esta cuenta puede iniciar sesión con Google.",
