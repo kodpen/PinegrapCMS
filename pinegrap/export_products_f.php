@@ -375,19 +375,20 @@ function pg_products_export_table($where = '', $order = 'name ASC')
         }
     }
 
-    $products = db_items(
-        'SELECT ' . implode(', ', $select) . '
+    // The ids are read once, in the file's order, and the rows a batch at a
+    // time while the file is written: every product with its eighty-odd columns
+    // at once took more memory than a request has on a catalog of 20,000.
+    $ids = array_map('intval', (array) db_values(
+        'SELECT id
         FROM products
         ' . $where . '
-        ORDER BY ' . $order);
+        ORDER BY ' . $order));
 
     // Bundles export no stock by location: their stock follows their
     // components (pg_stock_export_cells()).
-    $stock_bundles = $stock_locations ? pg_bundle_ids_among(array_column($products, 'id')) : array();
+    $stock_bundles = $stock_locations ? pg_bundle_ids_among($ids) : array();
 
-    $rows = array();
-
-    foreach ($products as $product) {
+    $row_of = function ($product) use ($columns, $create_fields, $update_fields, $by_product, $stock_locations, $stock_rows, $stock_bundles, $markets, $market_prices) {
 
         $row = array();
 
@@ -419,10 +420,43 @@ function pg_products_export_table($where = '', $order = 'name ASC')
             }
         }
 
-        $rows[] = $row;
-    }
+        return $row;
+    };
 
-    return array('headings' => $headings, 'rows' => $rows, 'guard' => $guard);
+    $read = function ($batch) use ($select) {
+        return (array) db_items('SELECT ' . implode(', ', $select) . ' FROM products WHERE id IN (' . implode(',', $batch) . ')');
+    };
+
+    return array('headings' => $headings, 'rows' => pg_products_export_rows($ids, $read, $row_of), 'count' => count($ids), 'guard' => $guard);
+}
+
+// The rows of the file in the order of $ids, $batch_size products in memory at
+// a time. $read takes the ids of a batch and gives their products in any order,
+// $row_of turns a product into its cells. A product deleted while the file is
+// being written is left out. Read once: a generator does not start over.
+function pg_products_export_rows($ids, $read, $row_of, $batch_size = 200)
+{
+    foreach (array_chunk($ids, $batch_size) as $batch) {
+
+        $products = array();
+
+        foreach ($read($batch) as $product) {
+            $products[(int) $product['id']] = $product;
+        }
+
+        foreach ($batch as $id) {
+            if (isset($products[$id])) {
+                yield $row_of($products[$id]);
+            }
+        }
+    }
+}
+
+// How many products a table holds, whether its rows are a list or read while
+// they are written.
+function pg_products_export_count($table)
+{
+    return isset($table['count']) ? (int) $table['count'] : count($table['rows']);
 }
 
 // The header that names the downloaded file.
@@ -580,7 +614,7 @@ function pg_products_export_sheet($table, $path)
     // Excel works the used range out for itself, but a reader that trusts the
     // declared one reports an empty sheet without it.
     $last_cell = ($width > 0)
-        ? ($letters[$width - 1] . (count($table['rows']) + 1))
+        ? ($letters[$width - 1] . (pg_products_export_count($table) + 1))
         : 'A1';
 
     fwrite($handle,

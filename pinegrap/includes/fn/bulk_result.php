@@ -104,3 +104,16 @@ function pg_bulk_result_gone_sentence($count)
         ? lang(array('string' => '{var:1} of the selected rows were no longer in this list, so nothing was done to them.', 'vars' => array(pg_format_number($count, 0))))
         : '';
 }
+
+/**
+ * The most rows one action takes, for the page that refuses a larger
+ * selection: without the number nobody knows how many to leave out.
+ *
+ * @return string plain text
+ */
+function pg_bulk_result_limit_text()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
+
+    return lang(array('string' => 'Up to {var:1} records can be selected at once.', 'vars' => array(pg_format_number(PG_LIST_SELECTION_MAX, 0))));
+}

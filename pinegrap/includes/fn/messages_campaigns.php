@@ -314,6 +314,7 @@ function pg_messages_campaign_sms_rows(array $statuses, array $user)
             sms_campaigns.body,
             sms_campaigns.status,
             sms_campaigns.start_at,
+            sms_campaigns.queued_at,
             sms_campaigns.queued_count,
             sms_campaigns.refused_count,
             sms_campaigns.created_by,
@@ -338,7 +339,7 @@ function pg_messages_campaign_sms_rows(array $statuses, array $user)
         $result = '';
 
         // What the queue still knows, then the counts kept on the campaign.
-        if ($campaign['status'] === 'queued') {
+        if (pg_sms_campaign_has_result($campaign)) {
             $outbox = pg_sms_campaign_outbox_counts($id);
 
             // A message that expired unsent is not counted as queued.

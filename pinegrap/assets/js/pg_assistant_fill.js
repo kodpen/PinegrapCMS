@@ -28,6 +28,12 @@
  * is tried again and a value a script took back is written once more; a
  * value that does not hold is taken out whole and listed as not filled.
  *
+ * On Add Product and Edit Product (#pg_pb_form) the variants and the
+ * pictures are a field each, read, written and put back through the product
+ * builder's own functions (window.pgProductFill, product_builder.js), and a
+ * field behind a switch that is off is listed with the switch it needs: it
+ * is written only once the switch has let it out onto the screen.
+ *
  * Undo puts the old values back in one step, those that followed too. A
  * field the person changed since keeps what they gave it, and so does the
  * filled field their value needs (the country of the state they chose).
@@ -45,6 +51,8 @@
     var FIELDS = 300;
     var CHOICES = 50;
     var LOOKS = 12;
+    // The options told of all a shop's attributes together.
+    var OPTIONS = 2000;
     var ROWS = 6;
     // The screen is at rest once its fields have stood still for STILL and
     // no request of the page runs; read every EVERY, waited for at most
@@ -218,10 +226,26 @@
         return pane ? ((closed.settings || []).indexOf(pane[1]) < 0) : ((closed.screens || []).indexOf(screen) >= 0);
     }
 
+    // The product screen's parts that are a field of their own though they
+    // are none of the page's: the card each stands on and its title.
+    var PARTS = {
+        variants: {el: "pg_pb_attributes", card: "#pg_pb_sec_variants", title: "#pg_pb_sec_variants .card-header .h5"},
+        pictures: {el: "software_image_picker_container", card: "#pg_pb_image_drop", title: "#pg_pb_pics_title"}
+    };
+
+    function partOf(el) {
+        return (window.pgProductFill && el.id && el.closest("#pg_pb_form") && Object.keys(PARTS).filter(function (type) {
+            return PARTS[type].el === el.id;
+        })[0]) || "";
+    }
+
     function typeOf(el) {
         var tag = el.tagName.toLowerCase();
         var type = String(el.type || "").toLowerCase();
 
+        if (partOf(el)) {
+            return partOf(el);
+        }
         if (el.hasAttribute("data-pg-date-selects")) {
             return "date";
         }
@@ -260,12 +284,19 @@
     }
 
     // A field that may be listed and written now; its widget may stand in
-    // for it on the screen.
-    function fillable(el, column) {
+    // for it on the screen. away: not asked whether it stands on it.
+    function fillable(el, column, away) {
         var w = watch();
         var tag = el.tagName.toLowerCase();
         var form = el.form || el.closest("form");
 
+        if (partOf(el)) {
+            return !el.closest("[data-pg-secret]") && w.told.shown(document.querySelector(PARTS[partOf(el)].card));
+        }
+        // The variants are one field (partOf()): their boxes are not listed.
+        if (el.closest("#pg_pb_attributes, #pg_pb_price_rules, #pg_pb_matrix")) {
+            return false;
+        }
         if ((column && column.contains(el)) || !typeOf(el) || el.closest("#assistant_panel, [data-pg-list-table], .pg-list-table, [role='search'], .pg-toolbar, .cke, .pg-code-editor, .pg-chips")) {
             return false;
         }
@@ -280,7 +311,7 @@
             // A date's month, day and year lists behind one box.
             var lists = el.querySelectorAll("select");
 
-            return !el.closest("[data-pg-secret]") && (lists.length >= 3) && !Array.prototype.some.call(lists, shut) && w.told.shown(el);
+            return !el.closest("[data-pg-secret]") && (lists.length >= 3) && !Array.prototype.some.call(lists, shut) && (away || w.told.shown(el));
         }
         if (w.told.secret(el) || el.closest("[data-pg-date-selects]")) {
             return false;
@@ -288,12 +319,57 @@
         if (el.classList.contains("pg-pfield-input")) {
             var value = holderOf(el);
 
-            return !!value && !el.disabled && !w.told.secret(value) && w.told.shown(el);
+            return !!value && !el.disabled && !w.told.secret(value) && (away || w.told.shown(el));
         }
 
         var editor = w.editor(el);
 
-        return !shut(el) && !(editor && editor.readOnly) && w.fieldShown(el);
+        return !shut(el) && !(editor && editor.readOnly) && (away || w.fieldShown(el));
+    }
+
+    // What lets a shut part of the product form out: [the key of its switch,
+    // the value that opens it], null for a part no field opens.
+    function opener(node, form) {
+        var by = node.id ? form.querySelector("input.collapse-switcher[data-bs-target='#" + node.id + "']") : null;
+
+        // Edit Product holds one product: nothing brings these out.
+        if (node.classList.contains("pg-pb-group-only")) {
+            return window.pgProductFill.single ? null : ["variants", ""];
+        }
+        // The discount of a bundle priced as the sum of its products.
+        if (node.id === "pg_pb_bundle_discount_col") {
+            return ["bundle_pricing", "sum"];
+        }
+
+        return (by && !node.classList.contains("show-reverse")) ? [nameOf(by), (by.type === "radio") ? by.value : "on"] : null;
+    }
+
+    // The field a product form's field stands behind while that is off, as
+    // opener() says it; null for one that is out, or shut in some other way
+    // (a folded part, a dialog, a menu).
+    function behind(el, column) {
+        var form = el.closest("#pg_pb_form");
+        var editor = watch().editor(el);
+        var first = null;
+
+        if (!form || !window.pgProductFill || partOf(el) || !fillable(el, column, true)) {
+            return null;
+        }
+        for (var node = el.pgChipsBox || (editor && editor.container && editor.container.$) || el; node && (node !== form); node = node.parentElement) {
+            if ((node.tagName === "DETAILS") && !node.open) {
+                return null;
+            }
+            if (window.getComputedStyle(node).display === "none") {
+                var by = opener(node, form);
+
+                if (!by) {
+                    return null;
+                }
+                first = first || by;
+            }
+        }
+
+        return first;
     }
 
     // The hidden input a picker field posts.
@@ -304,6 +380,9 @@
     }
 
     function nameOf(el) {
+        if (partOf(el)) {
+            return partOf(el);
+        }
         if (el.hasAttribute("data-pg-date-selects")) {
             var month = el.querySelector("select");
 
@@ -324,6 +403,9 @@
     }
 
     function labelOf(el, type) {
+        if (partOf(el)) {
+            return watch().told.words(document.querySelector(PARTS[type].title) || {childNodes: []}, 120, true) || type;
+        }
         if (type === "radio") {
             return groupLabel(el);
         }
@@ -337,9 +419,9 @@
         return watch().told.label(el).replace(/\s*\*$/, "");
     }
 
-    // The screen's fields now: key => {el, els (a radio group), type}. A
-    // key is the field's name; check boxes of one name add their value, and
-    // other repeats a number.
+    // The screen's fields now: key => {el, els (a radio group), type, after
+    // (behind(), for one that is not out)}. A key is the field's name; check
+    // boxes of one name add their value, and other repeats a number.
     function scan(column) {
         var w = watch();
         var found = {};
@@ -356,8 +438,10 @@
         var seen = [];
 
         roots.forEach(function (root) {
-            Array.prototype.forEach.call(root.querySelectorAll("input, select, textarea, [data-pg-date-selects]"), function (el) {
-                if ((seen.indexOf(el) >= 0) || !fillable(el, column)) {
+            Array.prototype.forEach.call(root.querySelectorAll("input, select, textarea, [data-pg-date-selects], #pg_pb_attributes, #software_image_picker_container"), function (el) {
+                var after = null;
+
+                if ((seen.indexOf(el) >= 0) || (!fillable(el, column) && !(after = behind(el, column)))) {
                     return;
                 }
                 seen.push(el);
@@ -382,7 +466,7 @@
                 for (var n = 2; found[key]; n++) {
                     key = name + "~" + n;
                 }
-                found[key] = {el: el, els: [el], type: type};
+                found[key] = {el: el, els: [el], type: type, after: after};
             });
         });
 
@@ -428,6 +512,10 @@
         var el = ref.el;
 
         switch (ref.type) {
+        case "variants":
+            return window.pgProductFill.state();
+        case "pictures":
+            return window.pgProductFill.pictures();
         case "checkbox":
             return el.checked;
         case "radio":
@@ -469,6 +557,34 @@
         return JSON.stringify(a) === JSON.stringify(b);
     }
 
+    // The variants as text: the attributes in use, then the rows, only what
+    // differs from the other state when there is one. Pure.
+    function variantsText(state, other) {
+        function axes(one) {
+            return one.axes.map(function (axis) {
+                return axis.name + ": " + axis.options.join(", ");
+            }).join("; ");
+        }
+        // label: the name is left out when the row's options are in it.
+        function row(one, key, label) {
+            var values = one.rows[key] || {};
+            var name = String(values.short_description || "");
+
+            return [values.name, values.price, values.inventory_quantity, (label && (name.indexOf(label) >= 0)) ? "" : name, values.barcode, values.gtin, (values.images || []).join(", ")].filter(Boolean).join(" \u00B7 ");
+        }
+        function drawn(one, key) {
+            return one.drawn.some(function (each) {
+                return each.key === key;
+            });
+        }
+
+        return [(other && (axes(other) === axes(state))) ? "" : axes(state)].concat(state.drawn.filter(function (each) {
+            return !other || !drawn(other, each.key) || (row(other, each.key) !== row(state, each.key));
+        }).map(function (each) {
+            return each.label + ": " + row(state, each.key, each.label);
+        })).filter(Boolean).join("; ");
+    }
+
     // What the card says of a value read by raw().
     function said(type, value, words) {
         var text = value;
@@ -476,7 +592,13 @@
         if (type === "checkbox") {
             return value ? words.on : words.off;
         }
-        if (type === "select") {
+        if (type === "variants") {
+            text = variantsText(value, null);
+        } else if (type === "pictures") {
+            text = value.map(function (one) {
+                return one.value;
+            }).join(", ");
+        } else if (type === "select") {
             text = value ? (value[1] || value[0]) : "";
         } else if (type === "multi") {
             text = value.map(function (one) {
@@ -753,11 +875,101 @@
         });
     }
 
+    // Pictures by file id or exact name, as the product builder draws them:
+    // one already on the product as it stands, another only when the
+    // picker's own answer lets it be chosen. null when one is not found.
+    function findPictures(list) {
+        var here = window.pgProductFill.pictures();
+
+        return Promise.all(list.map(function (value) {
+            var there = here.filter(function (one) {
+                return (one.value === value) || (/^\d+$/.test(value) && (String(one.facts.id || "") === value));
+            })[0];
+
+            if (there) {
+                return there;
+            }
+
+            return (/^\d+$/.test(value) ? askPicker([["kind", "file"], ["request", "resolve"], ["values[]", value]]) : Promise.resolve({items: [{text: value, state: "ok"}]})).then(function (answer) {
+                var file = (answer.items || [])[0];
+
+                return (file && file.text && (file.state === "ok")) ? askPicker([["kind", "image"], ["request", "resolve"], ["values[]", file.text]]) : {};
+            }).then(function (answer) {
+                var item = (answer.items || [])[0];
+
+                return (item && item.text && (item.state === "ok")) ? {value: item.text, facts: item} : null;
+            });
+        })).then(function (found) {
+            // The same picture by its id and by its name is one picture.
+            return found.every(Boolean) ? found.filter(function (one, index) {
+                return found.map(function (each) {
+                    return each.value;
+                }).indexOf(one.value) === index;
+            }) : null;
+        }, function () {
+            return null;
+        });
+    }
+
+    // The value of a variants field with its prices as the rows write them
+    // and its pictures by name, put on the screen in one go.
+    function writeVariants(ref, value) {
+        var tool = window.pgProductFill;
+        var radix = tool.price(0).charAt(1);
+        var why = "";
+
+        return Promise.all((value.rows || []).map(function (row) {
+            var values = {};
+
+            ["sku", "name", "stock", "barcode", "gtin"].forEach(function (part) {
+                if (row[part] !== undefined) {
+                    values[part] = String(row[part]);
+                }
+            });
+            if (row.price !== undefined) {
+                var text = moneyText(row.price, radix, 2);
+
+                if (!text) {
+                    why = "value";
+                } else {
+                    values.price = tool.price(moneyNumber(text, radix));
+                }
+            }
+            if (!row.pictures) {
+                return {options: row.options, values: values};
+            }
+
+            return findPictures(row.pictures).then(function (found) {
+                why = found ? why : "found";
+                values.pictures = (found || []).map(function (one) {
+                    return one.value;
+                });
+
+                return {options: row.options, values: values};
+            });
+        })).then(function (rows) {
+            ref.wrote = {axes: value.axes || [], rows: rows};
+
+            return why || tool.put(ref.wrote);
+        });
+    }
+
     function write(ref, value) {
         var el = ref.el;
         var why = "";
 
         switch (ref.type) {
+        case "variants":
+            return writeVariants(ref, value);
+        case "pictures":
+            return findPictures([].concat(value).map(String)).then(function (found) {
+                if (!found) {
+                    return "found";
+                }
+                window.pgProductFill.putPictures(found);
+
+                return "";
+            });
         case "checkbox":
             // A click, as a hand gives it: a box's own script often listens
             // to that alone.
@@ -821,6 +1033,12 @@
         var el = ref.el;
 
         switch (ref.type) {
+        case "variants":
+            window.pgProductFill.back(value);
+            break;
+        case "pictures":
+            window.pgProductFill.putPictures(value);
+            break;
         case "checkbox":
             if (el.checked !== value) {
                 el.click();
@@ -884,6 +1102,10 @@
             break;
         default:
             putText(el, value);
+            // A money box makes 0.00 of the empty one it was.
+            if (el.value !== value) {
+                el.value = value;
+            }
             refresh(el);
         }
 
@@ -1026,7 +1248,9 @@
             return null;
         }
 
-        var label = (ref.type === "radio") ? null : (el.hasAttribute("data-pg-date-selects") ? el.querySelector("legend, label") : (el.labels && el.labels[0]));
+        // A card's title is followed by it, not made longer.
+        var title = PARTS[ref.type] ? document.querySelector(PARTS[ref.type].title) : null;
+        var label = title ? title.parentNode : (ref.type === "radio") ? null : (el.hasAttribute("data-pg-date-selects") ? el.querySelector("legend, label") : (el.labels && el.labels[0]));
 
         if (!label || label.querySelector(".pg-ai-mark")) {
             return null;
@@ -1041,7 +1265,7 @@
         star.setAttribute("aria-hidden", "true");
         tag.appendChild(star);
         tag.appendChild(document.createTextNode(" " + words.mark_short));
-        label.appendChild(tag);
+        label.insertBefore(tag, title ? title.nextSibling : null);
 
         return tag;
     }
@@ -1120,6 +1344,25 @@
             if (ref.el.hasAttribute("data-pg-source")) {
                 out.more = (out.more || 0) + 1;
             }
+            if (ref.after) {
+                out.after = ref.after;
+            }
+            // What the screen's text does not tell whole.
+            if (PARTS[ref.type]) {
+                out.now = watch().told.clean((ref.type === "variants") ? variantsText(look.was[key], null) : look.was[key].map(function (one) {
+                    return one.value;
+                }).join("; "), 3000);
+            }
+            if (ref.type === "variants") {
+                var room = OPTIONS;
+
+                out.single = window.pgProductFill.single;
+                out.axes = window.pgProductFill.axes().map(function (axis) {
+                    room -= axis[1].length;
+
+                    return [axis[0], (room >= 0) ? axis[1] : []];
+                });
+            }
 
             return out;
         });
@@ -1164,8 +1407,16 @@
         var values = {};
         var got = {};
         var left = {};
+        var wrote = {};
+        var held = {};
         var focus = document.activeElement;
         var release = still();
+
+        // Does a written value stand. The variants' rows follow other fields
+        // (a price, a code), so only what was asked of them is.
+        function stands(ref, key) {
+            return same(raw(ref), got[key]) || ((ref.type === "variants") && !!wrote[key] && window.pgProductFill.holds(wrote[key]));
+        }
 
         fill.fields.forEach(function (one) {
             var key = one.key;
@@ -1194,8 +1445,8 @@
         function put(key) {
             var now = scan(column)[key];
 
-            if (!now) {
-                left[key] = "gone";
+            if (!now || now.after) {
+                left[key] = now ? "behind" : "gone";
                 return Promise.resolve();
             }
 
@@ -1211,6 +1462,8 @@
                 if (!reason) {
                     delete left[key];
                     got[key] = raw(now);
+                    wrote[key] = now.wrote;
+                    held[key] = now;
                     return undefined;
                 }
                 left[key] = reason;
@@ -1232,7 +1485,7 @@
             // A list filled by another field, a field that has come up, a
             // value the screen's own script took back.
             var again = keys.filter(function (key) {
-                return got.hasOwnProperty(key) ? (!now[key] || !same(raw(now[key]), got[key])) : (["choice", "gone"].indexOf(left[key]) >= 0);
+                return got.hasOwnProperty(key) ? (!now[key] || !stands(now[key], key)) : (["choice", "gone", "behind"].indexOf(left[key]) >= 0);
             });
 
             return again.length ? each(again, put).then(function () {
@@ -1241,14 +1494,18 @@
         }).then(function () {
             var now = scan(column);
             var lost = keys.filter(function (key) {
-                return got.hasOwnProperty(key) && (!now[key] || !same(raw(now[key]), got[key]));
+                return got.hasOwnProperty(key) && (!now[key] || !stands(now[key], key));
             });
 
             return each(lost, function (key) {
+                // A field another one took off the screen is still sent with
+                // the form: it gets its old value too.
+                var ref = now[key] || (held[key].el.isConnected ? held[key] : null);
+
                 delete got[key];
                 left[key] = now[key] ? "value" : "gone";
 
-                return (now[key] && before.hasOwnProperty(key)) ? restore(now[key], before[key]) : undefined;
+                return (ref && before.hasOwnProperty(key)) ? restore(ref, before[key]) : undefined;
             });
         }).then(function () {
             var now = scan(column);
@@ -1259,6 +1516,12 @@
             job.rows = keys.filter(function (key) {
                 return got.hasOwnProperty(key);
             }).map(function (key) {
+                if (now[key].type === "variants") {
+                    var from = watch().told.clean(variantsText(before[key], job.after[key]), 200);
+
+                    return {key: key, label: labelIn(fill, key), from: from || fill.words.empty, to: watch().told.clean(variantsText(job.after[key], before[key]), 200) || from || fill.words.empty};
+                }
+
                 return {key: key, label: labelIn(fill, key), from: saidOf(refs[key] || now[key], before[key], fill.words), to: saidOf(now[key], job.after[key], fill.words)};
             });
             job.left = fill.fields.filter(function (one) {
@@ -1644,6 +1907,6 @@
         form: form,
         under: under,
         // The parts without a page, for the tests.
-        told: {choice: choiceOf, money: moneyText, number: moneyNumber, iso: isoOf, closed: closedScreen}
+        told: {choice: choiceOf, money: moneyText, number: moneyNumber, iso: isoOf, closed: closedScreen, variants: variantsText}
     };
 })();
