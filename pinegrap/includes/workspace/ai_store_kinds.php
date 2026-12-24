@@ -36,7 +36,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function ws_ai_store_return_statuses()
 {
-    return array('approved', 'rejected', 'shipped', 'received', 'closed', 'refunded');
+    return array('approved', 'rejected', 'shipped', 'received', 'closed', 'given_back', 'refunded');
 }
 
 /**
@@ -112,7 +112,7 @@ function ws_ai_store_kinds()
             ),
             'tier3'      => array('status', 'note', 'carrier', 'tracking_number', 'amount', 'method', 'reference'),
             'ask_always' => true,
-            'guide'      => 'One move a change, as the return\'s screen makes it: status approved (note, carrier), rejected (note, the customer is told why), shipped (tracking_number, carrier), received, closed, or refunded (only a received return: amount in minor units, method driver (the payment service) or manual (recorded, with reference)). The customer is mailed on approved, rejected and refunded',
+            'guide'      => 'One move a change, as the return\'s screen makes it: status approved (note, carrier), rejected (note, the customer is told why), shipped (tracking_number, carrier), received, closed (goods that were received stay with the shop), given_back (goods received, or closed since, that went back to the customer with no refund, a repaired piece: it can be returned again), or refunded (only a received return: amount in minor units, method driver (the payment service) or manual (recorded, with reference)). The customer is mailed on approved, rejected and refunded',
         );
     }
 
@@ -284,6 +284,7 @@ function ws_ai_store_return_refusal($status, $values, $moves)
         'shipped'  => array('tracking_number', 'carrier'),
         'received' => array(),
         'closed'   => array(),
+        'given_back' => array(),
         'refunded' => array('amount', 'method', 'reference'),
     );
 
@@ -366,7 +367,7 @@ function ws_ai_store_check($viewer, $type, $action, $record, $values)
 
         $status = (string) ($record['status'] ?? '');
 
-        return ws_ai_store_return_refusal($status, (array) $values, pg_return_staff_actions($status));
+        return ws_ai_store_return_refusal($status, (array) $values, pg_return_staff_actions($status, $record));
     }
 
     if ($type === 'gift_card') {

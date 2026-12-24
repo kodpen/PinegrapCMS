@@ -1265,7 +1265,7 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
         'last_modified_timestamp' => (int) $now,
         'transaction_id'          => mb_substr((string) ($answer['transaction_id'] ?? ''), 0, 50),
         'paid_at'                 => (int) $now,
-    );
+    ) + pg_payment_provider_values($row['driver'] ?? '');
 
     if ($page_column) {
         $values['checkout_page_id'] = pg_order_checkout_page_id($order['checkout_page_id']);

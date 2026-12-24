@@ -187,8 +187,13 @@ function pg_user_list_columns($filter)
         'username' => array('heading' => lang('Username'), 'width' => '16rem', 'kind' => 'link', 'sort' => 'user.user_username', 'editable' => 'text'),
     );
 
+    $last_online = array('heading' => lang('Last Online'), 'width' => '10rem', 'kind' => 'date', 'sort' => 'user.user_online_timestamp');
+
     if ($is_default) {
         $columns['role'] = array('heading' => lang('Role'), 'width' => '10rem', 'kind' => 'badge', 'sort' => 'user.user_role', 'editable' => 'select');
+        // Before the rights: a phone's card shows the first four columns
+        // after the name, and a right the user does not have is an empty cell.
+        $columns['last_online'] = $last_online;
         $columns['private_folder'] = array('heading' => lang('Private User'), 'kind' => 'check');
         $columns['member_user'] = array('heading' => lang('Member User'), 'kind' => 'check', 'sort' => 'contacts.member_id');
         $columns['manage_content'] = array('heading' => lang('Content Manager'), 'kind' => 'check');
@@ -254,9 +259,8 @@ function pg_user_list_columns($filter)
 
     if (!$is_default) {
         $columns['last_modified'] = array('heading' => lang('Last Modified'), 'width' => '12rem', 'kind' => 'date', 'sort' => 'user.user_timestamp');
+        $columns['last_online'] = $last_online;
     }
-
-    $columns['last_online'] = array('heading' => lang('Last Online'), 'width' => '10rem', 'kind' => 'date', 'sort' => 'user.user_online_timestamp');
 
     if ($is_default) {
         $columns['last_modified'] = array('heading' => lang('Last Modified'), 'width' => '12rem', 'kind' => 'date', 'sort' => 'user.user_timestamp', 'hidden' => true);

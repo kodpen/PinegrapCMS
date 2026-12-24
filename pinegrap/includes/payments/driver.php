@@ -494,10 +494,48 @@ function pg_payment_unclear($error, $raw = array())
 }
 
 /**
+ * The answer of complete() when the service cannot be asked what became of
+ * the payment: it does not answer, or the store holds no keys for it now. The
+ * visitor may have paid, so nobody is asked to pay again, the staff are told
+ * (pg_payment_unclear_alert()) and the wait goes on: the same return sent
+ * later still finishes the order.
+ *
+ * @param string $service  the service's name for the log
+ * @param int    $order_id
+ * @param string $message  why it could not be asked, for the log
+ * @param array  $state    what complete() was given
+ * @param string $code
+ * @return array
+ */
+function pg_payment_return_unanswered($service, $order_id, $message, $state, $code = '')
+{
+    return array(
+        'success' => false,
+        'unclear' => true,
+        'error'   => lang('No answer came from the payment service, so your payment may have been taken. Please do not pay again before the store has checked it.'),
+        'state'   => is_array($state) ? $state : array(),
+        'log'     => array(pg_log_lang(array('string' => '{var:1} did not answer the payment of order #{var:2} ({var:3}): the money may have been taken. Look for the payment on {var:1}\'s own screen before the customer pays again.', 'vars' => array((string) $service, (int) $order_id, (string) $message)))),
+        'raw'     => array('message' => (string) $message, 'code' => (string) $code),
+    );
+}
+
+/**
+ * Why a service cannot be asked when the store holds no keys for it, for the
+ * site log.
+ *
+ * @return string
+ */
+function pg_payment_no_keys_message()
+{
+    return pg_log_lang(array('string' => 'its keys are not stored here'));
+}
+
+/**
  * The refusal of a refund or a void whose payment id is not the asked
- * service's: the order does not say which gateway took its card, so a store
- * that changed its gateway asks the new one about the old one's payments.
- * Nothing is sent. raw.message is for the site log, in the software language.
+ * service's: an order from before orders.payment_driver does not say which
+ * gateway took its card, so a store that changed its gateway may ask the new
+ * one about the old one's payment. Nothing is sent. raw.message is for the
+ * site log, in the software language.
  *
  * @param string $service        the asked service's name
  * @param string $transaction_id orders.transaction_id
@@ -967,12 +1005,25 @@ function pg_payment_call($key, $operation, $args = array())
             lang('The payment service could not be reached.'),
             $raw);
 
+        // The visitor of a return may have paid: the sentence says so, and
+        // the wait goes on.
+        if ($operation === 'complete') {
+            $answer['error'] = lang('No answer came from the payment service, so your payment may have been taken. Please do not pay again before the store has checked it.');
+            $answer['state'] = is_array($args[3]) ? $args[3] : array();
+        }
+
         pg_payment_keep_record($key, $operation, $answer);
 
         return $answer;
     }
 
     $answer = pg_payment_answer($operation, $answer);
+
+    // A return whose payment nobody knows the result of keeps its wait, so
+    // that the same return sent again can still finish the order.
+    if (($operation === 'complete') && $answer['unclear'] && ($answer['state'] === array()) && is_array($args[3])) {
+        $answer['state'] = $args[3];
+    }
 
     // The order cost nothing when the visitor left to confirm the card and
     // costs something now: a saved card does not pay for it.

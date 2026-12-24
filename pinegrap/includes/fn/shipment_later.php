@@ -170,3 +170,57 @@ function pg_shipment_later_ids($parcels)
 
     return $later;
 }
+
+/**
+ * The shipment of the sale on an address that was sent something later: the
+ * dates its own goods left and were due, and the parcels that are not the
+ * sale's. Those are all behind the first gap of more than
+ * PG_SHIPMENT_LATER_DAYS, so a piece repaired twice leaves the sale where it
+ * was both times (pg_shipment_later_ids() names the newest shipment alone).
+ * Pure.
+ *
+ * The address's ship date may be the later parcel's, saved with it, so the
+ * day the sale's own last parcel left stands in for it. Its delivery date
+ * stays while it lies before the first later parcel left: only then can it
+ * be about the goods.
+ *
+ * @param  array  $parcels       pg_shipment_later_parcels()
+ * @param  string $delivery_date the address's delivery date
+ * @return array|null later (int[] ids), ship_date and delivery_date (Y-m-d,
+ *                    or ''); null when nothing was sent later
+ */
+function pg_shipment_later_sale($parcels, $delivery_date)
+{
+    $times = array();
+
+    foreach ((array) $parcels as $parcel) {
+        $times[(int) $parcel['id']] = pg_shipment_later_left($parcel);
+    }
+
+    asort($times);
+    $later = array();
+    $left = 0;
+    $next = 0;
+
+    foreach ($times as $id => $time) {
+        if ($later || (($left > 0) && ($time - $left > PG_SHIPMENT_LATER_DAYS * 86400))) {
+            $next = $later ? $next : $time;
+            $later[] = $id;
+        } else {
+            $left = max($left, $time);
+        }
+    }
+
+    if (!$later) {
+        return null;
+    }
+
+    sort($later);
+    $delivery_date = pg_shipment_date((string) $delivery_date);
+
+    return array(
+        'later'         => $later,
+        'ship_date'     => date('Y-m-d', $left),
+        'delivery_date' => (($delivery_date !== '') && (strcmp($delivery_date, date('Y-m-d', $next)) < 0)) ? $delivery_date : '',
+    );
+}

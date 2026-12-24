@@ -511,7 +511,7 @@ function pg_credit_refund_cancel_rows($amount, $payment)
 
 /**
  * Tells the customer of a cancelled order that its refund became store
- * credit, at the billing address, through the mail queue.
+ * credit, at pg_order_mail_address(), through the mail queue.
  *
  * @param array $order  orders row
  * @param int   $amount the refund in minor units
@@ -520,9 +520,10 @@ function pg_credit_refund_cancel_rows($amount, $payment)
  */
 function pg_credit_refund_cancel_mail(array $order, $amount, $credit)
 {
-    $to = trim((string) (isset($order['billing_email_address']) ? $order['billing_email_address'] : ''));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
+    $to = pg_order_mail_address((int) ($order['id'] ?? 0));
 
-    if (($to === '') || (strpos($to, '@') === false) || !defined('EMAIL_ADDRESS') || (EMAIL_ADDRESS === '')) {
+    if (($to === '') || !defined('EMAIL_ADDRESS') || (EMAIL_ADDRESS === '')) {
         return false;
     }
 

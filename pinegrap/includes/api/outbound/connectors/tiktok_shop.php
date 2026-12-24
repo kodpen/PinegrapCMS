@@ -642,7 +642,11 @@ function mp_tiktok_shop_create_listings($account, $items, $call = null, $rate = 
 
 	$files = array();
 
-	foreach (pg_tiktok_shop_listing_images($items) as $url) {
+	$images = pg_tiktok_shop_listing_images($items, (defined('URL_SCHEME') ? URL_SCHEME : 'https://')
+		. (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '')
+		. (defined('PATH') ? PATH : '/'));
+
+	foreach ($images as $url) {
 
 		$name = basename((string)parse_url($url, PHP_URL_PATH));
 

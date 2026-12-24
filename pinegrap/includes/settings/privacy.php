@@ -185,6 +185,13 @@ $privacy_parts['cookies'] = array('html' => '
                                             </div>
                                             <div class="form-text" id="cookie_consent_help">' . pg_privacy_cookie_consent_help(pg_ga_cookieless_active(), OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_connections_lead_url('google_analytics', 'privacy', 'pgset-cookies')) . '</div>
                                         </div>
+                                        <div class="col-12">
+                                            <div class="d-flex align-items-center gap-3">
+                                                <input type="checkbox" class="pg-switch" value="1"' . ($cookie_consent_players ? ' checked="checked"' : '') . ' id="cookie_consent_players" name="cookie_consent_players" aria-describedby="cookie_consent_players_help"/>
+                                                <label class="pg-text-2" for="cookie_consent_players">' . lang('Hold video players until consent') . '</label>
+                                            </div>
+                                            <div class="form-text" id="cookie_consent_players_help">' . pg_privacy_cookie_players_help((bool) $cookie_consent, $cookie_consent_players) . '</div>
+                                        </div>
                                         <div class="pg-f-lg">
                                             <label for="cookie_consent_policy_url" class="form-label">' . lang('Cookie Policy Address') . '</label>
                                             <input type="text" inputmode="url" spellcheck="false" autocapitalize="off" name="cookie_consent_policy_url" id="cookie_consent_policy_url" class="form-control" maxlength="500" value="' . h($cookie_consent_policy_url) . '" placeholder="/cookie-policy"/>
@@ -197,7 +204,7 @@ $privacy_parts['cookies'] = array('html' => '
                                             <details>
                                                 <summary class="form-text">' . h(lang('Your own scripts')) . '</summary>
                                                 <div class="form-text mb-3">' . lang(array('string' => 'To hold a script of your own until the visitor agrees, write its tag as {var:1} (or {var:2}). The notice lists it under that category with the name you give it.', 'vars' => array('<code>' . h('<script type="text/plain" data-pg-consent="analytics" data-pg-consent-name="Hotjar">') . '</code>', '<code>data-pg-consent="marketing"</code>'))) . '</div>
-                                                <div class="form-text mb-3">' . lang(array('string' => 'To hold a video player (YouTube, Vimeo) the same way, add {var:1} to its iframe tag. Its place on the page stays empty until the visitor agrees.', 'vars' => '<code>' . h('data-pg-consent="marketing" data-pg-consent-name="YouTube"') . '</code>')) . '</div>
+                                                <div class="form-text mb-3">' . lang(array('string' => 'To hold a player of another service the same way, add {var:1} to its iframe tag. Its place on the page stays empty until the visitor agrees.', 'vars' => '<code>' . h('data-pg-consent="marketing" data-pg-consent-name="Spotify"') . '</code>')) . '</div>
                                                 <div class="form-text">' . lang(array('string' => 'Google tags you add yourself (Tag Manager, Google Ads) are told the answer through Google Consent Mode v2: they set no cookies until the visitor allows statistics or marketing. Such a tag can stay as it is; for the notice to ask about its category, add an empty held tag such as {var:1}.', 'vars' => '<code>' . h('<script type="text/plain" data-pg-consent="marketing" data-pg-consent-name="Google Ads"></script>') . '</code>')) . '</div>
                                             </details>
                                         </div>

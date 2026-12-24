@@ -25,5 +25,5 @@ description: How a visit answered from the page file cache is still counted (PR 
 - A CDN copy taken from a drawn answer has no beacon; one taken from a file-cache hit has it.
 
 ## Is a new visitor counted twice?
-- No for IPv4: the drawn first page dropped its new session (`pg_page_cache_drop_new_session()`), so the beacon's request opens another session, and `init_tracking()` finds the visitor row again through its 30-minute IP match (same IP, tracking and affiliate code).
-- IPv6: `INET_ATON()` is NULL (0), so that match joins every cookieless IPv6 visitor of the last 30 minutes into one row (`platform/page-cache-gate.md`); undercounts, never doubles.
+- No: the drawn first page dropped its new session (`pg_page_cache_drop_new_session()`), so the beacon's request opens another session, and `init_tracking()` finds the visitor row again through its 30-minute IP match (same IP, tracking and affiliate code).
+- IPv6: the match goes by `ip_match`, the address's digest (#19059, `visitor-counter-dedup-key.md`), so it holds there too.

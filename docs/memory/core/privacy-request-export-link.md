@@ -24,7 +24,7 @@ module: privacy_request_link
 
 ## What does the drawer show?
 - A closed information request answered: under "The answer sent", "Download link" (`pg_privacy_link_card()`): Link "Works until …", "Ended", "Withdrawn" or "No link was sent"; Downloaded with the time or "Not downloaded yet" (`pg_privacy_link_state()` from the audit lines since the last `link`).
-- "Send a new link" (`action=link_new`, `pg_privacy_link_resend()`: fresh export, new 7 days, a short e-mail) and, while it works, "Withdraw the link" (`link_withdraw`, audit `revoke`). Both confirm first.
+- "Send a new link" (`action=link_new`, `pg_privacy_link_resend()`: fresh export, new 7 days, a short e-mail in the site's language) and, while it works, "Withdraw the link" (`link_withdraw`, audit `revoke`). Both confirm first.
 - History labels: `link` "Download link sent", `download` "Downloaded".
 
 ## What never goes out?
