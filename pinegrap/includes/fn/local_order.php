@@ -65,38 +65,24 @@ function pg_local_order_unit_gross($price, $rate)
 }
 
 /**
- * Whether the shop offers sales without tax to exempt buyers: the Commerce
- * settings Tax and Allow tax-exempt, the pair that draws the checkout's box.
- *
- * @return bool
- */
-function pg_tax_exempt_offered()
-{
-    return pg_tax_exempt_box(
-        1,
-        defined('ECOMMERCE_TAX') && ECOMMERCE_TAX,
-        defined('ECOMMERCE_TAX_EXEMPT') && ECOMMERCE_TAX_EXEMPT
-    ) === 1;
-}
-
-/**
- * Whether a sale made here today to this contact is without tax. Create
- * Order, its completion and POST /orders all ask here and nowhere else. The
- * answer of whoever makes the sale counts; without one nobody is exempt.
- * Never while the shop does not offer it.
+ * Whether a sale made here now to this contact is without tax
+ * (pg_contact_tax_exempt()): goods handed over at the counter are taxed where
+ * the shop stands. The state is known while the ERP is on, as it is for the
+ * sale's rate (local_sale_line_rate()).
  *
  * @param int       $contact_id the buyer's contact, 0 for a walk-in sale
  * @param bool|null $switched   what the operator or the call said, null for nothing
- * @param bool|null $offered    null asks pg_tax_exempt_offered()
  * @return bool
  */
-function pg_contact_tax_exempt_today($contact_id, $switched = null, $offered = null)
+function pg_local_order_tax_exempt($contact_id, $switched)
 {
-    if (!(($offered === null) ? pg_tax_exempt_offered() : $offered)) {
+    if (!pg_tax_exempt_offered()) {
         return false;
     }
 
-    return ($switched === null) ? false : (bool) $switched;
+    $state = (local_sale_erp_on() && function_exists('erp_store_tax_state')) ? (string) erp_store_tax_state() : '';
+
+    return pg_contact_tax_exempt($contact_id, (string) pg_erp_store_country(), $state, date('Y-m-d'), $switched, true);
 }
 
 /**
@@ -110,7 +96,7 @@ function pg_contact_tax_exempt_today($contact_id, $switched = null, $offered = n
  * @param array $rows  id, product_id, quantity, price, and the product's
  *                     name, short_description, enabled, inventory,
  *                     inventory_quantity, taxable, tax_rate
- * @param bool  $exempt the sale is without tax (pg_contact_tax_exempt_today())
+ * @param bool  $exempt the sale is without tax (pg_local_order_tax_exempt())
  * @return array
  */
 function pg_local_order_lines($rows, $exempt = false)
@@ -732,7 +718,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
 
     // Asked again here: the setting may have been switched off meanwhile, and
     // the total then differs from the one the screen showed.
-    $tax_exempt = pg_contact_tax_exempt_today(is_array($customer) ? (int) ($customer['contact_id'] ?? 0) : 0, $input['tax_exempt'] ?? null);
+    $tax_exempt = pg_local_order_tax_exempt(is_array($customer) ? (int) ($customer['contact_id'] ?? 0) : 0, $input['tax_exempt'] ?? null);
     $lines = local_sale_lines($order_id, (int) ($input['price_account_id'] ?? 0), $tax_exempt);
     $checked = pg_local_order_check($user, $order_id, $lines, $input);
 

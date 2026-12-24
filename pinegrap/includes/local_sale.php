@@ -1055,7 +1055,7 @@ function local_sale_tax_exempt_switched()
 }
 
 /**
- * Whether the sale on the till is without tax (pg_contact_tax_exempt_today()).
+ * Whether the sale on the till is without tax (pg_local_order_tax_exempt()).
  *
  * @return bool
  */
@@ -1063,7 +1063,7 @@ function local_sale_tax_exempt()
 {
     $customer = local_sale_customer();
 
-    return pg_contact_tax_exempt_today($customer ? $customer['contact_id'] : 0, local_sale_tax_exempt_switched());
+    return pg_local_order_tax_exempt($customer ? $customer['contact_id'] : 0, local_sale_tax_exempt_switched());
 }
 
 /**

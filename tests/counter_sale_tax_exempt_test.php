@@ -39,12 +39,12 @@ function counter_tax_exempt_test_till(array $ecommerce, callable $try)
 
 function test_counter_tax_exempt_only_where_somebody_says_so()
 {
-	pg_assert_false(pg_contact_tax_exempt_today(7, null, true), 'nobody is exempt by themselves');
-	pg_assert_true(pg_contact_tax_exempt_today(7, true, true), 'switched on');
-	pg_assert_true(pg_contact_tax_exempt_today(0, true, true), 'a walk-in buyer too');
-	pg_assert_false(pg_contact_tax_exempt_today(7, false, true), 'switched off');
-	pg_assert_false(pg_contact_tax_exempt_today(7, true, false), 'never while the shop does not offer it');
-	pg_assert_false(pg_contact_tax_exempt_today(7, true), 'the runner has no shop settings: not offered');
+	pg_assert_false(pg_contact_tax_exempt(7, 'US', 'TX', '2026-12-24', null, true), 'nobody is exempt by themselves');
+	pg_assert_true(pg_contact_tax_exempt(7, 'US', 'TX', '2026-12-24', true, true), 'switched on');
+	pg_assert_true(pg_contact_tax_exempt(0, 'US', 'TX', '2026-12-24', true, true), 'a walk-in buyer too');
+	pg_assert_false(pg_contact_tax_exempt(7, 'US', 'TX', '2026-12-24', false, true), 'switched off');
+	pg_assert_false(pg_contact_tax_exempt(7, 'US', 'TX', '2026-12-24', true, false), 'never while the shop does not offer it');
+	pg_assert_false(pg_local_order_tax_exempt(7, true), 'the runner has no shop settings: not offered');
 }
 
 function test_counter_tax_exempt_lines_carry_no_tax()
@@ -109,10 +109,12 @@ function test_counter_tax_exempt_every_door_asks_one_function()
 	pg_assert_contains("\$input['tax_exempt'] ?? null);", $complete, 'the completion asks again');
 	pg_assert_contains("tax_exempt = '\" . (\$tax_exempt ? 1 : 0) . \"',", $complete, 'written on the order');
 
+	pg_assert_same(1, substr_count($code, 'pg_contact_tax_exempt($contact_id, (string) pg_erp_store_country(), $state, date('), 'asked for the shop\'s own place, today');
+
 	$till = counter_tax_exempt_test_source('includes/local_sale.php');
 	$done = substr($till, strpos($till, 'function local_sale_complete('), 2200);
 	pg_assert_true(strpos($done, 'local_sale_log_tax_exempt(') < strpos($done, "unset(\$_SESSION['ecommerce']['local_sale_tax_exempt'])"), 'logged with the person, then off for the next sale');
-	pg_assert_same(1, substr_count($till, 'pg_contact_tax_exempt_today($customer'), 'the till asks in one place');
+	pg_assert_same(1, substr_count($till, 'pg_local_order_tax_exempt($customer'), 'the till asks in one place');
 
 	$script = counter_tax_exempt_test_source('assets/js/add_order.js');
 	pg_assert_contains("body.append('cart_tax_exempt', state.taxExempt ? 1 : 0);", $script, 'a cart taken up again keeps it');

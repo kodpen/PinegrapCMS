@@ -325,7 +325,7 @@ function api_orders_create($params) {
 		'tax_exempt'       => $tax_exempt
 	);
 
-	$lines = pg_local_order_lines($rows, pg_contact_tax_exempt_today(($customer === null) ? 0 : (int)$customer['contact_id'], $tax_exempt));
+	$lines = pg_local_order_lines($rows, pg_local_order_tax_exempt(($customer === null) ? 0 : (int)$customer['contact_id'], $tax_exempt));
 	$checked = pg_local_order_check($user, 0, $lines, $input);
 
 	if (!$checked['ok']) {

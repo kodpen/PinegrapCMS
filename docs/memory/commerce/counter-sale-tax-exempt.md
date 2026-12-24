@@ -1,7 +1,7 @@
 ---
 name: counter-sale-tax-exempt
 description: The "Tax-Exempt" switch of the counter sale and tax_exempt of POST /orders: when it is offered, whose exemption it is, the one function that answers whether a contact is exempt (#19880)
-module: local_order
+module: local_order, tax_exemption
 ---
 
 ## How is a sale without tax rung up at the counter?
@@ -10,8 +10,9 @@ module: local_order
 - Before (#19880), the counter always took the store's own rate and a finished order cannot be changed.
 
 ## Who answers whether a buyer is exempt?
-- `pg_contact_tax_exempt_today($contact_id, $switched)` (`includes/fn/local_order.php`) alone. Today nobody is exempt by themselves: only what the operator or the call said counts, and never while the shop does not offer it. An answer kept on the contact (a certificate) goes in there; the till, the completion and `POST /orders` already pass the contact.
-- The checkout's box is its own question (`eu-vat-checkout.md`).
+- `pg_contact_tax_exempt($contact_id, $country, $state, $day, $switched)` (`includes/fn/tax_exemption.php`) alone. Architect (2026-12-24): it asks for a contact in a country and state on a day; until certificates are kept on the contact it answers from the switch, and never while the shop does not offer it.
+- The till, its completion and `POST /orders` ask through `pg_local_order_tax_exempt()`, which hands over the shop's own country and state (goods handed over there) and today.
+- The checkout does not ask it yet: `update_order_item_taxes()` reads `orders.tax_exempt` for the whole order, and an answer by place is one for each line's address.
 
 ## Whose exemption is it?
 - The buyer's. It stays when the first customer is picked on a walk-in sale (it may be switched on before the name is found) and goes, with a message, when that customer is replaced or removed.
