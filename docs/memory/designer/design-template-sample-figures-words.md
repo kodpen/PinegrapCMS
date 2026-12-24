@@ -19,7 +19,8 @@ description: Booking prices per base currency in every design template, words th
 
 ## Which texts name no amount?
 - The shop's own promises and the help lines of a record form (#19906): no amount, no currency sign. The Online Store promised "Free shipping on orders over $50" while no such offer comes with it; it says now that orders leave the same working day and that the checkout shows the shipping cost. Test: `tests/design_template_text_amounts_test.php`.
-- Sample prices of a menu, a service or a listing stay, as above. The budget and income choices of the Mobile App Developer, Portfolio and Car Dealership request forms ("Under $5,000") stay too: without amounts they ask nothing.
+- Sample prices of a menu, a service or a listing stay, as above.
+- The budget question of the Mobile App Developer and Portfolio request forms offers words ("A small budget", "I am not sure yet"); the Car Dealership's monthly income is a typed line, not bands with amounts.
 - Sites made earlier keep their texts.
 
 ## Which services does each of these offer?

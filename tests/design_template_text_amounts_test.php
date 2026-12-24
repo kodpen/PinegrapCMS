@@ -30,7 +30,7 @@ function design_template_text_amounts_found($file)
 			continue;
 		}
 
-		if (preg_match('/[$€£₺]\s?\d/u', $token[1]) && preg_match('/\b(free|orders? over|all under|for example|minimum)\b/i', $token[1])) {
+		if (preg_match('/[$€£₺]\s?\d/u', $token[1]) && preg_match('/\b(free|orders? over|all under|under|over|payment|for example|minimum)\b/i', $token[1])) {
 			$found[] = basename($file) . ':' . $token[2] . ' ' . $token[1];
 		}
 	}
