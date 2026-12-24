@@ -158,6 +158,7 @@
 - csv-line-endings.md: pg_csv_open(), the CSV importers' reader: a UTF-16 file with a mark becomes UTF-8, non-UTF-8 lines are Windows-1254, a CR-only file gets LF lines (PRs #1757, #17037)
 - currency-symbol-as-text.md: A stored currency symbol is HTML (&#8378;): raw into HTML, decoded (pg_money_text(), html_entity_decode()) before h(), .text(), a canvas or a script; fixed spots, the guard test
 - custom-form-private-access-expiry.md: A custom form's private access expiry is today plus N calendar days (pg_cf_private_expiry_date()), never N * 86400 seconds, so a clock change does not end it a day early (PR #7039)
+- customer-mails-every-pack.md: Why a customer's e-mail had an English subject on a German, Spanish or French site: its words stood in the Turkish pack alone; which mails every shipped pack must hold, and the test that asks
 - dashboard-turkish-name.md: The Turkish for the Dashboard screen is "Pano"; "Panel" names only the whole admin panel; third-party "Dashboard" product names stay as they are.
 - date-language-pattern.md: A written date per panel language: pg_date_pattern(), pg_date_day_dot(), pg_date_of_word(), pg_date_bare(); German (#12772), Spanish (#17547), French "mardi 1 décembre 2026" (#17634)
 - db-legacy-and-magic-quotes.md: PHP 5 remnants removed (PR #3149, #3195): the DB_LEGACY mysql_* connection in db_connect() and router.php, the magic quotes strip of init.php and the installer; a config that still sets DB_LEGACY [decision: decisions-made-product-3.md]
@@ -172,6 +173,7 @@
 - edit-contact-opt-in-moved.md: Edit Contact passes "Opt-In Status" to the other contacts of the address only when its switch was moved; how moved is measured, a changed address, a post without the drawn value
 - edit-submitted-form-id.md: edit_submitted_form.php reads, saves and deletes only the id it checked ($id from $_REQUEST, whole number), never $_POST['id'] or $_GET['id']
 - email-address-moved.md: Bug hunt of a customer who changes their e-mail address (2026-12-22): opt-outs kept, one-click unsubscribe followed, coming bookings and waiting campaign e-mails moved; what read clean, what was left [decision: decisions-made-product-296.md, decisions-made-product-304.md]
+- email-address-one-spelling.md: An e-mail address with a domain in letters that are not Latin (info@例え.jp) is accepted and stored in its xn-- form: the one function of every save, lookup and comparison, what it refuses, the doors [decision: here]
 - email-address-proof-hunt.md: Bug hunt of the proof of a new address typed on the e-mail preferences page (confirm_email_address.php): what was fixed, what read clean
 - email-address-refused-letter.md: A refused e-mail address names the letter at fault (dotless ı, ş, ç …) after the form's own sentence; where it is added, what is left out, the screens it does not reach
 - email-block-list-sign-in.md: A member (role 3) whose address is on the e-mail block list signs in by no path (password, API, passkey, provider, reset link, remembered device); staff are never refused
@@ -258,6 +260,7 @@
 - limited-role-panel-hunt.md: Bug hunt of the panel as people of limited role meet it (content, orders, contacts, calendars, forms, designer, manager), 2026-12-22: what was fixed, what read clean, what was left
 - load-user-row-rights.md: Which rights pg_load_user_row() carries and in what form; a basic user's calendar and email campaign rights were missing for assistants, tags and notices
 - log-line-language.md: The language of a text staff read later but a visitor's request writes (Site Log, order note, trail, Workspace post): pg_log_lang() or pg_staff_lang(), and the test that keeps it
+- log-line-stored-words.md: A Site Log line of a payment or an e-mail names the payment method and the bounce kind as the panel does, not by the stored value (Offline Payment, hard); the helpers that word them
 - log-warnings-forms-default-screens.md: Form, calendar and default screen warnings of the PHP 8.5 error log fixed by cause (#10304, `error-reporting.md`): what each screen now does when a row, a page or a posted key is missing
 - login-as-sign-out.md: Sign-out after Login as User: the operator lands on Edit User of that account, signed back in by their cookie, with a notice; without one the logout page (#9007)
 - mail-bounce-key-spelling.md: How an address is keyed in mail_bounces (domain in punycode, both spellings looked up, old Unicode rows still found), the muller/müller limit, and when a record's campaign changes [decision: here]

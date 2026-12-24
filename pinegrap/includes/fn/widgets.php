@@ -10531,10 +10531,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         $items[$_ov_key]['contents'] = pg_bundle_contents_line($_ov_told['contents'], $_ov_item['id']);
     }
     $_ov_tree_told = pg_order_view_told_html($_ov_told, json_encode($tree_decoded));
-    // The order e-mail, whose copy the shop reads, always carries the note.
-    if (!empty($sw_ctx['email'])) {
-        $_ov_tree_told .= pg_order_note_mail_html($order_notes, json_encode($tree_decoded), '__order_notes');
-    }
+    // The buyer's note, in the order e-mail, whose copy the shop reads, and on
+    // the page, which only the buyer opens.
+    $_ov_tree_told .= pg_order_note_mail_html($order_notes, json_encode($tree_decoded), '__order_notes', empty($sw_ctx['email']) ? lang('Your note') : '');
     pg_transfer_html_into_tree($tree_decoded, $_ov_tree_told);
     // A converted classic layout's flags: the order's further columns and
     // the shipped quantities read only when the tree names one.

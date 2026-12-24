@@ -53,7 +53,7 @@ function erp_accounts($filters = array())
 
     if (!empty($filters['search'])) {
         $search = escape($filters['search']);
-        $where[] = "(title LIKE '%" . $search . "%' OR tax_number LIKE '%" . $search . "%' OR email LIKE '%" . $search . "%'" . pg_phone_search_or_sql(array('phone'), $filters['search']) . erp_tax_number_search_or_sql('tax_number', $filters['search']) . ")";
+        $where[] = "(title LIKE '%" . $search . "%' OR tax_number LIKE '%" . $search . "%' OR email LIKE '%" . $search . "%'" . pg_email_search_or_sql(array('email'), $filters['search']) . pg_phone_search_or_sql(array('phone'), $filters['search']) . erp_tax_number_search_or_sql('tax_number', $filters['search']) . ")";
     }
 
     return (array) db_items("SELECT * FROM erp_accounts WHERE " . implode(' AND ', $where) . " ORDER BY title ASC, id ASC");
@@ -734,7 +734,7 @@ function erp_account_save($data)
     // left out of $data, the account keeps what it has.
     if (function_exists('waf_table_has_column') && waf_table_has_column('erp_accounts', 'invoice_email')) {
         if (array_key_exists('invoice_email', $data)) {
-            $invoice_email = trim((string) $data['invoice_email']);
+            $invoice_email = pg_email_one_spelling(trim((string) $data['invoice_email']));
             $columns['invoice_email'] = (($invoice_email !== '') && filter_var($invoice_email, FILTER_VALIDATE_EMAIL)) ? mb_substr($invoice_email, 0, 255) : '';
         }
 
@@ -1381,7 +1381,7 @@ function erp_contact_search($query, $limit = 15, $scope = 'names')
             OR c.last_name LIKE '%" . $like . "%'
             OR CONCAT(c.first_name, ' ', c.last_name) LIKE '%" . $like . "%'
             OR c.company LIKE '%" . $like . "%'"
-            . ($all ? " OR c.email_address LIKE '%" . $like . "%'" . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $query) : "") . "
+            . ($all ? " OR c.email_address LIKE '%" . $like . "%'" . pg_email_search_or_sql(array('c.email_address'), $query) . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $query) : "") . "
         ORDER BY c.last_name ASC, c.first_name ASC, c.id ASC
         LIMIT " . $limit);
 

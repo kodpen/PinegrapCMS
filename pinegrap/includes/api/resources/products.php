@@ -2685,7 +2685,7 @@ function api_price_history_entry_present($row) {
 	return array(
 		'id'              => (int)$row['id'],
 		// 'web' for the shop's own price; a price kept per sales channel is
-		// 'pos' or 'marketplace:<account id>'.
+		// 'pos', 'marketplace:<account id>' or 'market:<market id>'.
 		'channel'         => (string)$row['channel'],
 		'price'           => api_money($row['price']),
 		'currency'        => (string)$row['currency'],
@@ -2734,7 +2734,7 @@ function api_products_price_history($params) {
 	// client mistake and says so rather than matching nothing quietly.
 	if (($channel !== '') && (pg_price_history_channel($channel) === null)) {
 
-		api_fail_validation(lang('channel must be web, pos or marketplace:<code>.'), 'channel');
+		api_fail_validation(lang('channel must be web, pos, marketplace:<code> or market:<market id>.'), 'channel');
 
 	}
 

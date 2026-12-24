@@ -6631,8 +6631,9 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     if (!is_array($_civ_disc_prices)) $_civ_disc_prices = array();
     if ($is_select_group && $select_group_id > 0) {
         // Pull every enabled product in the group along with their
-        // attribute → option assignments. One JOIN-rich query keeps it to
-        // a single round-trip.
+        // attribute → option assignments, without the attributes a product
+        // can have several of: they are no choice. One JOIN-rich query keeps
+        // it to a single round-trip.
         $_civ_var_rating_cols = _pg_catalog_rating_columns(pg_reviews_ready(), 'product_');
         $_civ_preorder_today = pg_preorder_today();
         $_civ_var_rows = db_items(
@@ -6653,6 +6654,9 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                  products.gtin          AS product_gtin,
                  products.brand         AS product_brand,
                  products.weight        AS product_weight,
+                 products.length        AS product_length,
+                 products.width         AS product_width,
+                 products.height        AS product_height,
                  products.shippable     AS product_shippable,
                  products.custom_field_1 AS product_cf1,
                  products.custom_field_2 AS product_cf2,
@@ -6667,7 +6671,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                  pao.sort_order AS option_sort
              FROM products
              INNER JOIN products_groups_xref pgx ON pgx.product = products.id
-             LEFT JOIN products_attributes_xref pax ON pax.product_id = products.id
+             LEFT JOIN products_attributes_xref pax ON pax.product_id = products.id" . pg_product_attribute_several_sql('pax.attribute_id') . "
              LEFT JOIN product_attributes        pa  ON pa.id  = pax.attribute_id
              LEFT JOIN product_attribute_options pao ON pao.id = pax.option_id
              WHERE products.enabled = 1
@@ -6752,8 +6756,6 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         'mpn'             => (string)$_vr['product_mpn'],
                         'gtin'            => (string)$_vr['product_gtin'],
                         'brand'           => (string)$_vr['product_brand'],
-                        'weight'          => pg_sw_entity_measure($_vr['product_weight'], 'weight'),
-                        'weight_with_unit' => pg_sw_entity_measure($_vr['product_weight'], 'weight', true),
                         'shippable'       => !empty($_vr['product_shippable']) ? '1' : '0',
                         'custom_field_1'  => (string)$_vr['product_cf1'],
                         'custom_field_2'  => (string)$_vr['product_cf2'],
@@ -6780,10 +6782,16 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         'rating_avg'      => $_p_rating['__rating_avg'],
                         'rating_count'    => $_p_rating['__rating_count'],
                         'attrs'           => array(),
+                    // This variant's weight and sizes, bare and with their unit.
+                    ) + pg_sw_entity_variant_measures(array(
+                        'weight' => $_vr['product_weight'],
+                        'length' => $_vr['product_length'],
+                        'width'  => $_vr['product_width'],
+                        'height' => $_vr['product_height'],
                     // This variant's pre-order note (preorder,
                     // preorder_date, preorder_label); empty while it ships
                     // now, so the note drawn for another variant clears.
-                    ) + pg_preorder_variant_fields(array(
+                    )) + pg_preorder_variant_fields(array(
                         'preorder'           => $_vr['preorder'],
                         'preorder_date'      => $_vr['preorder_date'],
                         'preorder_parts_date' => $_vr['preorder_parts_date'] ?? '',

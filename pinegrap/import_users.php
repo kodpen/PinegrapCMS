@@ -506,8 +506,8 @@ if (!$_POST) {
         // them, trimmed: a cell pasted from a spreadsheet often carries a
         // space, and an untrimmed check refused the whole file over it (or
         // passed " admin" here only to skip it there for the wrong reason).
-        $row_email_address = trim($import_cell($row, $email_address_key));
-        $row_username = trim($import_cell($row, $username_key));
+        $row_email_address = pg_email_address_pasted(trim($import_cell($row, $email_address_key)));
+        $row_username = pg_email_one_spelling(trim($import_cell($row, $username_key)));
 
         // If there is an email address in this row, then continue.
         if ($row_email_address != '') {
@@ -535,7 +535,7 @@ if (!$_POST) {
             // is already in use.
             if ($row_username != '') {
                 // Check if the username is already in use
-                $result = db_q("SELECT user_id FROM user WHERE (user_username = ?) OR (user_email = ?)", array($row_username, $row_username)) or output_error('Query failed');
+                $result = db_q("SELECT user_id FROM user WHERE (" . pg_email_address_sql('user_username', $row_username) . ") OR (" . pg_email_address_sql('user_email', $row_username) . ")") or output_error('Query failed');
                 if (mysqli_num_rows($result) > 0)
                 {
                     $pre_existing_users_count ++;
@@ -549,7 +549,7 @@ if (!$_POST) {
             }
 
             // Check if the email_address is already in use
-            $result = db_q("SELECT user_id FROM user WHERE (user_email = ?) OR (user_username = ?)", array($row_email_address, $row_email_address)) or output_error('Query failed');
+            $result = db_q("SELECT user_id FROM user WHERE (" . pg_email_address_sql('user_email', $row_email_address) . ") OR (" . pg_email_address_sql('user_username', $row_email_address) . ")") or output_error('Query failed');
             if (mysqli_num_rows($result) > 0)
             {
                 $pre_existing_emails_count ++;
@@ -686,8 +686,8 @@ if (!$_POST) {
     // Loop through the valid users and import them
     foreach ($users_to_be_imported as $line => $user_to_be_imported) {
 
-        $username = trim($import_cell($user_to_be_imported, $username_key));
-        $email_address = trim($import_cell($user_to_be_imported, $email_address_key));
+        $username = pg_email_one_spelling(trim($import_cell($user_to_be_imported, $username_key)));
+        $email_address = pg_email_address_pasted(trim($import_cell($user_to_be_imported, $email_address_key)));
 
         // If the username in the CSV file was blank,
         // then create a username by using everything before "@" in the email address,
@@ -704,10 +704,10 @@ if (!$_POST) {
                 "SELECT user_id
                 FROM user
                 WHERE
-                    (user_username = '" . e($username) . "')
-                    OR (user_username = '" . e($email_address) . "')
-                    OR (user_email = '" . e($username) . "')
-                    OR (user_email = '" . e($email_address) . "')")
+                    (" . pg_email_address_sql('user_username', $username) . ")
+                    OR (" . pg_email_address_sql('user_username', $email_address) . ")
+                    OR (" . pg_email_address_sql('user_email', $username) . ")
+                    OR (" . pg_email_address_sql('user_email', $email_address) . ")")
         ) {
             $skipped_lines[] = array($line, lang(array('string' => 'The e-mail address or user name of this row ({var:1}) is already used by an earlier row of the file, so the user was not imported.', 'vars' => array($email_address))));
 
@@ -1069,7 +1069,7 @@ if (!$_POST) {
 
         // If there is an existing contact with this email address
         // that is currently opted-out, then opt-out the new contact also.
-        if (db_value("SELECT id FROM contacts WHERE " . pg_contact_refused_sql() . " AND (email_address = '" . escape($email_address) . "') AND (id != '$contact_id')")) {
+        if (db_value("SELECT id FROM contacts WHERE " . pg_contact_refused_sql() . " AND (" . pg_email_address_sql('email_address', $email_address) . ") AND (id != '$contact_id')")) {
             db("UPDATE contacts SET opt_in = 0" . pg_contact_answered_sql() . " WHERE id = '$contact_id'");
 
             if ($opted_in) {

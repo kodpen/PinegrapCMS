@@ -334,7 +334,7 @@ function pg_eap_resend_ref($old)
  */
 function pg_eap_contact_count($email)
 {
-    return (int) db_value("SELECT COUNT(*) FROM contacts WHERE email_address = '" . e((string) $email) . "'");
+    return (int) db_value("SELECT COUNT(*) FROM contacts WHERE " . pg_email_address_sql('email_address', (string) $email));
 }
 
 /**
@@ -434,7 +434,7 @@ function pg_eap_moved_contact(array $parsed)
     $contact_id = pg_email_preferences_signature_contact($parsed['s']);
 
     if (!function_exists('pg_audit_ready') || !pg_audit_ready()) {
-        return ($contact_id > 0) ? (int) db_value("SELECT id FROM contacts WHERE (id = '" . $contact_id . "') AND (email_address = '" . e($parsed['n']) . "')") : 0;
+        return ($contact_id > 0) ? (int) db_value("SELECT id FROM contacts WHERE (id = '" . $contact_id . "') AND (" . pg_email_address_sql('email_address', $parsed['n']) . ")") : 0;
     }
 
     // Five minutes back for the clock skew the link is allowed. A failed

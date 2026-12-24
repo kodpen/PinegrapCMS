@@ -247,8 +247,8 @@ function email_campaign_job_prepare($email_recipient)
 }
 
 // An installation that has not run the 2026.4.8 upgrade yet has none of the
-// retry columns, and keeps the flow it had: one recipient at a time under
-// LOCK TABLES.
+// retry columns, and keeps the flow it had: one recipient at a time, each
+// held under a named lock.
 if (!pg_email_retry_ready()) {
 
     // get e-mail recipients to send e-mail campaign to
@@ -298,30 +298,16 @@ if (!pg_email_retry_ready()) {
 
     foreach ($email_recipients as $email_recipient) {
 
-        // Lock tables, so no one can read tables, to prevent job(s) from sending duplicate e-mails to
-        // the same recipients.  Although we only care about locking the email_recipients &
-        // email_campaigns tables, we have to lock the other tables because MySQL requires that we lock
-        // additional tables that we read from or write to.  For example, the email() function might
-        // write to the log table, so that is why that lock is required.
+        // Hold the recipient under a lock of its own name, so an overlapping run
+        // does not send it as well. No table is locked: under LOCK TABLES every
+        // table the mail is made from (settings, the order, its language) would
+        // have to be on the list, and a read of one that is not ends the run.
+        $recipient_lock = "CONCAT('pg_campaign_mail_', MD5(CONCAT(DATABASE(), ':', " . (int) $email_recipient['id'] . ")))";
 
-        $sql_calendar_event_locks = "";
-
-        // If this email campaign was created due to a calendar event being reserved, then lock extra tables.
-        // We have to do this because there are various tables that functions select from in order to deal with these types of campaigns.
-        if ($email_recipient['action'] == 'calendar_event_reserved') {
-            $sql_calendar_event_locks = ", calendar_events WRITE, products WRITE, remaining_reservation_spots WRITE, calendar_events_calendar_event_locations_xref WRITE, calendar_event_locations WRITE";
-        }
-
-        // The campaign's groups are read for the opt-out check
-        // (pg_email_campaign_recipient_opted_out()).
-        $query = "LOCK TABLES email_recipients WRITE, email_campaigns WRITE, contacts WRITE, log WRITE, contact_groups_email_campaigns_xref READ, contact_groups READ, opt_in READ, contacts_contact_groups_xref READ" . $sql_calendar_event_locks;
-        $result = mysqli_query(db::$con, $query);
-
-        // Never send without the lock: without it a concurrent job could deliver to
-        // the same recipient twice. The recipient stays incomplete and is retried
-        // by the next run.
-        if ($result === false) {
-            error_log('email_campaign_job: LOCK TABLES failed for recipient ' . $email_recipient['id'] . ': ' . mysqli_error(db::$con));
+        // Never send without the lock. A run that holds it is sending this
+        // recipient; one that ended before the mark left it incomplete, and
+        // the next run takes it.
+        if ((int) db_value("SELECT GET_LOCK(" . $recipient_lock . ", 0)") !== 1) {
             continue;
         }
 
@@ -352,7 +338,7 @@ if (!pg_email_retry_ready()) {
 
                 db("DELETE FROM email_recipients WHERE id = '" . $email_recipient['id'] . "'");
 
-                db("UNLOCK TABLES");
+                db_value("SELECT RELEASE_LOCK(" . $recipient_lock . ")");
 
                 continue;
             }
@@ -361,7 +347,7 @@ if (!pg_email_retry_ready()) {
 
             // A mail server takes seconds to answer. A database restarted
             // meanwhile would leave the recipient unmarked, and the next run
-            // would mail them again. The table lock is gone with the old
+            // would mail them again. The named lock is gone with the old
             // connection: the mark is the only write left to make here, and the
             // next recipient is locked and read again before it is mailed.
             if (function_exists('pg_db_guard_wait_back')) {
@@ -380,9 +366,7 @@ if (!pg_email_retry_ready()) {
             $count++;
         }
 
-        // release lock on tables
-        $query = "UNLOCK TABLES";
-        $result = mysqli_query(db::$con, $query);
+        db_value("SELECT RELEASE_LOCK(" . $recipient_lock . ")");
     }
 
 } else {

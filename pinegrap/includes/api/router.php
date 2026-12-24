@@ -1282,6 +1282,14 @@ function api_validate_value($param, $raw) {
 
 			$value = trim((string)$raw);
 
+			// An address with a domain like 例え.jp is kept, looked for and
+			// measured in its one spelling.
+			if ((strpos($name, 'email') !== false) || in_array($name, array('username', 'reply_to', 'bcc'), true)) {
+
+				$value = pg_email_one_spelling($value);
+
+			}
+
 			if (isset($param['max_length']) && mb_strlen($value) > $param['max_length']) {
 
 				api_field_refuse($param, 'too_long', lang(array(

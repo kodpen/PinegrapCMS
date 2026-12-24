@@ -131,6 +131,12 @@ if ($_POST) {
         $status_moved = ($new_status !== $posted_status);
         $new_purpose = pg_email_campaign_allowed_value('purpose', $_POST['purpose'] ?? null);
 
+        foreach (array('from_email_address', 'reply_email_address', 'bcc_email_address') as $address_field) {
+            if (is_string($_POST[$address_field] ?? null)) {
+                $_POST[$address_field] = pg_email_address_pasted(trim($_POST[$address_field]));
+            }
+        }
+
         $checked_fields = array(
             'subject' => $_POST['subject'] ?? '',
             'from_email_address' => $_POST['from_email_address'] ?? '',

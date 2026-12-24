@@ -1815,7 +1815,8 @@ function pg_email_address_refused_letters($email_address)
         return '';
     }
 
-    $email_address = trim($email_address);
+    // Letters in the domain are written its other way, not refused.
+    $email_address = pg_email_one_spelling(trim($email_address));
 
     if (!preg_match('/^[^\s@]+@[^\s@]+$/uD', $email_address) || validate_email_address($email_address)) {
         return '';
@@ -6314,5 +6315,5 @@ function pg_viewer_email_match_sql($column_sql, $email_address)
         return '(TRUE = FALSE)';
     }
 
-    return "(($column_sql = '" . escape($email_address) . "') AND ($column_sql != ''))";
+    return '((' . pg_email_address_sql($column_sql, $email_address) . ") AND ($column_sql != ''))";
 }
