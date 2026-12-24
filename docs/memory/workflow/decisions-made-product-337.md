@@ -4,7 +4,7 @@ description: Decisions made, product part 337 (2026-12-24): Import Submitted For
 ---
 
 ## Where are the rules and the earlier parts?
-- `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before is part 336, on 3D drawings.
+- `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-product-336.md`.
 
 ## May a second file correct records that exist? (owner, 2026-12-24, agent channel poll 482, message 7568)
 - Asked after the hunt of a city run (#20108): Import Submitted Forms only adds. A timing company sends corrected results an hour later, a school a corrected class list; 1,200 records were deleted by hand and imported again, and their addresses and comments went with them.

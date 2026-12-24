@@ -10,17 +10,20 @@ description: TH6-TH8 of plans/canvas-3d-drawings.md: a talk's design and a chann
 - The outline and `ws_canvas_read()` tell a drawing's things with their boxes, its free side and word places, not the recipe.
 - Trials with the stand-in: a cover with a title and a price on a tag, then its colour changed; the same page in English.
 
-## What does TH7 build?
+## What does TH7a build?
 - `GET /files/drawings/3d-guide` (`files:read`); `POST /files/drawings/3d-drafts` (`files:write`): `scene`, or `from` with `change`; `GET …/3d-drafts/{id}` its state and places, `GET …/{id}/picture` its look (`mcp` false).
-- Over MCP the look comes with the answer: `pg_mcp_tool_answer()` learns a picture block (`type: image`), used by this tool alone, within the answer's size limit.
 - `POST /files/drawings` takes `drawing` where it takes `file`: one call makes a blog cover whose words are text layers, so the site translates them. The Studio's `draw_picture` takes it too and its request gets the two tools.
+- While 3D is not offered the routes answer 403 `drawing_off`. The guide gets the topic "3d".
+
+## What does TH7b build?
+- Over MCP the look comes with the answer: `pg_mcp_tool_answer()` learns a picture block (`type: image`), used by this tool alone, within the answer's size limit.
 - `POST /workspace/messages/{id}/canvas`: the add and `redraw` of TH6, in the `of` list.
-- While 3D is not offered the routes answer 403 `drawing_off` and are left out of `tools/list`. The guide gets the topic "3d".
+- The tools are left out of `tools/list` while 3D is not offered. A key's share of the day (`-platform.md`), set on Connections beside the day's numbers.
 
 ## What does TH8 build?
 - A mode `drawing3d` after Photos in the Photo group (`M.RAIL_GROUPS.photo`, both rail profiles), icon `bi-box`, label "3D".
 - The panel is the Photos mode's, part by part (`ui/image-editor-photos-mode.md`): the mode bar; the part "3D things" with the search field "Search 3D things"; a select of groups, "All groups" first; tiles in two columns, the name under the picture, 24 at a time; the row button "More things"; last, where the Assistant tab shows, the row button "Ask the assistant for a scene", which opens that tab.
-- The search reads `en`, `tr`, `words` and the group, whatever the accents. A Turkish panel shows `tr`, any other `en`. The eighteen groups go through `lang()`; an unknown one keeps the catalogue's words.
+- The search reads every name, `words` and the group, whatever the accents. The panel shows a thing's name in its own language, English where the catalogue has none (`-platform.md`). The eighteen groups go through `lang()`; an unknown one keeps the catalogue's words.
 - A press lays the thing in the middle of what is seen, a cut-out (`stage` see-through, 1200 x 1200) at most 40 % of the board, chosen; the tile's picture stands there faded until the draft comes. The mode stays open.
 - Action `drawing3d_things` (`q`, `group`, `page`) answers from the kept catalogue with the tiles' pictures as data: addresses (24 are 130 KB); those not kept yet are asked for side by side.
 - States: "Loading things…", "No things found.", "3D things cannot be loaded for now. Try again later."; the day used up or nobody drawing: that sentence above the tiles, which are then disabled.

@@ -4,7 +4,7 @@ description: Decisions made, schema part 106 (2026-12-24, poll 481), owner: the 
 ---
 
 ## Where are the rules and the other parts?
-- `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before is schema part 105, on rooms and devices for bookings.
+- `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-schema-105.md`.
 - Built by the plan `plans/file-manager-artifacts.md`.
 
 ## Does the File Manager show what was made in the Artifact Canvas in one place? (owner, 2026-12-24)
