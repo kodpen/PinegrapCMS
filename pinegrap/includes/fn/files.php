@@ -1965,7 +1965,8 @@ function pg_file_not_recorded_message($name)
  *                            (0: no limit)
  * @return array ok, message (when refused), file (when stored: id, name,
  *               type, size, original_size, width, height, resized,
- *               too_small, folder, optimized)
+ *               too_small, folder, optimized, shrunk and shrunk_to
+ *               (pg_image_upload_cap_answer()))
  */
 function pg_file_store_upload($source_path, $file_name, $file_size, $options)
 {
@@ -2025,6 +2026,7 @@ function pg_file_store_upload($source_path, $file_name, $file_size, $options)
     // image below the minimum is stored as it is and reported back so the
     // screen can say so.
     $image_report = null;
+    $cap_report = null;
     $image_values = array();
 
     if ($image_profile === 'product') {
@@ -2130,7 +2132,8 @@ function pg_file_store_upload($source_path, $file_name, $file_size, $options)
         'too_small'     => (bool) ($image_report && $image_report['too_small']),
         // The rest of a picture tile's facts (the product screens' menu).
         'folder'        => (int) ($options['folder'] ?? 0),
-        'optimized'     => (bool) ($image_report && ($image_report['status'] === 'success'))));
+        'optimized'     => (bool) ($image_report && ($image_report['status'] === 'success')))
+        + pg_image_upload_cap_answer($cap_report, $image_settings['upload_max_dimension'] ?? 0));
 }
 
 /**

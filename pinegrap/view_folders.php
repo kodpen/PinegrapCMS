@@ -438,6 +438,7 @@ $explorer_lang = array(
     'upload_read_failed' => lang('The browser could not read the file, so it was not sent.'),
     'upload_unanswered' => lang('No answer came back for {var:1}. It may have arrived all the same: look in the folder before you send it again.'),
     'upload_done' => lang('{var:1} file(s) were uploaded.'),
+    'uploaded_shrunk' => lang('{var:1} picture(s) were made smaller, to {var:2} px on the longest edge. The limit is in Site Settings, Features, Image Optimization.'),
     'extracted_renamed' => lang('Extracted under a new name: {var:1}. A file name is its address, so a taken name gets a number and letters an address cannot carry are replaced.'),
     'uploaded_renamed' => lang('Uploaded under a new name: {var:1}. A file name is its address, so a taken name gets a number and letters an address cannot carry are replaced.'),
     'renamed_as' => lang('Saved as {var:1}: a file name is its address, so letters an address cannot carry are replaced and a taken name gets a number.'),
@@ -13580,6 +13581,15 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         );
     }
 
+    // What the closing notice adds when the site's upload limit made pictures
+    // smaller: how many, to which edge and where the limit is; '' when none
+    // was. files is what each upload's answer says of its file.
+    function uploadShrunkText(files) {
+        var shrunk = files.filter(function (file) { return file && file.shrunk; });
+
+        return (shrunk.length > 0) ? ' ' + fmt(L.uploaded_shrunk, [shrunk.length, shrunk[0].shrunk_to]) : '';
+    }
+
     // Upload a walked drop into the current folder, keeping the shape it was
     // dropped in: every directory in a path becomes a folder here before the
     // file inside it is sent. One file at a time, so a large folder is never
@@ -13622,6 +13632,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         var uploaded = 0;
         var uploadedIds = [];
         var renamedUploads = [];
+        var uploadedFiles = [];
         var codecWarnings = [];
         var lostNames = [];
         var rootFolderIds = [];
@@ -13689,7 +13700,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     // A file name is its address, so a name the server had
                     // to change (taken, or letters an address cannot carry)
                     // is said, and the toast stays until it is closed.
-                    var doneText = fmt(L.upload_done, [uploaded]) + ((renamedUploads.length > 0) ? ' ' + fmt(L.uploaded_renamed, [renamedUploads.join(', ')]) : '');
+                    // So does one that says pictures were made smaller.
+                    var shrunkText = uploadShrunkText(uploadedFiles);
+                    var doneText = fmt(L.upload_done, [uploaded]) + shrunkText + ((renamedUploads.length > 0) ? ' ' + fmt(L.uploaded_renamed, [renamedUploads.join(', ')]) : '');
 
                     // A video most browsers cannot play was kept; its
                     // warning stands on the file's own line under the count.
@@ -13698,7 +13711,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                             return '<li class="d-flex gap-2 mt-1"><i class="bi bi-exclamation-triangle flex-shrink-0" aria-hidden="true"></i>' +
                                 '<span class="min-w-0"><span class="fw-semibold">' + esc(warned.name) + '</span>: ' + esc(warned.text) + '</span></li>';
                         }).join('') + '</ul>', true, null, { html: true, tone: 'warning', sticky: true });
-                    } else if (renamedUploads.length > 0) {
+                    } else if ((renamedUploads.length > 0) || (shrunkText !== '')) {
                         toast(doneText, true, null, { tone: 'warning', sticky: true });
                     } else if (uploaded > 0) {
                         toast(fmt(L.upload_done, [uploaded]));
@@ -13753,6 +13766,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
                         if (response.status === 'success') {
                             uploaded++;
+                            uploadedFiles.push(response.file);
                             // Only a file dropped straight into this folder is
                             // listed for undo on its own; the rest are inside a
                             // folder that is already on the list.
@@ -14948,7 +14962,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             var files = (detail.answer && detail.answer.files) || [];
 
             hideModal(uploadModal, 'upload_modal');
-            toast(fmt(L.upload_done, [files.length]));
+
+            var shrunkText = uploadShrunkText(files);
+
+            toast(fmt(L.upload_done, [files.length]) + shrunkText, true, null, (shrunkText !== '') ? { tone: 'warning', sticky: true } : null);
 
             if (state.recycle.available) {
                 var undoItems = files.filter(function (file) { return file && file.id; }).map(function (file) { return { kind: 'file', id: file.id }; });
