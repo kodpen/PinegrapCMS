@@ -274,6 +274,28 @@ function pg_product_feed_image_extension($url)
     return ($dot === false) ? '' : strtolower(substr($path, $dot + 1));
 }
 
+// The pictures of an item a feed takes, by the kinds of file it names
+// ($types). A picture on another site often has no extension in its address
+// (images.example.com/photo-1523?w=800): it goes out unless its extension is
+// that of another kind of file, because the software does not open it to look.
+function pg_product_feed_images($item, $types)
+{
+    $outside = isset($item['outside_image_urls']) ? (array) $item['outside_image_urls'] : array();
+    $images = array();
+
+    foreach ($item['image_urls'] as $image_url) {
+        $extension = pg_product_feed_image_extension($image_url);
+
+        if (in_array($extension, $types, true)
+            || (in_array($image_url, $outside, true)
+                && !preg_match('/^(?:jpe?g|jpe|jfif|png|gif|webp|avif|bmp|tiff?|hei[cf]|svgz?|ico|psd|pdf|html?|mp4|m4v|webm|mov|zip)$/D', $extension))) {
+            $images[] = $image_url;
+        }
+    }
+
+    return $images;
+}
+
 // ---------------------------------------------------------------------------
 // Catalog structure
 // ---------------------------------------------------------------------------
@@ -465,18 +487,19 @@ function pg_product_feed_item($product, $extra, $site)
     $detail_page = (string) $site['detail_page'];
 
     $image_urls = array();
+    $outside_image_urls = array();
 
     foreach (array_merge(array(isset($product['image_name']) ? $product['image_name'] : ''), isset($extra['gallery']) ? (array) $extra['gallery'] : array()) as $file_name) {
-        $file_name = trim((string) $file_name);
+        $image_url = pg_product_picture_url($file_name, $base_url);
 
-        if ($file_name === '') {
+        if (($image_url === '') || in_array($image_url, $image_urls, true)) {
             continue;
         }
 
-        $image_url = $base_url . encode_url_path($file_name);
+        $image_urls[] = $image_url;
 
-        if (!in_array($image_url, $image_urls, true)) {
-            $image_urls[] = $image_url;
+        if (pg_product_picture_outside($file_name) !== '') {
+            $outside_image_urls[] = $image_url;
         }
     }
 
@@ -542,6 +565,7 @@ function pg_product_feed_item($product, $extra, $site)
         'description'             => ($description !== '') ? $description : $title,
         'url'                     => $base_url . (($detail_page !== '') ? encode_url_path($detail_page) . '/' : '') . encode_url_path(trim((string) $product['address_name'])),
         'image_urls'              => $image_urls,
+        'outside_image_urls' => $outside_image_urls,
         'price'                   => $price,
         'sale_price'              => $sale_price,
         'sale_window'             => ($sale_price === null) ? null : pg_product_feed_sale_window(isset($extra['sale_end']) ? $extra['sale_end'] : '', time()),
@@ -697,13 +721,7 @@ function pg_product_feed_openai_row($item, $seller, &$reason = null)
 {
     $reason = '';
 
-    $images = array();
-
-    foreach ($item['image_urls'] as $image_url) {
-        if (in_array(pg_product_feed_image_extension($image_url), array('jpg', 'jpeg', 'png'), true)) {
-            $images[] = $image_url;
-        }
-    }
+    $images = pg_product_feed_images($item, array('jpg', 'jpeg', 'png'));
 
     if ($item['title'] === '') {
         $reason = 'no_title';
@@ -784,13 +802,7 @@ function pg_product_feed_google_row($item, &$reason = null)
 {
     $reason = '';
 
-    $images = array();
-
-    foreach ($item['image_urls'] as $image_url) {
-        if (in_array(pg_product_feed_image_extension($image_url), array('jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tif', 'tiff'), true)) {
-            $images[] = $image_url;
-        }
-    }
+    $images = pg_product_feed_images($item, array('jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'tif', 'tiff'));
 
     if ($item['title'] === '') {
         $reason = 'no_title';
