@@ -51,7 +51,7 @@ function export_rows_test_parts()
 			array('column' => 'inventory_quantity', 'kind' => 'number')),
 		'create' => array('serial', '01'),
 		'update' => array('serial', '01'),
-		'locations' => array(1 => array('id' => 1, 'name' => 'Leeds'), 2 => array('id' => 2, 'name' => 'Bath')),
+		'locations' => array(1 => array('id' => 1, 'name' => 'Leeds', 'is_default' => 1, 'enabled' => 1), 2 => array('id' => 2, 'name' => 'Bath', 'is_default' => 0, 'enabled' => 1)),
 		'bundles' => array(3 => 3),
 		'markets' => array(5 => array('id' => 5, 'name' => 'Eurozone'), 6 => array('id' => 6, 'name' => 'Canada')));
 }
