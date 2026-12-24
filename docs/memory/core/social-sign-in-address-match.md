@@ -19,8 +19,8 @@ description: Social sign-in ties a verified address only to an account with the 
 - The way out for the real owner is signing in with the password and connecting the provider from the account page ([[social-sign-in-connect]]).
 
 ## What about other lookups by e-mail?
-- Form auto-registration (`custom_form.php`) finds a folded row and only skips registration: the submission is not bound to that account and the contact is not connected. A guest order is linked to the account found by billing address (an owner decision). If either ever gains an exact check, a folded but not exact row must refuse like `in_use`, never fall through to creating an account: a second account folding to the victim's address would make the victim's own reset and e-mail login pick an arbitrary row.
-- Duplicate checks on sign-up and profile forms fold too, which is stricter (they refuse). Logins by e-mail still need the password.
+- A person or an account taken by an e-mail address is compared exactly with the stored address, through one function: `pg_email_address_sql()` in a query, `pg_email_address_matches()` on a row. Architect (2026-12-24).
+- Letter case and the spelling of the domain do not count, an accent does. Of several stored addresses that differ by an accent the exact one is taken, not the first; sign-up, sign-in and the lookups by address follow the same rule.
 
 ## Where are the tests?
 - `tests/signin_test.php`: the pure decision (`pg_signin_same_address_user()`, `pg_signin_address_refusal()`, `pg_email_address_matches()`), what the tie removes and names (`pg_signin_address_tie_plan()`, `pg_signin_address_tie_told()`) and a source check that `pg_signin_match_user()` uses the exact-match helper.
