@@ -280,3 +280,15 @@ function test_site_search_query_index_follows_a_moved_file()
 	pg_assert_same(2, substr_count($files, "\$file['folder_id'], \$timestamp);"), 'skipped and unreadable files');
 	pg_assert_contains("DELETE FROM search_items WHERE url = '", _site_search_query_fn('includes/fn/site_search.php', 'pg_search_index_keep_file'));
 }
+
+// "guide.pdf#page=4" and "guide.pdf?v=2" lead to guide.pdf: taken for names
+// of their own, the document linked only so was not in the site search.
+function test_site_search_query_linked_item_name()
+{
+	pg_assert_same('guide.pdf', pg_search_linked_item_name('/Guide.pdf'));
+	pg_assert_same('guide.pdf', pg_search_linked_item_name('https://example.com/en/Guide.pdf#page=4'));
+	pg_assert_same('guide.pdf', pg_search_linked_item_name(' Guide.pdf?v=2&amp;x=/a '));
+	pg_assert_same('my guide [1].pdf', pg_search_linked_item_name('/my%20guide%20%5B1%5D.pdf'));
+	pg_assert_same('a#b.pdf', pg_search_linked_item_name('/a%23b.pdf'), 'an encoded sign is the name\'s own');
+	pg_assert_same('', pg_search_linked_item_name('#top'));
+}

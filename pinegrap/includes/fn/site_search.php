@@ -281,6 +281,23 @@ function pg_search_index_keep_file($url, $folder_id, $timestamp)
 }
 
 /**
+ * The page or file name a link's address leads to, in small letters: its last
+ * part, without the place in the document ("#page=4") or the query behind it.
+ * Pure.
+ *
+ * @param string $href as the page's markup holds it
+ * @return string
+ */
+function pg_search_linked_item_name($href)
+{
+    $address = html_entity_decode(trim((string) $href), ENT_QUOTES, 'UTF-8');
+    $address = (string) substr($address, 0, strcspn($address, '?#'));
+    $slash = strrpos($address, '/');
+
+    return mb_strtolower(rawurldecode(trim(($slash === false) ? $address : (string) substr($address, $slash + 1))));
+}
+
+/**
  * The search text a visitor sent: trimmed, '' for anything not a string (a
  * list sent as ?query[]=), at most $max characters, as the highlight script
  * and the search rollup read it. Pure.

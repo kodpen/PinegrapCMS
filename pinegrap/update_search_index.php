@@ -1690,6 +1690,9 @@ $files = (($search_index_state['stage'] !== 'files') || $search_index_stopped ||
         AND (files.id > '" . (int) $search_index_state['after'] . "')
     ORDER BY files.id ASC");
 
+// The files the folder view pages list, whoever may open them.
+$listed_file_names = $files ? pg_fv_listed_file_names() : array();
+
 // A delta run reads the documents moved or changed since their row; each has
 // a row, so its links are not asked again.
 if (($search_index_delta !== null) && !$search_index_stopped) {
@@ -1710,8 +1713,12 @@ foreach ($files as $file) {
         continue;
     }
 
-    // If this file was linked in a page, then continue to include it in the index.
-    if (($search_index_delta !== null) || in_array(mb_strtolower($file['name']), $linked_item_names)) {
+    // If this file was linked in a page or is listed by one, then continue to
+    // include it in the index. Pages are drawn as for a visitor who is not
+    // signed in, so a folder view's links to files of a private or member
+    // folder are never among the linked ones; the item is filed under the
+    // file's folder, which decides who finds it.
+    if (($search_index_delta !== null) || isset($listed_file_names[mb_strtolower($file['name'])]) || in_array(mb_strtolower($file['name']), $linked_item_names)) {
         $url = encode_url_path($file['name']);
 
         $content = '';
@@ -1993,23 +2000,7 @@ function update_linked_item_names($content, $linked_item_names)
 
     // Loop through the matches in order to determine if match should be added to array.
     foreach ($matches[1] as $match) {
-        $href = trim($match);
-
-        // If there is a slash in the href,
-        // then get item name by looking at content after last slash.
-        if (mb_strpos($href, '/') !== false) {
-            $position_of_last_slash = mb_strrpos($href, '/');
-
-            $item_name = mb_substr($href, $position_of_last_slash + 1);
-
-        // Otherwise, the item name is the whole href.
-        } else {
-            $item_name = $href;
-        }
-
-        // Get item name by unescaping and converting to lower case,
-        // so future checks can be case-insensitive.
-        $item_name = mb_strtolower(rawurldecode(unhtmlspecialchars(trim($item_name))));
+        $item_name = pg_search_linked_item_name($match);
 
         // If this item name has not already been added to the array, then add it.
         if (in_array($item_name, $linked_item_names) == false) {
