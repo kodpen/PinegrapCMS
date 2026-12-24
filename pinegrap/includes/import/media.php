@@ -28,6 +28,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures.php');
+
 // The most pictures one item's body fetches; the rest keep their address.
 const PG_IMPORT_MEDIA_PER_ITEM = 25;
 
@@ -157,12 +159,12 @@ function pg_import_media_refusal($answer, $max, $images_only)
         $error = trim((string) ($answer['error'] ?? ''));
 
         return ($status > 0)
-            ? lang(array('string' => 'The old site answered {var:1}.', 'vars' => array($status)))
+            ? lang(array('string' => 'The other site answered {var:1}.', 'vars' => array($status)))
             : lang(array('string' => 'The file could not be fetched: {var:1}', 'vars' => array(($error !== '') ? $error : lang('no answer'))));
     }
 
     if ((int) ($answer['received'] ?? 0) <= 0) {
-        return lang('The old site sent an empty file.');
+        return lang('The other site sent an empty file.');
     }
 
     if ($images_only && (stripos(trim((string) ($answer['content_type'] ?? '')), 'image/') !== 0)) {
@@ -170,6 +172,127 @@ function pg_import_media_refusal($answer, $max, $images_only)
     }
 
     return '';
+}
+
+/**
+ * The kind of picture some bytes are, by the bytes alone, '' for anything
+ * else (an error page, a script). Pure.
+ *
+ * @param string $head the file's first 4 KB
+ * @return string jpg, png, gif, webp, avif, heic, bmp, ico, tif or svg
+ */
+function pg_import_media_kind($head)
+{
+    $head = (string) $head;
+
+    foreach (array(
+        'jpg' => "\xFF\xD8\xFF", 'png' => "\x89PNG\r\n\x1A\n", 'gif' => 'GIF8', 'bmp' => 'BM', 'ico' => "\0\0\1\0",
+    ) as $kind => $start) {
+        if (strncmp($head, $start, strlen($start)) === 0) {
+            return $kind;
+        }
+    }
+
+    if ((strncmp($head, "II*\0", 4) === 0) || (strncmp($head, "MM\0*", 4) === 0)) {
+        return 'tif';
+    }
+
+    if ((substr($head, 0, 4) === 'RIFF') && (substr($head, 8, 4) === 'WEBP')) {
+        return 'webp';
+    }
+
+    if (substr($head, 4, 4) === 'ftyp') {
+        // The major brand, then the compatible ones: an AVIF may lead with
+        // the general one of its container.
+        $brands = substr($head, 8, 56);
+
+        if (preg_match('/avi[fs]/', $brands)) {
+            return 'avif';
+        }
+
+        return preg_match('/hei[cxms]|hev[cx]|mif1/', $brands) ? 'heic' : '';
+    }
+
+    // A drawing is a text whose first element is <svg>, after a declaration,
+    // comments and a doctype.
+    $text = preg_replace('/^\xEF\xBB\xBF/', '', $head);
+
+    return preg_match('/^\s*(?:<\?xml[^>]*>\s*)?(?:<!--.*?-->\s*)*(?:<!DOCTYPE\s+svg[^>\[]*(?:\[[^\]]*\])?[^>]*>\s*)?(?:<!--.*?-->\s*)*<svg[\s>]/is', $text) ? 'svg' : '';
+}
+
+/**
+ * A picture's name with the extension of the kind its bytes are: "photo.jpg"
+ * that is a WebP becomes "photo.webp", "image.php" a "image.jpg", "sku-1.5" a
+ * "sku-1.5.png". Pure.
+ *
+ * @param string $name pg_import_media_name()
+ * @param string $kind pg_import_media_kind()
+ * @return string
+ */
+function pg_import_media_kind_name($name, $kind)
+{
+    $same = array('jpg' => array('jpg', 'jpeg'), 'tif' => array('tif', 'tiff'), 'heic' => array('heic', 'heif'));
+    $dot = strrpos((string) $name, '.');
+    $extension = ($dot === false) ? '' : strtolower(substr($name, $dot + 1));
+
+    if (in_array($extension, $same[$kind] ?? array($kind), true)) {
+        return (string) $name;
+    }
+
+    // A page or another kind of picture gives its ending up; anything else
+    // behind a dot is part of the name.
+    if (preg_match('/^(?:jpe?g?|jfif|png|gif|webp|avif|hei[cf]|bmp|ico|tiff?|svg|php\d?|aspx?|ashx|jsp|cgi|do|html?|img|image|bin|tmp)$/', $extension)) {
+        $name = substr($name, 0, $dot);
+    }
+
+    return (($name === '') ? 'file' : $name) . '.' . $kind;
+}
+
+/**
+ * The address an answer sends to, '' when it sends nowhere, to something
+ * that is no web address, or for the fourth time. Pure.
+ *
+ * @param array $answer pg_curl_run()
+ * @param int   $hop    how many were followed already
+ * @return string
+ */
+function pg_import_media_redirect($answer, $hop)
+{
+    $status = (int) ($answer['status'] ?? 0);
+
+    if (($hop >= 3) || !in_array($status, array(301, 302, 303, 307, 308), true)) {
+        return '';
+    }
+
+    return pg_import_media_normal(str_replace('&', '&amp;', (string) ($answer['redirect'] ?? '')));
+}
+
+/**
+ * Whether an address that failed may answer later: no answer, a busy or a
+ * broken server, a disk without room. Pure.
+ *
+ * @param array $answer pg_curl_run()
+ * @return bool
+ */
+function pg_import_media_again($answer)
+{
+    if (!empty($answer['write_failed'])) {
+        return true;
+    }
+
+    if (!empty($answer['capped'])) {
+        return false;
+    }
+
+    $status = (int) ($answer['status'] ?? 0);
+
+    if (($status === 408) || ($status === 429) || ($status >= 500)) {
+        return true;
+    }
+
+    // An address refused before it was asked has no cURL error; a name that
+    // did not resolve is the one of them that may be found later.
+    return ((int) ($answer['errno'] ?? 0) !== 0) || (($answer['error'] ?? '') === 'The address does not resolve.');
 }
 
 /**
@@ -376,18 +499,22 @@ function pg_import_media_folder($import)
  * @param array  $import pg_import_get()
  * @param int[]  $related pg_import_related_ids()
  * @param string $url    as written in the export
- * @param array  $options images_only (bool), description (string)
- * @return array{ok:bool,id:int,name:string,reason:string}
+ * @param array  $options images_only (bool), kinds (string[], the
+ *                        pg_import_media_kind() ones taken; left out, all),
+ *                        exact (bool, no full-size picture looked for),
+ *                        description (string)
+ * @return array{ok:bool,id:int,name:string,reason:string,again:bool} again:
+ *         a failed address may answer later
  */
 function pg_import_media_fetch($import, $related, $url, $options = array())
 {
     $url = pg_import_media_normal($url);
 
     if ($url === '') {
-        return array('ok' => false, 'id' => 0, 'name' => '', 'reason' => lang('The address is not a web address.'));
+        return array('ok' => false, 'id' => 0, 'name' => '', 'reason' => lang('The address is not a web address.'), 'again' => false);
     }
 
-    $original = pg_import_media_original($url);
+    $original = empty($options['exact']) ? pg_import_media_original($url) : '';
     $tries = ($original !== '') ? array($original, $url) : array($url);
 
     foreach ($tries as $try) {
@@ -395,11 +522,12 @@ function pg_import_media_fetch($import, $related, $url, $options = array())
         $name = ($id > 0) ? (string) db_value("SELECT name FROM files WHERE id = '" . $id . "'") : '';
 
         if ($name !== '') {
-            return array('ok' => true, 'id' => $id, 'name' => $name, 'reason' => '');
+            return array('ok' => true, 'id' => $id, 'name' => $name, 'reason' => '', 'again' => false);
         }
     }
 
     $reason = '';
+    $again = false;
 
     foreach ($tries as $try) {
         $stored = pg_import_media_download($import, $try, $options);
@@ -416,9 +544,10 @@ function pg_import_media_fetch($import, $related, $url, $options = array())
 
         // The size variant's own reason is the one worth naming.
         $reason = $stored['reason'];
+        $again = $stored['again'];
     }
 
-    return array('ok' => false, 'id' => 0, 'name' => '', 'reason' => $reason);
+    return array('ok' => false, 'id' => 0, 'name' => '', 'reason' => $reason, 'again' => $again);
 }
 
 /**
@@ -427,12 +556,12 @@ function pg_import_media_fetch($import, $related, $url, $options = array())
  * @param array  $import
  * @param string $url normal
  * @param array  $options
- * @return array{ok:bool,id:int,name:string,reason:string}
+ * @return array{ok:bool,id:int,name:string,reason:string,again:bool}
  */
 function pg_import_media_download($import, $url, $options)
 {
-    $fail = function ($reason) {
-        return array('ok' => false, 'id' => 0, 'name' => '', 'reason' => $reason);
+    $fail = function ($reason, $again = false) {
+        return array('ok' => false, 'id' => 0, 'name' => '', 'reason' => $reason, 'again' => $again);
     };
 
     require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php');
@@ -440,30 +569,65 @@ function pg_import_media_download($import, $url, $options)
     $limits = pg_upload_limits();
     $max = ((int) $limits['file_max'] > 0) ? (int) $limits['file_max'] : PG_IMPORT_MEDIA_DEFAULT_MAX;
     $temp = PG_FUNCTIONS_DIR . '/data/temp/import_' . (int) $import['id'] . '_media.tmp';
-    $handle = @fopen($temp, 'wb');
+    $asked = $url;
 
-    if ($handle === false) {
-        return $fail(lang('The server could not write a temporary file.'));
+    // Where a site sends to is asked as an address of its own, so it passes
+    // the same check as the first one.
+    for ($hop = 0; ; $hop++) {
+        $handle = @fopen($temp, 'wb');
+
+        if ($handle === false) {
+            return $fail(lang('The server could not write a temporary file.'), true);
+        }
+
+        $answer = pg_curl_run('GET', $asked, array(
+            'sink'          => $handle,
+            'cap'           => $max,
+            'timeout'       => PG_IMPORT_MEDIA_TIMEOUT,
+            'check_address' => true,
+        ));
+
+        fclose($handle);
+
+        $next = pg_import_media_redirect($answer, $hop);
+
+        if ($next === '') {
+            break;
+        }
+
+        $asked = $next;
     }
 
-    $answer = pg_curl_run('GET', $url, array(
-        'sink'          => $handle,
-        'cap'           => $max,
-        'timeout'       => PG_IMPORT_MEDIA_TIMEOUT,
-        'check_address' => true,
-    ));
+    $refusal = pg_import_media_refusal($answer, $max, false);
+    $again = ($refusal !== '') && pg_import_media_again($answer);
+    $name = pg_import_media_name($url, (string) $answer['content_type']);
 
-    fclose($handle);
+    // What a picture is, its bytes say, not the type the other site names nor
+    // the ending of the address.
+    if (($refusal === '') && !empty($options['images_only'])) {
+        $kind = pg_import_media_kind((string) @file_get_contents($temp, false, null, 0, 4096));
 
-    $refusal = pg_import_media_refusal($answer, $max, !empty($options['images_only']));
+        if ($kind === '') {
+            $refusal = lang('The address did not answer with a picture.');
+        } elseif (!empty($options['kinds']) && !in_array($kind, $options['kinds'], true)) {
+            $refusal = lang(array('string' => 'A {var:1} picture is not shown by every browser.', 'vars' => array(strtoupper($kind))));
+        }
+
+        $name = pg_import_media_kind_name($name, $kind);
+
+        // A transfer or a source that was cut shows as a broken picture.
+        if (($refusal === '') && pg_picture_file_broken($temp, $name)) {
+            $refusal = lang('The picture is damaged or was cut off.');
+        }
+    }
 
     if ($refusal !== '') {
         @unlink($temp);
 
-        return $fail($refusal);
+        return $fail($refusal, $again);
     }
 
-    $stored = pg_file_store_upload($temp, pg_import_media_name($url, (string) $answer['content_type']), (int) $answer['received'], array(
+    $stored = pg_file_store_upload($temp, $name, (int) $answer['received'], array(
         'folder'         => pg_import_media_folder($import),
         'description'    => mb_substr(trim((string) ($options['description'] ?? '')), 0, 255),
         'image_settings' => function_exists('pg_image_settings') ? pg_image_settings() : array(),
@@ -479,7 +643,7 @@ function pg_import_media_download($import, $url, $options)
     // The person who started the import made it, also when the job stored it.
     db("UPDATE files SET user = '" . (int) $import['user_id'] . "' WHERE id = '" . (int) $stored['file']['id'] . "'");
 
-    return array('ok' => true, 'id' => (int) $stored['file']['id'], 'name' => (string) $stored['file']['name'], 'reason' => '');
+    return array('ok' => true, 'id' => (int) $stored['file']['id'], 'name' => (string) $stored['file']['name'], 'reason' => '', 'again' => false);
 }
 
 /**

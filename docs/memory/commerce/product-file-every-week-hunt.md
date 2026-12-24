@@ -14,7 +14,7 @@ module: sheet_import
 - An empty `enabled` cell puts a new product on sale, as a file without the column does.
 
 ## Which picture does the file write?
-- `pg_products_import_picture_cell()`: a file of the site, by name, by the name the upload made of it (`prepare_file_name()`) or by the site's own address. An address on another site is never written; a name that is not in Files leaves a picture that works and is stored where there is none (the file may be uploaded later). Both are named in the result.
+- `pg_products_import_picture_cell()`: a file of the site, by name, by the name the upload made of it (`prepare_file_name()`) or by the site's own address. An address on another site is fetched into Files (`product-picture-fetched.md`); a name that is not in Files leaves a picture that works and is stored where there is none (the file may be uploaded later). Both are named in the result.
 - Before, either was written over the shop's own picture, and every page drew a broken one.
 
 ## What about a product whose code the shop changed?

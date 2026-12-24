@@ -1619,6 +1619,7 @@
     "Pictures of the Olive Garden, the Grand Hall, the Sea Terrace and the Orangery dressed for weddings.": "Düğün için hazırlanmış Zeytin Bahçesi, Büyük Salon, Deniz Terası ve Limonluk'un resimleri.",
     "Pictures of the damage help your insurer, and help the technician bring the right parts.": "Hasarın fotoğrafları hem sigortanıza yardımcı olur hem de ustanın doğru parçaları getirmesini sağlar.",
     "Pictures of the first screen": "İlk ekrandaki resimler",
+    "Pictures of {var:1} product(s) are being fetched from another site into Files. Until then the products show the pictures they have.": "{var:1} ürünün resimleri başka bir siteden Dosyalar'a alınıyor. O zamana kadar ürünler eldeki resimlerini gösterir.",
     "Pictures of {variant}": "{variant} resimleri",
     "Pictures on pages are sent at the width the screen needs, and as WebP to browsers that read it: usually about a third lighter than JPEG. Each is made the first time it is asked for.": "Sayfalardaki görseller ekranın ihtiyaç duyduğu genişlikte, WebP okuyan tarayıcılara da WebP olarak gönderilir; WebP genellikle JPEG'den üçte bir kadar hafiftir. Her görsel ilk istendiğinde hazırlanır.",
     "Pictures on this site's own address are not shown in an e-mail.": "Sitenin kendi adresindeki resimler e-postada gösterilmez.",

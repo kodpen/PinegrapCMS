@@ -95,6 +95,60 @@ function test_import_media_refusal_cap()
 	pg_assert_same('', pg_import_media_refusal(array('content_type' => 'application/pdf') + $ok, $max, false), 'an attachment of any type');
 }
 
+// The bytes say what a picture is: an error page called .jpg is none.
+function test_import_media_kind()
+{
+	foreach (array(
+		'jpg'  => "\xFF\xD8\xFF\xE0\0\x10JFIF",
+		'png'  => "\x89PNG\r\n\x1A\n\0\0\0\rIHDR",
+		'gif'  => 'GIF89a',
+		'webp' => "RIFF\x10\0\0\0WEBPVP8 ",
+		'avif' => "\0\0\0\x20ftypmif1\0\0\0\0mif1avifmiaf",
+		'heic' => "\0\0\0\x18ftypheic\0\0\0\0mif1heic",
+		'tif'  => "II*\0\x08\0\0\0",
+	) as $kind => $head) {
+		pg_assert_same($kind, pg_import_media_kind($head), $kind);
+	}
+
+	pg_assert_same('svg', pg_import_media_kind("\xEF\xBB\xBF<?xml version=\"1.0\"?>\n<!-- Logo -->\n<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"x\">\n<svg xmlns=\"x\">"), 'svg');
+	pg_assert_same('', pg_import_media_kind("<!DOCTYPE html>\n<html><body><svg></svg></body></html>"), 'a page with a drawing in it');
+	pg_assert_same('', pg_import_media_kind('<?php echo 1;'), 'a script');
+	pg_assert_same('', pg_import_media_kind("\0\0\0\x18ftypisom\0\0\0\0mp41"), 'a film');
+	pg_assert_same('', pg_import_media_kind(''), 'nothing');
+}
+
+function test_import_media_kind_name()
+{
+	pg_assert_same('photo.webp', pg_import_media_kind_name('photo.jpg', 'webp'), 'a WebP called .jpg');
+	pg_assert_same('photo.JPEG', pg_import_media_kind_name('photo.JPEG', 'jpg'), 'the same kind keeps its name');
+	pg_assert_same('image.jpg', pg_import_media_kind_name('image.php', 'jpg'), 'a script that answers a picture');
+	pg_assert_same('sku-1.5.png', pg_import_media_kind_name('sku-1.5', 'png'), 'a dot in the name');
+	pg_assert_same('file.gif', pg_import_media_kind_name('.php', 'gif'), 'nothing left');
+}
+
+// Each address a site sends to is asked, and checked, as one of its own.
+function test_import_media_redirect()
+{
+	$answer = array('status' => 302, 'redirect' => 'http://cdn.example.co.uk/a.jpg?w=1&copy=2');
+
+	pg_assert_same('https://cdn.example.co.uk/a.jpg?w=1&copy=2', pg_import_media_redirect($answer, 0), 'followed over https');
+	pg_assert_same('', pg_import_media_redirect($answer, 3), 'three times at most');
+	pg_assert_same('', pg_import_media_redirect(array('status' => 200) + $answer, 0), 'an answer');
+	pg_assert_same('', pg_import_media_redirect(array('status' => 302, 'redirect' => 'ftp://cdn.example.co.uk/a.jpg'), 0), 'no web address');
+	pg_assert_same('', pg_import_media_redirect(array('status' => 304, 'redirect' => ''), 0), 'nowhere');
+}
+
+function test_import_media_again()
+{
+	pg_assert_true(pg_import_media_again(array('ok' => false, 'errno' => 28, 'error' => 'Timed out')), 'no answer');
+	pg_assert_true(pg_import_media_again(array('ok' => false, 'errno' => 0, 'error' => 'The address does not resolve.')), 'no such name now');
+	pg_assert_true(pg_import_media_again(array('ok' => true, 'errno' => 0, 'status' => 429)), 'busy');
+	pg_assert_true(pg_import_media_again(array('ok' => true, 'errno' => 0, 'status' => 503)), 'broken');
+	pg_assert_true(!pg_import_media_again(array('ok' => true, 'errno' => 0, 'status' => 404)), 'not there');
+	pg_assert_true(!pg_import_media_again(array('ok' => false, 'errno' => 23, 'capped' => true)), 'too large');
+	pg_assert_true(!pg_import_media_again(array('ok' => false, 'errno' => 0, 'error' => 'That address is inside this network and is not called.')), 'a private address');
+}
+
 function test_import_page_name()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/import/write_page.php');
