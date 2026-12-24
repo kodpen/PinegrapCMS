@@ -157,6 +157,7 @@
 - assistant-note-writes.md: Pinegrap AI proposes a note kept in a group, moved, shared to change, deleted or copied; a channel note; a Word file in a channel; note groups (PP5g notes part); the lock; permissions; Claude's routes
 - assistant-own-plan-writes.md: Pinegrap AI drafts a person's own plan (kind own_plan: days, times, repeat, roadmap steps) only in their own talk with "Read my plans" on; its gate, card and Undo [decision: here]
 - assistant-own-plans.md: "Read my plans": Pinegrap AI reads a person's own plans only in their own talk while their switch is on; the switch, the request's mark, read_my_plans, what keeps a plan's words out of channels [decision: here]
+- assistant-permission-card.md: The card "Permission needed" under an assistant's answer: when a tool's stop raises it, who sees "Give the permission", what the yes writes, the request asked again once, each stale press [decision: here]
 - assistant-picture-card.md: A picture an assistant draws in a talk (AC3): the talk's private folder, its card, Claude's picture route, a record carrying it copied to a public folder on apply [decision: here]
 - assistant-plan-items-for-people.md: The assistant plans for people, a department or the whole company, with a video call and a visit's customer (AA7); an item without an end takes an hour; what the card shows, refuses and undoes
 - assistant-plan-writes.md: Pinegrap AI proposes a plan item changed or deleted, and the asker's own status and quiet hours only in their own talk (PP5g plans part); checks, permissions, what is left out
@@ -168,7 +169,7 @@
 - assistant-reach-census-contact-file.md: Census AR2, contact and file: Edit Contact (groups, photo, affiliate) and the file window (rename, design flag, office files, SVG) parts no kind writes
 - assistant-reach-census-order.md: Census AR2, order: View Order buttons no kind has (refund, Mark as paid, ship dates and carriers of every address, delete, ERP and Paraşüt documents) and their functions
 - assistant-reach-census-page.md: Census AR2, page: Edit Page parts no kind writes (address, folder and access, page type, style and layout, home page, canonical, comment texts) and their code
-- assistant-reach-census-product.md: Census AR2, product: Edit Product parts no kind writes (pictures, options, groups, market prices, bundle, stock by location, zones, form) and their helpers
+- assistant-reach-census-product.md: Census AR2, product: Edit Product parts no kind writes (groups in one list, order form, subscription, gift card, feed) and their helpers
 - assistant-reach-census.md: Start file of census AR2: what the product, page, order, contact and file edit screens change beyond their ws_change_types() kinds, and how each screen saves [decision: here]
 - assistant-reach-page.md: A page's address, folder, nofollow, canonical address, noarchive, snippet length and styles as fields of the page proposal kind (change_page.php): checks, tiers, the redirect, the access rule
 - assistant-result-cards.md: The video's and the document's cards in a talk (AC7): write_document, what the work file keeps, Open, Send to channel, Draw again, Save as note
@@ -638,6 +639,7 @@
 - poll-result-names-hunt.md: Bug hunt of a poll's result line (ws_poll_close()): # tags in the question now stay tags drawn per reader; what read clean and what is left open
 - poll-take-back.md: Take back and Ask again on a poll (poll_again.php): the asker (a person or the asking application), withdrawn_at, again_of, panel actions, API withdraw and again routes
 - polls-support-hunt.md: Bug hunt of polls in messages and support requests (2026-12-17): the guest page's poll box, taking a poll back in a race; what read clean
+- product-change-all-fields.md: A product change by Pinegrap AI or Claude takes barcode, HS code, country of origin, pre-order date, gives tickets, bundle, stock by location and shelf, and the shipping, quantity and tax class fields
 - product-pictures-card.md: One card gives many products their pictures (AP5): bulk operation "pictures", add or replace, a row left out, match_product_pictures pairs a folder's files with products by SKU, what is refused
 - product-placeholder-picture.md: A product's placeholder picture (AP3): placeholder: true in a bulk row, the tile with the product's name drawn by the server, the public folder "Product placeholders", what is refused
 - quiet-hours-hunt.md: Bug hunt of quiet hours (2026-12-17): what was fixed (zone, send-time hold, a broken zone name), what read clean, what was left
@@ -878,7 +880,7 @@
 - workspace-cards-of-a-kind.md: Workspace cards of a kind without the coloured left bar (SS2): icon tile and tone per card, the guest page's quote lines [decision: here]
 - workspace-cart-quote-tag.md: The cart quote's Workspace tag (cart_quote, #3256): prefixes, the ecommerce right, orders:read, what the chip shows, the search, view_cart_quotes.php?id= and its Workspace button
 - workspace-change-card-names.md: How a change card, its decision, the difference drawer and quick edit name a record whole when it holds a "<" ("Size <M>"): ws_change_name_text(), ws_change_name_value()
-- workspace-change-event-moved.md: A calendar event moved to another day by a Workspace change (an assistant's card, the record drawer): its cancelled dates are cleared, the card says how many, a new clock time keeps them
+- workspace-change-event-moved.md: A repeating calendar event moved to another day by a Workspace change: its cancelled dates are cleared, the card says how many, a new clock time keeps them, Undo cancels them again
 - workspace-change-measures.md: A product's weight and sizes in the Workspace's record changes: the unit taken beside the figure ("300 g"), a bare figure stays pounds and inches, cards and drawers in the site's Units
 - workspace-change-moves.md: Change card fields with no stored value (a note's group, a workbook's cells, a checklist tick): which stand alone, pairs Pinegrap AI names one by one, a late approval
 - workspace-change-names.md: What a change card and its decision call their record: a booking's customer left out, a channel, file or note named to its readers only, a bulk change's summary
@@ -891,7 +893,7 @@
 - workspace-channel-board-columns.md: The Board tab's own columns (BD2, #13184; menu redrawn by TL5): "By status" draws a channel's columns, the column menu, "Add a column", the work limit, drops and "Move to"; the actions behind them
 - workspace-channel-board-done-figure.md: Board tab: "Done in the last 7 days" pressed in By person, By date or By label shows its finished tasks (#14997, PR #15054); By date draws one Done column [decision: here]
 - workspace-channel-board-drawing.md: The drawing of a channel's Board tab (BM1 to BM5, built): one sheet of four boards, the board view, the list view, the Automations drawer, phone width
-- workspace-channel-board-list-read.md: What a channel's Board tab reads (Board, figures, List) and the Tasks tab of a room without a board: 500 tasks at a time, "Who", "Only mine" and "Label" as conditions of the read
+- workspace-channel-board-list-read.md: What a channel's Board tab reads (Board, figures, List) and the Tasks tab of a room without a board: 500 tasks at a time, "Who", "Only mine", "Label" and "Field" as conditions of the read
 - workspace-channel-board-look.md: Channel Board tab look (BM3 #11670): the four figures as filters, column heads with the work limit, task cards with labels, column chip and field badges, due chip, drop place [decision: decisions-made-workspace-51.md]
 - workspace-channel-board-over-limit.md: A channel with more tasks than its Board reads at once (500) - figures and column counts read in SQL, "Show more" per column, List view in batches, the Timeline's line (#17957) [decision: decisions-made-product-288.md]
 - workspace-channel-board-rules-archived.md: An archived channel's board rules (Automations): shown read-only, every change refused, not run when a task event comes, no new flow made a rule of it [decision: here]

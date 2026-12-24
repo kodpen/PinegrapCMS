@@ -635,6 +635,13 @@ function pg_product_list_columns($view, $quick_edit)
 
     $columns['actions'] = array('heading' => lang('Action'), 'width' => '7rem', 'kind' => 'actions');
 
+    // The phone card names the product and its price; the score is behind "Details".
+    foreach (array('image', 'short_description', 'price', 'enabled') as $code) {
+        if (isset($columns[$code])) {
+            $columns[$code]['card'] = true;
+        }
+    }
+
     return $columns;
 }
 

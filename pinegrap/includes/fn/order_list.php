@@ -1071,7 +1071,7 @@ function pg_order_list_clip_html($html, $title)
         return '';
     }
 
-    return '<span class="pg-orders-clip" title="' . h((string) $title) . '">' . $html . '</span>';
+    return '<span class="pg-orders-clip pg-cell-truncate" title="' . h((string) $title) . '">' . $html . '</span>';
 }
 
 /**

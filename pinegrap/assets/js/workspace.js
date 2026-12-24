@@ -20389,6 +20389,12 @@
                 main.appendChild(self.designNode(message));
             }
 
+            // A permission the agent's application lacks: the same card as
+            // in the panel's Assistant (pg_assistant_permission.js).
+            if (message.permission && window.pgAssistantPermission) {
+                main.appendChild(window.pgAssistantPermission.card(message.permission));
+            }
+
             if (message.reactions && message.reactions.length) {
                 main.appendChild(self.reactionRow(message));
             }
@@ -31929,6 +31935,7 @@
         // the Tasks tab or the Board tab's List view; a record's window draws
         // the same rows as a list (My Tasks has rows of its own). filters:
         // status (open, closed, all), and from the board's toolbar q, priority, person, mine,
+        // label, field and fieldValue (a task field and the value asked of it),
         // figure (one of the board's figures: its tasks, open or closed),
         // onChange (a task changed: the view is drawn again), onClear (the
         // list is narrowed: takes the filters off, offered when none is left).
@@ -31955,7 +31962,9 @@
                 person: filters.person || 0,
                 mine: filters.mine ? 1 : 0,
                 figure: filters.figure || '',
-                label: filters.label || 0
+                label: filters.label || 0,
+                field: filters.field || 0,
+                field_value: filters.fieldValue || ''
             };
             // A long list comes in batches. As many as "Show more" opened are
             // read again when the same list is drawn anew, a task changed.

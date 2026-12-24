@@ -4,7 +4,7 @@ description: Plan shop-prices-with-tax, the rules every step keeps: which amount
 ---
 
 ## Which amounts hold their tax?
-- With `config.ecommerce_prices_include_tax` on, every amount typed as the price of something sold: a product's price and sale price, an option's addition, a quantity or contact-group price, a market's fixed price, a bundle's and a recurring price.
+- With the setting on (the `config_text` row `ecommerce_prices_include_tax`, read through one function), every amount typed as the price of something sold: a product's price and sale price, an option's addition, a quantity or contact-group price, a market's fixed price, a bundle's and a recurring price.
 - A converted market price is the stored figure converted: it holds its tax too.
 - Shipping fees, surcharges, instalment differences, gift cards and form fees stay as they are.
 

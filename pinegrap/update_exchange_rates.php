@@ -100,6 +100,13 @@ if (($_GET['send_to'] ?? '')) {
         )));
     }
 
+    if ($refresh['kept']) {
+        $liveform->add_notice(lang(array(
+            'string' => 'Rates kept by hand were left as they are: {var:1}.',
+            'vars' => array(h(implode(', ', $refresh['kept'])))
+        )));
+    }
+
     header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($_GET['send_to'] ?? '', PATH . SOFTWARE_DIRECTORY . '/view_currencies.php'));
     exit();
 }
