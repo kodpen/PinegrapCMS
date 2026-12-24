@@ -422,7 +422,7 @@ if ($ship_to_id > 0 && !$address) {
     foreach (pg_pack_choices() as $choice) {
         $day = ($choice['ship_by'] > 0) ? get_absolute_time(array('timestamp' => $choice['ship_by'], 'type' => 'date', 'size' => 'short', 'format' => 'plain_text')) : lang('Not known');
         $options .= '<option value="' . (int) $choice['ship_to_id'] . '">'
-            . h(lang(array('string' => 'Order {var:1}', 'vars' => array($choice['order_number']))) . (($choice['recipient'] !== '') ? ' · ' . $choice['recipient'] : '') . ' · ' . $day . ' · ' . lang(array('string' => '{var:1} units', 'vars' => array($choice['units'])))) . '</option>';
+            . h(lang(array('string' => 'Order {var:1}', 'vars' => array($choice['order_number']))) . (($choice['recipient'] !== '') ? ' · ' . $choice['recipient'] : '') . ' · ' . $day . ' · ' . lang(array('string' => ($choice['units'] === 1) ? '{var:1} unit' : '{var:1} units', 'vars' => array($choice['units'])))) . '</option>';
     }
 
     $body = '
