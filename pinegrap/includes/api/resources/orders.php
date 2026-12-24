@@ -94,9 +94,9 @@ function api_order_present($row, $items = null, $shipments = null) {
 			'paid_with'      => (isset($row['card_type']) && ($row['payment_method'] === 'Credit/Debit Card')) ? (string)$row['card_type'] : '',
 			// When the payment was recorded (null while it waits, and on an
 			// order paid before orders.paid_at was kept), and whether the
-			// order still waits for it: a bank transfer, a pending payment
-			// service or a part the gift cards left unpaid, as View Order's
-			// payment pill tells it.
+			// order still waits for it: a bank transfer, a card nobody has
+			// charged, a pending payment service or a part the gift cards left
+			// unpaid, as View Order's payment pill tells it.
 			// Both null on a site without the column (2026.4.4).
 			'paid_at'          => array_key_exists('paid_at', $row) ? api_time($row['paid_at']) : null,
 			'awaiting_payment' => array_key_exists('paid_at', $row) ? pg_order_awaiting_payment($row) : null

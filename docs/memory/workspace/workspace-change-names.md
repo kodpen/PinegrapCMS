@@ -1,10 +1,7 @@
 ---
 name: workspace-change-names
-description: What a change card and its decision call their record and who reads the values: a booking's customer hidden, a channel, file or note named to its readers only
+description: What a change card and its decision call their record: a booking's customer left out, a channel, file or note named to its readers only, a bulk change's summary
 ---
-
-## Who reads a card's values?
-- `ws_change_sees()` (`includes/workspace/change_names.php`): whoever holds the kind's right; for a booking, which has none, whoever reaches that booking on the agenda. A booking not made yet: the person who asked and whoever reaches every booking. The others see that a change waits, without the customer's name.
 
 ## Which decisions leave values out?
 - `ws_change_decision_private()`: contact, booking and current account (its tax number, phone and credit limit; PR #17623), an account being its tag. Every member of the channel reads the decision. A contact is its tag; a booking its number, service and time (`ws_assist_up_record_label()`), else "Booking #12", and its status (`ws_change_decision_open()`). Before PR #17566 the customer's e-mail address and phone were posted (#17543).
@@ -31,4 +28,4 @@ description: What a change card and its decision call their record and who reads
 ## Where is it tested?
 - `tests/workspace_change_names_test.php`, `tests/workspace_scheduled_change_said_test.php`.
 
-Related: workspace-change-moves.md, workspace-change-proposal-display.md, workspace-create-contact-row.md, pinegrap-ai-agenda-writes.md
+Related: workspace-change-readers.md, workspace-change-moves.md, workspace-change-proposal-display.md, workspace-create-contact-row.md, pinegrap-ai-agenda-writes.md

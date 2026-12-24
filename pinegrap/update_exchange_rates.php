@@ -53,6 +53,11 @@ if ($wanted && !$refresh['reached']) {
 }
 
 foreach ($refresh['failed'] as $code) {
+    if (in_array($code, $refresh['refused'], true)) {
+        $liveform->mark_error('currency_' . $code, lang(pg_exchange_rates_refused_line(h($code))));
+        continue;
+    }
+
     $liveform->mark_error('currency_' . $code, lang(array(
         'string' => 'Failed to update exchange rate for currency {var:1}.',
         'vars' => array(h($code))
@@ -67,10 +72,17 @@ if ($log_line) {
     log_activity(pg_log_lang($log_line));
 }
 
+foreach ($refresh['refused'] as $code) {
+    log_activity(pg_log_lang(pg_exchange_rates_refused_line($code)));
+}
+
 // Scheduled-task health: record that this job finished. See pg_cron_ran().
 // Placed before the redirect so a run started from the settings screen counts
-// too - the rates got refreshed either way, which is what the record means.
-pg_cron_ran('update_exchange_rates');
+// too - the rates got refreshed either way, which is what the record means. A
+// run that brought no rate leaves the last one's mark.
+if (pg_exchange_rates_run_done($refresh)) {
+    pg_cron_ran('update_exchange_rates');
+}
 
 $retry = pg_exchange_rates_retry_seconds($refresh);
 

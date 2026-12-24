@@ -169,8 +169,9 @@
 - assistant-result-cards.md: The video's and the document's cards in a talk (AC7): write_document, what the work file keeps, Open, Send to channel, Draw again, Save as note
 - assistant-return-refund-moved.md: A return refund an assistant proposed is refused at Apply when the order was refunded meanwhile (#18117): from_refunded, refunded_was, the other store kinds checked
 - assistant-screen-block.md: What an assistant is told of the screen a talk line was asked on (the brief's screen block), one page's figures (page report, GET /reports/pages page_id) and its "Open visitors" button [decision: decisions-made-product-271.md]
+- assistant-screen-fill-product.md: The assistant fills Add Product and Edit Product: the variants and the pictures as fields of their own, fields behind a switch, what Undo brings back, what is never filled or made
 - assistant-screen-fill-writer.md: How the Assistant column writes values into the open form: keys, each field's own setter, waiting for dependent lists, what is refused, Undo, when nothing is written, the marks
-- assistant-screen-fill.md: The assistant fills the open panel form: fill_screen, which fields the server lets through, the closed screens, the way of a fill from the look to the card, what AA15-AA17 build on
+- assistant-screen-fill.md: The assistant fills the open panel form: fill_screen, which fields the server lets through, the closed screens, the way of a fill from the look to the card, what AA16 and AA17 build on
 - assistant-screen-links.md: The assistant names a screen as a link (Notes, Tasks, Planning Board, a panel screen): the brief's screens block, find_screen, the link check of an answer, the screen link buttons (#17183)
 - assistant-screen-list-order.md: A list screen's Sort: and Rows shown: in a talk's screen block, read from the list when the line goes; the answer names the order it read when its tool cannot sort so [decision: here]
 - assistant-screen-look.md: Looking at the screen again while a request runs: look_at_screen and Claude's /screen route, the switch stamp, the ask answered by the column's next sync
@@ -441,6 +442,7 @@
 - mail-area-proposals.md: Incoming e-mail in the messages area as decided after MA10a (#9077, #9203): mail with the Workspace off, the tab's gate, who reads, what the mail card keeps beside its link, the steps [decision: decisions-made-workspace-22.md]
 - mail-area-shell.md: What incoming e-mail takes from the Workspace (MA10a census #9077, kept current): the gate, shell, script bundle, menu and job passes of the Incoming e-mail tab, the conversation and the card
 - mail-away-hunt.md: Bug hunt of "I am away" (mail_away.php): what was fixed (stand-in chain, disabled stand-in, two plans), what read clean, what is left open [decision: here]
+- mail-away-stand-in-told.md: "I am away": the stand-in is told when named, moved or released, the line "Given to B, as A is away", the "Away" plan and the range kept as one from both sides, a check-in and a person on leave [decision: here]
 - mail-away.md: "I am away" in My e-mail settings (IB12): ws_profiles.mail_away (11.0.211), the text once per sender, the stand-in for conversations given to an away person, the team plan [decision: decisions-made-workspace-29.md]
 - mail-background-pictures.md: E-mail pane: after Show pictures a set-aside background goes back as the background attribute on table parts and as a CSS background-image elsewhere, so the mail body's picture shows (#13536)
 - mail-blocks-hunt.md: Bug hunt of the mailbox block list (mail_blocks.php and its callers, #16720): what was fixed, what read clean, what was left open
@@ -574,6 +576,7 @@
 - notes-screen-query-count.md: What My Notes costs to open, measured on a seeded sandbox (step SQ3, PR #17467): its list went from 3,345 queries to 54; how tags, channels, memberships and folders are read once a list, what is left
 - notice-places-hunt.md: Bug hunt of where Workspace notifications count in the main menu's Workspace list (2026-12-19): a concluded discussion's line stuck on its parent's row; what read clean, what was left
 - notifications-hunt.md: Bug hunt of Workspace notifications (2026-12-17): an edited direct message kept the other person's line, an agent's edit rang as its owner; what read clean, what was left
+- office-inner-site-hunt.md: Bug hunt of an office of forty that uses the site and the Workspace as its inner site for a quarter (2026-12-24): rules to read, requests with a yes, polls, notes, tables, a leaver
 - page-bridge-hunt.md: Bug hunt of a live page's data bridge, site end (page_bridge.php, 2026-12-19): what was fixed, what read clean, what was left
 - panel-write-sent-again.md: A Workspace write whose answer was lost is sent again as the same write (send_key, includes/panel/sent_once.php): one message, task, note or file; which actions, where the answer is kept, how long
 - person-card-facts.md: A person's card facts in a channel (person_card.php, PF6a): the ws_person_card action, who may read it, role, title, status, departments and leads, working day, away days, local time, last seen [decision: here]
@@ -649,6 +652,7 @@
 - share-links-screens.md: Screens of Share by link: the mark on a shared item, Share by link… and its dialog, the head's Sharing mark and menu, Channel info's Sharing, the system line, the sandbox check [decision: here]
 - share-links-table-list.md: A table or checklist of an agent channel message shared by link (SL6): item_id as its number, the text as it is now, Share table by link…, the page, CSV, Markdown [decision: here]
 - share-links.md: Share by link (SL1-SL6, BD12): an agent channel's file, note, table or checklist, or a channel's board, by an unguessable address with an end; who makes one, when it closes [decision: decisions-made-product-318.md, decisions-made-workspace-49.md, decisions-made-workspace-62.md]
+- shift-hand-over-hunt.md: Bug hunt of a team that works in shifts and hands its day over in the Workspace (2026-12-24): midnight, quiet hours, what stays open for the next shift; what was fixed, what read clean, what was left
 - side-stripe-hunt.md: Screen hunt of the Workspace without the coloured left bar (2026-12-11): high task badge colour, status button word on a phone, notes unread dot, pinned line read aloud
 - slash-commands-hunt.md: Bug hunt of the Workspace slash commands (commands.php, command_registry.php, api_commands.php): what was fixed, what read clean, what was left
 - store-kinds-assistant-hunt.md: Bug hunt (2026-12-22) of the store kinds Pinegrap AI proposes (ai_store_kinds.php, ai_store_setting_kinds.php): the eight faults fixed, what read clean, what was left
@@ -738,6 +742,7 @@
 - workflow-tables-screen.md: The workflow tables screen workspace_wtables.php (T1e #2966, redrawn 2026-11): server-drawn over the store, one table, rows paged, the row drawer, column options, shares
 - workflow-tables-table-phone.md: A Data table's page in the rounder look (RL9, #13362): the head under 576 px, round New row, the views and Filter line, the grid with no frame, the narrow "#" column, the totals lines [decision: here]
 - workflow-tables-totals.md: The totals lines under a Data table's grid (Sum, Average, Smallest, Largest): Rows shown or All rows, how they follow a cell saved in the grid (#17801), what a save reads
+- workflow-tables-type-change-flows.md: A Data table column's type change carries what flows typed for it (conditions, written values) in draft and versions, refuses what does not convert, asks a yes for run values (wtable_retype_flows.php) [decision: decisions-made-product-322.md]
 - workflow-tables-views-hunt.md: Bug hunt of the Data table views, pickers, downloads, My tables and the customer card's rows (#15613 to #15723; hunt #15892): what was fixed, what read clean, what was left
 - workflow-tables.md: Workflow tables (11.0.110, #2746): the four ws_wtable* tables column by column, ws_wtable_access(), column changes, person/link cells for privacy; map: workflow-tables-overview.md [decision: decisions-made-schema-82.md]
 - working-calendar-hunt.md: Bug hunt of the working calendar (workdays.php: the week, days off, the next working day, holiday calendar addresses), 2026-12-08, #14306: two faults fixed, what read clean
@@ -853,9 +858,10 @@
 - workspace-cart-quote-tag.md: The cart quote's Workspace tag (cart_quote, #3256): prefixes, the ecommerce right, orders:read, what the chip shows, the search, view_cart_quotes.php?id= and its Workspace button
 - workspace-change-card-names.md: How a change card, its decision, the difference drawer and quick edit name a record whole when it holds a "<" ("Size <M>"): ws_change_name_text(), ws_change_name_value()
 - workspace-change-moves.md: Change card fields with no stored value (a note's group, a workbook's cells, a checklist tick): which stand alone, pairs Pinegrap AI names one by one, a late approval
-- workspace-change-names.md: What a change card and its decision call their record and who reads the values: a booking's customer hidden, a channel, file or note named to its readers only
+- workspace-change-names.md: What a change card and its decision call their record: a booking's customer left out, a channel, file or note named to its readers only, a bulk change's summary
 - workspace-change-proposal-display.md: How an application's proposal is shown: its name on cards, bells, push, Site Log (every bulk slice) and decisions, the task drawer's "Proposed for" line, the agent GET /workspace/decisions gives
 - workspace-change-proposals.md: Record changes an application proposes as cards (proposals.php, api_proposals.php): routes, agents oauth:/app:, checks, role-3 contacts, the hourly limit and its lock, who applies, what is written
+- workspace-change-readers.md: Who reads a change card's values: ws_change_sees() asks the kind's right, else the gate of its record; a kind with neither is closed; where a new kind is entered
 - workspace-change-text-limits.md: Workspace change catalogue text limits must fit their columns (non-strict cuts in silence): the six once over, the channel summary kept, longer values, line breaks in one-line drawer fields, the test
 - workspace-channel-board-automations.md: The Automations part of a channel's Board tab (BM5): the toolbar button and its count, a column's rule line, the drawer of Switch rows, a rule asking its answer, the last runs [decision: here]
 - workspace-channel-board-columns.md: The Board tab's own columns (BD2, #13184; menu redrawn by TL5): "By status" draws a channel's columns, the column menu, "Add a column", the work limit, drops and "Move to"; the actions behind them
@@ -1147,6 +1153,7 @@
 - workspace-flows-quick-setup.md: Flows quick setup server (flow_quick.php): catalogue of areas, starts, step groups, recipes; the choices the dialog sends; how they become a draft graph; the panel action [decision: decisions-made-product-47.md, decisions-made-workspace-20.md]
 - workspace-flows-record-get-box.md: The Read a record box of flows (record_get): kinds and fields, the owner's reach as the change box checks it, found 0 for a missing or unreachable record, readers, canvas
 - workspace-flows-records-box.md: A list's new posts mailed by themselves to a contact group (records box, contact group, ready flow); features D1 to D13 checked against the code with their PRs [decision: here]
+- workspace-flows-records-edge.md: Where the window of "Only records new since the last run" opens: which earlier start counts, a run cleared 30 days after its end (monthly or yearly digest), a pause, a new version, Run now, Try [decision: here]
 - workspace-flows-records-window.md: The flow box Read the records of a list (list_records, #9978): the feed's pick, a page open to everyone, the window of only new records (ws_scheduled_runs.started_at), a record's date, left out, Try [decision: here]
 - workspace-flows-references.md: The reference check of a flow (D4, PR #2305): bad_reference for {{node.*}} of a missing, later or field-less box; a warning for a box that may not run, unless a fallback is written
 - workspace-flows-retry-return-arrows.md: A flow box tried again or skipped by hand on a later round of a return arrow (#17823): which skipped rows are taken back and at which pass, what Skip runs, why a run must not lose its first pass

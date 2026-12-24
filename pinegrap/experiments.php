@@ -162,6 +162,7 @@ if (!pg_experiment_sheet_ready()) {
         $palette = array('var(--pg-secondary)', 'var(--pg-primary)', 'var(--pg-success)', 'var(--pg-warning)', 'var(--pg-info)');
         $rows = '';
         $sentences = '';
+        $changed_note = '';
         $i = 0;
 
         foreach ($results as $key => $variant) {
@@ -190,10 +191,10 @@ if (!pg_experiment_sheet_ready()) {
             $publish = '';
 
             if (in_array('publish_winner', $actions, true) && ($is_live || $variant['control'])) {
-                $publish = '<form method="post" action="' . h($sheet) . '" class="d-inline" onsubmit="return confirm(' . h(json_encode($variant['control']
-                        ? lang('End the experiment and keep the live page as it is?')
-                        : lang('Publish this variant\'s design on the live page and end the experiment?'))) . ');">'
-                    . $hidden . '<input type="hidden" name="action" value="publish_winner"><input type="hidden" name="variant_key" value="' . h($key) . '">'
+                $ask = pg_experiment_sheet_winner_question($experiment, $variant['control'] ? 0 : (int) $variant['draft_page_id']);
+                $changed_note = ($ask['changed'] !== '') ? $ask['changed'] : $changed_note;
+                $publish = '<form method="post" action="' . h($sheet) . '" class="d-inline" onsubmit="return confirm(' . h(json_encode($ask['question'])) . ');">'
+                    . $hidden . $ask['replace'] . '<input type="hidden" name="action" value="publish_winner"><input type="hidden" name="variant_key" value="' . h($key) . '">'
                     . '<button type="submit" class="btn btn-sm btn-outline theme-success"><i class="bi bi-trophy me-1" aria-hidden="true"></i>' . h(lang('Publish the winner')) . '</button></form>';
             }
 
@@ -212,6 +213,10 @@ if (!pg_experiment_sheet_ready()) {
                 $icon = ($kind === 'ahead') ? 'graph-up-arrow fg-success' : (($kind === 'behind') ? 'graph-down-arrow fg-danger' : 'hourglass-split fg-secondary');
                 $sentences .= '<p class="mb-2"><i class="bi bi-' . $icon . ' me-2" aria-hidden="true"></i>' . h(pg_experiment_verdict_sentence($variant['result'], $key)) . '</p>';
             }
+        }
+
+        if ($changed_note !== '') {
+            $sentences .= '<p class="mb-2"><i class="bi bi-exclamation-triangle fg-warning me-2" aria-hidden="true"></i>' . h($changed_note) . '</p>';
         }
 
         // The buttons of the sheet, posted there and back here.

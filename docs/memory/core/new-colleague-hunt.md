@@ -10,7 +10,7 @@ module: panel_entry
 
 ## What does the administrator read after saving a right that opens nothing?
 - Create User and Edit User keep the save and add a warning (`pg_user_rights_warnings()`): Calendars on with no calendar, Contacts and Campaigns on with no contact group, the forms right on with no folder to edit, a start page in a private folder the user cannot view.
-- Before, the save was green; the person had no menu entry, an empty list, or a refusal at every sign-in.
+- Before, the save was green; the person had no menu entry, an empty list, or a refusal at every sign-in. Since #19339 the sign-in passes such a start page over (`start-page-passed-over.md`).
 - Import Users, the API and the quick edit of the users list do not warn.
 
 ## Why does a member raised to staff start with a read bell?

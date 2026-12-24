@@ -236,15 +236,63 @@ function api_device_scopes_adjust(array $scopes, array $owner_scopes) {
 
 }
 
-// Whether an account has anything a device could be used for: some right of
-// its own beyond the site information and its own account. A member of a
+// Whether an account may hold a team device's session or an OAuth connection:
+// it has a right of the panel, or a folder it may edit. A member of a
 // membership site is a row in the same table and signs in with the same form,
-// and has no business holding a staff token.
+// and has no business holding a staff token. Asked at every sign-in and on
+// every call, so a right taken away counts from the next one.
+//
+// The folders are read last, for a user (role 3) with nothing else, and once
+// a request.
 function api_device_account_has_rights($owner) {
 
-	$own = array_diff(api_owner_scopes($owner), array('meta:read', 'account:read', 'account:write'));
+	static $edits = array();
 
-	return !empty($own);
+	$scopes = api_owner_scopes($owner);
+	$role = (int)$owner['role'];
+
+	if (api_device_rights_suffice($scopes, $role, false)) {
+
+		return true;
+
+	}
+
+	if ($role !== 3) {
+
+		return false;
+
+	}
+
+	$user_id = isset($owner['id']) ? (int)$owner['id'] : 0;
+
+	if (!isset($edits[$user_id])) {
+
+		$edits[$user_id] = ($user_id > 0) && (count(get_folders_that_user_has_access_to($user_id)) > 0);
+
+	}
+
+	return api_device_rights_suffice($scopes, $role, $edits[$user_id]);
+
+}
+
+// The rule itself (pure). $scopes is api_owner_scopes() of the account. What
+// every user may delegate says nothing about the panel: the site information,
+// their own account, and the content review pair, whose rows are the items
+// they are the person of - which takes a folder they may edit
+// (pg_content_review_person_may_edit()).
+function api_device_rights_suffice($scopes, $role, $edits_a_folder) {
+
+	$role = (int)$role;
+
+	if (($role < 0) || ($role > 3)) {
+
+		return false;
+
+	}
+
+	$own = array_diff((array)$scopes, array('meta:read', 'account:read', 'account:write', 'content_review:read', 'content_review:write'));
+
+	return ($role < 3) || !empty($own) || (bool)$edits_a_folder;
 
 }
 

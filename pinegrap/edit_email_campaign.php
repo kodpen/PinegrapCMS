@@ -125,7 +125,9 @@ if ($_POST) {
         // The status is one the form offers ('complete' is set only by sending),
         // and the subject and addresses are checked as on create. BCC is drawn
         // only for an automatic campaign.
-        $new_status = pg_email_campaign_allowed_value('status', $_POST['status'] ?? null);
+        $posted_status = pg_email_campaign_allowed_value('status', $_POST['status'] ?? null);
+        $new_status = pg_email_campaign_kept_status($posted_status, $_POST['status_was'] ?? null, $status);
+        $status_moved = ($new_status !== $posted_status);
         $new_purpose = pg_email_campaign_allowed_value('purpose', $_POST['purpose'] ?? null);
 
         $checked_fields = array(
@@ -226,6 +228,7 @@ if (!$_POST || $refusals) {
     $body = $row['body'];
     $row_body = $row['body'];
     $status = $row['status'];
+    $status_was = $status;
     $email_campaign_profile_id = $row['email_campaign_profile_id'];
     $email_campaign_profile_name = $row['email_campaign_profile_name'];
     $order_id = $row['order_id'];
@@ -306,7 +309,8 @@ if (!$_POST || $refusals) {
                 ' . get_token_field() . '
                 <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true"></button>
                 <input type="hidden" name="send_to" value="' . h(($_GET['send_to'] ?? '')) . '" />
-                <input type="hidden" name="id" value="' . $id . '">';
+                <input type="hidden" name="id" value="' . $id . '">
+                <input type="hidden" name="status_was" value="' . h($status_was) . '">';
         
         $ready_status = '';
         $paused_status = '';
@@ -721,6 +725,11 @@ if (!$_POST || $refusals) {
     // Both campaign states are one list now (view_email_campaigns.php).
     $liveform = new liveform('view_email_campaigns');
 
+    // Somebody else changed the status while this screen was open.
+    $status_moved_text = $status_moved
+        ? h(lang(array('string' => 'The status was changed to "{var:1}" while this screen was open. It stays so.', 'vars' => array(get_email_campaign_status_name($new_status)))))
+        : '';
+
     // A test: the campaign as just saved, to the checked addresses, at most
     // pg_campaign_test_hourly_limit() presses an hour per user (fails open
     // without the firewall's rate buckets). The screen stays open.
@@ -745,6 +754,10 @@ if (!$_POST || $refusals) {
             }
         }
 
+        if ($status_moved_text !== '') {
+            $edit_liveform->add_warning($status_moved_text);
+        }
+
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_email_campaign.php?id=' . $id);
         exit;
     }
@@ -753,11 +766,20 @@ if (!$_POST || $refusals) {
     if ($took_design) {
         $edit_liveform = new liveform('edit_email_campaign');
         $edit_liveform->add_notice(lang('The design was taken again; the e-mail below is what will be sent.'));
+
+        if ($status_moved_text !== '') {
+            $edit_liveform->add_warning($status_moved_text);
+        }
+
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_email_campaign.php?id=' . $id);
         exit;
     }
 
     $liveform->add_notice(lang('The campaign has been saved.'));
+
+    if ($status_moved_text !== '') {
+        $liveform->add_warning($status_moved_text);
+    }
 
     // If there is a send to set, then forward user to send to.
     if ($_POST['send_to'] != '') {

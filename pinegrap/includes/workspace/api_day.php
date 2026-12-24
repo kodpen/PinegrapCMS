@@ -946,8 +946,7 @@ function ws_api_my_day_get_for($viewer, $params, $passes = null)
         $day['tasks_due_today'] = (int) ($counts['today_count'] ?? 0);
 
         // Handed over and not looked at yet, as the dashboard greeting counts.
-        $day['tasks_new'] = (int) db_value("SELECT COUNT(*) FROM ws_inbox
-            WHERE user_id = '" . $me . "' AND kind = 'assigned' AND read_at = 0");
+        $day['tasks_new'] = (int) db_value("SELECT COUNT(DISTINCT i.task_id) " . ws_task_news_from_sql($me));
 
         // Due today or before, the earliest first.
         $ids = array();

@@ -109,9 +109,9 @@ if (($_GET['submit_data'] ?? '') == 'Export Products') {
     pg_products_export_csv($export_table);
 
     // if at least 1 product was exported, then log activity
-    if (count($export_table['rows']) > 0) {
+    if (pg_products_export_count($export_table) > 0) {
         log_activity(
-            lang(array('string' => '{var:1} product(s) were exported', 'vars' => count($export_table['rows']))),
+            lang(array('string' => '{var:1} product(s) were exported', 'vars' => pg_products_export_count($export_table))),
             $_SESSION['sessionusername']);
     }
 

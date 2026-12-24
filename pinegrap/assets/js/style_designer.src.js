@@ -70124,7 +70124,8 @@ const StyleDesigner = (function () {
         // own copy). The page-tabs code hands a mapping function here when
         // those names change: after a save gives new pages their ids, and
         // when a template's pages become tabs. `fn` returns the new name,
-        // or the same one to keep it. Returns true when anything changed.
+        // or the same one to keep it, or a list of names (a page's copy
+        // beside the page). Returns true when anything changed.
         window.sdAssetsRemapPages = function (fn) {
             if (typeof fn !== 'function') return false;
             var changed = { css: false, js: false };
@@ -70134,10 +70135,13 @@ const StyleDesigner = (function () {
                     var out = [];
                     f.pages.forEach(function (ref) {
                         var to = fn(String(ref));
-                        to = (to === undefined || to === null || to === '') ? String(ref) : String(to);
-                        if (to !== String(ref)) changed[kind] = true;
-                        if (out.indexOf(to) === -1) out.push(to);
+                        to = (to === undefined || to === null || to === '') ? String(ref) : to;
+                        (Array.isArray(to) ? to : [to]).forEach(function (name) {
+                            name = String(name);
+                            if (out.indexOf(name) === -1) out.push(name);
+                        });
                     });
+                    if (out.join() !== f.pages.map(String).join()) changed[kind] = true;
                     f.pages = out;
                 });
             }
@@ -81762,22 +81766,23 @@ const StyleDesigner = (function () {
                                                 text: '—', cssClass: 'fw-semibold mb-3',
                                                 _bindings: { text: '__arrival_date' } })
                                         ]),
-                                        // Carrier deep-link — only when BOTH a tracking
-                                        // code and a recognised provider resolve, so the
-                                        // block never renders a dead "Track Shipment" link.
+                                        // Every parcel's number as soon as one is recorded.
+                                        // The carrier's button only when the first parcel's
+                                        // carrier is known, so it is never a dead link.
                                         createNode('semantic', { tag: 'div', customName: _sdT('Shipment Tracking'),
-                                            _bindings: { eo_visible_if: 'has_tracking_link' } }, [
+                                            _bindings: { eo_visible_if: 'has_tracking_code' } }, [
                                             createNode('content', { contentType: 'paragraph',
                                                 text: _sdT('Tracking number'), cssClass: 'text-muted small mb-1' }),
                                             createNode('content', { contentType: 'paragraph',
                                                 text: 'TRK-000123', cssClass: 'font-monospace small mb-2',
-                                                _bindings: { text: '__tracking_code' } }),
+                                                _bindings: { text: '__tracking_codes' } }),
                                             createNode('content', { contentType: 'link',
                                                 text: _sdT('Track the Shipment'), href: '#', target: '_blank',
                                                 cssClass: 'btn btn-sm btn-outline-primary',
                                                 customName: _sdT('Shipment Tracking Link'),
                                                 _attrs: [{ name: 'rel', value: 'noopener' }],
-                                                _bindings: { href: '__tracking_link', text: '__tracking_company_name' } })
+                                                _bindings: { eo_visible_if: 'has_tracking_link',
+                                                    href: '__tracking_link', text: '__tracking_company_name' } })
                                         ])
                                     ])
                                 ]),

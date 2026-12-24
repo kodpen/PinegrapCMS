@@ -609,7 +609,10 @@
 
         if (it && !it.leaving && node.isConnected && node.open && (!it.when || it.when(node))) {
             it.start.forEach(function (before, control) {
-                typed = typed || (node.contains(control) && (textOf(control) !== before));
+                // A box of a form just sent is on its way to the server.
+                var sent = control.form && kept.has(control.form) && record(control.form).sent;
+
+                typed = typed || (!sent && node.contains(control) && (textOf(control) !== before));
             });
         }
 

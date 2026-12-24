@@ -514,6 +514,10 @@ function duplicate_page($request) {
     // back. Returns without touching anything when the page has no form.
     if ($page_tree_json !== '') {
         pg_page_copy_designed_form($page_id, $new_page['id'], $page_type, $user['id']);
+
+        // The design's stylesheets and scripts limited to this page load on
+        // the copy too, or it opens without them.
+        pg_page_copy_design_files($page_id, $new_page['id']);
     }
 
     // call the function that updates the tag cloud table

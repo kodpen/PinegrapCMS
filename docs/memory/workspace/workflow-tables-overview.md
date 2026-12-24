@@ -19,7 +19,7 @@ description: Map of the Data tables (workflow tables) files: what a table is, th
 
 ## Which file holds what?
 - Store: `workflow-tables.md`, rows `workflow-table-rows.md`, `workflow-table-row-stores.md`, `workflow-table-row-numbers.md`, shares `workflow-table-shares.md`, a channel's table `workflow-table-channel.md`, the bin `workflow-tables-bin.md`, `workflow-tables-bin-screens.md`.
-- Columns: `workflow-tables-column-type.md`, `workflow-tables-column-rename.md`, `workflow-tables-column-options-convert.md`, `workflow-table-key-column.md`, `workflow-tables-row-links.md`, `workflow-tables-lookup.md`, `workflow-tables-rollup.md`, `workflow-tables-lists.md`, `workflow-tables-numbers.md`.
+- Columns: `workflow-tables-column-type.md`, `workflow-tables-type-change-flows.md`, `workflow-tables-column-rename.md`, `workflow-tables-column-options-convert.md`, `workflow-table-key-column.md`, `workflow-tables-row-links.md`, `workflow-tables-lookup.md`, `workflow-tables-rollup.md`, `workflow-tables-lists.md`, `workflow-tables-numbers.md`.
 - Filter and sort: `workflow-tables-conditions.md`, `workflow-tables-query.md`.
 - The Data list: `workflow-tables-data-list.md`, `workflow-tables-data-list-phone.md`, `workflow-tables-data-bulk-delete.md`; the New table window's starters `workflow-table-starters.md`.
 - A table's page: `workflow-tables-screen.md`, the head `workflow-tables-screen-bar.md`, the grid `workflow-tables-grid.md`, `workflow-tables-grid-drawer.md`, `workflow-tables-grid-order.md`, the pickers `workflow-tables-pickers.md`, the phone `workflow-tables-table-phone.md`.

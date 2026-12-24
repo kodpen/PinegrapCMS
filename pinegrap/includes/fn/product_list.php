@@ -1357,3 +1357,32 @@ function pg_product_out_of_stock_menu_count()
 
     return $result;
 }
+
+/**
+ * The notice a saved or a new product leaves on the next screen: the name
+ * the operator typed (the short description), the SKU when it has none.
+ * The Site Log keeps its own line.
+ *
+ * @param mixed $short_description  products.short_description
+ * @param mixed $sku                products.name
+ * @return string  HTML, for liveform->add_notice()
+ */
+function pg_product_saved_text($short_description, $sku)
+{
+    $name = trim((string) $short_description);
+
+    return lang(array('string' => 'Product saved: {var:1}', 'vars' => array(h(($name !== '') ? $name : trim((string) $sku)))));
+}
+
+/**
+ * pg_product_saved_text() of a stored product.
+ *
+ * @param int $product_id
+ * @return string
+ */
+function pg_product_saved_notice($product_id)
+{
+    $product = db_item("SELECT name, short_description FROM products WHERE id = '" . (int) $product_id . "'");
+
+    return pg_product_saved_text($product['short_description'] ?? '', $product['name'] ?? '');
+}

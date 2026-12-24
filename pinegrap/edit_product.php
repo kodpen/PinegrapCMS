@@ -41,6 +41,7 @@ validate_ecommerce_access($user);
 
 include_once('liveform.class.php');
 include_once('product_builder.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_own_picture.php');
 
 $liveform = new liveform('edit_product');
@@ -190,7 +191,7 @@ if ($_POST) {
         lang(array('string' => 'product ({var:1}) was updated', 'vars' => array($result['name']))),
         $_SESSION['sessionusername']);
 
-    $notice = lang(array('string' => 'product ({var:1}) was updated', 'vars' => array(h($result['name']))));
+    $notice = pg_product_saved_notice($product_id);
 
     // Checkout moved the stock while the screen was open: everything else was
     // saved, the typed count was not (pg_pb_update_product()).

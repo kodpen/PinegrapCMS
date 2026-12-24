@@ -6,7 +6,7 @@ module: ecommerce
 
 ## What do they say?
 - `payment.paid_at`: `orders.paid_at` as an ISO moment, null when 0 (not paid yet, or an order paid before the column was kept, 2026.4.4).
-- `payment.awaiting_payment`: `pg_order_awaiting_payment()` on the row, the rule View Order's "Awaiting bank transfer" / "Payment pending" and the printed order use: an Offline Payment, or a PayPal Checkout or Stripe-processing card order, with `paid_at` 0, status complete or exported.
+- `payment.awaiting_payment`: `pg_order_awaiting_payment()` on the row, the rule View Order's "Awaiting bank transfer" / "Payment pending" and the printed order use: an Offline Payment, a card to be charged (`commerce/card-to-be-charged.md`), or a PayPal Checkout or Stripe-processing card order, with `paid_at` 0, status complete or exported.
 - Both null on a site whose `orders` lacks `paid_at` (`api_order_state_columns()` reads it only when present).
 
 ## Why were they added?

@@ -85,7 +85,7 @@ function test_staff_mail_comment_moderator_label()
 	$part = staff_mail_language_part('add_comment.php', 'list($subject, $body) = pg_staff_lang(function () use (', "'to' => \$administrator_email_addresses");
 
 	pg_assert_true($part !== '', 'the moderator e-mail builder is found');
-	pg_assert_contains("get_comment_label(array('label' => \$comments_label))", $part, 'the label in the software language');
+	pg_assert_contains("get_comment_label(array('label' => pg_product_question_mail_label(\$comment_kind, \$comments_label)))", $part, 'the label in the software language');
 	pg_assert_same(false, strpos(substr($part, 0, (int) strpos($part, ') {')), '$comment_label'), 'no label taken in from the page');
 }
 

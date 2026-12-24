@@ -987,7 +987,7 @@ function pg_product_group_form_link_ids($posted)
  * those it leaves alone.
  *
  * Edit posts the ids of the members it listed when it was opened. Only their
- * rows are deleted (ticked ones are inserted again with their sort orders);
+ * rows are written (pg_product_group_form_member_changes());
  * a product linked to the group after the screen was opened (Create or Edit
  * Product, Catalog Manager, API) is not on the form and keeps its row. A
  * form posted without the list rewrites every row, as before.
@@ -1012,6 +1012,27 @@ function pg_product_group_form_member_rows($listed, $stored_ids)
         $rows[in_array($id, $listed_ids, true) ? 'delete' : 'keep'][] = $id;
     }
     return $rows;
+}
+
+/**
+ * Splits the listed member rows into those the save takes out and those
+ * that stay. A row that stays is updated in place: it also holds the
+ * product's featured mark, featured order and New on Date in this group.
+ * Pure.
+ *
+ * @param int[] $listed_ids  'delete' of pg_product_group_form_member_rows()
+ * @param mixed $ticked      The posted products field
+ * @return array  'remove' => int[], 'stay' => int[]
+ */
+function pg_product_group_form_member_changes($listed_ids, $ticked)
+{
+    $ticked_ids = is_array($ticked) ? array_map('intval', pg_product_group_form_link_ids($ticked)) : array();
+    $listed_ids = array_map('intval', (array) $listed_ids);
+
+    return array(
+        'remove' => array_values(array_diff($listed_ids, $ticked_ids)),
+        'stay' => array_values(array_intersect($listed_ids, $ticked_ids)),
+    );
 }
 
 /**
