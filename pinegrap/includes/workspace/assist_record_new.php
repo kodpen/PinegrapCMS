@@ -798,6 +798,12 @@ function ws_assist_rn_tool_args($args)
             return array('error' => 'fields: give the product its name (its code).');
         }
 
+        $unsaid = ws_change_measures_unsaid(ws_change_types()['product_new'] ?? null, $values);
+
+        if ($unsaid !== '') {
+            return array('error' => 'fields: ' . $unsaid);
+        }
+
         if (array_key_exists('enabled', $values)) {
             return array('error' => 'fields: a new product is never put on sale by a job; leave enabled out.');
         }
