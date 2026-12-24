@@ -127,7 +127,7 @@ $bm_done = is_string($_GET['done'] ?? null) ? $_GET['done'] : '';
 if (!$bm_post && ($bm_done === 'cancelled') && ($bm_status === 'cancelled')) {
     $bm_content .= '<div class="alert theme-success" role="status">' . h(lang('Your booking has been cancelled.')) . '</div>' . $bm_paid_deposit;
 } elseif (!$bm_post && ($bm_done === 'moved')) {
-    $bm_content .= '<div class="alert theme-success" role="status">' . h(lang('Your booking has been moved. An e-mail with the new time is on its way.')) . '</div>';
+    $bm_content .= '<div class="alert theme-success" role="status">' . h(pg_booking_manage_moved_text(pg_booking_manage_move_mailed($bm_row))) . '</div>';
 }
 
 if ($bm_error !== '') {
