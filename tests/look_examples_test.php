@@ -151,7 +151,7 @@ function test_look_examples_form_drawer()
 	pg_assert_true(isset($patterns['pattern-form']), 'the form drawer');
 	$html = $patterns['pattern-form'];
 
-	pg_assert_same(1, substr_count($html, 'class="pg-card overflow-hidden d-flex flex-column" style="max-width:760px"'), 'one drawer in the standing frame at #api_drawer\'s width');
+	pg_assert_same(1, substr_count($html, 'class="pg-card overflow-hidden d-flex flex-column" style="max-width:760px"'), 'one drawer in the standing frame');
 	pg_assert_same(1, substr_count($html, 'class="drawer-header p-5 pb-1 d-block"'), 'the head as the sheet measures it');
 	pg_assert_same(1, substr_count($html, '<div class="pg-seg pg-list-seg" role="tablist">'), 'the tabs as the segmented control');
 	pg_assert_same(5, substr_count($html, 'role="tab"'), 'Overview, Connect, Permissions, Events, Logs');
@@ -168,6 +168,27 @@ function test_look_examples_form_drawer()
 	pg_assert_true(strpos($html, h(lang('Cancel')) . '</button><button type="button" class="pg-button pg-button-fill">' . h(lang('Save'))) !== false, 'Cancel quiet before Save in the foot');
 	pg_assert_same(2, substr_count($html, 'pg-button pg-button-danger pg-button-sm'), 'Delete, and the confirm\'s Yes, delete');
 	pg_assert_contains('>' . h(lang('Yes, delete')) . '</button>', $html, 'the confirm it opens');
+}
+
+function test_look_examples_form_window()
+{
+	$patterns = array_column(pg_look_examples_patterns('dark'), 'html', 'id');
+
+	pg_assert_true(isset($patterns['pattern-form-window']), 'the form window');
+	$html = $patterns['pattern-form-window'];
+
+	pg_assert_same(1, substr_count($html, 'style="max-width:980px"'), 'one window at #api_window\'s width');
+	pg_assert_same(5, substr_count($html, 'role="tab"'), 'General, Permissions, Events, Connect, Logs');
+	pg_assert_same(1, substr_count($html, '<span class="visually-hidden">' . h(lang('Unsaved changes'))), 'one tab with a change, said to a screen reader');
+	pg_assert_contains('aria-labelledby="dark_look_window_tab"', $html, 'its pane named by the chosen tab');
+	pg_assert_same(1, substr_count($html, 'pg-button pg-button-fill'), 'Save is the one filled button');
+	pg_assert_same(
+		pg_look_examples_form_body('x'),
+		str_replace(array('dark_look_window', 'dark-look-window'), 'x', pg_look_examples_form_body('dark_look_window')),
+		'the drawer and the window draw one body'
+	);
+	pg_assert_contains(pg_look_examples_form_body('dark_look_window'), $html, 'the window holds it');
+	pg_assert_contains(pg_look_examples_form_body('dark_look_form'), $patterns['pattern-form'], 'and so does the drawer');
 }
 
 function test_look_examples_numbered_steps_drawer()
@@ -197,7 +218,7 @@ function test_look_examples_phone_pane()
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/design_examples.php');
 
 	preg_match_all('/<h3 class="pg-title-status" id="pg_look_phone_([^"]+)"/', $pane, $drawn);
-	pg_assert_same(array('drawer', 'round', 'pattern-settings', 'pattern-form', 'pattern-doc-head', 'pattern-choice', 'pattern-stepline'), $drawn[1], 'the phone pane draws the marked parts and patterns, in their order');
+	pg_assert_same(array('drawer', 'round', 'pattern-settings', 'pattern-form', 'pattern-form-window', 'pattern-doc-head', 'pattern-choice', 'pattern-stepline'), $drawn[1], 'the phone pane draws the marked parts and patterns, in their order');
 	preg_match_all('/\sid="([^"]+)"/', $pane, $ids);
 	pg_assert_same(count($ids[1]), count(array_unique($ids[1])), 'no id twice in the phone pane');
 	pg_assert_contains('<iframe class="pg-look-phone-frame" src="design_examples.php?phone=1" width="390"', pg_look_examples_phone_frame(), 'the frame is a phone\'s width');
@@ -218,7 +239,7 @@ function test_look_examples_mail_patterns_in_order()
 	$mail = array('pattern-tabs', 'pattern-values', 'pattern-choice', 'pattern-stepline', 'pattern-signin', 'pattern-result', 'pattern-confirm', 'pattern-confirm-go', 'pattern-switch');
 
 	pg_assert_same($mail, array_slice($ids, -9), 'the e-mail drawing\'s seven parts, the confirm History takes back, then the switch rows, close the Patterns group');
-	pg_assert_same(array('pattern-settings', 'pattern-form', 'pattern-doc-head', 'pattern-choice', 'pattern-stepline'), array_keys(array_filter(array_column(pg_look_examples_patterns('light'), 'phone', 'id'))), 'the phone pane takes the settings pane, the form drawer, the choice cards and the step line');
+	pg_assert_same(array('pattern-settings', 'pattern-form', 'pattern-form-window', 'pattern-doc-head', 'pattern-choice', 'pattern-stepline'), array_keys(array_filter(array_column(pg_look_examples_patterns('light'), 'phone', 'id'))), 'the phone pane takes the settings pane, the form drawer and window, the choice cards and the step line');
 	pg_assert_contains('Look A: tabs with a state, value rows, choice cards, step line, provider', (string) pg_test_css_bundle_text('assets/css/backend.min.css'), 'the recipes in their own block');
 }
 

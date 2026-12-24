@@ -1345,6 +1345,7 @@
     "A form submission was deleted": "Bir form gönderimi silindi",
     "A form submission was not added to contact group {var:1}: the form asks for confirmation by e-mail and the contact has no e-mail address.": "Bir form gönderimi {var:1} numaralı rehber grubuna eklenmedi: form e-postayla onay istiyor ve kişinin e-posta adresi yok.",
     "A form submission was not added to contact group {var:1}: the form asks for confirmation by e-mail and the site has no encryption key to sign the link with.": "Bir form gönderimi {var:1} numaralı rehber grubuna eklenmedi: form e-postayla onay istiyor ve sitede bağlantıyı imzalayacak şifreleme anahtarı yok.",
+    "A form that stays in a drawer: tabs as the segmented control, the first tab's groups under their labels, Advanced folded, the danger group last; Cancel and the one filled Save in the foot. Delete asks in its own row. A confirm that names what goes with it is \"Confirm with its effects\".": "Çekmecede kalan bir form: sekmeler bölümlü denetim olarak, ilk sekmenin grupları etiketlerinin altında, Gelişmiş katlanmış, tehlike grubu en sonda; altta İptal ve tek dolu Kaydet. Sil kendi satırında sorar. Neyin gideceğini söyleyen onay \"Etkileriyle onay\" desenidir.",
     "A form you cannot open": "Açamadığınız bir form",
     "A form you design; what is sent is kept and can be e-mailed.": "Tasarladığınız bir form; gönderilenler saklanır ve e-postayla iletilebilir.",
     "A form's fee is paid": "Bir formun ücreti ödenir",

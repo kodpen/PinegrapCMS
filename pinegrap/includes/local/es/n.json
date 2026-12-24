@@ -3378,8 +3378,6 @@
     "Not delivered": "No entregado",
     "Not delivered to {var:1}.": "No entregado a {var:1}.",
     "Not delivered: the application lacks {var:1}. Give it that permission and save.": "No entregado: a la aplicación le falta {var:1}. Dele ese permiso y guarde.",
-    "Not delivered: this application has expired. Clear or move its expiry date under Overview and save.": "No entregado: esta aplicación ha caducado. Borre o cambie su fecha de caducidad en Resumen y guarde.",
-    "Not delivered: this application is switched off. Turn it on under Overview and save.": "No entregado: esta aplicación está desactivada. Actívela en Resumen y guarde.",
     "Not doing right now": "Lo que no hago ahora mismo",
     "Not done": "No hecho",
     "Not done in time": "No hecho a tiempo",

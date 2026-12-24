@@ -3376,8 +3376,6 @@
     "Not delivered": "Non livré",
     "Not delivered to {var:1}.": "Non transmis à {var:1}.",
     "Not delivered: the application lacks {var:1}. Give it that permission and save.": "Non transmis : il manque {var:1} à l’application. Donnez-lui cette autorisation et enregistrez.",
-    "Not delivered: this application has expired. Clear or move its expiry date under Overview and save.": "Non transmis : cette application a expiré. Effacez ou repoussez sa date d’expiration sous Vue d’ensemble et enregistrez.",
-    "Not delivered: this application is switched off. Turn it on under Overview and save.": "Non transmis : cette application est désactivée. Activez-la sous Vue d’ensemble et enregistrez.",
     "Not doing right now": "Pas en ce moment",
     "Not done": "Non fait",
     "Not done in time": "Pas terminé à temps",
