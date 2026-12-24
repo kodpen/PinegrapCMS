@@ -907,6 +907,12 @@ if ($ship_to_exists == true) {
             $shipped_quantity = $order_item['shipped_quantity'];
             $product_id = $order_item['product_id'];
             $short_description = h($order_item['short_description']);
+            $output_contents = pg_order_view_contents($order_item_id, $order_item['quantity'], false);
+
+            // What a bundle was sold with.
+            if ($output_contents !== '') {
+                $short_description .= '<p>' . $output_contents . '</p>';
+            }
             
             $output_image = '';
             // if a product was found, include link to product
@@ -1288,6 +1294,12 @@ if ($ship_to_exists == true) {
         $recurrence_number = $order_item['recurrence_number'];
         $product_id = $order_item['product_id'];
         $short_description = h($order_item['short_description']);
+        $output_contents = pg_order_view_contents($order_item_id, $order_item['quantity'], false);
+
+        // What a bundle was sold with.
+        if ($output_contents !== '') {
+            $short_description .= '<p>' . $output_contents . '</p>';
+        }
         
         $output_image = '';
         // if a product was found, include link to product

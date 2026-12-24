@@ -1725,6 +1725,7 @@ if (!$_POST) {
                     'name_html' => $output_product_name,
                     'image_html' => $output_image,
                     'meta' => array_merge($output_line_meta, array(
+                        pg_order_view_contents($order_item_id, $quantity, $status != 'cancelled'),
                         ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked']),
                         pg_order_view_line_places($id, $order_item_id),
                         $output_recurring_payment_period,
@@ -2016,6 +2017,7 @@ if (!$_POST) {
                 'name_html' => $output_product_name,
                 'image_html' => $output_image,
                 'meta' => array_merge($output_line_meta, array(
+                    pg_order_view_contents($order_item_id, $quantity, $status != 'cancelled'),
                     ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity, $order_item['stock_tracked']),
                     pg_order_view_line_places($id, $order_item_id),
                     $output_recurring_payment_period,

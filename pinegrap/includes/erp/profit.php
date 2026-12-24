@@ -436,6 +436,22 @@ function erp_profit_bundle_unit($components, $unit_of)
 }
 
 /**
+ * The estimated unit cost of a line without a costed move: a bundle line by
+ * the components it was sold with (erp_invoice_item_components), so a later
+ * edit or the deletion of the bundle changes no past month; any other line,
+ * and a bundle line that kept none, by its product. Pure.
+ *
+ * @param int      $product_id
+ * @param array    $contents   the line's component rows: product_id, quantity
+ * @param callable $unit_of    product id => unit cost in minor units, or null
+ * @return int|null
+ */
+function erp_profit_line_unit($product_id, $contents, $unit_of)
+{
+    return empty($contents) ? $unit_of((int) $product_id) : erp_profit_bundle_unit($contents, $unit_of);
+}
+
+/**
  * The cost each line's stock moves recorded, keyed kind:line_id ('sale:12',
  * 'sales_return:15'). A bundle line has one move per component, added up. A
  * move of cost 0 was written while its product had no cost yet
@@ -704,6 +720,18 @@ function erp_profit_report($from, $to, $options = array())
         }
     }
 
+    // What each bundle line was sold with, for its estimate below.
+    $contents = array();
+
+    if ($stock && function_exists('erp_stock_bundles_ready') && erp_stock_bundles_ready()) {
+        foreach (array_chunk(array_values(array_unique(array_merge($line_ids, array_values($parent_ids)))), 500) as $chunk) {
+            foreach ((array) db_items("SELECT line_id, product_id, quantity FROM erp_invoice_item_components
+                WHERE line_id IN (" . implode(',', $chunk) . ")") as $part) {
+                $contents[(int) $part['line_id']][] = $part;
+            }
+        }
+    }
+
     // A product's average cost today, for a line whose move is missing. A
     // bundle has no cost of its own: its components' costs add up to it.
     $averages = array();
@@ -778,7 +806,7 @@ function erp_profit_report($from, $to, $options = array())
                 $cost = $moves[$key];
             } elseif ($return && isset($parent) && !empty($moves['sale:' . (int) $parent['id']]) && ((float) $parent['quantity'] > 0)) {
                 $cost = (int) round($moves['sale:' . (int) $parent['id']] * $quantity / (float) $parent['quantity']);
-            } elseif (($unit = $average($product_id)) !== null) {
+            } elseif (($unit = erp_profit_line_unit($product_id, $contents[(int) $line['id']] ?? $contents[(int) $line['parent_line_id']] ?? array(), $average)) !== null) {
                 $cost = (int) round($unit * $quantity);
                 $estimated = true;
             } else {

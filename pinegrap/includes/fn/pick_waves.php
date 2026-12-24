@@ -647,7 +647,8 @@ function pg_pick_wave_order_codes(array $addresses)
  * The components a sold bundle line kept (order_item_components), as pick
  * and pack show them: each row shaped like an order line read with its
  * product (product_id, quantity per bundle unit, product_name, catalog_id,
- * code, short_description, image_name). Lines with no rows are left out.
+ * code, short_description, image_name), with stock_taken (what the sale took,
+ * null when not recorded) and stock_tracked. Lines with no rows are left out.
  *
  * @param array $item_ids order_items.id
  * @return array order_items.id => rows, in the order they were written
@@ -663,7 +664,8 @@ function pg_pick_pack_bundle_components(array $item_ids)
 
     foreach (db_items(
         "SELECT order_item_components.order_item_id, order_item_components.product_id, order_item_components.quantity,
-            '' AS product_name, products.id AS catalog_id, products.name AS code, products.short_description, products.image_name
+            '' AS product_name, products.id AS catalog_id, products.name AS code, products.short_description, products.image_name,
+            " . (pg_schema_has('order_item_components', 'stock_taken') ? 'order_item_components.stock_taken' : 'NULL AS stock_taken') . ", products.inventory AS stock_tracked
         FROM order_item_components
         LEFT JOIN products ON products.id = order_item_components.product_id
         WHERE order_item_components.order_item_id IN (" . implode(',', $item_ids) . ")
@@ -738,7 +740,7 @@ function pg_pick_wave_lines($wave_id)
         $product_id = (int) $item['product_id'];
         $location_id = pg_pick_location_of($item['stock_location_id']);
         $bin = pg_pick_line_bin(isset($bins[$product_id]) ? $bins[$product_id] : array(), $location_id, $default_location_id);
-        $name = pg_product_title_text($item['short_description']);
+        $shown = pg_pick_line_names($item);
 
         $rows[] = array(
             'product_id' => $product_id,
@@ -746,8 +748,8 @@ function pg_pick_wave_lines($wave_id)
             'ship_to_id' => (int) $item['ship_to_id'],
             'quantity' => (int) $item['quantity'],
             'bin' => $bin,
-            'code' => ($item['catalog_id'] !== null) ? (string) $item['code'] : (string) $item['product_name'],
-            'name' => ($name !== '') ? $name : (string) $item['product_name'],
+            'code' => $shown['code'],
+            'name' => $shown['name'],
             'options' => isset($options[$product_id]) ? $options[$product_id] : array(),
         );
         $images[$product_id] = (string) $item['image_name'];

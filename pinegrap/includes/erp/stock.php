@@ -485,6 +485,27 @@ function erp_stock_return_moves($parent_moves, $parent_quantity, $returned, $ret
 }
 
 /**
+ * The lines of an invoice that move stock: those of a product that is still
+ * there, and those of a bundle deleted since the sale, whose components the
+ * order kept (erp_stock_snapshot_components()). Pure.
+ *
+ * @param int  $invoice_id
+ * @param bool $bundles    erp_stock_bundles_ready()
+ * @return string
+ */
+function erp_stock_invoice_lines_sql($invoice_id, $bundles)
+{
+    return "SELECT i.id, i.product_id, i.quantity, i.line_total, i.discount_amount, p.inventory,
+            " . ($bundles ? "p.bundle" : "0 AS bundle") . "
+        FROM erp_invoice_items i
+        LEFT JOIN products p ON p.id = i.product_id
+        WHERE i.invoice_id = '" . (int) $invoice_id . "' AND i.product_id > 0 AND i.quantity > 0
+            AND (p.id IS NOT NULL" . ($bundles ? "
+                OR EXISTS (SELECT 1 FROM erp_invoice_item_components c WHERE c.line_id = i.id)" : '') . ")
+        ORDER BY i.line_no ASC, i.id ASC";
+}
+
+/**
  * The moves an issued invoice makes: goods in on a purchase invoice, out on a
  * sales invoice. The moves of an invoice raised from an order record the cost
  * and change no count (the order moved the stock); a line with no product
@@ -517,12 +538,7 @@ function erp_stock_post_invoice($invoice_id, $created_by = 0)
     $snapshots = $bundles ? erp_stock_invoice_components((int) $invoice['id']) : array();
     $bought = array();
 
-    foreach ((array) db_items("SELECT i.id, i.product_id, i.quantity, i.line_total, i.discount_amount, p.inventory,
-            " . ($bundles ? "p.bundle" : "0 AS bundle") . "
-        FROM erp_invoice_items i
-        INNER JOIN products p ON p.id = i.product_id
-        WHERE i.invoice_id = '" . (int) $invoice['id'] . "' AND i.product_id > 0 AND i.quantity > 0
-        ORDER BY i.line_no ASC, i.id ASC") as $line) {
+    foreach ((array) db_items(erp_stock_invoice_lines_sql($invoice['id'], $bundles)) as $line) {
 
         $net = (int) $line['line_total'] - (int) $line['discount_amount'];
         // What the goods cost the store, in its own currency and without the
