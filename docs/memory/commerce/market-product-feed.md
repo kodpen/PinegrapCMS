@@ -26,6 +26,7 @@ module: product_feeds
 
 ## Does the feed's link open the page in the feed's market?
 - Yes: every link names a country of the market (`?pg_country=DE`, `market-country-link.md`), so a reader anywhere, a price checker too, gets the feed's price and currency. A visitor who chose another country, or whose cart holds something, keeps their own. A feed in the base currency has plain links.
+- The parameter is `pg_country`, never `country`: a shop's own list filter or form field may already read that name.
 - The catalog RSS (`?rss=true`) always names the base price and sale price in the base currency, whatever the visitor's market.
 
 ## Tests?
