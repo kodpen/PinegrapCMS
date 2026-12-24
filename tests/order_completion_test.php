@@ -611,13 +611,14 @@ function test_order_completion_submit_order_finishes_through_the_stage_functions
 function test_order_completion_reward_membership_until()
 {
 	pg_assert_same('0000-00-00', pg_order_reward_membership_until('2026-12-01', 0, '2026-11-10'), 'no days: lifetime');
-	pg_assert_same('2026-12-31', pg_order_reward_membership_until('2026-12-01', 30, '2026-11-10'), 'a future end moves on');
+	pg_assert_same('2026-12-31', pg_order_reward_membership_until('2026-12-01', 30, '2026-11-10', 'M100'), 'a future end moves on');
 	pg_assert_same('2026-12-10', pg_order_reward_membership_until('2026-11-01', 30, '2026-11-10'), 'a past end starts from today');
 	pg_assert_same('2026-12-10', pg_order_reward_membership_until('', 30, '2026-11-10'), 'no end yet starts from today');
 	pg_assert_same('2026-12-10', pg_order_reward_membership_until('0000-00-00', 30, '2026-11-10'), 'a contact without a member id gets the days from today');
 	pg_assert_same('0000-00-00', pg_order_reward_membership_until('0000-00-00', 30, '2026-11-10', 'M100'), 'a lifetime member stays lifetime');
 	pg_assert_same('0000-00-00', pg_order_reward_membership_until('', 30, '2026-11-10', 'M100'), 'a member with no end date stays lifetime');
-	pg_assert_same('2026-12-31', pg_order_reward_membership_until('2026-12-01', 30, '2026-11-10', 'M100'), 'a timed member moves on');
+	pg_assert_same('2026-12-10', pg_order_reward_membership_until('2026-12-01', 30, '2026-11-10', ''), 'a future end left without a member id counts for nothing');
+	pg_assert_same('2026-12-10', pg_order_reward_membership_until('2026-12-01', 30, '2026-11-10', null), 'no member id at all');
 }
 
 // A lifetime member (a member id and no end date) who buys a membership
@@ -630,6 +631,21 @@ function test_order_completion_membership_renewal_until()
 	pg_assert_same('2027-01-30', pg_order_membership_renewal_until('M100', '2026-12-01', 30, 2, '2026-11-10'), 'a timed member moves on by days x quantity');
 	pg_assert_same('2026-11-20', pg_order_membership_renewal_until('M100', '2026-11-01', 10, 1, '2026-11-10'), 'an expired member starts from today');
 	pg_assert_same('2026-12-10', pg_order_membership_renewal_until('', '0000-00-00', 30, 1, '2026-11-10'), 'a first membership starts from today');
+}
+
+// Staff clear a leaver's member id and the end date stays on the contact:
+// the days left are not added to a membership bought again.
+function test_order_completion_membership_renewal_after_a_cleared_member_id()
+{
+	foreach (array('', null, ' ') as $member_id) {
+		pg_assert_same('2027-12-24', pg_order_membership_renewal_until($member_id, '2027-10-24', 365, 1, '2026-12-24'), 'ten months left: from today');
+		pg_assert_same('2027-12-24', pg_order_membership_renewal_until($member_id, '2026-12-24', 365, 1, '2026-12-24'), 'an end that is today');
+		pg_assert_same('2027-12-24', pg_order_membership_renewal_until($member_id, '2026-01-31', 365, 1, '2026-12-24'), 'a past end');
+		pg_assert_same('2027-12-24', pg_order_membership_renewal_until($member_id, '0000-00-00', 365, 1, '2026-12-24'), 'a lifetime member whose id was cleared');
+		pg_assert_same('2028-12-23', pg_order_membership_renewal_until($member_id, '2027-10-24', 365, 2, '2026-12-24'), 'two units');
+	}
+
+	pg_assert_same('2028-10-23', pg_order_membership_renewal_until('M100', '2027-10-24', 365, 1, '2026-12-24'), 'with the member id the old end counts');
 }
 
 function test_order_completion_membership_lifetime()
