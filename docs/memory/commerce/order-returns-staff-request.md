@@ -5,7 +5,7 @@ description: Staff record a return request on the panel (add_return.php, source 
 
 ## Where do staff record a request?
 - `add_return.php?order_id=` (gate as `view_return.php`: `validate_user()`, `validate_ecommerce_access()`, `ECOMMERCE`). For a customer who asked by phone, e-mail or in the shop.
-- Entry points: the order screen's Returns card (`pg_returns_panel_card()`), drawn also for an order without returns when `pg_return_recordable()` (complete/exported, something left on a line sent to an address); and **Record a Return** in the `view_returns.php` toolbar, which opens an order number step (`orders.order_number`, then the id; `#` and spaces allowed, `pg_return_order_number_input()`; a cart is refused there).
+- Entry points: the order screen's Returns card (`pg_returns_panel_card()`), drawn also for an order without returns when `pg_return_recordable()` (complete/exported, something left on a line; counter-sale-returns.md); and **Record a Return** in the `view_returns.php` toolbar, which opens an order number step (`orders.order_number`, then the id; `#` and spaces allowed, `pg_return_order_number_input()`; a cart is refused there).
 
 ## What does the form hold?
 - One delivery at a time (`pg_return_staff_deliveries()`: only deliveries with something left; a toolbar select switches when there are several; an unknown `ship_to_id` falls back to the first). Labelled by the recipient's name, else `ship_tos.ship_to_name`, else "Delivery N"; a name two deliveries share gets the number too.

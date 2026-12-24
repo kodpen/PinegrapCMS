@@ -7,7 +7,9 @@
  * order_returns and order_return_items).
  *
  * A return covers the lines of one delivery (one ship_tos row) and lists how
- * many of each line go back. Its status is one of pg_return_statuses(), a
+ * many of each line go back. A counter sale (orders.type 'local') has no
+ * delivery: its return, recorded by staff alone, carries ship_to_id 0 and
+ * starts as received, the goods being on the counter. Its status is one of pg_return_statuses(), a
  * string checked here rather than an ENUM, so a status added later needs no
  * schema step:
  *
@@ -971,9 +973,44 @@ function pg_return_held($order_id)
 }
 
 /**
+ * Whether a counter sale's line is goods handed over at the counter. The line
+ * has no recipient to tell it, so its product does: a shippable one is goods,
+ * and so is one deleted since, which only the person holding it can judge.
+ * With shipping switched off the product screen does not ask whether a
+ * product ships, so every product is goods but those that hand nothing over:
+ * a donation, a membership, folder access, a subscription, an event ticket.
+ * Pure.
+ *
+ * @param array $product     the product's shippable (null when it is gone),
+ *                           selection_type, membership_renewal,
+ *                           grant_private_access, recurring, gives_tickets
+ * @param bool  $shipping_on ECOMMERCE_SHIPPING
+ * @return bool
+ */
+function pg_return_counter_goods($product, $shipping_on)
+{
+    if (!isset($product['shippable']) || ((int) $product['shippable'] === 1)) {
+        return true;
+    }
+
+    if ($shipping_on || (isset($product['selection_type']) && ($product['selection_type'] === 'donation'))) {
+        return false;
+    }
+
+    foreach (array('membership_renewal', 'grant_private_access', 'recurring', 'gives_tickets') as $column) {
+        if (isset($product[$column]) && ((int) $product[$column] > 0)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
  * The lines of an order goods can be returned from: those sent to a
- * recipient (a line without one is not physical goods) and not kept aside in
- * the cart. Each with what is left to ask for.
+ * recipient (a line without one is not physical goods), or a counter sale's
+ * goods (pg_return_counter_goods()), and not kept aside in the cart. Each
+ * with what is left to ask for.
  *
  * The name is the product's own (products.short_description); the order
  * line's product_name is its code. A line is a gift card while its product
@@ -982,7 +1019,8 @@ function pg_return_held($order_id)
  *
  * @param int $order_id
  * @param int $ship_to_id one delivery only, or 0 for all
- * @return array order item id => id, ship_to_id, product_id, name, code,
+ * @return array order item id => id, ship_to_id (0 on a counter sale),
+ *               product_id, name, code,
  *               quantity, price, shipped_quantity, held, gift_card,
  *               returnable (0 on a gift card line)
  */
@@ -1002,12 +1040,19 @@ function pg_return_order_lines($order_id, $ship_to_id = 0)
             order_items.shipped_quantity,
             products.short_description,
             products.gift_card,
-            EXISTS (SELECT 1 FROM gift_cards WHERE gift_cards.order_item_id = order_items.id) AS card_issued
+            EXISTS (SELECT 1 FROM gift_cards WHERE gift_cards.order_item_id = order_items.id) AS card_issued,
+            products.shippable,
+            products.selection_type,
+            products.membership_renewal,
+            products.grant_private_access,
+            products.recurring" . (pg_schema_has('products', 'gives_tickets') ? ",
+            products.gives_tickets" : "") . "
         FROM order_items
+        INNER JOIN orders ON orders.id = order_items.order_id
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE
             (order_items.order_id = '" . $order_id . "')
-            AND (order_items.ship_to_id > 0)
+            AND ((order_items.ship_to_id > 0) OR (orders.type = 'local'))
             AND (order_items.saved_for_later = 0)
             " . (($ship_to_id > 0) ? "AND (order_items.ship_to_id = '" . $ship_to_id . "')" : "") . "
         ORDER BY order_items.id");
@@ -1015,7 +1060,13 @@ function pg_return_order_lines($order_id, $ship_to_id = 0)
     $held = pg_return_held($order_id);
     $lines = array();
 
+    $shipping_on = defined('ECOMMERCE_SHIPPING') && (ECOMMERCE_SHIPPING == true);
+
     foreach ($rows as $row) {
+        if (((int) $row['ship_to_id'] === 0) && !pg_return_counter_goods($row, $shipping_on)) {
+            continue;
+        }
+
         $id = (int) $row['id'];
         $name = trim((string) $row['short_description']);
         $line_held = isset($held[$id]) ? $held[$id] : 0;
@@ -1040,27 +1091,65 @@ function pg_return_order_lines($order_id, $ship_to_id = 0)
 }
 
 /**
+ * Where a counter sale stands for a return, in the shape of
+ * pg_return_delivery_state(): handed over on the day of the sale
+ * (delivery_date), with no recipient and no parcel. There is no withdrawal
+ * window: that period is a distance sale's, and taking goods back over the
+ * counter is the shop's own decision. Pure.
+ *
+ * @param string $sold_on Y-m-d, the day of the sale
+ * @return array as pg_return_delivery_state(), with counter true
+ */
+function pg_return_counter_state($sold_on)
+{
+    return array(
+        'ship_to'    => array(
+            'id'            => 0,
+            'name'          => '',
+            'ship_to_name'  => '',
+            'ship_date'     => pg_return_date($sold_on),
+            'delivery_date' => pg_return_date($sold_on),
+            'method_code'   => '',
+        ),
+        'parcels'    => array(),
+        'goods_left' => true,
+        'window'     => null,
+        'counter'    => true,
+    );
+}
+
+/**
  * Where a delivery stands for a return: whether its goods have left, its
  * parcels and its withdrawal window. A parcel sent long after the goods (a
  * repaired piece, a spare part) is listed but is not the delivery of the
  * sale: it moves neither the day of the delivery nor the window
- * (pg_shipment_later_sale()).
+ * (pg_shipment_later_sale()). A counter sale is asked for with ship_to_id 0
+ * (pg_return_counter_state()).
  *
  * @param int    $order_id
  * @param int    $ship_to_id
  * @param string $today Y-m-d, or '' for today in the site's time zone
  * @return array|null ship_to (id, name, ship_to_name, ship_date,
  *                    delivery_date, method_code), parcels (number, carrier, delivered),
- *                    goods_left, window (pg_return_window()); null when the
- *                    delivery is not the order's
+ *                    goods_left, window (pg_return_window()), counter (true,
+ *                    on a counter sale only); null when the delivery is not
+ *                    the order's, or none is named and it is no counter sale
  */
 function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
 {
     $order_id = (int) $order_id;
     $ship_to_id = (int) $ship_to_id;
 
-    if (($order_id <= 0) || ($ship_to_id <= 0)) {
+    if (($order_id <= 0) || ($ship_to_id < 0)) {
         return null;
+    }
+
+    if ($ship_to_id === 0) {
+        $sale = db_item("SELECT type, order_date FROM orders WHERE id = '" . $order_id . "'");
+
+        return ($sale && ((string) $sale['type'] === 'local'))
+            ? pg_return_counter_state(((int) $sale['order_date'] > 0) ? date('Y-m-d', (int) $sale['order_date']) : '')
+            : null;
     }
 
     $ship_to = db_item(
@@ -1279,7 +1368,8 @@ function pg_return_refund_lock_names($order_id, $database = null)
 /**
  * The request a new one repeats, read from the database: one of the same
  * order and delivery, made from the same place (source) by the same person,
- * still waiting for an answer and recent enough for pg_return_repeat_of().
+ * still waiting for an answer (a counter sale's: for its refund) and recent
+ * enough for pg_return_repeat_of().
  *
  * @param int    $order_id
  * @param int    $ship_to_id
@@ -1299,7 +1389,7 @@ function pg_return_find_repeat($order_id, $ship_to_id, $source, $user_id, $reaso
         WHERE
             order_id = '" . (int) $order_id . "'
             AND ship_to_id = '" . (int) $ship_to_id . "'
-            AND status = 'requested'
+            AND status = '" . (((int) $ship_to_id === 0) ? 'received' : 'requested') . "'
             AND source = '" . e($source) . "'
             AND requested_by = '" . (int) $user_id . "'
             AND requested_at >= '" . ((int) $now - PG_RETURN_REPEAT_SECONDS) . "'
@@ -1349,7 +1439,8 @@ function pg_return_find_repeat($order_id, $ship_to_id, $source, $user_id, $reaso
  * @return array ok, error, field, code, and what it worked out: source,
  *               user_id, time, today, reason and note as stored, repeat (the
  *               request this one repeats, or 0: its lines are not checked
- *               then), lines (order item id => quantity)
+ *               then), lines (order item id => quantity), counter (a counter
+ *               sale's goods, received as the return is recorded)
  */
 function pg_return_create_check($order_id, $ship_to_id, $quantities, $reason, $note, $options = array())
 {
@@ -1370,6 +1461,7 @@ function pg_return_create_check($order_id, $ship_to_id, $quantities, $reason, $n
         'note'    => '',
         'repeat'  => 0,
         'lines'   => array(),
+        'counter' => false,
     );
 
     $refuse = function ($error, $code, $field = '') use (&$result) {
@@ -1401,7 +1493,10 @@ function pg_return_create_check($order_id, $ship_to_id, $quantities, $reason, $n
         return $refuse(lang('Only a completed order can be returned.'), 'order_not_returnable');
     }
 
-    $state = pg_return_delivery_state($order_id, $ship_to_id, $result['today']);
+    // The goods of a counter sale come back over the counter, where staff take
+    // them: only the panel records such a return.
+    $state = (($ship_to_id > 0) || ($result['source'] === 'panel')) ? pg_return_delivery_state($order_id, $ship_to_id, $result['today']) : null;
+    $result['counter'] = ($state !== null) && !empty($state['counter']);
 
     if ($state === null) {
         return $refuse(lang('That delivery is not part of this order.'), 'delivery_not_in_order', 'ship_to_id');
@@ -1470,6 +1565,10 @@ function pg_return_create_check($order_id, $ship_to_id, $quantities, $reason, $n
  * the lines are checked once more under the order's lock. A new request is
  * announced as order.return.requested once it is written and the lock is
  * let go; the same form sent again is not.
+ *
+ * The goods of a counter sale are on the counter already: their return is
+ * written as received, approved by the person who records it, and is
+ * announced as order.return.received too.
  *
  * @param int    $order_id
  * @param int    $ship_to_id the delivery the goods came in
@@ -1543,17 +1642,19 @@ function pg_return_create($order_id, $ship_to_id, $quantities, $reason, $note, $
     // A new return's last change is its request (pg_return_touch_sql()).
     $stamped = pg_schema_has('order_returns', 'updated_at');
 
-    db("INSERT INTO order_returns (order_id, ship_to_id, status, reason, customer_note, decision_note, source, requested_by, requested_at" . ($stamped ? ", updated_at" : "") . ")
+    $counter = $checked['counter'];
+
+    db("INSERT INTO order_returns (order_id, ship_to_id, status, reason, customer_note, decision_note, source, requested_by, requested_at" . ($stamped ? ", updated_at" : "") . ($counter ? ", decided_by, decided_at, received_at" : "") . ")
         VALUES (
             '" . $order_id . "',
             '" . $ship_to_id . "',
-            'requested',
+            '" . ($counter ? 'received' : 'requested') . "',
             '" . e($reason) . "',
             '" . e($note) . "',
             '',
             '" . e($source) . "',
             '" . $user_id . "',
-            '" . $now . "'" . ($stamped ? ", '" . $now . "'" : "") . ")");
+            '" . $now . "'" . ($stamped ? ", '" . $now . "'" : "") . ($counter ? ", '" . $user_id . "', '" . $now . "', '" . $now . "'" : "") . ")");
 
     $return_id = (int) mysqli_insert_id(db::$con);
     $values = array();
@@ -1571,6 +1672,13 @@ function pg_return_create($order_id, $ship_to_id, $quantities, $reason, $note, $
     // Outside the transaction and the lock: an event is queued, never sent,
     // and is never the reason a request fails.
     pg_return_announce('order.return.requested', $return_id);
+
+    if ($counter) {
+        // As pg_return_move() does for goods that arrive: their refund falls
+        // due from here on.
+        pg_return_reminder_job_switch_on();
+        pg_return_announce('order.return.received', $return_id);
+    }
 
     return array('ok' => true, 'error' => '', 'id' => $return_id, 'repeat' => false, 'field' => '', 'code' => '');
 }
@@ -1974,7 +2082,10 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
     $by_delivery = array();
 
     foreach (pg_return_order_lines($order_id) as $line) {
-        $by_delivery[$line['ship_to_id']][] = $line;
+        // A counter sale's goods are taken back at the counter, by staff.
+        if ($line['ship_to_id'] > 0) {
+            $by_delivery[$line['ship_to_id']][] = $line;
+        }
     }
 
     foreach ($by_delivery as $ship_to_id => $lines) {
@@ -3714,7 +3825,8 @@ function pg_returns_panel_card($order_id)
 
 /**
  * Can staff record a return for an order: it is complete or exported and a
- * line sent to an address still has something left to return.
+ * line sent to an address, or sold at the counter, still has something left
+ * to return.
  *
  * @param string $status orders.status
  * @param array  $lines  pg_return_order_lines() of the order
@@ -3746,7 +3858,9 @@ function pg_return_recordable($status, $lines)
  * delivery was saved under (ship_tos.ship_to_name, which the order screen
  * shows and an imported marketplace order fills instead), else by its number
  * in the order. Two deliveries with the same name carry their numbers too, so
- * the toolbar switch never offers the same text twice.
+ * the toolbar switch never offers the same text twice. A counter sale's goods
+ * are listed under 0 as "Sold at the counter": they have no withdrawal
+ * period, so they break no timing rule and have no timing.
  *
  * @param array  $lines  pg_return_order_lines() of the order
  * @param array  $states ship_to_id => pg_return_delivery_state()
@@ -3763,7 +3877,7 @@ function pg_return_staff_deliveries($lines, $states, $today)
     foreach ((array) $lines as $line) {
         $ship_to_id = isset($line['ship_to_id']) ? (int) $line['ship_to_id'] : 0;
 
-        if (($ship_to_id <= 0) || !isset($states[$ship_to_id]) || !is_array($states[$ship_to_id])) {
+        if (($ship_to_id < 0) || !isset($states[$ship_to_id]) || !is_array($states[$ship_to_id])) {
             continue;
         }
 
@@ -3782,7 +3896,7 @@ function pg_return_staff_deliveries($lines, $states, $today)
                 'label'      => '',
                 'lines'      => array(),
                 'left'       => 0,
-                'breach'     => pg_return_rule_breach($state),
+                'breach'     => empty($state['counter']) ? pg_return_rule_breach($state) : '',
                 'timing'     => pg_return_timing(isset($state['window']) ? $state['window'] : null, $today),
                 'state'      => $state,
             );
@@ -3816,7 +3930,9 @@ function pg_return_staff_deliveries($lines, $states, $today)
 
         $name = $delivery['name'];
 
-        if ($name === '') {
+        if (!empty($delivery['state']['counter'])) {
+            $label = lang('Sold at the counter');
+        } elseif ($name === '') {
             $label = lang(array('string' => 'Delivery {var:1}', 'vars' => array($delivery['number'])));
         } elseif ($shared[$name] > 1) {
             $label = lang(array('string' => 'Sent to {var:1} (delivery {var:2})', 'vars' => array($name, $delivery['number'])));
@@ -3910,13 +4026,18 @@ function pg_return_staff_refusal($code, $error)
  * The notice staff land on the new request with.
  *
  * @param array $recorded pg_return_staff_record()'s answer: repeat, mailed
- *                        (null when no e-mail was asked for), mail_error
+ *                        (null when no e-mail was asked for), mail_error,
+ *                        counter (a counter sale's goods)
  * @return string text, not yet escaped
  */
 function pg_return_staff_notice($recorded)
 {
     if (!empty($recorded['repeat'])) {
         return lang('This request was already recorded a moment ago. Nothing else was done, and no e-mail was sent.');
+    }
+
+    if (!empty($recorded['counter'])) {
+        return lang('The return was recorded and its goods marked as received. Give the money back next.');
     }
 
     if (!isset($recorded['mailed'])) {
@@ -3984,7 +4105,9 @@ function pg_return_order_number_input($value)
  * person within PG_RETURN_REPEAT_SECONDS answers with the request it repeats
  * and nothing else follows (whatever the e-mail box said). pg_return_create()
  * announces order.return.requested itself. No bell rings: the person who
- * would be told is the one who recorded it.
+ * would be told is the one who recorded it. The return of a counter sale is
+ * received as it is recorded, so the request-received e-mail, which promises
+ * an answer, is never sent for one.
  *
  * The caller has checked the person's commerce rights.
  *
@@ -3997,7 +4120,7 @@ function pg_return_order_number_input($value)
  *                           the customer)
  * @return array pg_return_create()'s answer (ok, error, id, repeat, field,
  *               code) and mailed (true or false when the e-mail was asked
- *               for, else null)
+ *               for, else null), counter (a counter sale's goods, received)
  */
 function pg_return_staff_record($order_id, $ship_to_id, $quantities, $reason, $note, $options = array())
 {
@@ -4016,6 +4139,7 @@ function pg_return_staff_record($order_id, $ship_to_id, $quantities, $reason, $n
 
     $id = (int) $created['id'];
     $row = pg_return_load($id);
+    $counter = ((int) $ship_to_id === 0);
     $order_number = (string) db_value("SELECT order_number FROM orders WHERE id = '" . (int) $order_id . "'");
 
     if ($order_number === '') {
@@ -4027,17 +4151,21 @@ function pg_return_staff_record($order_id, $ship_to_id, $quantities, $reason, $n
 
     log_activity(lang(array('string' => 'Return request {var:1} was recorded for order {var:2} from the panel.', 'vars' => array($id, $order_number))));
 
+    if ($counter) {
+        log_activity(lang(array('string' => 'The goods of return request {var:1} of order {var:2} were received.', 'vars' => array($id, $order_number))));
+    }
+
     // The request stands whatever happens to the e-mail.
     $mailed = null;
     $mail_error = '';
 
-    if (!empty($options['notify'])) {
+    if (!empty($options['notify']) && !$counter) {
         pg_mail_last_error('');
         $mailed = pg_return_send_request_mail($id);
         $mail_error = $mailed ? '' : trim(pg_mail_last_error());
     }
 
-    return array_merge($created, array('mailed' => $mailed, 'mail_error' => $mail_error));
+    return array_merge($created, array('mailed' => $mailed, 'mail_error' => $mail_error, 'counter' => $counter));
 }
 
 /* ---------------------------------------------------------------------------
@@ -4313,13 +4441,37 @@ function pg_return_refund_payment_left($total, $refunded, $waiting)
 }
 
 /**
+ * What a counter sale took, when the books tell it: the receipts settled on
+ * its ERP invoice. A sale marked Collect later has none yet, and one paid in
+ * part only that part, so no more than it can be given back.
+ *
+ * @param array $order orders row
+ * @return int|null minor units; null when nothing records it (no counter
+ *                  sale, the ERP off, no invoice): the sale counts as paid
+ */
+function pg_return_counter_received(array $order)
+{
+    if (((string) ($order['type'] ?? '') !== 'local') || !defined('ERP_ENABLED') || !ERP_ENABLED || ((int) ($order['erp_invoice_id'] ?? 0) <= 0)) {
+        return null;
+    }
+
+    return pg_order_erp_received((int) $order['id']);
+}
+
+/**
  * The sentence for an order still waiting for its payment: on the return's
  * refund card, and the answer to a refund above the part already paid.
  *
+ * @param array $plan pg_return_refund_plan()'s; its counter says the order is
+ *                    a counter sale, which has no Payment Received button
  * @return string plain text
  */
-function pg_return_refund_waiting_text()
+function pg_return_refund_waiting_text($plan = array())
 {
+    if (!empty($plan['counter'])) {
+        return lang('No payment is recorded for this counter sale, so there is no money to give back: enter 0. If the customer has paid, record the receipt on its invoice first.');
+    }
+
     return lang('The payment of this order is not recorded as received, so there is no payment to give back. If the money has arrived, press Payment Received on the order first.');
 }
 
@@ -4335,6 +4487,7 @@ function pg_return_refund_waiting_text()
  *                    charged_currency),
  *                    refunded, remaining (payment money not refunded yet,
  *                    0 while the payment has not arrived), payment_waiting,
+ *                    counter (a counter sale),
  *                    gift_card_owed (what gift cards and store credit paid
  *                    that is not given back yet), credit_remaining (the two
  *                    together: what store credit or a recorded refund can
@@ -4354,7 +4507,13 @@ function pg_return_refund_plan($return)
     $status = (string) $order['status'];
     $refunded = max(0, (int) (isset($order['refunded_amount']) ? $order['refunded_amount'] : 0));
     $waiting = pg_return_refund_payment_waiting($order);
-    $remaining = pg_return_refund_payment_left((int) $order['total'], $refunded, $waiting);
+    $counter_received = pg_return_counter_received($order);
+
+    if ($counter_received !== null) {
+        $waiting = ((int) $order['total'] > 0) && ($counter_received <= 0);
+    }
+
+    $remaining = pg_return_refund_payment_left(($counter_received === null) ? (int) $order['total'] : min((int) $order['total'], $counter_received), $refunded, $waiting);
     // orders.total has the gift card part taken off already: what the cards
     // and store credit gave, less what a return gave back of it, can still
     // come back as store credit or a recorded refund, never through the
@@ -4441,6 +4600,7 @@ function pg_return_refund_plan($return)
         'refunded'     => $refunded,
         'remaining'        => $remaining,
         'payment_waiting'  => $waiting,
+        'counter'          => ((string) ($order['type'] ?? '') === 'local'),
         'gift_card_owed'   => $gift_card_owed,
         'credit_remaining' => $remaining + $gift_card_owed,
         'driver'           => $driver,
@@ -4451,6 +4611,21 @@ function pg_return_refund_plan($return)
         'suggested'        => min($estimate, ($driver !== '') ? $remaining : $remaining + $gift_card_owed),
         'erp'          => $erp,
     );
+}
+
+/**
+ * The customer account a return's store credit goes to: the order's buyer. A
+ * counter sale's orders.user_id is the operator who rang it up, never the
+ * buyer (pg_order_rights_user_id()).
+ *
+ * @param int $order_id
+ * @return int 0 for a guest, a walk-in customer or an order that is gone
+ */
+function pg_return_customer_id($order_id)
+{
+    $order = db_item("SELECT id, type, user_id, contact_id FROM orders WHERE id = '" . (int) $order_id . "'");
+
+    return is_array($order) ? pg_order_rights_user_id($order) : 0;
 }
 
 /**
@@ -4664,7 +4839,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         return $fail(lang('The payment of this order cannot be refunded from here. Refund it another way and record it.'), 'no_driver');
     }
 
-    $customer_id = (int) db_value("SELECT user_id FROM orders WHERE id = '" . (int) $return['order_id'] . "'");
+    $customer_id = pg_return_customer_id($return['order_id']);
 
     if (($method === 'credit') && !pg_credit_refund_possible($customer_id)) {
         $release();
@@ -4711,7 +4886,7 @@ function pg_return_refund($return_id, $options, $user_id = 0)
             return $fail(lang(array('string' => 'The payment service can give back at most {var:1}; the rest was paid with gift cards or store credit. Give it as store credit or record it.', 'vars' => array(pg_return_money_text((int) $plan['remaining'], $plan['order'])))), 'amount_exceeds');
         }
 
-        return $fail($plan['payment_waiting'] ? pg_return_refund_waiting_text() : lang('The refund amount exceeds the remaining refundable amount.'), 'amount_exceeds');
+        return $fail($plan['payment_waiting'] ? pg_return_refund_waiting_text($plan) : lang('The refund amount exceeds the remaining refundable amount.'), 'amount_exceeds');
     }
 
     // With the ERP on, store credit goes on the customer's account as well.

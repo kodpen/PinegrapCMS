@@ -77,3 +77,19 @@ function test_returns_given_back_customer_reads_closed()
 	pg_assert_same('', $shown['refund_deadline']);
 	pg_assert_false($shown['can_withdraw']);
 }
+
+// A counter sale's return is received as it is recorded, so its goods may go
+// back too, and a gift card stays one after its product, which tells a
+// counter sale's goods, was deleted.
+function test_returns_given_back_and_gift_card_of_a_counter_sale()
+{
+	pg_assert_true(pg_return_can_give_back(array('ship_to_id' => 0) + returns_given_back_test_row('received')));
+	pg_assert_true(pg_return_counter_goods(array('shippable' => null), true), 'a deleted product counts as goods');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
+	$start = strpos($source, 'function pg_return_order_lines(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	pg_assert_contains('AS card_issued', $body);
+	pg_assert_contains("orders.type = 'local'", $body);
+}
