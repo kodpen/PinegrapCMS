@@ -9,7 +9,8 @@
  * "12 of 31 picked" (a tick is posted with ajax=1 and answered in JSON).
  * Addresses: each order's ship-by day, units and pack (a short one with its
  * missing lines and "Finish the pack"), those that left the wave as grey
- * rows. Manager and up, the orders right or the "Packing only"
+ * rows; an order whose buyer wrote a note is marked, the notes stand under
+ * the table. Manager and up, the orders right or the "Packing only"
  * right; the order number links to the order only for those who see orders.
  *
  * @author      Erdal Güral (Kodpen)
@@ -22,6 +23,7 @@ include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pick_waves.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
 
 $user = validate_user();
 pg_pick_validate_access($user);
@@ -131,6 +133,7 @@ $pw_pick_html = $pw_list['total']
 $pw_today = pg_pick_today();
 $pw_sees_orders = pg_pick_user_sees_orders($user);
 $pw_address_rows = array();
+$pw_notes = ($pw_view === 'addresses') ? pg_pack_wave_notes($pw_addresses, pg_order_notes(array_column($pw_addresses, 'order_id')), $pw_sees_orders) : array();
 $pw_left = array(
     'cancelled' => lang('Cancelled, taken out'),
     'sent' => lang('Sent, taken out'),
@@ -142,6 +145,7 @@ foreach ($pw_addresses as $row) {
     $gone = (int) $row['removed_at'] > 0;
     $number = h((string) $row['order_number']);
     $order = ($pw_sees_orders && !$gone) ? '<a href="view_order.php?id=' . (int) $row['order_id'] . '" data-pg-open>' . $number . '</a>' : $number;
+    $order .= (!$gone && isset($pw_notes[(int) $row['order_id']])) ? ' <a class="pg-pill pg-tone-amber" href="#wave_note_' . (int) $row['order_id'] . '">' . h(lang('Buyer\'s note')) . '</a>' : '';
     // An order sent to several addresses has a row for each: the name tells
     // them apart.
     $order .= ((string) $row['recipient'] !== '') ? '<div class="small fg-secondary text-wrap">' . h((string) $row['recipient']) . '</div>' : '';
@@ -184,6 +188,25 @@ $pw_addresses_list = pg_list_table_printed(array(
     'rows' => $pw_address_rows,
 ));
 
+// The buyers' notes, each once under the table: an order of several addresses
+// has several rows.
+$pw_notes_html = '';
+
+foreach ($pw_notes as $pw_order_id => $pw_note) {
+    $pw_notes_html .= '<div class="mt-2" style="scroll-margin-top: 5rem" id="wave_note_' . (int) $pw_order_id . '"><strong class="d-block">' . h(lang(array('string' => 'Order {var:1}', 'vars' => array($pw_note['order_number'])))) . '</strong><div dir="auto">' . pg_order_note_html($pw_note['note']) . '</div></div>';
+}
+
+if ($pw_notes_html !== '') {
+    $pw_notes_html = '
+    <section class="pg-kind-card pg-tone-amber mt-4" aria-labelledby="wave_notes_title">
+        <div class="pg-kind-head">
+            <span class="pg-icon-tile" aria-hidden="true"><span class="bi bi-pencil"></span></span>
+            <h2 class="pg-kind-label mb-0" id="wave_notes_title">' . h(lang('Buyers\' notes')) . '</h2>
+        </div>
+        <div class="pg-kind-body text-break">' . $pw_notes_html . '</div>
+    </section>';
+}
+
 $pw_tab = function ($view, $label, $count) use ($pw_id, $pw_view) {
     return '<a class="pg-seg-item' . (($pw_view === $view) ? ' is-active" aria-current="page' : '') . '" href="pick_wave.php?id=' . $pw_id . (($view === 'list') ? '' : '&amp;view=' . $view) . '">'
         . h($label) . ' <span class="pg-seg-count">' . (int) $count . '</span></a>';
@@ -212,7 +235,7 @@ echo pg_page_shell(array(
     )) . '
     <form id="pw_state_form" action="pick_wave.php" method="post">' . get_token_field() . '<input type="hidden" name="id" value="' . $pw_id . '"></form>
     ' . (($pw_view === 'addresses')
-        ? pg_list_table_html($pw_addresses_list['source'], $pw_addresses_list['page'], lang('Addresses'))
+        ? pg_list_table_html($pw_addresses_list['source'], $pw_addresses_list['page'], lang('Addresses')) . $pw_notes_html
         : $pw_pick_html) . '
 </main>
 ' . (($pw_view === 'addresses') ? pg_js_bundle_tags('assets/js/pg_list_table.min.js') : '') . '

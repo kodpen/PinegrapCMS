@@ -1,6 +1,6 @@
 ---
 name: booking-group-rules
-description: Contact group rules about bookings (Last visit, Came for a service, Has a booking ahead, Did not come): what a visit is, whose contact a booking is, a site whose bookings are switched off
+description: Contact group rules about bookings (Last visit, Came for a service, Has a booking ahead, Did not come): what a visit is, whose contact a booking is, when a rule rests (no booking and no service on)
 module: audiences
 ---
 
@@ -24,10 +24,10 @@ module: audiences
 - A family that shares an address is one inbox: each of its contacts "came". "No" leaves out every contact of the address ([[audiences-did-not]]).
 - A booking with a phone number alone matches nobody, "yes" or "no": such a customer counts as one who never came, so "Last visit: not in the last 180 days" may take a contact who came last week and gave only a number. There is no second matcher here.
 
-## What when bookings are switched off?
-- Bookings are on while a bookable service is switched on (`pg_audience_bookings_on()`); there is no other switch, and Calendars off does not stop them. A new booking needs such a service too.
-- Off: the editor offers the four only to a row that has one, marked "(bookings off)"; a save or an API call that adds one is refused; the condition matches nobody, "no" and "not in" alike, and the card says why. Another condition of an "any" group still counts.
-- The next recompute then takes the rule members out, and puts them back once a service is on: the "joined" flows start again for them.
+## When does a rule rest?
+- Only on a site with no booking at all, a cancelled one counting as one, and no service switched on (`pg_audience_bookings_on()`, `pg_audience_bookings_on_sql()`). Calendars off does not stop the rules.
+- Resting: the editor offers the four only to a row that has one, marked "(bookings off)"; a save or an API call that adds one is refused; the condition matches nobody, "no" and "not in" alike, and the card says why. Another condition of an "any" group still counts.
+- Why not "no service is on": a salon that switches its services off for a holiday would empty its groups at the next recompute, and the flows on "joined" and "left" would read that as people leaving and coming back. Services switched off change no group; the days go on counting.
 
 ## Which services can be picked?
 - All by name, a switched-off one too: its past bookings count. No screen deletes a service; the id of a row that is gone reads "#12" and its bookings still count, as a deleted product's.

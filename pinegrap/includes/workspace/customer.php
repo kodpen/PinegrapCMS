@@ -1666,7 +1666,7 @@ function ws_lead_email_pick($rows)
     $found = '';
 
     foreach ((array) $rows as $row) {
-        $address = strtolower(trim((string) ($row['data'] ?? '')));
+        $address = strtolower(pg_email_one_spelling(trim((string) ($row['data'] ?? ''))));
 
         if (($address === '') || (filter_var($address, FILTER_VALIDATE_EMAIL) === false)) {
             continue;
@@ -1751,7 +1751,7 @@ function ws_lead_channel_name($contact, $contact_id)
     $clean = function ($value) {
         return trim((string) preg_replace('/\s+/u', ' ', (string) $value));
     };
-    $name = $clean($clean($contact['first_name'] ?? '') . ' ' . $clean($contact['last_name'] ?? ''));
+    $name = $clean(pg_person_name($contact['first_name'] ?? '', $contact['last_name'] ?? '', $contact['business_country'] ?? ''));
 
     // A candidate that is only # and spaces leaves nothing once they are
     // taken off the front: the next one is tried.

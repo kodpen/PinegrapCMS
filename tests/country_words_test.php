@@ -55,7 +55,7 @@ function test_country_words_invoice_title()
 	pg_assert_same('', pg_country_invoice_title('AU', 'invoice', 1290, ' '), 'a seller without a number');
 	pg_assert_same('', pg_country_invoice_title('AU', 'proforma', 1290, '51 824 753 556'));
 
-	foreach (array('TR', 'US', 'CA', 'DE', '') as $country) {
+	foreach (array('TR', 'US', 'CA', 'DE', 'NZ', '') as $country) {
 		pg_assert_same('', pg_country_invoice_title($country, 'invoice', 1290, '1'), $country);
 	}
 }

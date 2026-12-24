@@ -45,6 +45,7 @@ function db_items($sql) {
 	return $rows;
 }
 require $pg_dir . '/includes/fn/forms.php';
+require $pg_dir . '/includes/fn/duration_field.php';
 require $pg_dir . '/includes/fn/widgets.php';
 $out = array();
 foreach (array('sign', 'cover', 'title') as $field) {

@@ -83,41 +83,17 @@ if (!defined('PG_INIT_LOADED')) {
 	</div>
 	<div class="data" style="margin-bottom: 2em">
 		<?php if ($first_name or $last_name): ?>
-		<?=h($first_name)?> <?=h($last_name)?><br>
+		<?=h(pg_person_name($first_name, $last_name, $business_country_code))?><br>
 		<?php endif ?>
 		<?php if ($title): ?>
 		<?=h($title)?><br>
 		<?php endif ?>
-		<?php if ($company): ?>
-		<?=h($company)?><br>
-		<?php endif ?>
-		<?php if ($business_address_1): ?>
-		<?=h($business_address_1)?><br>
-		<?php endif ?>
-		<?php if ($business_address_2): ?>
-		<?=h($business_address_2)?><br>
-		<?php endif ?>
-		<?php if ($business_city): ?>
-		<?=h($business_city)?><?php if ($business_state or $business_zip_code): ?>, <?php endif ?>
-		<?php endif ?>
-		<?php if ($business_state): ?>
-		<?=h($business_state)?>
-		<?php endif ?>
-		<?php if ($business_zip_code): ?>
-		<?=h($business_zip_code)?>
-		<?php endif ?>
-		<?php if (
-			$business_city
-			
-			or $business_state
-			
-			or $business_zip_code
-			
-			):?>
-		<br>
-		<?php endif ?>
-		<?php if ($business_country): ?>
-		<?=h($business_country)?><br>
+		<?php $address = pg_address_html(array(
+			'company' => $company, 'address_1' => $business_address_1, 'address_2' => $business_address_2, 'city' => $business_city,
+			'state' => $business_state, 'zip_code' => $business_zip_code, 'country' => $business_country_code, 'country_label' => $business_country,
+		), 'receipt', '<br>') ?>
+		<?php if ($address !== ''): ?>
+		<?=$address?><br>
 		<?php endif ?>
 		<?php if ($business_phone): ?>
 		<?=h(lang('Main'))?>: <?=h($business_phone)?><br>
@@ -447,22 +423,10 @@ if (!defined('PG_INIT_LOADED')) {
 		<tr class="row_<?=($key + 1) % 2?>">
 			<td style="vertical-align: top"><?=h($recipient['ship_to_name'])?></td>
 			<td style="vertical-align: top">
-				<?=h($recipient['salutation'])?>
-				<?=h($recipient['first_name'])?>
-				<?=h($recipient['last_name'])?>
+				<?=h(pg_person_name($recipient['first_name'], $recipient['last_name'], $recipient['country_code'], $recipient['salutation']))?>
 			</td>
 			<td style="vertical-align: top">
-				<?php if ($recipient['company']): ?>
-				<?=h($recipient['company'])?><br>
-				<?php endif ?>
-				<?=h($recipient['address_1'])?><br>
-				<?php if ($recipient['address_2']): ?>
-				<?=h($recipient['address_2'])?><br>
-				<?php endif ?>
-				<?=h($recipient['city'])?>,
-				<?=h($recipient['state'])?>
-				<?=h($recipient['zip_code'])?><br>
-				<?=h($recipient['country'])?><br>
+				<?=pg_address_html(array('name' => '', 'country' => $recipient['country_code'], 'country_label' => $recipient['country']) + $recipient, 'receipt', '<br>')?><br>
 			</td>
 			<td style="vertical-align: top; padding-top: 5px">
 				<?php if ($recipient['update_url']): ?>

@@ -227,8 +227,16 @@ if (!$pg_keep_session) {
 $pg_logged_in_as_other = !empty($_SESSION['software']['logged_in_as_different_user']);
 $pg_login_as_operators = $_SESSION['software']['login_as_operators'] ?? array();
 
+// A first password asked for none, so it proves nothing: a session a form
+// opened stays one (pg_form_account_opened_session()).
+$pg_opened_by_form = $pg_set_password_mode && pg_form_account_opened_session($_SESSION);
+
 // keep this browser signed in under the same user id (with a fresh session id)
 pg_session_sign_in($change_user_id, $username);
+
+if ($pg_opened_by_form) {
+    pg_form_account_mark($change_user_id);
+}
 
 if ($pg_logged_in_as_other) {
     $_SESSION['software']['logged_in_as_different_user'] = true;

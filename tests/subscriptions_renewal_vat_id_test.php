@@ -271,7 +271,7 @@ function test_renewal_without_tax_has_one_reason()
 	$run = subscriptions_vat_test_days(array('2027-01-16' => array('DE129273398' => 'valid')), array('billing_country' => 'DE', 'vat_id' => 'DE129273398'));
 	pg_assert_same(array(), $run['asked']);
 
-	// Another currency than the base: the amount cannot move.
+	// Today's rate is not known (the product is gone): as it was.
 	$kept = pg_subscription_renewal_tax_order($order, $ended, null, 0.0);
 	pg_assert_same(array('1', 'FR40303265045'), array($kept['tax_exempt'], $kept['vat_id']));
 	pg_assert_same($order, pg_subscription_renewal_tax_order($order, null, 20.0, 20.0));
@@ -371,9 +371,9 @@ function test_renewal_vat_details_read_back()
 	pg_assert_same($state, pg_subscription_vat_parts(pg_subscription_vat_detail($state)));
 	pg_assert_same('', pg_subscription_vat_parts('ended EL123456789 20 10')['request_id']);
 	pg_assert_same(null, pg_subscription_vat_parts('customer'));
-	pg_assert_same(array('date' => '2027-02-01', 'reason' => 'vat_ended'), pg_subscription_notice_parts('2027-02-01 vat_ended'));
-	pg_assert_same(array('date' => '2027-02-01', 'reason' => ''), pg_subscription_notice_parts('2027-02-01'));
-	pg_assert_same(array('date' => '', 'reason' => ''), pg_subscription_notice_parts('2027-02-01 x'));
+	pg_assert_same(array('date' => '2027-02-01', 'reason' => 'vat_ended', 'currency' => '', 'net' => 0), pg_subscription_notice_parts('2027-02-01 vat_ended'));
+	pg_assert_same(array('date' => '2027-02-01', 'reason' => '', 'currency' => '', 'net' => 0), pg_subscription_notice_parts('2027-02-01'));
+	pg_assert_same(array('date' => '', 'reason' => '', 'currency' => '', 'net' => 0), pg_subscription_notice_parts('2027-02-01 x'));
 }
 
 // The mail names the reason, also in a profile written before the field was.
@@ -402,13 +402,13 @@ function test_renewal_vat_reason_on_the_screens()
 	$ended = pg_subscription_vat_parts('ended FR40303265045 ' . mktime(3, 0, 0, 1, 16, 2027) . ' 1');
 	$pending = array('amount' => 12000, 'date' => '2027-02-01', 'reason' => 'vat_ended');
 
-	pg_assert_contains('2026-12-01', pg_subscription_tax_fact($order, $valid, true, false, null, $date));
-	pg_assert_contains('VAT is charged from the date of the new amount on.', pg_subscription_tax_fact($order, $ended, true, false, $pending, $date));
-	pg_assert_contains('2027-01-16', pg_subscription_tax_fact($order, $ended, true, false, $pending, $date));
-	pg_assert_contains('VAT is charged.', pg_subscription_tax_fact($order, $ended, true, true, null, $date));
-	pg_assert_contains('another currency', pg_subscription_tax_fact($order, $ended, false, false, null, $date));
-	pg_assert_same('Tax-Exempt', pg_subscription_tax_fact(array('tax_exempt' => '1', 'vat_id' => ''), null, true, false, null, $date));
-	pg_assert_same('', pg_subscription_tax_fact(array('tax_exempt' => '0', 'vat_id' => ''), null, true, false, null, $date));
+	pg_assert_contains('2026-12-01', pg_subscription_tax_fact($order, $valid, false, null, $date));
+	pg_assert_contains('VAT is charged from the date of the new amount on.', pg_subscription_tax_fact($order, $ended, false, $pending, $date));
+	pg_assert_contains('2027-01-16', pg_subscription_tax_fact($order, $ended, false, $pending, $date));
+	pg_assert_contains('VAT is charged.', pg_subscription_tax_fact($order, $ended, true, null, $date));
+	pg_assert_contains('The customer is told 14 days before VAT is charged.', pg_subscription_tax_fact($order, $ended, false, null, $date), 'in every currency');
+	pg_assert_same('Tax-Exempt', pg_subscription_tax_fact(array('tax_exempt' => '1', 'vat_id' => ''), null, false, null, $date));
+	pg_assert_same('', pg_subscription_tax_fact(array('tax_exempt' => '0', 'vat_id' => ''), null, false, null, $date));
 
 	pg_assert_contains('no longer confirmed', pg_subscription_operator_event_detail('price_notice', '2027-02-01 vat_ended', $date));
 	pg_assert_same('2027-02-01', pg_subscription_operator_event_detail('price_notice', '2027-02-01', $date));

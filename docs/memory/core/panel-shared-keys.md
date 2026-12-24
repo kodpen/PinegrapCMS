@@ -19,3 +19,4 @@ description: Short keys read in the wrong sense (SEO, Created, Given, Return, au
 
 ## What is the rule?
 - A short key keeps the sense most screens use; a screen that needs another sense gets a longer key ([[translation-rules]]). Values and the source are pinned in `tests/panel_shared_keys_test.php`.
+- The same English word on screen in both senses (Events, Purchase, Answer): [[panel-shared-keys-same-english]].

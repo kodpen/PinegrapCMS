@@ -129,6 +129,8 @@ function db_items($sql)
 function db_values($sql) { return array(); }
 function db_item($sql) { return null; }
 
+require PG_FUNCTIONS_DIR . '/includes/authentication.php';
+require PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/referral.php';
 require PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php';
 
