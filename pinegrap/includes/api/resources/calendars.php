@@ -1222,7 +1222,11 @@ function api_calendar_events_delete($params) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_notice.php');
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_orders.php');
+
 	$reserved_before = pg_calendar_event_notice_before($id, !empty($params['notify_reserved']));
+
+	$reserved_orders = pg_calendar_event_orders_reserved($id);
 
 	api_exec("DELETE FROM calendar_events WHERE id = '" . $id . "'");
 
@@ -1240,6 +1244,8 @@ function api_calendar_events_delete($params) {
 		'string' => 'Calendar event ({var:1}) was deleted through the API by the application {var:2} (key {var:3}).',
 		'vars'   => array((string)$row['name'], $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
+
+	pg_calendar_event_orders_kept((string)$row['name'], $reserved_orders, $app['owner']['username']);
 
 	pg_calendar_event_notice_send($reserved_before, $app['owner']['username']);
 
