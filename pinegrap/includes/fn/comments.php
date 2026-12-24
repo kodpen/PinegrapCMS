@@ -1918,7 +1918,7 @@ function pg_comment_author_follow_sync($page_id, $form_id)
         return false;
     }
 
-    if ((int) db_value("SELECT GET_LOCK('pg_comment_author_follow', 5)") !== 1) {
+    if ((int) db_value("SELECT GET_LOCK(CONCAT('pg_comment_author_follow_', MD5(DATABASE())), 5)") !== 1) {
         return false;
     }
 
@@ -1936,7 +1936,7 @@ function pg_comment_author_follow_sync($page_id, $form_id)
         }
     }
 
-    db_value("SELECT RELEASE_LOCK('pg_comment_author_follow')");
+    db_value("SELECT RELEASE_LOCK(CONCAT('pg_comment_author_follow_', MD5(DATABASE())))");
 
     return $done;
 }
