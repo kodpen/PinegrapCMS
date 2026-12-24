@@ -29,7 +29,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * An e-mail address in the one form the person token is made from: trimmed
- * and lower-cased. Anything that is not one address comes back empty.
+ * and lower-cased, its domain in the one spelling (pg_email_one_spelling()).
+ * Anything that is not one address comes back empty.
  *
  * @param mixed $email
  * @return string
@@ -40,7 +41,7 @@ function pg_privacy_normalize_email($email)
         return '';
     }
 
-    $email = mb_strtolower(trim($email), 'UTF-8');
+    $email = mb_strtolower(pg_email_one_spelling(trim($email)), 'UTF-8');
 
     if (($email === '') || (strlen($email) > 254) || preg_match('/[\s<>,;"]/u', $email)) {
         return '';

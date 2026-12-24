@@ -6944,7 +6944,7 @@ function pg_offer_customer_orders_sql($user_id, $email, $contact_id = 0)
     $folded = (strpos($email, '@') === false) ? '' : pg_referral_fold_email($email);
     if ($folded === '') {
         // Nothing to fold: compared as it is written.
-        $address = "(orders.billing_email_address = '" . e($email) . "')";
+        $address = "(" . pg_email_address_sql('orders.billing_email_address', $email) . ")";
     } else {
         $at = strrpos($folded, '@');
         $local = substr($folded, 0, $at);

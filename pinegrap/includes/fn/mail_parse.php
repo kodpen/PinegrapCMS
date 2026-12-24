@@ -1271,7 +1271,8 @@ function pg_mail_address_list($value)
 
         $name = trim(pg_mail_header_decode($name));
 
-        $addresses[] = array('email' => pg_mail_charset_to_utf8($email, ''), 'name' => $name);
+        // A mail program may write a domain like 例え.jp in letters or as xn--.
+        $addresses[] = array('email' => pg_email_one_spelling(pg_mail_charset_to_utf8($email, '')), 'name' => $name);
     }
 
     return $addresses;

@@ -36,7 +36,7 @@ function pg_mail_bounce_kinds()
 
 /**
  * The key of an address in mail_bounces: trimmed and lower-cased, its domain
- * in punycode, or '' when it is not one address or does not fit the column
+ * in the one spelling (pg_email_domain_ascii()), or '' when it is not one address or does not fit the column
  * (VARCHAR(191)).
  *
  * The domain is written in punycode so that both spellings of an IDN domain
@@ -54,7 +54,7 @@ function pg_mail_bounce_address($address)
         return '';
     }
 
-    $address = pg_mail_bounce_fold(trim($address));
+    $address = trim($address);
 
     if ($address === '') {
         return '';
@@ -64,8 +64,11 @@ function pg_mail_bounce_address($address)
         return '';
     }
 
-    $at = strrpos($address, '@');
-    $address = substr($address, 0, $at + 1) . pg_mail_bounce_domain_ascii(substr($address, $at + 1));
+    // The domain in the one spelling every address is stored in. İ is read as i
+    // first, as the fold does; ς is not read as σ, which is another domain.
+    $at = strrpos($address, '@') + 1;
+    $domain = strtr(substr($address, $at), array("\u{0130}" => 'i', "i\u{0307}" => 'i', "I\u{0307}" => 'i'));
+    $address = pg_mail_bounce_fold(substr($address, 0, $at)) . pg_mail_bounce_fold(pg_email_domain_ascii($domain));
 
     if (strlen($address) > 191) {
         return '';
@@ -101,74 +104,6 @@ function pg_mail_bounce_fold($text)
 }
 
 /**
- * Whether the IDN conversions can run here: intl with UTS #46.
- *
- * @return bool
- */
-function pg_mail_bounce_idn_ready()
-{
-    return function_exists('idn_to_ascii') && function_exists('idn_to_utf8') && defined('INTL_IDNA_VARIANT_UTS46');
-}
-
-/**
- * A lower-cased domain in punycode (UTS #46, nontransitional, as PHPMailer
- * sends it). An ASCII domain is returned as it is; so is a domain intl cannot
- * convert, or any domain without intl. Pure.
- *
- * @param string    $domain
- * @param bool|null $idn  whether intl may be used; null asks PHP
- * @return string
- */
-function pg_mail_bounce_domain_ascii($domain, $idn = null)
-{
-    $domain = (string) $domain;
-
-    if (preg_match('/[\x80-\xFF]/', $domain) !== 1) {
-        return $domain;
-    }
-
-    if (($idn === null) ? !pg_mail_bounce_idn_ready() : !$idn) {
-        return $domain;
-    }
-
-    $ascii = @idn_to_ascii($domain, IDNA_NONTRANSITIONAL_TO_ASCII, INTL_IDNA_VARIANT_UTS46); // phpcs:ignore PHPCompatibility.Constants.NewConstants -- reached only when pg_mail_bounce_idn_ready() found UTS #46
-
-    return (is_string($ascii) && ($ascii !== '')) ? strtolower($ascii) : $domain;
-}
-
-/**
- * The spellings a lower-cased domain may be stored under: its punycode form
- * first, then its Unicode form when it differs. Pure.
- *
- * @param string    $domain
- * @param bool|null $idn  whether intl may be used; null asks PHP
- * @return string[]
- */
-function pg_mail_bounce_domain_spellings($domain, $idn = null)
-{
-    $ascii = pg_mail_bounce_domain_ascii((string) $domain, $idn);
-    $spellings = array($ascii);
-
-    if (($idn === null) ? !pg_mail_bounce_idn_ready() : !$idn) {
-        return $spellings;
-    }
-
-    if (preg_match('/(^|\.)xn--/', $ascii) === 1) {
-        $unicode = @idn_to_utf8($ascii, IDNA_NONTRANSITIONAL_TO_UNICODE, INTL_IDNA_VARIANT_UTS46); // phpcs:ignore PHPCompatibility.Constants.NewConstants -- reached only when pg_mail_bounce_idn_ready() found UTS #46
-
-        if (is_string($unicode) && ($unicode !== '')) {
-            $unicode = pg_mail_bounce_fold($unicode);
-
-            if ($unicode !== $ascii) {
-                $spellings[] = $unicode;
-            }
-        }
-    }
-
-    return $spellings;
-}
-
-/**
  * The spellings an address's record may be stored under: its key (domain in
  * punycode) first, then the same address with the domain in Unicode, as
  * rows written before the key was punycode keep it. [] for an unkeyable
@@ -189,7 +124,9 @@ function pg_mail_bounce_spellings($address)
     $local = substr($key, 0, $at + 1);
     $spellings = array();
 
-    foreach (pg_mail_bounce_domain_spellings(substr($key, $at + 1)) as $domain) {
+    foreach (pg_email_domain_spellings(substr($key, $at + 1)) as $domain) {
+        $domain = pg_mail_bounce_fold($domain);
+
         if (strlen($local . $domain) <= 191) {
             $spellings[] = $local . $domain;
         }

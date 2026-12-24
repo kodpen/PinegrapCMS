@@ -1451,7 +1451,7 @@ function pg_contact_import_keep_list_opt_outs($contact_id, $email_address, array
         FROM opt_in
         INNER JOIN contacts ON contacts.id = opt_in.contact_id
         WHERE
-            (contacts.email_address = '" . e($email_address) . "')
+            (" . pg_email_address_sql('contacts.email_address', $email_address) . ")
             AND (contacts.id != '" . $contact_id . "')
             AND (opt_in.opt_in = 0)"), 'contact_group_id');
 
@@ -2783,7 +2783,7 @@ function pg_contact_of_address($address)
         return 0;
     }
 
-    return (int) db_value("SELECT id FROM contacts WHERE email_address = '" . e($address) . "' ORDER BY id LIMIT 1");
+    return (int) db_value("SELECT id FROM contacts WHERE " . pg_email_address_sql('email_address', $address) . " ORDER BY id LIMIT 1");
 }
 
 /**
@@ -2800,7 +2800,7 @@ function pg_contact_of_recipient($address, $contact_id = 0)
     $contact_id = (int) $contact_id;
 
     if (($address !== '') && ($contact_id > 0)
-        && ((int) db_value("SELECT id FROM contacts WHERE (id = '" . $contact_id . "') AND (email_address = '" . e($address) . "')") > 0)) {
+        && ((int) db_value("SELECT id FROM contacts WHERE (id = '" . $contact_id . "') AND (" . pg_email_address_sql('email_address', $address) . ")") > 0)) {
         return $contact_id;
     }
 

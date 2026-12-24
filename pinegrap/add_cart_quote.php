@@ -57,7 +57,7 @@ if ($request !== '') {
             foreach ((array) db_items("SELECT id, first_name, last_name, company, email_address, mobile_phone, business_phone, home_phone FROM contacts
                 WHERE (first_name LIKE '%" . $like . "%' OR last_name LIKE '%" . $like . "%'
                     OR CONCAT(first_name, ' ', last_name) LIKE '%" . $like . "%'
-                    OR company LIKE '%" . $like . "%' OR email_address LIKE '%" . $like . "%'" . pg_phone_search_or_sql(array('mobile_phone', 'business_phone', 'home_phone'), $q) . ")" . $scope . "
+                    OR company LIKE '%" . $like . "%' OR email_address LIKE '%" . $like . "%'" . pg_email_search_or_sql(array('email_address'), $q) . pg_phone_search_or_sql(array('mobile_phone', 'business_phone', 'home_phone'), $q) . ")" . $scope . "
                 ORDER BY last_name, first_name LIMIT 20") as $row) {
                 $results[] = array('id' => (int) $row['id'], 'text' => add_cart_quote_contact_text($row, $q));
             }

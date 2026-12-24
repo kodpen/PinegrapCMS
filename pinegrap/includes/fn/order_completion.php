@@ -474,7 +474,7 @@ function pg_order_auto_register_action($email_address, $found_user_id, $blocked,
  */
 function pg_order_auto_register($email_address, $contact_id)
 {
-    $email_address = (string) $email_address;
+    $email_address = pg_email_one_spelling($email_address);
     $contact_id = (int) $contact_id;
     $found_user_id = 0;
     $verified_at = null;
@@ -483,7 +483,7 @@ function pg_order_auto_register($email_address, $contact_id)
         // Whether the account's address is proven is read once the upgrade
         // added the column; before that every account is linked.
         $proven_column = pg_user_email_verified_at_column();
-        $result = db_q("SELECT user_id" . ($proven_column ? ", user_email_verified_at" : "") . " FROM user WHERE user_email = ?", array($email_address)) or output_error('Query failed.');
+        $result = db_q("SELECT user_id" . ($proven_column ? ", user_email_verified_at" : "") . " FROM user WHERE " . pg_email_address_sql('user_email', $email_address)) or output_error('Query failed.');
         $row = mysqli_fetch_assoc($result);
         $found_user_id = is_array($row) ? (int) $row['user_id'] : 0;
 
@@ -4113,8 +4113,8 @@ function pg_order_line_watcher(array $line)
             user_email AS email_address
         FROM user
         WHERE
-            (user_username = '" . escape($line['add_watcher']) . "')
-            OR (user_email = '" . escape($line['add_watcher']) . "')");
+            (" . pg_email_address_sql('user_username', $line['add_watcher']) . ")
+            OR (" . pg_email_address_sql('user_email', $line['add_watcher']) . ")");
 
     return is_array($user) ? $user : array();
 }

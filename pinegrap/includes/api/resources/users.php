@@ -68,7 +68,7 @@ function api_users_where($params, $owner) {
 
 	if (isset($params['email']) && (string)$params['email'] !== '') {
 
-		$where[] = "user.user_email = '" . escape(pg_email_address_from_query($params['email'])) . "'";
+		$where[] = pg_email_address_sql('user.user_email', pg_email_address_from_query($params['email']));
 
 	}
 
