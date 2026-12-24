@@ -473,6 +473,7 @@
 - outside-service-down-hunt.md: Bug hunt of outside services that are slow, closed or answer something else (2026-12-22, #18279): address and map lookups, exchange rates, carriers, translation, AI, Kodpen API; fixed, clean, left
 - page-cache-background-writers.md: How the content import, the translation job and the bulk move to the visual designer mark the page cache dirty outside a signed-in request
 - page-cache-decisions.md: Why Pinegrap has its own anonymous page cache and the lasting decisions behind it (PRs #1382, #1402): no CDN dependence, off by default, what is never cached, how to measure
+- page-cache-feeds.md: Page cache and RSS feeds (?rss=true): a public feed is kept like a page and answers 200 and 304 without being built; which feed, for how long, what is never kept, why get_page.php reads it
 - page-cache-gate.md: Anonymous page cache gate (PR #1382): PAGE_CACHE_TTL, which page answers a CDN or proxy may keep, the pg_nc marker, bypass reasons, the header callback slot
 - page-cache-hunt.md: Bug hunt of the anonymous page cache (2026-12-19, #16675): the writers that left stored pages old, the disk floor, what read clean and what was left open
 - page-cache-invalidation.md: Which writes make every page the file cache keeps old (PR #1402): the generation number, the request, panel, MCP and announce rules, what waits for the TTL

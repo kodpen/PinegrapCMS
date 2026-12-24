@@ -193,6 +193,7 @@
 - api-single-value-fields.md: The external API refuses a JSON list or object in a field that takes one value (422), before any cast.
 - api-site-log-visitors-queue-hunt.md: Bug hunt of the Site API's visitor reports, GET /site-log and the walk-in queue routes (2026-12-22): what was fixed, what read clean, who is null in a site log entry
 - api-sms-campaigns.md: GET /campaigns/sms (campaigns:read) as My SMS Campaigns lists them, the user-role rule, the queue figures read in one batch, and the campaign.sent event for e-mail and SMS campaigns
+- api-stock-location-closed.md: A stock location closed to sale in the external API and MCP: POST /inventory/locations/{id}, its refusals, what a stock change there answers, what is announced
 - api-store-arrival-dates.md: /store/arrival-dates over the external API: shape, partial update, shipping cut-offs sent or kept, the plain-text description, refusals
 - api-store-country-state-writes.md: Country and state writes (store:write): the write path shared with the four screens (includes/fn/store_regions.php), the screens' checks, partial updates, code_taken, what a delete takes
 - api-store-currency-writes.md: Currency writes and the rate refresh (store:write) through includes/fn/store_currencies.php, shared with the screens; symbol as text, rate and base rules, currency.* events [decision: decisions-made-schema-76.md]
