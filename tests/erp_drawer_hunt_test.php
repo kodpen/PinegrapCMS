@@ -122,6 +122,7 @@ function db_items($sql)
 
 function db_value($sql) { throw new Exception('unexpected db_value: ' . $sql); }
 
+require $pg_dir . '/includes/fn/unspaced_text.php';
 require $pg_dir . '/includes/fn/pasted_address.php';
 require $pg_dir . '/includes/erp/ledger.php';
 require $pg_dir . '/includes/erp/withholding.php';
