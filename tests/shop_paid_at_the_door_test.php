@@ -99,3 +99,21 @@ function test_paid_at_the_door_a_returned_parcel_is_not_delivered()
 	pg_assert_same(array(lang('Partially shipped'), 'amber'), pg_order_view_states($order, array(5 => $address, 6 => $to_send), '2026-12-24')['shipping']);
 	pg_assert_same(array(lang('Returned to sender'), 'amber'), pg_order_view_states(array('status' => 'cancelled') + $order, array(5 => $address), '2026-12-24')['shipping'], 'also on the cancelled order');
 }
+
+// What Payment Received asks: no transfer is coming for a parcel paid at the
+// door, and the amount is the one on the carrier's list.
+function test_paid_at_the_door_the_question_names_the_money_collected()
+{
+	$order = paid_at_the_door_order();
+	$question = pg_order_part_payment_question($order, null, true);
+
+	pg_assert_contains(pg_order_money($order, 41338), $question);
+	pg_assert_contains('delivery', $question);
+	pg_assert_same('', pg_order_part_payment_question($order, null, false), 'a bank transfer keeps its own question');
+	pg_assert_same('', pg_order_part_payment_question(array('erp_on_account' => 1) + $order, null, true), 'on the account');
+	pg_assert_same('', pg_order_part_payment_question(array('payment_method' => 'PayPal Checkout') + $order, null, true));
+	pg_assert_contains(pg_order_money($order, 24029), pg_order_part_payment_question(array('returned' => 17309) + $order, null, true), 'less what went back');
+
+	$part = pg_order_part_payment($order, 10000);
+	pg_assert_contains(pg_order_money($order, 31338), pg_order_part_payment_question($order, $part, true), 'a part came: its own question');
+}
