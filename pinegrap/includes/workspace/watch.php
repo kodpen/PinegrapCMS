@@ -1209,6 +1209,7 @@ function ws_events_start($event_id, $event, $payload)
     }
 
     static $waiting = null;
+    static $owners = array();
 
     if ($waiting === null) {
         $waiting = array();
@@ -1276,7 +1277,24 @@ function ws_events_start($event_id, $event, $payload)
 
         $recent = (int) db_value("SELECT COUNT(*) FROM ws_scheduled_queue WHERE action_id = '" . (int) $action_id . "' AND created_at > '" . ($now - 3600) . "'");
 
+        // The owner no longer sees these records: the start is queued and
+        // skipped there (ws_scheduled_rules_hold()).
+        if (((int) $item['flow_id'] > 0) && !array_key_exists($item['created_by'], $owners)) {
+            $owners[$item['created_by']] = ws_change_viewer_for_id($item['created_by']);
+        }
+
+        $lost = ((int) $item['flow_id'] > 0) && ws_events_right_lost($item['rule'], (string) (ws_events_catalog()[$event]['right'] ?? ''), $owners[$item['created_by']]);
+
+        if ($lost) {
+            ws_events_flow_missed($item['flow_id'], 'right');
+        }
+
         if ($recent >= WS_SCHEDULED_CHAIN_HOURLY) {
+            // The event starts nothing, now or later, and leaves no run.
+            if (!$lost) {
+                ws_events_flow_missed($item['flow_id'], 'hourly');
+            }
+
             continue;
         }
 
@@ -1286,6 +1304,56 @@ function ws_events_start($event_id, $event, $payload)
     }
 
     return $queued;
+}
+
+/**
+ * Has the one a start belongs to lost the right to the records of its
+ * event? Asked of an event rule alone: a table's or a channel's start asks
+ * its table or channel. Pure.
+ *
+ * @param array      $rule   the start's rule
+ * @param string     $right  the event's right (ws_events_catalog())
+ * @param array|null $viewer the flow's owner
+ * @return bool
+ */
+function ws_events_right_lost($rule, $right, $viewer)
+{
+    return ((string) ($rule['type'] ?? '') === 'event') && ((string) $right !== '') && empty($viewer[$right]);
+}
+
+/**
+ * Tells the owner of a flow that an event did not start it
+ * (ws_flow_start_missed()), and the Site Log. Asked once a flow and reason
+ * in a request: a batch may hold hundreds of such events.
+ *
+ * @param int    $flow_id 0 for a scheduled action, whose card tells its runs
+ * @param string $why     hourly | right
+ */
+function ws_events_flow_missed($flow_id, $why)
+{
+    static $told = array();
+
+    $flow_id = (int) $flow_id;
+
+    if (($flow_id <= 0) || isset($told[$flow_id . ':' . $why]) || !function_exists('ws_flow_start_missed')) {
+        return;
+    }
+
+    $told[$flow_id . ':' . $why] = true;
+    $flow = ws_flow($flow_id);
+
+    if (!is_array($flow) || ((string) $flow['status'] !== 'live')) {
+        return;
+    }
+
+    $version = ws_flow_version((int) $flow['version_id']);
+    $text = ($why === 'hourly')
+        ? lang(array('string' => 'Flow “{var:1}” starts on its own at most {var:2} times an hour. More happened within the hour, and what came after that started nothing.', 'vars' => array((string) $flow['name'], WS_SCHEDULED_CHAIN_HOURLY)))
+        : lang(array('string' => 'Flow “{var:1}” no longer starts on its own: you may no longer see the records it starts on.', 'vars' => (string) $flow['name']));
+
+    if (ws_flow_start_missed($flow, is_array($version) ? ws_flow_graph_of($version) : null, $text) > 0) {
+        log_activity($text, ws_person_name((int) $flow['owner_id']));
+    }
 }
 
 /**

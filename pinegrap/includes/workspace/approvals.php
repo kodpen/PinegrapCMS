@@ -964,6 +964,11 @@ function ws_approval_decide($viewer, $approval, $decision, $note = '')
         return array('ok' => false, 'error' => lang('You have already answered.'));
     }
 
+    // Answered: their own line asks no more, while the others are waited for.
+    if (function_exists('ws_inbox_settled')) {
+        ws_inbox_settled(array('approval_requested', 'approval_reminder'), 'message_id', (int) $approval['message_id'], array((int) $viewer['id']));
+    }
+
     ws_message_touch($approval['message_id']);
     ws_approval_evaluate($approval, (int) $viewer['id']);
 
@@ -1225,6 +1230,12 @@ function ws_approval_settle($approval, $outcome, $actor_id = 0)
 
     foreach ($answers as $row) {
         $told[] = (int) $row['user_id'];
+    }
+
+    // The request and its reminder ask nobody any more: somebody back from
+    // weeks away reads how it ended, not that their answer is awaited.
+    if (function_exists('ws_inbox_settled')) {
+        ws_inbox_settled(array('approval_requested', 'approval_reminder'), 'message_id', (int) $approval['message_id'], $told);
     }
 
     foreach (array_unique($told) as $user_id) {
@@ -1491,7 +1502,11 @@ function ws_approval_inbox_describe($viewer, $row, $actor, $base)
     $title = $approval ? (string) $approval['title'] : '';
     $url = $base . 'workspace.php?channel=' . (int) $row['channel_id'] . '&message=' . (int) $row['message_id'];
 
-    if ($row['kind'] === 'approval_requested') {
+    // Settled meanwhile: a request or its reminder says how it ended, below,
+    // and the bell offers no "Approve" for it (ws_bell_describe()).
+    $settled = $approval && ((int) $approval['closed_at'] > 0) && in_array((string) $row['kind'], array('approval_requested', 'approval_reminder'), true);
+
+    if (($row['kind'] === 'approval_requested') && !$settled) {
         // A request in the person's own name that asks them (a flow's MCP
         // box asks its owner to approve a call, steps.php).
         return array(
@@ -1526,7 +1541,7 @@ function ws_approval_inbox_describe($viewer, $row, $actor, $base)
         );
     }
 
-    if ($row['kind'] === 'approval_reminder') {
+    if (($row['kind'] === 'approval_reminder') && !$settled) {
         return array(
             'title' => lang(array('string' => 'Your approval is awaited until {var:1}', 'vars' => ($approval && ((int) $approval['closes_at'] > 0)) ? pg_short_time_text((int) $approval['closes_at']) : '')),
             'body'  => $title,
@@ -1545,9 +1560,11 @@ function ws_approval_inbox_describe($viewer, $row, $actor, $base)
 
     return array(
         'title' => isset($sentences[$outcome]) ? lang(array('string' => $sentences[$outcome], 'vars' => $title)) : lang('Approval request'),
-        'body'  => ((int) $row['actor_id'] > 0) ? $actor : '',
+        // A request's actor is whoever asked, not whoever settled it.
+        'body'  => (((int) $row['actor_id'] > 0) && !$settled) ? $actor : '',
         'url'   => $url,
         'icon'  => ($outcome === 'approved') ? 'bi-patch-check' : 'bi-patch-exclamation',
+        'settled' => $settled,
     );
 }
 

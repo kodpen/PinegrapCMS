@@ -7,7 +7,7 @@
  * event on each of its days, chips and "N more". get_calendar() reads the
  * events and checks who may see them; here they are laid on the days and
  * drawn. The site's calendar pages and the dashboard's small table keep their
- * own.
+ * own markup; the days of the small table are laid out here too.
  *
  * Loaded where it is needed (require_once), not by functions.php.
  *
@@ -68,6 +68,37 @@ function pg_calendar_occurrences_by_day($events, $dates)
                 $days[$date][] = $event;
             }
         }
+    }
+
+    return $days;
+}
+
+/**
+ * The days of the dashboard's small month table with the occurrences each
+ * one marks: an event on each of its days, a removed repeat on none. Pure.
+ *
+ * @param array[] $events get_calendar()'s rows, with event_end_date
+ * @param mixed   $year
+ * @param mixed   $month  1 to 12
+ * @return array day of the month => rows; a day without any is left out
+ */
+function pg_calendar_small_month_days($events, $year, $month)
+{
+    $dates = array();
+
+    for ($day = 1; $day <= 31; $day++) {
+        if (checkdate((int) $month, $day, (int) $year)) {
+            $dates[] = sprintf('%04d-%02d-%02d', $year, $month, $day);
+        }
+    }
+
+    $kept = array_filter($events, function ($event) {
+        return $event['hidden_exception'] != '1';
+    });
+    $days = array();
+
+    foreach (pg_calendar_occurrences_by_day($kept, $dates) as $date => $on_day) {
+        $days[(int) substr($date, 8, 2)] = $on_day;
     }
 
     return $days;

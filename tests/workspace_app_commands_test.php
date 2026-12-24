@@ -92,6 +92,8 @@ function test_workspace_app_command_app_ok()
 	pg_assert_true(ws_app_command_app_ok(array('expires_at' => 300) + $app, 200), 'not yet expired');
 	pg_assert_false(ws_app_command_app_ok(array('scopes' => '["workspace:read","workspace:write"]') + $app), 'without workspace:commands');
 	pg_assert_false(ws_app_command_app_ok(array('scopes' => 'not json') + $app), 'unreadable scopes');
+	pg_assert_false(ws_app_command_app_ok(array('kind' => 'server', 'owner_username' => 'ayse', 'owner_disabled_at' => 900) + $app), 'its owner is disabled');
+	pg_assert_false(ws_app_command_app_ok(array('kind' => 'server', 'owner_username' => null) + $app), 'its owner was deleted');
 }
 
 // A typed word finds its command with the Turkish letters folded, as the

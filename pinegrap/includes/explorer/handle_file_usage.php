@@ -720,6 +720,27 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
         }
     }
 
+    // A folder view page lists the files of its folder and of those below it,
+    // chosen by folder as a gallery's photos are.
+    $usage_listing_items = array();
+
+    foreach (pg_fv_pages_listing_file($usage_file) as $usage_row) {
+        $usage_listing_items[] = array(
+            'name' => (string) $usage_row['page_name'],
+            'note' => '',
+            'url' => $usage_open('page', $usage_page_folder_editable($usage_row['page_folder'])) ? ('edit_page.php?id=' . (int) $usage_row['page_id']) : '');
+    }
+
+    if (count($usage_listing_items) > $usage_cap) {
+        $usage_truncated = true;
+        $usage_listing_items = array_slice($usage_listing_items, 0, $usage_cap);
+    }
+
+    if ($usage_listing_items) {
+        $usage_total += count($usage_listing_items);
+        $usage_groups[] = array('label' => lang('Folder View'), 'items' => $usage_listing_items);
+    }
+
     // Settings that name a file outright. Matched whole rather than by
     // LIKE: these hold one file name, not a document that mentions one.
     $usage_settings = array(

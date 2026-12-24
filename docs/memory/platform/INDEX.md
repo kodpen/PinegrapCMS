@@ -68,6 +68,7 @@
 - cloudflare-account-token.md: Connections › Cloudflare "Check the token" accepts an account-owned API token: user/tokens/verify refuses it as unknown, so its zones' account verifies it (#14239, PR #14268)
 - cloudflare-connection.md: The Cloudflare connection: token sealed in connect_apps row "cloudflare", zone in its options, checked and saved on Connections, read by pg_cloudflare_connection()
 - cloudflare-dns-dialog.md: Cloudflare Tools DNS records (#3628): hidden dialog groups disabled, MX priority into Edit, Content required where shown, Edit keeps comment/tags/settings, every page of records listed
+- cloudflare-file-not-public.md: When a file stops being public, its addresses are cleared from the connected Cloudflare cache: when, which addresses, the limit, what the screen says, which writers call it
 - cloudflare-image-vary-rule-plan.md: How Cloudflare Tools writes the WebP Cache Rule: create, add, update, none or failed from the entrypoint read; a rule added by hand and one set to Bypass cache
 - cloudflare-image-vary-rule.md: WebP at the own address through a CDN: Cloudflare Tools Cache Rule (Vary Accept), the token-free self-test that sets bit 8 only on cache hits, or picks private or original (#5536, #6144, #6667) [decision: decisions-made-product-21.md]
 - cloudflare-keys-drawing.md: The drawing of the Unsplash and Cloudflare rows on Connections and of the narrowed Cloudflare Tools page (plan config-keys-to-settings, CK1 to CK4): one sheet of eight boards; what it settles [decision: decisions-made-product-183.md]
@@ -117,6 +118,7 @@
 - docker-decisions.md: Owner's Docker decisions (2026-10-19/20): docker/ in the release tree, an addition only, no env in the product, nginx only, Software Update in the container left as it is
 - docker-image-publishing.md: Docker images on GHCR (PR #737): docker-publish.yml per published release (no pre-release), pinegrap-app/-web on amd64 and arm64, tags v<version> and latest, re-run by tag, PG_IMAGE_TAG, visibility
 - docker.md: docker/ compose stack (PR #565): app (PHP-FPM 8.3), web (nginx), MariaDB 10.11, cron gated on the database version, one-shot install service, data volume, nginx rules in step, CI check
+- document-archive-hunt.md: Bug hunt of an institution's document archive (2026-12-23, 3,400 files): same-name uploads at one moment, "Where is it used?" of a file a folder view page lists; what read clean, what was left
 - download-assistant-download-and-unpack.md: Root download_assistant.php: folder and entries checked before unpacking, streamed https-only download capped at 300 MB, package always removed, own headers, one-card screen (#12681)
 - download-assistant-session.md: Who starts the session in the root download_assistant.php: pinegrap/init.php on an installed site, the assistant itself (da_session_start()) only before an install (#10439)
 - download-assistant-signature.md: Root download_assistant.php checks manifest.json and its .sig before the package (#12682): unsigned only when both are 404, half an answer fails, OpenSSL required, size and SHA-256 of the entry [decision: decisions-made-product-130.md]
@@ -229,6 +231,7 @@
 - import-redirects.md: Content import redirects (2026.11.0): which items keep their old address as a 301 short link, destinations, refusals, report line, CSV download, undo [decision: decisions-made-schema-52.md]
 - import-screen.md: import.php screen rules: menu entry, picker choices (no Recycle Bin or Workspace, path labels), field rows by type, dry run refusals, discard and 7-day sweep, undo answers
 - import-shopify.md: Shopify products and customers CSV import (2026.11.0, #6236): rows grouped by handle, product items as WooCommerce, the contact writer, consent line, tag groups, undo
+- import-skipped-rows.md: Content import: when an item counts as imported before (another shop's handle, deleted since, after 30 days) and what a skipped row still does: its no to marketing e-mail, the old address named
 - import-sources.md: Which platforms' exports the import screen reads (2026.11.0): the six kinds and their files, the order pg_import_detect_kind() tells them apart in, and what each site builder exports no file for
 - import-squarespace.md: Squarespace import (2026.11.0, kind squarespace, 11.0.282): site XML through the WordPress reader, products and customers CSV, both old product addresses, weight unit asked, no subscribed customers [decision: decisions-made-schema-53.md]
 - import-webflow.md: Webflow import (2026.11.0, kind webflow): which of its three CSV files is which, products as product items, the old /product/<handle> address, 301 redirects and the skipped (.*) lines
@@ -419,6 +422,7 @@
 - office-sheet-freeze-locked-windows.md: Freeze top row is not offered on a workbook whose windows are locked (workbookProtection lockWindows): the reader's sizes.locked and the grid's freezable() (#13339, PR #13387)
 - office-sheet-frozen-pane-shift.md: What an inserted or deleted row or column does to an .xlsx sheet's frozen pane: the frozen part grows and shrinks with a line inside it; the first scrolling cell is a scroll position [decision: here]
 - office-sheet-head-menu.md: The sheet grid's row and column head menu (pg_office_view.js): insert, delete, Column width…, Row height…, Freeze top row; where it opens, what it puts in the list of changes
+- office-sheet-hidden-rows.md: Rows and columns hidden in an Excel file (by hand, by a stored filter, size 0) are left out of the preview's grid; "3 hidden rows, 1 hidden column" and Show under the sheet; find, CSV, edits, saves [decision: here]
 - office-sheet-live-dates.md: Dates and times in the sheet editor's live formulas (#18165): a typed date read as its day count, a result drawn under the Date or a time format, looks' `t`, what stays not known before the save
 - office-sheet-number-text.md: Sheet number formats (#12542): drawn before the save, typed values and format entries turning number-like text into numbers, the text-count line, the recalculation sentence
 - office-sheet-rows-columns-hunt.md: Bug hunt of inserting and deleting Excel rows and columns (office_shift.php, PR #16306): the four faults fixed, what read clean, what was left
@@ -551,6 +555,7 @@
 - site-icon.md: The site icon (favicon sizes, apple-touch-icon, site.webmanifest): setting in config_text, sizes drawn by the image engine, router addresses, head links.
 - site-in-subfolder-hunt.md: Bug hunt of a site installed in a subfolder of its domain (2026-12-22, #17943): the rule for a path an owner types, five fixes, what read clean, what is left
 - site-jquery-version.md: The jQuery and jQuery UI that site pages load (get_page_content.php): jQuery 3.7.1 and jQuery UI 1.13.3 from code.jquery.com with SRI, the local copy when CDN is off, how to update them (#13082)
+- site-left-alone-hunt.md: Bug hunt of the owner's return after half a year (#19088): links that show less than the figure counts, daily figures that stopped, what read clean, what was left
 - site-moved-address-hunt.md: What follows a site to a new Hostname (or a backup restored on another address), what the save and the restore say still holds the old one, and what is left as it is.
 - sms-and-iys-rules.md: The lasting rules of SMS and İYS (approved 2026-10-19, built PR #600 to #3846): why İYS, providers, message kinds, consent and İYS rules, marketing SMS, where each part is described, what is left [decision: decisions-made-product-91.md]
 - sms-campaign-limit-and-labels.md: SMS campaign text limit and no maxlength, status labels, xref rows on group delete, save after the job claim, cancel confirm, read-only times, cut list name
@@ -605,6 +610,7 @@
 - test-copy-what-goes-out.md: What the scheduled task of a restored copy still sends, sender by sender - with a new encryption key and with config.php copied too - and what stops the rest. [decision: decisions-made-product-292.md]
 - theme-activation-page-styles.md: What turning a theme file on or off does to the pages' styles: preview_styles rows per theme and device type, written when it goes off (replaced or turned off alone), applied when it comes on
 - turn-of-the-year-hunt.md: Bug hunt of the turn of the year (2026-12-22): days of another year shown without their year, the expense years; how the clock was moved, what read clean, what was left
+- two-sites-become-one-hunt.md: Bug hunt along one story (2026-12-23): a company buys another and takes its site into its own; imports, redirects, merging and taking an import back, and what falls between them
 - unsplash-access-key.md: The Unsplash access key: kept as the client_id of the connect_apps row "unsplash", typed on its page of Connections, read by pg_unsplash_key(); the constant UNSPLASH_ACCESS_KEY is no longer read [decision: here]
 - update-backup-resumable.md: The update backup step a unit at a time (#17145, issue #16345): 20 s calls, batch sizes, the state folder data/temp/update_backup_*, the screens' shared step runner and the failure reason they show
 - update-backup-rollback.md: Backup a software update or repair writes before replacing files (pre-update-*.zip) and the rollback on Repair Software: contents, hash record, effect on files and config.version
@@ -655,6 +661,7 @@
 - visitor-push-watch.md: Visitor notifications to one device (11.0.229, VP6): the site_push_watch table a browser waits for one record in, its moments sent once, who deletes its rows, the helpers VP5 and VP6 share [decision: here]
 - visitor-push.md: Visitor notifications start file: the "Notify me" block, the Features switch, Send a notification; its decisions, which file holds each part, the known gap [decision: here]
 - visitor-slow-connection-hunt.md: Bug hunt of visitor pages on a slow line: forms sent once (pg_send_once.js), booking holds and lost confirmations, site chat sends, related products; what read clean, what is left
+- visitor-without-scripts-hunt.md: Bug hunt of a visitor without cookies or scripts, with a tracker blocker, in an in-app browser, or on a page left open overnight (2026-12-23, #19086): what was fixed, what read clean, what was left
 - whatsapp-cloud-api-facts.md: Meta's WhatsApp Cloud API (2026-11-12; app screens 2026-12-03): Graph version, ids, permanent token, sending a template, the 24-hour window, template limits, prices, media
 - whatsapp-cloud-api-webhooks.md: Meta's WhatsApp webhooks and error codes on 2026-11-12: verify call, X-Hub-Signature-256, retries, fields, delivery and template states, BSUIDs, which codes may be retried
 - whatsapp-connection.md: WhatsApp account (WA1, #9067): its six steps on WhatsApp's page of Connections (CX11d), connect_apps storage, the save check with Meta, the test message, whatsapp_webhook.php verify and signature

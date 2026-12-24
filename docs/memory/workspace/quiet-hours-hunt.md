@@ -15,7 +15,7 @@ module: quiet_hours
 - Requeue on save, `ws_inbox_send_again()`, the pending list's hold (`quiet-hours-push-pending.md`), the call ring held (`calls-comforts.md`), the brief's `quiet_left`.
 
 ## What was left?
-- A change of the person's zone, working days, leave or a holiday does not retime pushes already waiting; a push held too long still goes at its old time.
+- Nothing: that a changed zone, working day, leave or holiday did not retime waiting pushes was fixed in #19072 (`ws_push_held_look()`, `quiet-hours.md`).
 
 ## Which PR?
 - #16107.

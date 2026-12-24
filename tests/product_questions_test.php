@@ -264,7 +264,7 @@ function test_product_question_form_wiring()
 	$add = product_questions_test_source('add_comment.php');
 	pg_assert_true(strpos($add, "\$form_names = pg_product_question_form_names(\$_POST['kind'] ?? '');\n\$liveform = new liveform(\$form_names['state'], \$_POST['page_id'] ?? 0);") !== false, 'a question is kept apart from a comment');
 	pg_assert_false(strpos($add, "'#software_add_comment'"), 'every refusal goes back to the form that posted');
-	pg_assert_same(6, substr_count($add, "'#' . \$form_names['anchor']"), 'the five refusals and a comment sent already');
+	pg_assert_same(7, substr_count($add, "'#' . \$form_names['anchor']"), 'the six refusals (one too many comments among them) and a comment sent already');
 
 	$module = product_questions_test_source('includes/fn/widgets_comments.php');
 	$start = strpos($module, 'function _render_system_widget_comments(');

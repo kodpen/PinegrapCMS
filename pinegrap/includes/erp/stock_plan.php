@@ -2196,6 +2196,23 @@ function erp_stock_plan_day_sort_value($day)
 }
 
 /**
+ * The day the plan was last worked out, when the nightly job has missed two
+ * nights or more, '' while it runs or before the first plan. Pure.
+ *
+ * @param string $planned the mark's day (Y-m-d): the day before the run
+ * @param string $today   Y-m-d
+ * @return string Y-m-d or ''
+ */
+function erp_stock_plan_stopped_on($planned, $today)
+{
+    if (((string) $planned === '') || ((string) $planned >= erp_stock_plan_shift_day((string) $today, -2))) {
+        return '';
+    }
+
+    return erp_stock_plan_shift_day((string) $planned, 1);
+}
+
+/**
  * The screen's read of the plan: products that still track stock and are
  * not bundles, out of the Recycle Bin, with name, stock, supplier and
  * average cost. The nightly cache keeps a product's row until the next

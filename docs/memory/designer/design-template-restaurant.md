@@ -4,18 +4,20 @@ description: Restaurant template (pinegrap-restaurant): menu and events as colle
 ---
 
 ## What does it ship?
-- Home (`home_dishes`, `home_events`, `home_posts`, `google_reviews` under Guest Stories), `tasting`, `wine`, `about`, `faq`, `location`; `menu` (a tab per course), `dish`, `dish_new`; `events`, `event`, `event_new`; `reserve` (`?tasting=`, `?event=`, `?time=`, `?occasion=`), `reservation_view`, `my_reservations`, `staff_reservations`, `book_online` (the chef's table), `privacy`, `email_reply`; `private_dining`, `private_enquiry` (`?room=`, `?kind=`), `enquiry_view`, `my_enquiries`, `staff_enquiries`; shop pages (`vouchers`, product, cart, checkout, order, `email_order`) with `requires => ecommerce`; the standard pages with the Kitchen Journal, account and staff pages. The full list is `_test_rt_page_keys()`.
+- Home (`home_dishes`, `home_events`, `home_posts`, `google_reviews` under Guest Stories), `tasting`, `wine`, `about`, `faq`, `location`; `menu` (a tab per course), `dish`, `dish_new`; `events`, `event`, `event_new`.
+- `reserve` (`?tasting=`, `?event=`, `?day=`, `?time=`, `?occasion=`), `reservation_view`, `my_reservations`, `staff_reservations`, `book_online` (the chef's table), `privacy`, `email_reply`.
+- `private_dining`, `private_enquiry` (`?room=`, `?kind=`), `enquiry_view`, `my_enquiries`, `staff_enquiries`; shop pages (`vouchers`, product, cart, checkout, order, `email_order`) with `requires => ecommerce`; the standard pages with the Kitchen Journal, account and staff pages. The full list is `_test_rt_page_keys()`.
 - Catalog: the Gift Vouchers group (shop.php's `catalog`); only shop pages and `address_book` need the shop.
 - Shared: account_bar, notice, header, footer, staff_bar, reserve_band, email_header/footer. Order 109, icon `bi-egg-fried`, palette and look: [[design-template-restaurant-theme]]. Contact group `newsletter` (Restaurant Newsletter). Built in #7647 to #8018 and the assembly.
 
 ## Why a main file plus a folder?
-- As Hotel ([[design-template-hotel]]): `pinegrap-restaurant.php` includes `parts.php`, `mail.php`, then `pages_public`, `menu`, `reservations`, `private`, `shop`, `standard`, `account` in one scope, returns kept as `$…_part` (`$dishes`, `$tastings`, `$rooms`, `$events`, `$vouchers` are parts.php's data; the My Account card is `$account_card`).
+- As Hotel: `pinegrap-restaurant.php` includes `parts.php`, `mail.php`, then `pages_public`, `menu`, `reservations`, `private`, `shop`, `standard`, `account` in one scope, returns kept as `$…_part` (`$dishes`, `$tastings`, `$rooms`, `$events`, `$vouchers` are parts.php's data; the My Account card is `$account_card`).
 - `reservations.php` defines the request pieces (`$detail_widget`, `$request_list`, `$request_messages`, `$not_before_today`) that `private.php` reuses, plus `privacy` and `email_reply`.
 
 ## How does it work without new product behaviour?
 - Menu: a collection ([[collection-fields]]) with course, price as words, diet tags, badge, photo and office field `featured` (the home list); the menu tabs filter by the course's fixed words, no `?course=`.
-- Events: a collection; dates counted from the day the template opens (`$event_on`), a card books through `reserve?event=…`.
-- A reservation and a private dining enquiry are requests, never a confirmed table: date with `min_date` today, consent linking `privacy`, office-only status, messages on the record page's Comments widget, `submitter_only` view, the account's and staff's lists.
+- Events: a collection; dates counted from the day the template opens (`$event_on`), a card books through `reserve` with the event and its day; [[restaurant-season-hunt]].
+- A reservation and a private dining enquiry are requests, never a confirmed table: date from today on, consent linking `privacy`, office-only status, messages as comments, `submitter_only` view, the account's and staff's lists.
 - The chef's table: `book_online` places the booking widget (`'tree' => 'starter'`) beside a link to `reserve` ([[booking-templates]]).
 - Not built: live tables, deposits, ordering. [[design-template-restaurant-gift-cards-map]], [[design-template-restaurant-pages]], [[design-template-restaurant-calendar]].
 

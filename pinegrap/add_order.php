@@ -119,7 +119,7 @@ if ($request === 'search_products') {
 
 /* ---------------------------------------------------------
    GET: customer search  (?request=search_customers&q=...)
-   Contacts by name, company or e-mail, each with the ERP account it is
+   Contacts by name, company, e-mail or phone, each with the ERP account it is
    linked to; and, with the ERP on, accounts that have no contact of their
    own. The sale is billed to whichever is picked.
    --------------------------------------------------------- */
@@ -133,14 +133,15 @@ if ($request === 'search_customers') {
     $results = array();
 
     $contacts = db_items(
-        "SELECT c.id, c.first_name, c.last_name, c.company, c.email_address, c.business_state"
+        "SELECT c.id, c.first_name, c.last_name, c.company, c.email_address, c.mobile_phone, c.business_phone, c.home_phone, c.business_state"
         . ($erp_tables ? ", (SELECT a.id FROM erp_accounts a WHERE a.contact_id = c.id ORDER BY a.id ASC LIMIT 1) AS account_id" : ", 0 AS account_id") . "
          FROM contacts c
          WHERE c.first_name LIKE '%" . $like . "%'
             OR c.last_name LIKE '%" . $like . "%'
             OR CONCAT(c.first_name, ' ', c.last_name) LIKE '%" . $like . "%'
             OR c.company LIKE '%" . $like . "%'
-            OR c.email_address LIKE '%" . $like . "%'
+            OR c.email_address LIKE '%" . $like . "%'"
+        . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $q) . "
          ORDER BY c.last_name, c.first_name
          LIMIT 10"
     );
@@ -151,16 +152,16 @@ if ($request === 'search_customers') {
             'contact_id' => (int) $row['id'],
             'account_id' => (int) $row['account_id'],
             'label' => ($name !== '') ? $name : ('#' . (int) $row['id']),
-            'sub' => trim(implode(' · ', array_filter(array_diff(array(trim((string) $row['company']), trim((string) $row['email_address']), trim((string) $row['business_state'])), array($name))))),
+            'sub' => trim(implode(' · ', array_filter(array_diff(array(trim((string) $row['company']), trim((string) $row['email_address']), pg_phone_search_shown($row, array('mobile_phone', 'business_phone', 'home_phone'), $q), trim((string) $row['business_state'])), array($name))))),
         );
     }
 
     if ($erp_tables) {
         $accounts = db_items(
-            "SELECT id, title, email, city, tax_number
+            "SELECT id, title, email, phone, city, tax_number
              FROM erp_accounts
              WHERE contact_id = 0 AND status = 'active' AND kind IN ('customer', 'both')
-               AND (title LIKE '%" . $like . "%' OR email LIKE '%" . $like . "%' OR tax_number LIKE '%" . $like . "%')
+               AND (title LIKE '%" . $like . "%' OR email LIKE '%" . $like . "%' OR tax_number LIKE '%" . $like . "%'" . pg_phone_search_or_sql(array('phone'), $q) . ")
              ORDER BY title
              LIMIT 10"
         );
@@ -170,7 +171,7 @@ if ($request === 'search_customers') {
                 'contact_id' => 0,
                 'account_id' => (int) $row['id'],
                 'label' => (string) $row['title'],
-                'sub' => trim(implode(' · ', array_filter(array(lang('Ledger account'), trim((string) $row['city']), trim((string) $row['email']))))),
+                'sub' => trim(implode(' · ', array_filter(array(lang('Ledger account'), trim((string) $row['city']), trim((string) $row['email']), trim((string) $row['phone']))))),
             );
         }
     }
@@ -349,7 +350,7 @@ $config = array(
         'qtyInvalid' => lang('The quantity must be a whole number from 1 to 9999.'),
         'vatIncluded' => local_sale_till_price_label(),
         'noCustomers' => lang('No customers found.'),
-        'customerPlaceholder' => $erp_on ? lang('Name, company, e-mail or account') : lang('Name, company or e-mail'),
+        'customerPlaceholder' => $erp_on ? lang('Name, company, e-mail, phone or account') : lang('Name, company, e-mail or phone'),
         'newAccount' => lang('Open a new account: “{var:1}”'),
         'newAccountEmpty' => lang('Open a new account'),
         'cancel' => lang('Cancel'),

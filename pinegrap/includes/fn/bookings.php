@@ -290,9 +290,10 @@ function pg_booking_day_ranges($staff, $day, $policy)
  * exception when there is one, else the weekly hours of its weekday; a
  * holiday closes the day unless an exception sets hours for it. Each range
  * is walked in real time from its start in steps of step_minutes (the
- * service's length by default); a start is free when the service fits before
- * the range's end (one at midnight goes on into a next day open from
- * midnight), the start is no earlier than now plus the lead time and
+ * service's length by default); a start is free when the service, a whole day
+ * included (pg_booking_end_at()), fits before the range's end (one at
+ * midnight goes on into a next day open from midnight), the start is no
+ * earlier than now plus the lead time and
  * no later than now plus the horizon, and the slot with its buffers meets no
  * busy range.
  *
@@ -329,7 +330,6 @@ function pg_booking_slots($service, $staff, $day, $busy, $now, $policy)
     $now = (int) $now;
     $earliest = $now + (isset($policy['lead_minutes']) ? max(0, (int) $policy['lead_minutes']) * 60 : 0);
     $latest = !empty($policy['horizon_days']) ? $now + ((int) $policy['horizon_days'] * 86400) : null;
-    $seconds = $length * 60;
     $slots = array();
 
     foreach ($ranges as $range) {
@@ -351,13 +351,13 @@ function pg_booking_slots($service, $staff, $day, $busy, $now, $policy)
             }
         }
 
-        for ($start = $from; ($start < $day_end) && (($start + $seconds) <= $until); $start += $step * 60) {
+        for ($start = $from; ($start < $day_end) && (pg_booking_end_at($start, $length, $zone) <= $until); $start += $step * 60) {
 
             if (($start < $earliest) || (($latest !== null) && ($start > $latest))) {
                 continue;
             }
 
-            if (!pg_booking_overlaps($start, $service, $busy)) {
+            if (!pg_booking_overlaps($start, $service, $busy, $zone)) {
                 $slots[] = $start;
             }
 
@@ -396,6 +396,38 @@ function pg_booking_wall_time($day, $time, $zone)
 }
 
 /**
+ * When a booking that starts at $start ends. A service of 24 hours is a whole
+ * day: it ends where the next day starts, 23 or 25 hours on when the clocks
+ * change that day. Any other length is that many minutes. Pure.
+ *
+ * @param int               $start          unix start
+ * @param int               $length_minutes booking_services.length_minutes
+ * @param DateTimeZone|null $zone           the zone of the hours; null: the PHP zone
+ * @return int unix end
+ */
+function pg_booking_end_at($start, $length_minutes, $zone = null)
+{
+    $start = (int) $start;
+    $length_minutes = (int) $length_minutes;
+
+    if ($length_minutes !== 1440) {
+        return $start + ($length_minutes * 60);
+    }
+
+    $moment = new DateTime('@' . $start);
+    $moment->setTimezone($zone ? $zone : new DateTimeZone(date_default_timezone_get()));
+    $day = $moment->format('Y-m-d');
+
+    // From the day's first minute, which is not 00:00 where the change skips
+    // midnight, to the next day's.
+    if (pg_booking_wall_time($day, '00:00', $moment->getTimezone()) === $start) {
+        return pg_booking_wall_time($day, '24:00', $moment->getTimezone());
+    }
+
+    return $moment->modify('+1 day')->getTimestamp();
+}
+
+/**
  * Whether a slot, widened by the buffers, meets a busy range. Ranges are
  * half-open: one that ends where the buffer starts is free.
  *
@@ -410,12 +442,13 @@ function pg_booking_wall_time($day, $time, $zone)
  * @param int   $start   unix start of the slot
  * @param array $service array with length_minutes, buffer_before, buffer_after
  * @param array $busy    list of array(start, end[, before, after[, free start, free end]])
+ * @param DateTimeZone|null $zone the zone of the hours; null: the PHP zone
  * @return bool
  */
-function pg_booking_overlaps($start, $service, $busy)
+function pg_booking_overlaps($start, $service, $busy, $zone = null)
 {
     $start = (int) $start;
-    $end = $start + ((int) $service['length_minutes'] * 60);
+    $end = pg_booking_end_at($start, $service['length_minutes'], $zone);
     $before = isset($service['buffer_before']) ? (int) $service['buffer_before'] * 60 : 0;
     $after = isset($service['buffer_after']) ? (int) $service['buffer_after'] * 60 : 0;
 
@@ -768,7 +801,7 @@ function pg_booking_insert($booking, $status, $hold_until, $source, $now)
         return array('answer' => 'invalid', 'id' => 0);
     }
 
-    $end = $start + ($length * 60);
+    $end = pg_booking_end_at($start, $length);
     $lock = pg_booking_lock_name($staff_id);
 
     if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 10)") !== 1) {

@@ -18,10 +18,14 @@
  *         phpcs --standard=tools/phpcs.xml --report=json --report-file=<report>
  *         php tools/check_php_compat.php <report>
  *         php tools/check_php_compat.php <report> --generate-baseline
- *         (phpcs exits 2 whenever it finds anything; this script decides.)
+ *         php tools/check_php_compat.php <report> --files=<list>
+ *         (the report of a run over the files named in <list>, one a line:
+ *         each of them has to be in it, and the baseline's other files do
+ *         not count; phpcs exits 2 whenever it finds anything; this script decides.)
  * Exit:   0 when the report holds nothing beyond the baseline, or when the
  *         baseline was written; 1 when it does, or when the report is
- *         missing, unreadable or lists no product file (phpcs did not run).
+ *         missing, unreadable, lists no product file (phpcs did not run) or
+ *         lacks a file of <list>.
  *
  * New code that uses a newer API behind a guard marks the line instead of
  * growing the baseline:
@@ -45,11 +49,14 @@ $baseline_file = __DIR__ . '/phpcs-baseline.json';
 
 $report_file = '';
 $generate = false;
+$files_list = '';
 
 foreach (array_slice($argv, 1) as $argument) {
 
 	if ($argument === '--generate-baseline') {
 		$generate = true;
+	} elseif (strpos($argument, '--files=') === 0) {
+		$files_list = substr($argument, 8);
 	} elseif ($report_file === '') {
 		$report_file = $argument;
 	} else {
@@ -59,8 +66,8 @@ foreach (array_slice($argv, 1) as $argument) {
 
 }
 
-if ($report_file === '') {
-	fwrite(STDERR, "Usage: php tools/check_php_compat.php <phpcs JSON report> [--generate-baseline]\n");
+if (($report_file === '') || ($generate && ($files_list !== ''))) {
+	fwrite(STDERR, "Usage: php tools/check_php_compat.php <phpcs JSON report> [--generate-baseline | --files=<list>]\n");
 	exit(1);
 }
 
@@ -88,10 +95,12 @@ if (!is_array($report) || !isset($report['totals'], $report['files']) || !is_arr
 $found = array();
 $details = array();
 $product_files = 0;
+$reported = array();
 
 foreach ($report['files'] as $file => $result) {
 
 	$path = check_php_compat_relative($file, $repository);
+	$reported[$path] = true;
 
 	if (strpos($path, 'pinegrap/') === 0) {
 		$product_files++;
@@ -124,9 +133,34 @@ foreach ($report['files'] as $file => $result) {
 
 // A ruleset whose file list matched nothing makes an empty report, which
 // would pass every time.
-if ($product_files === 0) {
+if (($product_files === 0) && ($files_list === '')) {
 	fwrite(STDERR, "The report lists no file under pinegrap/: the file list in tools/phpcs.xml matched nothing.\n");
 	exit(1);
+}
+
+// A file that was asked for and is not in the report was not checked.
+if ($files_list !== '') {
+
+	$names = is_file($files_list) ? file($files_list, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) : false;
+
+	if (!$names) {
+		fwrite(STDERR, "The list $files_list is missing or empty.\n");
+		exit(1);
+	}
+
+	$unchecked = array();
+
+	foreach ($names as $name) {
+		if (!isset($reported[$name])) {
+			$unchecked[] = $name;
+		}
+	}
+
+	if ($unchecked) {
+		fwrite(STDERR, "The report lacks these files, so they were not checked:\n  " . implode("\n  ", $unchecked) . "\n");
+		exit(1);
+	}
+
 }
 
 // "Internal.*" is phpcs itself failing on a file (it could not tokenize it):
@@ -219,7 +253,8 @@ foreach ($found as $path => $sources) {
 
 foreach ($baseline as $path => $sources) {
 
-	if (!is_array($sources)) {
+	// A run over named files says nothing about the others' entries.
+	if (!is_array($sources) || (($files_list !== '') && !isset($reported[$path]))) {
 		continue;
 	}
 

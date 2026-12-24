@@ -142,10 +142,11 @@ function test_workspace_change_order_ship_request()
 // Said only where the shop mails the shipment and the order is its own.
 function test_workspace_change_order_ship_mail_warning()
 {
-	pg_assert_same(lang('The customer is told by e-mail.'), ws_order_ship_mail_warning_of('ready', true));
-	pg_assert_same('', ws_order_ship_mail_warning_of('ready', false), 'a marketplace tells its buyer');
-	pg_assert_same('', ws_order_ship_mail_warning_of('none', true));
-	pg_assert_same('', ws_order_ship_mail_warning_of('flow', true));
+	pg_assert_same(lang('The customer is told by e-mail.'), ws_order_ship_mail_warning_of('ready', true, 'a@example.test'));
+	pg_assert_same('', ws_order_ship_mail_warning_of('ready', false, 'a@example.test'), 'a marketplace tells its buyer');
+	pg_assert_same('', ws_order_ship_mail_warning_of('ready', true, ''), 'an order without an address mails nobody');
+	pg_assert_same('', ws_order_ship_mail_warning_of('none', true, 'a@example.test'));
+	pg_assert_same('', ws_order_ship_mail_warning_of('flow', true, 'a@example.test'));
 }
 
 // Claude, Pinegrap AI and an application are each told of it.

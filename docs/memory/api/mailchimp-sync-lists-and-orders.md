@@ -18,6 +18,7 @@ module: mailchimp_sync
 ## Which orders are marked synced without a post?
 - An order with no line to send (only recurring items starting after the order date): marked, since MailChimp refuses an order without lines. Left unmarked it came back every run and, with Limit Sync, took the batch's places.
 - An order whose post MailChimp refuses with 400 while it already has it (a run stopped between post and mark): a quiet `GET …/orders/<id>` finds it and it is marked synced; before, every later run stopped at it.
+- An order without an e-mail address, such as a counter sale (`pg_mailchimp_customer_sendable()`): MailChimp cannot hold a customer without one, and the refused post stopped the sync at that order on every run.
 - A 400 "Invalid Resource" (an address MailChimp rejects) still sets `orders.mailchimp_sync_error`.
 
 ## Which opt-in does an order send to MailChimp?

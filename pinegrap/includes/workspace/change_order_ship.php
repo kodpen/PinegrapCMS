@@ -231,16 +231,18 @@ function ws_order_ship_request($mark, $values, $today)
 
 /**
  * The card's line about the customer's e-mail: said only where the shop
- * mails a shipment (an "Order Shipped" e-mail is on) and the order is not a
- * marketplace's, whose buyer the marketplace tells. Pure but for lang().
+ * mails a shipment (an "Order Shipped" e-mail is on), the order has an
+ * address to mail and is not a marketplace's, whose buyer the marketplace
+ * tells. Pure but for lang().
  *
  * @param string $status pg_order_shipped_mail_status()
  * @param bool   $mails  pg_order_cancellation_mails_customer() of the order
+ * @param string $address pg_order_ship_mail_address() of the order
  * @return string
  */
-function ws_order_ship_mail_warning_of($status, $mails)
+function ws_order_ship_mail_warning_of($status, $mails, $address)
 {
-    return (((string) $status === 'ready') && $mails) ? lang('The customer is told by e-mail.') : '';
+    return (((string) $status === 'ready') && $mails && ((string) $address !== '')) ? lang('The customer is told by e-mail.') : '';
 }
 
 /**
@@ -402,7 +404,9 @@ function ws_order_ship_mail_warning($order_id)
 {
     ws_order_ship_load();
 
-    $order = db_item("SELECT " . (pg_schema_has('orders', 'type') ? 'type' : "'' AS type") . " FROM orders WHERE id = '" . (int) $order_id . "'");
+    $order = db_item("SELECT contact_id, billing_email_address, " . (pg_schema_has('orders', 'type') ? 'type' : "'' AS type") . " FROM orders WHERE id = '" . (int) $order_id . "'");
 
-    return ws_order_ship_mail_warning_of(pg_order_shipped_mail_status(), pg_order_cancellation_mails_customer(is_array($order) ? $order : array()));
+    $order = is_array($order) ? $order : array();
+
+    return ws_order_ship_mail_warning_of(pg_order_shipped_mail_status(), pg_order_cancellation_mails_customer($order), pg_order_ship_mail_address($order));
 }

@@ -241,7 +241,7 @@ function pg_install_region_statements($data, $language)
         'UPDATE countries SET default_selected = 1 WHERE code = ' . $quote($data['country']),
     );
 
-    // One statement per number of days: the 240 countries share a dozen.
+    // One statement per number of days: the 240 countries share a few.
     $by_days = array();
 
     foreach ($data['transit_days'] as $code => $days) {

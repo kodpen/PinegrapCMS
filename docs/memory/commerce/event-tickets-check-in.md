@@ -13,7 +13,7 @@ module: event_check_in
 - Undo: role 2 (Manager) or above (`pg_check_in_may_undo()`).
 
 ## What is picked?
-- `e-<event>-<recurrence_number>` for an event's date, `p-<product>` for a product's tickets (rows with no event). Series: `event-tickets-series.md`. Listed from the tickets sold (void left out); 500 dates at most, those sold last first (`pg_check_in_picks_groups_sql()`), then an event that ended over a day ago and a date no longer on the calendar drop off. Dates via `get_absolute_time()` (translated).
+- `e-<event>-<recurrence_number>` for an event's date, `p-<product>` for a product's tickets (rows with no event). Series: `event-tickets-series.md`. Listed from the tickets sold (void left out); 500 dates at most, those sold last first (`pg_check_in_picks_groups_sql()`), then an event that ended over a day ago and a date no longer on the calendar drop off. Dates via `get_absolute_time()` (translated), site clock.
 
 ## How is a ticket checked in?
 - The code (camera or typed) is hashed (`pg_event_ticket_code_hash()`) and looked up by `code_hash`; the door needs no key. The script takes the first twelve code letters in the QR text, so a QR holding the code alone or inside a link both work.

@@ -127,6 +127,8 @@ function pg_recycle_file($file_id, $user)
 
     $audit_before = pg_audit_fetch('files', $file['id']);
 
+    pg_cloudflare_note_files(array($file['id']));
+
     db(
         "UPDATE files SET
             folder = '" . e($bin_id) . "',

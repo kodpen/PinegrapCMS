@@ -402,3 +402,42 @@ function test_booking_manage_token()
 	pg_assert_false(pg_booking_manage_token_valid('', hash('sha256', ''), 1800000000, 1));
 	pg_assert_false(pg_booking_manage_token_valid($token, '', 1800000000, 1));
 }
+
+// A thing lent out by the day: the day has 23 hours in spring, so a service
+// of 24 hours was not offered on it at all, and 25 in autumn, so the booking
+// ended an hour before the day did.
+function test_booking_whole_day_on_clock_change_days()
+{
+	$service = booking_slots_test_service(1440);
+	$staff = array('hours' => array_fill(1, 7, array(array('00:00', '24:00'))), 'exceptions' => array());
+	$now = strtotime('2027-01-01 00:00:00 UTC');
+
+	foreach (array(
+		array('America/Chicago', '2027-03-13', 24),
+		array('America/Chicago', '2027-03-14', 23),
+		array('America/Chicago', '2027-11-07', 25),
+		array('Europe/Berlin', '2027-03-28', 23),
+		// Midnight itself is skipped: the day starts at 01:00.
+		array('America/Santiago', '2027-09-05', 23),
+	) as $case) {
+		list($zone, $day, $hours) = $case;
+		$next = (new DateTime($day . ' 12:00:00', new DateTimeZone($zone)))->modify('+1 day')->format('Y-m-d');
+		$policy = array('zone' => $zone, 'step_minutes' => 60);
+		$slots = pg_booking_slots($service, $staff, $day, array(), $now, $policy);
+
+		pg_assert_same(array(booking_slots_test_at($day . ' 00:00', $zone)), $slots, $zone . ' ' . $day . ' is one whole day');
+
+		$end = pg_booking_end_at($slots ? $slots[0] : 0, 1440, new DateTimeZone($zone));
+
+		pg_assert_same(booking_slots_test_at($next . ' 00:00', $zone), $end, 'it ends where the next day starts');
+		pg_assert_same($hours * 3600, $end - ($slots ? $slots[0] : 0), 'as long as the day is');
+		pg_assert_same(array(), pg_booking_slots($service, $staff, $day, array(array($end - 1800, $end + 1800)), $now, $policy), 'its last half hour is taken');
+		pg_assert_same(1, count(pg_booking_slots($service, $staff, $next, array(array($slots[0], $end)), $now, $policy)), 'the next day is free');
+	}
+
+	pg_assert_same(1000 + 5400, pg_booking_end_at(1000, 90), 'any other length is its minutes');
+
+	foreach (array('bookings.php' => 'pg_booking_insert', 'booking_manage.php' => 'pg_booking_manage_move') as $file => $name) {
+		pg_assert_contains('pg_booking_end_at(', booking_slots_test_body((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/' . $file), $name), $name . '() stores that end');
+	}
+}

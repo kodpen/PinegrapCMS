@@ -23,6 +23,7 @@ if (!validate_erp_access($user, 'cash')
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/erp/invoice_form.php');
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 $liveform = new liveform('add_erp_receipt');
@@ -171,6 +172,13 @@ if ($preset_refusal !== '') {
     // Keyed by id with the title as the label, so two accounts of the same name stay two options.
     foreach (erp_accounts(array('status' => 'active')) as $account) {
         $account_options['account_' . (int) $account['id']] = array('label' => h($account['title']), 'value' => (string) (int) $account['id']);
+    }
+
+    // The account the form came up with (the drawer, the order's refund, a
+    // refused save) may be passive by now: it still owes or is owed.
+    $chosen_account_id = (int) $liveform->get_field_value('account_id');
+    if ($chosen_account_id > 0) {
+        $account_options = erp_invoice_form_keep_account($account_options, erp_account($chosen_account_id));
     }
 
     // The open invoices a receipt can close, every account's.

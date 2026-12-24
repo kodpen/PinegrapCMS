@@ -48,6 +48,11 @@
     var CHANNEL_KINDS = ['messages', 'decisions', 'tasks', 'files'];
     var RECENT_MAX = 5;
 
+    // The lines "Show more" adds to a group, and the most one is read to
+    // (WS_PALETTE_MOST, palette.php).
+    var MORE_STEP = 50;
+    var MORE_MAX = 500;
+
     // The window's words, by their keys in the #ws-config block.
     var TEXTS = {
         label: 'pal_open',
@@ -238,6 +243,45 @@
         });
     }
 
+    // The lines of a longer answer that are not on the screen yet: a message
+    // written meanwhile moves every line down, so they are told by their kind
+    // and id, not by their place.
+    function linesAfter(items, shown) {
+        var key = function (item) { return [item.type, item.record_type || '', item.id].join(':'); };
+        var known = shown.map(key);
+
+        return items.filter(function (item) { return known.indexOf(key(item)) === -1; });
+    }
+
+    // "Show more" under a group: the group alone is asked for again, further
+    // down. question: the request that brought it. Nothing when the answer
+    // holds all there is.
+    function moreOf(group, question) {
+        if (!group.more) {
+            return null;
+        }
+
+        return {
+            label: t('pal_more'),
+            load: function () {
+                var shown = group.items;
+
+                if (shown.length >= MORE_MAX) {
+                    return Promise.reject(new Error(t('pal_more_end', MORE_MAX)));
+                }
+
+                var next = Object.assign({}, question, { types: [group.key], limit: Math.min(MORE_MAX, shown.length + MORE_STEP) });
+
+                return kit().api('ws_palette', next).then(function (data) {
+                    var found = (data.groups || []).filter(function (one) { return one.key === group.key; })[0] || { items: [] };
+                    var fresh = linesAfter(found.items, shown);
+
+                    return { items: fresh, more: moreOf({ key: group.key, items: shown.concat(fresh), more: found.more }, question) };
+                });
+            }
+        };
+    }
+
     function ask(typed) {
         var k = kit();
 
@@ -259,18 +303,22 @@
 
         var everything = (state.scope === 'all') && !kind;
 
-        return k.api('ws_palette', {
+        var question = {
             q: typed,
             channel_id: ((state.scope === 'here') && state.here) ? state.here.id : 0,
             here: state.here ? state.here.id : 0,
             types: (kind && (kind !== 'screens')) ? [kind] : [],
             limit: 8
-        }).then(function (data) {
+        };
+
+        return k.api('ws_palette', question).then(function (data) {
             var commands = (data.mode === 'commands');
 
             var answer = {
                 query: data.query || '',
-                groups: data.groups || [],
+                groups: (data.groups || []).map(function (group) {
+                    return Object.assign({}, group, { more: moreOf(group, question) });
+                }),
                 plain: commands,
                 note: (commands && !(state.here && state.here.canPost)) ? t('pal_no_composer') : ''
             };

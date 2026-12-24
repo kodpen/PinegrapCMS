@@ -70,3 +70,18 @@ function test_application_review_screen_empty_report_card_says_so_on_a_phone()
 	pg_assert_contains('if ($rows === \'\') {', $source, 'the empty case is its own');
 	pg_assert_contains('return \'<p class="pg-text-meta px-5 pb-5 mb-0">\' . h($empty) . \'</p>\';', $source, 'the words under the title');
 }
+
+// Categories are the form's own choices, as many and as long as they come:
+// on a phone their switch ran past the screen's edge and the whole page
+// scrolled sideways.
+function test_application_review_screen_category_switch_wraps_on_a_phone()
+{
+	pg_assert_contains('<span class="pg-seg pg-seg-wrap mb-5" role="group" aria-label="\' . h(lang(\'Categories\'))', _application_review_screen_source('edit_application_program.php'));
+}
+
+// The empty words of the Entries and Decisions tables were centred in a cell
+// as wide as the table, so a phone cut them in the middle.
+function test_application_review_screen_empty_tables_begin_at_the_edge()
+{
+	pg_assert_same(0, preg_match('/colspan="[0-9]" class="[^"]*text-center/', _application_review_screen_source('edit_application_program.php')));
+}
