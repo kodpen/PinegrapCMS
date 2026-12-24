@@ -13989,7 +13989,8 @@
             var mine = this.barMine(facts);
             var words = (facts.items.length === 1) ? t('bar_open_one') : t('bar_open', facts.items.length);
 
-            if (mine && (facts.items.length > 1)) {
+            // Both figures where they differ, else the one.
+            if (mine && (mine < facts.items.length)) {
                 words += ' · ' + ((mine === 1) ? t('bar_mine_one') : t('bar_mine', mine));
             }
 
