@@ -974,7 +974,7 @@ function ws_api_claude_change_fields_present($list)
             $limit = array('min' => (int) $field[1][0], 'max' => (int) $field[1][1]);
         } elseif ($field[0] === 'decimal') {
             $limit = array('min' => $field[1][0], 'max' => $field[1][1], 'decimals' => (int) $field[1][2], 'may_be_empty' => !empty($field[1][3]));
-        } elseif (in_array($field[0], array('lines', 'erp_lines', 'variants', 'task_items', 'task_ticks'), true)) {
+        } elseif (in_array($field[0], array('lines', 'erp_lines', 'variants'), true)) {
             // A document's lines: max_length is a line's description; a
             // variant set's rows: a SKU or a short description.
             $limit = array('max_items' => (int) $field[1][0], 'max_length' => (int) $field[1][1]);
@@ -983,6 +983,12 @@ function ws_api_claude_change_fields_present($list)
         } elseif ($field[0] === 'money') {
             // The column's ceiling in minor units, when the column has one.
             $limit = ((int) $field[1] > 0) ? array('max' => (int) $field[1]) : null;
+        } elseif ($field[0] === 'task_items') {
+            $limit = array('max_items' => (int) $field[1][0], 'max_length' => (int) $field[1][1]);
+        } elseif ($field[0] === 'task_ticks') {
+            $limit = array('max_items' => (int) $field[1][0], 'min' => 0, 'max' => (int) $field[1][1]);
+        } elseif ($field[0] === 'task_refs') {
+            $limit = array('max_items' => (int) $field[1]);
         } elseif (is_numeric($field[1]) && ((int) $field[1] > 0)) {
             $limit = array('max_length' => (int) $field[1]);
         }

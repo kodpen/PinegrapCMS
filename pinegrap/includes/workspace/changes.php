@@ -1205,6 +1205,13 @@ function ws_change_value($field, $value)
         case 'parcels':
             return function_exists('ws_order_ship_parcels_value') ? ws_order_ship_parcels_value($value, $field[1]) : null;
 
+        // A task's steps, ticks, records and field values (task_whole.php).
+        case 'task_items':
+        case 'task_ticks':
+        case 'task_refs':
+        case 'task_fields':
+            return ws_task_whole_value($field, $value);
+
         // A new form's fields (assist_form_new.php).
         case 'form_fields':
             return function_exists('ws_assist_fn_value') ? ws_assist_fn_value($field, $value) : null;
@@ -1216,13 +1223,6 @@ function ws_change_value($field, $value)
         case 'address':
         case 'zones':
             return ws_pr_value($field, $value);
-        // A task's steps, ticks, records and field values (task_whole.php).
-        case 'task_items':
-        case 'task_ticks':
-        case 'task_refs':
-        case 'task_fields':
-            return ws_task_whole_value($field, $value);
-
         // A page's address, cleaned as the page screen cleans a name
         // (change_page.php).
         case 'page_address':
