@@ -1857,10 +1857,12 @@ function ws_order_ref_customer($row)
 /**
  * What a contact tag shows a reader who may open the contact: its name
  * (pg_contact_heading_name()); beside a person's name the
- * company, else the address, never the label a second time. Every one of
- * these columns may be NULL, which reads as empty. Pure.
+ * company, else the address, never the label a second time. One known by a
+ * phone number alone is called by it. Every one of these columns may be NULL,
+ * which reads as empty. Pure.
  *
- * @param array $row contacts row (first_name, last_name, company, email_address)
+ * @param array $row contacts row (first_name, last_name, company,
+ *                   email_address, mobile_phone, business_phone, home_phone)
  * @return array label ('' when nothing is known), meta
  */
 function ws_contact_ref_text($row)
@@ -1869,6 +1871,7 @@ function ws_contact_ref_text($row)
     $email = trim((string) ($row['email_address'] ?? ''));
 
     $label = pg_contact_heading_name($row);
+    $label = ($label !== '') ? $label : pg_phone_search_shown($row, array('mobile_phone', 'business_phone', 'home_phone'));
     $meta = (($label !== $company) && ($company !== '')) ? $company : $email;
 
     return array('label' => $label, 'meta' => ($meta !== $label) ? $meta : '');
@@ -2075,7 +2078,7 @@ function ws_refs_resolve($viewer, $tokens)
         // contact merged into another shows the one that stayed, under the
         // number the text holds, and the right is asked for the one shown.
         $contact_rows = function ($contact_ids) {
-            return array_column((array) db_items("SELECT id, first_name, last_name, company, email_address FROM contacts WHERE id IN (" . implode(',', array_map('intval', $contact_ids)) . ")"), null, 'id');
+            return array_column((array) db_items("SELECT id, first_name, last_name, company, email_address, mobile_phone, business_phone, home_phone FROM contacts WHERE id IN (" . implode(',', array_map('intval', $contact_ids)) . ")"), null, 'id');
         };
         $rows = $contact_rows($ids['contact']);
         $gone = array_diff($ids['contact'], array_keys($rows));

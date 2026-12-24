@@ -1001,7 +1001,11 @@ function ws_quick_create_save($viewer, $type, $fields, $channel_id = 0, $decisio
             '" . e(json_encode($input['row']['fields'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "', '', 'applied',
             '" . (int) $viewer['id'] . "', '" . $now . "', '" . $now . "')");
 
-    $name = ws_change_record_name($type, $values);
+    // A contact may have only an address or a phone number, whose fields are
+    // not named as their columns are.
+    $name = ($type === 'contact')
+        ? ws_contact_ref_text(array('email_address' => $values['email'] ?? '', 'mobile_phone' => $values['phone'] ?? '') + $values)['label']
+        : ws_change_record_name($type, $values);
     $tag = '<#' . $types[$type]['tag'] . ':' . $id . '>';
 
     log_activity(lang(array('string' => '{var:1} ({var:2}) was added in the Workspace: {var:3}', 'vars' => array($types[$type]['label'], $name, implode(', ', $logged)))), ws_quick_edit_log_name($viewer));
