@@ -149,7 +149,7 @@ function test_job_opening_correction_link_survives_a_body_over_the_limit()
 {
 	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/application_fix.php');
 
-	pg_assert_contains("action=\"' . h(\$af_page . '?t=' . \$af_token) . '\"", $page, 'the token is in the address too');
+	pg_assert_contains("action=\"' . h(pg_tr_script_url(\$af_page . '?t=' . \$af_token)) . '\"", $page, 'the token is in the address too');
 	pg_assert_contains('$af_discarded = pg_post_body_discarded();', $page);
 	pg_assert_contains('$af_input = ($af_post && !$af_discarded) ? $_POST : $_GET;', $page, 'then the link is read from it');
 	pg_assert_contains('pg_upload_body_discarded_message(', $page, 'and the reason is said');
