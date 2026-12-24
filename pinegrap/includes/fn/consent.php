@@ -737,7 +737,7 @@ function pg_consent_catalogue($content)
     $catalogue = array(
         'necessary' => array(
             array(($session_name !== '' && $session_name !== false) ? $session_name : 'PHPSESSID', true, lang('Keeps your visit together: the cart, signing in and the steps of a form.')),
-            array('software[auth]', true, lang('Keeps you signed in.')),
+            array(pg_sign_in_cookie_name(), true, lang('Keeps you signed in.')),
             array('software[remember_me]', true, lang('Remembers whether you chose to stay signed in.')),
             array('software[device_type]', true, lang('Remembers the desktop or mobile view you picked.')),
             array('pg_consent', true, lang('Remembers your cookie choices.')),
