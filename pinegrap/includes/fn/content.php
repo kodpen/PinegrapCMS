@@ -4360,6 +4360,11 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
         while ($row = mysqli_fetch_assoc($result)) {
             $fields[] = $row;
         }
+        // The fields whose answer is the code of a record or the id of a
+        // product or a page, and the stored rows of each.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reference_titles.php');
+        $reference_kinds = pg_submitted_form_reference_kinds(array_column($fields, 'form_field_id'));
+        $reference_values = array();
         // loop through all field data
         foreach ($fields as $field) {
             // if there is more than one value, get all values
@@ -4398,6 +4403,9 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
                 }
             }
             $submitted_form['field_' . $field['form_field_id']] = $data;
+            if (isset($reference_kinds[(int) $field['form_field_id']])) {
+                $reference_values[(int) $field['form_field_id']] = (array) $field['data'];
+            }
             // if there is data for this field, remember that for conditionals later
             if ($data != '') {
                 $custom_fields_with_data[$field['name']] = true;
@@ -4549,6 +4557,12 @@ function get_variable_submitted_form_data_for_content($current_page_id, $submitt
                     case 'custom':
                         // A field the visitor left empty (an unticked box) has no form_data row.
                         $data = $submitted_form['field_' . $field_id] ?? '';
+                        // What the answer points at is printed by its title,
+                        // told only of what everyone may open: the text may
+                        // go to a visitor or to staff.
+                        if (isset($reference_values[(int) $field_id])) {
+                            $data = pg_form_reference_titles($reference_kinds[(int) $field_id], $reference_values[(int) $field_id]);
+                        }
                         // if this field is a WYSIWYG field, then do not prepare for HTML
                         if ($field_wysiwyg == 1) {
                             $prepare_this_field_for_html = false;

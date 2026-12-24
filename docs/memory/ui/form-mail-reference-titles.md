@@ -1,7 +1,7 @@
 ---
 name: form-mail-reference-titles
 description: A form's e-mail and the flow box "Read a record" name the record, product or page an answer points at by its title: who may read it, what is printed when it may not be told, the flow's extra value
-module: content
+module: form_reference_titles
 ---
 
 ## What does an e-mail print for an answer that points at a record?
@@ -11,7 +11,8 @@ module: content
 
 ## When is the stored code printed instead?
 - The function does not know who reads the text (a visitor or staff), so it tells only what everyone may open (`pg_form_reference_label()`, `includes/fn/form_reference_titles.php`):
-  - record: Complete, and shown by its form's public record page under that page's filters (`pg_ap_record_page()`, `pg_sw_record_filter_state()`); a draft, a deleted record or a form with no public record page keeps the code;
+  - record: Complete, and shown by its form's public record page under that page's filters (`pg_ap_record_page()`, `pg_sw_record_passes_filters()`), or, without a designed one, by a public classic form item view page; a draft, a deleted record or a form whose only record pages are not public keeps the code;
+  - record of a form with no record page of any kind (topics, branches): its title (`collection-references.md` has the reason);
   - product: enabled and out of the recycle bin, read by id;
   - page: in a public folder that is neither archived, binned nor the drafts.
 - The person signed in as the mail is sent never widens this: a manager's save must not put a private page's name into a visitor's mail.

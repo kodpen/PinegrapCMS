@@ -816,6 +816,7 @@
     "{var:1} (own layout)": "{var:1} (kendi yerleşimi)",
     "{var:1} (shared part)": "{var:1} (paylaşılan parça)",
     "{var:1} (this table)": "{var:1} (bu tablo)",
+    "{var:1} (title)": "{var:1} (başlık)",
     "{var:1} (was {var:2})": "{var:1} (önceki: {var:2})",
     "{var:1} ({var:2}% busy)": "{var:1} (%{var:2} dolu)",
     "{var:1} ({var:2})": "{var:1} ({var:2})",
