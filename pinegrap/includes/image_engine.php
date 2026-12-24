@@ -3042,7 +3042,8 @@ function pg_image_derivative_page_widths()
  * The address a panel list draws a picture's thumbnail from: its 320 px
  * derivative, as WebP for a JPEG or PNG, instead of the original a list used
  * to load for every tile. A GIF (it may move), a vector or an address that
- * already asks for a width or format stays as it is. With $frames, an MP4
+ * already asks for a width or format stays as it is, and so does a picture on
+ * another site, which makes no copies. With $frames, an MP4
  * or WebM gets its frame at that width as WebP (includes/fn/video_frame.php);
  * the caller passes it only where pg_video_list_frames() says the host reads
  * one. The JavaScript twin is thumbUrl() in view_folders.php.
@@ -3053,7 +3054,14 @@ function pg_image_derivative_page_widths()
  */
 function pg_image_panel_thumb_url($url, $frames = false)
 {
+    require_once(__DIR__ . '/fn/asset_version.php');
+
     $url = (string) $url;
+
+    if (pg_address_is_outside($url)) {
+        return $url;
+    }
+
     $fragment = '';
     $hash = strpos($url, '#');
 

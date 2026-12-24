@@ -553,7 +553,7 @@ foreach ($lines as $line) {
                         erp_withholding_label((string) $line['withholding_code'], (float) $line['withholding_rate'], false),
                         erp_money_out_currency((int) ($line['withholding_amount'] ?? 0), $currency))))) . '</div>'
                     : '') . '</td>
-            <td class="align-middle text-end" data-sort="' . (float) $line['quantity'] . '">' . h(erp_quantity_text($line['quantity'])) . '</td>
+            <td class="align-middle text-end" data-sort="' . (float) $line['quantity'] . '">' . erp_quantity_unit_html($line['quantity'], (string) $line['unit_code']) . '</td>
             <td class="align-middle text-end" data-sort="' . (int) $line['unit_price'] . '">' . $money((int) $line['unit_price']) . '</td>
             <td class="align-middle text-end" data-sort="' . (int) $discount . '">' . (($discount > 0) ? '&minus;' . $money($discount) : '') . $output_discount_note . '</td>
             <td class="align-middle text-end" data-sort="' . ((int) $line['line_total'] - $discount) . '">' . $money((int) $line['line_total'] - $discount) . '</td>
@@ -1366,6 +1366,7 @@ if (((string) $invoice['direction'] === 'sales')
                             ? '<div class="col-12 my-3"><div class="form-text">' . h(lang(array('string' => 'The last send stopped before {var:1} answered, so a draft of the document may already be there. Look on {var:1}\'s screen before sending it again.', 'vars' => $edoc_carrier_label))) . '</div></div>'
                             : '') . '
                     </div>
+                    ' . (($edoc_can_act && (($edoc_send_note = erp_edoc_invoice_send_note($invoice)) !== '')) ? '<div class="alert theme-warning d-flex align-items-start gap-3 mb-3" role="alert"><i class="bi bi-box-seam" aria-hidden="true"></i><div>' . h($edoc_send_note) . '</div></div>' : '') . '
                     ' . $output_edoc_date . '
                     ' . $output_edoc_fix . '
                     ' . (($output_edoc_log !== '')

@@ -18,6 +18,7 @@
  */
 
 include('init.php');
+pg_guest_page_language();
 
 $package = null;
 
@@ -32,7 +33,9 @@ if (is_array($package) && erp_accountant_stream($package)) {
     if (function_exists('log_activity')) {
         // No user: the audit trail shows the line as made through a link,
         // not as a scheduled job (erp_audit_actor_kind()).
-        log_activity(pg_log_lang(array('string' => 'Accountant pack for {var:1} downloaded by link.', 'vars' => erp_profit_period_title((string) $package['period_from'], (string) $package['period_to']))));
+        log_activity(pg_staff_lang(function () use ($package) {
+            return lang(array('string' => 'Accountant pack for {var:1} downloaded by link.', 'vars' => erp_profit_period_title((string) $package['period_from'], (string) $package['period_to'])));
+        }));
     }
 
     exit();
@@ -43,7 +46,7 @@ header('Content-Type: text/html; charset=utf-8');
 header('Cache-Control: no-store');
 
 echo '<!DOCTYPE html>
-<html lang="' . h(defined('SOFTWARE_LANGUAGE') ? substr((string) SOFTWARE_LANGUAGE, 0, 2) : 'en') . '">
+<html' . pg_guest_page_html_attrs() . '>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />

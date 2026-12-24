@@ -1,0 +1,383 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The way from a page only its buyers may open to the product that opens it
+ * and back: what the refusal and the sign-in page say, what a quantity of
+ * such a product gives, and the page an order's buyer came for.
+ *
+ * Loaded where it is needed (require_once), not by functions.php. A file's
+ * refusal (includes/file_access_ended.php) loads it without functions.php,
+ * so pg_order_access_sales() uses nothing beyond the modules named there but
+ * for the price, which it leaves out then.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_access_account.php');
+
+/**
+ * The products on sale that open a private folder: switched on, in stock
+ * where their stock is counted, with a product page the visitor can open. The
+ * three cheapest, so that a month does not hide the year. A folder opens with
+ * the access to one above it.
+ *
+ * @param int $folder_id
+ * @return array rows: name, price (plain text, '' where a file is refused
+ *               without the shop's modules), url
+ */
+function pg_order_access_sales($folder_id)
+{
+    $folders = pg_order_access_folder_and_above($folder_id);
+
+    if (($folders === array()) || !defined('ECOMMERCE') || !ECOMMERCE) {
+        return array();
+    }
+
+    $products = db_items(
+        "SELECT id, name, short_description, address_name, price, selection_type
+        FROM products
+        WHERE
+            (enabled = '1')
+            AND (grant_private_access = '1')
+            AND (private_folder IN (" . implode(', ', $folders) . "))
+            AND (address_name <> '')
+            AND ((inventory <> '1') OR (inventory_quantity > 0) OR (backorder = '1'))
+        ORDER BY price ASC, id ASC
+        LIMIT 3");
+
+    $page = (is_array($products) && ($products !== array())) ? (string) pg_sw_catalog_detail_page_name() : '';
+
+    if ($page === '') {
+        return array();
+    }
+
+    $priced = function_exists('pg_product_price_output') && function_exists('get_discounted_product_prices');
+    $discounted = $priced ? get_discounted_product_prices() : array();
+    $sales = array();
+
+    foreach ($products as $product) {
+        $name = trim((string) $product['short_description']);
+        $offer = $discounted[$product['id']] ?? null;
+
+        $sales[] = array(
+            'name' => ($name !== '') ? $name : (string) $product['name'],
+            'price' => ($priced && ($product['selection_type'] !== 'donation'))
+                ? pg_product_price_output($product['id'], $product['price'], $offer !== null, ($offer !== null) ? $offer : '', 'plain_text')
+                : '',
+            'url' => PATH . encode_url_path($page) . '/' . encode_url_path((string) $product['address_name']),
+        );
+    }
+
+    return $sales;
+}
+
+/**
+ * The links to those products, marked as ones a designed error page keeps
+ * (pg_sw_error_message_html()). Pure but for lang().
+ *
+ * @param array $sales pg_order_access_sales()
+ * @return string HTML, '' for none
+ */
+function pg_order_access_sales_html(array $sales)
+{
+    if ($sales === array()) {
+        return '';
+    }
+
+    $links = array();
+
+    foreach ($sales as $sale) {
+        $links[] = '<a class="pg-error-link" href="' . h($sale['url']) . '">'
+            . h($sale['name'] . (($sale['price'] !== '') ? ' · ' . $sale['price'] : '')) . '</a>';
+    }
+
+    return lang(array('string' => 'Get access: {var:1}', 'vars' => array(implode(', ', $links))));
+}
+
+/**
+ * What a signed-in visitor without access reads on a private page. Pure but
+ * for lang().
+ *
+ * @param array $sales pg_order_access_sales()
+ * @return string HTML
+ */
+function pg_order_access_refused_html(array $sales)
+{
+    return ($sales !== array())
+        ? h(lang('You need access to open this page.')) . ' ' . pg_order_access_sales_html($sales)
+        : lang('You do not have access to view this page.');
+}
+
+/**
+ * What the sign-in page says to a visitor a private page sent there. Pure
+ * but for lang().
+ *
+ * @param array $sales pg_order_access_sales()
+ * @return string HTML
+ */
+function pg_order_access_sign_in_html(array $sales)
+{
+    return ($sales !== array())
+        ? h(lang('You need access to open this page. Sign in if you already have it.')) . ' ' . pg_order_access_sales_html($sales)
+        : h(lang('Sign in to open this page.'));
+}
+
+/**
+ * What the account page says to somebody who signed in from a private page
+ * they have no access to. Pure but for lang().
+ *
+ * @param array $sales pg_order_access_sales()
+ * @return string HTML
+ */
+function pg_order_access_came_for_html(array $sales)
+{
+    return h(lang('The page you came for needs access.')) . ' ' . pg_order_access_sales_html($sales);
+}
+
+/**
+ * Leaves that sentence for the sign-in page, once however often the page was
+ * opened.
+ *
+ * @param int $folder_id the private page's folder
+ * @return void
+ */
+function pg_order_access_sign_in_notice($folder_id)
+{
+    $form = new liveform('login');
+    $notice = pg_order_access_sign_in_html(pg_order_access_sales($folder_id));
+
+    if (!in_array($notice, (array) $form->get_notices(), true)) {
+        $form->add_notice($notice);
+    }
+}
+
+/**
+ * The message about an access that ended, with the products on sale when it
+ * names no way to buy again (the access was given by hand, or its product is
+ * gone).
+ *
+ * @param string $message   pg_order_access_ended_message()
+ * @param int    $folder_id
+ * @return string HTML
+ */
+function pg_order_access_ended_way($message, $folder_id)
+{
+    if (strpos((string) $message, 'pg-error-link') !== false) {
+        return (string) $message;
+    }
+
+    return rtrim($message . ' ' . pg_order_access_sales_html(pg_order_access_sales($folder_id)));
+}
+
+/**
+ * Whether one piece of a product is all there is to buy: access without an
+ * end, which one account holds once, and nothing else a second piece would
+ * bring (goods sent, a gift card, membership days). A product whose own
+ * minimum asks for more keeps it. Pure.
+ *
+ * @param array $product grant_private_access, private_folder, private_days,
+ *                       shippable, gift_card, membership_renewal,
+ *                       minimum_quantity
+ * @return bool
+ */
+function pg_order_access_one_is_enough(array $product)
+{
+    return !empty($product['grant_private_access'])
+        && ((int) ($product['private_folder'] ?? 0) > 0)
+        && ((int) ($product['private_days'] ?? 0) <= 0)
+        && empty($product['shippable'])
+        && empty($product['gift_card'])
+        && ((int) ($product['membership_renewal'] ?? 0) <= 0)
+        && ((int) ($product['minimum_quantity'] ?? 0) <= 1);
+}
+
+/**
+ * The condition of the same products, for a query on products. Pure.
+ *
+ * @return string
+ */
+function pg_order_access_one_is_enough_sql()
+{
+    return "((products.grant_private_access = '1') AND (products.private_folder > 0) AND (products.private_days = 0)"
+        . " AND (products.shippable = '0') AND (products.gift_card = '0')"
+        . " AND ((products.membership_renewal IS NULL) OR (products.membership_renewal = 0)) AND (products.minimum_quantity <= 1))";
+}
+
+/**
+ * What the buyer reads when the quantity of such a product went back to one.
+ * Pure but for lang().
+ *
+ * @param string $name plain text
+ * @return string HTML
+ */
+function pg_order_access_one_is_enough_html($name)
+{
+    return h(lang(array('string' => '{var:1} opens for one account and has no end date, so one is enough. We have set its quantity to 1.', 'vars' => array($name))));
+}
+
+/**
+ * What a cart's quantities of timed access give: a line of more than one
+ * piece adds its days up for one account. The store API's cart answers these
+ * rows; the pages print pg_order_access_quantity_html(). Pure.
+ *
+ * @param array $lines rows: short_description, name, quantity,
+ *                     grant_private_access, private_folder, private_days,
+ *                     membership_renewal
+ * @return array rows: name, quantity, days (of one piece), kind ('access' or
+ *               'membership')
+ */
+function pg_order_access_quantity_rows(array $lines)
+{
+    $rows = array();
+
+    foreach ($lines as $line) {
+        $quantity = (int) $line['quantity'];
+        $name = trim((string) ($line['short_description'] ?? ''));
+
+        if ($quantity < 2) {
+            continue;
+        }
+
+        $access = (pg_order_access_folders(array($line)) !== array()) ? (int) ($line['private_days'] ?? 0) : 0;
+
+        foreach (array('access' => $access, 'membership' => (int) ($line['membership_renewal'] ?? 0)) as $kind => $days) {
+            if ($days > 0) {
+                $rows[] = array(
+                    'name' => ($name !== '') ? $name : (string) ($line['name'] ?? ''),
+                    'quantity' => $quantity,
+                    'days' => $days,
+                    'kind' => $kind,
+                );
+            }
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * Those rows as an alert of the cart and the checkout. Printed directly, as
+ * pg_order_access_checkout_line() is. Pure but for lang() and the site's
+ * number format.
+ *
+ * @param array $rows pg_order_access_quantity_rows()
+ * @return string HTML, '' for none
+ */
+function pg_order_access_quantity_html(array $rows)
+{
+    if ($rows === array()) {
+        return '';
+    }
+
+    $lines = array();
+
+    foreach ($rows as $row) {
+        $vars = array($row['name'], pg_format_number($row['quantity'], 0), pg_format_number($row['days'], 0));
+
+        $lines[] = '<div>' . h(($row['kind'] === 'membership')
+            ? lang(array('string' => '{var:1}: {var:2} × {var:3} days of membership for one account', 'vars' => $vars))
+            : lang(array('string' => '{var:1}: {var:2} × {var:3} days for one account', 'vars' => $vars))) . '</div>';
+    }
+
+    return '<div class="alert alert-info pg-order-access-quantity" role="status">' /* @pg-site-output */
+        . implode('', $lines) . '</div>';
+}
+
+/**
+ * The alert for a cart.
+ *
+ * @param int $order_id the cart's order
+ * @return string HTML, '' for none
+ */
+function pg_order_access_quantity_line($order_id)
+{
+    if ((int) $order_id <= 0) {
+        return '';
+    }
+
+    $lines = db_items(
+        "SELECT
+            order_items.quantity,
+            products.name,
+            products.short_description,
+            products.grant_private_access,
+            products.private_folder,
+            products.private_days,
+            products.membership_renewal
+        FROM order_items
+        INNER JOIN products ON products.id = order_items.product_id
+        WHERE
+            (order_items.order_id = '" . (int) $order_id . "')
+            AND (order_items.quantity > 1)
+            AND ((products.private_days > 0) OR (products.membership_renewal > 0))" . pg_order_item_active_sql() . "
+        ORDER BY order_items.id ASC");
+
+    return pg_order_access_quantity_html(pg_order_access_quantity_rows(is_array($lines) ? $lines : array()));
+}
+
+/**
+ * The page the buyer of an order was refused at before the order opened it,
+ * '' for none: only for the visit that placed the order, only when the order
+ * sold what the page asked for, and only while the visitor may open it.
+ *
+ * @param int $order_id
+ * @return string address
+ */
+function pg_order_access_way_back($order_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_button.php');
+
+    $order_id = (int) $order_id;
+    $refused = pg_sign_in_refused_notes();
+
+    if (($order_id <= 0) || ($refused === array()) || ((int) ($_SESSION['ecommerce']['completed_order_id'] ?? 0) !== $order_id)) {
+        return '';
+    }
+
+    $lines = pg_order_access_cart_lines($order_id);
+
+    if ($lines === array()) {
+        return '';
+    }
+
+    $sold = pg_order_access_folders($lines);
+    $membership = pg_order_access_membership_units($lines) > 0;
+
+    foreach (array_reverse($refused, true) as $url => $note) {
+        $folder_id = (int) ($note['folder'] ?? 0);
+
+        if ($folder_id <= 0) {
+            continue;
+        }
+
+        $opened = (array_intersect(pg_order_access_folder_and_above($folder_id), $sold) !== array())
+            || ($membership && (get_access_control_type($folder_id) === 'membership'));
+
+        if ($opened && check_view_access($folder_id)) {
+            return pg_local_return_address((string) $url);
+        }
+    }
+
+    return '';
+}
+
+/**
+ * The link to that page. Pure but for lang().
+ *
+ * @param string $url
+ * @return string HTML, '' for no page
+ */
+function pg_order_access_way_back_html($url)
+{
+    return ((string) $url === '')
+        ? ''
+        : '<a class="pg-order-access-return" href="' . h($url) . '">' . h(lang('Open the page you came for')) . '</a>';
+}

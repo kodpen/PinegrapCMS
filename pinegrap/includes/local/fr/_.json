@@ -1454,6 +1454,7 @@
     "{var:1} finished a task you created": "{var:1} a terminé une tâche que vous avez créée",
     "{var:1} finished earlier": "{var:1} terminées plus tôt",
     "{var:1} finished order(s) of this period are not worked out yet; the general job adds them within the hour.": "{var:1} commande(s) terminée(s) de cette période ne sont pas encore calculées ; la tâche générale les ajoute dans l’heure.",
+    "{var:1} finished tasks match": "{var:1} tâches terminées correspondent",
     "{var:1} finished this week": "{var:1} terminées cette semaine",
     "{var:1} fixed": "{var:1} corrigé(s)",
     "{var:1} flow(s) running now": "{var:1} scénario(s) en cours d’exécution",

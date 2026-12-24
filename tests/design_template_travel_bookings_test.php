@@ -169,7 +169,7 @@ function test_travel_bookings_record_and_mail()
 		}
 	}
 	foreach (array('search_fields') as $f) {
-		foreach ($d['widgets']['staff_bookings_list']['config'][$f] as $name) pg_assert_true(in_array($name, $fields, true), "the staff search reads $name");
+		foreach ($d['widgets']['staff_bookings_list']['config'][$f] as $name) pg_assert_true($name === 'reference_code' || in_array($name, $fields, true), "the staff search reads $name");
 	}
 	$json = json_encode($d['widgets']['booking_detail']['tree']);
 	pg_assert_contains('"eo_visible_if":"record_found"', $json, 'the record');

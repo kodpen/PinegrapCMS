@@ -123,7 +123,7 @@ if ($state === 'open') {
         // The same figures the panel's quote prints for the line.
         $amounts = erp_quote_line_amounts($line);
         $rows .= '<tr><td>' . h((string) $line['description']) . erp_line_code_html($codes[(int) ($line['product_id'] ?? 0)] ?? '', $line['description'], 'pg-cart-quote-code') . '</td>'
-            . '<td class="text-end" data-label="' . h($labels['quantity']) . '">' . h(erp_quantity_text($line['quantity'])) . '</td>'
+            . '<td class="text-end" data-label="' . h($labels['quantity']) . '"><span>' . erp_quantity_unit_html($line['quantity'], (string) ($line['unit_code'] ?? '')) . '</span></td>'
             . '<td class="text-end" data-label="' . h($labels['price']) . '">' . $money($line['unit_price']) . '</td>'
             . '<td class="text-end" data-label="' . h($labels['discount']) . '">' . (($amounts['discount'] > 0) ? $money($amounts['discount']) : '') . '</td>'
             . '<td class="text-end" data-label="' . h($labels['tax']) . '">' . h(erp_percent_text($amounts['tax_rate']) . (($amounts['tax2_rate'] > 0) ? (' + ' . erp_percent_text($amounts['tax2_rate'])) : '')) . '</td>'

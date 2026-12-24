@@ -538,7 +538,8 @@ function ws_message_ref_search_rows($refs, $ids, $limit)
  * @param array  $viewer
  * @param string $query
  * @param int    $channel_id
- * @return array[] rows shaped as the `message` of ws_message_refs_resolve()
+ * @return array[] rows shaped as the `message` of ws_message_refs_resolve(),
+ *                 with marks where words were looked for
  */
 function ws_message_ref_search($viewer, $query, $channel_id)
 {
@@ -578,7 +579,14 @@ function ws_message_ref_search($viewer, $query, $channel_id)
 
     $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
 
-    return empty($ids) ? array() : ws_message_ref_search_rows(ws_message_refs_resolve($viewer, $ids), $ids, $limit);
+    $rows = empty($ids) ? array() : ws_message_ref_search_rows(ws_message_refs_resolve($viewer, $ids), $ids, $limit);
+
+    // What the list marks in the rows found by words (ws_search_marks()).
+    foreach (($ask['by'] === 'words') ? array_keys($rows) : array() as $index) {
+        $rows[$index]['marks'] = ws_search_marks($ask['words']);
+    }
+
+    return $rows;
 }
 
 /**

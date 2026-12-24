@@ -194,7 +194,7 @@ function test_pharmacy_requests_widgets_read_their_form()
 				}
 			}
 			pg_assert_true($read >= 3, "$key reads the request");
-			foreach ($w[$key]['config']['search_fields'] ?? array() as $s) pg_assert_true(in_array($s, $forms[$form], true), "$key: search field $s");
+			foreach ($w[$key]['config']['search_fields'] ?? array() as $s) pg_assert_true($s === 'reference_code' || in_array($s, $forms[$form], true), "$key: search field $s");
 		}
 	}
 	pg_assert_same('submitter_only', $w['prescription_detail']['config']['access_control'], 'the customer\'s own request');

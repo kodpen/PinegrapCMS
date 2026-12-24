@@ -451,7 +451,7 @@ $quote_list = function ($page_key, $staff, $empty) use ($widget_root, $el, $loop
     if ($staff) {
         $config += array(
             'search_enabled' => true,
-            'search_fields'  => array('first_name', 'last_name', 'company', 'email', 'service', 'location', 'status'),
+            'search_fields'  => array('first_name', 'last_name', 'company', 'email', 'service', 'location', 'status', 'reference_code'),
             'search_width'   => 'half',
             'search_label'   => lang('Search by client, company, service, location or status...'),
         );
