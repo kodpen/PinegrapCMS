@@ -2776,7 +2776,7 @@ function api_form_answer_format_refusal($field, $value) {
 
 		case 'text box':
 
-			return pg_cf_video_refused($field, $value) ? lang(array('string' => 'The answer to {var:1} is not the address of a YouTube or Vimeo video.', 'vars' => $name)) : '';
+			return pg_cf_video_refused($field, $value) ? lang(array('string' => 'The answer to {var:1} is not the address of a video of these services: {var:2}.', 'vars' => array($name, implode(', ', array_keys(pg_video_services()))))) : '';
 
 	}
 

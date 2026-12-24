@@ -545,6 +545,9 @@ function pg_sw_apply_tokens($template, $row, $custom = array(), $extra = array()
         if ($type === 'signature' && $data !== '') {
             $data    = pg_sw_signature_output($data, pg_sw_token_wants_text($template, $whole_string));
             $filters = null;
+        } elseif ($type === 'video player') {
+            $data    = pg_sw_player_output($custom[$name], $custom, pg_sw_token_wants_text($template, $whole_string));
+            $filters = null;
         } else {
             $data = prepare_form_data_for_output($data, $type, $prepare_for_html, $date_format);
         }
@@ -1128,6 +1131,9 @@ function pg_sw_sweep_tokens($html)
 // the same identifiers with pg_sw_file_name_suffix() added (cv__file_name),
 // unless the form has a field of that very name.
 //
+// A video field's value is the address as written; its player stands beside
+// it with pg_sw_player_suffix() added (video__player, record_video_update.php).
+//
 // A signature is a file too, but it is there to be seen: its value is the
 // file's name and its type stays, and pg_sw_apply_tokens() prints the picture.
 // Two signatures under one label are joined like other values; a signature
@@ -1136,6 +1142,8 @@ function pg_sw_index_form_data($data_rows)
 {
     $index = array();
     $file_names = array();
+    $players = array();
+    $titles = array();
     if (!is_array($data_rows)) return $index;
 
     foreach ($data_rows as $data_row) {
@@ -1174,8 +1182,15 @@ function pg_sw_index_form_data($data_rows)
         // the data row's copy of it are usually the same word, and without
         // this the value was appended to itself ("Başlık, Başlık").
         $keys = array_unique(array_map(function ($k) { return mb_strtolower(trim($k), 'UTF-8'); }, $keys));
+        if (isset($data_row['field_rss']) && $data_row['field_rss'] === 'title' && !isset($titles[$form_id])) $titles[$form_id] = (string)reset($keys);
+        $is_video = !empty($data_row['field_rules'])
+            && pg_cf_field_kind(array('type' => $type, 'rules' => $data_row['field_rules']))['is'] === 'video';
         foreach ($keys as $key) {
             if ($key === '') continue;
+            if ($is_video) {
+                $players[$form_id][$key . pg_sw_player_suffix()] = array('data' => $value, 'type' => 'video player', 'wysiwyg' => 0, 'translate' => 0,
+                    'form_id' => $form_id, 'label' => isset($data_row['field_label']) ? (string)$data_row['field_label'] : '');
+            }
             if ($file_name !== '') $file_names[$form_id][$key . pg_sw_file_name_suffix()][] = $file_name;
             if (isset($index[$form_id][$key]) && $index[$form_id][$key]['data'] !== '') {
                 $signed = ($type === 'signature') + ($index[$form_id][$key]['type'] === 'signature');
@@ -1199,6 +1214,13 @@ function pg_sw_index_form_data($data_rows)
         foreach ($names as $key => $list) {
             if (isset($index[$form_id][$key])) continue;
             $index[$form_id][$key] = array('data' => implode(', ', $list), 'type' => '', 'wysiwyg' => 0, 'translate' => 0);
+        }
+    }
+
+    foreach ($players as $form_id => $entries) {
+        foreach ($entries as $key => $entry) {
+            if (isset($index[$form_id][$key])) continue;
+            $index[$form_id][$key] = $entry + array('title_key' => isset($titles[$form_id]) ? $titles[$form_id] : '');
         }
     }
 
@@ -2711,7 +2733,9 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
             form_fields.label   AS field_label,
             form_fields.type    AS field_type,
             form_fields.wysiwyg AS field_wysiwyg,
-            form_fields.office_use_only AS field_office_use,"
+            form_fields.office_use_only AS field_office_use,
+            form_fields.rss_field AS field_rss,"
+            . (pg_schema_has('form_fields', 'rules') ? " form_fields.rules AS field_rules," : "")
             . (pg_schema_has('form_fields', 'translate_values') ? " form_fields.translate_values AS field_translate," : "") . "
             files.name          AS file_name
          FROM form_data
@@ -2719,6 +2743,8 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
          LEFT JOIN files       ON form_data.file_id       = files.id
          WHERE form_data.form_id IN ($form_ids_str)"
     );
+    // An update time that does not count reads as empty.
+    $data_rows = pg_record_update_rows((array)$data_rows);
     // The rows of the lists inside each record (a field's values, the
     // attachments), drawn by the finish pass for the records shown here.
     pg_sw_list_publish('form_record', $data_rows, array('translate' => !empty($cfg['translate_records'])));
@@ -4385,6 +4411,7 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
                 form_fields.office_use_only AS field_office_use,
                 form_fields.rss_field AS field_rss,
                 form_fields.contact_field AS field_contact,"
+                . (pg_schema_has('form_fields', 'rules') ? " form_fields.rules AS field_rules," : "")
                 . (pg_schema_has('form_fields', 'translate_values') ? " form_fields.translate_values AS field_translate," : "") . "
                 files.name          AS file_name
              FROM form_data
@@ -4392,6 +4419,8 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
              LEFT JOIN files       ON form_data.file_id       = files.id
              WHERE form_data.form_id = '" . (int)$form_row['id'] . "'"
         );
+        // An update time that does not count reads as empty.
+        $data_rows = pg_record_update_rows((array)$data_rows);
         // A real customer's e-mail, phone and address are masked in a
         // Preview drawn for a signed-in visitor.
         if (pg_preview_as_viewer()['signed_in'] && pg_preview_as_viewer()['preview']) {

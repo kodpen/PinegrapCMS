@@ -1468,9 +1468,7 @@ function test_news_article_carries_a_video()
 		$players = _test_news_bound($widget['tree'], 'video__player');
 		pg_assert_same($key === 'blog_post' ? 1 : 0, count($players), $key . ' player');
 		foreach ($players as $n) {
-			foreach (array('ratio', 'ratio-16x9', 'pg-hide-if-empty') as $class) {
-				pg_assert_true(in_array($class, explode(' ', $n['props']['cssClass']), true), 'the player\'s box has ' . $class);
-			}
+			pg_assert_true(in_array('pg-hide-if-empty', explode(' ', $n['props']['cssClass']), true), 'the box leaves without a video');
 		}
 	}
 

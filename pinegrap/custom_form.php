@@ -572,6 +572,15 @@ foreach ($fields as $field_key => $field) {
             }
         }
 
+        // A video field takes the address of a video of the known services.
+        if ($liveform->check_field_error($field['id']) == false) {
+            $video_error = pg_cf_video_error($field, $liveform->get_field_value($field['id']));
+
+            if ($video_error !== null) {
+                $liveform->mark_error($field['id'], $video_error);
+            }
+        }
+
         // The field's visitor rules: a date not before today, a field required
         // for some answers of another. Checked here only; staff editing a
         // submission in the panel, the API and MCP are not held to them.

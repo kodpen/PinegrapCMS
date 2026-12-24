@@ -2219,7 +2219,7 @@
     "Please enter at most 3650 days.": "Lütfen en fazla 3650 gün girin.",
     "Please enter information for your new administrator user account.": "Lütfen yeni yönetici kullanıcı hesabınız için bilgileri girin.",
     "Please enter keyword(s) or phrase to search.": "Lütfen aramak için anahtar kelime(ler) veya ifade girin.",
-    "Please enter the address of a YouTube or Vimeo video for {var:1}, as your browser shows it.": "Lütfen {var:1} için bir YouTube veya Vimeo videosunun adresini tarayıcınızda göründüğü gibi girin.",
+    "Please enter the address of a video for {var:1}, as your browser shows it. These services are taken: {var:2}.": "Lütfen {var:1} için bir videonun adresini tarayıcınızda göründüğü gibi girin. Kabul edilen hizmetler: {var:2}.",
     "Please enter the administrator password again.": "Lütfen yönetici parolasını yeniden girin.",
     "Please enter the date and time to send at.": "Lütfen gönderim tarihini ve saatini girin.",
     "Please enter the date the document is valid until, today or later.": "Lütfen belgenin geçerli olduğu son tarihi girin; bugün ya da sonrası olmalı.",

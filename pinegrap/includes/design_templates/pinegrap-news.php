@@ -24,8 +24,8 @@
  * Status is "Live on the site" and its publication time is set and has come:
  * every public list and the article page carry those three filters ($live).
  * Its "Updated at" field, filled for a change worth telling, shows beside
- * the publication time; its "Video address" field draws the video's player
- * on the article page (includes/fn/record_video_update.php).
+ * the publication time; its "Video" field, an address, puts the video's
+ * play button on the article page (includes/fn/record_video_update.php).
  *
  * The look ships in the template's User Styles: a few of the ready-made
  * blocks' rules (pg_design_template_user_styles()) and the template's own
@@ -1191,10 +1191,11 @@ $record_words = function ($label, $sample, $token) use ($el, $para, $bind) {
         $el('div', 'pg-field-value', lang('Value'), array(), array_merge(array('text' => $sample), $bind($token))),
     ));
 };
-// The player of the record's video, in a box that keeps the picture's
-// proportion at every width; gone without a video.
+// The record's video: a play button of the player's size (16:9 at every
+// width), which puts the service's player there when it is pressed; gone
+// without a video.
 $video_player = function ($class) use ($el, $bind) {
-    return $el('div', trim('ratio ratio-16x9 rounded overflow-hidden pg-hide-if-empty ' . $class), lang('Video'), array(), array_merge(
+    return $el('div', trim('rounded overflow-hidden pg-hide-if-empty ' . $class), lang('Video'), array(), array_merge(
         array('text' => lang('The video plays here.')), $bind('video__player')));
 };
 // The name of whoever sent the contact form.
@@ -2482,7 +2483,7 @@ $pages[] = array(
                                 $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('Tips and contact messages belong to the public folder. Editors read tips and open their attachments on this page; to open a tip in the control panel or to answer messages in the inbox, an editor also needs the public folder ticked, which lets them change the public pages too.'))),
                                 $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('To publish: open the article, press Change Status, choose "Live on the site" and a publication time, save, then write a message under the article. That message is the e-mail the author gets.'))),
                                 $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('To tell readers that a live article changed, fill in "Updated at" under Change Status: the article and the lists show it beside the publication time, and search engines read it as the date of the change. A corrected comma needs none.'))),
-                                $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('A video goes into "Video address", as the address of its YouTube or Vimeo page. A player pasted into the text is not printed.'))),
+                                $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('A video goes into the "Video" field, as the address of its YouTube or Vimeo page. A player pasted into the text is not printed. Watch the video before you set the article live.'))),
                                 $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('Before you set an article live, check its text and the name on the byline: the byline decides which writer\'s page and feed the article joins.'))),
                                 $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('The newest Lead Story is the large one on the front page.'))),
                                 $el('li', 'mb-2', lang('Note'), array(), array('text' => lang('If you rename a status in the control panel, change the list filters with it; otherwise articles leave the site.'))),
@@ -3234,7 +3235,7 @@ $widgets = array(
                                 $record_words(lang('Summary'), lang('Planting begins in the neighborhoods with the least shade, and residents can ask for a tree in front of their home.'), 'summary'),
                                 $record_words(lang('A note for the editors'), lang('I can add a photo of the council vote if you need one.'), 'note_to_editors'),
                                 // The address alone: the player waits for the live article.
-                                $record_words(lang('Video address'), 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', 'video'),
+                                $record_words(lang('Video'), 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', 'video'),
                                 $record_words(lang('Correction'), lang('An earlier version of this article gave the wrong month for the survey\'s start.'), 'correction'),
                                 $para(lang('Article text'), 'small fw-semibold text-body-secondary mb-2'),
                                 $el('div', 'pn-body mw-100 p-4 border mb-4', lang('Article text'), array(), array_merge(
@@ -4187,9 +4188,9 @@ $widgets['article_form'] = array(
             $field('nw-credit', lang('Photo credit'), $input('nw-credit', 'text', 'image_credit', 'off', false, array(), array('placeholder' => lang('Who took the photo')))),
         )),
         $fieldset(lang('Video'), array(
-            $field_help('nw-video', lang('Video address (optional)'), $input('nw-video', 'text', 'video', 'off', false,
+            $field_help('nw-video', lang('Video'), $input('nw-video', 'text', 'video', 'off', false,
                 array('rules' => array('kind' => array('is' => 'video'))), array('inputmode' => 'url')),
-                lang('A YouTube or Vimeo video: paste its address as your browser shows it. The video plays in the article, under the photo.')),
+                lang('Optional. Paste the address of a YouTube or Vimeo video as your browser shows it. It plays in the article, under the photo.')),
         )),
         $fieldset(lang('About you'), array(
             $field('nw-byline', lang('Name on the byline'), $input('nw-byline', 'text', 'byline', 'name', true, array(), array('placeholder' => lang('Your name as readers see it')))),

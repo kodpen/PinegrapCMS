@@ -12,10 +12,12 @@
 // (custom_form_kind.php) that change what a record's page prints.
 //
 // `video`   on a text box: the address of a YouTube or Vimeo video. A save
-//           refuses any other address, and <field>__player prints the
-//           service's own player. The player is built here from the video's
-//           id, never from the text that was typed, so no address a person
-//           writes becomes a frame of the page.
+//           refuses any other address, and <field>__player prints a play
+//           button; only its press puts the service's own player there, so
+//           nothing of another site loads before the visitor asks for it.
+//           The player's address is built here from the video's id, never
+//           from the text that was typed, so no address a person writes
+//           becomes a frame of the page.
 // `updated` on a date and time: when the record was updated, filled by hand
 //           for a change worth telling. It counts only once it has come and
 //           only when it is later than the field its `after` names (the
@@ -26,14 +28,33 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The video an address names, or null when it is no address of a YouTube or
- * Vimeo video. Takes the forms the two services give: the address bar, Share,
- * Shorts, a live stream, an unlisted Vimeo video, a player's own address,
- * with or without https://. The start time of the address is kept. Pure.
+ * The services a video field takes, the one list of them: name =>
+ * 'hosts' (without www., m. or music.) and 'read', which gives the parts of
+ * an address ('host', 'path' => its segments, 'query', 'hash' => its
+ * parameters) as array('id', 'player', 'page'), or null when it names no
+ * video. A new service is a row here.
+ *
+ * @return array
+ */
+function pg_video_services()
+{
+    return array(
+        'YouTube' => array('hosts' => array('youtube.com', 'youtube-nocookie.com', 'youtu.be'), 'read' => 'pg_video_read_youtube'),
+        'Vimeo'   => array('hosts' => array('vimeo.com', 'player.vimeo.com'), 'read' => 'pg_video_read_vimeo'),
+    );
+}
+
+/**
+ * The video an address names, or null when it is no video's address of the
+ * services taken (pg_video_services()). Takes the forms a service gives: the
+ * address bar, Share, Shorts, a live stream, an unlisted Vimeo video, a
+ * player's own address, with or without https://. The start time of the
+ * address is kept. Pure.
  *
  * @param mixed $address
- * @return array|null 'service' => YouTube|Vimeo, 'id', 'player' => the
- *                    address of the service's privacy-friendly player
+ * @return array|null 'service' => its name, 'id', 'player' => the address of
+ *                    the service's privacy-friendly player, 'page' => the
+ *                    video's own page
  */
 function pg_video_address($address)
 {
@@ -47,54 +68,63 @@ function pg_video_address($address)
         return null;
     }
 
-    $host  = preg_replace('/^(?:www|m|music)\./', '', strtolower($parts['host']));
-    $path  = array_values(array_filter(explode('/', isset($parts['path']) ? $parts['path'] : ''), 'strlen'));
-    $query = array();
-    parse_str(isset($parts['query']) ? $parts['query'] : '', $query);
-    $hash = array();
-    parse_str(isset($parts['fragment']) ? $parts['fragment'] : '', $hash);
-    $given = function ($from, $key) {
-        return (isset($from[$key]) && is_string($from[$key])) ? $from[$key] : '';
-    };
-
-    if (in_array($host, array('youtube.com', 'youtube-nocookie.com', 'youtu.be'), true)) {
-        $first = isset($path[0]) ? strtolower($path[0]) : '';
-        if ($host === 'youtu.be') {
-            $id = isset($path[0]) ? $path[0] : '';
-        } elseif (in_array($first, array('embed', 'shorts', 'live', 'v', 'e'), true)) {
-            $id = isset($path[1]) ? $path[1] : '';
-        } elseif ($first === 'watch') {
-            $id = isset($path[1]) ? $path[1] : $given($query, 'v');
-        } else {
-            $id = '';
-        }
-        // A video's id is 11 characters; "videoseries" is the player of a list.
-        if (!preg_match('/^[A-Za-z0-9_-]{11}$/', $id) || $id === 'videoseries') return null;
-
-        $start = 0;
-        foreach (array($given($query, 't'), $given($query, 'start'), $given($hash, 't')) as $time) {
-            if ($start === 0) $start = pg_video_start_seconds($time);
-        }
-        return array('service' => 'YouTube', 'id' => $id,
-            'player' => 'https://www.youtube-nocookie.com/embed/' . $id . '?rel=0' . ($start > 0 ? '&start=' . $start : ''));
+    $given = array(
+        'host' => preg_replace('/^(?:www|m|music)\./', '', strtolower($parts['host'])),
+        'path' => array_values(array_filter(explode('/', isset($parts['path']) ? $parts['path'] : ''), 'strlen')),
+    );
+    foreach (array('query' => 'query', 'fragment' => 'hash') as $part => $name) {
+        parse_str(isset($parts[$part]) ? $parts[$part] : '', $values);
+        $given[$name] = array_filter($values, 'is_string');
     }
 
-    if ($host === 'vimeo.com' || $host === 'player.vimeo.com') {
-        // The video's number stands alone or last after the place it was
-        // opened from: /channels/<name>/<id>, /groups/<name>/videos/<id>,
-        // /showcase/<id>/video/<id>, /video/<id>, /manage/videos/<id>.
-        if (!preg_match('#^(?:(?:channels/[^/]+|ondemand/[^/]+|groups/[^/]+/videos|(?:showcase|album)/[0-9]+/video|video|videos|manage/videos)/)?([0-9]{1,15})(?:/([0-9a-f]{6,40}))?$#i', implode('/', $path), $m)) {
-            return null;
-        }
-        // An unlisted video plays only with the key of its address.
-        $key = isset($m[2]) ? $m[2] : $given($query, 'h');
-        if (!preg_match('/^[0-9a-f]{6,40}$/i', $key)) $key = '';
-        $start = pg_video_start_seconds($given($hash, 't'));
-        return array('service' => 'Vimeo', 'id' => $m[1],
-            'player' => 'https://player.vimeo.com/video/' . $m[1] . '?' . ($key !== '' ? 'h=' . $key . '&' : '') . 'dnt=1' . ($start > 0 ? '#t=' . $start . 's' : ''));
+    foreach (pg_video_services() as $name => $service) {
+        if (!in_array($given['host'], $service['hosts'], true)) continue;
+        $video = call_user_func($service['read'], $given);
+        return ($video === null) ? null : array('service' => $name) + $video;
     }
-
     return null;
+}
+
+// A YouTube address read (pg_video_services()).
+function pg_video_read_youtube($given)
+{
+    $path  = $given['path'];
+    $first = isset($path[0]) ? strtolower($path[0]) : '';
+    $id    = '';
+    if ($given['host'] === 'youtu.be') {
+        $id = isset($path[0]) ? $path[0] : '';
+    } elseif (in_array($first, array('embed', 'shorts', 'live', 'v', 'e'), true)) {
+        $id = isset($path[1]) ? $path[1] : '';
+    } elseif ($first === 'watch') {
+        $id = isset($path[1]) ? $path[1] : (isset($given['query']['v']) ? $given['query']['v'] : '');
+    }
+    // A video's id is 11 characters; "videoseries" is the player of a list.
+    if (!preg_match('/^[A-Za-z0-9_-]{11}$/', $id) || $id === 'videoseries') return null;
+
+    $start = 0;
+    foreach (array(array('query', 't'), array('query', 'start'), array('hash', 't')) as $at) {
+        if ($start === 0 && isset($given[$at[0]][$at[1]])) $start = pg_video_start_seconds($given[$at[0]][$at[1]]);
+    }
+    return array('id' => $id,
+        'player' => 'https://www.youtube-nocookie.com/embed/' . $id . '?rel=0' . ($start > 0 ? '&start=' . $start : ''),
+        'page'   => 'https://www.youtube.com/watch?v=' . $id);
+}
+
+// A Vimeo address read (pg_video_services()). The video's number stands
+// alone or last after the place it was opened from: /channels/<name>/<id>,
+// /groups/<name>/videos/<id>, /showcase/<id>/video/<id>, /video/<id>.
+function pg_video_read_vimeo($given)
+{
+    if (!preg_match('#^(?:(?:channels/[^/]+|ondemand/[^/]+|groups/[^/]+/videos|(?:showcase|album)/[0-9]+/video|video|videos|manage/videos)/)?([0-9]{1,15})(?:/([0-9a-f]{6,40}))?$#i', implode('/', $given['path']), $m)) {
+        return null;
+    }
+    // An unlisted video plays only with the key of its address.
+    $key = isset($m[2]) ? $m[2] : (isset($given['query']['h']) ? $given['query']['h'] : '');
+    if (!preg_match('/^[0-9a-f]{6,40}$/i', $key)) $key = '';
+    $start = pg_video_start_seconds(isset($given['hash']['t']) ? $given['hash']['t'] : '');
+    return array('id' => $m[1],
+        'player' => 'https://player.vimeo.com/video/' . $m[1] . '?' . ($key !== '' ? 'h=' . $key . '&' : '') . 'dnt=1' . ($start > 0 ? '#t=' . $start . 's' : ''),
+        'page'   => 'https://vimeo.com/' . $m[1] . ($key !== '' ? '/' . $key : ''));
 }
 
 /**
@@ -113,31 +143,55 @@ function pg_video_start_seconds($time)
 }
 
 /**
- * The player of a video address, '' when it names no video. Nothing plays
- * before the visitor presses it, the frame waits until it is near the screen,
- * and it takes the size of the box it stands in (Bootstrap's `ratio`). It
- * carries no cookie mark, like the starter design's players: the notice holds
- * known players by its own rule. Pure.
+ * What stands for a video on a page, '' when the address names none: a
+ * button of the player's size (Bootstrap's 16:9 ratio) with the field's label
+ * and the service's name, over the record's own picture. Its press puts the
+ * service's player in its place and starts it; before that nothing is asked
+ * of the service, no picture either. Without scripts it is a link to the
+ * video's page.
  *
  * @param mixed  $address
- * @param string $title the frame's name for a screen reader, plain text
- * @return string
+ * @param string $label   the video field's label, plain text
+ * @param string $title   the record's title, plain text: names the player
+ * @param string $picture the address of the record's picture, '' for none
+ * @return string HTML
  */
-function pg_video_player_html($address, $title = '')
+function pg_video_player_html($address, $label = '', $title = '', $picture = '')
 {
     $video = pg_video_address($address);
     if ($video === null) return '';
+    $label = (trim((string)$label) !== '') ? trim((string)$label) : lang('Video');
     $title = trim((string)$title);
-    // YouTube's player asks which site shows it and stays dark without it.
-    $html = '<iframe src="' . h($video['player']) . '" title="' . h($title !== '' ? $title : $video['service'])
-          . '" allow="fullscreen; picture-in-picture; encrypted-media" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin"></iframe>';
+
+    // The visitor's press is what starts it.
+    $player = preg_replace('/(?=#|$)/', '&autoplay=1', $video['player'], 1);
+    $html = '<div class="ratio ratio-16x9">'
+          . '<button type="button" class="btn btn-dark border-0 rounded-0 p-0 overflow-hidden" data-pg-play="' . h($player) . '" data-pg-play-title="' . h($title !== '' ? $title : $label) . '">'
+          . ($picture !== '' ? '<img src="' . h($picture) . '" alt="" loading="lazy" class="position-absolute top-0 start-0 w-100 h-100 object-fit-cover">' : '')
+          . '<span class="position-absolute top-50 start-50 translate-middle d-inline-flex align-items-center gap-2 px-3 py-2 rounded-pill bg-black text-white text-nowrap mw-100">'
+          . '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true" class="flex-shrink-0"><path d="M4 2.5v11l9-5.5z"/></svg>'
+          . '<span class="text-truncate">' . h($label) . '</span><span class="small">' . h($video['service']) . '</span></span></button>'
+          . '<noscript><a class="d-flex align-items-center justify-content-center w-100 h-100 bg-black text-white" href="' . h($video['page']) . '">' . h($label) . ' (' . h($video['service']) . ')</a></noscript>'
+          . pg_video_player_script() . '</div>';
     // A title's carets must not read as a token of the template.
     return str_replace('^', '&#94;', $html);
 }
 
+// The script of the play button: one listener a page, however many videos.
+function pg_video_player_script()
+{
+    return '<script>if(!window.pgVideoPlay){window.pgVideoPlay=1;document.addEventListener("click",function(e){'
+         . 'var b=e.target.closest?e.target.closest("button[data-pg-play]"):null;if(!b)return;'
+         . 'var f=document.createElement("iframe");f.title=b.getAttribute("data-pg-play-title");'
+         . 'f.allow="autoplay; fullscreen; picture-in-picture; encrypted-media";f.allowFullscreen=true;'
+         // YouTube's player asks which site shows it and stays dark without it.
+         . 'f.referrerPolicy="strict-origin-when-cross-origin";f.src=b.getAttribute("data-pg-play");'
+         . 'b.parentNode.replaceChild(f,b);f.focus();});}</script>';
+}
+
 /**
  * Whether an answer is refused by a video field: it is filled and names no
- * YouTube or Vimeo video. Never for a field of another kind.
+ * video of the services taken. Never for a field of another kind.
  *
  * @param array $field form_fields row: id, type; its rules are read when the
  *                     row does not carry them
@@ -169,7 +223,8 @@ function pg_cf_video_error($field, $value)
     if (!pg_cf_video_refused($field, $value)) return null;
     $label = (isset($field['label']) && (string)$field['label'] !== '') ? (string)$field['label'] : (string)(isset($field['name']) ? $field['name'] : '');
     if (function_exists('pg_tr_label')) $label = pg_tr_label($label);
-    return lang(array('string' => 'Please enter the address of a YouTube or Vimeo video for {var:1}, as your browser shows it.', 'vars' => h($label)));
+    return lang(array('string' => 'Please enter the address of a video for {var:1}, as your browser shows it. These services are taken: {var:2}.',
+        'vars' => array(h($label), h(implode(', ', array_keys(pg_video_services()))))));
 }
 
 /**
@@ -253,12 +308,14 @@ function pg_sw_player_suffix()
 }
 
 /**
- * What <field>__player prints for one record: the player, named by the
- * record's title; its address alone where markup cannot stand (an attribute,
- * a condition); '' without a video.
+ * What <field>__player prints for one record: the video's play button
+ * (pg_video_player_html()) over the record's share picture; the player's
+ * address alone where markup cannot stand (an attribute, a condition); ''
+ * without a video.
  *
  * @param array $entry   the record's value (pg_sw_index_form_data()): data,
- *                       title_key (the identifier of the title field)
+ *                       label, form_id, title_key (the identifier of the
+ *                       title field)
  * @param array $custom  the record's values, translated for the page
  * @param bool  $as_text
  * @return string HTML
@@ -268,6 +325,16 @@ function pg_sw_player_output($entry, $custom, $as_text)
     $video = pg_video_address(isset($entry['data']) ? $entry['data'] : '');
     if ($video === null) return '';
     if ($as_text) return h($video['player']);
-    $key = isset($entry['title_key']) ? (string)$entry['title_key'] : '';
-    return pg_video_player_html($entry['data'], ($key !== '' && isset($custom[$key]['data'])) ? (string)$custom[$key]['data'] : '');
+
+    $key   = isset($entry['title_key']) ? (string)$entry['title_key'] : '';
+    $title = ($key !== '' && isset($custom[$key]['data'])) ? (string)$custom[$key]['data'] : '';
+    $label = isset($entry['label']) ? (string)$entry['label'] : '';
+    if (function_exists('pg_tr_label')) $label = pg_tr_label($label);
+
+    $picture = null;
+    if (!empty($entry['form_id'])) {
+        $page_id = (int)db_value("SELECT page_id FROM forms WHERE id = '" . (int)$entry['form_id'] . "'");
+        $picture = pg_resolve_submitted_form_og_image($page_id, (int)$entry['form_id']);
+    }
+    return pg_video_player_html($entry['data'], $label, $title, isset($picture['url']) ? (string)$picture['url'] : '');
 }

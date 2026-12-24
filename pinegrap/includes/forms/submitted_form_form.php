@@ -1320,7 +1320,8 @@ function pg_submitted_form_field_caption($field)
  * Marks the type errors of one posted field: a blocked upload name, an
  * invalid date, date and time, e-mail address or time, a title whose
  * address name another submitted form of the same custom form already uses,
- * and a collection field's kind (pg_coll_check_field()).
+ * a video field's address of no video (pg_cf_video_error()), and a
+ * collection field's kind (pg_coll_check_field()).
  * The required check stays in the screens.
  *
  * @param liveform $liveform
@@ -1378,6 +1379,15 @@ function pg_submitted_form_check_field($liveform, $field, $page_id, $pretty_urls
     // if field has time type and there is not already an error for this field and user entered value for field and submitted time is invalid, prepare error
     if (($field['type'] == 'time') && ($liveform->check_field_error($field['id']) == false) && ($liveform->get_field_value($field['id']) != '') && (validate_time($liveform->get_field_value($field['id'])) == false)) {
         $liveform->mark_error($field['id'], lang(array('string'=>'Please enter a valid time for {var:1}','vars'=>h(pg_submitted_form_field_caption($field)))) );
+    }
+
+    // A video field takes the address of a video of the known services.
+    if ($liveform->check_field_error($field['id']) == false) {
+        $video_error = pg_cf_video_error($field, $liveform->get_field_value($field['id']));
+
+        if ($video_error !== null) {
+            $liveform->mark_error($field['id'], $video_error);
+        }
     }
 
     $kinds = pg_coll_field_kinds((int) $page_id);

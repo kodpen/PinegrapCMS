@@ -92,22 +92,54 @@ function test_video_address_refuses_everything_else()
 		'https://www.dailymotion.com/video/x8abcd', 'https://example.com/film.mp4', '/film.mp4',
 	) as $i => $address) {
 		pg_assert_same(null, pg_video_address($address), 'refused ' . $i . ' ' . json_encode($address));
-		pg_assert_same('', pg_video_player_html($address, 'Title'), 'draws nothing ' . $i);
+		pg_assert_same('', pg_video_player_html($address, 'Label', 'Title'), 'draws nothing ' . $i);
 	}
 }
 
-function test_video_player_html()
+function test_video_play_button()
 {
-	$html = pg_video_player_html('https://youtu.be/aqz-KE-bpKQ?t=5', 'Bob\'s "film" <b> ^^status^^');
-	pg_assert_true(strpos($html, 'src="https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ?rel=0&amp;start=5"') !== false, 'the privacy-friendly player');
-	pg_assert_same(1, preg_match('/ title="([^"]*)"/', $html, $m), 'the frame has a title');
-	pg_assert_same('Bob\'s "film" <b> ^^status^^', html_entity_decode($m[1], ENT_QUOTES | ENT_HTML5, 'UTF-8'), 'the title is the record\'s');
+	$html = pg_video_player_html('https://youtu.be/aqz-KE-bpKQ?t=5', 'Film <1>', 'Bob\'s "film" <b> ^^status^^', '/cover.jpg?a=1&b=2');
+	pg_assert_same(1, preg_match('/<button type="button"[^>]* data-pg-play="([^"]*)" data-pg-play-title="([^"]*)"/', $html, $m), 'a button stands for the player');
+	pg_assert_same('https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ?rel=0&start=5&autoplay=1', html_entity_decode($m[1]), 'its press starts the privacy-friendly player');
+	pg_assert_same('Bob\'s "film" <b> ^^status^^', html_entity_decode($m[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'), 'the player is named by the record');
 	pg_assert_false(strpos($html, '^^'), 'a title forms no token');
-	pg_assert_false(strpos($html, 'autoplay'), 'nothing starts by itself');
-	pg_assert_true(strpos($html, 'loading="lazy"') !== false, 'it waits until it is near');
-	pg_assert_true(strpos($html, 'referrerpolicy="strict-origin-when-cross-origin"') !== false, 'the service is told the site');
-	pg_assert_false(strpos($html, 'data-pg-consent'), 'no mark, as the starter blog\'s players');
-	pg_assert_true(strpos(pg_video_player_html('https://vimeo.com/1084537'), ' title="Vimeo"') !== false, 'without a title the service names it');
+	pg_assert_true(strpos($html, 'Film &lt;1&gt;') !== false && strpos($html, '>YouTube<') !== false, 'the button says the field\'s label and the service');
+	pg_assert_true(strpos($html, 'ratio ratio-16x9') !== false, 'it keeps the player\'s proportion');
+	pg_assert_true(strpos($html, '<img src="/cover.jpg?a=1&amp;b=2" alt=""') !== false, 'over the record\'s picture');
+
+	// Before the press the browser asks the service for nothing: no frame,
+	// and no src but the record's own picture.
+	pg_assert_false(stripos($html, '<iframe'), 'no frame before the press');
+	preg_match_all('/\s(?:src|srcset|poster|data)="([^"]*)"/', $html, $loaded);
+	pg_assert_same(array('/cover.jpg?a=1&amp;b=2'), $loaded[1], 'nothing of another site is loaded');
+
+	$plain = pg_video_player_html('https://vimeo.com/1084537#t=9s');
+	pg_assert_false(strpos($plain, '<img'), 'plain without a picture');
+	pg_assert_true(strpos($plain, 'data-pg-play="https://player.vimeo.com/video/1084537?dnt=1&amp;autoplay=1#t=9s"') !== false, 'the start time stays last');
+	pg_assert_true(strpos($plain, '<noscript><a ') !== false && strpos($plain, 'href="https://vimeo.com/1084537"') !== false, 'without scripts a link to its page');
+}
+
+// The script runs once however often it is printed, and puts the player where
+// the pressed button was.
+function test_video_play_script_puts_the_player_in()
+{
+	$out = array();
+	$code = 1;
+	if (function_exists('exec')) @exec('node --version 2>&1', $out, $code);
+	if ($code !== 0) return;
+
+	$js = preg_replace('#^<script>|</script>$#', '', pg_video_player_script());
+	$run = 'var heard=[],made=[],put=[];global.window={};global.document={addEventListener:function(t,f){heard.push(f);},createElement:function(){var f={focus:function(){f.focused=true;}};made.push(f);return f;}};'
+		. $js . $js
+		. 'var b={getAttribute:function(n){return n;},parentNode:{replaceChild:function(f,o){put.push(o===b);}}};'
+		. 'heard[0]({target:{closest:function(){return null;}}});heard[0]({target:{closest:function(){return b;}}});'
+		. 'console.log(JSON.stringify([heard.length,made.length,put,made[0].src,made[0].title,made[0].focused,made[0].allow.indexOf("autoplay")]));';
+	$file = tempnam(sys_get_temp_dir(), 'pgplay');
+	file_put_contents($file, $run);
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+	pg_assert_same('[1,1,[true],"data-pg-play","data-pg-play-title",true,0]', implode("\n", $out), 'one listener, one player, in place and focused');
 }
 
 function test_video_and_update_field_kinds()
@@ -124,6 +156,9 @@ function test_video_and_update_field_kinds()
 	pg_assert_same(null, pg_cf_video_error($field, 'https://youtu.be/aqz-KE-bpKQ'), 'a video passes');
 	$error = pg_cf_video_error($field, 'https://example.com/film');
 	pg_assert_true(is_string($error) && strpos($error, 'Film &lt;1&gt;') !== false, 'another address is refused by the field\'s name');
+	foreach (array_keys(pg_video_services()) as $service) {
+		pg_assert_true(strpos($error, $service) !== false, 'the refusal names ' . $service);
+	}
 	pg_assert_same(null, pg_cf_video_error(array('rules' => '') + $field, 'any text'), 'a text box without the kind takes any text');
 	pg_assert_same(null, pg_cf_video_error(array('type' => 'text area') + $field, 'any text'), 'another type takes any text');
 }
@@ -167,4 +202,30 @@ function test_update_rows_are_emptied_per_record()
 	pg_assert_same('', $out[3]['data'], 'earlier than its publication');
 	pg_assert_same('2026-05-10 13:00:00', $out[4]['data'], 'a field without the kind is left alone');
 	pg_assert_same($rows[1], $out[1], 'the publication stays');
+}
+
+// What a page prints of a record with, without and with a wrong video.
+function test_record_prints_a_player_or_nothing()
+{
+	$rule = '{"kind":{"is":"video"}}';
+	$template = '<div class="mb-4 pg-hide-if-empty">^^video__player^^</div><p>^^title^^</p>';
+	$draw = function ($address, $rules, $template) {
+		$index = pg_sw_index_form_data(array(
+			_test_rvu_row(0, 'title', 'A & B', 'text box', '', 'title'),
+			_test_rvu_row(0, 'video', $address, 'text box', $rules),
+		));
+		return pg_sw_hide_empty_fields(pg_sw_sweep_tokens(pg_sw_apply_tokens($template, array(), $index[0])));
+	};
+
+	$with = $draw('https://youtu.be/aqz-KE-bpKQ', $rule, $template);
+	pg_assert_true(strpos($with, '<button type="button"') !== false, 'the play button is markup');
+	pg_assert_true(strpos($with, 'data-pg-play-title="A &amp; B"') !== false, 'named by the title, escaped once');
+
+	foreach (array('', 'https://example.com/film', '<iframe src="https://youtu.be/aqz-KE-bpKQ"></iframe>') as $address) {
+		pg_assert_same('<p>A &amp; B</p>', $draw($address, $rule, $template), 'nothing is printed for ' . json_encode($address));
+	}
+	pg_assert_same('<p>A &amp; B</p>', $draw('https://youtu.be/aqz-KE-bpKQ', '', $template), 'a field without the kind has no player');
+	pg_assert_same('<i title="https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ?rel=0"></i>',
+		$draw('https://youtu.be/aqz-KE-bpKQ', $rule, '<i title="^^video__player^^"></i>'), 'an attribute gets the address');
+	pg_assert_same('https://youtu.be/aqz-KE-bpKQ', $draw('https://youtu.be/aqz-KE-bpKQ', $rule, '^^video^^'), 'the field prints as written');
 }

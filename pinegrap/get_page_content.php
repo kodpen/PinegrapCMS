@@ -5984,7 +5984,8 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             if (is_array($pg_blog_form)) {
                 $pg_og_article = array(
                     'published' => (int) $pg_blog_form['submitted_timestamp'],
-                    'modified'  => (int) $pg_blog_form['last_modified_timestamp'],
+                    // The update time its editor gave, else its last save.
+                    'modified'  => pg_record_modified_time($submitted_form['id'], $pg_blog_form['last_modified_timestamp']),
                 );
                 $pg_og_image_candidate = pg_resolve_submitted_form_og_image($pg_blog_form['page_id'], $submitted_form['id']);
                 $pg_blog_author = pg_submitted_form_author_name($submitted_form['id']);
