@@ -300,9 +300,11 @@ function pg_credit_refund_cancel_mail_body($data)
  *
  * @param int $order_id
  * @param int $staff_id the staff member
+ * @param int|null $shown what the staff member was told the order owes;
+ *                        another amount now gives nothing
  * @return array ok, error, card_id, amount, credit, mailed
  */
-function pg_credit_refund_cancelled_order($order_id, $staff_id)
+function pg_credit_refund_cancelled_order($order_id, $staff_id, $shown = null)
 {
     $fail = function ($error) {
         return array('ok' => false, 'error' => $error, 'card_id' => 0, 'amount' => 0, 'credit' => 0, 'mailed' => false);
@@ -318,7 +320,7 @@ function pg_credit_refund_cancelled_order($order_id, $staff_id)
         return $fail(lang('A refund is being sent for this order. Try again in a moment.'));
     }
 
-    $result = pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail);
+    $result = pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $shown);
 
     pg_payment_refund_locks_release(array($lock));
 
@@ -339,10 +341,11 @@ function pg_credit_refund_cancelled_order($order_id, $staff_id)
  * @param int      $order_id
  * @param int      $staff_id
  * @param callable $fail     builds the refusal
+ * @param int|null $shown
  * @return array as pg_credit_refund_cancelled_order(), plus order (the row
  *               read, for the mail) when ok
  */
-function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail)
+function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail, $shown = null)
 {
     $order = db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'");
 
@@ -363,6 +366,13 @@ function pg_credit_refund_cancelled_order_locked($order_id, $staff_id, $fail)
 
     $owed = pg_order_cancel_refund_owed($order);
     $amount = (int) $owed['total'];
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_processed.php');
+    $changed = pg_order_refund_shown_refusal($order, $amount, $shown);
+
+    if ($changed !== '') {
+        return $fail($changed);
+    }
 
     if ($amount <= 0) {
         return $fail(lang('The refund amount must be greater than 0.'));

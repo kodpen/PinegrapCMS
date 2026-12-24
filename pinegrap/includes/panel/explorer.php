@@ -259,6 +259,7 @@ function pg_panel_file_explorer($request, $action)
 
             // Delete file on file system.
             @unlink(FILE_DIRECTORY_PATH . '/' . $file_name);
+            pg_image_derivative_forget(array($file_id));
 
             log_activity(lang(array('string' => 'file ({var:1}) was deleted', 'vars' => $file_name)), $_SESSION['sessionusername']);
 

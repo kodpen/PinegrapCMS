@@ -130,8 +130,15 @@ function get_custom_form_screen_content($properties) {
             
             $form = new liveform($current_page_id);
             
+            // Outside its application programme's period custom_form.php refuses
+            // the entry: the programme's text takes the form's place.
+            $outside_text = $enabled ? pg_application_form_outside_text($current_page_id) : '';
+
+            if ($outside_text !== '') {
+                $output = '<div class="form_outside_period_message" role="status">' . nl2br(h($outside_text)) . '</div>';
+
             // if form is enabled
-            if ($enabled) {
+            } else if ($enabled) {
 
                 if ($layout_type == 'system') {
 

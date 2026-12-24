@@ -244,17 +244,19 @@ function pg_sms_message_settings_decide($post, $before)
     }
 
     $definitions = pg_sms_message_events();
+    $english = pg_sms_message_english_texts();
+    $drawn = isset($post['sms_msg_language']) ? $post['sms_msg_language'] : '';
+    $language = lang(array('info' => true));
     $events = array();
     $marks = array();
 
     foreach ($definitions as $event => $definition) {
         $text = pg_sms_text(pg_sms_post($post, 'sms_msg_' . $event . '_text'));
 
-        // The built-in text sent back unchanged stays the built-in one, so it
-        // follows the site's language and a later wording.
-        if ($text === pg_sms_text($definition['text'])) {
-            $text = '';
-        }
+        $built_in = function ($code) use ($english, $event) {
+            return pg_sms_text(pg_lang_wording($english[$event], $code));
+        };
+        $text = pg_built_in_text_posted($text, isset($before[$event]['text']) ? $before[$event]['text'] : '', $drawn, $built_in, $language);
 
         $events[$event] = array(
             'on'   => !empty($post['sms_msg_' . $event . '_on']),
@@ -416,6 +418,31 @@ function pg_sms_message_settings_save($decision, $user_id)
 }
 
 /**
+ * The built-in texts in English, the words the language files are read by.
+ *
+ * @return array event => text
+ */
+function pg_sms_message_english_texts()
+{
+    return pg_tr_hold_language('en', function () {
+        return array_map(function ($definition) {
+            return $definition['text'];
+        }, pg_sms_message_events());
+    });
+}
+
+/**
+ * The language the card is drawn in, posted with it: its boxes hold the
+ * built-in texts of this language (pg_built_in_text_posted()).
+ *
+ * @return string
+ */
+function pg_sms_message_language_field()
+{
+    return '<input type="hidden" name="sms_msg_language" value="' . h(lang(array('info' => true))) . '"/>';
+}
+
+/**
  * The SMS Messages card's fields.
  *
  * @return string
@@ -423,9 +450,11 @@ function pg_sms_message_settings_save($decision, $user_id)
 function pg_sms_message_settings_fields()
 {
     $settings = pg_sms_message_settings();
+    $english = pg_sms_message_english_texts();
 
     $html = '
                                         <input type="hidden" name="sms_msg_card" value="1"/>
+                                        ' . pg_sms_message_language_field() . '
                                         <div class="col-12 form-text">' . lang('Sent to the order\'s billing phone number, for a product back in stock to the number the customer gave, or for an overdue receivable to the ERP account\'s phone number, if it is a mobile number and SMS is set up. These are informational messages: put no promotion, discount or campaign in them, or they need the recipient\'s consent recorded in İYS. Leave a text empty to send the built-in one.') . '</div>';
 
     if (!pg_sms_ready()) {
@@ -453,7 +482,8 @@ function pg_sms_message_settings_fields()
                                                 <label class="pg-text-2" for="' . h($name) . 'on" id="' . h($name) . 'label">' . h($definition['label']) . '</label>
                                             </div>
                                             <textarea name="' . h($name) . 'text" id="' . h($name) . 'text" aria-labelledby="' . h($name) . 'label" class="form-control mt-3" rows="2" maxlength="' . (int) pg_sms_message_max_length() . '">' . h($text) . '</textarea>
-                                            <div class="form-text">' . lang(array('string' => 'Fields: {var:1}', 'vars' => array(h(pg_sms_message_field_list($definition['fields']))))) . '</div>' . (isset($definition['note']) ? '
+                                            <div class="form-text">' . lang(array('string' => 'Fields: {var:1}', 'vars' => array(h(pg_sms_message_field_list($definition['fields']))))) . '</div>
+                                            ' . pg_built_in_text_note($settings[$event]['text'], $english[$event]) . (isset($definition['note']) ? '
                                             <div class="form-text">' . h($definition['note']) . '</div>' : '') . '
                                         </div>';
     }
@@ -471,6 +501,7 @@ function pg_sms_marketing_settings_fields()
 {
     $marketing = pg_sms_marketing_settings();
     $label = ($marketing['label'] !== '') ? $marketing['label'] : pg_sms_marketing_label_default();
+    $note = pg_built_in_text_note($marketing['label'], pg_tr_hold_language('en', 'pg_sms_marketing_label_default'));
 
     return '
                                         <div class="col-12">
@@ -489,7 +520,7 @@ function pg_sms_marketing_settings_fields()
                                         <div class="col-12">
                                             <label class="form-label" for="sms_mkt_label">' . lang('Type Label') . '</label>
                                             <input type="text" name="sms_mkt_label" id="sms_mkt_label" value="' . h($label) . '" maxlength="120" class="form-control"/>
-                                            <div class="form-text">' . lang('Leave it unchanged to send the built-in label in the site\'s language.') . '</div>
+                                            ' . (($note !== '') ? $note : '<div class="form-text">' . lang('Leave it unchanged to send the built-in label in the site\'s language.') . '</div>') . '
                                         </div>';
 }
 
@@ -731,7 +762,7 @@ function pg_sms_order_delivered($order_id, $ship_to_id)
  */
 function pg_sms_order_shipped_fields($ship_to_id, $numbers)
 {
-    $method = (string) db_value("SELECT shipping_method_code FROM ship_tos WHERE id = '" . (int) $ship_to_id . "'");
+    $method = pg_shipment_methods(array($ship_to_id))[(int) $ship_to_id] ?? '';
     $default = pg_shipping_default_carrier();
     $numbers = array_map('strtolower', array_map('strval', (array) $numbers));
     $first = null;

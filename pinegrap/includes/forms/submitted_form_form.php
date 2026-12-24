@@ -62,6 +62,22 @@ function pg_submitted_form_attachment_state($row, $bin_folder_ids)
 }
 
 /**
+ * The picture of an image field above its file's link, 240 px wide, drawn
+ * from the photo's smaller copy (get_file.php ?w=).
+ *
+ * @param array $file name, type, image_width, image_height of files
+ * @return string HTML
+ */
+function pg_submitted_form_photo_html($file)
+{
+    list($width, $height) = pg_file_image_dimensions(array(
+        'name' => $file['name'], 'type' => $file['type'], 'image_width' => $file['image_width'], 'image_height' => $file['image_height']));
+
+    return '<div class="mb-2"><img class="img-thumbnail" src="' . OUTPUT_PATH . h(encode_url_path($file['name'])) . '?w=480" alt="" width="240"'
+        . (($width > 0) ? ' height="' . max(1, (int) round(240 * $height / $width)) . '"' : '') . ' loading="lazy"></div>';
+}
+
+/**
  * The options of a pick list, radio button or check box group on Edit
  * Submitted Form, with each stored value the list does not have (an option
  * renamed or deleted after the submission) added as an option marked
@@ -964,7 +980,10 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                             files.id AS found_id,
                             files.name,
                             files.size,
-                            files.folder
+                            files.folder,
+                            files.type,
+                            files.image_width,
+                            files.image_height
                         FROM form_data
                         LEFT JOIN files on form_data.file_id = files.id
                         WHERE
@@ -984,9 +1003,10 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                     // If there is an existing file for this field, then output info for
                     // that. A submission without a row for the field gives null here.
                     if (($attachment['state'] == 'ok') || ($attachment['state'] == 'binned')) {
-                        // An image field shows its picture above the file's link.
+                        // An image field shows its picture above the file's link,
+                        // from the photo's smaller copy; the link opens it as sent.
                         $output_file_info = (($coll_kind['kind'] == 'image') && pg_coll_image_name_ok($file['name']))
-                            ? '<div class="mb-2"><img class="img-thumbnail" src="' . OUTPUT_PATH . h(encode_url_path($file['name'])) . '" alt="" width="240" loading="lazy"></div>'
+                            ? pg_submitted_form_photo_html($file)
                             : '';
                         $output_file_info .= '
                         <div class="mb-3">

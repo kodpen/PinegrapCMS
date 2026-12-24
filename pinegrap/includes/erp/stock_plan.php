@@ -48,9 +48,6 @@ define('ERP_STOCK_PLAN_FILL_SLICE', 30);
 define('ERP_STOCK_PLAN_KEEP_DAYS', 430);
 // Rows written by one INSERT.
 define('ERP_STOCK_PLAN_WRITE_BATCH', 200);
-// Orders this many days back are read for units owed on back order: a store
-// that records no shipping does not owe them for ever.
-define('ERP_STOCK_PLAN_OWED_DAYS', 90);
 // The marks in cron_runs.
 define('ERP_STOCK_PLAN_MARK_BEGAN', 'erp_stock_plan_began');
 define('ERP_STOCK_PLAN_MARK_FILL', 'erp_stock_plan_fill');
@@ -1614,134 +1611,31 @@ function erp_stock_plan_open_orders_sql()
 }
 
 /**
- * The first moment of the oldest day whose orders can still owe units sold
- * on back order.
+ * Units owed on back order for a batch's products, in one read; empty
+ * before order lines record what their sale took. The lines are those that
+ * goods coming in are given to (pg_stock_waiting_lines()), so a unit given is
+ * in neither the stock nor the units owed.
  *
- * @param string $today Y-m-d
- * @return int
+ * @param array $product_ids
+ * @return array|false product id => units, only products that owe
  */
-function erp_stock_plan_owed_since($today)
+function erp_stock_plan_owed_units(array $product_ids)
 {
-    return erp_stock_plan_day_bounds(erp_stock_plan_shift_day($today, -ERP_STOCK_PLAN_OWED_DAYS))[0];
-}
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_waiting.php');
 
-/**
- * The read of the lines that may owe units sold on back order: the active
- * lines of complete or exported orders since $since, counter sales left out,
- * each with what it asked, what it took from stock and its delivery's signs
- * of the goods having left (pg_return_goods_left()). A bundle line asks and
- * takes on its component rows. Lines with no record (stock_taken NULL) and
- * lines taken in full are left out. Pure.
- *
- * @param array  $product_ids
- * @param int    $since      unix time
- * @param string $active_sql pg_order_item_active_sql('oi')
- * @param bool   $components order_item_components has stock_taken
- * @return string '' when no product is asked
- */
-function erp_stock_plan_owed_sql(array $product_ids, $since, $active_sql, $components)
-{
-    $ids = array();
+    $lines = pg_stock_waiting_lines($product_ids, 'erp_stock_plan_select');
 
-    foreach ($product_ids as $id) {
-        if ((int) $id > 0) {
-            $ids[(int) $id] = (int) $id;
-        }
+    if ($lines === false) {
+        return false;
     }
 
-    if (empty($ids)) {
-        return '';
-    }
-
-    $in = implode(',', $ids);
-    $delivery = "(SELECT COUNT(*) FROM shipping_tracking_numbers t
-                WHERE t.ship_to_id = oi.ship_to_id AND TRIM(t.number) <> '') AS parcels,
-            (SELECT COALESCE(SUM(x.shipped_quantity), 0) FROM order_items x
-                WHERE x.order_id = oi.order_id AND x.ship_to_id = oi.ship_to_id) AS shipped,
-            s.ship_date";
-    $orders = "JOIN orders o ON o.id = oi.order_id
-        JOIN ship_tos s ON s.id = oi.ship_to_id
-        WHERE o.status IN ('complete', 'exported')
-        AND o.type <> 'local'
-        AND o.order_date >= " . (int) $since . (string) $active_sql;
-
-    $sql = "SELECT oi.product_id, oi.quantity AS asked, oi.stock_taken AS taken, " . $delivery . "
-        FROM order_items oi
-        " . $orders . "
-        AND oi.product_id IN (" . $in . ")
-        AND oi.stock_taken IS NOT NULL AND oi.stock_taken < oi.quantity";
-
-    if ($components) {
-        $sql .= "
-        UNION ALL
-        SELECT c.product_id, c.quantity * oi.quantity AS asked, c.stock_taken AS taken, " . $delivery . "
-        FROM order_item_components c
-        JOIN order_items oi ON oi.id = c.order_item_id
-        " . $orders . "
-        AND c.product_id IN (" . $in . ")
-        AND c.stock_taken IS NOT NULL AND c.stock_taken < c.quantity * oi.quantity";
-    }
-
-    return $sql;
-}
-
-/**
- * Units owed on back order per product: what each line asked less what its
- * sale took from stock, while its delivery's goods have not left. Pure.
- *
- * @param array  $rows  erp_stock_plan_owed_sql() rows
- * @param string $today Y-m-d
- * @return array product id => units, only products that owe
- */
-function erp_stock_plan_owed(array $rows, $today)
-{
     $owed = array();
 
-    foreach ($rows as $row) {
-        if (($row['taken'] === null)
-            || pg_return_goods_left(((int) $row['parcels']) > 0, (int) $row['shipped'], (string) $row['ship_date'], $today)) {
-            continue;
-        }
-
-        $units = max(0, (int) $row['asked'] - (int) $row['taken']);
-
-        if ($units > 0) {
-            $id = (int) $row['product_id'];
-            $owed[$id] = ($owed[$id] ?? 0) + $units;
-        }
+    foreach ($lines as $line) {
+        $owed[$line['product_id']] = ($owed[$line['product_id']] ?? 0) + $line['owed'];
     }
 
     return $owed;
-}
-
-/**
- * Units owed on back order for a batch's products, in one read; empty
- * before order lines record what their sale took.
- *
- * @param array  $product_ids
- * @param string $today Y-m-d
- * @return array|false product id => units
- */
-function erp_stock_plan_owed_units(array $product_ids, $today)
-{
-    if (!pg_stock_taken_ready('order_items')) {
-        return array();
-    }
-
-    $sql = erp_stock_plan_owed_sql(
-        $product_ids,
-        erp_stock_plan_owed_since($today),
-        pg_order_item_active_sql('oi'),
-        pg_bundles_ready() && pg_stock_taken_ready('order_item_components')
-    );
-
-    if ($sql === '') {
-        return array();
-    }
-
-    $rows = erp_stock_plan_select($sql);
-
-    return ($rows === false) ? false : erp_stock_plan_owed($rows, $today);
 }
 
 /**
@@ -1895,7 +1789,7 @@ function erp_stock_plan_rebuild_batch($cursor, array $shared, $today, $history_f
 
     // Units sold on back order and still owed to customers: the stock
     // columns stop at 0, so the forecast is handed the stock less them.
-    $owed = erp_stock_plan_owed_units(array_keys($stock), $today);
+    $owed = erp_stock_plan_owed_units(array_keys($stock));
 
     if ($owed === false) {
         return false;

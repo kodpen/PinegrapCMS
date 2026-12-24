@@ -17,7 +17,7 @@ module: widgets_express_order
 ## What is in it?
 - `pg_eo_gift_card_box($as_card, $list)`: the code (`eo_field` `gift_card_code`), Apply (`eo_submit_update`) and the `checkout.gift_cards` list with a Remove link. A design that draws that list itself gets the box without it.
 - The list has no amounts: the summary's gift card row gives them and follows a shipping method picked on the page; a list drawn by the server would keep the old figure.
-- Store credit stands in the list as "Store credit"; Remove takes it off for this order. The page has no "Use my store credit" box to put it back (`commerce/store-credit-checkout.md`).
+- Store credit stands in the list as "Store credit"; Remove takes it off for this order, and the "Use my store credit" box above the code puts it back ([[express-order-store-credit-box]]).
 
 ## Which twins are kept together?
 - The starter of the server (`_eo_default_designer_tree()`) calls the same builder; the editor's (`_buildExpressOrderStarterTree()`) writes the block out. The test compares them under Node.

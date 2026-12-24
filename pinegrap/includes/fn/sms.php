@@ -1013,11 +1013,11 @@ function pg_sms_marketing_settings_decide($post, $before)
         'label'      => pg_sms_post($post, 'sms_mkt_label'),
     ));
 
-    // The built-in label sent back unchanged stays the built-in one, so it
-    // follows the site's language.
-    if ($marketing['label'] === pg_sms_marketing_label_default()) {
-        $marketing['label'] = '';
-    }
+    $before = pg_sms_marketing_normalize($before);
+    $built_in = function ($code) {
+        return pg_sms_text(pg_lang_wording(pg_tr_hold_language('en', 'pg_sms_marketing_label_default'), $code));
+    };
+    $marketing['label'] = pg_built_in_text_posted($marketing['label'], $before['label'], isset($post['sms_msg_language']) ? $post['sms_msg_language'] : '', $built_in, lang(array('info' => true)));
 
     $marks = array();
 
@@ -1035,7 +1035,7 @@ function pg_sms_marketing_settings_decide($post, $before)
     // "100") as the same number.
     return array(
         'marketing' => $marketing,
-        'changed'   => ($marketing !== pg_sms_marketing_normalize($before)),
+        'changed'   => ($marketing !== $before),
         'marks'     => $marks,
     );
 }
