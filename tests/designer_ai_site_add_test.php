@@ -284,7 +284,7 @@ function test_designer_ai_site_add_capability()
 
 	$line = pg_design_ai_site_present($result['site'])[0];
 	pg_assert_same('Member posting (forum)', $line['line']);
-	pg_assert_same('12', $line['values'][0]['value'], 'its pages counted');
+	pg_assert_same('13', $line['values'][0]['value'], 'its pages counted');
 	pg_assert_same('Sign-in and account, Staff area', $line['values'][1]['value']);
 }
 

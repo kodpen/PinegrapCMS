@@ -78,12 +78,12 @@ function test_drivingschool_enrolments_pages_and_widgets()
 	$d = _test_dse_load();
 	pg_assert_same(array('pages', 'widgets'), array_keys($d['part']), 'the part returns pages and widgets');
 	pg_assert_same(array('enrol', 'enrolment_view', 'my_enrolments', 'staff_enrolments', 'privacy',
-		'email_enrolment_new', 'email_enrolment_received', 'email_reply'), array_keys($d['pages']));
+		'email_enrolment_new', 'email_enrolment_received', 'email_reply', 'email_comment'), array_keys($d['pages']));
 	pg_assert_same(array('enrol_form', 'enrolment_detail', 'enrolment_messages', 'my_enrolments_list', 'staff_enrolments_list',
-		'email_enrolment_admin', 'email_enrolment_learner', 'email_comment'), array_keys($d['widgets']));
+		'email_enrolment_admin', 'email_enrolment_learner', 'email_comment', 'email_post_comment'), array_keys($d['widgets']));
 	foreach (array('enrol', 'privacy') as $key) pg_assert_same('public', $d['pages'][$key]['folder'], "$key is public");
 	foreach (array('enrolment_view', 'my_enrolments') as $key) pg_assert_same('registration', $d['pages'][$key]['folder'], "$key is read signed in");
-	foreach (array('staff_enrolments', 'email_enrolment_new', 'email_enrolment_received', 'email_reply') as $key) {
+	foreach (array('staff_enrolments', 'email_enrolment_new', 'email_enrolment_received', 'email_reply', 'email_comment') as $key) {
 		pg_assert_same('private', $d['pages'][$key]['folder'], "$key is private");
 		pg_assert_true($d['pages'][$key]['search'] === false, "$key is out of the search");
 	}
