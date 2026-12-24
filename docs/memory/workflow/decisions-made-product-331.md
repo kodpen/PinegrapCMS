@@ -1,6 +1,6 @@
 ---
 name: decisions-made-product-331
-description: Decisions made, product part 331 (2026-12-23 and 24), owner: a shop may state its prices with the tax inside; who pays what, a running shop, where a new installation starts with it
+description: Decisions made, product part 331 (2026-12-23 and 24), owner: a shop may state its prices with the tax inside; who pays what, a running shop, where a new installation starts with it (polls 408 to 474)
 ---
 
 ## Where are the rules and the earlier parts?
@@ -24,10 +24,11 @@ description: Decisions made, product part 331 (2026-12-23 and 24), owner: a shop
 - Not chosen: everybody pays the typed price.
 - Architect: the tax taken out is at the shop's own rate; the buyers it holds for are named in `plans/shop-prices-with-tax-rules.md`.
 
-## Where does a new installation start with it? (owner, 2026-12-23, agent channel poll 417)
-- Owner (2026-12-23): "Türkiye ve AB'de vergi dahil başlasın". A site installed for Türkiye or a member state of the EU starts with the setting on, every other country with it off.
-- Not chosen: off everywhere; on everywhere.
-- Architect: the countries are one list in one function, so a country joins by one line.
+## Where does a new installation start with it? (owner, 2026-12-24, agent channel poll 474)
+- Owner (2026-12-24): "ABD ve Kanada dışında her ülkede". A site installed for any country but the United States and Canada starts with the setting on.
+- Asked twice. Poll 417 (2026-12-23) offered Türkiye and the EU, off everywhere or on everywhere, and he took "Türkiye ve AB'de vergi dahil başlasın"; poll 474 named the other countries where a consumer price is stated with its tax and replaces that answer.
+- Not chosen: Türkiye and the EU only; all of Europe and Türkiye.
+- Architect: the two countries are one list in one function, so a country joins or leaves by one line. In a country with no tax zone the setting changes no amount.
 
 ## What did the architect settle inside these? (2026-12-24)
 - A fee that carries no tax today (shipping, surcharge, form fee) stays out; tax on the shipping fee is a question of its own.
