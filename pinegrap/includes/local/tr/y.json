@@ -596,6 +596,7 @@
     "You may not change quote templates.": "Teklif şablonlarını değiştiremezsiniz.",
     "You may not change this record.": "Bu kaydı değiştiremezsiniz.",
     "You may not change this task.": "Bu görevi değiştiremezsiniz.",
+    "You may not change {var:1} of the selected forms.": "Seçtiğiniz formlardan {var:1} tanesini değiştirme yetkiniz yok.",
     "You may not check in this ticket": "Bu bilette giriş yapamazsınız",
     "You may not create this kind of record.": "Bu türde kayıt oluşturamazsınız.",
     "You may not delete pages.": "Sayfa silme yetkiniz yok.",

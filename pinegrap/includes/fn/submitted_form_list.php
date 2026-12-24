@@ -1607,7 +1607,8 @@ function pg_submitted_form_list_kept_source($user)
 }
 
 /**
- * The forms Delete Selected acts on: the selection the list table driver
+ * The forms a bulk action (Delete Selected, Form Editor, Status) acts on: the
+ * selection the list table driver
  * posted (JSON), read with the list's own query and rights.
  *
  * @param array $user      the signed-in user

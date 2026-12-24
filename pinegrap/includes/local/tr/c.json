@@ -3957,6 +3957,7 @@
     "Completed orders that are linked to a contact or an account and have not been invoiced yet. Orders still awaiting payment are marked.": "Tamamlanmış, bir kişiye ya da cariye bağlı ve henüz faturalanmamış siparişler. Ödemesi beklenenler işaretlidir.",
     "Completed orders without an invoice": "Faturası kesilmemiş tamamlanan siparişler",
     "Completed the course {var:1}": "{var:1} kursunu tamamladı",
+    "Completing a form sends its e-mails, as it does for a single form. A form with an empty required field is left as it is.": "Tamamlanan her form, tek tek tamamlandığında olduğu gibi e-postalarını gönderir. Zorunlu alanı boş olan form olduğu gibi bırakılır.",
     "Completing…": "Tamamlanıyor…",
     "Completions": "Tamamlamalar",
     "Component": "Bileşen",
