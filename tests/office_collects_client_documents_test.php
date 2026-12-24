@@ -57,3 +57,23 @@ function test_client_documents_record_page_names_the_request_limit()
 	pg_assert_true(($refusal !== false) && ($refusal < strpos($save, "lang('Record not found.')")), 'the limit is said before the record is looked for');
 	pg_assert_true(strpos($save, "if (!empty(\$_GET['form_item_view_page_id'])) {\n    pg_upload_refuse_discarded_body();") !== false, 'only for the record page: the panel\'s screen goes back to itself');
 }
+
+// One refused file sends the record page's edit form back with every file box
+// empty: the files nobody complained about are named, as on the first send.
+function test_client_documents_record_page_names_the_files_to_choose_again()
+{
+	$fields = array(
+		array('id' => '1', 'type' => 'file upload', 'label' => 'Bank statement'),
+		array('id' => '2', 'type' => 'file upload', 'label' => 'Scan'),
+	);
+	$files = array('1' => array('name' => 'statement.pdf'), '2' => array('name' => 'scan.pdf'));
+
+	pg_assert_true(strpos(pg_cf_files_again_message($fields, $files, array('2' => 'too big')), 'Bank statement (statement.pdf)') !== false, 'the kept box is named');
+
+	$save = file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
+	$branch = substr($save, (int) strpos($save, "// The page's own edit form (form_item_view_page_id) shows the"));
+	$branch = substr($branch, 0, (int) strpos($branch, '// else forward user to edit submitted form in backend'));
+	$told = strpos($branch, 'pg_cf_files_again_message($fields, $_FILES, $liveform->field_error_texts())');
+
+	pg_assert_true(($told !== false) && ($told < strpos($branch, "header('Location: '")), 'told before the visitor is sent back');
+}

@@ -1325,6 +1325,14 @@ if (!$_POST) {
             // errors where it was posted from; this screen shows them itself
             // and keeps the page to go back to.
             if (!empty($_POST['form_item_view_page_id']) && (isset($_POST['send_to']) == TRUE) && ($_POST['send_to'] != '')) {
+                // The files chosen on the form that goes back are lost with
+                // this request.
+                $files_again = pg_cf_files_again_message($fields, $_FILES, $liveform->field_error_texts());
+
+                if ($files_again !== '') {
+                    $liveform->add_warning($files_again);
+                }
+
                 header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path(($_POST['send_to'] ?? '')));
                 
             // else forward user to edit submitted form in backend
