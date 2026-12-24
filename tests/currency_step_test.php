@@ -773,3 +773,70 @@ function test_currency_step_renewal_split()
 		pg_assert_same(array(215445, 21555), array($split['price'], $split['tax']), $code);
 	}
 }
+
+// The VAT taken out of an expense, or put on it.
+function test_currency_step_expense_figures()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/expenses.php');
+	$parts = function ($figures) {
+		return array($figures['net'], $figures['tax'], $figures['total'], $figures['error']);
+	};
+
+	pg_assert_same(array(181700, 18200, 199900, ''), $parts(erp_expense_figures(199900, true, 10, null, 100)), '1,999 yen with its tax');
+	pg_assert_same(array(199900, 16000, 215900, ''), $parts(erp_expense_figures(199900, false, 8, null, 100)), '1,999 yen before tax');
+
+	// The paper's own tax stands: a Japanese till cuts the fraction off.
+	pg_assert_same(array(181800, 18100, 199900, ''), $parts(erp_expense_figures(199900, true, 10, 18100, 100)));
+	pg_assert_same('tax_amount', erp_expense_figures(199900, true, 10, 22000, 100)['field'], 'one the rate cannot give');
+	pg_assert_contains(erp_money_out(18200, false), erp_expense_figures(199900, true, 10, 22000, 100)['error'], 'the refusal names the whole tax');
+
+	// A figure typed in hundredths is kept as typed.
+	pg_assert_same($parts(erp_expense_figures(199950, true, 10)), $parts(erp_expense_figures(199950, true, 10, null, 100)));
+	pg_assert_same(array(181727, 18173, 199900, ''), $parts(erp_expense_figures(199900, true, 10, 18173, 100)));
+
+	foreach (array('USD', 'EUR', 'KWD') as $code) {
+		pg_assert_same(array(181727, 18173, 199900, ''), $parts(erp_expense_figures(199900, true, 10, null, pg_currency_minor_step($code))), $code);
+		pg_assert_same(array(199900, 15992, 215892, ''), $parts(erp_expense_figures(199900, false, 8, null, pg_currency_minor_step($code))), $code);
+	}
+
+	pg_assert_contains('$data[\'tax_amount\'] : null,
+            pg_currency_minor_step($currency)', file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/expenses.php'), 'the save counts in the expense\'s own currency');
+}
+
+// The expense form's preview, its script run under Node, shows what the save
+// books.
+function test_currency_step_expense_preview()
+{
+	require_once(__DIR__ . '/helpers/source_reader.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/erp/expenses.php');
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/add_erp_expense.php');
+	pg_assert_same(1, preg_match('/\n    function round\(value\) \{.*?\n    }\n/s', $source, $round));
+	pg_assert_same(1, preg_match('/\n    function figures\(.*?\n    }\n/s', $source, $figures), 'the script has figures()');
+	pg_assert_contains('figures(amount, included, percent, typed, smallestUnit())', $source);
+	@exec('node --version 2>&1', $out, $code);
+
+	if (($code !== 0) || empty($figures)) {
+		return;
+	}
+
+	$cases = array();
+
+	foreach (array('JPY', 'USD', 'EUR', 'KWD') as $currency) {
+		foreach (array(array(199900, true, 10, null), array(199900, false, 8, null), array(199900, true, 10, 18100), array(199950, true, 10, null), array(199900, true, 10, 18173)) as $case) {
+			$cases[] = array_merge($case, array(pg_currency_minor_step($currency)));
+		}
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgexp');
+	file_put_contents($file, $round[0] . $figures[0] . 'console.log(JSON.stringify(' . json_encode($cases) . '.map(function (c) { return figures.apply(null, c); })));');
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out);
+	unlink($file);
+
+	$shown = json_decode(implode('', $out), true);
+
+	foreach ($cases as $index => $case) {
+		$booked = erp_expense_figures(...$case);
+		pg_assert_same(array($booked['net'], $booked['tax']), $shown[$index] ?? null, json_encode($case));
+	}
+}

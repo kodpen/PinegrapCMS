@@ -398,7 +398,7 @@ if (!$_POST) {
             ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
 
-            <form name="form" action="add_erp_expense.php' . h($form_query) . '" method="post" enctype="multipart/form-data" id="erp_expense_form" data-decimal-comma="' . (erp_decimal_comma() ? '1' : '0') . '">
+            <form name="form" action="add_erp_expense.php' . h($form_query) . '" method="post" enctype="multipart/form-data" id="erp_expense_form" data-decimal-comma="' . (erp_decimal_comma() ? '1' : '0') . '" data-whole-currencies="' . h(erp_invoice_form_whole_currencies(erp_base_currency(), $fx_on ? erp_invoice_form_keep_currency(erp_fx_currency_options(), $existing) : array())) . '">
                 ' . get_token_field() . pg_form_saved_once_field() . '
                 ' . (($id > 0) ? '<input type="hidden" name="id" value="' . $id . '" />' : '') . '
                 <div class="row">
@@ -526,14 +526,29 @@ if (!$_POST) {
         var fraction = raw.slice(position + 1).replace(/[^0-9]/g, "") || "0";
         return parseFloat(whole + "." + fraction);
     }
+    // The smallest unit of the chosen currency in hundredths: 100 for one
+    // without decimals (pg_currency_minor_step()).
+    var wholeCurrencies = (form.getAttribute("data-whole-currencies") || "").split(" ");
+    function smallestUnit() {
+        return wholeCurrencies.indexOf(form.currency ? form.currency.value : ' . json_encode(erp_base_currency()) . ') >= 0 ? 100 : 1;
+    }
     function money(value) {
         // A whole amount of a currency without a smaller unit prints none.
-        var decimals = (' . pg_currency_decimals(BASE_CURRENCY_CODE) . ' === 0 && value % 100 === 0) ? 0 : 2;
+        var decimals = (smallestUnit() === 100 && value % 100 === 0) ? 0 : 2;
         return (value / 100).toLocaleString(locale, { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
     }
     // Half away from zero, as round() does on the server.
     function round(value) {
         return value < 0 ? -Math.round(-value) : Math.round(value);
+    }
+    // The net and the tax as erp_expense_figures() works them out: in whole
+    // units of a currency without decimals, unless a figure typed is not whole.
+    function figures(amount, included, percent, typed, unit) {
+        if (amount % unit !== 0 || (typed !== null && typed % unit !== 0)) { unit = 1; }
+        if (typed !== null) { return [included ? amount - typed : amount, typed]; }
+        if (!included) { return [amount, round(amount / unit * percent / 100) * unit]; }
+        var net = round(amount / unit * 100 / (100 + percent)) * unit;
+        return [net, amount - net];
     }
     function preview() {
         if (!form.amount) { return; }
@@ -546,17 +561,9 @@ if (!$_POST) {
             form.querySelectorAll("#erp_expense_preview b").forEach(function (b) { b.textContent = "—"; });
             return;
         }
-        if (included) {
-            net = round(amount * 100 / (100 + percent));
-            tax = amount - net;
-        } else {
-            net = amount;
-            tax = round(net * percent / 100);
-        }
-        if (typed !== null) {
-            if (included) { net = amount - typed; }
-            tax = typed;
-        }
+        var parts = figures(amount, included, percent, typed, smallestUnit());
+        net = parts[0];
+        tax = parts[1];
         form.querySelector("[data-part=net]").textContent = money(net);
         form.querySelector("[data-part=tax]").textContent = money(tax);
         form.querySelector("[data-part=total]").textContent = money(net + tax);
@@ -620,6 +627,7 @@ if (!$_POST) {
     if (currency) {
         currency.addEventListener("change", function () {
             document.getElementById("erp_expense_currency_label").textContent = currency.value;
+            preview();
         });
     }
 
