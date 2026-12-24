@@ -526,9 +526,11 @@ function test_encryption_key_first_links_are_made_with_the_new_key()
 		pg_assert_false($opens[$name]($kind[4]($row, $old), $hash), $name . ': one from before does not');
 	}
 
-	// Before the file is written, so a save that ends there leaves none open.
+	// The save writes the file only through the order pg_encryption_key_reset_write()
+	// keeps, for whatever key was there before.
 	$save = file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/security.save.php');
 
-	pg_assert_true(strpos($save, 'pg_encryption_key_links_remake(') < strpos($save, 'pg_write_config_file($config_content)'));
-	pg_assert_contains('pg_encryption_key_links_remake(', $save);
+	pg_assert_contains('pg_encryption_key_reset_write(pg_encryption_key_is_own(', $save);
+	pg_assert_same(1, substr_count($save, 'pg_encryption_key_links_remake('));
+	pg_assert_same(1, substr_count($save, 'pg_write_config_file($config_content)'));
 }
