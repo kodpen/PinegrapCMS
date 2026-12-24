@@ -334,7 +334,7 @@ if (!$has_open) {
                                 <div class="form-field pg-field-span-6">
                                     <label for="draft_page_id" class="form-label">' . h(lang('Variant B')) . '</label>
                                     ' . $liveform->output_field(array('type' => 'select', 'name' => 'draft_page_id', 'id' => 'draft_page_id', 'options' => $draft_options, 'class' => 'form-control', 'aria-describedby' => 'draft_page_id_help')) . '
-                                    <div id="draft_page_id_help" class="form-text">' . h(lang('A draft of the same design. A new copy is made in Drafts; edit it in the Page Design Studio before you start.')) . '</div>
+                                    <div id="draft_page_id_help" class="form-text">' . h(lang('A draft of the same design. A new copy is made in Drafts; edit it in the Page Design Studio before you start. A change to the design\'s styles goes on the site as soon as it is saved.')) . '</div>
                                 </div>
                             </div>
                             <div class="col-12 md:col-6">

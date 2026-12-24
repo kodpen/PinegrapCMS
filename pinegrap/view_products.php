@@ -35,7 +35,17 @@ if (pg_list_edit_requested()) {
         return ($user['role'] < 3) || !empty($user['manage_ecommerce']);
     });
 
+    // Switching a product off says where it goes on being sold.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+    $on_sale_before = ($edit['field'] === 'enabled') ? pg_products_on_sale_among(array($edit['id'])) : array();
+
     $saved = pg_pb_quick_update($edit['id'], $edit['field'], $edit['value'], $edit['user'], $edit['was'], $_GET['filter'] ?? null);
+
+    $off_sale_warning = $saved['ok'] ? pg_product_switched_off_sentence($on_sale_before) : '';
+
+    if ($off_sale_warning !== '') {
+        $saved['notice_html'] = $off_sale_warning;
+    }
 
     pg_list_edit_reply($saved, $saved['ok'] ? 200 : 422);
 }
@@ -184,10 +194,6 @@ if (($_GET['submit_data'] ?? '') == 'Export Products') {
     $output = '
     <div class="row">
             <div class="col-12">
-                ' . $liveform->output_errors() . '
-                ' . $liveform->get_warnings() . '
-                ' . $liveform->output_notices() . '
-               
                 ' . pg_screen_toolbar(array(
                     'primary'   => array('label' => lang('Create'), 'url' => 'add_product.php', 'icon' => 'bi-plus-circle'),
                     'secondary' => array(
@@ -237,6 +243,8 @@ if (($_GET['submit_data'] ?? '') == 'Export Products') {
         lang('Products shown') => ($filter !== 'all_products') ? (pg_product_list_filters()[$filter]['label'] ?? '') : '',
     ));
 
+    // The messages are drawn after the frame has begun: before it they print
+    // as site markup, whose warning cannot be read on the dark panel.
     print
     pg_page_shell(
         array(
@@ -248,7 +256,14 @@ if (($_GET['submit_data'] ?? '') == 'Export Products') {
             'head' => (defined('BARCODE_ENABLED') && BARCODE_ENABLED ?
                 '<script src="assets/lib/JsBarcode/JsBarcode.all.min.js"></script>' : '')
         )
-    ) . '<main id="content" class="container-fluid">' . $output . $barcode_print_js . ($view['show_image'] ? _pg_lightbox_assets_once() : '') . '</main>
+    ) . '<main id="content" class="container-fluid">
+        <div class="row">
+            <div class="col-12">
+                ' . $liveform->output_errors() . '
+                ' . $liveform->get_warnings() . '
+                ' . $liveform->output_notices() . '
+            </div>
+        </div>' . $output . $barcode_print_js . ($view['show_image'] ? _pg_lightbox_assets_once() : '') . '</main>
     <script>
         // The bulk actions post what the list has selected (edit_products.php
         // resolves it with the list\'s own query and the user\'s rights).

@@ -145,6 +145,9 @@ function api_campaign_present($row, $recipients) {
 		'subject'         => (string)$row['subject'],
 		// ready (waiting for its time, or sending), paused, cancelled or complete.
 		'status'          => (string)$row['status'],
+		// Whether a ready campaign goes out by itself on this site; false: it
+		// waits for Send Campaign on its screen.
+		'sends_by_itself' => email_campaign_job_enabled(),
 		// manual: sent to contact groups from the campaign screen; automatic:
 		// made by a campaign profile when something happened (an order, a
 		// reservation, a form).
@@ -179,6 +182,7 @@ function api_campaign_schema() {
 		'id'               => 'integer',
 		'subject'          => 'string',
 		'status'           => 'string',
+		'sends_by_itself'  => 'boolean',
 		'type'             => 'string',
 		'purpose'          => 'string',
 		'format'           => 'string',

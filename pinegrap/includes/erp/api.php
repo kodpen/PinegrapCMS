@@ -294,7 +294,8 @@ function erp_api_routes()
     // order names its own lines, so a line sent back stays the same line.
     $draft_lines = $lines;
     $draft_lines['of']['purchase_order_line'] = 'string';
-    $draft_lines['description'] .= ' On a purchase draft made from a purchase order (purchase_order_id), purchase_order_line is the key of the order line the line delivers, as the draft gives it: send it back with each line, or the order no longer counts that line as coming in.';
+    $draft_lines['of']['purchase_order_replacement'] = 'boolean';
+    $draft_lines['description'] .= ' On a purchase draft made from a purchase order (purchase_order_id), purchase_order_line is the key of the order line the line delivers, as the draft gives it: send it back with each line, or the order no longer counts that line as coming in. purchase_order_replacement true says that another product than the order line\'s (another variant is another product) came as its replacement and counts for it; left out or false, a line with another product does not count and the order goes on waiting.';
 
     $order_lines = $lines;
     $order_lines['of']['key'] = 'string';

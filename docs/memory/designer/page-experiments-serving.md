@@ -8,7 +8,7 @@ module: experiments
 - `get_page.php`, just before `get_page_content()` of a page by its address: `pg_experiment_serve($page_id, $view_page_mode, $email_mode)`. No running experiment, an excluded request (`pg_experiment_request_excluded()`) or an e-mail body: null, the live page. Otherwise `pg_experiment_pick()` keeps the cookie's key while its variant has a weight, else draws, and a draw sends `pg_exp`. The result is kept for the request in `pg_experiment_served()` (experiment, page, key, variant id, draft, `control_key`, weights).
 
 ## What does a variant change?
-- The body only: `get_page_content()` asks `pg_experiment_body_page_id($page_id)` and reads the draft's `page_tree_code` (`pg_experiment_variant_code()`); a draft gone or empty falls back to the live body. Title, meta tags, structured data, canonical, style and address are read from the live row as before; a translated body is drawn from the draft's id.
+- The body only: `get_page_content()` asks `pg_experiment_body_page_id($page_id)` and reads the draft's `page_tree_code` (`pg_experiment_variant_code()`); a draft gone or empty falls back to the live body. Title, meta tags, structured data, canonical, style and address are read from the live row as before; the files limited to some pages are the draft's (`design-asset-records.md`); a translated body is drawn from the draft's id.
 - Another page drawn in the same request keeps its own body (`pg_experiment_body_page_for()` matches the page id).
 - The draft's own address answers nobody but staff: it stays in the private Drafts folder (`page-drafts.md`).
 

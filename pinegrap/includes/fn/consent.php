@@ -749,6 +749,12 @@ function pg_consent_catalogue($content)
         'marketing' => array(),
     );
 
+    // The cart the browser keeps for 30 days (pg_cart_saved_cookie_send()),
+    // set only when something is put into it.
+    if (defined('ECOMMERCE') && (ECOMMERCE == true)) {
+        $catalogue['necessary'][] = array(PG_CART_SAVED_COOKIE, true, lang('Keeps your cart for 30 days, so it is still there when you come back.'));
+    }
+
     // The language redirect remembers the language a visitor moved to
     // (pg_lang_redirect_remember()); it writes the cookie only when it is on.
     if (function_exists('pg_lang_redirect_enabled') && pg_lang_redirect_enabled()) {
@@ -1081,6 +1087,7 @@ function pg_consent_ui_keys()
         'Keeps your visit together: the cart, signing in and the steps of a form.',
         'Remembers which pop-ups you have seen or closed, so they do not open again too soon.',
         'Keeps you signed in.',
+        'Keeps your cart for 30 days, so it is still there when you come back.',
         'Keeps showing you the same version of a page while the site compares two versions of it.',
         'Remembers that you have visited the site before, so a page can show returning visitors something of their own.',
         'Remembers whether you chose to stay signed in.',

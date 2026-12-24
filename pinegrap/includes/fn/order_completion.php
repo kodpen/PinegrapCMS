@@ -4471,13 +4471,7 @@ function pg_order_complete_line_comments(array $line, array $variable_fields, ar
 
         send_comment_email_to_administrators($comment_id);
 
-        if ($form_item_view && ($page['comments_submitter_email_page_id'] != '0')) {
-            send_comment_email_to_custom_form_submitter($comment_id);
-        }
-
-        if ($page['comments_watcher_email_page_id'] != '0') {
-            send_comment_email_to_watchers($comment_id);
-        }
+        pg_comment_announce($comment_id);
     }
 }
 

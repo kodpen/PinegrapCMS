@@ -18,6 +18,32 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_saved.php');
+
+// Makes an order the visit's cart, by the rules of its link: the order goes
+// to whoever completes it, and the billing details and gift cards of the
+// person who filled it come off. The classic pages' ?r= (retrieve_order())
+// and a cart that comes back by itself (pg_cart_saved_open()) both open it
+// here.
+function pg_cart_link_open($order_id)
+{
+    $order_id = (int) $order_id;
+
+    $_SESSION['ecommerce']['order_id'] = $order_id;
+
+    // The order belongs to whoever completes it: the signed-in opener, or no account for a guest.
+    $own_cart = pg_cart_link_take_over($order_id);
+
+    // Clear billing information for order, in case the billing information contains information
+    // for a different person (e.g. the person that setup the order), and take off the gift cards
+    // that person applied.
+    pg_cart_link_reset_billing($order_id, $own_cart);
+
+    // The visit that opened the cart: the order's address, campaign code and
+    // UTM, and the visit's "order retrieved".
+    pg_cart_link_record_visit($order_id);
+}
+
 // The owner to write on an order opened through its link: an array with
 // user_id and contact_id, or null when the row already holds them. $order
 // holds the row's user_id and contact_id. A ghosting staff member acts as the
@@ -277,13 +303,17 @@ function pg_cart_link_note($order)
 
 /**
  * Puts that sentence into the messages of a designed cart or express order
- * page, as the classic pages show retrieve_order()'s refusal.
+ * page, as the classic pages show retrieve_order()'s refusal. The page has
+ * opened its link by now: a visit still without a cart gets the saved one
+ * (pg_cart_saved_on_page()).
  *
  * @param liveform|null $form
  * @return void
  */
 function pg_cart_link_note_add($form)
 {
+    pg_cart_saved_on_page($form);
+
     $code = pg_cart_link_note_code($_GET);
 
     if (!$form || ($code === '')) {

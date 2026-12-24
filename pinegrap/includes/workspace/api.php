@@ -468,6 +468,7 @@ function ws_openapi_objects()
         'WorkspaceFlowTrial'        => 'ws_api_flow_trial_schema',
         'WorkspaceFlowTrialStep'    => 'ws_api_flow_trial_step_schema',
         'WorkspaceFlowCounts'       => 'ws_api_flow_counts_schema',
+        'WorkspaceFlowRunsAgain'    => 'ws_api_flow_runs_again_schema',
         'WorkspaceFlowBoxCount'     => 'ws_api_flow_box_count_schema',
         'WorkspaceMcpConnector'     => 'ws_api_mcp_connector_schema',
         'WorkspaceMcpServer'        => 'ws_api_mcp_server_schema',
@@ -3001,7 +3002,7 @@ function ws_api_routes()
             'returns'     => array('list' => 'WorkspaceFlow'),
             'summary'     => 'List flows',
             'description' => 'The flows of the owner of the application (drafts, live and paused), the live flows of others whose home channel (channel_id) the owner reads, which they may run, and the flows shared with them (GET /workspace/flows/{id}/shares); latest changed first. access says edit, run or view. draft, graph, problems, start and start_text are null in the listing; GET /workspace/flows/{id} carries them. start, status, channel_id and updated_since narrow the list, together. Deleted flows are not listed.',
-            'details'     => 'Each flow carries last_run, its newest run as GET /workspace/flow-runs/{id} reads it without steps (null when it has none, or when the owner of the application does not reach the newest one); next_run, when a live flow that starts at a time runs next (null otherwise); and changed, whether the draft holds something the live version does not (always true before the first publish; null to whoever may not change the flow). GET /workspace/flow-runs lists the runs of every flow. Shared means shared with the owner themselves or in a channel they read. A flow is seen by nobody but its owner until it is published with a home channel or shared, administrators included. access: edit (the owner\'s own while they build flows, which is for staff in the team, or one shared with them at edit while they are staff), run (a live flow of a home channel they read, or one shared with them at run, or at edit while they are not staff) or view (shared with them at view, or in a channel they read). version is the live version, null before the first publish. The application Claude works through lists the flows of others only when they are shared with the owner in person, shared in a channel where Claude may be asked, or live with such a channel as their home.',
+            'details'     => 'Each flow carries last_run, its newest run as GET /workspace/flow-runs/{id} reads it without steps (null when it has none, as after every run was swept 30 days after it ended, or when the owner of the application does not reach the newest one); next_run, when a live flow that starts at a time runs next (null otherwise); and changed, whether the draft holds something the live version does not (always true before the first publish; null to whoever may not change the flow). GET /workspace/flow-runs lists the runs of every flow. Shared means shared with the owner themselves or in a channel they read. A flow is seen by nobody but its owner until it is published with a home channel or shared, administrators included. access: edit (the owner\'s own while they build flows, which is for staff in the team, or one shared with them at edit while they are staff), run (a live flow of a home channel they read, or one shared with them at run, or at edit while they are not staff) or view (shared with them at view, or in a channel they read). version is the live version, null before the first publish. The application Claude works through lists the flows of others only when they are shared with the owner in person, shared in a channel where Claude may be asked, or live with such a channel as their home.',
             'params'      => array(
                 array('name' => 'scope', 'in' => 'query', 'type' => 'enum', 'values' => array('all', 'mine', 'shared'), 'default' => 'all', 'description' => 'mine keeps the owner\'s own, shared the ones of others.'),
                 array('name' => 'start', 'in' => 'query', 'type' => 'enum', 'values' => array('time', 'event', 'join', 'manual', 'web'), 'description' => 'Only the flows that start this way: time (at a time, once or again and again), event (when something happens on the site or in the workspace), join (when somebody joins a channel), manual (by hand) or web (when its web address is called). A published flow starts as its live version does, one never published as its draft; a draft without a start box matches none.'),
@@ -3706,6 +3707,27 @@ function ws_api_routes()
             'params'      => array(
                 array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
                 array('name' => 'node', 'in' => 'path', 'type' => 'string', 'max_length' => 32, 'required' => true, 'description' => 'The id of the box in the version the run follows.'),
+            ),
+        ),
+
+        // The one retry an MCP client is offered: its dry run says how many
+        // runs, and what doing the box twice may do.
+        array(
+            'id'          => 'workspace.flow_runs.retry_failed',
+            'method'      => 'POST',
+            'path'        => '/workspace/flows/{id}/boxes/{node}/retry-failed',
+            'scope'       => 'workspace:write',
+            'handler'     => 'ws_api_flow_runs_again',
+            'dry_run'     => true,
+            'returns'     => 'WorkspaceFlowRunsAgain',
+            'summary'     => 'Try the failed runs of a box again',
+            'description' => 'Tries one box of a flow again in every run that failed at it on the days named. A box may have done its work, or a part of it, before it failed, so a message can go out twice and a paid call be charged twice: a dry run answers how many runs (runs) and what a second time may do (warning), for the person to decide. Nothing runs in the call; the site\'s scheduled job tries ' . WS_FLOW_AGAIN_PORTION . ' boxes a minute. Only the flow\'s owner may (403 for anybody else).',
+            'details'     => 'In each run it does what POST /workspace/flow-runs/{id}/steps/{node}/retry does. minutes says when the last box has its turn. from and to are days in the site\'s time zone, both included. runs counts the runs tried again and boxes their failed boxes (a loop can fail more than one in a run). left counts the runs that stay failed for now: a flow has at most ' . WS_FLOW_AGAIN_OPEN . ' runs open after the call, so that it can still start new ones; call again once these have ended. Until its turn the run reads waiting, and cancelling it lets the box go. A run emptied because the person it was about was erased is left out. No failed run on those days is a 422 (field node), days that are not days a 422 (field from), no room for another open run a 409. The activity log gets one line. The application an assistant of the site works through (Claude, Pinegrap AI) is refused with 403 forbidden.',
+            'params'      => array(
+                array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+                array('name' => 'node', 'in' => 'path', 'type' => 'string', 'max_length' => 32, 'required' => true, 'description' => 'The id of the box (GET /workspace/flows/{id}/counts names the boxes that failed).'),
+                array('name' => 'from', 'in' => 'body', 'type' => 'string', 'max_length' => 10, 'required' => true, 'description' => 'YYYY-MM-DD. The first day the runs failed on.'),
+                array('name' => 'to', 'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'YYYY-MM-DD. The last day; from when left out.'),
             ),
         ),
 

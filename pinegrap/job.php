@@ -99,7 +99,6 @@ $comments = db_items(
         page_id,
         item_id,
         item_type,
-        created_user_id,
         publish_date_and_time
     FROM comments
     WHERE
@@ -130,28 +129,7 @@ foreach ($comments as $comment) {
 
     send_comment_email_to_administrators($comment['id']);
 
-    // The record's submitter is mailed only when someone else wrote the
-    // comment, as on Edit Comment and the API.
-    $record_id = pg_comment_record_id($comment['item_type'], $comment['item_id']);
-
-    if ($record_id > 0) {
-        $submitter = db_item(
-            "SELECT
-                page.comments_submitter_email_page_id,
-                forms.user_id AS submitter_user_id
-            FROM page
-            LEFT JOIN forms ON forms.id = '" . $record_id . "'
-            WHERE page.page_id = '" . (int) $comment['page_id'] . "'");
-
-        if (
-            $submitter
-            && pg_comment_submitter_mail_due($comment['item_type'], $comment['item_id'], $submitter['comments_submitter_email_page_id'], (int) $comment['created_user_id'], (int) $submitter['submitter_user_id'])
-        ) {
-            send_comment_email_to_custom_form_submitter($comment['id']);
-        }
-    }
-
-    send_comment_email_to_watchers($comment['id']);
+    pg_comment_announce($comment['id']);
 
     // A question with a published answer, or the answer to a published
     // question, mails the asker, as the comment screen does when it
@@ -170,6 +148,16 @@ if ($comments_published) {
     log_activity(lang(array('string' => 'general job published {var:1} scheduled comment(s)', 'vars' => array(pg_format_number($comments_published, 0)))), 'UNKNOWN');
 
 }
+} catch (Throwable $pg_job_thrown) {
+    pg_job_part_failed($pg_job_thrown);
+}
+
+pg_job_part('comment_announcements');
+try {
+// Published comments whose announcement to the topic's author and followers
+// was cut off with the request that published them
+// (includes/fn/comment_announce.php).
+pg_comment_announce_missed();
 } catch (Throwable $pg_job_thrown) {
     pg_job_part_failed($pg_job_thrown);
 }

@@ -69,7 +69,9 @@ function erp_api_line_number($value)
  *
  * A document whose lines are tied to a purchase order's lines takes one more
  * field per line, named by $key_field: the purchase order line's key, which
- * lands in source_line. Without it the line has no key.
+ * lands in source_line. Without it the line has no key. Beside
+ * purchase_order_line it takes purchase_order_replacement, which lands in
+ * replacement.
  *
  * @param mixed  $raw         The lines parameter
  * @param int    $account_id  The account the document is for
@@ -82,6 +84,10 @@ function erp_api_lines_in($raw, $account_id, $key_field = '')
 
     if ($key_field !== '') {
         $known[] = $key_field;
+    }
+
+    if ($key_field === 'purchase_order_line') {
+        $known[] = 'purchase_order_replacement';
     }
 
     $lines = array();
@@ -185,6 +191,12 @@ function erp_api_lines_in($raw, $account_id, $key_field = '')
             }
         }
 
+        $replacement = $given('purchase_order_replacement') ? $line['purchase_order_replacement'] : false;
+
+        if (!is_bool($replacement)) {
+            api_fail_validation(lang(array('string' => '{var:1} must be true or false.', 'vars' => $field('purchase_order_replacement'))), $field('purchase_order_replacement'));
+        }
+
         $lines[$index] = array(
             'product_id' => $product_id,
             'description' => $text('description', 255),
@@ -199,6 +211,7 @@ function erp_api_lines_in($raw, $account_id, $key_field = '')
             'withholding_code' => $text('withholding_code', 10),
             'withholding_rate' => (float) $number('withholding_rate', 0, 100),
             'source_line' => $source_line,
+            'replacement' => $replacement,
         );
 
         if ($product_id > 0) {
@@ -506,6 +519,26 @@ function erp_api_invoice_status_now($invoice_id)
 }
 
 /**
+ * The source_line a sent draft line is stored with: marked as a replacement
+ * when the caller says so and the line names another product than the order's
+ * line. Otherwise the key alone; with another product that line does not
+ * count for the order. Pure.
+ *
+ * @param string $source_line  The purchase order line's key, '' for none
+ * @param int    $product_id
+ * @param bool   $replacement
+ * @param array  $ordered      erp_purchase_order_ordered_ids()
+ * @return string
+ */
+function erp_api_draft_line_tie($source_line, $product_id, $replacement, $ordered)
+{
+    $key = erp_source_line_read($source_line)['key'];
+    $other = erp_source_line_other_product($ordered[strtolower($key)] ?? 0, $product_id);
+
+    return erp_source_line_write($key, ($replacement && $other) ? 'replacement' : '');
+}
+
+/**
  * A draft as erp_invoice_draft_save() takes it, from what was sent over the
  * draft as it is kept.
  *
@@ -549,10 +582,19 @@ function erp_api_invoice_draft_in($params, $kept)
         // against the order's; anywhere else a key would mean nothing.
         $from_order = ($direction === 'purchase') && ((int) ($kept['purchase_order_id'] ?? 0) > 0);
 
+        $order = $from_order ? erp_purchase_order((int) $kept['purchase_order_id']) : null;
+        $ordered = ($order !== null) ? erp_purchase_order_ordered_ids(erp_purchase_order_lines($order)) : array();
+
         foreach ($lines as $index => $line) {
             if (!$from_order && ((string) $line['source_line'] !== '')) {
                 api_fail_validation(lang('purchase_order_line is only taken on a purchase invoice draft made from a purchase order.'), 'lines[' . $index . '].purchase_order_line');
             }
+
+            if ($line['replacement'] && ((string) $line['source_line'] === '')) {
+                api_fail_validation(lang('purchase_order_replacement is only taken beside purchase_order_line.'), 'lines[' . $index . '].purchase_order_replacement');
+            }
+
+            $lines[$index]['source_line'] = erp_api_draft_line_tie((string) $line['source_line'], (int) $line['product_id'], $line['replacement'], $ordered);
         }
     } else {
         $lines = empty($kept) ? array() : (array) db_items("SELECT * FROM erp_invoice_items

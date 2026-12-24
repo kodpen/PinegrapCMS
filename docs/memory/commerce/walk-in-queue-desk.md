@@ -16,7 +16,7 @@ module: walk_in_queue_desk
 - No desk of the viewer's open here: "Open this desk", a row per desk (services, Closed / "Open · person" / "Paused · person"), the button on closed rows. One desk open per user and place; a desk opens only while closed (one conditional UPDATE).
 - A desk open: the now-serving card (number, service and desk, name, pills, "Called N min ago"). Buttons in one row: "Call next" (the fill), "Call again", "Not here", "Send to another service", "Finish" (quiet); Pause / Resume and "Close desk" in the card's menu.
 - Under it "Waiting": today's waiting numbers of the desk's services (all with no desk open) in calling order: number, service, pills Priority, Booked, On the way, minutes waited, a priority menu.
-- The live part (`?part=live`) is read every 15 s by `assets/js/queue_desk.js` while the tab is shown and no drawer, menu or button has focus; a sign-in page stops it.
+- The live part (`?part=live`) is read every 15 s by `assets/js/queue_desk.js` while the tab is shown, nothing on it is in use; [[walk-in-queue-screens-offline]].
 
 ## What does each button do?
 - `pg_waiting_desk_buttons()` decides which work: Call next only at an open desk with nobody at it and someone waiting; the number at the desk is ended (Finish, Not here, sent on) before the next call or Close desk; Not here after the place's "Not here after" minutes.

@@ -44,6 +44,21 @@ if (validate_contact_access($user, $id) == false) {
     output_error(lang('Access denied.'));
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership_activation.php');
+
+// The answer to an account that waits for this contact's membership comes
+// from a form of its own.
+if (isset($_POST['membership_account'])) {
+    validate_token_field();
+
+    if (in_array($_POST['membership_account'], array('confirm', 'refuse'), true)) {
+        (new liveform('edit_contact'))->add_notice(h(pg_membership_activation_staff($id, $_POST['membership_account'] === 'confirm')));
+    }
+
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_contact.php?id=' . $id);
+    exit();
+}
+
 if (!$_POST) {
     // Notices queued for this screen (an affiliate approval leads here).
     $liveform_edit_contact = new liveform('edit_contact');
@@ -84,7 +99,7 @@ if (!$_POST) {
     $output_orders_button = pg_screen_toolbar(array(
         'secondary' => $output_bar_links,
         'overflow'  => $output_bar_overflow,
-    ));
+    )) . pg_membership_activation_card($id);
 
     $query =
         "SELECT

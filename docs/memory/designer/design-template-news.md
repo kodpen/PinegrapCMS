@@ -9,7 +9,7 @@ description: News Portal template (pinegrap-news): what it ships, the Articles f
 - 1.4.0: the front page on News, motion: [[design-template-news-pages]]. 1.5.0: [[design-template-news-features]].
 
 ## What is the Articles form contract (reused by the magazine)?
-- Form `News Articles`, page `blog_new`, widget `article_form`: section (role category), title (title), summary (description), dateline, body (rich), cover_image (media), image_caption, image_credit, tags, byline, byline_bio, byline_photo, note_to_editors, rights. Office use only: status, publish_date (date and time, not required), placement, breaking, reading_time, correction.
+- Form `News Articles`, page `blog_new`, widget `article_form`: section (role category), title (title), summary (description), dateline, body (rich), cover_image (media), image_caption, image_credit, tags, byline, byline_bio, byline_photo, video, note_to_editors, rights. Office use only: status, publish_date (date and time, not required), updated_at, placement, breaking, reading_time, correction.
 - Statuses: Awaiting review (default), In review, Changes requested, Live on the site, Not accepted, Withdrawn. Placements: Standard, Lead Story, Featured. Breaking: No, Yes. All come from one `lang()` vocabulary at the top of the file.
 - Each office control sits alone in a div with its label: a legend or help around it would stay on an author's form (only empty wrappers are pruned).
 - Mail pages: `email_article_new` / `_received`, `email_desk_message` (comment mail of `submission`), `email_tip_new` / `_received`, `email_reply`; mail record views are `submitter_only`.
