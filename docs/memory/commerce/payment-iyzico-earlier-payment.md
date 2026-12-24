@@ -31,8 +31,7 @@ module: payment_earlier, payments
 - The unpaid transfer sweep, Refund, Cancel and "Payment Received" act on placed orders only, never on this one. The abandoned cart mail still goes out; paying from it settles the first payment.
 
 ## What is not covered?
-- A form's fee and a booking's deposit: iyzico is not offered there.
-- PayTR: a second payment of a completed order is `unknown_order`, no alert (`payment-driver-paytr-attempts.md`).
+- A form's fee and a booking's deposit: iyzico is not offered there. Which doors ask, and what PayTR, Stripe and PayPal answer: `payment-asked-before-close.md`.
 - No real iyzico: what a page's token answers before it is paid is not documented.
 
 ## Tests?

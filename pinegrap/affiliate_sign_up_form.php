@@ -18,6 +18,7 @@
 
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 
 // With the program switched off nobody applies: the form would approve an
@@ -31,8 +32,9 @@ if (AFFILIATE_PROGRAM != true) {
 if (pg_session_signed_in() == false) {
     // A post from a designed page whose sign-in ended comes back to that
     // page once signed in, not to this file's classic screen.
-    $sign_in_page_id = (isset($_POST['current_page_id']) && is_scalar($_POST['current_page_id'])) ? (int) $_POST['current_page_id'] : 0;
-    $send_to = pg_aff_sign_in_send_to(PATH, ($sign_in_page_id > 0) ? get_page_name($sign_in_page_id) : '', get_request_uri());
+    // A page the visitor may not open is not named: they come back here.
+    $sign_in_page = pg_page_for_visitor($_POST['current_page_id'] ?? '', 'affiliate sign up form', true);
+    $send_to = pg_aff_sign_in_send_to(PATH, $sign_in_page['page_name'] ?? '', get_request_uri());
     header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/registration_entrance.php?send_to=' . urlencode(pg_url_without_send_to($send_to)));
     exit();
 }
@@ -89,11 +91,12 @@ if (!isset($_POST['submit'])) {
     $existing_code_earned = pg_aff_code_earned($existing_affiliate_code);
     $liveform->assign_field_value('affiliate_code', pg_aff_kept_code($liveform->get_field_value('affiliate_code'), $existing_affiliate_code, $existing_affiliate_approved, $existing_code_earned));
 
-    // The page the form names to come back to; it can be left out, and only
-    // a string can name one. The page to go on to is the one that page's
+    // The page the form names to come back to; it can be left out, and one
+    // the visitor may not open counts as left out. The page to go on to is the one that page's
     // affiliate_sign_up_form_pages row names, never the posted one: its
     // content is mailed to the applicant without an access check.
-    $current_page_id = (isset($_POST['current_page_id']) && is_string($_POST['current_page_id'])) ? $_POST['current_page_id'] : '';
+    $current_page = pg_page_for_visitor($_POST['current_page_id'] ?? '', 'affiliate sign up form', true);
+    $current_page_id = ($current_page !== null) ? (string) $current_page['page_id'] : '';
     $next_page_id = pg_aff_handler_next_page_id((int) $current_page_id > 0
         ? db_item("SELECT next_page_id FROM affiliate_sign_up_form_pages WHERE page_id = '" . (int) $current_page_id . "'")
         : null);
@@ -587,7 +590,7 @@ if (!isset($_POST['submit'])) {
             $confirmed->add_notice($application_unchanged
                 ? pg_aff_waiting_notice()
                 : pg_member_confirmation_notice($widget_cfg, lang('Thank you. Your affiliate application has been sent.')));
-            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . get_page_name($current_page_id));
+            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . encode_url_path($current_page['page_name']));
 
         // else a next page was not supplied, so forward user to general screen
         } else {
@@ -598,7 +601,7 @@ if (!isset($_POST['submit'])) {
     } else {
         // if a current page was supplied, forward user to specific page
         if ($current_page_id) {
-            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . get_page_name($current_page_id));
+            header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . encode_url_path($current_page['page_name']));
             
         // else a current page was not supplied, so forward user to general screen
         } else {

@@ -1072,10 +1072,20 @@ function api_form_fields_present($id) {
 	$id = (int)$id;
 
 	$field_rows = api_rows("SELECT id, name, label, type, required, sort_order, multiple,
-			office_use_only, contact_field, default_value, wysiwyg, information, rss_field
+			office_use_only, contact_field, default_value, wysiwyg, information, rss_field" . (pg_schema_has('form_fields', 'rules') ? ', rules' : '') . "
 		FROM form_fields
 		WHERE page_id = '" . $id . "'
 		ORDER BY sort_order ASC, id ASC");
+
+	// The values a choice had before its present one: a submission keeps the
+	// value of its day.
+	$earlier = array();
+
+	foreach ($field_rows as $field_row) {
+
+		foreach (pg_cf_option_earlier($field_row) as $was => $is) { $earlier[(int)$field_row['id']][$is][] = (string)$was; }
+
+	}
 
 	// The choices, for the three types that have them, in one read rather than
 	// one per field.
@@ -1094,7 +1104,8 @@ function api_form_fields_present($id) {
 			'id'       => (int)$option['id'],
 			'label'    => (string)$option['label'],
 			'value'    => (string)$option['value'],
-			'selected' => ((int)$option['default_selected'] === 1)
+			'selected' => ((int)$option['default_selected'] === 1),
+			'earlier_values' => isset($earlier[$key][$option['value']]) ? $earlier[$key][$option['value']] : array()
 		);
 
 	}
@@ -3650,6 +3661,7 @@ function api_form_field_schema() {
 			'label'    => 'string',
 			'value'    => 'string',
 			'selected' => 'boolean',
+			'earlier_values' => 'string[]',
 			'publishes' => 'boolean?'
 		)),
 		'rich_text'       => 'boolean',

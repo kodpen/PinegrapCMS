@@ -323,7 +323,7 @@ $request_pages[] = array(
                 ), array('_attrs' => array($attr('role', 'note')))),
                 $heading('h2', lang('Your data'), 'h4 fw-semibold mb-3'),
                 $para(lang('When you book a test drive, ask for a trade-in offer or for finance, sign up for the newsletter or open an account, we keep your name, your contact details, what you tell us about your car and the photos you send, to arrange the drive, make the offer and answer you.'), 'mb-3'),
-                $para(lang('A finance request asks only for bands such as the deposit and the income; we never ask for an ID or a bank number online, and the adviser checks the documents in person.'), 'mb-3'),
+                $para(lang('A finance request asks only for rough answers such as the deposit and the income; we never ask for an ID or a bank number online, and the adviser checks the documents in person.'), 'mb-3'),
                 $para(lang('We keep your data as long as the law requires, never sell it and never give it to advertisers. You can see and change your account data from My Account, and ask us about the rest through the contact page.'), 'mb-0'),
             ), '', '8'))))),
         ), $searchable('your-data', lang('privacy, personal data, KVKK, GDPR, delete my data'))),

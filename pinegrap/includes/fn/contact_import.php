@@ -267,7 +267,7 @@ function pg_contact_import_row_empty($row, $column_names)
  *
  * @param string $path the file on disk
  * @param string $name its name
- * @return array[] list of rows of headings
+ * @return array[] rows of headings, by the sheet's number (0 for a CSV file)
  */
 function pg_contact_import_headings($path, $name)
 {
@@ -298,7 +298,7 @@ function pg_contact_import_headings($path, $name)
             $row = array_map('pg_sheet_cell_text', $cells);
 
             if (!pg_csv_row_blank($row)) {
-                $headings[] = $row;
+                $headings[$sheet] = $row;
                 break;
             }
         }

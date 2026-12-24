@@ -17,6 +17,7 @@
  */
 
 include('init.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_preference_lists.php');
 
@@ -394,7 +395,7 @@ if (!$_POST) {
         $lists_posted);
     
     // get all contacts with e-mail address, so they can be updated
-    $query = "SELECT id FROM contacts WHERE email_address = ?";
+    $query = "SELECT id, first_name FROM contacts WHERE email_address = ?";
     $result = db_q($query, array((string) $current_email_address)) or output_error('Query failed.');
     
     $contacts = array();
@@ -413,12 +414,48 @@ if (!$_POST) {
     
     // if the main contact for this visitor is not in the contacts array, then add it (this happens if a user's contact's e-mail address does not match the user's e-mail address)
     if ($main_contact_in_array == false) {
-        $contacts[] = array('id' => $contact_id);
+        $contacts[] = array(
+            'id' => $contact_id,
+            'first_name' => (string) db_value("SELECT first_name FROM contacts WHERE id = '" . (int) $contact_id . "'"));
+    }
+
+    // A new address is the member's own, not that of the others who share the
+    // old one: they keep it with their opt-in and lists, and the answers of
+    // this save are for those who move. Without a new address the answers
+    // stay the address's, for all its contacts.
+    if (pg_email_given($current_email_address, $liveform->get_field_value('email_address'))) {
+        $moving_ids = pg_contacts_going_along($contacts, (int) $contact_id);
+
+        $contacts = array_values(array_filter($contacts, function ($contact) use ($moving_ids) {
+            return in_array((int) $contact['id'], $moving_ids, true);
+        }));
+
+        // A list ticked through somebody who stays: an open one is joined at
+        // the new address, as the page and the consent log say. A closed one
+        // is only for those put in it.
+        $lists_left = pg_email_lists_left_behind(
+            $answer['lists'],
+            $lists_shown,
+            pg_email_lists_where('contacts.id IN (' . implode(', ', $moving_ids) . ')'));
+
+        foreach ($contact_groups as $key => $contact_group) {
+            $list_id = (int) $contact_group['id'];
+
+            if (!in_array($list_id, $lists_left, true)) {
+                continue;
+            }
+
+            if ($contact_group['email_subscription_type'] == 'open') {
+                unset($lists_shown[$list_id]);
+            } else {
+                unset($contact_groups[$key], $answer['lists'][$list_id]);
+            }
+        }
     }
     
-    // The contact's link to its user account is written only from the signed-in
-    // path; a visitor arriving from a campaign link has no user to record, and
-    // writing 0 here would cut the account loose from its own contact.
+    // contacts.user is the account that changed the contact last (the Contacts
+    // list and Approve Affiliate show it). It is written only from the signed-in
+    // path; a visitor arriving from a campaign link has no user to record.
     if ($user_id > 0) {
         $sql_update_user = "user = '" . (int) $user_id . "',";
     } else {

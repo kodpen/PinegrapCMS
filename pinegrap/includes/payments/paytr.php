@@ -13,9 +13,10 @@
  * the visitor to afterwards confirm nothing, so the driver has no complete()
  * and no return mode.
  *
- * Every payment gets its own merchant_oid ("PG<order id>T<time>"), kept on
- * the incomplete order as its transaction id, so PayTR's message finds the
- * order and an earlier attempt's message does not complete it.
+ * Every payment gets its own merchant_oid ("PG<order id>T<time>K<mark>"),
+ * kept on the incomplete order as its transaction id, so PayTR's message
+ * finds the order. The mark is the store's own (pg_payment_paytr_oid_mark()):
+ * by it an earlier attempt of the order is known when it was the one paid.
  *
  * Every operation that calls PayTR is a thin wrapper around a *_with()
  * function that takes the settings and the HTTP caller, so the flow can run
@@ -111,6 +112,11 @@ function pg_payment_paytr_authorize($order, $amount, $payment)
     return pg_payment_paytr_authorize_with($order, $amount, $payment, pg_payment_paytr_settings() + pg_payment_paytr_return_urls($payment), 'pg_payment_paytr_request');
 }
 
+function pg_payment_paytr_earlier($order, $amount, $context)
+{
+    return pg_payment_paytr_earlier_with($order, $amount, pg_payment_paytr_settings() + array('time' => time()), 'pg_payment_paytr_request');
+}
+
 function pg_payment_paytr_refund($order, $amount, $lines)
 {
     return pg_payment_paytr_refund_with($order, $amount, pg_payment_paytr_settings() + array('time' => time()), 'pg_payment_paytr_request');
@@ -130,7 +136,8 @@ function pg_payment_paytr_notify($headers, $body)
  *
  * @return array merchant_id, merchant_key, merchant_salt, test_mode ('1' or
  *               '0'), currency (uppercase ISO code), lang ('tr' or 'en'),
- *               max_installment (pg_payment_paytr_max_installment())
+ *               max_installment (pg_payment_paytr_max_installment()),
+ *               site_key (pg_payment_paytr_oid_mark())
  */
 function pg_payment_paytr_settings()
 {
@@ -144,6 +151,8 @@ function pg_payment_paytr_settings()
         'currency'        => strtoupper(defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : ''),
         'lang'            => ($locale === 'tr') ? 'tr' : 'en',
         'max_installment' => pg_payment_paytr_max_installment(pg_payment_setting('paytr', 'max_installment')),
+        // The site's own secret, for the mark in the numbers it makes.
+        'site_key'        => defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '',
     );
 }
 
@@ -266,15 +275,47 @@ function pg_payment_paytr_amount($hundredths)
 }
 
 /**
- * The payment's own id at PayTR: letters and digits only, at most 64.
+ * The payment's own id at PayTR: letters and digits only, at most 64 (50 in
+ * orders.transaction_id). It ends in the store's mark, by which PayTR's
+ * message is known to be about a payment this store started.
  *
- * @param int $order_id
- * @param int $time
+ * @param int    $order_id
+ * @param int    $time
+ * @param string $site_key '' leaves the mark out
  * @return string
  */
-function pg_payment_paytr_merchant_oid($order_id, $time)
+function pg_payment_paytr_merchant_oid($order_id, $time, $site_key = '')
 {
-    return 'PG' . (int) $order_id . 'T' . (int) $time;
+    $mark = pg_payment_paytr_oid_mark($order_id, $time, $site_key);
+
+    return 'PG' . (int) $order_id . 'T' . (int) $time . (($mark !== '') ? 'K' . $mark : '');
+}
+
+/**
+ * The store's mark of a payment number: 16 hexadecimal digits of an HMAC of
+ * the order and the time, keyed with the site's secret.
+ *
+ * @param int    $order_id
+ * @param int    $time
+ * @param string $site_key
+ * @return string '' without a secret
+ */
+function pg_payment_paytr_oid_mark($order_id, $time, $site_key)
+{
+    return ((string) $site_key === '') ? '' : substr(hash_hmac('sha256', 'paytr-attempt|' . (int) $order_id . '|' . (int) $time, (string) $site_key), 0, 16);
+}
+
+/**
+ * The parts of a merchant_oid.
+ *
+ * @param string $oid a valid one (pg_payment_paytr_oid_valid())
+ * @return array order_id, time (int), mark ('' for a number without one)
+ */
+function pg_payment_paytr_oid_parts($oid)
+{
+    preg_match('/^PG([0-9]+)T([0-9]+)(?:K([0-9a-f]+))?$/D', (string) $oid, $part);
+
+    return array('order_id' => (int) ($part[1] ?? 0), 'time' => (int) ($part[2] ?? 0), 'mark' => (string) ($part[3] ?? ''));
 }
 
 /**
@@ -285,7 +326,7 @@ function pg_payment_paytr_merchant_oid($order_id, $time)
  */
 function pg_payment_paytr_oid_valid($oid)
 {
-    return is_string($oid) && (preg_match('/^PG[1-9][0-9]{0,18}T[0-9]{1,12}$/', $oid) === 1);
+    return is_string($oid) && (preg_match('/^PG[1-9][0-9]{0,18}T[0-9]{1,12}(K[0-9a-f]{16})?$/D', $oid) === 1);
 }
 
 /**
@@ -460,17 +501,23 @@ function pg_payment_paytr_token_fields($order, $amount, $payment, $settings, $oi
 }
 
 /**
- * One request to PayTR's API: the get-token API, or the refund API.
+ * One request to PayTR's API: the get-token API, the refund API or the
+ * status inquiry.
  *
  * @param array  $fields
- * @param string $endpoint 'get-token' or 'refund'
+ * @param string $endpoint 'get-token', 'refund' or 'status'
  * @return array status (the HTTP status, 0 when PayTR was not reached), body
  *               (the decoded answer, null when it was not JSON), error,
  *               errno (cURL's error number, 0 when none)
  */
 function pg_payment_paytr_request($fields, $endpoint = 'get-token')
 {
-    $url = ($endpoint === 'refund') ? 'https://www.paytr.com/odeme/iade' : 'https://www.paytr.com/odeme/api/get-token';
+    $urls = array(
+        'get-token' => 'https://www.paytr.com/odeme/api/get-token',
+        'refund'    => 'https://www.paytr.com/odeme/iade',
+        'status'    => 'https://www.paytr.com/odeme/durum-sorgu',
+    );
+    $url = $urls[$endpoint];
 
     // pg_curl_run() adds the proxy, the user agent and the TLS settings;
     // PayTR's host is fixed, so no address check.
@@ -556,7 +603,7 @@ function pg_payment_paytr_authorize_with($order, $amount, $payment, $settings, $
         return pg_payment_failure(lang(array('string' => 'The billing address is too long for this payment method: with the city, state and country it can be at most {var:1} characters long. Please shorten Address 1 or Address 2.', 'vars' => array(400))));
     }
 
-    $oid = pg_payment_paytr_merchant_oid($order_id, isset($settings['time']) ? (int) $settings['time'] : time());
+    $oid = pg_payment_paytr_merchant_oid($order_id, isset($settings['time']) ? (int) $settings['time'] : time(), $settings['site_key'] ?? '');
     $response = call_user_func($http, pg_payment_paytr_token_fields($order, $amount, $payment, $settings, $oid));
     $status = (is_array($response) && isset($response['status'])) ? (int) $response['status'] : 0;
     $body = (is_array($response) && isset($response['body']) && is_array($response['body'])) ? $response['body'] : array();
@@ -584,6 +631,123 @@ function pg_payment_paytr_authorize_with($order, $amount, $payment, $settings, $
         'log'            => array(pg_log_lang(array('string' => 'PayTR payment {var:1} started for order #{var:2}{var:3}.', 'vars' => array($oid, $order_id, ($settings['test_mode'] === '1') ? ' ' . pg_log_lang(array('string' => '(test mode)')) : '')))),
         'raw'            => array('merchant_oid' => $oid),
     );
+}
+
+/**
+ * The paytr_token of a status inquiry: HMAC-SHA256, keyed with the merchant
+ * key, of merchant_id, merchant_oid and the salt, base64.
+ *
+ * @param array  $fields merchant_id, merchant_oid
+ * @param string $key
+ * @param string $salt
+ * @return string
+ */
+function pg_payment_paytr_status_hash($fields, $key, $salt)
+{
+    return base64_encode(hash_hmac('sha256', (string) $fields['merchant_id'] . (string) $fields['merchant_oid'] . $salt, $key, true));
+}
+
+/**
+ * What became of the PayTR payment an order still incomplete was sent away
+ * with (PayTR's status inquiry). One taken for the order's total pays the
+ * order; one taken for another total is refunded whole. PayTR knows only
+ * payments that were taken: one it does not know was not paid so far, and
+ * its page cannot be withdrawn, so a payment made there later is told by
+ * PayTR's own message (pg_payment_notify_second_payment()).
+ *
+ * @param array    $order    the orders row
+ * @param int      $amount   hundredths the order totals now
+ * @param array    $settings pg_payment_paytr_settings(); time
+ * @param callable $http     pg_payment_paytr_request() or a stand-in
+ * @return array an answer: paid, none, or a failure while nobody knows
+ */
+function pg_payment_paytr_earlier_with($order, $amount, $settings, $http)
+{
+    $none = array('success' => true, 'status' => 'none');
+    $oid = (is_array($order) && isset($order['transaction_id']) && is_scalar($order['transaction_id'])) ? (string) $order['transaction_id'] : '';
+    $order_id = (is_array($order) && isset($order['id'])) ? (int) $order['id'] : 0;
+
+    if (((string) ($order['status'] ?? '') !== 'incomplete') || !pg_payment_paytr_oid_valid($oid) || (strpos($oid, 'PG' . $order_id . 'T') !== 0)) {
+        return $none;
+    }
+
+    $settings = pg_payment_paytr_order_settings($settings, $order);
+
+    if (($settings['merchant_id'] === '') || ($settings['merchant_key'] === '') || ($settings['merchant_salt'] === '')) {
+        return pg_payment_earlier_unknown('PayTR', $order_id, $oid, pg_payment_no_keys_message());
+    }
+
+    $fields = array('merchant_id' => $settings['merchant_id'], 'merchant_oid' => $oid);
+    $fields['paytr_token'] = pg_payment_paytr_status_hash($fields, $settings['merchant_key'], $settings['merchant_salt']);
+    $response = call_user_func($http, $fields, 'status');
+    $body = (is_array($response) && isset($response['body']) && is_array($response['body'])) ? $response['body'] : array();
+    $value = function ($name) use ($body) {
+        return (isset($body[$name]) && is_scalar($body[$name])) ? trim((string) $body[$name]) : '';
+    };
+
+    if (($value('status') !== 'success') && ($value('err_no') === '004')) {
+        return $none;
+    }
+
+    $paid = is_numeric($value('payment_total')) ? pg_payment_hundredths($value('payment_total')) : null;
+
+    if (($value('status') !== 'success') || ($paid === null) || ($paid <= 0)) {
+        $message = ($value('err_msg') !== '') ? $value('err_msg') : (string) ($response['error'] ?? '');
+
+        // PayTR answered and refused the question itself: every order would
+        // meet the same, until the store has the inquiry opened.
+        if (($value('status') !== '') && ($value('status') !== 'success')) {
+            $answer = pg_payment_earlier_unknown('PayTR', $order_id, $oid, trim($message . ' ' . $value('err_no')));
+            $answer['raw']['alert'] = pg_log_lang(array(
+                'string' => 'PayTR refuses the status inquiry of this account ({var:1}), so a payment that was started cannot be asked about and its customer cannot pay again. Ask PayTR to open the status inquiry for your account. First met at order #{var:2}, payment {var:3}.',
+                'vars'   => array(trim($message . ' ' . $value('err_no')), $order_id, $oid)));
+
+            return $answer;
+        }
+
+        return pg_payment_earlier_unknown('PayTR', $order_id, $oid, ($message !== '') ? $message : 'HTTP ' . (int) ($response['status'] ?? 0));
+    }
+
+    // Refunded on PayTR's own screen: nothing of it is left. In part, it
+    // neither pays the order nor may be given back whole.
+    $returned = 0;
+
+    foreach (((isset($body['returns']) && is_array($body['returns'])) ? $body['returns'] : array()) as $return) {
+        $part = (is_array($return) && isset($return['return_amount']) && is_numeric($return['return_amount'])) ? pg_payment_hundredths((string) $return['return_amount']) : null;
+        $returned += ($part !== null) ? $part : 0;
+    }
+
+    if ($returned >= $paid) {
+        return $none + array('log' => array(pg_log_lang(array('string' => 'The earlier payment {var:1} of order #{var:2} was already given back at {var:3}.', 'vars' => array($oid, $order_id, 'PayTR')))));
+    }
+
+    if (!empty($body['returns'])) {
+        return pg_payment_earlier_kept($order_id, array(pg_log_lang(array('string' => 'The earlier payment {var:1} of order #{var:2} was given back only in part at {var:3}. MANUAL REFUND REQUIRED.', 'vars' => array($oid, $order_id, 'PayTR')))), '');
+    }
+
+    $installments = max(1, (int) $value('taksit'));
+    $currency = pg_payment_paytr_currency_iso($value('currency'));
+
+    if (($currency === $settings['currency']) && (pg_payment_paid_totals($paid, $installments, $amount) !== null)) {
+        return array(
+            'success'        => true,
+            'status'         => 'paid',
+            'transaction_id' => $oid,
+            'amount'         => $paid,
+            'installments'   => $installments,
+            'log'            => array(pg_log_lang(array('string' => 'Order #{var:1} was already paid by payment {var:2}, whose result had not reached the store: it was not charged again.', 'vars' => array($order_id, $oid)))),
+        );
+    }
+
+    $refund = pg_payment_paytr_refund_with($order, $paid, $settings, $http);
+
+    if (empty($refund['success'])) {
+        return pg_payment_earlier_kept($order_id, array(pg_log_lang(array('string' => 'The earlier payment {var:1} of order #{var:2} was taken for another total than the order has now and could not be given back at {var:3}. MANUAL REFUND REQUIRED. {var:4}', 'vars' => array($oid, $order_id, 'PayTR', (string) ($refund['error'] ?? ''))))), (string) ($refund['raw']['message'] ?? ''));
+    }
+
+    return $none + array('log' => array_merge(
+        array(pg_log_lang(array('string' => 'The earlier payment {var:1} of order #{var:2} was taken for another total than the order has now: it was refunded in full.', 'vars' => array($oid, $order_id)))),
+        $refund['log']));
 }
 
 /**
@@ -631,7 +795,13 @@ function pg_payment_paytr_notify_with($body, $settings)
     // Every attempt has its own merchant_oid and the order keeps only the
     // last one: the visitor who opened the frame twice may pay in the first.
     // The order the oid was made for lets the callback find it then.
-    $raw['attempt_order_id'] = (int) substr($oid, 2, strpos($oid, 'T') - 2);
+    // Its mark says that this store started it; a number without one is told
+    // by the moment it carries (pg_payment_notify_attempt_started()).
+    $part = pg_payment_paytr_oid_parts($oid);
+    $raw['attempt_order_id'] = $part['order_id'];
+    $raw['attempt_at'] = $part['time'];
+    $raw['attempt_marked'] = ($part['mark'] !== '')
+        && hash_equals(pg_payment_paytr_oid_mark($part['order_id'], $part['time'], $settings['site_key'] ?? ''), $part['mark']);
 
     return array(
         'success'         => true,

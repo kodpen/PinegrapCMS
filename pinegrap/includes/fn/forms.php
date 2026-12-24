@@ -4439,6 +4439,20 @@ function pg_form_list_view_fields()
     return $fields;
 }
 
+// The fields the form list view screen offers to sort by: those and the star
+// rating of the records, an order only (pg_sw_counter_order()).
+function pg_form_list_view_order_fields()
+{
+    return array_merge(pg_form_list_view_fields(), array(array('name' => lang('Average star rating'), 'value' => 'comment_rating_average', 'sql_name' => '', 'type' => '')));
+}
+
+// Whether a field picked as an order-by is one the view can store:
+// pg_form_list_view_field_allowed() and the star rating. Pure.
+function pg_form_list_view_order_allowed($value, array $form_field_ids, $allow_random = false)
+{
+    return ($value === 'comment_rating_average') || pg_form_list_view_field_allowed($value, $form_field_ids, $allow_random);
+}
+
 // The standard field a stored order-by column names, '' for one the view
 // cannot sort by: a word outside the list, or a number, which a reader would
 // take for the id of a form field. Pure.
@@ -4446,7 +4460,7 @@ function pg_form_list_view_order_field($value, $random = false)
 {
     $value = is_scalar($value) ? (string) $value : '';
 
-    return in_array($value, pg_form_list_view_field_values($random), true) ? $value : '';
+    return (($value === 'comment_rating_average') || in_array($value, pg_form_list_view_field_values($random), true)) ? $value : '';
 }
 
 // Whether a field picked on the form list view screen (an order-by or a
