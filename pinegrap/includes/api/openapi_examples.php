@@ -256,6 +256,10 @@ function api_openapi_example_said()
 {
     $line = array(array('product_id' => 1, 'description' => 'Installation', 'quantity' => 1, 'unit_price' => 1999, 'tax_rate' => 20));
 
+    // What a product takes only where the shop has set it up, and its places
+    // among records the shop may not have.
+    $unset = array('custom_field_1' => null, 'custom_field_2' => null, 'custom_field_3' => null, 'custom_field_4' => null, 'vat_exemption_code' => null, 'images' => null, 'barcode' => null, 'group_ids' => null, 'zone_ids' => null, 'attributes' => null);
+
     $states = array(array('country_code' => 'US', 'code' => 'CA'));
 
     $change = array(array('type' => 'product', 'action' => 'update', 'id' => 1, 'fields' => array('price' => 1999), 'reason' => 'New price list'));
@@ -324,8 +328,8 @@ function api_openapi_example_said()
         'product_groups.products'       => array('remove' => null),
         'product_groups.create'         => array('parent_id' => null),
         'product_groups.variant_sets_create' => array('parent_id' => null),
-        'products.create'               => array('images' => null, 'barcode' => null, 'group_ids' => null, 'zone_ids' => null, 'attributes' => null),
-        'products.update'               => array('images' => null, 'barcode' => null, 'group_ids' => null, 'zone_ids' => null, 'attributes' => null, 'bundle' => null, 'bundle_pricing' => null, 'bundle_discount_bp' => null, 'bundle_items' => null),
+        'products.create'               => $unset,
+        'products.update'               => $unset + array('bundle' => null, 'bundle_pricing' => null, 'bundle_discount_bp' => null, 'bundle_items' => null),
         'menus.items.create'            => array('after' => null),
         'orders.returns.create'         => array('ship_to_id' => null),
         'webhooks.test'                 => array('event' => 'order.created'),
@@ -336,6 +340,7 @@ function api_openapi_example_said()
         'workspace.flows.create'        => array('template' => null, 'nodes' => $boxes, 'edges' => null, 'notes' => null, 'frames' => null),
         'workspace.flows.update'        => array('nodes' => $boxes, 'edges' => null, 'notes' => null, 'frames' => null, 'leave' => null, 'variables' => array(array('name' => 'total', 'kind' => 'number', 'start' => 0))),
         'workspace.flows.patch'         => array('changes' => array(array('op' => 'set', 'id' => 'start', 'label' => 'Begin'))),
+        'workspace.flow_runs.retry_failed' => array('from' => '2026-11-01', 'to' => '2026-11-07'),
         'workspace.mcp_servers.tools'   => array('tools' => array(array('name' => 'search', 'rule' => 'approve'))),
         'workspace.quiet_hours.set'     => array('start' => '22:00', 'end' => '08:00'),
         'workspace.tasks.create'        => array('column' => null, 'blocked_by' => null, 'refs' => null, 'labels' => null),
