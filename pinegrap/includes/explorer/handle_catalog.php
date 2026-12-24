@@ -17,6 +17,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_group_changes.php');
+
 // How long each binned row has left, keyed the way the grid keys its rows --
 // the screen calls them group and product, recycle_bin calls them
 // product_group and product. Whole days from the retention period, never
@@ -505,6 +507,12 @@ function pg_explorer_handle_catalog_rename($type, $request, $user)
 
         db("UPDATE product_groups SET name = '" . e($name) . "', " . $sql_short_description . $sql_address_name . " timestamp = UNIX_TIMESTAMP() WHERE id = '" . e($item_id) . "'");
 
+        $old_name = (string) $group_row['name'];
+
+        if ($name !== $old_name) {
+            pg_product_groups_changed(array($item_id), $user['id']);
+        }
+
     } elseif ($item_kind == 'product') {
 
         // The same rule for a product: a binned one is restored before it
@@ -532,9 +540,15 @@ function pg_explorer_handle_catalog_rename($type, $request, $user)
         db("UPDATE products SET name = '" . e($name) . "', timestamp = UNIX_TIMESTAMP() WHERE id = '" . e($item_id) . "'");
         pg_audit_record('update', 'products', $item_id, $audit_before);
 
+        $old_name = (string) $product_row['name'];
+
     } else {
 
         respond(array('status' => 'error', 'message' => lang('Invalid request.')));
+    }
+
+    if ($name !== $old_name) {
+        log_activity(lang(array('string' => '{var:1} was renamed to {var:2}', 'vars' => array($old_name, $name))), $_SESSION['sessionusername']);
     }
 
     respond(array(
@@ -574,6 +588,10 @@ function pg_explorer_handle_catalog_membership_remove($type, $request, $user)
 
     if (mysqli_affected_rows(db::$con) > 0) {
         pg_catalog_rebuild_search_tag_clouds($tag_cloud_pages);
+
+        // A category's price rule may no longer reach the product.
+        pg_marketplace_products_changed(array($product_id));
+        pg_product_groups_changed(array($group_id), $user['id']);
     }
 
     $remaining = (int) db_value(
@@ -692,20 +710,28 @@ function pg_explorer_catalog_paste_refusal($map, $items, $target_id, $mode)
 // target listed the product before the paste: then the old group gets its
 // listing back by a copy, and the target keeps the listing it always had. A
 // listing the paste added with no group to take it from (a copy, or a cut
-// from All Products) is undone by un-listing it.
-function pg_explorer_catalog_product_paste_undo($mode, $product_id, $source_id, $target_id, $already_there)
+// from All Products) is undone by un-listing it. $listing is the old group's
+// row (pg_explorer_catalog_paste_listing()), carried in the step so the
+// product comes back to its place with its featured mark and New on Date.
+function pg_explorer_catalog_product_paste_undo($mode, $product_id, $source_id, $target_id, $already_there, $listing = null)
 {
     $product_id = (int) $product_id;
     $source_id = (int) $source_id;
     $target_id = (int) $target_id;
 
     if (($mode == 'cut') && ($source_id > 0) && ($source_id != $target_id)) {
+        $item = array('kind' => 'product', 'id' => $product_id);
+
+        if ($listing) {
+            $item['listing'] = $listing;
+        }
+
         return array(array(
             'type' => 'paste',
             'mode' => $already_there ? 'copy' : 'cut',
             'target_group_id' => $source_id,
             'source_group_id' => $target_id,
-            'items' => array(array('kind' => 'product', 'id' => $product_id))));
+            'items' => array($item)));
     }
 
     if ($already_there) {
@@ -716,6 +742,33 @@ function pg_explorer_catalog_product_paste_undo($mode, $product_id, $source_id, 
         'type' => 'membership_remove',
         'product_id' => $product_id,
         'group_id' => $target_id));
+}
+
+// The listing an Undo step puts back with a product: its place in the group,
+// the featured mark with its order, and the New on Date, each held to what
+// its column takes. Null for an ordinary paste, which lists at the end. Pure.
+function pg_explorer_catalog_paste_listing($item)
+{
+    if (!is_array($item) || empty($item['listing']) || !is_array($item['listing'])) {
+        return null;
+    }
+
+    $listing = $item['listing'];
+    $number = function ($key) use ($listing) {
+        return (isset($listing[$key]) && is_scalar($listing[$key])) ? max(0, min(65535, (int) $listing[$key])) : 0;
+    };
+
+    $new_date = (isset($listing['new_date']) && is_string($listing['new_date'])) ? $listing['new_date'] : '';
+
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $new_date, $parts) || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
+        $new_date = '0000-00-00';
+    }
+
+    return array(
+        'sort_order' => $number('sort_order'),
+        'featured' => $number('featured') ? 1 : 0,
+        'featured_sort_order' => $number('featured_sort_order'),
+        'new_date' => $new_date);
 }
 
 // The groups whose search pages a paste changes: the target, every group
@@ -808,6 +861,13 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
     $set_refusals = array();
     $pasted_products = array();
 
+    // What changed place, for the marketplaces that price by category.
+    $moved_groups = array();
+    $moved_products = array();
+
+    // The groups whose listed products changed.
+    $listing_groups = array();
+
     foreach ($items as $item) {
         if ((isset($item['kind']) ? (string) $item['kind'] : '') === 'product') {
             $pasted_products[] = (int) (isset($item['id']) ? $item['id'] : 0);
@@ -845,6 +905,10 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
                     'items' => array(array('kind' => 'group', 'id' => $item_id)));
 
                 db("UPDATE product_groups SET parent_id = '" . e($target_id) . "' WHERE id = '" . e($item_id) . "'");
+
+                $moved_groups[] = $item_id;
+
+                log_activity(lang(array('string' => 'The product group, {var:1}, was moved into the product group, {var:2}.', 'vars' => array($map[$item_id]['name'], $map[$target_id]['name']))), $_SESSION['sessionusername']);
 
                 $moved++;
 
@@ -884,30 +948,53 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
                 FROM products_groups_xref
                 WHERE (product = '" . e($item_id) . "') AND (product_group = '" . e($target_id) . "')");
 
+            $listing_left = null;
+
             if (($mode == 'cut') && ($source_id > 0) && ($source_id != $target_id)) {
+
+                $listing_left = pg_explorer_catalog_paste_listing(array('listing' => db_item(
+                    "SELECT sort_order, featured, featured_sort_order, new_date
+                    FROM products_groups_xref
+                    WHERE (product = '" . e($item_id) . "') AND (product_group = '" . e($source_id) . "')
+                    LIMIT 1")));
 
                 db(
                     "DELETE FROM products_groups_xref
                     WHERE (product = '" . e($item_id) . "') AND (product_group = '" . e($source_id) . "')");
+
+                if (mysqli_affected_rows(db::$con) > 0) {
+                    $listing_groups[$source_id] = $source_id;
+                }
             }
 
-            $undo_steps = array_merge($undo_steps, pg_explorer_catalog_product_paste_undo($mode, $item_id, $source_id, $target_id, ($exists > 0)));
+            $undo_steps = array_merge($undo_steps, pg_explorer_catalog_product_paste_undo($mode, $item_id, $source_id, $target_id, ($exists > 0), $listing_left));
 
             if ($exists == 0) {
 
-                $sort_order = (int) db_value(
-                    "SELECT MAX(sort_order)
-                    FROM products_groups_xref
-                    WHERE product_group = '" . e($target_id) . "'");
+                $listing = pg_explorer_catalog_paste_listing($item);
+
+                if ($listing === null) {
+                    $listing = array(
+                        'sort_order' => 1 + (int) db_value(
+                            "SELECT MAX(sort_order)
+                            FROM products_groups_xref
+                            WHERE product_group = '" . e($target_id) . "'"),
+                        'featured' => 0,
+                        'featured_sort_order' => 0,
+                        'new_date' => '0000-00-00');
+                }
 
                 db(
-                    "INSERT INTO products_groups_xref (product, product_group, sort_order)
-                    VALUES ('" . e($item_id) . "', '" . e($target_id) . "', '" . e($sort_order + 1) . "')");
+                    "INSERT INTO products_groups_xref (product, product_group, sort_order, featured, featured_sort_order, new_date)
+                    VALUES ('" . e($item_id) . "', '" . e($target_id) . "', '" . e($listing['sort_order']) . "', '" . e($listing['featured']) . "', '" . e($listing['featured_sort_order']) . "', '" . e($listing['new_date']) . "')");
 
                 // A variant added to a set gets the set's form.
                 pg_variant_set_form_joined($target_id, array($item_id));
+
+                $listing_groups[$target_id] = $target_id;
             }
 
+            $moved_products[] = $item_id;
             $moved++;
         }
     }
@@ -915,6 +1002,17 @@ function pg_explorer_handle_catalog_paste($type, $request, $user)
     if ($moved > 0) {
         pg_catalog_rebuild_search_tag_clouds(
             $tag_cloud_pages + pg_catalog_search_pages_for_groups($tag_cloud_groups));
+
+        pg_product_groups_moved_prices($moved_groups);
+        pg_marketplace_products_changed($moved_products);
+
+        foreach ($listing_groups as $group_id) {
+            if (isset($map[$group_id])) {
+                log_activity(lang(array('string' => 'The products of the product group, {var:1}, were changed.', 'vars' => $map[$group_id]['name'])), $_SESSION['sessionusername']);
+            }
+        }
+
+        pg_product_groups_changed(array_merge($moved_groups, $listing_groups), $user['id']);
     }
 
     $message = ($moved > 0)
