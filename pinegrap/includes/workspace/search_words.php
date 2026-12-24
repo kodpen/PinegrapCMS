@@ -31,6 +31,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/unspaced_text.php');
+
 /**
  * The scripts written without blanks between words: a name is looked for
  * anywhere in them, and one letter of them is a word.
