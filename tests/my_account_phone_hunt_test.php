@@ -92,13 +92,13 @@ function test_my_account_phone_classic_line_reads_in_order()
 {
 	$view = _test_maph_source('get_view_order_screen_content.php');
 	pg_assert_contains('<td class="mobile_hide" style="vertical-align: top; text-align: center; white-space: nowrap;">-</td>', $view);
-	pg_assert_contains('white-space: nowrap; margin-right: .5em">(\' . pg_format_number($shipped_quantity, 0) . \')</td>', $view);
+	pg_assert_contains('white-space: nowrap; margin-inline-end: .5em">(\' . pg_format_number($shipped_quantity, 0) . \')</td>', $view);
 
 	foreach (array('get_view_order_screen_content.php', 'get_order_receipt.php', 'get_order_preview.php') as $file) {
 		$source = _test_maph_source($file);
 		$line = substr($source, (int) strpos($source, '$output_recurring_products .='), 1800);
-		pg_assert_contains('<td class="mobile_left" style="vertical-align: top; margin-right: .5em">\' . h(lang($recurring_payment_period)) . \'</td>', $line, $file);
-		pg_assert_contains('<td class="mobile_left" style="vertical-align: top; text-align: center; margin-right: .5em">\' . $output_quantity', $line, $file);
+		pg_assert_contains('<td class="mobile_left" style="vertical-align: top; margin-inline-end: .5em">\' . h(lang($recurring_payment_period)) . \'</td>', $line, $file);
+		pg_assert_contains('<td class="mobile_left" style="vertical-align: top; text-align: center; margin-inline-end: .5em">\' . $output_quantity', $line, $file);
 		pg_assert_contains('<td class="mobile_left" style="vertical-align: top; text-align: right; white-space: nowrap">\' . $output_product_price', $line, $file);
 	}
 }
@@ -124,4 +124,18 @@ function test_my_account_phone_recurring_headings_match_cells()
 	$heading = substr($source, $from, (int) strpos($source, '</tr>', $from) - $from);
 	pg_assert_same(4, substr_count($heading, '<th '));
 	pg_assert_same(false, strpos($heading, 'shipped_quantity'));
+}
+
+// The hairlines of the totals rows stood under the word and under the amount,
+// with nothing between them.
+function test_my_account_phone_totals_line_crosses_the_row()
+{
+	$css = (string) preg_replace('/\s+/', '', _test_maph_source('livesite.src.css'));
+
+	foreach (array('order_view', 'order_receipt', 'order_preview') as $page) {
+		pg_assert_contains('.software_' . $page . 'tr.order_totals.data', $css, $page);
+	}
+
+	pg_assert_contains('tr.order_totals.data{display:flex;}', $css);
+	pg_assert_contains('tr.order_totals.data>td:first-child{flex:11auto;text-align:start!important;}', $css);
 }
