@@ -173,7 +173,7 @@ ob_start();
 register_shutdown_function(function () {
 	$html = ob_get_clean();
 	$error = error_get_last();
-	echo json_encode(array('asked' => $GLOBALS['asked'], 'html' => $html, 'fatal' => ($error && ($error['type'] & (E_ERROR | E_COMPILE_ERROR))) ? $error['message'] : ''), JSON_INVALID_UTF8_SUBSTITUTE);
+	echo json_encode(array('asked' => $GLOBALS['asked'], 'html' => $html, 'fatal' => ($error && ($error['type'] & (E_ERROR | E_COMPILE_ERROR))) ? $error['message'] : ''), defined('JSON_INVALID_UTF8_SUBSTITUTE') ? JSON_INVALID_UTF8_SUBSTITUTE : 0); // phpcs:ignore PHPCompatibility.Constants.NewConstants.json_invalid_utf8_substituteFound -- guarded by defined(); PHP 7.1 lacks it
 });
 PHP;
 
