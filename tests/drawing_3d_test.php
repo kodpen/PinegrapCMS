@@ -146,14 +146,13 @@ function test_drawing_3d_call_names_neither_site_nor_person()
 	pg_assert_same('running', $read['result']);
 	pg_assert_same('POST', $calls[0]['method']);
 	pg_assert_same('/3d/drawings/' . $read['id'] . '?wait=5', $calls[0]['path']);
-	pg_assert_same(array('Accept: */*', 'Authorization: Bearer ' . $context['key'], 'Content-Type: application/json'), $options['headers'], 'nothing else goes with it');
+	pg_assert_same(array('Accept: */*', 'Authorization: Bearer ' . $context['key'], 'X-Pinegrap-Install: ' . $context['mark'], 'Content-Type: application/json'), $options['headers'], 'nothing else goes with it');
 	pg_assert_same('Pinegrap/2026.11.0', $options['user_agent']);
 	pg_assert_same('{"kind":"draft","scene":{"items":[]}}', $options['body']);
 	pg_assert_same(array(4, 13, 0), array($options['connect_timeout'], $options['timeout'], $options['follow']));
-	pg_assert_true(strpos((string) json_encode($calls), $context['mark']) === false, 'the mark has no field yet');
 
 	pg_drawing_3d_read($read['id'], 5, $context);
-	pg_assert_same(array('Accept: */*', 'Authorization: Bearer ' . $context['key']), $calls[1]['options']['headers']);
+	pg_assert_same(array('Accept: */*', 'Authorization: Bearer ' . $context['key'], 'X-Pinegrap-Install: ' . $context['mark']), $calls[1]['options']['headers']);
 	pg_assert_true(!isset($calls[1]['options']['body']));
 }
 
@@ -161,6 +160,7 @@ function test_drawing_3d_answers()
 {
 	$expected = array(
 		'status'                                  => array('ok', 0, ''),
+		'status, without the site\'s share'       => array('ok', 0, ''),
 		'draft, being drawn'                      => array('running', 0, ''),
 		'draft of a change, waiting'              => array('running', 0, ''),
 		'draft, done'                             => array('done', 0, ''),
@@ -172,12 +172,17 @@ function test_drawing_3d_answers()
 		'loop without the ground, done'           => array('done', 0, ''),
 		'failed, too long'                        => array('failed', 0, ''),
 		'stopped'                                 => array('stopped', 0, ''),
+		'taken away'                              => array('stopped', 0, ''),
+		'being stopped'                           => array('stopped', 0, ''),
 		'no 3D drawings in the licence'           => array('off', 0, ''),
+		'no such picture'                         => array('missing', 0, ''),
+		'no site mark'                            => array('down', 0, '422 install'),
 		'no such drawing'                         => array('missing', 0, ''),
 		'the id has other bytes'                  => array('down', 0, '409 id_taken'),
 		'a field nobody knows'                    => array('down', 0, '400 field'),
 		'too large'                               => array('down', 0, '413 large'),
 		"today's drawings are used up"            => array('used', 21600, ''),
+		"this site's share is used up"            => array('used', 21600, ''),
 		'too many wait'                           => array('busy', 8, ''),
 		'nobody draws'                            => array('away', 60, ''),
 		'status, nobody draws'                    => array('ok', 0, ''),
@@ -199,6 +204,8 @@ function test_drawing_3d_answers()
 		'an hour at most'      => array(array('status' => 503, 'headers' => "Retry-After: 90000\r\n"), 'away', 3600),
 		'no wait named'        => array(array('status' => 429), 'busy', 60),
 		'kept one still holds' => array(array('status' => 304), 'same', 0),
+		'a redirect'           => array(array('status' => 302, 'headers' => "Location: https://other.example.test/\r\n"), 'down', 0),
+		'a 422 of no problem'  => array(array('status' => 422), 'down', 0),
 		'a broken server'      => array(array('status' => 500), 'down', 0),
 	);
 
@@ -253,7 +260,7 @@ function test_drawing_3d_status()
 
 	$state = pg_drawing_3d_status(600, array('now' => DRAWING_3D_TEST_NOW + 601) + $context);
 	pg_assert_same('/3d/status', $calls[0]['path']);
-	pg_assert_same(array('used' => 12, 'most' => 100), $state['daily']['draft']);
+	pg_assert_same(array('used' => 12, 'most' => 100, 'site_used' => 8, 'site_most' => 50), $state['daily']['draft']);
 	pg_assert_same(strtotime('2026-12-25T00:00:00+03:00'), $state['resets_at']);
 
 	pg_assert_false(pg_drawing_3d_status(0, $context)['enabled'], 'asked at once');
@@ -346,12 +353,22 @@ function test_drawing_3d_cut_call()
 function test_drawing_3d_failed_is_drawn_once_more()
 {
 	$failed = drawing_3d_test_json(array('state' => 'failed', 'code' => 'trouble'));
-	$context = drawing_3d_test_context(array($failed, drawing_3d_test_answer('stopped'), drawing_3d_test_answer('draft, being drawn'), $failed), $calls);
+	$context = drawing_3d_test_context(array($failed, drawing_3d_test_answer('taken away'), drawing_3d_test_answer('draft, being drawn'), $failed), $calls);
 	$read = pg_drawing_3d_order('draft', '{}', array(), 0, $context);
 	pg_assert_same('running', $read['result']);
 	pg_assert_same('failed', pg_drawing_3d_read($read['id'], 0, $context)['result'], 'then it is told');
 	$at = '/3d/drawings/' . $read['id'];
 	pg_assert_same(array($at . '?wait=0', $at . '/delete', $at . '?wait=0', $at . '?wait=0'), array_column($calls, 'path'));
+
+	// Whatever the address says of the stop, and never a third time.
+	foreach (array('taken away', 'being stopped', 'stopped', 'no such drawing') as $gone) {
+		$context = drawing_3d_test_context(array($failed, drawing_3d_test_answer($gone), $failed), $calls);
+		$read = pg_drawing_3d_order('draft', '{}', array(), 0, $context);
+		pg_assert_same(array('failed', 3), array($read['result'], count($calls)), $gone);
+		pg_drawing_3d_read($read['id'], 0, $context);
+		pg_drawing_3d_read($read['id'], 0, $context);
+		pg_assert_same(5, count($calls), $gone . ': a question only asks');
+	}
 
 	// Older than a day at the address: sent again with the same bytes.
 	$context = drawing_3d_test_context(array(drawing_3d_test_answer('draft, being drawn'), drawing_3d_test_answer('no such drawing'), drawing_3d_test_answer('draft, done')), $calls);
@@ -361,7 +378,7 @@ function test_drawing_3d_failed_is_drawn_once_more()
 	pg_assert_same(960, pg_drawing_3d_kept($read['id'], $context)->answer->result->width);
 
 	// One a person stopped is not drawn anew by a question.
-	$context = drawing_3d_test_context(array(drawing_3d_test_answer('draft, being drawn'), drawing_3d_test_answer('stopped'), drawing_3d_test_answer('no such drawing')), $calls);
+	$context = drawing_3d_test_context(array(drawing_3d_test_answer('draft, being drawn'), drawing_3d_test_answer('being stopped'), drawing_3d_test_answer('no such drawing')), $calls);
 	$read = pg_drawing_3d_order('draft', '{}', array(), 0, $context);
 	pg_assert_same('stopped', pg_drawing_3d_stop($read['id'], $context)['result']);
 	pg_assert_same('missing', pg_drawing_3d_read($read['id'], 0, $context)['result']);
@@ -379,6 +396,152 @@ function test_drawing_3d_faults()
 	pg_assert_same('refused', pg_drawing_3d_order('draft', 'a phone', array(), 0, $context)['result'], 'a recipe that is no JSON is not sent');
 	pg_assert_same(1, count($calls));
 	pg_assert_contains('log_activity(', pg_test_function_source('pg_drawing_3d_log'));
+}
+
+// A call the address refuses for the mark is the software's fault: told in
+// the log once, without the key and the mark, and never taken for an address
+// that is away.
+function test_drawing_3d_refused_mark()
+{
+	$log = array();
+	$slept = array();
+	$context = drawing_3d_test_context(array(drawing_3d_test_answer('no site mark')), $calls, $slept, $log);
+
+	for ($n = 0; $n < 3; $n++) {
+		pg_drawing_3d_status(0, $context);
+		pg_assert_same('down', pg_drawing_3d_order('draft', '{}', array(), 0, $context)['result']);
+	}
+
+	$state = pg_drawing_3d_state($context);
+	pg_assert_same(6, count($calls), 'one call each time it is asked');
+	pg_assert_same(array(0, 0, true), array($state['away_until'], $state['draw_until'], $state['enabled']));
+	pg_assert_same(array('422 install'), $log);
+
+	$later = array('now' => DRAWING_3D_TEST_NOW + 86401) + $context;
+	pg_drawing_3d_status(0, $later);
+	pg_assert_same(2, count($log), 'said again a day later');
+
+	// A code that is the mark itself is not written.
+	$log = array();
+	$echo = array('status' => 422, 'content_type' => 'application/problem+json', 'body' => json_encode(array('code' => str_repeat('e', 32))));
+	$context = drawing_3d_test_context(array($echo), $calls, $slept, $log);
+	pg_drawing_3d_status(0, $context);
+	pg_assert_same(array('422'), $log);
+
+	// A site that cannot keep a mark has none to send: nothing is asked.
+	$context = array('mark' => '') + drawing_3d_test_context(array(drawing_3d_test_answer('status')), $calls);
+	pg_drawing_3d_status(0, $context);
+	pg_assert_same('away', pg_drawing_3d_order('draft', '{}', array(), 0, $context)['result']);
+	pg_assert_same(0, count($calls));
+}
+
+function test_drawing_3d_which_share_is_used()
+{
+	$now = DRAWING_3D_TEST_NOW;
+	$group = array('used' => 12, 'most' => 100, 'site_used' => 8, 'site_most' => 50);
+	$by = function (array $more, array $state = array()) use ($now, $group) {
+		$context = drawing_3d_test_context(array(array()), $calls);
+		pg_drawing_3d_state_set($state + array('daily' => array('draft' => $more + $group), 'resets_at' => $now + 3600), $context);
+
+		return pg_drawing_3d_used_by(pg_drawing_3d_state($context), 'draft', $now);
+	};
+
+	pg_assert_same('', $by(array()));
+	pg_assert_same('site', $by(array('site_used' => 50)));
+	pg_assert_same('licence', $by(array('used' => 100)));
+	pg_assert_same('licence', $by(array('used' => 100, 'site_used' => 50)), 'both: no site of the licence can draw');
+	pg_assert_same('', $by(array('used' => 100, 'site_used' => 50), array('resets_at' => $now)), 'a day that has ended');
+	pg_assert_same('site', $by(array(), array('used_until' => array('draft' => $now + 60), 'used_site' => array('draft' => true))), 'as the address said');
+	pg_assert_same('licence', $by(array(), array('used_until' => array('draft' => $now + 60))));
+	pg_assert_same('licence', $by(array('used' => 100), array('used_until' => array('draft' => $now + 60), 'used_site' => array('draft' => true))));
+	pg_assert_same('', $by(array(), array('used_until' => array('draft' => $now), 'used_site' => array('draft' => true))));
+
+	// The refusal and each held order after it say the same.
+	foreach (array("this site's share is used up" => 'daily_site_drawings_used', "today's drawings are used up" => 'daily_drawings_used') as $name => $reason) {
+		$context = drawing_3d_test_context(array(drawing_3d_test_answer($name)), $calls);
+
+		foreach (array('asked', 'held') as $which) {
+			$read = pg_drawing_3d_order('draft', '{}', array(), 0, $context);
+			pg_assert_same(array('used', $reason), array($read['result'], $read['body']->reason), $name . ': ' . $which);
+		}
+
+		pg_assert_same(1, count($calls));
+	}
+
+	// The licence's number is free, the site's share is not: the wait stays.
+	$full = json_decode(drawing_3d_test_answer('status')['body'], true);
+	$full['daily']['draft'] = array('used' => 50, 'most' => 100, 'site_used' => 50, 'site_most' => 50);
+	$context = drawing_3d_test_context(array(drawing_3d_test_answer("this site's share is used up"), drawing_3d_test_json($full), drawing_3d_test_answer('status')), $calls);
+	pg_drawing_3d_order('draft', '{}', array(), 0, $context);
+	pg_assert_true(pg_drawing_3d_status(0, $context)['used_until']['draft'] > $now);
+	pg_assert_same(0, pg_drawing_3d_status(0, $context)['used_until']['draft'], 'a share raised meanwhile ends it');
+
+	// An older answer names no share: none is known, not 0.
+	$context = drawing_3d_test_context(array(drawing_3d_test_answer("status, without the site's share")), $calls);
+	pg_assert_same(array('used' => 12, 'most' => 100), pg_drawing_3d_status(0, $context)['daily']['draft']);
+
+	pg_assert_true(pg_drawing_3d_used_text('site') !== pg_drawing_3d_used_text('licence'));
+	pg_assert_contains(pg_drawing_3d_used_text('site'), pg_drawing_3d_used_text('site', '03:00'));
+	pg_assert_contains('03:00', pg_drawing_3d_used_text('site', '03:00'));
+
+	// One place writes the sentences.
+	foreach (array('drawing_3d_layer.php', 'drawing_3d_page.php') as $file) {
+		$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/' . $file);
+		pg_assert_contains('pg_drawing_3d_used_text(', $source, $file);
+		pg_assert_same(0, preg_match('/lang\([^\n]*used up/', $source), $file);
+	}
+}
+
+// An example's picture is the one the catalogue names, under this address
+// alone.
+function test_drawing_3d_example_picture()
+{
+	$webp = 'RIFF' . "\0\0\0\0" . 'WEBP';
+	$asked = function ($picture) use ($webp) {
+		$catalogue = array('things' => new stdClass(), 'examples' => array('list' => array(array('name' => 'other'), array('name' => 'return-cover', 'picture' => $picture))));
+		$context = drawing_3d_test_context(array(drawing_3d_test_json($catalogue), array('status' => 200, 'body' => $webp)), $calls);
+		$read = pg_drawing_3d_thing('return-cover', 'examples', $context);
+		pg_drawing_3d_thing('return-cover', 'examples', $context);
+
+		return array($read['result'], array_column(array_slice($calls, 1), 'path'));
+	};
+
+	pg_assert_same(array('ok', array('/3d/examples/1-return-cover.webp')), $asked('/v1/3d/examples/1-return-cover.webp'), 'fetched once, then kept');
+
+	foreach (array(
+		'https://other.example.test/v1/3d/examples/1-return-cover.webp',
+		'https://api.example.test/v1/3d/examples/1-return-cover.webp',
+		'//other.example.test/v1/3d/examples/1-return-cover.webp',
+		'/v1/3d/examples/../status.webp',
+		'/v1/3d/examples/..',
+		'/v1/3d/examples/1-return-cover.webp?x=1',
+		'/v1/3d/examples/1-return-cover.webp#x',
+		'/v1/3d/examples\\1-return-cover.webp',
+		'/v1/3d/examples/a%2f1-return-cover.webp',
+		'/v1/3d/examples/a/1-return-cover.webp',
+		'/v1/3d/examples/1-return-cover.png',
+		"/v1/3d/examples/1-return-cover.webp\n",
+		'/v1/licenses/1-return-cover.webp',
+		'@other.example.test/v1/3d/examples/1.webp',
+		'',
+		null,
+		12,
+		array('/v1/3d/examples/1-return-cover.webp'),
+	) as $picture) {
+		pg_assert_same(array('missing', array()), $asked($picture), json_encode($picture));
+	}
+
+	// Not in the catalogue; a catalogue without examples; no catalogue.
+	$context = drawing_3d_test_context(array(drawing_3d_test_json(array('things' => new stdClass()))), $calls);
+	pg_assert_same('missing', pg_drawing_3d_thing('return-cover', 'examples', $context)['result']);
+	pg_assert_same(1, count($calls));
+	$context = drawing_3d_test_context(array(array()), $calls);
+	pg_assert_same('away', pg_drawing_3d_thing('return-cover', 'examples', $context)['result']);
+
+	// A redirect is not followed.
+	$context = drawing_3d_test_context(array(array('status' => 302, 'headers' => "Location: https://other.example.test/a.webp\r\n")), $calls);
+	pg_assert_same('down', pg_drawing_3d_thing('phone', 'things', $context)['result']);
+	pg_assert_same(array(1, 0), array(count($calls), $calls[0]['options']['follow']));
 }
 
 function test_drawing_3d_with_the_stand_in()
@@ -427,11 +590,12 @@ function test_drawing_3d_with_the_stand_in()
 	pg_assert_same('refused', $read['result']);
 	pg_assert_contains('sneakers', $read['body']->reason);
 
-	foreach (array('away' => 'away', 'off' => 'off', 'used' => 'used', 'refuse' => 'refused') as $option => $result) {
+	foreach (array('away' => 'away', 'off' => 'off', 'used' => 'used', 'site-used' => 'used', 'refuse' => 'refused') as $option => $result) {
 		$context = drawing_3d_test_stand_in(drawing_3d_test_context(array(array()), $calls), array($option => true, 'slow' => 0));
 		pg_assert_same($result, pg_drawing_3d_order('draft', '{"items":[]}', array(), 0, $context)['result'], $option);
 		pg_assert_same($option !== 'off', pg_drawing_3d_status(0, $context)['enabled'], $option);
 		pg_assert_same($option !== 'away', pg_drawing_3d_state($context)['available'], $option);
+		pg_assert_same(array('used' => 'licence', 'site-used' => 'site')[$option] ?? '', pg_drawing_3d_used_by(pg_drawing_3d_state($context), 'draft', DRAWING_3D_TEST_NOW), $option);
 	}
 }
 
@@ -494,6 +658,7 @@ function test_drawing_3d_catalogue_and_things()
 	pg_assert_true(pg_drawing_3d_file_fits($first['bytes'], 'image/webp'));
 	pg_assert_same('missing', pg_drawing_3d_thing('no-such', 'things', $context)['result']);
 	pg_assert_same('missing', pg_drawing_3d_thing('../state', 'things', $context)['result']);
+	pg_assert_same('ok', pg_drawing_3d_thing('shop-cover', 'examples', $context)['result'], 'an example by the picture the catalogue names');
 	pg_assert_same('missing', pg_drawing_3d_thing('phone', '..', $context)['result']);
 
 	$none = array('now' => DRAWING_3D_TEST_NOW + 200000, 'transport' => function () {
@@ -512,7 +677,8 @@ function test_drawing_3d_where_it_is_joined()
 
 	$row = pg_drawing_3d_transfer();
 	pg_assert_same(array('Pinegrap 3D drawings', false), array($row['name'], $row['personal']));
-	pg_assert_contains('the licence key and the software version', $row['note']);
+	pg_assert_contains('a random installation id', $row['note'], 'the mark is named among what is sent');
+	pg_assert_same(pg_connections_registry()['drawing_3d']['uses'], $row['uses'], 'said as on Connections');
 
 	// The mark is made from nothing but chance.
 	pg_assert_contains('bin2hex(random_bytes(16))', pg_test_function_source('pg_drawing_3d_site_mark'));

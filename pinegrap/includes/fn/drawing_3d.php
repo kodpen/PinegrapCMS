@@ -8,9 +8,10 @@
  * how far it is, fetches its files, the catalogue and the pictures of its
  * things, and asks whether the licence includes 3D drawings.
  *
- * A call carries the licence key and the software's version, an order the
- * recipe beside them. The site's name, a person and the words of a design
- * are never sent, so not pg_vendor_api_request(), which names the site.
+ * A call carries the licence key, the site's mark (a random value that names
+ * nothing) and the software's version, an order the recipe beside them. The
+ * site's name, a person and the words of a design are never sent, so not
+ * pg_vendor_api_request(), which names the site.
  *
  * What is kept lies in data/cache/drawing_3d/ and can all be fetched again:
  * state.json (what the licence includes, the waits asked for), the
@@ -130,11 +131,14 @@ function pg_drawing_3d_key(array $context = array())
  *
  * enabled     the licence may draw; available: somebody draws now;
  * version     of the drawing service; daily {draft, final, long: {used,
- *             most}}; resets_at (time, 0 unknown);
+ *             most}} of the licence, and site_used and site_most, this
+ *             site's share, where the address told them; resets_at (time, 0
+ *             unknown);
  * asked       when the status last answered; tried: when it was last asked;
  * away_until  the address is left alone; draw_until: nobody draws;
  *             busy_until: too many wait; used_until {draft, final, long}: the
- *             day's number is used up.
+ *             day's number is used up; used_site: it is the site's share;
+ * fault       the last call refused for its form, as logged; fault_at.
  *
  * One kept for another key counts as none: it is told by a short sum of the
  * key, which the key cannot be read from. Pure.
@@ -160,15 +164,23 @@ function pg_drawing_3d_state_normalize($data, $key)
         'daily'     => array(),
     );
 
-    foreach (array('resets_at', 'asked', 'tried', 'away_until', 'draw_until', 'busy_until') as $name) {
+    foreach (array('resets_at', 'asked', 'tried', 'away_until', 'draw_until', 'busy_until', 'fault_at') as $name) {
         $state[$name] = $number($data[$name] ?? 0);
     }
 
+    $fault = $data['fault'] ?? null;
+    $state['fault'] = (is_string($fault) && (preg_match('/\A[0-9]{3}(?: [a-z][a-z0-9_]{0,63})?\z/', $fault) === 1)) ? $fault : '';
+
     foreach (array('draft', 'final', 'long') as $group) {
+        $state['used_site'][$group] = ($data['used_site'][$group] ?? null) === true;
         $state['used_until'][$group] = $number($data['used_until'][$group] ?? 0);
 
         if (is_int($data['daily'][$group]['used'] ?? null) && is_int($data['daily'][$group]['most'] ?? null)) {
             $state['daily'][$group] = array('used' => $number($data['daily'][$group]['used']), 'most' => $number($data['daily'][$group]['most']));
+
+            if (is_int($data['daily'][$group]['site_used'] ?? null) && is_int($data['daily'][$group]['site_most'] ?? null)) {
+                $state['daily'][$group] += array('site_used' => $number($data['daily'][$group]['site_used']), 'site_most' => $number($data['daily'][$group]['site_most']));
+            }
         }
     }
 
@@ -197,8 +209,10 @@ function pg_drawing_3d_state_set(array $values, array $context = array())
 {
     $state = pg_drawing_3d_state($context);
 
-    if (isset($values['used_until'])) {
-        $values['used_until'] += $state['used_until'];
+    foreach (array('used_until', 'used_site') as $name) {
+        if (isset($values[$name])) {
+            $values[$name] += $state[$name];
+        }
     }
 
     return pg_drawing_3d_keep('state.json', (string) json_encode($values + $state, JSON_PRETTY_PRINT) . "\n", $context);
@@ -247,6 +261,52 @@ function pg_drawing_3d_site_mark(array $context = array())
     return $made;
 }
 
+// ── The day's number ─────────────────────────────────────────────────────────
+
+/**
+ * Whose number of the day is used up. When both are it is the licence's: no
+ * other site of it can draw either. Pure.
+ *
+ * @param array  $state pg_drawing_3d_state()
+ * @param string $group draft, final or long
+ * @param int    $now
+ * @return string licence, site or '' while drawings are left
+ */
+function pg_drawing_3d_used_by(array $state, $group, $now)
+{
+    // The numbers of a day that has ended, or whose end is not known, tell
+    // nothing of today.
+    $count = ($state['resets_at'] > $now) ? ($state['daily'][$group] ?? array()) : array();
+    $full = function ($used, $most) use ($count) {
+        return (($count[$most] ?? 0) > 0) && ($count[$used] >= $count[$most]);
+    };
+    $told = ($state['used_until'][$group] ?? 0) > $now;
+
+    if ($full('used', 'most') || ($told && !$state['used_site'][$group])) {
+        return 'licence';
+    }
+
+    return ($told || $full('site_used', 'site_most')) ? 'site' : '';
+}
+
+/**
+ * What a person reads when the day's number is used up: the one place of the
+ * sentence. Pure but for lang().
+ *
+ * @param string $by   licence or site
+ * @param string $time when it starts again, for people; '' where that is
+ *                     said beside it or not known
+ * @return string plain text
+ */
+function pg_drawing_3d_used_text($by, $time = '')
+{
+    $text = ($by === 'site')
+        ? lang('This site\'s share of today\'s 3D drawings is used up.')
+        : lang('Today\'s 3D drawings of the licence are used up.');
+
+    return $text . (($time === '') ? '' : ' ' . lang(array('string' => 'Starts again at {var:1}.', 'vars' => array($time))));
+}
+
 // ── Whether 3D is offered ────────────────────────────────────────────────────
 
 /**
@@ -284,9 +344,8 @@ function pg_drawing_3d_offered(array $context = array())
  * pg_curl_run()'s options of a call. Pure.
  *
  * @param string $key     the licence key
- * @param string $mark    pg_drawing_3d_site_mark(). This is the one place a
- *                        call is given it; the address names no field for it
- *                        yet, so it is not sent.
+ * @param string $mark    pg_drawing_3d_site_mark(); the status and an order
+ *                        are refused without it
  * @param string $version pg_vendor_api_version()
  * @param array  $more    body (JSON), etag, timeout, most (bytes)
  * @return array
@@ -294,7 +353,7 @@ function pg_drawing_3d_offered(array $context = array())
 function pg_drawing_3d_options($key, $mark, $version, array $more = array())
 {
     $options = array(
-        'headers'          => array('Accept: */*', 'Authorization: Bearer ' . $key),
+        'headers'          => array('Accept: */*', 'Authorization: Bearer ' . $key, 'X-Pinegrap-Install: ' . $mark),
         'user_agent'       => ((string) $version !== '') ? 'Pinegrap/' . $version : 'Pinegrap',
         'timeout'          => (int) ($more['timeout'] ?? 8),
         'connect_timeout'  => 4,
@@ -319,15 +378,17 @@ function pg_drawing_3d_options($key, $mark, $version, array $more = array())
  * What an answer means. Pure.
  *
  * running, done, refused, failed, stopped: a drawing's state (a waiting one
- *         is running); body tells the rest.
+ *         is running, one taken away or being stopped is stopped); body
+ *         tells the rest.
  * ok      any other 200. same: 304, what is kept still holds.
  * off     403 drawing_off: the licence has no 3D drawings.
- * missing 404 not_found of something asked by its name.
- * used    429 quota_exceeded: the day's number is used up.
+ * missing 404 not_found or drawing_not_found of something asked by its name.
+ * used    429 quota_exceeded: the day's number is used up; body->reason says
+ *         whether the licence's or the site's share of it.
  * busy    any other 429: too many drawings wait.
  * away    503, any other 404 or no answer: nothing can be drawn for now.
- * down    anything else; fault names a 400, 409 or 413, which say the
- *         software built the call wrong.
+ * down    anything else; fault names a 400, 409, 413 or 422, which
+ *         say the software built the call wrong.
  *
  * @param array $answer pg_curl_run()'s: status (0 for none), headers, body,
  *                      content_type, errno
@@ -353,7 +414,7 @@ function pg_drawing_3d_answer(array $answer, $now, $named = false, $file = false
     };
 
     if (($status === 200) || ($status === 202)) {
-        $states = array('waiting' => 'running', 'drawing' => 'running', 'done' => 'done', 'refused' => 'refused', 'failed' => 'failed', 'stopped' => 'stopped');
+        $states = array('waiting' => 'running', 'drawing' => 'running', 'done' => 'done', 'refused' => 'refused', 'failed' => 'failed', 'stopped' => 'stopped', 'gone' => 'stopped', 'stopping' => 'stopped');
 
         if ($file) {
             return $read(($status === 200) ? 'ok' : 'down');
@@ -379,7 +440,7 @@ function pg_drawing_3d_answer(array $answer, $now, $named = false, $file = false
     }
 
     if ($status === 404) {
-        return ($named && ($code === 'not_found')) ? $read('missing') : $read('away', PG_DRAWING_3D_PAUSE);
+        return ($named && in_array($code, array('not_found', 'drawing_not_found'), true)) ? $read('missing') : $read('away', PG_DRAWING_3D_PAUSE);
     }
 
     if ($status === 429) {
@@ -390,7 +451,7 @@ function pg_drawing_3d_answer(array $answer, $now, $named = false, $file = false
         return $read('away', $wait(PG_DRAWING_3D_PAUSE, PG_DRAWING_3D_HOLD));
     }
 
-    if (in_array($status, array(400, 409, 413), true)) {
+    if (in_array($status, array(400, 409, 413, 422), true)) {
         return $read('down', 0, trim($status . ' ' . $code));
     }
 
@@ -428,6 +489,14 @@ function pg_drawing_3d_call($method, $path, array $more = array(), array $contex
         return array('result' => $result, 'wait' => $wait, 'body' => new stdClass(), 'fault' => '', 'bytes' => '', 'etag' => '', 'cut' => false);
     };
 
+    // Whose number of the day ran out, in the address's own words, so that a
+    // held order and a refused one tell a person the same.
+    $reason = function () use ($context, $clock, $more) {
+        $by = pg_drawing_3d_used_by(pg_drawing_3d_state($context), $more['group'] ?? 'draft', $clock());
+
+        return ($by === 'site') ? 'daily_site_drawings_used' : 'daily_drawings_used';
+    };
+
     if (empty($more['force'])) {
         $state = pg_drawing_3d_state($context);
         $holds = array(array('away', $state['away_until']));
@@ -443,19 +512,20 @@ function pg_drawing_3d_call($method, $path, array $more = array(), array $contex
 
         foreach ($holds as $hold) {
             if ($hold[1] > $clock()) {
-                return $told($hold[0], $hold[1] - $clock());
+                return array('body' => ($hold[0] === 'used') ? (object) array('reason' => $reason()) : new stdClass()) + $told($hold[0], $hold[1] - $clock());
             }
         }
     }
 
     $base = (string) ($context['url'] ?? pg_vendor_api_base());
+    $mark = pg_drawing_3d_site_mark($context);
 
-    if ($base === '') {
+    if (($base === '') || ($mark === '')) {
         return $told('away');
     }
 
     $most = (int) ($more['most'] ?? PG_DRAWING_3D_ANSWER_BYTES);
-    $options = pg_drawing_3d_options(pg_drawing_3d_key($context), pg_drawing_3d_site_mark($context), (string) ($context['version'] ?? pg_vendor_api_version()), $more);
+    $options = pg_drawing_3d_options(pg_drawing_3d_key($context), $mark, (string) ($context['version'] ?? pg_vendor_api_version()), $more);
     $answer = call_user_func($context['transport'] ?? 'pg_curl_run', $method, $base . $path, $options);
     $answer = is_array($answer) ? $answer : array();
 
@@ -472,8 +542,21 @@ function pg_drawing_3d_call($method, $path, array $more = array(), array $contex
     $until = $clock() + $read['wait'];
     $set = array();
 
+    // An answer that repeats what the call carried is not written down.
+    foreach (array($mark, strtolower(pg_drawing_3d_key($context))) as $secret) {
+        if (($read['fault'] !== '') && (strpos($read['fault'], $secret) !== false)) {
+            $read['fault'] = (string) $status;
+        }
+    }
+
     if ($read['fault'] !== '') {
-        call_user_func($context['log'] ?? 'pg_drawing_3d_log', $read['fault']);
+        $state = pg_drawing_3d_state($context);
+
+        // The same one is told once a day, however often it is asked.
+        if (($state['fault'] !== $read['fault']) || ($state['fault_at'] <= ($clock() - PG_PROBLEM_REPORT_DAY))) {
+            $set = array('fault' => $read['fault'], 'fault_at' => $clock());
+            call_user_func($context['log'] ?? 'pg_drawing_3d_log', $read['fault']);
+        }
     }
 
     if ($read['result'] === 'off') {
@@ -482,13 +565,18 @@ function pg_drawing_3d_call($method, $path, array $more = array(), array $contex
         $drawing = (pg_vendor_api_problem($answer)['code'] ?? '') === 'drawing_away';
         $set = array($drawing ? 'draw_until' : 'away_until' => $until);
     } elseif ($read['result'] === 'used') {
-        $set = array('used_until' => array(($more['group'] ?? 'draft') => $until));
+        $group = $more['group'] ?? 'draft';
+        $set = array('used_until' => array($group => $until), 'used_site' => array($group => ($read['body']->reason ?? '') === 'daily_site_drawings_used'));
     } elseif (($read['result'] === 'busy') && ($read['wait'] > PG_DRAWING_3D_SOON)) {
         $set = array('busy_until' => $until);
     }
 
     if ($set) {
         pg_drawing_3d_state_set($set, $context);
+    }
+
+    if ($read['result'] === 'used') {
+        $read['body']->reason = $reason();
     }
 
     return $read;
@@ -552,9 +640,11 @@ function pg_drawing_3d_status($age = 600, array $context = array())
             $set['draw_until'] = 0;
         }
 
-        // A number raised meanwhile, or a new day, ends the wait for it.
+        // A number raised meanwhile, or a new day, ends the wait for it, but
+        // not while the site's share of it is still used up.
         foreach ($set['daily'] as $group => $count) {
-            if (is_array($count) && (($count['used'] ?? 0) < ($count['most'] ?? 0))) {
+            if (is_array($count) && (($count['used'] ?? 0) < ($count['most'] ?? 0))
+                && (!isset($count['site_used'], $count['site_most']) || ($count['site_used'] < $count['site_most']))) {
                 $set['used_until'][$group] = 0;
             }
         }
@@ -948,10 +1038,36 @@ function pg_drawing_3d_catalogue(array $context = array())
 }
 
 /**
+ * The file name of an example's picture, which is not made from its name:
+ * the catalogue gives its address. Only a path of this address's examples is
+ * taken, never another host or place.
+ *
+ * @param string $name
+ * @param mixed  $catalogue pg_drawing_3d_catalogue()'s body
+ * @param string $base      the API's base
+ * @return string '' without one
+ */
+function pg_drawing_3d_example_file($name, $catalogue, $base)
+{
+    $list = $catalogue->examples->list ?? null;
+    $below = (string) parse_url((string) $base, PHP_URL_PATH) . '/3d/examples/';
+
+    foreach (is_array($list) ? $list : array() as $example) {
+        $picture = $example->picture ?? null;
+
+        if (($example->name ?? null) === $name) {
+            return (is_string($picture) && (preg_match('~\A' . preg_quote($below, '~') . '([a-z0-9][a-z0-9-]{0,63}\.webp)\z~', $picture, $match) === 1)) ? $match[1] : '';
+        }
+    }
+
+    return '';
+}
+
+/**
  * The small picture of a ready thing or of an example, fetched when it is
  * first shown.
  *
- * @param string $name    the thing's name in the catalogue
+ * @param string $name    the thing's or the example's name in the catalogue
  * @param string $kind    things or examples
  * @param array  $context pg_drawing_3d_call()'s
  * @return array pg_drawing_3d_answer()'s with bytes, a WebP
@@ -968,7 +1084,23 @@ function pg_drawing_3d_thing($name, $kind = 'things', array $context = array())
         return array('result' => 'off') + $told;
     }
 
-    $file = $kind . '/' . $name . '.webp';
+    $file = $name . '.webp';
+
+    if ($kind === 'examples') {
+        $catalogue = pg_drawing_3d_catalogue($context);
+
+        if ($catalogue['result'] !== 'ok') {
+            return array_intersect_key($catalogue, $told) + $told;
+        }
+
+        $file = pg_drawing_3d_example_file($name, $catalogue['body'], $context['url'] ?? pg_vendor_api_base());
+
+        if ($file === '') {
+            return $told;
+        }
+    }
+
+    $file = $kind . '/' . $file;
     $path = pg_drawing_3d_folder($context) . '/' . $file;
     $bytes = is_file($path) ? (string) @file_get_contents($path) : '';
 
@@ -1002,13 +1134,13 @@ function pg_drawing_3d_transfer()
     return array(
         'name'     => 'Pinegrap 3D drawings',
         'group'    => 'other',
-        'uses'     => '3D drawings made in the Artifact Canvas and by the assistants',
+        'uses'     => '3D drawings in the Artifact Canvas',
         'country'  => 'TR',
         'data'     => array(),
         'personal' => false,
         'abroad'   => false,
         'unknown'  => false,
         'listed'   => true,
-        'note'     => 'Sent to Kodpen when a 3D drawing is made: what the picture shows (the things in it, their places and colours), the licence key and the software version. Whether the licence includes 3D drawings is asked with the key and the version alone. The site\'s name, the person and the words of the design are not sent.',
+        'note'     => 'Sent to Kodpen when a 3D drawing is made: what the picture shows (the things in it, their places and colours), the licence key, a random installation id and the software version. Whether the licence includes 3D drawings is asked with the key, that id and the version alone. The site\'s name, the person and the words of the design are not sent.',
     );
 }

@@ -7,7 +7,7 @@ module: drawing_3d_page
 ## What does the page "3D drawings" on Connections show?
 - `connections.php?service=drawing_3d`, a row of the group AI (`includes/fn/drawing_3d_page.php`, #20506). Three cards: "Status", "Today" (in the place of Connection details, as nothing is typed) and "Where it is used".
 - "Status": pill, one sentence, "Check again" with the time of the last answer; "the last try got no answer" when it was asked since and nobody answered.
-- "Today": Drafts, Drawings, Turning objects and loops, "12 of 100" with the bar and tones of Pinegrap AI's counter (`pg_ai_quota_view()`), and when they start again, in the reader's own clock. A number the address refused reads full until the time it named. Hidden while 3D drawings are off or not in the licence.
+- "Today": Drafts, Drawings, Turning objects and loops, "12 of 100" with the bar and tones of Pinegrap AI's counter (`pg_ai_quota_view()`), and when they start again, in the reader's own clock. Under a bar "This site's share: 8 of 50" where the address tells one, and whose number ran out (`pg_drawing_3d_used_text()`). A number the address refused reads full until the time it named. Hidden while 3D drawings are off or not in the licence.
 - "Where it is used": the switch "Offer 3D drawings on this site", then the Artifact Canvas, and the Workspace assistants and the API once each can draw.
 
 ## When do the assistants and the API stand under "Where it is used"?

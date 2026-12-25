@@ -90,6 +90,36 @@ function test_drawing_3d_page_counts_the_day()
 	pg_assert_same('0/0 0 success', $numbers(array('daily' => array('long' => array('used' => 0, 'most' => 0))), $now)['long'], 'none allowed is no division by zero');
 }
 
+// The site's share beside the licence's, and whose of the two ran out.
+function test_drawing_3d_page_counts_the_share()
+{
+	$now = time();
+	$rows = function (array $draft, array $more = array(), $at = 0) use ($now) {
+		return pg_drawing_3d_page_today(drawing_3d_page_test_state($more + array('resets_at' => $now + 3600, 'daily' => array('draft' => $draft))), $now + $at)['rows']['draft'];
+	};
+	$told = function (array $row) {
+		return $row['used'] . '/' . $row['most'] . ' ' . (($row['site'] === null) ? 'none' : $row['site']['used'] . '/' . $row['site']['most'] . ' ' . $row['site']['tone']) . ' ' . $row['by'];
+	};
+
+	pg_assert_same('12/100 8/50 success ', $told($rows(array('used' => 12, 'most' => 100, 'site_used' => 8, 'site_most' => 50))));
+	pg_assert_same('60/100 50/50 danger site', $told($rows(array('used' => 60, 'most' => 100, 'site_used' => 50, 'site_most' => 50))));
+	pg_assert_same('100/100 8/50 success licence', $told($rows(array('used' => 100, 'most' => 100, 'site_used' => 8, 'site_most' => 50))));
+	pg_assert_same('100/100 50/50 danger licence', $told($rows(array('used' => 100, 'most' => 100, 'site_used' => 50, 'site_most' => 50))), 'both');
+	pg_assert_same('60/100 50/50 danger site', $told($rows(array('used' => 60, 'most' => 100, 'site_used' => 49, 'site_most' => 50), array('used_until' => array('draft' => $now + 60), 'used_site' => array('draft' => true)))), 'the address said so since');
+	pg_assert_same('0/100 0/50 success ', $told($rows(array('used' => 100, 'most' => 100, 'site_used' => 50, 'site_most' => 50), array(), 3600)), 'a day that has ended');
+	pg_assert_same('12/100 none ', $told($rows(array('used' => 12, 'most' => 100))), 'an answer without a share');
+
+	$html = function (array $draft) use ($now) {
+		return pg_drawing_3d_page_today_html(array('state' => drawing_3d_page_test_state(array('resets_at' => $now + 3600, 'daily' => array('draft' => $draft))), 'site' => array(), 'view' => array('is' => 'on')));
+	};
+	$share = h(lang(array('string' => 'This site\'s share: {var:1} of {var:2}', 'vars' => array('8', '50'))));
+
+	pg_assert_contains($share, $html(array('used' => 12, 'most' => 100, 'site_used' => 8, 'site_most' => 50)));
+	pg_assert_same(0, substr_count($html(array('used' => 12, 'most' => 100)), 'pg-text-meta pg-tabular'), 'no share, no line and no 0');
+	pg_assert_contains(h(pg_drawing_3d_used_text('site')), $html(array('used' => 60, 'most' => 100, 'site_used' => 50, 'site_most' => 50)));
+	pg_assert_contains(h(pg_drawing_3d_used_text('licence')), $html(array('used' => 100, 'most' => 100, 'site_used' => 50, 'site_most' => 50)));
+}
+
 function test_drawing_3d_page_cards()
 {
 	$html = function (array $state, $is = 'on') {

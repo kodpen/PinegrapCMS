@@ -89,12 +89,15 @@ function pg_drawing_3d_page_view(array $state, array $site, $now)
  * The day's numbers, a row each, as Pinegrap AI's counter shows its own
  * (pg_ai_quota_view()): a day that has ended counts 0. A number the address
  * said is used up reads full, whatever was counted when it was last asked.
- * Pure but for lang().
+ * The site's own share stands beside the licence's where the address told
+ * one. Pure but for lang().
  *
  * @param array $state pg_drawing_3d_state()
  * @param int   $now
- * @return array rows (label, used, most, percent, tone) and resets_at (0 when
- *               not known)
+ * @return array rows (label, used, most, percent, tone, by: whose number is
+ *               used up, pg_drawing_3d_used_by(), and site: null or used,
+ *               most and tone of the site's share) and resets_at (0 when not
+ *               known)
  */
 function pg_drawing_3d_page_today(array $state, $now)
 {
@@ -107,13 +110,17 @@ function pg_drawing_3d_page_today(array $state, $now)
         }
 
         $count = $state['daily'][$group];
-        $view = pg_ai_quota_view(array('enabled' => true, 'limit' => $count['most'], 'used' => $count['used'], 'resets_at' => $state['resets_at']), $now);
+        $by = pg_drawing_3d_used_by($state, $group, $now);
+        $read = function ($used, $most, $full) use ($state, $now) {
+            $view = pg_ai_quota_view(array('enabled' => true, 'limit' => $most, 'used' => $used, 'resets_at' => $state['resets_at']), $now);
 
-        if (($state['used_until'][$group] > $now) && ($count['most'] > 0)) {
-            $view = array('used' => max($view['used'], $count['most']), 'percent' => 100, 'tone' => 'danger') + $view;
-        }
+            return ($full && ($most > 0)) ? array('used' => max($view['used'], $most), 'percent' => 100, 'tone' => 'danger') + $view : $view;
+        };
+        $view = $read($count['used'], $count['most'], $by === 'licence');
+        $site = isset($count['site_most']) ? $read($count['site_used'], $count['site_most'], $by === 'site') : null;
 
-        $today['rows'][$group] = array('label' => $label, 'used' => $view['used'], 'most' => $count['most'], 'percent' => $view['percent'], 'tone' => $view['tone']);
+        $today['rows'][$group] = array('label' => $label, 'used' => $view['used'], 'most' => $count['most'], 'percent' => $view['percent'], 'tone' => $view['tone'], 'by' => $by,
+            'site' => ($site === null) ? null : array('used' => $site['used'], 'most' => $count['site_most'], 'tone' => $site['tone']));
         $today['resets_at'] = $view['resets_at'];
     }
 
@@ -208,6 +215,19 @@ function pg_drawing_3d_page_today_html(array $facts)
 
     foreach ($today['rows'] as $row) {
         $count = lang(array('string' => '{var:1} of {var:2}', 'vars' => array(pg_ai_quota_number($row['used']), pg_ai_quota_number($row['most']))));
+        $below = '';
+
+        if ($row['site'] !== null) {
+            $share = h(lang(array('string' => 'This site\'s share: {var:1} of {var:2}', 'vars' => array(pg_ai_quota_number($row['site']['used']), pg_ai_quota_number($row['site']['most'])))));
+            $below .= '
+					<span class="pg-text-meta pg-tabular d-block mt-2">' . (($row['site']['tone'] === 'success') ? $share : '<strong class="fg-' . $row['site']['tone'] . '">' . $share . '</strong>') . '</span>';
+        }
+
+        if ($row['by'] !== '') {
+            $below .= '
+					<span class="pg-text-meta d-block mt-1">' . h(pg_drawing_3d_used_text($row['by'])) . '</span>';
+        }
+
         $rows .= '
 				<div class="pg-card-inner-row d-block">
 					<div class="d-flex align-items-baseline justify-content-between gap-3">
@@ -217,7 +237,7 @@ function pg_drawing_3d_page_today_html(array $facts)
 					<div class="progress rounded-pill overflow-hidden mt-2" style="height:3px" role="progressbar" aria-label="' . h($row['label']) . '" aria-valuetext="' . h($count) . '"
 						aria-valuenow="' . (int) $row['percent'] . '" aria-valuemin="0" aria-valuemax="100">
 						<div class="progress-bar ' . $fills[$row['tone']] . '" style="width:' . (int) $row['percent'] . '%"></div>
-					</div>
+					</div>' . $below . '
 				</div>';
     }
 
