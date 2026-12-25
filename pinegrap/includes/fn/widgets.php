@@ -2582,30 +2582,31 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     // ── Build the optional EXISTS clause for search filtering ─────────────
     $search_where = '';
     if ($search_active) {
-        $search_or = array();
-        if ($search_field_ids) {
-            $sf_in  = implode(',', $search_field_ids);
-            // A typed backslash, % or _ is a plain character, not a LIKE escape.
-            $q_found = pg_list_search_text_sql('fd_q.data', $search_query);
-            $search_or[] = "EXISTS (SELECT 1 FROM form_data fd_q
+        $search_found = pg_sw_list_search_conditions($search_query, function ($text) use ($search_field_ids, $search_columns, $custom_form_page_id, $cfg) {
+            $search_or = array();
+            if ($search_field_ids) {
+                $sf_in  = implode(',', $search_field_ids);
+                // A typed backslash, % or _ is a plain character, not a LIKE escape.
+                $q_found = pg_list_search_text_sql('fd_q.data', $text);
+                $search_or[] = "EXISTS (SELECT 1 FROM form_data fd_q
                           WHERE fd_q.form_id = forms.id
                             AND fd_q.form_field_id IN ($sf_in)
                             AND $q_found)";
-            // On a page in another language, a list that includes its records in
-            // the translation also finds a record by its translated text; the
-            // count and the rows read this one condition.
-            $tr_ids = !empty($cfg['translate_records'])
-                ? pg_tr_search_list_records($custom_form_page_id, $search_field_ids, $search_query)
-                : array();
-            if ($tr_ids) $search_or[] = "forms.id IN (" . implode(',', array_map('intval', $tr_ids)) . ")";
-        }
-        $record_or = $search_columns ? pg_sw_list_search_record_sql($search_columns, $search_query) : array();
-        if ($record_or && $search_field_ids) {
-            // One set of ids: the server builds it once, while an OR beside
-            // the EXISTS reads the fields again for every record.
-            $record_or = array_merge($record_or, array_slice($search_or, 1));
-            $search_or = array(
-                "forms.id IN (SELECT found_q.id FROM (
+                // On a page in another language, a list that includes its records in
+                // the translation also finds a record by its translated text; the
+                // count and the rows read this one condition.
+                $tr_ids = !empty($cfg['translate_records'])
+                    ? pg_tr_search_list_records($custom_form_page_id, $search_field_ids, $text)
+                    : array();
+                if ($tr_ids) $search_or[] = "forms.id IN (" . implode(',', array_map('intval', $tr_ids)) . ")";
+            }
+            $record_or = $search_columns ? pg_sw_list_search_record_sql($search_columns, $text) : array();
+            if ($record_or && $search_field_ids) {
+                // One set of ids: the server builds it once, while an OR beside
+                // the EXISTS reads the fields again for every record.
+                $record_or = array_merge($record_or, array_slice($search_or, 1));
+                $search_or = array(
+                    "forms.id IN (SELECT found_q.id FROM (
                      SELECT fd_q.form_id AS id FROM form_data fd_q
                       WHERE fd_q.form_field_id IN ($sf_in)
                         AND $q_found
@@ -2614,11 +2615,14 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
                       WHERE forms.page_id = '$custom_form_page_id'
                         AND (" . implode(' OR ', $record_or) . ")
                  ) found_q)");
-        } elseif ($record_or) {
-            $search_or = $record_or;
-        }
-        // Text that can be in none of the columns finds nothing, not every record.
-        $search_where = " AND (" . ($search_or ? implode(' OR ', $search_or) : '0 = 1') . ")";
+            } elseif ($record_or) {
+                $search_or = $record_or;
+            }
+            return $search_or;
+        });
+        $search_where = ' AND ' . $search_found['where'];
+        // What only the words find comes after what holds the text as typed.
+        if ($search_found['whole'] !== '') $order_by_sql = $search_found['whole'] . ' DESC, ' . $order_by_sql;
     }
 
     // ── Build search box HTML (rendered above the loop output) ────────────
@@ -3691,9 +3695,10 @@ function pg_sw_page_link_resolve(&$links)
     if ($wanted) {
         foreach (array_keys($wanted) as $page_id) $pages[$page_id] = null;
         $rows = db_items(
-            "SELECT page_id, page_name, page_folder
+            "SELECT page.page_id, page.page_name, page.page_folder,
+                    EXISTS (SELECT 1 FROM custom_form_pages WHERE custom_form_pages.page_id = page.page_id) AS has_form
              FROM page
-             WHERE page_id IN (" . implode(',', array_map('intval', array_keys($wanted))) . ")"
+             WHERE page.page_id IN (" . implode(',', array_map('intval', array_keys($wanted))) . ")"
         );
         foreach ((is_array($rows) ? $rows : array()) as $row) $pages[(int)$row['page_id']] = $row;
     }
@@ -3707,6 +3712,7 @@ function pg_sw_page_link_resolve(&$links)
         }
         if ($bin === null) $bin = pg_recycle_bin_folder_ids();
         $links[$token]['base'] = pg_sw_page_link_base($pages[$page_id], $bin);
+        $links[$token]['form'] = !empty($pages[$page_id]['has_form']);
     }
 }
 
@@ -3743,7 +3749,9 @@ function pg_sw_raw_token_value($name, $row, $custom, $extra_raw)
 // format characters, at most 100 characters); an empty or unreadable one is
 // left out, and with none left the bare page opens, which lists everything,
 // as a URL filter with no value does. '#' when there is no page.
-function pg_sw_page_link_url($base, $pairs)
+// $form: the page holds a form, whose fields read a longer value
+// (pg_cf_url_prefill_value()): a long title reaches the form it is asked on.
+function pg_sw_page_link_url($base, $pairs, $form = false)
 {
     $base = (string)$base;
     if ($base === '') return '#';
@@ -3752,7 +3760,9 @@ function pg_sw_page_link_url($base, $pairs)
         $name = pg_sw_url_param_name($name);
         if ($name === '' || !is_scalar($raw)) continue;
         $value = trim((string)$raw);
-        if ($value === '' || pg_sw_url_param_value(array('v' => $value), 'v') !== $value) continue;
+        if ($value === '') continue;
+        if (pg_sw_url_param_value(array('v' => $value), 'v') !== $value
+            && (!$form || pg_cf_url_prefill_value(array('v' => $value), 'v') !== $value)) continue;
         $query[] = rawurlencode($name) . '=' . rawurlencode($value);
     }
     return $query ? $base . '?' . implode('&', $query) : $base;
@@ -3770,6 +3780,7 @@ function pg_sw_page_link_values($links, $row, $custom, $extra_raw)
     $values = array();
     foreach ((array)$links as $token => $link) {
         $base  = isset($link['base']) ? (string)$link['base'] : '';
+        $form  = !empty($link['form']);
         $pairs = array();
         $defer = array();
         if ($base !== '' && !empty($link['params']) && is_array($link['params'])) {
@@ -3785,8 +3796,8 @@ function pg_sw_page_link_values($links, $row, $custom, $extra_raw)
             }
         }
         $values[$token] = ($base !== '' && pg_sw_finish_active() && pg_sw_page_link_has_row($link))
-            ? pg_sw_page_link_defer($base, $defer)
-            : h(pg_sw_page_link_url($base, $pairs));
+            ? pg_sw_page_link_defer($base, $defer, $form)
+            : h(pg_sw_page_link_url($base, $pairs, $form));
     }
     return $values;
 }
@@ -3818,10 +3829,11 @@ function pg_sw_page_link_has_row($link)
 // characters (base64 with '.', '_' and '~' for '+', '/' and '='), so it
 // passes every fill and h() unchanged, with this request's nonce, so a
 // value shaped like one is text. $pairs: array(name, row token or '', the
-// record's value) each, in the link's order.
-function pg_sw_page_link_defer($base, $pairs)
+// record's value) each, in the link's order; $form as pg_sw_page_link_url()
+// takes it.
+function pg_sw_page_link_defer($base, $pairs, $form = false)
 {
-    $json = json_encode(array((string)$base, array_values($pairs)), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    $json = json_encode(array((string)$base, array_values($pairs), $form ? 1 : 0), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     return 'pgpl-' . pg_sw_marker_nonce() . '-' . strtr(base64_encode((string)$json), '+/=', '._~') . '-';
 }
 
@@ -3836,7 +3848,7 @@ function pg_sw_page_link_row_value($placeholder, $nonce, $row)
     if (strncmp($placeholder, $head, strlen($head)) !== 0 || substr($placeholder, -1) !== '-') return '';
     $json = base64_decode(strtr(substr($placeholder, strlen($head), -1), '._~', '+/='), true);
     $data = ($json === false) ? null : json_decode($json, true);
-    if (!is_array($data) || count($data) !== 2 || !is_string($data[0]) || !is_array($data[1])) return '';
+    if (!is_array($data) || count($data) !== 3 || !is_string($data[0]) || !is_array($data[1])) return '';
 
     $pairs = array();
     foreach ($data[1] as $pair) {
@@ -3848,7 +3860,7 @@ function pg_sw_page_link_row_value($placeholder, $nonce, $row)
         }
         $pairs[(string)$pair[0]] = $value;
     }
-    return h(pg_sw_page_link_url($data[0], $pairs));
+    return h(pg_sw_page_link_url($data[0], $pairs, !empty($data[2])));
 }
 
 // $html with every link placeholder of $nonce still standing (a link no list

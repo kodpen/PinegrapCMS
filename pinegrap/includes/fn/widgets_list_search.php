@@ -160,3 +160,35 @@ function pg_sw_list_search_record_sql($columns, $query)
 
     return $sql;
 }
+
+/**
+ * The condition of a list's search box: the whole typed text in one of the
+ * columns or, where several words are typed, every word in any of them, as
+ * the shop's search reads them (pg_product_search_words()): "Orwell George"
+ * finds the title whose author is "Orwell, George". A text in quotes, one
+ * word and more than eight are looked for whole alone. Pure but for $match.
+ *
+ * @param string   $query the typed text
+ * @param callable $match a text => the conditions that find it, joined with
+ *                        OR; none when no column can hold it
+ * @return array 'where' => the condition, 'whole' => the one of the whole
+ *               text, to list those records first; '' when it is the same
+ */
+function pg_sw_list_search_conditions($query, $match)
+{
+    // A text that can be in none of the columns finds nothing, not every record.
+    $any = function ($text) use ($match) {
+        $sql = call_user_func($match, $text);
+
+        return '(' . ($sql ? implode(' OR ', $sql) : '0 = 1') . ')';
+    };
+
+    $whole = $any((string) $query);
+    $words = pg_product_search_words($query);
+
+    if (!$words) {
+        return array('where' => $whole, 'whole' => '');
+    }
+
+    return array('where' => '(' . $whole . ' OR (' . implode(' AND ', array_map($any, $words)) . '))', 'whole' => $whole);
+}
