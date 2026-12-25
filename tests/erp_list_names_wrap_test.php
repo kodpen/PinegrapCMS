@@ -70,7 +70,7 @@ function erp_list_names_wrap_pins()
 			'<td class="text-wrap text-break" style="max-width:280px"><a class="pg-link-body-emphasis fw-semibold" href="erp_stock_count.php?id=',
 		),
 		'erp_stock_count.php' => array(
-			'<td class="text-wrap text-break" style="max-width:14rem">\' . h($name)',
+			'<td class="text-wrap text-break">\' . h($name)',
 		),
 		'erp_account_sync.php' => array(
 			'. \'<div class="small fg-secondary">\' . h(implode(\' · \', $sub)) . \'</div>\', \'align-middle text-wrap text-break\'',

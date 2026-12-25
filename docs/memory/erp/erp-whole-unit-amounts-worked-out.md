@@ -1,6 +1,6 @@
 ---
 name: erp-whole-unit-amounts-worked-out
-description: In a shop whose currency has no decimals (JPY) the amounts the ERP works out (late fee, order profit, Profitability, Profit and loss, stock value, Net price) are whole units: where each is rounded, what keeps its fraction
+description: In a yen shop the amounts the ERP works out (late fee, order profit, Profit and loss, stock value, Net price) are whole units: where each is rounded, what keeps its fraction
 ---
 
 ## Which amounts that the ERP works out itself are whole units?
