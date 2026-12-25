@@ -491,12 +491,15 @@ function get_express_order_content($properties) {
                 </script>';
         }
 
+        // The method of a refused submit is the visitor's choice too; it is not stored.
+        $pg_chosen_method_id = (int) $form->get($prefix . 'method') ?: (int) $recipient['shipping_method_id'];
+
         $system .=
             '<script>
                 software.init_shipping({
                     ship_to_id: ' . $recipient['id'] . ',
                     prefix: "' . $prefix . '",
-                    selected_method_id: ' . $recipient['shipping_method_id'] . '})
+                    selected_method_id: ' . $pg_chosen_method_id . '})
             </script>';
 
         // If there is only one recipient or this is the shopper's own one, stored under the word of
