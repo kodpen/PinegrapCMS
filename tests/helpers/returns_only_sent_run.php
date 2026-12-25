@@ -82,7 +82,7 @@ function db_q($sql)
 	}
 
 	db::$asked[] = $sql;
-	$statement = db::$con->prepare(str_replace('START TRANSACTION', 'BEGIN', $sql));
+	$statement = db::$con->prepare(str_replace(array('START TRANSACTION', 'UNIX_TIMESTAMP('), array('BEGIN', '('), $sql));
 	$statement->execute();
 
 	return $statement;
@@ -112,8 +112,9 @@ foreach ($modules as $module) {
 
 // Order 5, placed $days ago: 60 boxes (11) and 4 lids (12) to address 9, 2
 // ribbons (13) to address 10. $sent: line => the shipped quantity typed.
-// $parcels: address => number; $refund: the notes of a refund by lines.
-function shop(array $sent = array(), array $parcels = array(), $days = 3, $refund = '', $type = 'online')
+// $parcels: address => number, recorded at 2000; $refund: the notes of a
+// refund by lines, made at $refunded_at.
+function shop(array $sent = array(), array $parcels = array(), $days = 3, $refund = '', $refunded_at = 1000)
 {
 	db::$con = new \PDO('sqlite::memory:');
 	db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
@@ -125,11 +126,11 @@ function shop(array $sent = array(), array $parcels = array(), $days = 3, $refun
 		"CREATE TABLE gift_cards (id INT, order_item_id INT)",
 		"CREATE TABLE calendar_events (id INT, reservations INT)",
 		"CREATE TABLE order_items (id INT, order_id INT, ship_to_id INT, product_id INT, product_name TEXT, quantity INT, price INT DEFAULT 100, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0, saved_for_later INT DEFAULT 0, calendar_event_id INT DEFAULT 0)",
-		"CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, source TEXT, status TEXT, delivered_at INT DEFAULT 0)",
-		"CREATE TABLE order_refunds (order_id INT, refund_type TEXT, notes TEXT)",
+		"CREATE TABLE shipping_tracking_numbers (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, number TEXT, source TEXT, status TEXT, created_at INT DEFAULT 0, shipped_at INT DEFAULT 0, delivered_at INT DEFAULT 0)",
+		"CREATE TABLE order_refunds (id INTEGER PRIMARY KEY, order_id INT, refund_type TEXT, notes TEXT, created_at INT)",
 		"CREATE TABLE order_return_items (id INTEGER PRIMARY KEY, return_id INT, order_item_id INT, quantity INT, pieces TEXT)",
 		"CREATE TABLE order_returns (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT, status TEXT, reason TEXT, customer_note TEXT, decision_note TEXT, source TEXT, requested_by INT, requested_at INT, updated_at INT, shipped_at INT DEFAULT 0, received_at INT DEFAULT 0, refunded_at INT DEFAULT 0, refund_amount INT DEFAULT 0)",
-		"INSERT INTO orders VALUES (5, 'complete', '" . $type . "', " . (time() - $days * 86400) . ")",
+		"INSERT INTO orders VALUES (5, 'complete', 'online', " . (time() - $days * 86400) . ")",
 		"INSERT INTO products (id, short_description) VALUES (1, 'Box'), (2, 'Lid'), (3, 'Ribbon')",
 		"INSERT INTO order_items (id, order_id, ship_to_id, product_id, product_name, quantity) VALUES (11, 5, 9, 1, 'box', 60), (12, 5, 9, 2, 'lid', 4), (13, 5, 10, 3, 'ribbon', 2)",
 	) as $sql) {
@@ -141,11 +142,11 @@ function shop(array $sent = array(), array $parcels = array(), $days = 3, $refun
 	}
 
 	foreach ($parcels as $address => $number) {
-		db::$con->exec("INSERT INTO shipping_tracking_numbers (order_id, ship_to_id, number, source, status) VALUES (5, " . $address . ", '" . $number . "', 'staff', 'in_transit')");
+		db::$con->exec("INSERT INTO shipping_tracking_numbers (order_id, ship_to_id, number, source, status, created_at) VALUES (5, " . $address . ", '" . $number . "', 'staff', 'in_transit', 2000)");
 	}
 
 	if ($refund !== '') {
-		db::$con->exec("INSERT INTO order_refunds VALUES (5, 'refund', '" . $refund . "')");
+		db::$con->exec("INSERT INTO order_refunds (order_id, refund_type, notes, created_at) VALUES (5, 'refund', '" . $refund . "', " . $refunded_at . ")");
 	}
 }
 
@@ -215,6 +216,12 @@ held(11, 6, array('status' => 'refunded', 'refunded_at' => 100));
 $out['recorded_same'] = left();
 held(11, 4, array('status' => 'refunded', 'refunded_at' => 100, 'refund_amount' => 400));
 $out['paid_beside'] = left();
+
+// With a tracking number alone, refunded before the parcel left or after.
+shop(array(), array(9 => 'T1'), 3, 'lines:11=24');
+$out['tracked_refunded_before'] = left();
+shop(array(), array(9 => 'T1'), 3, 'lines:11=24', 3000);
+$out['tracked_refunded_after'] = left();
 
 db::$asked = array();
 left();

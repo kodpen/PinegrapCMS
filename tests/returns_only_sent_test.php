@@ -75,6 +75,8 @@ function test_returns_only_sent_a_piece_is_taken_off_once()
 	pg_assert_same(30, returns_only_sent_test_run('refunded_sent_too')[11], 'six of the refunded ones had been sent');
 	pg_assert_same(30, returns_only_sent_test_run('recorded_same')[11], 'a return recorded with 0 names the same six');
 	pg_assert_same(26, returns_only_sent_test_run('paid_beside')[11], 'one that paid money names others');
+	pg_assert_same(36, returns_only_sent_test_run('tracked_refunded_before')[11], 'refunded before the parcel left: never sent, taken off once');
+	pg_assert_same(36, returns_only_sent_test_run('tracked_refunded_after')[11], 'refunded after it left');
 	pg_assert_true(returns_only_sent_test_run('queries') <= 14, 'one reading for the order, not one a line: ' . returns_only_sent_test_run('queries'));
 }
 
