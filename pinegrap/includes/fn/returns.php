@@ -2528,6 +2528,7 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
     $labelled = pg_shipment_label_labelled_returns($order_id);
     $order = (array) db_item("SELECT * FROM orders WHERE id = '" . $order_id . "'");
     $order_open = pg_return_refund_order_open((string) ($order['status'] ?? ''));
+    $payment = null;
 
     foreach (pg_returns_of_order($order_id) as $return) {
         $return['items'] = pg_return_tickets_lines(pg_return_pieces_lines($return['items']), 0, false);
@@ -2564,6 +2565,17 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
         // refund of the return falls due.
         if (!$order_open) {
             $shown['refund_deadline'] = '';
+        }
+
+        // Nor does one while no payment is recorded: nothing is said in its
+        // place, since only the shop can tell whether the money came.
+        if ($shown['refund_deadline'] !== '') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_payment.php');
+            $payment = $payment ?? (pg_return_order_payments(array($order_id))[$order_id]['payment'] ?? '');
+
+            if (pg_return_payment_unrecorded($return, $payment)) {
+                $shown['refund_deadline'] = '';
+            }
         }
 
         if (!$shown['without_goods'] && pg_shipment_label_customer_offered($shown['status'], in_array($shown['id'], $labelled, true))) {
@@ -3374,7 +3386,8 @@ function pg_return_mail_lines(array $lines)
  * is built by pg_notification_display().
  *
  * @param int    $return_id
- * @param string $event requested, shipped, refund_due or refund_overdue
+ * @param string $event requested, shipped, refund_due, refund_overdue or
+ *                      refund_unrecorded (either date, no payment recorded)
  * @return int|false the notification id
  */
 function pg_return_notify_staff($return_id, $event)
@@ -3395,7 +3408,7 @@ function pg_return_notify_staff($return_id, $event)
         'title'       => ((string) $row['order_number'] !== '') ? (string) $row['order_number'] : (string) (int) $row['order_id'],
         'order_id'    => (int) $row['order_id'],
         'form_id'     => (int) $row['id'],
-        'order_total' => in_array($event, array('shipped', 'refund_due', 'refund_overdue'), true) ? $event : 'requested',
+        'order_total' => in_array($event, array('shipped', 'refund_due', 'refund_overdue', 'refund_unrecorded'), true) ? $event : 'requested',
     ));
 }
 
@@ -6925,7 +6938,8 @@ function pg_return_reminder_stamp_column($stage)
 /**
  * Rings the staff's bell for each return whose refund is due within
  * PG_RETURN_REMIND_DAYS days, and again once it is overdue: once per return
- * and stage. The stage is stamped on the return itself (step 11.0.25) before
+ * and stage. While the order's payment is not recorded the bell asks for that
+ * to be checked instead. The stage is stamped on the return itself (step 11.0.25) before
  * the bell rings, and only the run whose UPDATE claimed the row rings it: a
  * notification row that staff delete from the bell ("Delete all") is gone
  * for everyone and cannot be the memory of what was already said. A bell
@@ -6972,7 +6986,11 @@ function pg_return_remind_refunds($today = '')
             continue;
         }
 
-        if (pg_return_notify_staff($row['id'], 'refund_' . $stage)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_payment.php');
+        $order_id = (int) $row['order_id'];
+        $unrecorded = pg_return_payment_unrecorded($row, pg_return_order_payments(array($order_id))[$order_id]['payment'] ?? '');
+
+        if (pg_return_notify_staff($row['id'], $unrecorded ? 'refund_unrecorded' : 'refund_' . $stage)) {
             $result[$stage]++;
         } else {
             db("UPDATE order_returns SET " . $column . " = 0 WHERE id = '" . (int) $row['id'] . "'");

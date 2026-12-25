@@ -920,6 +920,19 @@ if (!empty($state['counter'])) {
 }
 
 $refund_due = pg_return_refund_due($return, $order ? (string) $order['status'] : '', $order ? $order['order_money'] : null);
+$output_refund_due = '';
+
+if ($refund_due !== '') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_payment.php');
+    $order_payment = pg_return_order_payments(array($return['order_id']))[(int) $return['order_id']]['payment'] ?? '';
+    $refund_due_class = (strcmp(date('Y-m-d'), $refund_due) > 0) ? 'fg-danger fw-semibold' : 'fw-semibold';
+
+    // The date stays while no payment is recorded: the money may be with the
+    // courier. What is to be done stands in place of "Refund due by".
+    $output_refund_due = pg_return_payment_unrecorded($return, $order_payment, $refund_plan)
+        ? '<div class="mt-5"><div class="fw-semibold">' . h(pg_return_payment_unrecorded_text()) . '</div><span class="' . $refund_due_class . '">' . h(lang(array('string' => 'Last day: {var:1}', 'vars' => array(pg_return_day_text($refund_due))))) . '</span></div>'
+        : '<div class="mt-5"><span class="fg-secondary">' . h(lang('Refund due by')) . ':</span> <span class="' . $refund_due_class . '">' . h(pg_return_day_text($refund_due)) . '</span></div>';
+}
 
 // The refund the return keeps (11.0.34), once it was refunded: how much, how
 // it was made, the reference and a warning when the payment service gave no
@@ -1208,7 +1221,7 @@ echo
                         <ul class="list-unstyled small mb-0">' . $stamp_rows . '
                         </ul>
                         ' . $output_refund . '
-                        ' . (($refund_due !== '') ? '<div class="mt-5"><span class="fg-secondary">' . h(lang('Refund due by')) . ':</span> <span class="' . ((strcmp(date('Y-m-d'), $refund_due) > 0) ? 'fg-danger fw-semibold' : 'fw-semibold') . '">' . h(pg_return_day_text($refund_due)) . '</span></div>' : '') . '
+                        ' . $output_refund_due . '
                         ' . $output_close . '
                     </div>
                 </div>
