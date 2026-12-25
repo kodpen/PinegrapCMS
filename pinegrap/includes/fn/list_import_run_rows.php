@@ -303,8 +303,10 @@ function pg_list_run_update_again($contact_id, array $written, array $begun, $re
     $written['before'] = array_map('strval', array_intersect_key($begun['contact'], $written['before']));
 
     if (pg_email_given($written['before']['email_address'], $written['after']['email_address'])) {
-        if (!$refused) {
-            pg_email_keep_opt_out($contact_id, $written['after']['email_address']);
+        // As pg_contact_import_update() keeps it: an import is a bulk path,
+        // which announces no answer.
+        if (!$refused && pg_email_keep_opt_out($contact_id, $written['after']['email_address'], false, true, false)) {
+            pg_consent_log_staff($contact_id, $written['after']['email_address'], false, array('source' => 'panel', 'announce' => false));
         }
 
         pg_email_move_waiting_mail($written['before']['email_address'], $written['after']['email_address']);
