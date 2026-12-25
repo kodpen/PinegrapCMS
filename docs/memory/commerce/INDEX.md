@@ -250,6 +250,7 @@
 - checkout-kvkk-notice.md: KVKK notice link and optional consent box at checkout and sign-up (11.0.48): settings, why a page and a config_text row, injection and designer node, the kvkk copy, consent log row [decision: decisions-made-product-96.md]
 - checkout-legal-checkboxes.md: How the legal documents' checkboxes reach every checkout, what the cart document page shows (drawn snapshot or the values its link posts), its amounts, the server check in submit_order.php
 - checkout-on-account-custom-layout.md: "Put it on my account" on checkout pages with a custom layout: the $on_account variable, when it counts, what an older layout file has to add (#18746, PR #18779)
+- checkout-page-no-longer.md: A page that is no checkout any more (widget taken off, type changed, Recycle Bin, draft): its settings row stays and has no say in a submit; the site's rule, where the buyer is led back [decision: here]
 - checkout-page-settings-row.md: How an order's checkout page finds its settings row (receipt, account switch, next page) outside the visitor's request: classic, designed, a row in both tables or none
 - checkout-payment-method-script.md: software.init_payment_method() (frontend.src.js and its .min twin): which checkout pages print it, what follows the chosen method, a page without card fields (#18428), its test
 - checkout-requested-arrival-date.md: Requested arrival date at checkout: which one a visitor may post, how the designed checkout refills and bounds the custom date box, where an unusable date is reported
@@ -268,6 +269,7 @@
 - classic-screens-fixes-2026-11.md: Classic (system-layout) storefront screen fixes: shipping method warnings, cart edit buttons and payments asterisk, catalog RSS top group, comments switch links, receipt labels and currency
 - classic-store-pages-language.md: Classic store pages and checkout steps (cart, express order, receipt, order preview, shipping, billing) print every visitor text through lang(); {var:n} keys (PR #4472, #4795)
 - clothing-shop-exchanges-hunt.md: Bug hunt of a clothing shop's exchanges (2026-12-24): returns in several parcels that add up to the cent, names on a translated page, how long an exchange takes today, what was left
+- club-kit-order-hunt.md: Bug hunt of a club's shared kit order (2026-12-25, PR #20745): personalised shirts ordered one by one in a three-week window, made in one run and sent to one place; what was fixed, read clean, left
 - coffee-roaster-month-hunt.md: Bug hunt of a small coffee roaster's month (2026-12-25, #20530): grinds, subscriptions, cafés on account, a coffee that runs out, what each coffee brought in; fixed, clean, left [decision: decisions-made-product-363.md]
 - commission-list-affiliate-join.md: Commission and recurring profile lists join one contact per affiliate code (the oldest); the status totals read commissions alone
 - commission-list-hunt.md: Bug hunt of the Commissions and Recurring Commission Profiles lists, Edit Commission and the status save (2026-12-19): what was fixed, what read clean, what was left
@@ -869,6 +871,7 @@
 - personalised-goods-hunt.md: Bug hunt of a shop that sells personalised goods (#19077, 2026-12-23): the text or picture of each piece from the cart to the prints and the orders CSV; fixed, read clean, left
 - pet-shop-hunt.md: Hunt of a pet shop's year (2026-12-25, #20673) - a renewal's recipient, recurring charges by the line sold; what read clean, what was left
 - phone-customer-hunt.md: Bug hunt of a customer without an e-mail address who shops by phone (2026-12-23): search by number, shipment notice, MailChimp; what read clean, what is left
+- phone-order-hunt.md: Bug hunt of an order taken on the phone (2026-12-25, #20728): staff acting as the caller; consent, site log and session faults fixed, what read clean, what was left
 - pick-pack-bundles.md: A bundle line picked and packed as its components: units multiplied, a product also sold alone summed, old orders unchanged (#15115) [decision: here]
 - pick-pack-hunt.md: Bug hunt of pick and pack (2026-12-11): stale pick list after a cancel, untick place, a tick reopening a closed wave; bundles now picked as their products (#15115); what read clean
 - pick-pack-label-gate.md: The site switch "Create a label only after the pack is checked" (PP4b): its config_text row, the one check every outbound label path reads, the not_packed refusal and API 409 pack_not_checked
@@ -943,6 +946,7 @@
 - product-feed-streaming.md: How the daily product feed build streams a large catalog to data/feeds/ chunk by chunk (writer open/add/close, CSV/TSV work file), why, and the out-of-memory symptom it fixed (PR #1056)
 - product-feeds-hunt.md: Bug hunt of the product feeds (2026-11-29): restricted GTINs and stopped builds' work files fixed, what was read clean, what is left (VAT, variant attributes)
 - product-feeds.md: Product feed builder (includes/fn/product_feeds.php, PR #561): which products go into the OpenAI JSONL/CSV and Google TSV/XML feeds, field rules, skip reasons, variant families, writers
+- product-fields-printed.md: Which of a product's four custom fields the buyer's papers print (packing slip, Print Order): the tick per field in Site Settings, its config_text row, who asks it and who does not [decision: here]
 - product-file-every-week-hunt.md: Bug hunt of the same supplier file imported every week over the shop's products (2026-12-23): yes/no words, blank cells, pictures, repeated codes, renamed products, unchanged rows, a stopped run
 - product-form-line-quantity-limit.md: A cart line of a "One Form per Quantity" product holds at most 100 pieces; every door refuses more with one sentence, and a placed order over it says how many pieces have no text (#19158) [decision: here]
 - product-form-rules-column.md: The older cart and express order layouts read form_fields.rules only where the column exists; before that both pages showed "Query failed" between an update's files and its database steps
@@ -1101,6 +1105,7 @@
 - shipping-import-file-reading.md: Import Tracking Numbers: how the CSV is opened and read (pg_csv_open, separator, byte order mark before quoted headings, CR-only line breaks, Windows-1254, row lines) (#9137)
 - shipping-label-checkout-rate.md: Checkout live rate of a method linked to a label service (R3): get_shipping_realtime_rate() branch, parcel, cache rows, stale fallback, purge, currency, no price = not offered [decision: decisions-made-product-39.md]
 - shipping-label-rate-hunt.md: Bug hunt of the checkout live rate of label-linked shipping methods and the container packing behind real-time rates: what was fixed, what read clean, what was left [decision: here]
+- shipping-method-choice-kept.md: A shipping method the buyer chose is never changed for them: what the checkout does when another arrival date or address takes it away, and which method is ticked by itself (#20715) [decision: here]
 - shipping-method-label-link.md: A shipping method linked to a carrier label service (11.0.177, #8403): label_driver and label_service, the Carrier Service picker, the carrier it sets, API fields, Create Label [decision: decisions-made-schema-13.md]
 - shipping-method-no-days-no-estimate.md: Which estimated ship and delivery date a shipping method with no handling and no transit time gives an order: none, unless an End of Day Time or a pickup says same day; what stays open [decision: here]
 - shipping-method-step-hunt.md: Bug hunt of the classic checkout's Shipping Method step (2026-12-18): the classic page priced saved lines, untranslated defaults, unescaped names, repeated state, what read clean, what was left
@@ -1121,7 +1126,8 @@
 - shop-off-event-short-link-window.md: Shop off: Create / Edit Calendar Event offers no Reservation Product but the event's own, the File Manager's short link window no Product Group or Product but the link's own type
 - shop-off-form-choices.md: Shop off: a form offers a new record no choice that needs the shop, a record that has one keeps it marked "(shop off)"; short links, auto dialogs, campaign profiles, experiments
 - shop-off-order-form-feed.md: Shop switched off: a classic Order Form, Catalog or Catalog Detail page shows no RSS icon, writes no feed link or product data in its head and answers ?rss=true with 404 (pg_shop_off_page_feed())
-- shop-off-renewals-wait.md: Commerce switched off: renewals wait (a passed date moves on, nothing missed is charged), the counter sale closes, a marketplace gets no stock and its orders are named to staff [decision: decisions-made-product-367.md]
+- shop-off-renewals-wait.md: Commerce switched off: renewals wait (a passed date moves on, nothing missed is charged), the counter sale closes without the ERP, a marketplace gets no stock and its orders are named to staff [decision: decisions-made-product-367.md]
+- shop-off-what-is-owed.md: Commerce switched off: Subscriptions, Returns, a customer's old orders and return requests, refund reminders, parcel tracking and store credit stay open while they hold something (pg_shop_part_open()) [decision: decisions-made-product-367.md]
 - shop-opened-on-old-site-hunt.md: Bug hunt of a two-year-old company site that starts to sell (#19040): first shipping zone, no tax zone, set-up card, Create Page; what read clean, what was left [decision: decisions-made-product-325.md]
 - shop-own-tax-rate.md: The shop's own tax rate with no buyer known: its country's zone, else the EU list; who reads it, who stays on the zone, the one marketplace price send, the Tax Zone tile (#19976)
 - shop-paid-at-the-door-hunt.md: Bug hunt (2026-12-24, #19390) of a shop paid at the door: returned parcel, half taken order, tracking number search, Payment Received's question; what read clean, what was left
@@ -1328,6 +1334,7 @@
 - walk-in-queue.md: Walk-in queue features W1 to W14 (Calendars › Queue, queue.php, the desk, lobby, kiosk, report, events, API): what each does, the file that holds it and the PR that built it [decision: decisions-made-product-93.md, decisions-made-schema-47.md]
 - walk-in-tickets-hunt.md: Bug hunt of walk-in queue tickets (taking a number, the notices, the number page), 2026-12-05: three faults fixed in #13705, issue #13709 for a decision, what read clean
 - webhook-payloads-hunt.md: The bug hunt in outgoing webhook bodies (webhook_payloads.php and what announces each event): what was fixed, what was read clean, what is left
+- wedding-list-hunt.md: Bug hunt of a wedding list (2026-12-25, #20729): guests who buy presents for one couple, gift cards, a return by the receiver, erasure; whose billing address, the recipient's name; fixed, clean, left
 - whole-unit-currency-printing.md: An amount in a currency without a smaller unit (JPY, KRW, CLP, VND, XOF) prints ¥3,300, not ¥3,300.00, on the site, panel, ERP and mails; a stored fraction is still shown [decision: decisions-made-product-340.md]
 - whole-units-gift-card-credit-invoice.md: The gift card part of an order, an installment charge, store credit for a cancelled or refunded order, a typed amount off and a hand-made ERP document count in the currency's smallest unit (#19916)
 - whole-units-renewal-expense-points-refund.md: A renewal's split, an expense's VAT, the cash forecast, points as credit, a typed part refund and a part return count in the currency's smallest unit

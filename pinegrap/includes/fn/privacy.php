@@ -476,6 +476,22 @@ function pg_consent_log_changes(array $current, array $answers)
 }
 
 /**
+ * Where a set of answers came from: the screen, or staff who act as the
+ * person ("Log in as this user"), whose address and browser are not the
+ * person's. Pure.
+ *
+ * @param string $source    a pg_consent_log_sources() value
+ * @param mixed  $software  $_SESSION['software']
+ * @return array  source, and ip and user_agent (empty) for staff
+ */
+function pg_consent_answer_origin($source, $software)
+{
+    return pg_consent_staff_session($software)
+        ? array('source' => 'panel', 'ip' => '', 'user_agent' => '')
+        : array('source' => (string) $source);
+}
+
+/**
  * Record the answers a person gave on one screen. The person's rows are read
  * once and only the answers that differ from the last recorded ones are
  * written, so a form sent again, a second one-click unsubscribe or a save that
@@ -484,7 +500,8 @@ function pg_consent_log_changes(array $current, array $answers)
  * a person with no identifier (the last answer could not be read).
  *
  * ip and user_agent are this request's (pg_consent_log_record()): the person
- * answers in their own request.
+ * answers in their own request, unless staff act as them
+ * (pg_consent_answer_origin()).
  *
  * @param array  $person   any of email (the address after the save),
  *                         person_token, user_id, contact_id, and
@@ -509,6 +526,7 @@ function pg_consent_log_answers(array $person, array $answers, $source)
 
     $changes = pg_consent_log_changes(pg_consent_log_current(pg_consent_log_rows($person)), $answers);
     $written = 0;
+    $origin = pg_consent_answer_origin($source, $_SESSION['software'] ?? null);
 
     // Only a write that proves the address is the person's own lifts a
     // bounce or complaint block: anyone can type any address into a public
@@ -516,7 +534,7 @@ function pg_consent_log_answers(array $person, array $answers, $source)
     $proves = in_array((string) $source, pg_consent_log_proving_sources(), true) && function_exists('pg_mail_bounce_clear');
 
     foreach ($changes as $change) {
-        if (pg_consent_log_record($change + array('source' => (string) $source) + $stored) > 0) {
+        if (pg_consent_log_record($change + $origin + $stored) > 0) {
             $written++;
 
             // The person's own yes to e-mail marketing is an explicit
@@ -587,6 +605,61 @@ function pg_consent_contact_opt_in($asked, $new_contact, $answer)
     }
 
     return $new_contact ? '0' : null;
+}
+
+/**
+ * Whether staff act as a customer in this session: "Log in as this user", or
+ * a ghost session. What they tick is no answer of the customer. Pure when
+ * $software is given.
+ *
+ * @param mixed $software $_SESSION['software']
+ * @return bool
+ */
+function pg_consent_staff_session($software)
+{
+    return is_array($software) && pg_lead_session_is_staff($software, false);
+}
+
+/**
+ * The opt_in_displayed a checkout page posts, which says whether it draws the
+ * e-mail box: 'true' for a buyer who is asked, 'false' for one subscribed
+ * already, and '' (nobody asked) while staff act as the customer: an order
+ * taken on the phone must not subscribe the caller. A yes the caller says is
+ * written on the contact's own screen.
+ *
+ * @param bool $subscribed the contact is there and opted in
+ * @return string 'true', 'false' or ''
+ */
+function pg_consent_checkout_box($subscribed)
+{
+    if ($subscribed) {
+        return 'false';
+    }
+
+    return pg_consent_staff_session($_SESSION['software'] ?? null) ? '' : 'true';
+}
+
+/**
+ * Takes the marketing boxes out of a checkout post while staff act as the
+ * customer: a layout may draw them all the same, ticked. The contact keeps
+ * its opt-in and nothing is logged; 'false' (subscribed already) stays.
+ *
+ * @param liveform $form
+ * @return void
+ */
+function pg_consent_checkout_staff_quiet($form)
+{
+    if (!pg_consent_staff_session($_SESSION['software'] ?? null)) {
+        return;
+    }
+
+    if ($form->get_field_value('opt_in_displayed') !== 'false') {
+        $form->assign_field_value('opt_in_displayed', '');
+    }
+
+    foreach (array('opt_in', 'opt_in_sms_shown', 'opt_in_sms') as $name) {
+        $form->assign_field_value($name, '');
+    }
 }
 
 /**
@@ -793,7 +866,8 @@ function pg_consent_sms_checkout_ask(array $current, $offered)
  */
 function pg_consent_sms_checkout_shown($contact)
 {
-    if (!pg_consent_sms_offered(true)) {
+    // Staff who act as the customer are not asked for them.
+    if (!pg_consent_sms_offered(true) || pg_consent_staff_session($_SESSION['software'] ?? null)) {
         return false;
     }
 

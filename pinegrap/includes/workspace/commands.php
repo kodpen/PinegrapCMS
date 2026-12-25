@@ -3652,9 +3652,13 @@ function ws_command_run_leave($viewer, $channel, $rest, $options)
 
     $result = ws_channel_leave($viewer, $channel);
 
-    return $result['ok']
-        ? array('type' => 'left')
-        : array('type' => 'error', 'error' => $result['error']);
+    if (!$result['ok']) {
+        return array('type' => 'error', 'error' => $result['error']);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/task_channel.php');
+
+    return array('type' => 'left', 'stays_on' => ws_channel_left_tasks($viewer, $channel, (int) $viewer['id']));
 }
 
 /**

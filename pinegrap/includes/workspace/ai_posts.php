@@ -779,7 +779,10 @@ function ws_ai_posts_homes($caller)
         }
 
         $name = ((string) $row['form_name'] !== '') ? (string) $row['form_name'] : (string) $row['page_name'];
-        $fields = api_form_fields_present($id);
+        // A question no longer asked is no part of a new post.
+        $fields = array_values(array_filter(api_form_fields_present($id), function ($field) {
+            return $field['asked'];
+        }));
         $home = ws_ai_posts_home_present(array('page_id' => $id, 'name' => $name, 'posts' => (int) $row['posts']), $kind, $page, $fields);
         $home['__fields'] = $fields;
         $homes[$id] = $home;

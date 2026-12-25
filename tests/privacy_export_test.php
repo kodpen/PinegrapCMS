@@ -719,3 +719,56 @@ function test_privacy_screens_tables_fit_a_phone()
 		pg_assert_contains('pg-card-table pg-card-table-fit', $source, $file);
 	}
 }
+
+// A file the person sent is named in the pack, wherever its row sits: a bare
+// number says nothing to them or to the staff who send the files along.
+function test_privacy_export_names_the_files()
+{
+	pg_assert_true(function_exists('pg_privacy_export_name_files'), 'the files are named');
+
+	if (!function_exists('pg_privacy_export_name_files')) {
+		return;
+	}
+
+	$sections = array(
+		'contact' => array('rows' => array(array('id' => '1', 'file_id' => '0')), 'truncated' => false),
+		'orders' => array('rows' => array(array('id' => '4', 'form_answers' => array(array('name' => 'Prescription', 'file_id' => '7')))), 'truncated' => false),
+		'form_submissions' => array('rows' => array(array('id' => '5', 'fields' => array(array('name' => 'CV', 'data' => '', 'file_id' => '8'), array('name' => 'Old', 'file_id' => '9')))), 'truncated' => true),
+		'chats' => array('rows' => array(array('id' => '6', 'messages' => array(array('attachment_file_id' => '8')))), 'truncated' => false),
+	);
+	$files = array(
+		7 => array('id' => '7', 'name' => 'recete-1.pdf', 'description' => 'Reçete Ğ.pdf', 'size' => '12', 'attachment' => '1'),
+		8 => array('id' => '8', 'name' => 'cv.pdf', 'description' => 'a note of the library', 'size' => '34', 'attachment' => '0'),
+	);
+
+	pg_assert_same(array(7, 8, 9), pg_privacy_export_file_ids($sections), 'every file once, at any depth, 0 is none');
+
+	$named = pg_privacy_export_name_files($sections, $files);
+
+	pg_assert_same(array('name' => 'recete-1.pdf', 'description' => 'Reçete Ğ.pdf', 'size' => 12), $named['orders']['rows'][0]['form_answers'][0]['file'], 'a product form answer, with the name the customer gave it');
+	pg_assert_same(array('name' => 'cv.pdf', 'description' => '', 'size' => 34), $named['form_submissions']['rows'][0]['fields'][0]['file'], 'a form\'s upload; a library file\'s text is the staff\'s');
+	pg_assert_same('cv.pdf', $named['chats']['rows'][0]['messages'][0]['file']['name'], 'a chat\'s attachment');
+	pg_assert_false(isset($named['form_submissions']['rows'][0]['fields'][1]['file']), 'a file that is gone is not named');
+	pg_assert_same($sections['contact'], $named['contact'], 'a row without a file is as it was');
+	pg_assert_true($named['form_submissions']['truncated'], 'the section says it was cut');
+	pg_assert_contains('return pg_privacy_export_name_files($sections, ', pg_test_function_source('pg_privacy_export_collect'), 'the collector names them');
+}
+
+function test_privacy_export_support_mail_names_its_files()
+{
+    $mails = pg_privacy_export_mail_files(
+        array(array('id' => '7', 'subject' => 'Broken lamp'), array('id' => '8', 'subject' => 'Thanks')),
+        array(
+            array('sender_id' => '7', 'file_id' => '41', 'file_name' => 'Fiş Ğ.jpg'),
+            array('sender_id' => '7', 'file_id' => '42', 'file_name' => 'lamp.jpg'),
+            array('sender_id' => '9', 'file_id' => '43', 'file_name' => 'other.pdf'),
+        )
+    );
+
+    pg_assert_same(array(
+        array('file_id' => 41, 'file_name' => 'Fiş Ğ.jpg'),
+        array('file_id' => 42, 'file_name' => 'lamp.jpg'),
+    ), $mails[0]['files'], 'the files sent with the mail');
+    pg_assert_same(array(), $mails[1]['files'], 'a mail without a file says so');
+    pg_assert_same(array(41, 42), pg_privacy_export_file_ids($mails), 'they are named like any other file');
+}

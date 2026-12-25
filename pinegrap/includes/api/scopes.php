@@ -380,6 +380,21 @@ function api_owner_scopes($owner) {
 
 	}
 
+	// A shop that is switched off keeps the permissions of what it still owes.
+	if (!$store_is_on && $manages_commerce) {
+
+		foreach (array('orders:read', 'orders:write', 'customers:addresses') as $owed_scope) {
+
+			if (($manages_contacts || ($owed_scope !== 'customers:addresses')) && api_scope_shop_open($owed_scope)) {
+
+				$scopes[] = $owed_scope;
+
+			}
+
+		}
+
+	}
+
 	if ($manages_contacts) {
 
 		$scopes[] = 'customers:read';
@@ -595,6 +610,42 @@ function api_owner_scopes($owner) {
 	sort($scopes);
 
 	return $scopes;
+
+}
+
+// Whether the shop's switch leaves a permission in force: always while the shop
+// is on. While it is off, the orders stay readable and workable as long as it
+// holds some, and the address book behind a subscription as long as it holds
+// subscriptions (pg_shop_part_open()). Which writes orders:write still opens
+// then is api_route_shop_shut()'s answer.
+function api_scope_shop_open($scope) {
+
+	if (defined('ECOMMERCE') && (ECOMMERCE === true)) {
+
+		return true;
+
+	}
+
+	$parts = array('orders:read' => 'orders', 'orders:write' => 'orders', 'customers:addresses' => 'subscriptions');
+
+	return isset($parts[(string)$scope]) && pg_shop_part_open($parts[(string)$scope], false);
+
+}
+
+// Whether a route is closed because the shop is off although its permission is
+// held: the ones under orders:write that sell (POST /orders, the cart quotes).
+// $shop_on null reads the site's switch.
+function api_route_shop_shut($route, $shop_on = null) {
+
+	if (((string)($route['scope'] ?? '') !== 'orders:write') || !pg_shop_off($shop_on)) {
+
+		return false;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/shop_owed.php');
+
+	return !pg_shop_owed_writes($route['id'] ?? '');
 
 }
 

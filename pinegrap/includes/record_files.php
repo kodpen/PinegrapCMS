@@ -64,11 +64,11 @@
  * CONTRACT - the functions in this file may only call each other, escape()
  * (both includers define it), check_view_access(), get_access_control_type()
  * and pg_auth_column_exists() of includes/authentication.php, get_file.php's
- * initialize_timezone() behind function_exists(), pg_site_datetime_sql() of
- * includes/fn/site_time_sql.php (which needs nothing else and is loaded where
- * it is used), the pure functions of includes/fn/duration_field.php (the
- * same), pg_form_payment_ended_sql() of includes/fn/form_payments.php (the
- * same), and PHP itself. Queries go
+ * initialize_timezone() behind function_exists(), pg_site_datetime_sql() and
+ * pg_site_session_zone_set() of includes/fn/site_time_sql.php (which needs
+ * nothing else and is loaded where it is used), the pure functions of
+ * includes/fn/duration_field.php (the same), pg_form_payment_ended_sql() of
+ * includes/fn/form_payments.php (the same), and PHP itself. Queries go
  * through pg_record_file_rows(), which answers a failed query with no rows,
  * so a database without the visual editor's tables keeps the file closed
  * instead of ending the request.
@@ -774,7 +774,8 @@ function pg_record_file_merge_filters($list_cfg, $view_cfg)
  *   identifiers                    pg_record_file_field_identifiers()
  *   listed                         the field is an upload not kept for
  *                                  office use (pg_record_file_tree_binds())
- *   media                          the field is the form's RSS media field
+ *   media                          the field is the form's RSS media field, not
+ *                                  for office use (pg_record_file_media_open())
  *   pages                          the pages carrying the widget, each
  *                                  array('binned', 'draft', 'viewable')
  *   filters                        'pass', 'fail' or 'closed' for the record
@@ -1132,6 +1133,19 @@ function pg_record_file_page_view_form($cfg)
 }
 
 /**
+ * The filters' dates are the site's: PHP's zone, and the database session's
+ * as init.php sets it.
+ */
+function pg_record_file_site_zone()
+{
+    if (!function_exists('pg_site_session_zone_set')) {
+        require_once(dirname(__FILE__) . '/fn/site_time_sql.php');
+    }
+    if (function_exists('initialize_timezone')) initialize_timezone();
+    pg_site_session_zone_set();
+}
+
+/**
  * Whether a record view's filters, and its rule on records that are not
  * complete, let one record of its form through for one reader. Its access
  * setting is the caller's to ask.
@@ -1153,10 +1167,7 @@ function pg_record_file_page_view_passes($cfg, $page_id, $form_id, $viewer)
         if (!$complete_only) return true;
         $clause = array('where' => '');
     } else {
-        // The filters' dates are the site's: PHP's zone, and the database
-        // session's as init.php sets it.
-        if (function_exists('initialize_timezone')) initialize_timezone();
-        pg_record_file_rows("SET time_zone = '" . date('P') . "'");
+        pg_record_file_site_zone();
         $clause = pg_record_file_filter_sql($filters, pg_record_file_form_fields($form_page_id), true, array(
             'viewer'       => $viewer,
             'form_page_id' => $form_page_id,
@@ -1340,7 +1351,7 @@ function pg_record_file_designed_access($custom_form_page_id, $form_id, $field_n
         && (string)$form[0]['type'] === 'file upload' && (string)$form[0]['office_use_only'] === '0';
     // The form's RSS media field: every view of the record counts as
     // printing it.
-    $media = isset($form[0]['rss_field']) && (string)$form[0]['rss_field'] === 'media';
+    $media = pg_record_file_media_open($form[0]['rss_field'], $form[0]['office_use_only']);
     if ($own) $media = false;
 
     // The widgets of this form that show its records to everyone (or this
@@ -1537,6 +1548,20 @@ function pg_record_file_unique_ids($ids)
 }
 
 /**
+ * Whether a field's file counts as shown by every view of its record: the
+ * form's RSS media field, whose file the software publishes as the record's
+ * picture, unless the field is for office use only.
+ *
+ * @param mixed $rss_field       form_fields.rss_field
+ * @param mixed $office_use_only form_fields.office_use_only
+ * @return bool
+ */
+function pg_record_file_media_open($rss_field, $office_use_only)
+{
+    return ((string)$rss_field === 'media') && empty($office_use_only);
+}
+
+/**
  * Whether a classic layout prints the field: its ^^variable^^ in the layout
  * (the rule of get_file.php's list and item view checks: without case, the
  * name quoted), or the field being the form's RSS media field, which every
@@ -1703,12 +1728,7 @@ function pg_record_file_classic_list_shows($list, $form_page_id, $form_id, $view
     $form_page_id = (int)$form_page_id;
     if ($list_page_id <= 0 || $form_page_id <= 0 || (int)$form_id <= 0) return false;
 
-    // The filters' dates are the site's: PHP's zone, and the database
-    // session's as init.php sets it.
-    if (function_exists('initialize_timezone')) {
-        initialize_timezone();
-        pg_record_file_rows("SET time_zone = '" . date('P') . "'");
-    }
+    if (function_exists('initialize_timezone')) pg_record_file_site_zone();
 
     // The count tells no filters from a query that failed.
     $count = pg_record_file_rows("SELECT COUNT(*) AS filters FROM form_list_view_filters WHERE page_id = '" . $list_page_id . "'");
@@ -1897,7 +1917,7 @@ function pg_record_file_anonymous_access($file_id)
     if (pg_record_file_rows("SELECT 1 FROM comments WHERE file_id = '" . $file_id . "' LIMIT 1")) return false;
 
     $record = pg_record_file_rows(
-        "SELECT forms.id, forms.page_id AS custom_form_page_id, form_fields.name AS field_name, form_fields.rss_field
+        "SELECT forms.id, forms.page_id AS custom_form_page_id, form_fields.name AS field_name, form_fields.rss_field, form_fields.office_use_only
          FROM form_data
          LEFT JOIN forms ON form_data.form_id = forms.id
          LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
@@ -1907,7 +1927,7 @@ function pg_record_file_anonymous_access($file_id)
     $form_page_id = (int)$record[0]['custom_form_page_id'];
     $form_id      = (int)$record[0]['id'];
     $field_name   = (string)$record[0]['field_name'];
-    $media        = (string)$record[0]['rss_field'] === 'media';
+    $media        = pg_record_file_media_open($record[0]['rss_field'], $record[0]['office_use_only']);
     if ($form_page_id <= 0 || $form_id <= 0 || $field_name === '') return false;
 
     $open = pg_record_file_classic_anonymous_access($form_page_id, $form_id, $field_name, $media)

@@ -908,7 +908,10 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     }
 
     // A link whose cart was ordered or removed meanwhile says so.
-    if (pg_preview_as_may_write()) pg_cart_link_note_add($_pg_cart_form_lf);
+    if (pg_preview_as_may_write()) {
+        pg_cart_link_note_add($_pg_cart_form_lf);
+        pg_checkout_gone_tell($_pg_cart_form_lf);
+    }
 
     // Make sure offers/prices/inventory checks have run for this cart so the
     // discount / shipping / tax computed below reflect the latest state.
@@ -3499,6 +3502,8 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
             pg_express_order_offline_store($_eo_page_id, $cfg);
         }
 
+        pg_checkout_page_drawn_note('express_order', $_eo_page_id);
+
         // Sync cfg.next_page_id to express_order_pages.next_page_id so
         // submit_order.php's success redirect lands on the designer's chosen
         // receipt page. We update on EVERY render so designer changes in the
@@ -4265,6 +4270,12 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         // while the tree still draws the opt-in box: it tells the handlers
         // the visitor was asked, which the consent log needs. The handlers
         // read the box itself the same way with or without it.
+        // Staff who act as the customer are not asked for them: no box.
+        if (pg_consent_staff_session($_SESSION['software'] ?? null)) {
+            _pg_member_drop_controls($tree_decoded_for_eo, function ($tag, $attrs, $node) {
+                return (string)($node['props']['_bindings']['eo_field'] ?? $attrs['name'] ?? '') === 'opt_in';
+            });
+        }
         $_eo_opt_in_marker = _eo_tree_asks_opt_in($tree_decoded_for_eo)
             ? '<input type="hidden" name="opt_in_displayed" value="true">' : '';
         // The SMS box's mark, only while it is offered and still drawn: a

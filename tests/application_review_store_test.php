@@ -99,7 +99,7 @@ function test_application_review_store_tables_are_pinned()
 		'program_id INT UNSIGNED NOT NULL DEFAULT 0',
 		'user_id INT UNSIGNED NOT NULL DEFAULT 0',
 		"name VARCHAR(150) NOT NULL DEFAULT ''",
-		"email VARCHAR(190) NOT NULL DEFAULT ''",
+		"email VARCHAR(190) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT ''",
 		'token_hash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL DEFAULT NULL',
 		'categories TEXT NULL',
 		'revoked_at INT UNSIGNED NOT NULL DEFAULT 0',
