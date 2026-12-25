@@ -1276,6 +1276,8 @@
     "Next delivery note number": "Sonraki irsaliye numarası",
     "Next due": "Sonraki tarih",
     "Next due day": "Sonraki zamanı gelen gün",
+    "Next entries": "Sıradaki girişler",
+    "Next entries: {var:1}": "Sıradaki girişler: {var:1}",
     "Next free drop-off": "Sıradaki boş teslim zamanı",
     "Next free time": "İlk boş saat",
     "Next headline": "Sonraki manşet",

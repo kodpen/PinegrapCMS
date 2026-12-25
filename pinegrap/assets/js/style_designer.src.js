@@ -17778,12 +17778,12 @@ const StyleDesigner = (function () {
             { __weekday_name: _sdT('Sunday'), __weekday_short: _sdT('Sun') }
         ],
         'calendar.days': [
-            { __day_number: '6', __day_weekday: _sdT('Tuesday'), __day_is_today: '', __day_is_outside: '' },
-            { __day_number: '7', __day_weekday: _sdT('Wednesday'), __day_is_today: '', __day_is_outside: '' },
-            { __day_number: '8', __day_weekday: _sdT('Thursday'), __day_is_today: '', __day_is_outside: '' },
-            { __day_number: '9', __day_weekday: _sdT('Friday'), __day_is_today: '', __day_is_outside: '' },
-            { __day_number: '10', __day_weekday: _sdT('Saturday'), __day_is_today: '', __day_is_outside: '' },
-            { __day_number: '11', __day_weekday: _sdT('Sunday'), __day_is_today: '', __day_is_outside: '' }
+            { __day_number: '6', __day_weekday: _sdT('Tuesday'), __day_weekday_short: _sdT('Tue'), __day_is_today: '', __day_is_outside: '', __day_is_picked: '' },
+            { __day_number: '7', __day_weekday: _sdT('Wednesday'), __day_weekday_short: _sdT('Wed'), __day_is_today: '', __day_is_outside: '', __day_is_picked: '' },
+            { __day_number: '8', __day_weekday: _sdT('Thursday'), __day_weekday_short: _sdT('Thu'), __day_is_today: '', __day_is_outside: '', __day_is_picked: '' },
+            { __day_number: '9', __day_weekday: _sdT('Friday'), __day_weekday_short: _sdT('Fri'), __day_is_today: '', __day_is_outside: '', __day_is_picked: '' },
+            { __day_number: '10', __day_weekday: _sdT('Saturday'), __day_weekday_short: _sdT('Sat'), __day_is_today: '', __day_is_outside: '', __day_is_picked: '' },
+            { __day_number: '11', __day_weekday: _sdT('Sunday'), __day_weekday_short: _sdT('Sun'), __day_is_today: '', __day_is_outside: '', __day_is_picked: '' }
         ],
         'product.attributes': [
             { __attr_name: _sdT('Size'), __attr_value: 'M' }
@@ -22502,7 +22502,9 @@ const StyleDesigner = (function () {
             __event_notes: _sdT('Please arrive ten minutes early.'),
             __reservation_message: _sdT('There are no places left.'),
             __event_spots_left: '12', __event_updated_date: _sdDateSample(false), __event_reservation_price: _sdMoney(150),
-            __event_recurrence: _sdT('Weekly'), __event_reservations_open: '1', __event_spots_limited: '1', __event_is_recurring: '1'
+            __event_recurrence: _sdT('Weekly'), __event_reservations_open: '1', __event_spots_limited: '1', __event_is_recurring: '1',
+            __event_places_text: _sdT('{var:1} left', ['12']), __event_is_full: '', __event_is_bookable: '1', __event_began_earlier: '',
+            __next_entries: _sdT('Next entries: {var:1}', [_sdT('Wednesday, 23 September 2026')])
         };
     }
     var _sdRegionSampleMaps = {};
@@ -49451,7 +49453,7 @@ const StyleDesigner = (function () {
 
             // ── calendar_view settings ────────────────────────────────────────
             if (_isCalendarView) {
-                var _cvView       = (['monthly','weekly','upcoming'].indexOf(_cfg.default_view) !== -1) ? _cfg.default_view : 'monthly';
+                var _cvView       = (['monthly','weekly','daily','upcoming'].indexOf(_cfg.default_view) !== -1) ? _cfg.default_view : 'monthly';
                 var _cvWeekStart  = (_cfg.week_start === 'sunday') ? 'sunday' : 'monday';
                 var _cvUpcoming   = parseInt(_cfg.number_of_upcoming_events, 10);
                 if (!(_cvUpcoming > 0)) _cvUpcoming = 10;
@@ -49463,14 +49465,16 @@ const StyleDesigner = (function () {
                 systemSection += sect('bi-calendar3', _sdT('Calendar View Settings'),
                     row(_sdT('Calendars'), _swCalendarChecks(sid, _cfg.calendar_ids)) +
                     row(_sdT('Default view'),
-                        '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="default_view" data-sw-cfg-kind="choice" data-sw-cfg-choices="monthly,weekly,upcoming">' +
+                        '<select class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="default_view" data-sw-cfg-kind="choice" data-sw-cfg-choices="monthly,weekly,daily,upcoming">' +
                             '<option value="monthly"'  + (_cvView === 'monthly'  ? ' selected' : '') + '>' + esc(_sdT('Monthly')) + '</option>' +
                             '<option value="weekly"'   + (_cvView === 'weekly'   ? ' selected' : '') + '>' + esc(_sdT('Weekly')) + '</option>' +
+                            '<option value="daily"'    + (_cvView === 'daily'    ? ' selected' : '') + '>' + esc(_sdT('Day with times')) + '</option>' +
                             '<option value="upcoming"' + (_cvView === 'upcoming' ? ' selected' : '') + '>' + esc(_sdT('Upcoming events')) + '</option>' +
                         '</select>' +
-                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('Visitors can switch between monthly and weekly; the upcoming view is fixed.')) + '</div>'
+                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('Visitors can switch between monthly and weekly; Day with times and the upcoming view are fixed.')) + '</div>' +
+                        (_cvView === 'daily' ? _sdCalendarDayNote(sid) : '')
                     ) +
-                    (_cvView === 'upcoming'
+                    (_cvView === 'daily' ? '' : _cvView === 'upcoming'
                         ? row(_sdT('Number of upcoming events'),
                             '<input type="number" class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="number_of_upcoming_events" data-sw-cfg-kind="int" min="1" max="500" value="' + _cvUpcoming + '">')
                         : row(_sdT('Week starts on'),
@@ -55018,8 +55022,9 @@ const StyleDesigner = (function () {
             ['__next_url',         _sdT('Next period URL')],
             ['__today_url',        _sdT('This month / this week URL')],
             ['__event_count',      _sdT('Number of events')],
-            ['__view',             _sdT('Current view (monthly / weekly / upcoming)')],
-            ['__empty_message',    _sdT('No events message')]
+            ['__view',             _sdT('Current view (monthly / weekly / daily / upcoming)')],
+            ['__empty_message',    _sdT('No events message')],
+            ['__next_entries',     _sdT('"Next entries" with the day, when today has none left (Day with times)')]
         ]},
         { label: _sdT('Event (loop)'), tokens: [
             ['__event_title',          _sdT('Event title')],
@@ -55036,7 +55041,11 @@ const StyleDesigner = (function () {
             ['__event_location',       _sdT('Location')],
             ['__event_calendar_names', _sdT('Calendars')],
             ['__event_is_all_day',     _sdT('All-day event (1 or empty)')],
-            ['__event_ical_url',       _sdT('Add to my calendar — .ics file (href)')]
+            ['__event_ical_url',       _sdT('Add to my calendar — .ics file (href)')],
+            ['__event_places_text',    _sdT('Places left in words ("12 left" or "Full")')],
+            ['__event_is_full',        _sdT('Full (1 or empty)')],
+            ['__event_is_bookable',    _sdT('Can be reserved now (1 or empty)')],
+            ['__event_began_earlier',  _sdT('Began on an earlier day (1 or empty)')]
         ]},
         { label: _sdT('More event details (loop)'), tokens: SW_EVENT_ENTITY_TOKENS }
     ];
@@ -55152,7 +55161,7 @@ const StyleDesigner = (function () {
             out.push(['pagination',           _sdT('Pagination (hidden on a single page)')]);
         } else if (type === 'calendar_view') {
             out.push(['calendar_picker',      _sdT('Calendar and view picker (not in the upcoming view)')]);
-            out.push(['month_grid',           _sdT('Month grid (not in the upcoming view)')]);
+            out.push(['month_grid',           _sdT('Month grid (monthly and weekly views only)')]);
         } else if (type === 'my_account') {
             out.push(['order_history',        _sdT('Order history (shop sites; hidden when there are no orders)')]);
             out.push(['subscriptions',        _sdT('Subscriptions (shop sites; hidden when there are none)')]);
@@ -56274,6 +56283,7 @@ const StyleDesigner = (function () {
     // pg_sw_calendar_picker_html()
     /* @pg-site-output */
     function _sdCalendarPickerHtml(action, hidden, calendars, calendarId, view) {
+        if (view === 'daily' && calendars.length < 2) return '';
         var opts = '';
         if (calendars.length > 1) {
             opts += '<select name="calendar_id" class="form-select form-select-sm w-auto" aria-label="' + esc(_sdT('Calendar')) + '">'
@@ -56283,7 +56293,7 @@ const StyleDesigner = (function () {
             });
             opts += '</select>';
         }
-        opts += '<select name="view" class="form-select form-select-sm w-auto" aria-label="' + esc(_sdT('View')) + '">'
+        opts += (view === 'daily') ? '' : '<select name="view" class="form-select form-select-sm w-auto" aria-label="' + esc(_sdT('View')) + '">'
             + '<option value="monthly"' + (view === 'monthly' ? ' selected' : '') + '>' + esc(_sdT('Monthly')) + '</option>'
             + '<option value="weekly"' + (view === 'weekly' ? ' selected' : '') + '>' + esc(_sdT('Weekly')) + '</option>'
             + '</select>';
@@ -56320,12 +56330,36 @@ const StyleDesigner = (function () {
             var ids = Array.isArray(c.calendar_ids) ? c.calendar_ids : [];
             var calendars = ids.length === 1 ? [{ id: ids[0], name: _sdT('Events') }]
                 : [{ id: 1, name: _sdT('Events') }, { id: 2, name: _sdT('Workshops') }];
-            return _sdCalendarPickerHtml('#', '', calendars, 0, c.default_view === 'weekly' ? 'weekly' : 'monthly');
+            return _sdCalendarPickerHtml('#', '', calendars, 0, ['weekly', 'daily'].indexOf(c.default_view) !== -1 ? c.default_view : 'monthly');
         }
         if (kind === 'calendar_event_view' && section === 'reserve_form') {
             return _sdCalendarReserveHtml('#', '', '#', 0, 0, 0, _sdT('Reserve'));
         }
         return '';
+    }
+
+    // Under "Default view" while it is Day with times: what the view shows,
+    // and the ready layout for a widget that has no strip of days yet (its
+    // visitors would step week by week only). The button tries the starter
+    // of the layout gallery, once that is read.
+    function _sdCalendarDayNote(sid) {
+        var c = _sharedCache[sid];
+        var strip = false;
+        (function walk(n) {
+            if (!n || strip) return;
+            if (n.type === 'loop_area' && n.props && n.props.source === 'calendar.days') { strip = true; return; }
+            (n.children || []).forEach(walk);
+        })(c && c.tree);
+        var note = function (text) { return '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(text) + '</div>'; };
+        var html = note(_sdT('One day at a time: the entries of the day in the event loop, the seven days of its week in "Days of the calendar". The week starts on the first day of the page\'s language.'));
+        if (strip) return html;
+        html += note(_sdT('This layout has no days to choose from yet. Take the ready layout, or place "Days of the calendar" and bind a link in its row to "Address that opens the day".'));
+        var start = _sdLgStart[sid];
+        if (_collab.mayEdit && !_sdIsContentLevel() && start && !start.loading && start.items.some(function (it) { return it.key === 'day_times'; })) {
+            html += '<button type="button" class="btn btn-sm btn-outline theme-primary w-100 mt-2 text-wrap" data-lg-try="st:day_times" data-sw-id="' + sid + '">' +
+                '<span class="bi bi-magic me-1"></span>' + esc(_sdT('Try the ready layout')) + '</button>';
+        }
+        return html;
     }
 
     // The sample of a calendar section as a canvas box: inert, never saved,
@@ -59485,7 +59519,7 @@ const StyleDesigner = (function () {
             ['no_currency_choice',   _sdT('The visitor cannot choose a currency')]
         ],
         calendar_view: [
-            ['has_navigation', _sdT('The view can be stepped through (monthly or weekly)')],
+            ['has_navigation', _sdT('The view can be stepped through (not the upcoming view)')],
             ['has_events',     _sdT('There are events')],
             ['no_events',      _sdT('There are no events')]
         ],
@@ -78269,7 +78303,11 @@ const StyleDesigner = (function () {
                 ['__day_weekday',     _sdT('Weekday')],
                 ['__day_is_today',    _sdT('Today (1 or empty)')],
                 ['__day_is_outside',  _sdT('Day of another month (1 or empty)')],
-                ['__day_event_count', _sdT('Number of events')]
+                ['__day_event_count', _sdT('Number of events')],
+                ['__day_weekday_short', _sdT('Short day name')],
+                ['__day_long_date',   _sdT('Date with the day of the week')],
+                ['__day_url',         _sdT('Address that opens the day')],
+                ['__day_is_picked',   _sdT('The day shown (1 or empty)')]
             ]
         },
         'calendar.events': {
@@ -78291,7 +78329,11 @@ const StyleDesigner = (function () {
                 ['__event_location',       _sdT('Location')],
                 ['__event_calendar_names', _sdT('Calendars')],
                 ['__event_is_all_day',     _sdT('All-day event (1 or empty)')],
-                ['__event_ical_url',       _sdT('Add to my calendar — .ics file (href)')]
+                ['__event_ical_url',       _sdT('Add to my calendar — .ics file (href)')],
+                ['__event_places_text',    _sdT('Places left in words ("12 left" or "Full")')],
+                ['__event_is_full',        _sdT('Full (1 or empty)')],
+                ['__event_is_bookable',    _sdT('Can be reserved now (1 or empty)')],
+                ['__event_began_earlier',  _sdT('Began on an earlier day (1 or empty)')]
             ]
         },
         'order.shipments': {
@@ -79150,6 +79192,10 @@ const StyleDesigner = (function () {
         __day_is_today:  '',
         __day_is_outside: '',
         __day_event_count: '1',
+        __day_weekday_short: _sdT('Mon'),
+        __day_long_date: _sdT('Monday, 5 October 2026'),
+        __day_url:       '#',
+        __day_is_picked: '1',
         __ship_to_key:     '1',
         __ship_to_item_count: '2',
         __step_label:      _sdT('Order Created'),
@@ -86813,7 +86859,9 @@ const StyleDesigner = (function () {
         // kinds have none.
         _sdLgLoadStarters(sid, kind);
         var sEntry = _sdLgStart[sid];
-        if (sEntry && !sEntry.loading && sEntry.items.length) {
+        // The calendar's starter is the layout of its Day with times view.
+        if (sEntry && !sEntry.loading && sEntry.items.length
+            && (kind !== 'calendar_view' || (_sdLgCfg(sid) || {}).default_view === 'daily')) {
             h += head(_sdT('Starters'));
             sEntry.items.forEach(function (it) { h += rowHtml('st:' + it.key, it.label, 'bi-layout-text-window'); });
         }
