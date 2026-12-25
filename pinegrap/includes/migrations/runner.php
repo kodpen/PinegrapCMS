@@ -1861,7 +1861,7 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 
 			} elseif ($first_key !== 'has_key') {
 
-				install_note(lang('The site has no encryption key yet. Site health says what to do.'));
+				install_note(lang('The site has no encryption key yet. System Status says what to do.'));
 
 			}
 

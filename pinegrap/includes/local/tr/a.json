@@ -7194,6 +7194,7 @@
     "Also send e-mail to custom form conditional administrators": "Ayrıca özel form yetkili yöneticilere e-posta gönder",
     "Also send message to the following e-mail address": "Mesajı ayrıca şu e-posta adresine de gönder",
     "Also sends from {var:1}": "Buradan da gönderiliyor: {var:1}",
+    "Also sold in bundles: {var:1}": "Paketler içinde ayrıca satılan: {var:1}",
     "Also the records that carry only the address": "Yalnızca adresi taşıyan kayıtlar da",
     "Also the records that carry only the phone number": "Yalnızca telefon numarasını taşıyan kayıtlar da",
     "Also to {var:1}": "Şunlara da gider: {var:1}",

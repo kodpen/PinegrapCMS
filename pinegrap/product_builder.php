@@ -6697,8 +6697,10 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                     </div>
                                     <div class="col-6 lg:col-3 my-3">
                                         <label for="maximum_quantity" class="form-label">' . lang('Max. Quantity') . '</label>
-                                        <input class="form-control" value="' . h($v('maximum_quantity', '')) . '" type="number" min="0" name="maximum_quantity" id="maximum_quantity" />' . ((ECOMMERCE_SHIPPING && (ECOMMERCE_RECIPIENT_MODE === 'multi-recipient')) ? '
-                                        <div class="form-text">' . h(lang('Counted for each recipient of an order, not for the whole order.')) . '</div>' : '') . '
+                                        <input class="form-control" value="' . h($v('maximum_quantity', '')) . '" type="number" min="0" name="maximum_quantity" id="maximum_quantity" aria-describedby="maximum_quantity_help" />
+                                        <div class="form-text" id="maximum_quantity_help">' . h((ECOMMERCE_SHIPPING && (ECOMMERCE_RECIPIENT_MODE === 'multi-recipient'))
+                                            ? lang('Counted for each recipient of one order, not for a customer over several orders.')
+                                            : lang('Counted for one order, not for a customer over several orders.')) . '</div>
                                     </div>
 
                                 </div>

@@ -4937,6 +4937,8 @@
     "Counted before the stock at the scan was kept: applying sets the counted figure.": "Okutma anındaki stok saklanmadan önce sayıldı: uygulamak sayılan rakamı yazar.",
     "Counted by top-level comments; each keeps its replies.": "Üst düzey yorumlar sayılır; her biri yanıtlarıyla kalır.",
     "Counted for each recipient of an order, not for the whole order.": "Siparişin tamamı için değil, her alıcı için ayrı sayılır.",
+    "Counted for each recipient of one order, not for a customer over several orders.": "Bir siparişteki her alıcı için ayrı sayılır, müşterinin birden çok siparişi için toplanmaz.",
+    "Counted for one order, not for a customer over several orders.": "Tek bir sipariş için sayılır, müşterinin birden çok siparişi için toplanmaz.",
     "Counted from cancellation": "İptalden sayılan",
     "Counted from delivery": "Teslimattan sayılan",
     "Counted from shipping, no delivery recorded": "Kargodan sayılan, teslimat kaydı yok",
