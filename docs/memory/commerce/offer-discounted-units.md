@@ -4,7 +4,7 @@ description: How many units of a cart line an offer discounts (cheapest item: on
 ---
 
 ## How many units does a product discount cover?
-- `pg_offer_action_discounted_units()`: the `cheapest` target ("the cheapest item is free") covers one unit of the cheapest line; a product or group target covers every unit of each matching line.
+- `pg_offer_action_discounted_units()`: the `cheapest` target ("the cheapest item is free") covers one unit of the cheapest line, or one for every full quantity the rule asks when the offer repeats (`offer-every-n-cheapest.md`); a product or group target covers every unit of each matching line.
 - A gift (`add product`) taken from a line the shopper already pays for (`apply_offer_gift_to_cart()`) covers `add_product_quantity` units of that line. The gift never raises the line's price: the gift price is capped at the price the paid units stand at.
 
 ## How is a gift priced on a line that is already partly discounted?
@@ -31,4 +31,4 @@ description: How many units of a cart line an offer discounts (cheapest item: on
 ## What still depends on the order of adding?
 - A gift placed before the shopper adds the same product stays its own `added_by_offer` row (Y×5 paid + Y×1 free); a gift placed after takes one unit of the paid line (Y×5, one of them free). Either way one Y is free.
 
-Related: docs/memory/ui/offer-editor.md, docs/memory/commerce/cart-widget-rows-and-groups.md, docs/memory/commerce/offer-donation-lines.md (donations are never the cheapest item)
+Related: docs/memory/commerce/offer-every-n-cheapest.md, docs/memory/ui/offer-editor.md, docs/memory/commerce/cart-widget-rows-and-groups.md, docs/memory/commerce/offer-donation-lines.md (donations are never the cheapest item)

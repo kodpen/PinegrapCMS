@@ -68,7 +68,7 @@ function api_offer_action_keys() {
 
 	return array(
 		'discount_order'    => array('amount', 'percentage', 'tiers'),
-		'discount_product'  => array('target', 'product_id', 'group_id', 'amount', 'percentage'),
+		'discount_product'  => array('target', 'product_id', 'group_id', 'repeat', 'from_condition', 'amount', 'percentage'),
 		'add_product'       => array('product_id', 'quantity', 'amount', 'percentage'),
 		'discount_shipping' => array('percentage', 'shipping_method_ids')
 	);
@@ -413,6 +413,32 @@ function api_offer_action_in($row) {
 		}
 
 		$out['target'] = $target;
+
+		foreach (array('repeat' => 'repeat', 'from_condition' => 'group') as $field => $name) {
+
+			if (!isset($row[$field])) {
+
+				continue;
+
+			}
+
+			$switch = api_offer_switch($row[$field]);
+
+			if ($switch === null) {
+
+				return array(null, lang(array('string' => '{var:1} must be true or false.', 'vars' => $field)));
+
+			}
+
+			if ($switch && ($target !== 'cheapest')) {
+
+				return array(null, lang(array('string' => '{var:1} goes with target cheapest only.', 'vars' => $field)));
+
+			}
+
+			$out[$name] = $switch;
+
+		}
 
 	}
 

@@ -1435,7 +1435,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                         // A group target counts when the cart holds any
                         // product of that group, the same test the discount
                         // loop applies item by item.
-                        if (isset($_pg_act['discount_product_target']) && ($_pg_act['discount_product_target'] === 'cheapest')) {
+                        if (pg_offer_action_target($_pg_act) === 'cheapest') {
                             if (!empty($_pg_cart_pids)) {
                                 $_pg_has_applicable = true;
                                 break;

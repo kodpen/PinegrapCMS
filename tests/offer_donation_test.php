@@ -18,11 +18,11 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-// A cart line as pg_offer_cheapest_item_id() reads it.
+// A cart line as pg_offer_cheapest_units() reads it.
 function offer_donation_test_line($id, $price, $changes = array())
 {
 	return array_merge(array(
-		'id' => (string) $id, 'price' => (string) $price, 'added_by_offer' => '0', 'product_selection_type' => 'checkbox',
+		'id' => (string) $id, 'price' => (string) $price, 'quantity' => '1', 'added_by_offer' => '0', 'product_selection_type' => 'checkbox',
 	), $changes);
 }
 
@@ -34,7 +34,7 @@ function test_offer_donation_cheapest_line_skips_the_donation()
 		offer_donation_test_line(11, 1000),
 		offer_donation_test_line(12, 500, array('product_selection_type' => 'donation')),
 	);
-	pg_assert_same(11, pg_offer_cheapest_line_id($lines), 'the donation is not the cheapest item');
+	pg_assert_same(array(11 => 1), pg_offer_cheapest_line_units($lines, 1), 'the donation is not the cheapest item');
 }
 
 function test_offer_donation_cheapest_line_rules()
@@ -45,10 +45,10 @@ function test_offer_donation_cheapest_line_rules()
 		offer_donation_test_line(23, 0),
 		offer_donation_test_line(24, 700),
 	);
-	pg_assert_same(21, pg_offer_cheapest_line_id($lines), 'a gift and a free line are skipped; a tie goes to the lowest id');
-	pg_assert_same(21, pg_offer_cheapest_line_id(array_reverse($lines)), 'the order the rows come in does not move the tie');
-	pg_assert_same(0, pg_offer_cheapest_line_id(array(offer_donation_test_line(31, 500, array('product_selection_type' => 'donation')))), 'a cart of donations only has no cheapest item');
-	pg_assert_same(0, pg_offer_cheapest_line_id(array()), 'an empty cart');
+	pg_assert_same(array(21 => 1), pg_offer_cheapest_line_units($lines, 1), 'a gift and a free line are skipped; a tie goes to the lowest id');
+	pg_assert_same(array(21 => 1), pg_offer_cheapest_line_units(array_reverse($lines), 1), 'the order the rows come in does not move the tie');
+	pg_assert_same(array(), pg_offer_cheapest_line_units(array(offer_donation_test_line(31, 500, array('product_selection_type' => 'donation'))), 1), 'a cart of donations only has no cheapest item');
+	pg_assert_same(array(), pg_offer_cheapest_line_units(array(), 1), 'an empty cart');
 }
 
 function test_offer_donation_line_is_not_a_product_target()

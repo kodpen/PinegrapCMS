@@ -475,7 +475,9 @@ function api_offer_actions_out($actions, $lookups) {
 						'type'    => 'discount_product',
 						'target'  => $target,
 						'product' => (($target === 'product') && ($action['product_id'] > 0)) ? api_offer_product_ref($action['product_id'], $lookups) : null,
-						'group'   => (($target === 'group') && ($action['group_id'] > 0)) ? api_offer_group_ref($action['group_id'], $lookups) : null
+						'group'   => (($target === 'group') && ($action['group_id'] > 0)) ? api_offer_group_ref($action['group_id'], $lookups) : null,
+						'repeat'  => !empty($action['repeat']),
+						'from_condition' => !empty($action['group'])
 					),
 					api_offer_discount_fields($action)
 				);

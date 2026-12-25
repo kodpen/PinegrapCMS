@@ -5,7 +5,7 @@ description: Donation lines and offers: never the cheapest item, never discounte
 
 ## How do offers treat a donation line?
 - A donation line (`products.selection_type = 'donation'`) carries the amount the visitor typed in `order_items.price`; the donation product's own price is usually 0.
-- `pg_offer_cheapest_line_id($lines)` (pure, behind `pg_offer_cheapest_item_id()`) skips donations, lines an offer added and free lines; a tie goes to the lowest row id.
+- `pg_offer_cheapest_line_units($lines, $units)` (pure, behind `pg_offer_cheapest_units()`) skips donations, lines an offer added and free lines; a tie goes to the lowest row id.
 - `pg_offer_action_targets_item()` answers false for a donation, so no `discount product` action (cheapest, product or group target) takes it, in `apply_offers_to_cart()` and in `get_best_offer_id()` alike. Both cart queries select `products.selection_type AS product_selection_type` for it.
 - `pg_offer_cart_quantity()` reads the lines joined with `products` and lets the pure `pg_offer_counted_quantity($lines)` sum them: donations are not pieces toward a "cart quantity" condition. A line whose product was deleted still counts.
 - `pg_offer_restored_line_price()` is the price the start of `apply_offers_to_cart()` puts back on a line an offer discounted: the member's agreed price or the list price, and null for a donation, whose price is left alone (only `offer_id` and `discounted_by_offer` are cleared). `update_order_item_prices()` already skipped donations.

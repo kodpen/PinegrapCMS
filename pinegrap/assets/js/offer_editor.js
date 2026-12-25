@@ -422,6 +422,37 @@
     function targetsCheapest(a) {
         return (a.type === 'discount product') && (a.target === 'cheapest');
     }
+    // The conditions that count pieces: the largest quantity one asks, and
+    // whether one names products or groups. The two switches of a "cheapest"
+    // result lean on them (_pg_offer_cheapest_switch_error()).
+    function countedConditions() {
+        var counted = S.conditions.filter(function (c) { return ['products', 'product group', 'cart quantity'].indexOf(c.type) >= 0; });
+        return {
+            quantities: counted.map(function (c) { return c.quantity; }),
+            named: counted.some(function (c) { return c.type !== 'cart quantity'; })
+        };
+    }
+    function cheapestSwitchError(a) {
+        var counted = countedConditions();
+        if (a.repeat && !counted.quantities.some(function (n) { return n >= 2; })) { return L.cheapestRepeatError; }
+        if (a.group && !counted.named) { return L.cheapestGroupError; }
+        return '';
+    }
+    // Under the first switch: "6 pieces give one, 12 give two", when one
+    // condition counts pieces.
+    function repeatNote(a) {
+        var n = countedConditions().quantities;
+        return (a.repeat && n.length === 1 && n[0] >= 2 && isWhole(n[0])) ? fmt(L.cheapestRepeatN, [n[0], n[0] * 2]) : '';
+    }
+    function cheapestSwitches(a, i) {
+        return [['repeat', L.cheapestRepeat], ['group', L.cheapestGroup]].map(function (s) {
+            var id = 'pg-if-act-' + s[0] + '-' + i;
+            return '<div class="col-12 d-flex flex-wrap align-items-center gap-3"><div class="form-field mb-0">' +
+                '<div class="switch"><input type="checkbox" role="switch" id="' + id + '" data-on="' + (s[0] === 'group' ? 'act-group-only' : 'act-repeat') + '" data-index="' + i + '"' + (a[s[0]] ? ' checked' : '') + '></div>' +
+                '<label for="' + id + '">' + esc(s[1]) + '</label></div>' +
+                (s[0] === 'repeat' ? '<span class="small fg-secondary" data-repeat-note>' + esc(repeatNote(a)) + '</span>' : '') + '</div>';
+        }).join('');
+    }
     // "Spend 100 get 5%, spend 250 get 10%". Only an order discount charged as
     // a percentage can carry one, and only where the schema holds it.
     function hasTiers(a) {
@@ -444,7 +475,8 @@
     }
     function actionClientError(a) {
         if (targetsCheapest(a)) {
-            // The cart picks the line; there is nothing to choose here.
+            // The cart picks the line; only the switches can lack something.
+            if (cheapestSwitchError(a)) { return cheapestSwitchError(a); }
         } else if (targetsGroup(a)) {
             if (!(a.group_id > 0) || !groupLabel(a.group_id)) { return L.selectGroup; }
         } else if ((a.type === 'discount product' || a.type === 'add product') && (!(a.product_id > 0) || !productLabel(a.product_id))) { return L.selectProduct; }
@@ -481,8 +513,10 @@
                 return fmt(L.orderText, ['<b>' + esc(valueText(a)) + '</b>']);
             case 'discount product':
                 if (targetsCheapest(a)) {
-                    if (a.unit === 'percent' && a.value >= 100) { return esc(L.cheapestFree); }
-                    return fmt(L.cheapestText, ['<b>' + esc(valueText(a)) + '</b>']);
+                    var picked = (a.unit === 'percent' && a.value >= 100)
+                        ? esc(a.group ? L.cheapestGroupFree : L.cheapestFree)
+                        : fmt(a.group ? L.cheapestGroupText : L.cheapestText, ['<b>' + esc(valueText(a)) + '</b>']);
+                    return a.repeat ? fmt(L.cheapestRepeatText, [picked]) : picked;
                 }
                 if (targetsGroup(a)) {
                     return fmt(L.groupProductText, ['<b>' + esc(valueText(a)) + '</b>', '<b>' + esc(groupLabel(a.group_id) || '?') + '</b>']);
@@ -616,7 +650,7 @@
                     (a.shipping_method_ids.length < METHODS.length ? '<div class="col-12 sm:col-7 lg:col-3 2xl:col-2">' + sel + '</div>' : '');
             }
             h += rowHtml('action', i, t, cols, err, 'act-remove', L.removeResult,
-                targetsGroup(a) ? groupReachNote([a.group_id]) : '');
+                targetsGroup(a) ? groupReachNote([a.group_id]) : (targetsCheapest(a) ? cheapestSwitches(a, i) : ''));
         });
         box.innerHTML = h;
         var menu = $('#pg-if-add-action-menu');
@@ -922,6 +956,8 @@
         });
         S.actions.forEach(function (a, i) {
             softRow('[data-row="action"][data-index="' + i + '"]', actionError(a, i));
+            var note = $('[data-row="action"][data-index="' + i + '"] [data-repeat-note]');
+            if (note) { note.textContent = repeatNote(a); }
         });
         renderSummary();
         renderSteps();
@@ -962,6 +998,8 @@
                     S.actions[i].target = target;
                     S.actions[i].product_id = 0;
                     S.actions[i].group_id = 0;
+                    S.actions[i].repeat = false;
+                    S.actions[i].group = false;
                     touch(); render();
                 }
                 break;
@@ -1051,6 +1089,10 @@
                 S.actions[i].product_id = parseInt(el.value, 10) || 0; touch(); render(same); break;
             case 'act-group':
                 S.actions[i].group_id = parseInt(el.value, 10) || 0; touch(); render(same); break;
+            case 'act-repeat':
+                S.actions[i].repeat = el.checked; touch(); render(same); break;
+            case 'act-group-only':
+                S.actions[i].group = el.checked; touch(); render(same); break;
             case 'act-method-add':
                 if (el.value) { S.actions[i].shipping_method_ids.push(parseInt(el.value, 10)); touch(); render(same); }
                 break;
@@ -1162,7 +1204,7 @@
     // it means instead of repeating ten defaults.
     function newAction(type, props) {
         var a = { id: 0, type: type, value: 0, unit: 'percent', target: 'product',
-                  product_id: 0, group_id: 0, quantity: 0, tiers: [], shipping_method_ids: [] };
+                  product_id: 0, group_id: 0, repeat: false, group: false, quantity: 0, tiers: [], shipping_method_ids: [] };
         for (var k in props) { if (Object.prototype.hasOwnProperty.call(props, k)) { a[k] = props[k]; } }
         return a;
     }

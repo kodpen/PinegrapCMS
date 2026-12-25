@@ -551,6 +551,8 @@ function _pg_offer_action_from_row($row)
         'target'              => 'product',
         'product_id'          => 0,
         'group_id'            => 0,
+        'repeat'              => false,
+        'group'               => false,
         'quantity'            => 0,
         'tiers'               => array(),
         'shipping_method_ids' => array());
@@ -569,8 +571,9 @@ function _pg_offer_action_from_row($row)
             // from an older schema has no group and stays on the product.
             $action['group_id'] = isset($row['discount_product_group_id']) ? (int) $row['discount_product_group_id'] : 0;
             $stored_target = isset($row['discount_product_target']) ? (string) $row['discount_product_target'] : '';
-            if ($stored_target == 'cheapest') {
+            if (pg_offer_action_target($row) == 'cheapest') {
                 $action['target'] = 'cheapest';
+                $action = array_merge($action, pg_offer_cheapest_options($row));
             } elseif (($stored_target == 'group') || ($action['group_id'] > 0)) {
                 $action['target'] = 'group';
             }
@@ -1085,6 +1088,8 @@ function _pg_offer_validate($payload)
             'target'              => (isset($action_in['target']) && in_array($action_in['target'], array('group', 'cheapest'))) ? (string) $action_in['target'] : 'product',
             'product_id'          => isset($action_in['product_id']) ? (int) $action_in['product_id'] : 0,
             'group_id'            => isset($action_in['group_id']) ? (int) $action_in['group_id'] : 0,
+            'repeat'              => !empty($action_in['repeat']),
+            'group'               => !empty($action_in['group']),
             'quantity'            => isset($action_in['quantity']) ? (int) $action_in['quantity'] : 0,
             'tiers'               => array(),
             'shipping_method_ids' => array());
@@ -1183,6 +1188,14 @@ function _pg_offer_validate($payload)
             $action['target'] = 'product';
             $action['group_id'] = 0;
         }
+        if ($action['target'] != 'cheapest') {
+            $action['repeat'] = false;
+            $action['group'] = false;
+        }
+        $switch_error = _pg_offer_cheapest_switch_error($action, $conditions);
+        if (($switch_error !== '') && !isset($errors[$key])) {
+            $errors[$key] = $switch_error;
+        }
         $actions[] = $action;
     }
 
@@ -1192,6 +1205,29 @@ function _pg_offer_validate($payload)
             'offer'      => $offer,
             'conditions' => $conditions,
             'actions'    => $actions));
+}
+
+// What a "cheapest item" result's switches lack in the offer's conditions, or
+// '': "for every full quantity" needs a condition that asks for at least two
+// pieces (one repeated for every piece would discount the whole cart), "only
+// among the products of the condition" one that names products or groups.
+function _pg_offer_cheapest_switch_error($action, $conditions)
+{
+    $quantity = 0;
+    $named = false;
+    foreach ($conditions as $condition) {
+        if (in_array($condition['type'], array('products', 'product group', 'cart quantity'), true)) {
+            $quantity = max($quantity, (int) $condition['quantity']);
+            $named = $named || ($condition['type'] != 'cart quantity');
+        }
+    }
+    if ($action['repeat'] && ($quantity < 2)) {
+        return lang('Repeating needs a condition that asks for at least 2 pieces.');
+    }
+    if ($action['group'] && !$named) {
+        return lang('This needs a condition that names products or a product group.');
+    }
+    return '';
 }
 
 // Checkout looks a typed code up in offers first and reads key_codes only
@@ -1611,7 +1647,9 @@ function _pg_offer_action_write($offer_id, $action, $offer_code, $products, $use
                 $columns['discount_product_group_id'] = (isset($action['group_id']) && ($action['target'] == 'group')) ? (int) $action['group_id'] : 0;
             }
             if (_pg_offer_target_column()) {
-                $columns['discount_product_target'] = ($action['target'] == 'product') ? '' : $action['target'];
+                $columns['discount_product_target'] = ($action['target'] == 'cheapest')
+                    ? pg_offer_cheapest_target_value(!empty($action['repeat']), !empty($action['group']))
+                    : (($action['target'] == 'product') ? '' : $action['target']);
             }
             if ($action['unit'] == 'amount') {
                 $columns['discount_product_amount'] = $action['value'];
@@ -1912,10 +1950,17 @@ function _pg_offer_action_text($action, $products, $shipping_methods)
             return lang(array('string' => '{var:1} off the order', 'vars' => _pg_offer_value_text($action)));
         case 'discount product':
             if (isset($action['target']) && ($action['target'] == 'cheapest')) {
-                if (($action['unit'] == 'percent') && ($action['value'] >= 100)) {
-                    return lang('the cheapest item in the cart is free');
+                $free = (($action['unit'] == 'percent') && ($action['value'] >= 100));
+                if (!empty($action['group'])) {
+                    $text = $free
+                        ? lang('the cheapest of the products in the condition is free')
+                        : lang(array('string' => '{var:1} off the cheapest of the products in the condition', 'vars' => _pg_offer_value_text($action)));
+                } else {
+                    $text = $free
+                        ? lang('the cheapest item in the cart is free')
+                        : lang(array('string' => '{var:1} off the cheapest item in the cart', 'vars' => _pg_offer_value_text($action)));
                 }
-                return lang(array('string' => '{var:1} off the cheapest item in the cart', 'vars' => _pg_offer_value_text($action)));
+                return empty($action['repeat']) ? $text : lang(array('string' => '{var:1}, once for every full quantity', 'vars' => $text));
             }
             if (_pg_offer_action_targets_group($action)) {
                 return lang(array('string' => '{var:1} off everything in {var:2}', 'vars' => array(_pg_offer_value_text($action), _pg_offer_action_target_name($action, $products))));
@@ -2014,7 +2059,8 @@ function _pg_offer_action_chip($action, $products)
             return lang('Order') . ' ' . _pg_offer_value_text($action);
         case 'discount product':
             if (isset($action['target']) && ($action['target'] == 'cheapest')) {
-                return lang('Cheapest item') . ' ' . (($action['unit'] == 'amount') ? '−' : '') . _pg_offer_value_text($action);
+                return (empty($action['group']) ? lang('Cheapest item') : lang('Cheapest of the condition')) . ' ' . (($action['unit'] == 'amount') ? '−' : '') . _pg_offer_value_text($action)
+                    . (empty($action['repeat']) ? '' : ' · ' . lang('repeats'));
             }
             if (_pg_offer_action_targets_group($action)) {
                 return _pg_offer_action_target_name($action, $products) . ' ' . (($action['unit'] == 'amount') ? '−' : '') . _pg_offer_value_text($action);
