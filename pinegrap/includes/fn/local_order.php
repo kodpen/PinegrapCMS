@@ -1145,7 +1145,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
         $result['rest'] = max(0, (int) $invoice['grand_total'] - $paid);
     } elseif (($pay_method !== 'later') && ($pay_method !== 'split') && is_array($invoice) && ((int) $invoice['grand_total'] > 0)) {
         if (!local_sale_can_cash($user)) {
-            $result['warnings'][] = lang('The payment was not recorded: you do not hold the ERP cash right. The invoice stays open for the ERP manager.');
+            $result['warnings'][] = lang('The payment was taken but not recorded: that needs the ERP cash right. The invoice stays open until the ERP manager records it.');
         } else {
             $till = ($pay_till > 0) ? db_item("SELECT id, name FROM erp_cash_accounts WHERE id = '" . $pay_till . "' AND is_active = 1 LIMIT 1") : null;
 

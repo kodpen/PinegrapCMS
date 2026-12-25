@@ -7784,6 +7784,7 @@
     "The payment was not recorded: {var:1}": "Tahsilat kaydedilmedi: {var:1}",
     "The payment was not saved.": "Ödeme kaydedilmedi.",
     "The payment was taken back. The order waits for its payment again.": "Ödeme geri alındı. Sipariş yeniden ödemesini bekliyor.",
+    "The payment was taken but not recorded: that needs the ERP cash right. The invoice stays open until the ERP manager records it.": "Ödeme alındı ama kaydedilmedi: bunun için ERP kasa yetkisi gerekir. Fatura, ERP yöneticisi tahsilatı kaydedene kadar açık kalır.",
     "The payment will NOT be refunded automatically. Process the refund in your payment provider dashboard.": "Ödeme otomatik olarak iade EDİLMEYECEK. İadeyi ödeme sağlayıcınızın panelinden yapın.",
     "The payment will NOT be refunded automatically. Refund it on the provider's own screen ({var:1}).": "Ödeme otomatik olarak iade EDİLMEYECEK. İadeyi sağlayıcının kendi ekranından yapın ({var:1}).",
     "The payment will NOT be refunded automatically. Send the amount back to the customer by bank transfer.": "Ödeme otomatik olarak iade EDİLMEYECEK. Tutarı müşteriye havaleyle geri gönderin.",
