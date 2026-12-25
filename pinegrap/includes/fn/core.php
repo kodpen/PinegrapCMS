@@ -5426,6 +5426,11 @@ function smart_cache($file_name)
 // If you don't store user_id in the session it will fall back to sessionusername.
 function who_is_online($check_time = 50)
 {
+    // Staff in a customer's account ("Log in as User"): the customer is not here.
+    if (!empty($_SESSION['software']['logged_in_as_different_user'])) {
+        return;
+    }
+
     // normalize check time (default 50 seconds)
     $ct = (int) $check_time;
     if ($ct <= 0) {

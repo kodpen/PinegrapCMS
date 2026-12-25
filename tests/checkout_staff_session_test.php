@@ -177,6 +177,29 @@ function checkout_staff_session_space($file, array $functions)
 	return $space;
 }
 
+function test_checkout_staff_session_is_no_visit_of_the_customer()
+{
+	foreach (array('includes/fn/core.php' => 'who_is_online', 'includes/workspace/notify.php' => 'ws_touch_seen') as $file => $function) {
+		$count = function (array $software) use ($file, $function) {
+			$space = checkout_staff_session_space($file, array($function));
+
+			return checkout_staff_session_with($software, function () use ($space, $function) {
+				$_SESSION['sessionuserid'] = 7;
+				call_user_func($space . '\\' . $function, 50);
+				$class = $space . '\\db';
+
+				return count($class::$sql);
+			});
+		};
+
+		pg_assert_same(1, $count(array()), $function . '(): the person themselves');
+		pg_assert_same(0, $count(array('logged_in_as_different_user' => true)), $function . '(): staff in their account');
+	}
+
+	$sign_in = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/authentication.php');
+	pg_assert_same(1, preg_match('/if \(!\$signed_in_as_other\) \{\s*pg_session_sign_in_stamp\(\$user_id\);/', $sign_in), 'and no sign-in of theirs');
+}
+
 function test_checkout_staff_session_ties_no_browser_to_the_panel_notices()
 {
 	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/panel/notifications.php');
