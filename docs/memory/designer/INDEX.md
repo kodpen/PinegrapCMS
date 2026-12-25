@@ -1186,6 +1186,7 @@
 - figma-start-frame-list.md: The Figma start of the New design window (#11558, ST3): when it is listed, the pane's states, the server reads (figma_file, figma_pictures), the frame list part and what Next hands on
 - figma-start-import.md: The Figma start's import (#11643): the four steps, pictures fetched with an upload's limits, Stop, shared components, variables, the report, the editor's tabs [decision: here]
 - find-components-turkish-letters.md: The designer Assistant's find_components and place_component fields find names with İ, I and ı: both sides go through pg_list_search_fold(); an exactly written field label comes first
+- firm-that-hires-hunt.md: Bug hunt of a firm that hires (2026-12-24, #20220), from the job page as a collection to the answer; what was fixed, what read clean, what was left
 - folder-view-hunt.md: Bug hunt of the Folder View widget and the classic folder view page: chat attachments listed, settings lost on conversion; what read clean
 - folder-view-widget.md: The Folder View widget (classic "folder view" page type): settings and their fallback, the folder tree as a main loop plus nested folder_view.children lists, row tokens, flags, what is left out.
 - form-awaits-reply-switch.md: The "Waits for a reply" switch of a form, in the designer's form settings and on the panel's custom form settings; shows the rule's answer until changed; not on a content form; what a save stores [decision: decisions-made-product-160.md]
