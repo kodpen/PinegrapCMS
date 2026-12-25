@@ -686,10 +686,11 @@ $output_booking_policy =
 // Which booking mails and texts go: a switched-on campaign profile with a
 // booking action, a switched-on SMS event. Each is set on its own screen;
 // this row only shows it and posts nothing.
-$booking_mail_actions = db_values(
-    "SELECT DISTINCT action FROM email_campaign_profiles
+$booking_mail_profiles = db_items(
+    "SELECT action, schedule_length, schedule_unit, schedule_time, purpose FROM email_campaign_profiles
     WHERE (enabled = '1') AND (action_item_id = '0')
-        AND (action IN ('" . implode("', '", array_map('e', pg_booking_mail_actions())) . "'))");
+        AND (action IN ('" . implode("', '", array_map('e', pg_booking_mail_actions())) . "'))
+    ORDER BY name, id");
 
 $booking_sms_events = array();
 
@@ -701,7 +702,7 @@ if (function_exists('pg_sms_message_settings')) {
     }
 }
 
-$booking_messages = pg_booking_settings_messages(is_array($booking_mail_actions) ? $booking_mail_actions : array(), $booking_sms_events, $booking_policy['reminder_hours']);
+$booking_messages = pg_booking_settings_messages(is_array($booking_mail_profiles) ? $booking_mail_profiles : array(), $booking_sms_events, $booking_policy['reminder_hours']);
 
 $booking_message_faces = array(
     'mails' => array('bi-envelope', 'blue', OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_email_campaign_profiles.php'),
@@ -711,10 +712,16 @@ $booking_message_faces = array(
 $booking_message_rows = '';
 
 foreach ($booking_messages['rows'] as $key => $row) {
+    $booking_message_lines = '';
+
+    foreach ($row['lines'] as $line) {
+        $booking_message_lines .= '<span class="pg-value-row-line' . (($booking_message_lines === '') ? '' : ' mt-1') . '">' . ($line['late'] ? '<i class="bi bi-exclamation-triangle fg-warning me-1" aria-hidden="true"></i>' : '') . h($line['text']) . '</span>';
+    }
+
     $booking_message_rows .= '
                             <div class="pg-value-row">
                                 <span class="pg-icon-tile pg-tone-' . $booking_message_faces[$key][1] . '" aria-hidden="true"><i class="bi ' . $booking_message_faces[$key][0] . '"></i></span>
-                                <span class="pg-value-row-text"><span class="pg-value-row-name">' . h($row['name']) . '</span><span class="pg-value-row-line">' . h($row['line']) . '</span></span>
+                                <span class="pg-value-row-text"><span class="pg-value-row-name">' . h($row['name']) . '</span>' . $booking_message_lines . '</span>
                                 <a class="pg-button pg-button-quiet pg-button-sm" href="' . h($booking_message_faces[$key][2]) . '" aria-label="' . h(lang('Change') . ': ' . $row['name']) . '">' . h(lang('Change')) . '</a>
                             </div>';
 }

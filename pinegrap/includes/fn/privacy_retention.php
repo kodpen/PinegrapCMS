@@ -271,7 +271,7 @@ function pg_privacy_rules_catalogue()
         // an application programme and the reviews on it, and with the Data
         // table rows a flow added for it. One other people answered on a
         // public page stays with their answers, its texts and sender replaced.
-        'forms'    => array('unit' => 'years', 'default' => 2, 'min' => 1, 'max' => 20, 'table' => 'forms', 'entries' => array('ws_wtable_added', 'ws_wtable_bin_added', 'record_revisions', 'files', 'form_data', 'form_signatures', 'form_old_address', 'form_old_file', 'seo_record', 'application_reviews', 'application_entries', 'kept_forms', 'forms')),
+        'forms'    => array('unit' => 'years', 'default' => 2, 'min' => 1, 'max' => 20, 'table' => 'forms', 'entries' => array('ws_wtable_added', 'ws_wtable_bin_added', 'record_revisions', 'record_imports', 'files', 'form_data', 'form_signatures', 'form_old_address', 'form_old_file', 'seo_record', 'application_reviews', 'application_entries', 'kept_forms', 'forms')),
         // The cart row stays: cart recovery counts open carts from orders.
         'carts'    => array('unit' => 'days', 'default' => 90, 'min' => 31, 'max' => 3650, 'table' => 'orders', 'entries' => array('ship_tos', 'orders')),
         'orders'   => array('unit' => 'years', 'default' => null, 'min' => 1, 'max' => 30, 'table' => 'orders', 'entries' => array('ship_tos', 'order_returns', 'shipment_labels', 'orders')),

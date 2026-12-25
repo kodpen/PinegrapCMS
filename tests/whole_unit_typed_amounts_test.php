@@ -283,8 +283,9 @@ $out = array(
 	pg_assert_same(array('prices' => array('price' => 1999, 'extra_shipping_cost' => 2000), 'refused' => false, 'too_large' => false, 'rounded' => false), $got['import']);
 }
 
-// A currency with three decimals is kept in hundredths like the others: it is
-// refused nothing for its decimals.
+// A currency with three decimals is kept in hundredths like the others: two
+// decimals are taken and the box shows three
+// (three_decimal_currencies_test.php).
 function test_whole_typed_three_decimals_are_not_refused()
 {
 	$got = whole_typed_test_shop('KWD', 'require_once PG_FUNCTIONS_DIR . "/product_builder.php";
@@ -298,17 +299,103 @@ $out = array(
 		return;
 	}
 
-	pg_assert_same(array('cents' => '', 'typed' => '', 'box' => '1.25'), str_replace(',', '.', $got));
+	pg_assert_same(array('cents' => '', 'typed' => '', 'box' => '1.250'), str_replace(',', '.', $got));
 }
 
 function test_whole_typed_refund_screens_ask_in_the_order_currency()
 {
-	$order = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+	// View Order's refund and the Site API's share one check.
+	$order = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_refund.php');
 	$return = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_return.php');
 	$receipt = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_erp_receipt.php');
 
-	pg_assert_contains("pg_money_fraction_refusal(lang('Refund Amount'), \$refund_cents, pg_order_amount_currency(\$order_row, BASE_CURRENCY_CODE), \$remaining_cents)", $order);
-	pg_assert_same(false, strpos($order, "'vars' => array(pg_format_number(\$refund_cents / 100, 2)"), 'the log line has the currency\'s decimals');
+	pg_assert_contains("pg_money_fraction_refusal(lang('Refund Amount'), \$plan['cents'], pg_order_amount_currency(\$order, BASE_CURRENCY_CODE), \$plan['remaining'])", $order);
+	pg_assert_same(false, strpos($order, "'vars' => array(pg_format_number(\$done['cents'] / 100, 2)"), 'the log line has the currency\'s decimals');
 	pg_assert_contains("pg_money_fraction_refusal(lang('Amount to refund'), \$cents, pg_order_amount_currency(", $return);
 	pg_assert_contains("pg_money_fraction_refusal(lang('Amount'), erp_kurus(", $receipt);
+}
+
+// Prices the panel works out (a bulk change, a variant rule) come out whole,
+// a typed amount with a fraction is refused, and a group's minimum order is
+// asked the same. The shops are a yen, a euro, a lira and a dinar one.
+function test_whole_typed_worked_out_prices_and_minimum_order()
+{
+	$code = '
+require_once PG_FUNCTIONS_DIR . "/includes/explorer/handle_products_bulk.php";
+if (!function_exists("ws_change_current_value")) {
+	function ws_change_current_value($field, $record) { return $record["price"]; }
+	function ws_change_value($field, $value) { return $value; }
+}
+require_once PG_FUNCTIONS_DIR . "/includes/workspace/bulk.php";
+$step = pg_shop_money_step();
+$bulk = function ($price, $method, $value) use ($step) { return pg_bulk_price_change($price, $method, $value, $step)["price"]; };
+$list = function ($price, $method, $value) use ($step) { return pg_explorer_bulk_product_new_price($price, $method, $value, $step); };
+$ws = function ($price, $operation, $value, $round = "") { return ws_bulk_new_value(array("operation" => $operation, "value" => $value, "round" => $round), array("money", 2147483647, "Price", "price"), array("id" => 1, "price" => $price)); };
+$typed = function ($method, $value) { return pg_products_mass_price_refusal($method, pg_products_mass_price_value($method, $value)); };
+$rules = array("attributes" => array(array("attribute_id" => 3, "mode" => "adjust", "options" => array(array("option_id" => 7, "percent" => 10.0)))));
+$out = array(
+	"up" => $bulk(199900, "4", 10.0), "down" => $bulk(199900, "3", 12.5), "list_up" => $list(199900, "increase_percent", 10.0),
+	"list_down" => $list(199900, "decrease_percent", 12.5), "ws_up" => $ws(199900, "percent", 10.0), "ws_down" => $ws(199900, "percent", -12.5),
+	"ws_whole" => $ws(199900, "percent", 10.0, "whole"), "ws_nothing" => $ws(100, "percent", -60.0),
+	"rule" => pg_variant_price_compute(199900, $rules, array(3 => 7), $step)["cents"],
+	"rule_none" => pg_variant_price_compute(1999, $rules, array(3 => 8), $step)["cents"],
+	"typed" => $typed("2", "19.99"), "typed_whole" => $typed("1", "20"), "typed_percent" => $typed("4", "12.5"), "typed_none" => $typed("1", ""),
+	"typed_word" => pg_products_mass_price_refusal("decrease", pg_explorer_bulk_price_value("decrease", "19.99")),
+	"note" => pg_products_mass_price_note("2", 50000),
+	"minimum" => pg_minimum_order_refusal(pg_minimum_order_posted("19.99")), "minimum_whole" => pg_minimum_order_refusal(pg_minimum_order_posted("20")),
+	"minimum_none" => pg_minimum_order_refusal(pg_minimum_order_posted("")), "minimum_kept" => pg_minimum_order_refusal(1999, 1999),
+	"minimum_other" => pg_minimum_order_refusal(1950, 1999), "minimum_small" => pg_minimum_order_refusal(pg_minimum_order_posted("0.4")),
+	"minimum_range" => pg_minimum_order_refusal(null),
+);';
+	$yen = whole_typed_test_shop('JPY', $code);
+
+	if ($yen === null) {
+		return;
+	}
+
+	pg_assert_same(array(219900, 174900), array($yen['up'], $yen['down']), 'Edit Products');
+	pg_assert_same(array(219900, 174900), array($yen['list_up'], $yen['list_down']), 'the Catalog Manager');
+	pg_assert_same(array(219900, 174900), array($yen['ws_up'], $yen['ws_down']), 'the Workspace');
+	pg_assert_same(null, $yen['ws_nothing'], 'a price that would round to nothing stays');
+	pg_assert_same(219900, $yen['rule'], 'a variant rule');
+	pg_assert_same(1999, $yen['rule_none'], 'no rule for the option: the price as it was sent');
+	pg_assert_contains('JPY', $yen['typed']);
+	pg_assert_contains('JPY', $yen['typed_word']);
+	pg_assert_same('', $yen['typed_whole']);
+	pg_assert_same('', $yen['typed_percent'], 'a percentage may have a fraction');
+	pg_assert_same('price raised by ¤500', $yen['note']);
+	pg_assert_contains('JPY', $yen['minimum']);
+	pg_assert_contains('JPY', $yen['minimum_other']);
+	pg_assert_contains('JPY', $yen['minimum_small']);
+	pg_assert_same(array('', '', ''), array($yen['minimum_whole'], $yen['minimum_none'], $yen['minimum_kept']));
+	pg_assert_contains('from 1 to', $yen['minimum_range']);
+
+	foreach (array('EUR', 'TRY', 'KWD') as $base) {
+		$got = whole_typed_test_shop($base, $code);
+		pg_assert_same(array(219890, 174913), array($got['up'], $got['down']), $base);
+		pg_assert_same(array(219890, 174913), array($got['list_up'], $got['list_down']), $base);
+		pg_assert_same(array(219890, 219900), array($got['ws_up'], $got['ws_whole']), $base);
+		pg_assert_same(219890, $got['rule'], $base);
+		pg_assert_same(array('', '', '', ''), array($got['typed'], $got['typed_word'], $got['minimum'], $got['minimum_small']), $base);
+		pg_assert_same('Enter an amount for the price change.', $got['typed_none'], $base);
+		pg_assert_contains('0.01', str_replace(',', '.', $got['minimum_range']), $base);
+	}
+}
+
+// The screens ask the helpers above, and their boxes have the decimals of the
+// shop's currency.
+function test_whole_typed_bulk_and_minimum_order_screens()
+{
+	$read = function ($file) { return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file); };
+
+	pg_assert_contains('pg_products_mass_price_refusal($edit_change_price_method, $price_value)', $read('edit_products.php'));
+	pg_assert_contains("pg_bulk_price_change(\$row['price'], \$edit_change_price_method, \$price_value, pg_shop_money_step())", $read('edit_products.php'));
+	pg_assert_contains('name="edit_price_value" inputmode="decimal" class="form-control"<?=pg_money_box_mask_html(pg_shop_currency_code())?>', $read('includes/templates/edit_products.php'));
+	pg_assert_contains('$bulk_price_method, $bulk_price_value, pg_shop_money_step())', $read('includes/explorer/handle_products_bulk.php'));
+	pg_assert_contains("pg_money_fraction_refusal(lang('Price'), \$quick_number, pg_shop_currency_code(), \$quick_row['price'])", $read('includes/explorer/handle_catalog_edit.php'));
+	pg_assert_contains('pg_variant_price_compute($base_cents, $rules, $selection, pg_shop_money_step())', $read('includes/fn/ecommerce.php'));
+	pg_assert_contains('(applied && (cfg.moneyDecimals === 0)) ? 100 : 1', $read('assets/js/product_builder.js'), 'the preview of a variant rule');
+	pg_assert_contains('pg_minimum_order_refusal($minimum_order_posted, pg_minimum_order_of_group($id))', $read('edit_contact_group.php'));
+	pg_assert_contains('pg_money_box($minimum_order_stored, pg_shop_currency_code())', $read('edit_contact_group.php'));
+	pg_assert_contains('pg_money_box_mask(pg_shop_currency_code())', $read('includes/fn/minimum_order.php'));
 }

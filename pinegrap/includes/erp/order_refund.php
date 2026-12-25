@@ -110,8 +110,13 @@ function erp_order_refund_lines($order_id)
 
     $step = pg_order_money_step($order_id);
 
+    // The pieces a customer return paid back leave no note of their lines, and
+    // without an invoice no return invoice counts them either.
+    $given = erp_order_refund_add_quantities(erp_order_refund_noted_lines($notes, $order_lines, $noted_invoices),
+        pg_return_refunded_quantities($order_id, 0, true));
+
     return array('source' => 'order', 'invoice_id' => 0, 'invoice_number' => '',
-        'lines' => erp_order_refund_order_lines($built['lines'], $charged, erp_order_refund_noted_lines($notes, $order_lines, $noted_invoices), $step),
+        'lines' => erp_order_refund_order_lines($built['lines'], $charged, $given, $step),
         'left_out' => $left_out, 'step' => $step);
 }
 
@@ -428,6 +433,22 @@ function erp_order_refund_order_lines($built_lines, $items, $returned = array(),
 }
 
 /**
+ * Two lists of quantities given back, added line by line. Pure.
+ *
+ * @param array $quantities  line id => quantity
+ * @param array $more        line id => quantity
+ * @return array  line id => quantity
+ */
+function erp_order_refund_add_quantities($quantities, $more)
+{
+    foreach ((array) $more as $line_id => $quantity) {
+        $quantities[$line_id] = isset($quantities[$line_id]) ? $quantities[$line_id] + $quantity : $quantity;
+    }
+
+    return $quantities;
+}
+
+/**
  * What giving back a number of one line comes to, for every count that can
  * be chosen, so the screen can answer at once as the boxes change.
  *
@@ -538,6 +559,48 @@ function erp_order_refund_amount($source, $quantities)
 }
 
 /**
+ * The refund of some lines after earlier ones, for a customer return: on an
+ * order's own lines, what everything given back so far comes to with these
+ * pieces and without them, so the returns of a line add up to the line to the
+ * cent. An invoice's lines carry their earlier returns in figures already.
+ * Pure.
+ *
+ * @param array $source      from erp_order_refund_lines()
+ * @param array $quantities  line id => quantity
+ * @return array  amount, quantities, error
+ */
+function erp_order_refund_rest($source, $quantities)
+{
+    $before = array();
+    $whole = $source;
+
+    foreach ($source['lines'] as $index => $line) {
+        if ((float) $line['returned_qty'] <= 0.00001) {
+            continue;
+        }
+
+        $before[(int) $line['id']] = (float) $line['returned_qty'];
+        $whole['lines'][$index] = array('returned_qty' => 0, 'remaining_qty' => (float) $line['quantity'], 'returned_line_total' => 0,
+            'returned_discount' => 0, 'returned_tax' => 0, 'returned_tax2' => 0, 'returned_withholding' => 0) + $line;
+    }
+
+    $now = erp_order_refund_amount($source, $quantities);
+
+    if (($source['source'] !== 'order') || !$before || ($now['error'] !== '')) {
+        return $now;
+    }
+
+    $earlier = erp_order_refund_amount($whole, $before);
+    $all = erp_order_refund_amount($whole, erp_order_refund_add_quantities($before, $now['quantities']));
+
+    if (($earlier['error'] !== '') || ($all['error'] !== '')) {
+        return $now;
+    }
+
+    return array('amount' => max(0, $all['amount'] - $earlier['amount'])) + $now;
+}
+
+/**
  * The body of the card refund dialog: the lines, a quantity box on each, and
  * the total as the boxes change - each line priced alone at once
  * (erp_order_refund_line_prices()), then the server's figures for the whole
@@ -636,7 +699,7 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                     if (marks.decimals === 0 && kurus % 100 === 0) {
                                         return whole + marks.suffix;
                                     }
-                                    return whole + separators.decimal + parts[1] + marks.suffix;
+                                    return whole + separators.decimal + parts[1] + (marks.decimals === 3 ? "0" : "") + marks.suffix;
                                 };
                                 var line = function (id, count) {
                                     var list = prices[id] || {};

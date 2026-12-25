@@ -486,6 +486,12 @@ function test_check_in_search_by_full_name_phone_and_order_number()
 	$phone = pg_check_in_list_sql($pick, array('q' => '0532 111 22 33'), false, '');
 	pg_assert_contains('orders.billing_phone_number', $phone['sql'], 'the buyer\'s phone');
 	pg_assert_contains("'mobile_phone'", $phone['sql'], 'and the guest\'s on the form');
+	pg_assert_true(defined('PG_CHECK_IN_PHONE_FIELD_PATTERN') && in_array(PG_CHECK_IN_PHONE_FIELD_PATTERN, $phone['params'], true), 'a product form maps no field to a contact, so a field named for a phone counts');
+
+	foreach (array('phone' => 1, 'attendee_phone' => 1, 'mobile-number' => 1, 'telefon' => 1, 'cep_telefonu' => 1, 'microphone' => 0, 'hotel' => 0) as $field => $is) {
+		pg_assert_same($is, preg_match('/' . PG_CHECK_IN_PHONE_FIELD_PATTERN . '/', $field), $field);
+	}
+
 	pg_assert_true(in_array('%5321112233%', $phone['params'], true), 'by its digits');
 	pg_assert_same(substr_count($phone['sql'], '?'), count($phone['params']), 'a value for each mark');
 

@@ -57,6 +57,55 @@ function test_workspace_leave_bookings_notice()
 	pg_assert_same('view_bookings.php?view=list&date=2027-01-03', $notice['url'], 'several members, no staff filter');
 }
 
+// Asked before the database is: another kind of item, and a key that may not
+// read bookings, are told nothing.
+function test_workspace_leave_bookings_of_an_item_and_a_key()
+{
+	$leave = array('kind' => 'leave', 'scope' => 'company', 'people' => array(), 'starts_at' => 1, 'ends_at' => 2);
+	$user = array('id' => 1, 'role' => 0);
+
+	pg_assert_same(null, ws_leave_bookings_of(array('kind' => 'meeting') + $leave, $user));
+	pg_assert_same(null, ws_leave_bookings_of($leave, $user, array('tasks:write')), 'no bookings:read');
+}
+
+function test_workspace_leave_bookings_html()
+{
+	pg_assert_same('', ws_leave_bookings_html(null));
+	pg_assert_same('A &lt;b&gt; <a href="/x?a=1&amp;b=2">Go</a>', ws_leave_bookings_html(array('text' => 'A <b>', 'label' => 'Go', 'url' => '/x?a=1&b=2')));
+}
+
+// Every way that enters a leave beside the calendar says it to its caller; a
+// change's writer keeps it out of the notice the channel's decision repeats.
+function test_workspace_leave_bookings_said_by_every_way()
+{
+	$source = function ($file) {
+		return str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file));
+	};
+	$body = function ($text, $name) {
+		$start = strpos($text, 'function ' . $name . '(');
+		pg_assert_true($start !== false, $name);
+
+		return substr($text, $start, strpos($text, "\n}\n", $start) - $start);
+	};
+
+	pg_assert_contains('ws_leave_bookings_saved(', $body($source('includes/workspace/commands.php'), 'ws_command_away'));
+	pg_assert_contains('$liveform->add_warning(h($bookings[\'text\']))', $body($source('includes/workspace/workdays.php'), 'ws_holidays_settings_post'));
+
+	foreach (array('ws_api_plan_items_create', 'ws_api_plan_items_update') as $name) {
+		$route = $body($source('includes/workspace/api_day.php'), $name);
+		$noted = strpos($route, 'ws_api_plan_item_bookings_note(');
+		pg_assert_true(($noted !== false) && ($noted < strpos($route, 'api_dry_run_stop(')), $name . ' tells a rehearsal too');
+	}
+
+	pg_assert_contains("'bookings' => ws_ai_pk_plan_bookings(", $body($source('includes/workspace/ai_ws_kinds.php'), 'ws_change_write_plan_item'));
+	pg_assert_contains('ws_ai_pk_plan_bookings(', $body($source('includes/workspace/ai_plan_kinds.php'), 'ws_ai_pk_plan_write'));
+
+	$apply = $body($source('includes/workspace/changes.php'), 'ws_change_apply');
+	pg_assert_contains("\$warnings[] = \$bookings['text'];", $apply);
+	pg_assert_same(2, substr_count($apply, "'bookings' => \$bookings"), 'with and without a channel');
+	pg_assert_same(0, preg_match('/\$body \.?=[^;]*\$bookings/', $apply), 'not in the decision');
+}
+
 function test_workspace_leave_bookings_only_after_a_save()
 {
 	$refused = array('status' => 'error', 'message' => 'x', 'field' => '');

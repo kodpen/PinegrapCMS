@@ -11,6 +11,7 @@
  * on the screens, pg_email_campaign_profile_values_problem() and
  * pg_email_campaign_profile_owner_access_problem() in the API). The write
  * functions return 0/false when a query failed.
+ * They drop the kept Site health answer, which names profiles.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -71,6 +72,7 @@ function pg_email_campaign_profile_save($profile_id, $values, $user_id)
 
         $profile_id = (int) mysqli_insert_id(db::$con);
         pg_email_campaign_profile_texts_read($profile_id, $user_id);
+        pg_system_status_forget();
 
         return $profile_id;
     }
@@ -93,6 +95,7 @@ function pg_email_campaign_profile_save($profile_id, $values, $user_id)
     }
 
     pg_email_campaign_profile_texts_read($profile_id, $user_id);
+    pg_system_status_forget();
 
     // Its reminders still waiting say from now on what it says.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_present_text.php');
@@ -115,6 +118,7 @@ function pg_email_campaign_profile_delete($profile_id)
     }
 
     pg_email_campaign_profile_texts_read($profile_id);
+    pg_system_status_forget();
 
     return true;
 }

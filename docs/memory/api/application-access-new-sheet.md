@@ -23,8 +23,8 @@ description: Application Access's New application sheet: a drawer in three steps
 - Agent in a channel (after the sign-in card, only while the Workspace is on, for an administrator): kind `server`, the Workspace row with write (`application-access-agent-tab.md`).
 
 ## What does the sign-in card do once OAuth is set up?
-- The site serves one OAuth application (`pg_oauth_app()`). When it exists the card shows "Set up already" and Next reads "Open it": the sheet closes and that application's drawer opens. No second OAuth application is made.
+- The site serves one OAuth application (`pg_oauth_app()`). When it exists the card shows "Set up already" and Next reads "Open it": the sheet closes and that application's window opens. No second OAuth application is made.
 
 ## What does the create branch check?
 - `start` is read with `api_app_template_posted()` against the cards and decides the kind; a posted `kind` counts only without a valid `start`.
-- Name, Description and Allowed addresses go through `api_app_text_too_long()`, the addresses through `api_app_ip_allowlist_bad()`, the rate through `api_app_rate_limit_in()`, as the drawer's Advanced row; a refusal writes nothing. Addresses and rate are written right after `api_app_create()`.
+- Name, Description and Allowed addresses go through `api_app_text_too_long()`, the addresses through `api_app_ip_allowlist_bad()`, the rate through `api_app_rate_limit_in()`, as the window's Advanced row; a refusal writes nothing. Addresses and rate are written right after `api_app_create()`.

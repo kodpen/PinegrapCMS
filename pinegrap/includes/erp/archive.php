@@ -261,7 +261,18 @@ function erp_archive_invoice($invoice_id, $user_id = 0)
     $html = erp_invoice_html((int) $invoice_id);
     $pdf = ($html !== false) ? erp_invoice_pdf($html) : false;
 
-    return ($pdf !== false) ? erp_archive_store('invoice', (int) $invoice_id, $pdf, (string) $invoice['full_number'], 'pdf', $user_id) : null;
+    if ($pdf === false) {
+        return null;
+    }
+
+    $kept = erp_archive_store('invoice', (int) $invoice_id, $pdf, (string) $invoice['full_number'], 'pdf', $user_id);
+
+    // Kept once, so it is said once.
+    if ($kept !== null) {
+        erp_pdf_letters_log('invoice', (int) $invoice_id, (string) $invoice['full_number'], $html);
+    }
+
+    return $kept;
 }
 
 /**
@@ -316,7 +327,18 @@ function erp_archive_waybill($waybill_id, $user_id = 0)
     $html = erp_waybill_html((int) $waybill_id);
     $pdf = ($html !== false) ? erp_invoice_pdf($html) : false;
 
-    return ($pdf !== false) ? erp_archive_store('waybill', (int) $waybill_id, $pdf, (string) $waybill['full_number'], 'pdf', $user_id) : null;
+    if ($pdf === false) {
+        return null;
+    }
+
+    $kept = erp_archive_store('waybill', (int) $waybill_id, $pdf, (string) $waybill['full_number'], 'pdf', $user_id);
+
+    // Kept once, so it is said once.
+    if ($kept !== null) {
+        erp_pdf_letters_log('waybill', (int) $waybill_id, (string) $waybill['full_number'], $html);
+    }
+
+    return $kept;
 }
 
 /**

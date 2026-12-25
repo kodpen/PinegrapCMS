@@ -20,8 +20,8 @@
  *   without expanding on the next tick. Never resolves entities or the
  *   network (LIBXML_NONET, no LIBXML_NOENT).
  * - CSV: pg_csv_open() and pg_csv_read_separator(); the cursor keeps the
- *   byte offset, the separator and the headings. A value that is not UTF-8
- *   is read as Windows-1254.
+ *   byte offset, the separator and the headings. A file that is not UTF-8
+ *   comes from pg_csv_open() as UTF-8, read in the code page of its country.
  * - JSON: decoded whole on each call (PG_SUPPLIER_FEED_JSON_MAX_BYTES at
  *   most); record path of keys joined with "/", '' for a top-level list; the
  *   cursor is the index of the next record.
@@ -484,32 +484,6 @@ function pg_supplier_feed_flat_put(&$out, $key, $value)
 }
 
 /**
- * A CSV value as UTF-8: one that is not valid UTF-8 is read as Windows-1254,
- * the Turkish Excel default.
- *
- * @param string $value
- * @return string
- */
-function pg_supplier_feed_utf8($value)
-{
-    $value = (string) $value;
-
-    if (($value === '') || preg_match('//u', $value)) {
-        return $value;
-    }
-
-    if (function_exists('mb_convert_encoding')) {
-        $converted = @mb_convert_encoding($value, 'UTF-8', 'Windows-1254');
-
-        if (is_string($converted)) {
-            return $converted;
-        }
-    }
-
-    return (string) preg_replace('/[\x80-\xFF]/', '?', $value);
-}
-
-/**
  * The CSV reader of pg_supplier_feed_read().
  *
  * @param string $file
@@ -535,7 +509,7 @@ function pg_supplier_feed_read_csv($file, $cursor, $limit)
         $headings = array();
 
         foreach ((is_array($row) ? $row : array()) as $i => $heading) {
-            $heading = trim(pg_supplier_feed_utf8((string) $heading));
+            $heading = trim((string) $heading);
             $heading = ($heading === '') ? 'Column ' . ($i + 1) : $heading;
             $base = $heading;
             $n = 2;
@@ -584,7 +558,7 @@ function pg_supplier_feed_read_csv($file, $cursor, $limit)
         $record = array();
 
         foreach ($headings as $i => $heading) {
-            $record[$heading] = isset($row[$i]) ? trim(pg_supplier_feed_utf8((string) $row[$i])) : '';
+            $record[$heading] = isset($row[$i]) ? trim((string) $row[$i]) : '';
         }
 
         $records[] = $record;
@@ -1141,17 +1115,21 @@ function pg_supplier_feed_round_price($price, $rounding, $decimals, $up)
 
 /**
  * A run's detail with failed lines and a brake's reason added, as JSON:
- * 'reason' (the brake's or the failure's, '' for none) and 'failed' (lines of
- * 'line' and 'reason', never more than $max: the first ones are kept). A
- * detail that is not JSON is read as a reason.
+ * 'reason' (the brake's or the failure's, '' for none), 'failed' (lines of
+ * 'line' and 'reason', never more than $max: the first ones are kept) and,
+ * only when there is something to say, 'still_sold' (where the products the
+ * run took off sale go on being sold). A detail that is not JSON is read as a
+ * reason.
  *
  * @param string      $detail the stored detail, '' for none
  * @param array       $lines  failed lines to add
  * @param int         $max
  * @param string|null $reason a reason to set, null to keep the stored one
+ * @param array       $still_sold pg_product_off_sale_facts_kept(), empty to
+ *                                keep the stored ones
  * @return string
  */
-function pg_supplier_feed_detail_add($detail, $lines, $max, $reason = null)
+function pg_supplier_feed_detail_add($detail, $lines, $max, $reason = null, $still_sold = array())
 {
     $data = json_decode((string) $detail, true);
 
@@ -1173,7 +1151,33 @@ function pg_supplier_feed_detail_add($detail, $lines, $max, $reason = null)
         $data['reason'] = (string) $reason;
     }
 
-    return (string) json_encode(array('reason' => (string) $data['reason'], 'failed' => array_values($data['failed'])), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    if ($still_sold === array()) {
+        $still_sold = (isset($data['still_sold']) && is_array($data['still_sold'])) ? $data['still_sold'] : array();
+    }
+
+    return (string) json_encode(array('reason' => (string) $data['reason'], 'failed' => array_values($data['failed'])) + ($still_sold ? array('still_sold' => $still_sold) : array()), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+}
+
+/**
+ * Where the products a run took off sale go on being sold, '' for nowhere:
+ * the one sentence of product_off_sale.php, in the reader's language. Pure
+ * but for the language.
+ *
+ * @param string|null $detail
+ * @param bool        $html  with the links
+ * @return string
+ */
+function pg_supplier_feed_detail_still_sold($detail, $html = true)
+{
+    $data = json_decode((string) $detail, true);
+
+    if (!is_array($data) || empty($data['still_sold']) || !is_array($data['still_sold'])) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+
+    return pg_product_off_sale_sentence($data['still_sold'], $html);
 }
 
 /**

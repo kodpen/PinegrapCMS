@@ -222,3 +222,103 @@ function test_lead_score_card_figures_fill_the_side_card()
 	$css = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 	pg_assert_contains("  grid-template-columns: repeat(var(--pg-figures, 4), minmax(0, 1fr));\n  gap: 10px;", $css, 'the compact grid reads the count');
 }
+
+// The kinds a function's source names as reasons or events.
+function lead_score_test_kinds_in_source($function)
+{
+	$source = pg_test_function_source($function);
+	$kinds = array();
+
+	if (preg_match_all("/'kind' => '([^']*)'/", $source, $found)) {
+		$kinds = $found[1];
+	}
+
+	if (preg_match('/in_array\(\$kind, array\(([^)]*)\)/', $source, $list) && preg_match_all("/'([^']+)'/", $list[1], $found)) {
+		$kinds = array_merge($kinds, $found[1]);
+	}
+
+	return $kinds;
+}
+
+// The score is one figure for everybody who may read the contact, and its
+// reasons are kinds of act from the list of pg_lead_score_reason_text(),
+// never a record: no service, day, count, form name, link or id.
+function test_lead_score_reasons_name_only_the_kind()
+{
+	$now = LEAD_SCORE_TEST_NOW;
+	$more = array('id' => 731, 'name' => 'Knee massage', 'service' => 'Knee massage', 'url' => 'view_booking.php?id=731', 'count' => 4);
+	$events = pg_lead_score_events(array(
+		array('kind' => 'visit', 'at' => $now - 86400, 'pages' => array(array('pricing', 40, 'product', 731), array('contact', 5))) + $more,
+		array('kind' => 'visit', 'at' => $now - 2 * 86400, 'pages' => array()) + $more,
+		array('kind' => 'form', 'at' => $now) + $more,
+		array('kind' => 'booking', 'at' => $now) + $more,
+		array('kind' => 'campaign_click', 'at' => $now) + $more,
+		array('kind' => 'download', 'at' => $now) + $more,
+	));
+
+	$weighted = array_keys(pg_lead_score_weights());
+	$given = array_values(array_unique(array_column($events, 'kind')));
+	sort($weighted);
+	sort($given);
+	pg_assert_same($weighted, $given, 'the journey gives every kind that has points');
+
+	// Each kind alone and all together, as only the top three are given.
+	$lists = array(pg_lead_interest_score($events, $now)['reasons']);
+
+	foreach ($events as $event) {
+		pg_assert_same(array('kind', 'at'), array_keys($event), 'an act carries its kind and its time');
+		$lists[] = pg_lead_interest_score(array($event + $more), $now)['reasons'];
+	}
+
+	$facts = array('email' => 'ayse@firma.com.tr', 'company' => 'Firma', 'title' => 'Buyer', 'groups' => 2);
+	$lists[] = pg_lead_fit_score($facts)['reasons'];
+
+	foreach ($facts as $key => $value) {
+		$lists[] = pg_lead_fit_score(array($key => $value))['reasons'];
+	}
+
+	foreach ($lists as $reasons) {
+		pg_assert_true(count($reasons) > 0, 'a reason is given');
+
+		foreach ($reasons as $reason) {
+			pg_assert_same(array('kind', 'points'), array_keys($reason), 'a reason carries its kind and its points');
+			pg_assert_true(pg_lead_score_reason_text($reason['kind']) !== '', $reason['kind'] . ' has its line in the list');
+			pg_assert_true(is_int($reason['points']) || is_float($reason['points']), 'points are a number');
+		}
+	}
+
+	// A kind given only for facts this test does not know is found in the source.
+	$named = array_merge($weighted, lead_score_test_kinds_in_source('pg_lead_score_events'), lead_score_test_kinds_in_source('pg_lead_fit_score'));
+	pg_assert_true(in_array('booking', $named, true) && in_array('return_7d', $named, true) && in_array('group', $named, true), 'the source is read');
+
+	foreach ($named as $kind) {
+		pg_assert_true(pg_lead_score_reason_text($kind) !== '', $kind . ' has its line in the list');
+	}
+}
+
+// Every place that shows or sends a reason gives its kind alone, also from a
+// row that holds more.
+function test_lead_score_reasons_are_shown_and_sent_as_kinds()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_list.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/lead_tell.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/leads.php');
+
+	$more = array('id' => 731, 'name' => 'Knee massage', 'url' => 'view_booking.php?id=731', 'count' => 4);
+	$stored = array(
+		'interest' => array(array('kind' => 'Knee massage', 'points' => 50) + $more, array('kind' => 'booking', 'points' => 30) + $more, array('kind' => array('form'), 'points' => 9), 'form'),
+		'fit' => array(array('kind' => 'Firma', 'points' => 60), array('kind' => 'company', 'points' => 25) + $more),
+	);
+	$row = array(
+		'id' => 7, 'first_name' => '', 'last_name' => '', 'company' => '', 'email_address' => '', 'interest' => 80, 'fit' => 25,
+		'hot_at' => 0, 'last_visit_at' => 0, 'scored_at' => 0, 'reasons' => json_encode($stored), 'topics' => '[]',
+	);
+
+	pg_assert_same(array(
+		array('score' => 'interest', 'kind' => 'booking', 'points' => 30.0),
+		array('score' => 'fit', 'kind' => 'company', 'points' => 25.0),
+	), api_lead_score_present(7, $row, 60)['reasons'], 'the score answer gives kinds and points');
+	pg_assert_same(array('booking'), api_lead_hot_present($row, 60, null)['reasons'], 'the hot contacts answer gives kinds');
+	pg_assert_same(array('booking'), pg_lead_event_payload(array('contact_id' => 7, 'reasons' => $stored['interest']), 60)['reasons'], 'the event gives kinds');
+	pg_assert_same(lang('Made a booking'), pg_contact_list_hot_reason($row['reasons']), 'Hot Contacts says the kind');
+}
