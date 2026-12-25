@@ -19,7 +19,7 @@ description: Decisions made, product part 385 (2026-12-26, owner, to the archite
 - Found by the release trial: the updater of 2026.4.10 holds the whole package in memory. With the package of 2026-12-25 (68.4 MB) 20 of 150 downloads broke at `memory_limit` 128M; the screen said nothing (the bar at 40 %, "Downloading…"); the site stayed whole and a second press went through (confirmed 1, 2026-12-25; nginx, PHP-FPM 8.3).
 - The architect named one more way: a small release on the old line whose only change is an updater that streams the download, served first to sites on 2026.4.10.
 - Owner (2026-12-26): "ara sürüm gerek yok", then "sorun 2026.11.0 da çözülüyorsa yeterli".
-- Rule: no bridge release. The package is made smaller by what a running site never reads, the release check refuses one above the proven size (`decisions-made-product-386.md`), and the release notes say what to do when the bar stays.
+- Rule: no bridge release. The release notes say what to do when the bar stays. The measurements and what is the owner's to choose: `decisions-made-product-386.md`.
 - No language and no design template leaves the update package without the owner's word.
 
 Related: docs/memory/workspace/agent-wake-waits.md, docs/memory/platform/update-package-extraction.md, docs/memory/workflow/decisions-made-schema-121.md

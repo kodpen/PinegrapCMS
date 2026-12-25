@@ -8,12 +8,14 @@ description: Decisions made, product part 386 (2026-12-25, architect): the updat
 - All of this part is the architect's, settled on a coordinator's question; none is an owner decision.
 
 ## How large may the update package be?
-- Measured with the updater of 2026.4.10 at 128M (confirmed 1, 2026-12-25): no download of 120 failed at 64.0 MB, 5 at 65 MB, 12 at 66 MB; 64M fails at 68.4 MB, 256M passes. The package grew from 55.1 to 68.1 MB between 21 and 25 December.
-- It held: languages 13.0 MB (about 3.2 each), `includes/fn` 10.1, `assets/js` 9.0, design templates 6.4, Workspace 4.6, the PDF library 4.0, fonts 3.2; sources whose built file is also in it 4.5, source maps 0.9.
-- Rule: the sources with a built twin and the source maps go out once their readers are checked (development mode keeps working); a tighter packing is tried, unpacked by 2026.4.10 itself. At 60 MB or less, 300 downloads at 128M prove the limit and the release check (`release-packages.yml`) refuses a bigger package. Above it the question comes back to the architect.
-- 2026.4.10 has no upload by hand. Two ways by hand, both walked: the new `download_assistant.php` copied over the old one and opened (with a sandbox's keys; the real keys not tried); the package unpacked over the site, then `pinegrap/install/` opened.
-- A slow line: the 120 s of 2026.4.10 need 4.6 Mbit/s for 68 MB; a web server that gives up after 60 s needs about 9.1.
-- After the release, a plan: a site's update carries its own languages only.
+- Measured with the updater of 2026.4.10 at 128M, 300 downloads each on PHP 8.3 and 7.4 (confirmed 1, 2026-12-25): at 68.4 MB 23 and 11 broke; at 64.1 MB none, peak 124 of 126 MB; at 59.9 MB none, peak 116; at 56.0 MB none, peak 108.
+- The package grew from 55.1 to 68.1 MB between 21 and 25 December: French and Spanish are new (6.4), German and Turkish grew 0.8, the rest is code.
+- The sizes are packed: a language is 11 MB unpacked and 3.2 packed; the strongest packing saves 2.8 MB. Nothing reads 1.2 MB (source maps, an old icon font, samples); the 120 sources beside their built files are 4.2 MB, and development mode serves them.
+- The package is built by the vendor's pinned tool (`release/release-packages.md`): leaving a file out or packing tighter needs a new file from the vendor.
+- The open version's own updater writes the download to disk: peak 2 MB while downloading, 14 MB at its highest step (confirmed 1, 2026-12-25). Its 120 s limit needs 4.3 Mbit/s for 64 MB.
+- 2026.4.10 downloads a file by a fixed name (`pg_update_package_file()`); the open version asks `/releases/latest` (`platform/vendor-api-update.md`). 2026.4.10 has no upload by hand.
+- Two ways by hand, both walked: the new `download_assistant.php` copied over the old one and opened (with a sandbox's keys; the real keys not tried); the package unpacked over the site, then `pinegrap/install/` opened.
+- Rule: nothing a site reads leaves the package on a session's word; what goes out and the size limit are the owner's, asked on 2026-12-26 with these figures. The release workflow reports the package's size and growth.
 
 ## What does a restore do when the disk fills? (holds the release)
 - Everything that can fail happens before the swap; the swap is renames; the old tables and files are dropped last. A stop before the swap names the megabytes missing.
@@ -29,4 +31,4 @@ description: Decisions made, product part 386 (2026-12-25, architect): the updat
 ## Which units does a cancelled order put back? (#21063)
 - Owner decision `decisions-made-product-141.md` read by its purpose: units not sent go back by default on every path (`pg_units_to_send()`, `stock_taken`, sets too); a second switch for units already sent, off by default.
 
-Related: docs/memory/platform/update-package-extraction.md, docs/memory/platform/restore-files-placement.md, docs/memory/erp/erp-profit-report.md, docs/memory/workflow/decisions-made-product-141.md
+Related: docs/memory/platform/update-package-extraction.md, docs/memory/platform/vendor-api-update.md, docs/memory/release/release-packages.md, docs/memory/platform/restore-files-placement.md, docs/memory/erp/erp-profit-report.md, docs/memory/workflow/decisions-made-product-141.md
