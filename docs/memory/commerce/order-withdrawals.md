@@ -1,19 +1,20 @@
 ---
 name: order-withdrawals
-description: The online right of withdrawal, its model: which orders and lines can be withdrawn from, until when, the pieces left, the repeat guard, how a statement is written, the product's mark
+description: The online right of withdrawal, its model: which orders and lines can be withdrawn from, until when, the pieces left, the repeat guard, how a statement is written, what an erasure does
 module: withdrawals
 ---
 
 ## Until when can a buyer withdraw from an order online?
 - `pg_withdrawal_order_state()` (`includes/fn/withdrawals.php`) alone answers: the order's `open`, `code` (why not), `until`, and for each line the pieces that can be named (`can`).
-- Goods sent to an address close on the day the buyer is shown: `pg_legal_withdrawal_of_order()` ([[order-withdrawal-deadline]]), the legal period alone, never the shop's own longer one ([[shop-return-period]]). An estimate closes it too, as it closes that date.
+- Goods sent to an address close on the day the buyer is shown: `pg_legal_withdrawal_of_order()` ([[order-withdrawal-deadline]]), the legal period alone, never the shop's own longer one ([[shop-return-period]]). Only a recorded delivery closes it: an estimate is told while it lies ahead and closes nothing, though the order page still says that the right ended.
 - What is not sent (a service, a download) counts from the day of the order, the last day included.
 - No date known: the line stays open and staff answer. So do goods without an address while Shipping is off: nothing tells when they were handed over (`pg_withdrawal_line_counts_from()`).
-- A shop whose legal period is 0 (no law listed, 0 typed) takes no statement (`no_period`).
+- A legal period of 0 switches the function off (`pg_withdrawal_period_set()`, code `no_period`): its switch may not be turned on, and no link is printed.
+- `pg_withdrawal_timing()` tells staff how a statement stood to the period: `late` only by a recorded day, `estimated` while nobody can tell. It is read anew, no column holds it.
 
 ## Which orders and lines take a statement?
 - Completed orders, online ones: not a cart, a cancelled order, a counter sale (`type` local) or a marketplace import.
-- A line whose product is marked has `exempt`, the reason's code, and cannot be named. The product's mark of today is read; the line keeps no copy of its own.
+- A line whose product is marked has `exempt`, the reason's code, and cannot be named. The mark of today counts ([[product-withdrawal-mark]]).
 
 ## How many pieces are left?
 - `pg_withdrawal_taken()`: statements that are not refused, plus return requests that hold goods. A return opened from a statement (`order_returns.withdrawal_id`) is about the same pieces: the larger of the two counts, never both.
@@ -26,11 +27,6 @@ module: withdrawals
 - A name, address or note that is too long is refused, never cut: a statement is evidence.
 - Statuses `received`, `handled`, `refused`; sources `link`, `lookup`, `account`, `panel`, `api`; a refused statement gives its pieces back.
 - It checks no right and tells nobody: the caller proves the order first, then sends the receipt.
-
-## Where is the product's mark?
-- `products.withdrawal_exempt`, '' for a product that has the right (every product there was). The codes and words: `pg_withdrawal_exempt_reasons()`, the list of Directive 2011/83/EU, art. 16. The Workspace's change types write the codes out (`workspace/changes.php`), so that no Workspace page loads the module; a test holds the two together.
-- Edit Product › After the sale › Right of withdrawal. A copy and a change of a variant set keep it; the API and a proposal have the field `withdrawal_exempt` (null or empty: has the right).
-- The products file has the column too: an empty cell leaves the product as it is, `0` or `none` takes the reason off, a word that is no code leaves the row out and names it.
 
 ## What happens to a statement when its order or buyer goes?
 - `delete_order()` removes the statements with their lines.

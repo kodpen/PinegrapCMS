@@ -73,9 +73,12 @@ function test_withdrawals_what_a_line_counts_from()
 
 function test_withdrawals_period_of_a_line()
 {
-	$delivery = array('deadline' => '2026-12-20', 'estimated' => true, 'open' => false);
+	$delivery = array('deadline' => '2026-12-20', 'estimated' => false, 'open' => false);
+	$guess = array('estimated' => true) + $delivery;
 
-	pg_assert_same(array('until' => '2026-12-20', 'estimated' => true, 'open' => false), pg_withdrawal_line_period('delivery', '2026-12-15', $delivery, '2026-12-21'), 'the day the buyer is shown closes it');
+	pg_assert_same(array('until' => '2026-12-20', 'estimated' => false, 'open' => false), pg_withdrawal_line_period('delivery', '2026-12-15', $delivery, '2026-12-21'), 'a recorded day closes it');
+	pg_assert_same(array('until' => '', 'estimated' => true, 'open' => true), pg_withdrawal_line_period('delivery', '2026-12-15', $guess, '2026-12-21'), 'an estimate never does');
+	pg_assert_same(array('until' => '2026-12-20', 'estimated' => true, 'open' => true), pg_withdrawal_line_period('delivery', '2026-12-15', array('open' => true) + $guess, '2026-12-18'), 'it is told while it lies ahead');
 	pg_assert_same(array('until' => '', 'estimated' => false, 'open' => true), pg_withdrawal_line_period('delivery', '2026-12-15', null, '2027-12-21'), 'no date known: open');
 	pg_assert_same(array('until' => '', 'estimated' => false, 'open' => true), pg_withdrawal_line_period('unknown', '2026-12-15', $delivery, '2027-12-21'));
 	pg_assert_same(array('until' => '2026-12-15', 'estimated' => false, 'open' => true), pg_withdrawal_line_period('order', '2026-12-15', $delivery, '2026-12-15'), 'the last day is in it');
@@ -223,6 +226,41 @@ function test_withdrawals_written()
 	pg_assert_same(array(array('open' => false, 'code' => 'not_ready', 'until' => '', 'estimated' => false, 'lines' => array()), array(false, 'not_ready', 0, 0, array()), array(), null, array(), array(), null), $run['before the upgrade'], 'no table is asked');
 }
 
+// The mark is read when it is asked, for orders already placed too.
+function test_withdrawals_mark_of_today()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$run = _withdrawals_run();
+
+	pg_assert_same(array(false, 'exempt', 'made_to_order', 0, false, 'exempt'), $run['mark there']);
+	pg_assert_same(array(true, '', '', 1, true, ''), $run['mark taken off'], 'taken off after the order');
+	pg_assert_same(array(false, 'exempt', 'dated', 0, false, 'exempt'), $run['mark set'], 'set after the order');
+	pg_assert_same(array(true, '', '', 1, true, ''), $run['product gone'], 'no mark can be read: the buyer has the right');
+	pg_assert_same(array(true, true, false, false), $run['ordered']);
+	pg_assert_same(true, $run['right before the upgrade']);
+	pg_assert_contains('if (!pg_withdrawal_sent_goods_have_right($order_id)) {', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/legal_documents.php'), 'the last day the order view tells');
+}
+
+function test_withdrawals_only_a_recorded_day_closes()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$run = _withdrawals_run();
+
+	pg_assert_same(array(true, '', true), $run['estimate passed']);
+	pg_assert_same(array(
+		array('until' => '', 'estimated' => true, 'late' => false),
+		array('until' => '2026-12-20', 'estimated' => false, 'late' => true),
+	), $run['timing'], 'staff read that nobody can tell, then that it was late');
+	pg_assert_same(array('until' => '', 'estimated' => false, 'late' => false), pg_withdrawal_timing_of_lines(array()));
+	pg_assert_same(array(true, false), $run['period'], 'a legal period of 0 switches the function off');
+}
+
 function test_withdrawals_reasons()
 {
 	foreach (pg_withdrawal_exempt_reasons() as $code => $words) {
@@ -230,6 +268,7 @@ function test_withdrawals_reasons()
 		pg_assert_same($code, pg_withdrawal_exempt_code(' ' . strtoupper($code) . ' '));
 	}
 
+	pg_assert_same(array(), array_diff_key(pg_withdrawal_exempt_conditions(), pg_withdrawal_exempt_reasons()), 'a condition belongs to a reason');
 	pg_assert_same(array('', '', null, null), array(pg_withdrawal_exempt_code(''), pg_withdrawal_exempt_code(null), pg_withdrawal_exempt_code('custom'), pg_withdrawal_exempt_code(array('dated'))));
 	pg_assert_contains('<option value="" selected>', pg_withdrawal_exempt_options(''));
 	pg_assert_same(1, substr_count(pg_withdrawal_exempt_options('dated'), ' selected'));

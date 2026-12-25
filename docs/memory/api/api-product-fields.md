@@ -5,7 +5,7 @@ description: Product fields POST and PATCH /products take beside name, price and
 
 ## Which fields of the product screen can the API write?
 - `extra_shipping_cost`, `primary_weight_points`, `secondary_weight_points`, `container_required`, `preparation_time`, `inventory` (on update too), `backorder`, `out_of_stock_message`, `selection_type`, `default_quantity`, `minimum_quantity`, `maximum_quantity`, `reward_points`, `order_receipt_message`, `custom_field_1` to `custom_field_4`, `market_prices`, `slug`, `tax_class`, `vat_exemption_code`, `access_when_paid`, `proof_required` (`commerce/order-line-proofs-model.md`).
-- Also `withdrawal_exempt`, the code of the reason a product has no right of withdrawal, null for one that has it (`commerce/order-withdrawals.md`).
+- Also `withdrawal_exempt`, the code of the reason a product has no right of withdrawal, null for one that has it (`commerce/product-withdrawal-mark.md`).
 - `GET /products` gives each back under the same name in the form it is sent. The exception is `inventory`: it is written as true or false and read as `inventory.tracked`, beside the count.
 - The readers and checks are in `includes/api/product_fields.php`; both routes call them, so MCP takes the same fields (PR #19699).
 - Not taken: `created_timestamp` and the tax of a gift card product.

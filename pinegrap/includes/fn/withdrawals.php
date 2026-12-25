@@ -9,6 +9,7 @@
  * once, and it changes no order, stock or money by itself.
  *
  *   pg_withdrawal_exempt_reasons()  why a product has no right of withdrawal
+ *   pg_withdrawal_line_exempt()     whether an order line has it, today
  *   pg_withdrawal_order_state()     what may be withdrawn from, until when
  *   pg_withdrawal_taken()           the pieces statements and returns hold
  *   pg_withdrawal_check()           a statement read and checked, unwritten
@@ -18,8 +19,9 @@
  * The period is the legal one alone, never the shop's own longer one. Goods
  * that are sent read the day the buyer is shown
  * (pg_legal_withdrawal_of_order()); what is not sent, a service or a
- * download, counts from the day of the order. Where no day is known the line
- * stays open and staff answer.
+ * download, counts from the day of the order. Only a recorded day closes a
+ * line: where the delivery is unknown or estimated it stays open and staff
+ * answer.
  *
  * Nothing here checks who asks or tells anybody: the caller proves the order
  * first, then sends the receipt. Loaded by its callers with require_once.
@@ -125,6 +127,80 @@ function pg_withdrawal_exempt_options($selected)
         . '<optgroup label="' . h(lang('No right of withdrawal, because:')) . '">' . $options . '</optgroup>';
 }
 
+/**
+ * What the shop must have obtained before a reason holds, for the two that
+ * the directive ties to the buyer's consent: art. 16 (a) and (m).
+ *
+ * @return array code => sentence
+ */
+function pg_withdrawal_exempt_conditions()
+{
+    return array(
+        'digital'      => lang('This holds only if the buyer expressly agreed, before the supply began, that it begins at once, and acknowledged that they lose the right of withdrawal by it. Keep a record of both.'),
+        'service_done' => lang('This holds only once the service is carried out in full, and only if the buyer expressly agreed before it began that it begins within the withdrawal period, and acknowledged that they lose the right once it is done. Keep a record of both.'),
+    );
+}
+
+/**
+ * Why a line of an order carries no right of withdrawal: the mark its product
+ * has at this moment, for orders already placed too. A line whose product is
+ * gone has the right, as no mark can be read. Whatever says that a buyer has
+ * the right or not asks here. Pure.
+ *
+ * @param array $line the line joined with its product (LEFT JOIN):
+ *                    withdrawal_exempt
+ * @return string a code of pg_withdrawal_exempt_reasons(), '' for the right
+ */
+function pg_withdrawal_line_exempt($line)
+{
+    return trim((string) ($line['withdrawal_exempt'] ?? ''));
+}
+
+/**
+ * Whether goods an order sends carry the right of withdrawal today: a last
+ * day is told only where they do.
+ *
+ * @param int $order_id
+ * @return bool true before the update that adds the mark
+ */
+function pg_withdrawal_sent_goods_have_right($order_id)
+{
+    if (!pg_schema_has('products', 'withdrawal_exempt')) {
+        return true;
+    }
+
+    $lines = (array) db_items(
+        "SELECT order_items.id, products.withdrawal_exempt
+        FROM order_items
+        LEFT JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.order_id = '" . (int) $order_id . "') AND (order_items.ship_to_id > 0)" . pg_order_item_active_sql('order_items'));
+
+    foreach ($lines as $line) {
+        if (pg_withdrawal_line_exempt($line) === '') {
+            return true;
+        }
+    }
+
+    return !$lines;
+}
+
+/**
+ * Whether a product stands in an order already placed, which a change of its
+ * mark reaches.
+ *
+ * @param int $product_id
+ * @return bool
+ */
+function pg_withdrawal_product_ordered($product_id)
+{
+    return ((int) $product_id > 0) && (bool) db_value(
+        "SELECT 1
+        FROM order_items
+        INNER JOIN orders ON orders.id = order_items.order_id
+        WHERE (order_items.product_id = '" . (int) $product_id . "') AND (orders.status IN ('complete', 'exported'))
+        LIMIT 1");
+}
+
 /* ---------------------------------------------------------------------------
    Statuses and sources
    --------------------------------------------------------------------------- */
@@ -198,6 +274,18 @@ function pg_withdrawal_order_problem($order)
 }
 
 /**
+ * Whether the shop has a legal period to withdraw in. The setting that
+ * switches the function on asks it, and so does every door: a shop whose
+ * period is 0 has the function off, whatever the switch says.
+ *
+ * @return bool
+ */
+function pg_withdrawal_period_set()
+{
+    return pg_return_period_days_of(date('Y-m-d'))['legal'] !== '';
+}
+
+/**
  * What the last day of one line is read from: 'delivery' for goods sent to an
  * address, 'order' for what is not sent, 'unknown' for goods with no address,
  * as a shop with Shipping switched off sells them: nothing tells when they
@@ -224,7 +312,8 @@ function pg_withdrawal_line_counts_from($line, $shipping_on)
 }
 
 /**
- * Until when one line may be withdrawn from. Pure.
+ * Until when one line may be withdrawn from. An estimated day is no day the
+ * goods arrived on: it is told while it lies ahead, and closes nothing. Pure.
  *
  * @param string     $from      pg_withdrawal_line_counts_from()'s
  * @param string     $order_end the legal last day counted from the order's
@@ -233,15 +322,19 @@ function pg_withdrawal_line_counts_from($line, $shipping_on)
  *                              date is known
  * @param string     $today     Y-m-d
  * @return array until (Y-m-d, the last day included, '' while no day is
- *               known), estimated (bool), open (bool)
+ *               known or an estimate has passed), estimated (bool), open
+ *               (bool)
  */
 function pg_withdrawal_line_period($from, $order_end, $delivery, $today)
 {
     if (($from === 'delivery') && is_array($delivery)) {
+        $estimated = !empty($delivery['estimated']);
+        $open = !empty($delivery['open']);
+
         return array(
-            'until'     => (string) $delivery['deadline'],
-            'estimated' => !empty($delivery['estimated']),
-            'open'      => !empty($delivery['open']),
+            'until'     => ($estimated && !$open) ? '' : (string) $delivery['deadline'],
+            'estimated' => $estimated,
+            'open'      => $estimated || $open,
         );
     }
 
@@ -371,8 +464,7 @@ function pg_withdrawal_order_state($order_id, $today = '')
 
     $today = (pg_return_date($today) !== '') ? $today : date('Y-m-d');
 
-    // The number of legal days is the same whatever day it is counted from.
-    if (pg_return_period_days_of($today)['legal'] === '') {
+    if (!pg_withdrawal_period_set()) {
         $state['code'] = 'no_period';
 
         return $state;
@@ -412,7 +504,7 @@ function pg_withdrawal_order_state($order_id, $today = '')
         $name = trim((string) $row['short_description']);
         $line_taken = $taken[$id] ?? 0;
         $left = max(0, (int) $row['quantity'] - $line_taken);
-        $exempt = (string) $row['withdrawal_exempt'];
+        $exempt = pg_withdrawal_line_exempt($row);
         $period = pg_withdrawal_line_period(pg_withdrawal_line_counts_from($row, $shipping_on), $order_end, $delivery, $today);
 
         $state['lines'][$id] = array(
@@ -948,6 +1040,46 @@ function _pg_withdrawals_read($where)
     }
 
     return $statements;
+}
+
+/**
+ * How a statement stands to the period of the lines it names, for staff: late
+ * is told only where a recorded day says so, estimated where the delivery is
+ * still a guess and nobody can tell. Read anew each time, as an arrival may
+ * be recorded after the statement.
+ *
+ * @param array $withdrawal pg_withdrawal_load()'s
+ * @return array until (the latest last day of its lines, '' when unknown),
+ *               estimated (bool), late (bool)
+ */
+function pg_withdrawal_timing($withdrawal)
+{
+    $state = pg_withdrawal_order_state((int) $withdrawal['order_id'], date('Y-m-d', (int) $withdrawal['submitted_at']));
+
+    return pg_withdrawal_timing_of_lines(array_intersect_key($state['lines'], (array) $withdrawal['lines']));
+}
+
+/**
+ * pg_withdrawal_timing() of lines read for the day of the statement. Pure.
+ *
+ * @param array $lines pg_withdrawal_order_state()'s
+ * @return array until, estimated, late
+ */
+function pg_withdrawal_timing_of_lines(array $lines)
+{
+    $timing = array('until' => '', 'estimated' => false, 'late' => false);
+    $known = (bool) $lines;
+
+    foreach ($lines as $line) {
+        $timing['estimated'] = $timing['estimated'] || $line['estimated'];
+        $timing['late'] = $timing['late'] || !$line['open'];
+        $known = $known && ($line['until'] !== '');
+        $timing['until'] = max($timing['until'], $line['until']);
+    }
+
+    $timing['until'] = $known ? $timing['until'] : '';
+
+    return $timing;
 }
 
 /**

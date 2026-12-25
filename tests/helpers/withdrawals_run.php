@@ -182,7 +182,39 @@ foreach (array('10 09:10:00', '10 09:20:00', '10 09:30:00', '10 10:00:30') as $t
 	$result['often'][] = $short(pg_withdrawal_create(10, $ada + array('lines' => array(101 => 2)), array('time' => $at($time))))[1];
 }
 
+// The mark of today holds for the order that is placed: set after it, taken
+// off after it, and with the product gone.
+$lines = function () use ($at) {
+	$state = pg_withdrawal_order_state(15, '2026-12-05');
+
+	return array($state['open'], $state['code'], $state['lines'][151]['exempt'], $state['lines'][151]['can'], pg_withdrawal_sent_goods_have_right(15),
+		pg_withdrawal_check(15, array('name' => 'Ada', 'email' => 'ada@example.com', 'lines' => array(151 => 1)), $at('05 09:00:00'))['code']);
+};
+db::$delivery = null;
+$result['mark there'] = $lines();
+db::$con->exec("UPDATE products SET withdrawal_exempt = '' WHERE id = 2");
+$result['mark taken off'] = $lines();
+db::$con->exec("UPDATE products SET withdrawal_exempt = 'dated' WHERE id = 2");
+$result['mark set'] = $lines();
+db::$con->exec("DELETE FROM products WHERE id = 2");
+$result['product gone'] = $lines();
+$result['ordered'] = array(pg_withdrawal_product_ordered(1), pg_withdrawal_product_ordered(3), pg_withdrawal_product_ordered(4), pg_withdrawal_product_ordered(0));
+
+// An estimate that has passed closes nothing, a recorded day does.
+db::$delivery = array('deadline' => '2026-12-20', 'estimated' => true, 'open' => false);
+$state = pg_withdrawal_order_state(15, '2027-02-01');
+$result['estimate passed'] = array($state['open'], $state['until'], $state['estimated']);
+$statement = array('order_id' => 15, 'submitted_at' => strtotime('2027-02-01'), 'lines' => array(151 => 1));
+$result['timing'] = array(pg_withdrawal_timing($statement));
+db::$delivery['estimated'] = false;
+$result['timing'][] = pg_withdrawal_timing($statement);
+$result['period'] = array(pg_withdrawal_period_set());
+db::$legal = 0;
+$result['period'][] = pg_withdrawal_period_set();
+db::$legal = 14;
+
 db::$ready = false;
+$result['right before the upgrade'] = pg_withdrawal_sent_goods_have_right(15);
 $result['before the upgrade'] = array(pg_withdrawal_order_state(10), $short(pg_withdrawal_create(10, $ada, $options)), pg_withdrawals_of_order(10), pg_withdrawal_load(1), pg_withdrawal_taken_of_order(10), pg_withdrawal_returns_of_order(10), pg_withdrawals_delete_for_order(10));
 
 echo '@@RESULT@@' . json_encode($result);
