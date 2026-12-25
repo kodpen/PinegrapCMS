@@ -27,7 +27,8 @@
  * product_import_run.php tell it.
  *
  * The files go when the run is done or given up, else a week after its last
- * row (pg_list_run_sweep()). An erasure of personal data reaches them
+ * row (pg_list_run_sweep()); an import of products pays what its rows are
+ * owed first. An erasure of personal data reaches them
  * (list_import_run_erase.php).
  *
  * @author      Erdal Güral (Kodpen)

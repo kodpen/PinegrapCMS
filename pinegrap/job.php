@@ -1572,7 +1572,7 @@ pg_record_import_sweep();
 
 pg_job_part('list_imports');
 try {
-// What Import Contacts and Import Users keep of an import that was cut off
+// What the imports of a list keep of one that was cut off
 // (includes/fn/list_import_run.php): it goes a week after its last row.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_import_run.php');
 pg_list_run_sweep();

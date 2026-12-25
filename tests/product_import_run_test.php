@@ -89,6 +89,19 @@ function test_product_import_run_columns_deleted_since()
 	pg_assert_same(array('colour', 'stock:Repairs', 'shelf:Repairs', 'price:Germany'), $now['unknown_headings'], 'named in the result');
 }
 
+// The kept rows hold costs and suppliers: no server hands the folder out.
+function test_product_import_run_files_are_not_served()
+{
+	$root = dirname(PG_FUNCTIONS_DIR);
+	pg_assert_same(1, preg_match('/rule name="Block direct access to data" stopProcessing="true">\s*<match url="([^"]+)"/', (string) file_get_contents($root . '/web.config'), $rule), 'IIS has the rule');
+	pg_assert_same(1, preg_match('#' . $rule[1] . '#i', 'pinegrap/data/list_imports/' . str_repeat('a', 32) . '.rows'), 'and it takes the kept rows');
+	pg_list_run_directory();
+
+	foreach (array('/data/.htaccess', '/data/list_imports/.htaccess') as $file) {
+		pg_assert_same(1, preg_match('/deny from all|all denied/i', (string) file_get_contents(PG_FUNCTIONS_DIR . $file)), 'Apache: ' . $file);
+	}
+}
+
 // Only the person's own run of this screen is found; another one's address
 // answers as one that is over.
 function test_product_import_run_is_its_owners()
