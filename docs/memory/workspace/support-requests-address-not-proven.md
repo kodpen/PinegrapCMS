@@ -4,6 +4,9 @@ description: My Account's support requests while the account's address is not pr
 module: support_requests, widgets_support_requests
 ---
 
+## Which support request does My Account open?
+- My Account opens a support request whose address the account has proven.
+
 ## What does My Account show while the address is not proven?
 - An account speaks for an address only once the address is proven, so it reads what came to that address only then.
 - The requests the account sent itself (`source` `form` or `chat`) stay listed with subject, number, state and the last answer's date, without the link, also before any mail came in. An answered row adds "Answered by e-mail".
