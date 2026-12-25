@@ -12316,6 +12316,7 @@
     "This comment is not answered or moderated here.": "Bu yorum burada cevaplanmaz ve denetlenmez.",
     "This comment was resolved or deleted. Open the page again to see it.": "Bu yorum çözüldü ya da silindi. Görmek için sayfayı yeniden açın.",
     "This comment was resolved.": "Bu yorum çözüldü.",
+    "This commission was paid before the shop moved to another base currency. Saved with any status but Paid, its amount becomes {var:1}.": "Bu komisyon, mağaza başka bir ana para birimine geçmeden önce ödendi. Ödenmiş dışında bir durumla kaydedilirse tutarı {var:1} olur.",
     "This common region is a shared component: its content is edited in the Page Design Studio.": "Bu ortak bölge paylaşılan bir bileşendir: içeriği Sayfa Tasarım Stüdyosu'nda düzenlenir.",
     "This common region is now a shared component. Edit its content in the Page Design Studio.": "Bu ortak bölge artık bir paylaşılan bileşen. İçeriğini Sayfa Tasarım Stüdyosu'nda düzenleyin.",
     "This common region is now the shared component \"{var:1}\". Its content is edited in the Page Design Studio, by managers and by the users granted the component. The region's earlier content is kept and comes back if the component is deleted.": "Bu ortak bölge artık \"{var:1}\" paylaşılan bileşeni. İçeriği Sayfa Tasarım Stüdyosu'nda, yöneticiler ve bileşen kendilerine verilen kullanıcılar tarafından düzenlenir. Bölgenin önceki içeriği saklanır ve bileşen silinirse geri gelir.",

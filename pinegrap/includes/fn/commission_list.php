@@ -799,6 +799,11 @@ function pg_commission_status_event($row, $status)
  * save that keeps the status writes the user and the time and announces
  * nothing.
  *
+ * A commission paid out before the shop moved to another base currency
+ * (base_move_past.php) keeps the figure it was paid at only while it is
+ * Paid: the save that gives it any other status converts the amount at the
+ * rate of every move since and writes a Site Log line with both figures.
+ *
  * The read, the write and the event's queueing run in one transaction with
  * the row locked (SELECT ... FOR UPDATE), so a second save waits for the
  * first, reads the status it left and queues its event after it: the queue
@@ -815,7 +820,8 @@ function pg_commission_status_event($row, $status)
  *                             (not a stored status), 'not_found', 'referral'
  *                             (a referral's row follows its order), 'query'
  *                             (a query failed) or 'changed' (other saves
- *                             kept moving the status: reload and retry);
+ *                             kept moving the status, or a move to another
+ *                             base currency is just opened: reload and retry);
  *                             '' on success
  * @return string|false the status before the save, or false
  */
@@ -853,21 +859,47 @@ function pg_commission_status_save($id, $status, $user_id, &$error = null)
             return false;
         }
 
+        // Which moves the shop has been through, as the database stands: the
+        // request may have begun before the last one.
+        $move = pg_base_move_past_now();
+
+        if ($move === false) {
+            db("ROLLBACK");
+            pg_base_move_orphan_drop();
+
+            continue;
+        }
+
+        $past = pg_base_move_past_commission($row, $move);
+
         // Saved again as paid, a commission paid out before a move to another
         // base currency keeps its time: it says which base the figure is in.
-        if (((string) $row['status'] === $status) && pg_base_move_past_commission($row, pg_base_move_past())) {
+        if ($past && ($status === 'paid')) {
             db("ROLLBACK");
 
             return (string) $row['status'];
         }
 
+        $written = $row;
+        $amount_sql = '';
+
+        if ($past) {
+            $written['amount'] = pg_base_move_past_commission_base($row, $move);
+            $amount_sql = "amount = '" . (int) $written['amount'] . "',";
+        }
+
+        // Later than the last move, also in its very second: an amount
+        // written now is in today's base.
+        $time_sql = ($move === null) ? 'UNIX_TIMESTAMP()' : 'GREATEST(UNIX_TIMESTAMP(), ' . ((int) $move['at'] + 1) . ')';
+
         $result = db_q(
             "UPDATE commissions
             SET
                 status = ?,
+                " . $amount_sql . "
                 " . $cancel_marker_sql . "
                 last_modified_user_id = ?,
-                last_modified_timestamp = UNIX_TIMESTAMP()
+                last_modified_timestamp = " . $time_sql . "
             WHERE id = ? AND status = ?",
             array($status, (string) (int) $user_id, (string) (int) $id, (string) $row['status']));
 
@@ -889,8 +921,12 @@ function pg_commission_status_save($id, $status, $user_id, &$error = null)
         if (mysqli_affected_rows(db::$con) > 0) {
             // Queued while the row is still locked: the next save's event
             // gets a later queue number.
-            pg_announce('commission.status_changed', pg_commission_status_event($row, $status));
+            pg_announce('commission.status_changed', pg_commission_status_event($written, $status));
             db("COMMIT");
+
+            if ($past) {
+                log_activity(pg_base_move_past_commission_log($row, $move), (string) db_value("SELECT user_username FROM user WHERE user_id = '" . (int) $user_id . "'"));
+            }
 
             return (string) $row['status'];
         }

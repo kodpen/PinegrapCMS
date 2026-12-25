@@ -3719,7 +3719,7 @@ function api_schema() {
 			'returns' => 'Commission',
 			'summary' => 'Set a commission\'s status',
 			'description' => 'The move the commissions screen makes: pending, payable, ineligible or paid, nothing else changes. Paying the affiliate happens outside the site; set paid once it has. The mark an order\'s cancellation left on the commission is cleared, so restoring the order no longer gives the status back. A referral\'s row (kind referral) is refused: its order sets it. A status that moved is announced as commission.status_changed; the same status again writes who and when and announces nothing. PATCH is accepted as well; on an IIS server send POST.',
-			'details' => '409 commission_changed when other saves kept moving the status meanwhile: read the commission again and retry.',
+			'details' => '409 commission_changed when other saves kept moving the status meanwhile: read the commission again and retry. A commission paid before the store moved to another base currency has its amount converted when it leaves paid, to the figure this object already answers.',
 			'params'  => array(
 				array('name' => 'id',     'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'status', 'in' => 'body', 'type' => 'enum', 'values' => array('pending', 'payable', 'ineligible', 'paid'), 'required' => true, 'description' => 'The status to set.')
