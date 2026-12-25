@@ -2714,6 +2714,61 @@ function pg_shipping_zones_shared(array $destination_zones, array $product_zones
 }
 
 /**
+ * The question of pg_product_shipping_zone_ids(), in one place:
+ * pg_product_shipping_zones_keep() answers it ahead. Pure.
+ */
+function pg_product_shipping_zones_sql($product_id)
+{
+    return "SELECT zone_id FROM products_zones_xref WHERE product_id = '" . (int) $product_id . "'";
+}
+
+/**
+ * The shipping zones a product may go to.
+ *
+ * @param int $product_id
+ * @return array zone ids
+ */
+function pg_product_shipping_zone_ids($product_id)
+{
+    return db_values(pg_product_shipping_zones_sql($product_id));
+}
+
+/**
+ * Reads the shipping zones of several products in one query, so that
+ * pg_product_shipping_zone_ids() asks nothing for them while the page is
+ * drawn (pg_db_keeping()). Outside it nothing is read.
+ *
+ * @param array $product_ids
+ */
+function pg_product_shipping_zones_keep($product_ids)
+{
+    if (!pg_db_is_keeping()) {
+        return;
+    }
+
+    $zones = array();
+
+    foreach ($product_ids as $product_id) {
+        if (((int) $product_id > 0) && (pg_db_kept_answer('db_values', pg_product_shipping_zones_sql($product_id)) === null)) {
+            $zones[(int) $product_id] = array();
+        }
+    }
+
+    if (count($zones) < 2) {
+        return;
+    }
+
+    foreach (db_items("SELECT product_id, zone_id FROM products_zones_xref WHERE product_id IN (" . implode(',', array_keys($zones)) . ")") as $row) {
+        $zones[(int) $row['product_id']][] = $row['zone_id'];
+    }
+
+    foreach ($zones as $product_id => $zone_ids) {
+        pg_db_keep('db_values', pg_product_shipping_zones_sql($product_id), $zone_ids);
+    }
+}
+
+
+/**
  * The shipping zones a recipient's cart lines may be sent by to an address,
  * the first one being the one that is charged
  * (pg_shipping_zones_shared()).
@@ -2737,22 +2792,12 @@ function get_valid_zones($ship_to_id, $country_code, $state_code)
     while ($row = mysqli_fetch_assoc($result)) {
         $order_items[] = $row['product_id'];
     }
-    $zones_for_order_items = array();
-    // loop through all order items
-    foreach ($order_items as $product_id) {
-        $zones_for_order_item = array();
-        // get all allowed zones for this order item
-        $query = "SELECT zone_id
+    // get all allowed zones for each order item, read once for all of them
+    $zones_for_order_items = pg_db_keeping(function () use ($order_items) {
+        pg_product_shipping_zones_keep($order_items);
 
-                 FROM products_zones_xref
-
-                 WHERE product_id = ?";
-        $result = db_q($query, array((string) $product_id)) or output_error(lang('Query failed.'));
-        while ($row = mysqli_fetch_assoc($result)) {
-            $zones_for_order_item[] = $row['zone_id'];
-        }
-        $zones_for_order_items[] = $zones_for_order_item;
-    }
+        return array_map('pg_product_shipping_zone_ids', $order_items);
+    });
 
     return pg_shipping_zones_shared(get_valid_zones_for_destination($country_code, $state_code), $zones_for_order_items);
 }
@@ -2782,17 +2827,7 @@ function get_valid_zones_for_destination($country_code, $state_code)
  */
 function validate_product_for_destination($product_id, $country_code, $state_code)
 {
-    $query = "SELECT zone_id
-
-             FROM products_zones_xref
-
-             WHERE product_id = ?";
-    $result = db_q($query, array((string) $product_id)) or output_error(lang('Query failed.'));
-    $zones = array();
-
-    while ($row = mysqli_fetch_assoc($result)) {
-        $zones[] = (int) $row['zone_id'];
-    }
+    $zones = array_map('intval', pg_product_shipping_zone_ids($product_id));
 
     if (!$zones) {
         return false;
@@ -3076,9 +3111,8 @@ function get_order_subtotal()
         return 0;
     }
     $query = "SELECT price, quantity FROM order_items WHERE order_id = ?" . pg_order_item_active_sql();
-    $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error(lang('Query failed.'));
     $order_subtotal = 0;
-    while ($row = mysqli_fetch_assoc($result)) {
+    foreach (db_q_rows($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) as $row) {
         $order_subtotal += $row['price'] * $row['quantity'];
     }
     return $order_subtotal;
@@ -8104,13 +8138,13 @@ function validate_offer($offer_id, $ship_to_id = 0, $subtotal = '')
             AND (offers.start_date <= CURRENT_DATE())
 
             AND (CURRENT_DATE() <= offers.end_date)";
-    $result = db_q($query, array((string) $offer_id)) or output_error(lang('Query failed.'));
+    $rows = db_q_rows($query, array((string) $offer_id));
     // if an offer was not found, then the offer is not valid, so return false
-    if (mysqli_num_rows($result) == 0) {
+    if (!$rows) {
         return false;
     }
     // The required subtotal in the cart's currency.
-    $row = pg_market_cart_offer_row(mysqli_fetch_assoc($result));
+    $row = pg_market_cart_offer_row($rows[0]);
     $scope = $row['scope'];
     // Conditions that live outside the offer_rules row are checked before
     // anything else: an offer with no rule at all is otherwise valid for
@@ -8231,11 +8265,10 @@ function get_offer_code_for_special_offer_code($special_offer_code)
 {
     $offer_code = '';
     $query = "SELECT code FROM offers WHERE code = ?";
-    $result = db_q($query, array((string) $special_offer_code)) or output_error(lang('Query failed.'));
+    $rows = db_q_rows($query, array((string) $special_offer_code));
     // If an offer was found, use that code.
-    if (mysqli_num_rows($result) > 0) {
-        $row = mysqli_fetch_assoc($result);
-        $offer_code = $row['code'];
+    if ($rows) {
+        $offer_code = $rows[0]['code'];
         // Otherwise an offer was not found, so check if there is an active key code.
     } else {
         $offer_code = db_value("SELECT offers.code
@@ -10009,11 +10042,10 @@ function get_best_shipping_discount_offer($ship_to_id, $shipping_method_id)
 {
     // get special offer code that shopper might have entered
     $query = "SELECT special_offer_code FROM orders WHERE id = ?";
-    $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error(lang('Query failed.'));
-    $row = mysqli_fetch_assoc($result);
+    $rows = db_q_rows($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? '')));
 
-    // $row is null when there is no order in the session yet.
-    $special_offer_code = isset($row['special_offer_code']) ? $row['special_offer_code'] : '';
+    // No row when there is no order in the session yet.
+    $special_offer_code = isset($rows[0]['special_offer_code']) ? $rows[0]['special_offer_code'] : '';
     $offer_code = '';
     // if there is a special offer code for this order, then get offer code because the special offer code might just be a key code
     if ($special_offer_code != '') {
@@ -10041,11 +10073,7 @@ function get_best_shipping_discount_offer($ship_to_id, $shipping_method_id)
             AND ((offers.require_code = 0) OR (offers.code = ?))
 
         ORDER BY offers.code ASC";
-    $result = db_q($query, array((string) $offer_code)) or output_error(lang('Query failed.'));
-    $offers = array();
-    while ($row = mysqli_fetch_assoc($result)) {
-        $offers[] = $row;
-    }
+    $offers = db_q_rows($query, array((string) $offer_code));
     // prepare to get best offers (including non-competing offers and competing offers that are the best offer)
     // competing offers are offers that share the same code but where only the best offer will be applied
     $best_offers = array();
@@ -10113,11 +10141,7 @@ function get_best_shipping_discount_offer($ship_to_id, $shipping_method_id)
                     AND (offer_actions.discount_shipping_percentage != '0')
 
                     AND (offer_actions_shipping_methods_xref.shipping_method_id = ?)";
-            $result = db_q($query, array((string) $offer['id'], (string) $shipping_method_id)) or output_error(lang('Query failed.'));
-            $offer_actions = array();
-            while ($row = mysqli_fetch_assoc($result)) {
-                $offer_actions[] = $row;
-            }
+            $offer_actions = db_q_rows($query, array((string) $offer['id'], (string) $shipping_method_id));
             // loop through the offer actions in order to find the best shipping discount
             foreach ($offer_actions as $offer_action) {
                 // if this offer provides the best shipping discount so far then remember that
@@ -10145,11 +10169,10 @@ function check_if_active_shipping_discount_offer_exists()
 {
     // get special offer code that shopper might have entered
     $query = "SELECT special_offer_code FROM orders WHERE id = ?";
-    $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error(lang('Query failed.'));
-    $row = mysqli_fetch_assoc($result);
+    $rows = db_q_rows($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? '')));
 
-    // $row is null when there is no order in the session yet.
-    $special_offer_code = isset($row['special_offer_code']) ? $row['special_offer_code'] : '';
+    // No row when there is no order in the session yet.
+    $special_offer_code = isset($rows[0]['special_offer_code']) ? $rows[0]['special_offer_code'] : '';
     $offer_code = '';
     // if there is a special offer code for this order, then get offer code because the special offer code might just be a key code
     if ($special_offer_code != '') {

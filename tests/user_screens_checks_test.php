@@ -71,7 +71,7 @@ function test_user_form_expiry_problems()
 	pg_assert_same(array('shop'), $problems['past'], 'the date already gone');
 
 	$edit = pg_user_form_expiry_problems(array('edit_9' => '1', 'view_9' => '1', 'view_9_expiration_date' => 'x'), $folders, '2026-11-02');
-	pg_assert_same(array('invalid' => array(), 'past' => array()), $edit, 'edit rights carry no date');
+	pg_assert_same(array('invalid' => array(), 'past' => array(), 'refused' => array()), $edit, 'edit rights carry no date');
 }
 
 function test_user_screens_check_expiry_dates()
