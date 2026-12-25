@@ -11174,7 +11174,6 @@
     "This consultation request could not be found, or it is not yours to see.": "Cette demande de consultation est introuvable, ou vous ne pouvez pas la voir.",
     "This consultation request was not found.": "Cette demande de consultation est introuvable.",
     "This contact already has an account; this is it.": "Ce contact a déjà un compte ; le voici.",
-    "This contact belongs to a user account and is not deleted from here.": "Ce contact appartient à un compte utilisateur et ne se supprime pas ici.",
     "This contact belongs to a user account and is not deleted through the API.": "Ce contact appartient à un compte utilisateur et ne se supprime pas via l’API.",
     "This contact group holds {var:1} contacts. Take them out first (POST /contact-groups/{var:2}/members with remove), as the contact group screen asks.": "Ce groupe de contacts contient {var:1} contacts. Sortez-les d’abord (POST /contact-groups/{var:2}/members avec remove), comme le demande l’écran du groupe.",
     "This contact group holds {var:1} contacts. Take them out first on the contact screen.": "Ce groupe de contacts contient {var:1} contacts. Sortez-les d’abord sur l’écran des contacts.",

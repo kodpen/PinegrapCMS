@@ -305,7 +305,8 @@ function pg_booking_day_ranges($staff, $day, $policy)
  * @param int    $now     unix time
  * @param array  $policy  zone (default: the PHP zone), lead_minutes (0),
  *                        horizon_days (0: none), step_minutes, holidays (list
- *                        of 'YYYY-MM-DD')
+ *                        of 'YYYY-MM-DD'), starts (unix starts asked for
+ *                        beside the steps: a booking's own time)
  * @return int[] unix start times, ascending
  */
 function pg_booking_slots($service, $staff, $day, $busy, $now, $policy)
@@ -352,7 +353,21 @@ function pg_booking_slots($service, $staff, $day, $busy, $now, $policy)
             }
         }
 
+        $candidates = array();
+
         for ($start = $from; ($start < $day_end) && (pg_booking_end_at($start, $length, $zone) <= $until); $start += $step * 60) {
+            $candidates[] = $start;
+        }
+
+        foreach ((isset($policy['starts']) && is_array($policy['starts'])) ? $policy['starts'] : array() as $start) {
+            $start = (int) $start;
+
+            if (($start >= $from) && ($start < $day_end) && (pg_booking_end_at($start, $length, $zone) <= $until) && !in_array($start, $candidates, true)) {
+                $candidates[] = $start;
+            }
+        }
+
+        foreach ($candidates as $start) {
 
             if (($start < $earliest) || (($latest !== null) && ($start > $latest))) {
                 continue;
