@@ -2141,7 +2141,10 @@ function ws_ai_quota_step_end($row, $state, $problem)
     }
 
     if ($problem === 'busy') {
-        db("UPDATE ws_ai_requests SET ai_attempts = GREATEST(ai_attempts - 1, 0) WHERE id = '" . (int) $row['id'] . "'");
+        // The count can be back at 0 by now: editing the request during the
+        // call starts it over (ws_edit_hold_release()). An unsigned column less one
+        // fails the query below zero, so it is asked first.
+        db("UPDATE ws_ai_requests SET ai_attempts = IF(ai_attempts > 0, ai_attempts - 1, 0) WHERE id = '" . (int) $row['id'] . "'");
         return 'held';
     }
 

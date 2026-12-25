@@ -17,6 +17,9 @@ module: job_parts
 - Kept in `data/temp/job_stop.json` (`stop`, `cleared`, `logged`), under `flock()`. No request data: the site log line has no URL, IP or account. No schema change.
 - `pg_job_parts_done()`, after the last part and before the dispatched job, marks the stop point past (`cleared`). A dispatched job's exit is not the general job's stop.
 
+## Does a failed query count as thrown?
+- No: `db()` ends the process through `output_error()`, so the part's catch never sees it. No tick skips the part a former one stopped in: the parts behind it wait until that query works again (#20994, tried on MySQL 8.0.46).
+
 ## When is a failure written to the site log?
 - Once per distinct failure (`pg_job_stop_key()`: part, type, file, line, message) a day (`PG_JOB_STOP_RELOG`), thrown or fatal; the 20 newest keys are kept. PHP's own fatal line (`pg_error_shutdown()`) is still written as before.
 
