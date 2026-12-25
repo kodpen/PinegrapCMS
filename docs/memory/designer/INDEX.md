@@ -322,6 +322,7 @@
 - design-live-pictures.md: Live pictures of templates and designs (the real page in a scaled, script-free frame): the box, the frame queue (two at a time), the template still's browser cache, the preview address [decision: decisions-made-product-198.md, decisions-made-product-35.md]
 - design-preview-address.md: design_preview.php, the panel's preview address: a template page, its tour, or a visual design page as a first-time visitor sees it; who may open it, what is left out, caching [decision: decisions-made-product-35.md]
 - design-style-guide-model.md: The style guide sheet's model (SG1, 2026.11.0): variables, the stylesheet's text styles and shared components in, the six blocks out; the contrast pairs; what it leaves to the drawing
+- design-template-account-bookings.md: My Account of every shipped template with the booking widget lists the visitor's online bookings (section `bookings`), apart from the template's own requests; the test that asks it of a new template
 - design-template-account-words.md: Shipped design templates name signing in and signing up with the account widgets' own words (Log In, Sign Up) in the account bar and the page titles; the test over all templates
 - design-template-ads-and-queue.md: A design template's sample ad region with its ads (ad_regions) and closed walk-in queue place (queue_places): keys, placeholders, who gets them, a queue link left out
 - design-template-answer-mail.md: Why a design template has two comment e-mail pages: email_reply says "We have answered your message" to the customer of a request or conversation, email_comment tells the followers of an open page
@@ -1547,7 +1548,7 @@
 - record-write-publish.md: "Publish" in the Preview's record foot bar (RW4 of record-write-on-page, #13730): who sees it, the save before it, the record's own Complete rule it runs, the "Draft" pills
 - record-write-site-link.md: The site's link into the designer on a record (RW6 of writing a record on its page): the designer address, ?record= opening the record with "Edit content here" on, who gets the link [decision: here]
 - record-write-warnings.md: The Preview side panel's "Warnings for this post" (RW5 of record-write-on-page): what is checked, on which values, the words, when it rechecks, what a click marks
-- reference-choices-for-visitors.md: A form's reference field offers a visitor the records the site shows them: which record views count, which screens ask, what a stored choice does, where a record's title is printed
+- reference-choices-for-visitors.md: A form's reference field offers a visitor the records the site shows them: which record views count, the sign-in line, System Status "Form Choices", a stored choice, printed titles
 - reference-label-by-id.md: How the name of a stored product or page answer is read (Submitted Forms, a form's Summary, feed categories, articleSection): by its id, so also beyond the newest 500; what stays an id
 - region-node-to-widget.md: "Make designable" on a classic menu, menu sequence, ad or tag cloud region node: the widget kind and setting per type, where the widget goes, what stays the same.
 - release-bundle-carried-over.md: "I have carried the changes over" on a "Changed since" page of a release bundle: who changed what since the copy, the state the answer is for, its history line, a planned time held back

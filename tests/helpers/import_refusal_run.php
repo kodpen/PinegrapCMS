@@ -1,0 +1,205 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Runs the three importers' own question about an address that answered
+ * before against an in-memory SQLite copy of the tables it reads: the shop
+ * import writes its contacts, the rows of Import Contacts and Import Users are
+ * asked through the function both screens call. A process of its own, because
+ * the test runner has the real db(). Prints one JSON object the tests of
+ * tests/import_refusal_test.php read.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (PHP_SAPI !== 'cli') {
+	exit;
+}
+
+// A notice of a newer PHP must not stand before the JSON.
+error_reporting(E_ALL & ~E_DEPRECATED);
+define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
+define('ENCRYPTION_KEY', 'a key of the tests');
+define('ECOMMERCE', true);
+define('PATH', '/');
+
+$pdo = new PDO('sqlite::memory:');
+$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+
+foreach (array(
+	'contacts (id INTEGER PRIMARY KEY AUTOINCREMENT, first_name, last_name, email_address, company, business_address_1, business_address_2, business_city, business_state, business_country, business_zip_code, business_phone, mobile_phone, description, opt_in INTEGER, opt_in_unasked INTEGER, user, timestamp)',
+	'consent_log (id INTEGER PRIMARY KEY, created_at INTEGER, person_token, user_id INTEGER, contact_id INTEGER, channel, purpose, status, source, ip, user_agent)',
+	'audit_log (id INTEGER PRIMARY KEY, created_at INTEGER, source, action, entity_type, entity_id INTEGER, label, before_json, after_json)',
+) as $table) {
+	$pdo->exec('CREATE TABLE ' . $table);
+}
+
+// SQLite has no INSERT ... SET: the same row as columns and values. The
+// values written here hold no comma.
+function pg_test_statement($sql)
+{
+	$sql = str_replace('UNIX_TIMESTAMP()', "'1'", $sql);
+
+	if (!preg_match('/^\s*(INSERT INTO \w+)\s+SET\s+(.*)$/s', $sql, $parts)) {
+		return $sql;
+	}
+
+	$columns = array();
+
+	foreach (explode(',', $parts[2]) as $pair) {
+		list($column, $value) = explode('=', $pair, 2);
+		$columns[trim($column)] = trim($value);
+	}
+
+	return $parts[1] . ' (' . implode(', ', array_keys($columns)) . ') VALUES (' . implode(', ', $columns) . ')';
+}
+
+function db_q($sql, $params = array())
+{
+	global $pdo;
+
+	$query = $pdo->prepare(pg_test_statement($sql));
+	$query->execute(array_values($params));
+
+	return $query;
+}
+function db($sql) { return db_q($sql); }
+function db_items($sql) { return (strpos($sql, 'SHOW COLUMNS') === 0) ? array() : db_q($sql)->fetchAll(PDO::FETCH_ASSOC); }
+function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
+function db_value($sql) { $row = db_q($sql)->fetch(PDO::FETCH_NUM); return $row ? $row[0] : ''; }
+function insert_id() { global $pdo; return (int) $pdo->lastInsertId(); }
+function e($value) { return str_replace("'", "''", (string) $value); }
+function lang($text) { return is_array($text) ? strtr($text['string'], array_combine(array('{var:1}', '{var:2}', '{var:3}'), array_pad(array_values($text['vars']), 3, ''))) : $text; }
+function pg_format_number($number, $decimals) { return number_format($number, $decimals); }
+function pg_schema_has($table, $column = '') { return true; }
+function pg_audit_created_rows($ids) { return array(); }
+function pg_audit_record_many($action, $table, $rows) { }
+function pg_import_column_lengths($rows) { return array(); }
+function pg_contact_of_address($address) { return ($address === '') ? 0 : (int) db_value("SELECT id FROM contacts WHERE email_address = '" . e($address) . "' ORDER BY id LIMIT 1"); }
+function pg_contact_import_joins_add($joins, $contact_id, $group_ids) { return $joins; }
+
+// Functions of modules that need the whole site, taken out of them.
+foreach (array(
+	'includes/fn/consent.php' => array('pg_consent_category_letters'),
+	'includes/fn/privacy.php' => array('pg_privacy_normalize_email', 'pg_privacy_person_token', 'pg_privacy_is_person_token', 'pg_privacy_erase_audit_entry', 'pg_consent_contact_opt_in', 'pg_consent_log_purposes', 'pg_consent_log_purpose_valid', 'pg_consent_log_statuses', 'pg_consent_log_sources', 'pg_consent_log_row', 'pg_consent_log_ready', 'pg_consent_log_record'),
+	'includes/fn/audit.php' => array('pg_audit_ready', 'pg_audit_limits', 'pg_audit_json_flags', 'pg_audit_json', 'pg_audit_value', 'pg_audit_diff', 'pg_audit_secret_key', 'pg_audit_compact', 'pg_audit_json_text', 'pg_audit_redact', 'pg_audit_row'),
+	'includes/fn/contact_import.php' => array('pg_contact_import_opt_in', 'pg_contact_import_row_opt_in', 'pg_contact_import_hold_refusal'),
+	'includes/fn/core.php' => array('pg_csv_formula_starts', 'pg_csv_formula_unguard'),
+	'includes/fn/list_paging.php' => array('pg_list_search_fold', 'pg_list_search_bare'),
+	'includes/fn/importers.php' => array('pg_import_report_count', 'pg_import_report_counted'),
+) as $file => $names) {
+	$source = str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file));
+
+	foreach ($names as $name) {
+		if (preg_match('/^function ' . $name . '\(.*?^}/ms', $source, $found)) {
+			eval(str_replace('mysqli_insert_id(db::$con)', 'insert_id()', $found[0]));
+		}
+	}
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/authentication.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/unspaced_text.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/software_languages.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_unasked.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms.php');
+eval('?>' . str_replace('mysqli_insert_id(db::$con)', 'insert_id()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/import/write_contact.php')));
+pg_sms_site_country('GB');
+
+// What happened to an address before, a second apart. $clock[0] is the time.
+$clock = array(1000);
+
+function pg_test_said($address, $status, $source, $contact_id, $channel = 'email')
+{
+	global $clock;
+
+	pg_consent_log_record(array('channel' => $channel, 'purpose' => 'marketing', 'status' => $status, 'source' => $source, 'email' => $address, 'contact_id' => $contact_id, 'created_at' => ++$clock[0], 'ip' => '', 'user_agent' => ''));
+}
+
+function pg_test_trail($action, $type, $id, $before, $after, $label, $source = 'panel')
+{
+	global $clock;
+
+	$row = array('source' => $source) + pg_audit_row($action, $type, $id, $before, $after, $label, ++$clock[0]);
+	db_q("INSERT INTO audit_log (" . implode(', ', array_keys($row)) . ") VALUES (" . implode(', ', array_fill(0, count($row), '?')) . ")", $row);
+}
+
+function pg_test_staff($address, $was, $now, $source = 'panel')
+{
+	pg_test_trail('update', 'contact', 50, array('opt_in' => $was, 'opt_in_unasked' => 0), array('opt_in' => $now, 'opt_in_unasked' => 0), $address, $source);
+}
+
+function pg_test_erase(array $addresses, array $shared = array())
+{
+	$tokens = array_map('pg_privacy_person_token', $addresses);
+	pg_test_trail('erase', 'person', 0, array(), pg_privacy_erase_audit_entry(array('tokens' => $tokens, 'user_ids' => array(), 'contact_ids' => array(50)), array(), 1, array_map('pg_privacy_person_token', $shared)), '');
+}
+
+// Contact 50 is gone in every case; contact 60 is on file.
+db("INSERT INTO contacts (id, email_address, opt_in, opt_in_unasked) VALUES (60, 'moved@example.com', 1, 0)");
+
+$cases = array(
+	'nothing' => function ($a) { },
+	'unsubscribed' => function ($a) { pg_test_said($a, 'granted', 'signup', 50); pg_test_said($a, 'refused', 'unsubscribe', 50); },
+	'complaint' => function ($a) { pg_test_said($a, 'refused', 'complaint', 50); },
+	'came_back' => function ($a) { pg_test_said($a, 'refused', 'unsubscribe', 50); pg_test_said($a, 'granted', 'account', 50); },
+	'file_no' => function ($a) { pg_test_said($a, 'refused', 'import', 50); },
+	'file_no_on_file' => function ($a) { pg_test_said($a, 'refused', 'import', 60); },
+	'own_then_file_no' => function ($a) { pg_test_said($a, 'refused', 'unsubscribe', 50); pg_test_said($a, 'refused', 'import', 51); },
+	'own_then_file_yes' => function ($a) { pg_test_said($a, 'refused', 'unsubscribe', 50); pg_test_said($a, 'granted', 'import', 51); },
+	'yes_then_file_no' => function ($a) { pg_test_said($a, 'granted', 'signup', 50); pg_test_said($a, 'refused', 'import', 50); },
+	'pending' => function ($a) { pg_test_said($a, 'refused', 'unsubscribe', 50); pg_test_said($a, 'pending', 'form', 50); },
+	'staff_no' => function ($a) { pg_test_staff($a, 1, 0); },
+	'staff_no_unasked' => function ($a) { pg_test_trail('update', 'contact', 50, array('opt_in' => 0, 'opt_in_unasked' => 1), array('opt_in' => 0, 'opt_in_unasked' => 0), $a); },
+	'staff_mark_back' => function ($a) { pg_test_trail('update', 'contact', 50, array('opt_in' => 1, 'opt_in_unasked' => 0), array('opt_in' => 0, 'opt_in_unasked' => 1), $a); },
+	'staff_no_api' => function ($a) { pg_test_staff($a, 1, 0, 'api'); },
+	'staff_yes_after' => function ($a) { pg_test_said($a, 'refused', 'unsubscribe', 50); pg_test_staff($a, 0, 1); },
+	'staff_then_person' => function ($a) { pg_test_staff($a, 1, 0); pg_test_said($a, 'granted', 'signup', 50); },
+	'staff_name_only' => function ($a) { pg_test_trail('update', 'contact', 50, array('first_name' => 'A'), array('first_name' => 'B'), $a); },
+	'erased' => function ($a) { pg_test_said($a, 'granted', 'signup', 50); pg_test_erase(array($a)); },
+	'erased_second' => function ($a) { pg_test_erase(array('first.' . $a, $a)); },
+	'erased_shared' => function ($a) { pg_test_erase(array('first.' . $a, $a), array($a)); },
+	'erased_file_yes' => function ($a) { pg_test_erase(array($a)); pg_test_said($a, 'granted', 'import', 51); },
+	'erased_signed_up' => function ($a) { pg_test_erase(array($a)); pg_test_said($a, 'granted', 'signup', 51); },
+	'other_channel' => function ($a) { pg_test_said($a, 'refused', 'message', 50, 'sms'); },
+	'sms_file_no' => function ($a) { pg_test_said($a, 'refused', 'import', 50, 'sms'); },
+	'sms_own_then_file_no' => function ($a) { pg_test_said($a, 'refused', 'message', 50, 'sms'); pg_test_said($a, 'refused', 'import', 51, 'sms'); },
+);
+
+foreach ($cases as $name => $before) {
+	$before($name . '@example.com');
+}
+
+$out = array('rows' => array(), 'shop' => array());
+$counted = array('lines' => array(), 'more' => 0);
+
+foreach (array_keys($cases) as $n => $name) {
+	// Written in capitals: the address is folded.
+	$address = strtoupper($name) . '@Example.com';
+	$opted_in = function ($has_column) use ($address) {
+		$row = pg_contact_import_hold_refusal(pg_contact_import_row_opt_in($has_column ? array('opt_in' => 'yes') : array(), '1'), $address, $has_column);
+
+		return ($row['values']['opt_in'] === '1') ? 'in' : ('out' . ($row['held'] ? '' : ' not counted') . (($row['values']['opt_in_unasked'] === '0') ? '' : ' unasked'));
+	};
+	$out['rows'][$name] = array('column' => $opted_in(true), 'switch' => $opted_in(false));
+
+	$last = (int) db_value('SELECT MAX(id) FROM consent_log');
+	$made = pg_import_write_contact(array('data' => array('first_name' => 'Ada', 'email_address' => $address, 'mobile_phone' => '+44791100' . (1000 + $n), 'opt_in' => true, 'sms_opt_in' => true)), array('user_id' => 1));
+	$counted = pg_import_report_count($counted, $made['counted']);
+	$out['shop'][$name] = array(
+		'contact' => implode(' ', db_item("SELECT opt_in, opt_in_unasked FROM contacts WHERE id = '" . $made['id'] . "'")),
+		'written' => array_column(db_items("SELECT channel || ' ' || status AS row FROM consent_log WHERE id > " . $last . " ORDER BY id"), 'row'),
+		'reason'  => $made['reason'],
+	);
+}
+
+$no = pg_contact_import_hold_refusal(pg_contact_import_row_opt_in(array('opt_in' => 'no'), ''), 'unsubscribed@example.com', true);
+$empty = pg_contact_import_hold_refusal(pg_contact_import_row_opt_in(array('opt_in' => ''), ''), 'unsubscribed@example.com', true);
+$bare = pg_contact_import_hold_refusal(pg_contact_import_row_opt_in(array('opt_in' => 'yes'), ''), '', true);
+$out['left'] = array($no['held'], $no['refused'], $empty['held'], $empty['values']['opt_in_unasked'], $bare['values']['opt_in']);
+$out['report'] = pg_import_report_counted(json_decode((string) json_encode($counted), true));
+
+echo json_encode($out);
