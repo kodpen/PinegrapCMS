@@ -159,13 +159,26 @@ function test_a_bank_line_of_a_passive_account_and_its_namesake()
 	));
 }
 
-function test_a_bank_line_that_names_a_customer_and_a_supplier_of_other_names()
+function test_a_bank_line_that_names_two_accounts_of_other_names()
 {
 	erp_bank_line_several_accounts_assert(array(
 		71 => array('account_id' => 7, 'grand_total' => 10000),
-		11 => array('account_id' => 1, 'grand_total' => 20000),
+		31 => array('account_id' => 3, 'grand_total' => 20000),
+		72 => array('account_id' => 7, 'grand_total' => 30000),
+		32 => array('account_id' => 3, 'grand_total' => 30000),
+		33 => array('account_id' => 3, 'grand_total' => 40000, 'direction' => 'purchase'),
+		61 => array('account_id' => 6, 'grand_total' => 50000),
+		11 => array('account_id' => 1, 'grand_total' => 60000),
 	), array(
-		'the longer name takes the line' => array('7/0', 'HOF WINKLER BERGMANN OBST', 20000),
+		'the invoice of the longer name' => array('7/71', 'HOF WINKLER BERGMANN OBST', 10000),
+		'the invoice of the shorter name' => array('3/31', 'HOF WINKLER BERGMANN OBST', 20000),
+		'an invoice of each' => array('0/0', 'HOF WINKLER BERGMANN OBST', 30000),
+		'money out' => array('3/33', 'HOF WINKLER BERGMANN OBST', -40000),
+		'the invoice of a passive one' => array('0/0', 'ALTE MUHLE BERGMANN OBST', 50000),
+		'the active one beside a passive one' => array('7/71', 'ALTE MUHLE BERGMANN OBST', 10000),
+		'a passive one keeps the money from the other' => array('0/0', 'ALTE MUHLE BERGMANN OBST', 70000),
+		'the invoice of an account not named' => array('0/0', 'HOF WINKLER BERGMANN OBST', 60000),
+		'three accounts, two of them of one name' => array('1/11', 'JOHANN HUBER BERGMANN OBST', 60000),
 		'a tax number goes before a name' => array('3/0', 'BERGMANN OBST ATU87654321', 10000),
 	));
 }

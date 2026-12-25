@@ -59,8 +59,9 @@ define('WS_QUICK_EDIT_STOCK_FIELD', 'quantity');
  * @param array  $field the catalogue's [kind, limit, label, column]
  * @param string $currency the currency a money field is in, '' for the shop's own
  * @return array name, kind, label, limit, values, labels, column; a money
- *               field counted in thousandths also has thousandths (the
- *               site's decimal mark and the sentence that tells the limit)
+ *               field also has decimal (the site's decimal mark) and, counted
+ *               in thousandths, thousandths (that mark and the sentence that
+ *               tells the limit)
  */
 function ws_quick_edit_field_meta($type, $name, $field, $currency = '')
 {
@@ -104,7 +105,11 @@ function ws_quick_edit_field_meta($type, $name, $field, $currency = '')
         'column' => ((string) $field[3] !== ''),
     );
 
-    // "1.250" is one and a quarter dinars in the box, not a thousand and more.
+    // Tells "1.250" from a thousand and more in the box.
+    if ($kind === 'money') {
+        $meta['decimal'] = pg_number_separators()['decimal'];
+    }
+
     if (($kind === 'money') && pg_currency_thousandths(($currency !== '') ? $currency : pg_shop_currency_code())) {
         $meta['thousandths'] = array('decimal' => pg_number_separators()['decimal'], 'note' => pg_currency_thousandths_note());
     }
@@ -183,6 +188,7 @@ function ws_quick_edit_js_strings()
         'qe_saved'       => lang('Saved.'),
         'qe_nothing'     => lang('Nothing changed.'),
         'qe_unread'      => ws_js_template('{var:1} cannot be read as it is typed.', 1),
+        'qe_decimals'    => ws_js_template('{var:1}: {var:2} has more than two decimals.', 2),
         'qe_stale'       => lang('The record changed meanwhile, so nothing was written.'),
         'qe_reload'      => lang('Load it again'),
         'qe_decision'    => lang('Keep it in this channel as a decision'),

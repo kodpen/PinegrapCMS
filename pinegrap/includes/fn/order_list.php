@@ -1380,9 +1380,15 @@ function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $sh
         // pg_units_to_send() in SQL: a line with no quantity typed has sent
         // none of its own; beside a parcel it went with it. The refunds are
         // read only for a line that is not sent in full. A unit refunded by
-        // lines that also came back as a return had been sent.
+        // lines that also came back as a return had been sent, as far as so
+        // many were; of a line given back whole either way nothing is left.
+        $back = $returns_known ? pg_order_line_returned_sql($line) : '0';
+        $refunded = pg_order_line_refunded_sql($line);
+
         return $line . ".quantity > " . $line . ".shipped_quantity" . ($notes_known
-            ? " AND " . $line . ".quantity" . ($returns_known ? " + " . pg_order_line_returned_sql($line) : '') . " > " . $line . ".shipped_quantity + " . pg_order_line_refunded_sql($line)
+            ? " AND " . $line . ".quantity > " . $refunded
+                . ($returns_known ? " AND " . $line . ".quantity > " . $back : '')
+                . " AND " . $line . ".quantity + " . $back . " > " . $line . ".shipped_quantity + " . $refunded
             : '');
     };
     $gone = pg_shipment_left_shop_sql('p', (bool) $status_ready);
@@ -1491,7 +1497,7 @@ function pg_order_line_shipped_units_sql($status_ready = null)
 /**
  * What pg_units_to_send() says is still to send of an order placed lately,
  * in SQL over the order_items row l of the query: the ordered units less
- * those sent and those refunded before they were sent. The dashboard sums
+ * those sent and those given back before they were sent. The dashboard sums
  * thousands of lines with it in one query.
  *
  * @param bool|null $status_ready  the parcel columns exist; null asks the schema
@@ -1512,6 +1518,8 @@ function pg_order_line_units_to_send_sql($status_ready = null, $refunds_known = 
     $returned = $returns_known ? pg_order_line_returned_sql() : '0';
 
     return "(CASE WHEN l.quantity <= " . $sent . " THEN 0"
+        . " WHEN l.quantity <= " . $refunded . " OR l.quantity <= " . $returned . " THEN 0"
+        . " WHEN " . $returned . " > " . $sent . " THEN l.quantity - (CASE WHEN " . $refunded . " > " . $returned . " THEN " . $refunded . " ELSE " . $returned . " END)"
         . " WHEN " . $refunded . " <= " . $returned . " THEN l.quantity - " . $sent
         . " WHEN l.quantity + " . $returned . " <= " . $sent . " + " . $refunded . " THEN 0"
         . " ELSE l.quantity + " . $returned . " - " . $sent . " - " . $refunded . " END)";

@@ -90,6 +90,10 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // rows, written after the config update.
     $legal_kvkk_text = null;
     $legal_kvkk_on = null;
+    // The note about a new template field is over once it is closed. A shop it
+    // says nothing to has met the field: its texts are the built-in ones, or
+    // have it, and a text it writes from here on is no reason to say it.
+    $legal_field_seen = (post_value('legal_field_seen') === '1') || !pg_legal_document_field_news_now();
 
     if (pg_schema_has('config', 'ecommerce_legal_documents')) {
         $legal_values = array();
@@ -198,6 +202,10 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         if (pg_lead_score_settings_rework($lead_score_before, $lead_score_text)) {
             pg_lead_score_rework_all();
         }
+    }
+
+    if ($legal_field_seen) {
+        pg_config_text_save(pg_legal_document_field_seen_name(), 'preorder_delivery');
     }
 
     if ($legal_kvkk_text !== null) {

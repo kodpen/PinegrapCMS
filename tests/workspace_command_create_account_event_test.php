@@ -63,20 +63,94 @@ function test_workspace_command_create_account_parse()
 {
 	pg_assert_same(
 		array('title' => 'Acme Ltd', 'tax_number' => '1234567890', 'email' => 'info@acme.com', 'phone' => ''),
-		ws_command_parse_account('Acme Ltd, 1234567890, info@acme.com'),
+		ws_command_parse_account('Acme Ltd, 1234567890, info@acme.com', 'TR'),
 		'name, tax number, e-mail'
 	);
 	pg_assert_same(
 		array('title' => 'Ada Lovelace', 'tax_number' => '', 'email' => 'ada@example.com', 'phone' => '0555 123 45 67'),
-		ws_command_parse_account('ada@example.com Ada Lovelace, 0555 123 45 67'),
+		ws_command_parse_account('ada@example.com Ada Lovelace, 0555 123 45 67', 'TR'),
 		'the e-mail first, a phone'
 	);
-	pg_assert_same('10000000146', ws_command_parse_account('Ada Lovelace, 10000000146')['tax_number'], 'an identity number');
-	pg_assert_same('', ws_command_parse_account('Ada Lovelace, 05551234567')['tax_number'], 'eleven digits from 0 are a phone');
-	pg_assert_same('05551234567', ws_command_parse_account('Ada Lovelace, 05551234567')['phone'], 'and read as one');
-	pg_assert_same('Acme, Istanbul', ws_command_parse_account('Acme, Istanbul')['title'], 'another part stays in the name');
-	pg_assert_same('1234567890', ws_command_parse_account('1234567890')['title'], 'the first part is always the name');
-	pg_assert_same(array('title' => '', 'tax_number' => '', 'email' => '', 'phone' => ''), ws_command_parse_account(''), 'nothing written');
+	pg_assert_same('10000000146', ws_command_parse_account('Ada Lovelace, 10000000146', 'TR')['tax_number'], 'an identity number');
+	pg_assert_same('', ws_command_parse_account('Ada Lovelace, 05551234567', 'TR')['tax_number'], 'eleven digits from 0 are a phone');
+	pg_assert_same('05551234567', ws_command_parse_account('Ada Lovelace, 05551234567', 'TR')['phone'], 'and read as one');
+	pg_assert_same('Acme, Istanbul', ws_command_parse_account('Acme, Istanbul', 'TR')['title'], 'another part stays in the name');
+	pg_assert_same('1234567890', ws_command_parse_account('1234567890', 'TR')['title'], 'the first part is always the name');
+	pg_assert_same(array('title' => '', 'tax_number' => '', 'email' => '', 'phone' => ''), ws_command_parse_account('', 'TR'), 'nothing written');
+}
+
+// Outside Turkey a tax number is a part no name and no phone looks like, or
+// one that names itself; digits alone are the phone.
+function test_workspace_command_create_account_parse_by_country()
+{
+	$cases = array(
+		// country, line, title, tax number, phone
+		array('DE', 'Acme GmbH, DE123456789', 'Acme GmbH', 'DE123456789', ''),
+		array('DE', 'Acme GmbH, DE 123 456 789, 030 1234567', 'Acme GmbH', 'DE 123 456 789', '030 1234567'),
+		array('DE', 'Acme GmbH, 030 1234567, USt-IdNr.: DE123456789', 'Acme GmbH', 'DE123456789', '030 1234567'),
+		array('DE', 'Acme GmbH, ATU12345678', 'Acme GmbH', 'ATU12345678', ''),
+		array('DE', 'Acme AG, CHE-123.456.789 MWST', 'Acme AG', 'CHE-123.456.789 MWST', ''),
+		array('FR', 'Acme SARL, FR12345678901', 'Acme SARL', 'FR12345678901', ''),
+		array('FR', 'Acme SARL, 01 23 45 67 89', 'Acme SARL', '', '01 23 45 67 89'),
+		array('ES', 'Acme SL, B12345678', 'Acme SL', 'B12345678', ''),
+		array('US', 'Acme Inc, 4155550100', 'Acme Inc', '', '4155550100'),
+		array('US', 'Acme Inc, 12-3456789, (415) 555-0100', 'Acme Inc', '12-3456789', '(415) 555-0100'),
+		array('US', 'Acme Inc, Tax ID: 12-3456789', 'Acme Inc', '12-3456789', ''),
+		array('US', 'Acme Inc, 415-555-0100, EIN 123456789', 'Acme Inc', '123456789', '415-555-0100'),
+		array('GB', 'Acme Ltd, GB 123 4567 89, 020 7946 0000', 'Acme Ltd', 'GB 123 4567 89', '020 7946 0000'),
+		array('GB', 'Acme Ltd, VAT 123456789', 'Acme Ltd', '123456789', ''),
+		array('GB', 'Acme Ltd, VAT No. 123456789', 'Acme Ltd', '123456789', ''),
+		array('GB', 'Acme Ltd, 123456789', 'Acme Ltd', '', '123456789'),
+		array('IN', 'Acme Pvt Ltd, 27AAPFU0939F1ZV, 98765 43210', 'Acme Pvt Ltd', '27AAPFU0939F1ZV', '98765 43210'),
+		array('IN', 'Acme Pvt Ltd, 9876543210', 'Acme Pvt Ltd', '', '9876543210'),
+		array('BR', 'Acme Ltda, 12.345.678/0001-95', 'Acme Ltda', '12.345.678/0001-95', ''),
+		array('', 'Acme, 1234567890', 'Acme', '', '1234567890'),
+		array('', 'Acme, DE123456789', 'Acme', 'DE123456789', ''),
+		// In doubt it stays in the name, where the card shows it.
+		array('US', 'Acme Inc, Unit 1234567', 'Acme Inc, Unit 1234567', '', ''),
+		array('US', 'Acme Inc, Delaware', 'Acme Inc, Delaware', '', ''),
+		array('GB', 'Acme, VAT Advisers 12345', 'Acme, VAT Advisers 12345', '', ''),
+		array('GB', 'Vatican 12345678, Tax 24', 'Vatican 12345678, Tax 24', '', ''),
+		array('DE', 'Acme GmbH, DE12345', 'Acme GmbH, DE12345', '', ''),
+		array('ES', 'Acme SL, T 1234567', 'Acme SL, T 1234567', '', ''),
+		// The first part is the name whatever it looks like; one number is kept.
+		array('DE', 'DE123456789', 'DE123456789', '', ''),
+		array('DE', 'Acme, DE123456789, ATU12345678', 'Acme, ATU12345678', 'DE123456789', ''),
+	);
+
+	// erp_tax_number_check()'s own pattern for a store outside Turkey.
+	preg_match("~preg_match\\('(/\\^[^']+/u)', \\\$typed\\)~", pg_test_function_source('erp_tax_number_check'), $found);
+	$holds = $found[1] ?? '';
+	pg_assert_true($holds !== '', 'the ERP\'s pattern is found');
+
+	foreach ($cases as $case) {
+		$parsed = ws_command_parse_account($case[1], $case[0], 'Tax number');
+		pg_assert_same(array($case[2], $case[3], $case[4]), array($parsed['title'], $parsed['tax_number'], $parsed['phone']), $case[0] . ': ' . $case[1]);
+
+		if ($parsed['tax_number'] !== '') {
+			pg_assert_true(strlen($parsed['tax_number']) <= 32, 'the account card holds ' . $parsed['tax_number']);
+			pg_assert_same(1, preg_match($holds, $parsed['tax_number']), 'the ERP takes the characters of ' . $parsed['tax_number']);
+		}
+	}
+
+	pg_assert_same('123456789', ws_command_parse_account('Acme GmbH, Vergi numarası: 123456789', 'DE', 'Vergi numarası')['tax_number'], 'the store\'s own word, in the reader\'s language');
+	pg_assert_same('1234567890', ws_command_parse_account('Acme Ltd, 1234567890', 'TR', 'VKN / TCKN')['tax_number'], 'Turkey reads digits');
+	pg_assert_same('Acme GmbH, DE123456789', ws_command_parse_account('Acme GmbH, DE123456789', 'TR')['title'], 'and nothing else');
+}
+
+// The example shows a number of the store's country, which the command reads
+// back as the tax number.
+function test_workspace_command_create_account_sample()
+{
+	pg_assert_same('1234567890', ws_command_account_sample('TR'), 'Turkey as before');
+
+	foreach (array('TR', 'DE', 'FR', 'AT', 'ES', 'US', 'GB', 'IN', 'JP', '') as $country) {
+		$parsed = ws_command_parse_account('Acme Ltd, ' . ws_command_account_sample($country) . ', info@acme.com', $country, 'Tax number');
+		pg_assert_same('Acme Ltd', $parsed['title'], $country . ': the name alone');
+		pg_assert_true($parsed['tax_number'] !== '', $country . ': its number is read');
+	}
+
+	pg_assert_contains('ws_command_parse_account($text, $country, $label)', pg_test_function_source('ws_command_account'), 'the command hands over the store\'s country');
 }
 
 // An event's line: a day and a time first, as /remind reads them; a day
@@ -222,7 +296,7 @@ function test_workspace_command_create_account_event_strip()
 
 	pg_assert_same(array('cari', 'account'), $lines['cari']['words'] ?? null, 'a line for cari');
 	pg_assert_same(array('name', 'tax_number', 'email'), array_column($lines['cari']['args'], 'name'), '<name>, <tax number>, <e-mail>');
-	pg_assert_same('/create account Acme Ltd, 1234567890, info@acme.com', $lines['cari']['example'], 'its example');
+	pg_assert_same('/create account Acme Ltd, ' . ws_command_account_sample(strtoupper(trim(pg_address_default_country()))) . ', info@acme.com', $lines['cari']['example'], 'its example');
 
 	pg_assert_same(array('etkinlik', 'event'), $lines['etkinlik']['words'] ?? null, 'a line for etkinlik');
 	pg_assert_same(array('day', 'time', 'name'), array_column($lines['etkinlik']['args'], 'name'), '<day> <time> <event name>');

@@ -82,6 +82,51 @@ function test_units_to_send_refunded()
 	pg_assert_same(array(array(0, 2, 1, true)), units_to_send_test_read(array(array('shipped_quantity' => 2, 'show_shipped_quantity' => 1, 'refunded' => 1, 'returned' => 1))), 'one that came back in a return had been sent');
 }
 
+// A bed whose frame stayed in the shop, refunded by a return of the whole
+// bed: what never left is not sent out after its money went back.
+function test_units_to_send_a_return_of_more_than_was_sent()
+{
+	pg_assert_same(array(array(3, 0, 0, true)), units_to_send_test_read(array(array('show_shipped_quantity' => 1, 'returned' => 3))), 'none had left: none is to send');
+	pg_assert_same(array(array(1, 1, 1, true)), units_to_send_test_read(array(array('shipped_quantity' => 1, 'show_shipped_quantity' => 1, 'returned' => 2))), 'the one that left, and one that had not');
+	pg_assert_same(array(array(2, 1, 0, true)), units_to_send_test_read(array(array('shipped_quantity' => 1, 'show_shipped_quantity' => 1, 'refunded' => 3, 'returned' => 2))), 'beside a refund by lines');
+	pg_assert_same(array(array(1, 1, 1, true)), units_to_send_test_read(array(array('shipped_quantity' => 1, 'show_shipped_quantity' => 1, 'refunded' => 1, 'returned' => 2))), 'a unit both name counts once');
+	pg_assert_same(array(array(0, 3, 0, true)), units_to_send_test_read(array(array('tracked' => true, 'returned' => 3))), 'all sent, all back');
+}
+
+// A return asked for before the parcel left, and one of a part of the line:
+// the units are read as they stand when the money has gone back.
+function test_units_to_send_a_return_beside_a_parcel_that_leaves()
+{
+	$line = array('show_shipped_quantity' => 1);
+
+	pg_assert_same(array(array(0, 0, 3, true)), units_to_send_test_read(array($line)), 'asked for, not refunded: all wait');
+	pg_assert_same(array(array(0, 2, 1, true)), units_to_send_test_read(array(array('shipped_quantity' => 2, 'returned' => 2) + $line)), 'the two left before the refund: they came back');
+	pg_assert_same(array(array(1, 0, 2, true)), units_to_send_test_read(array(array('returned' => 1) + $line)), 'one of three refunded unsent: two wait');
+}
+
+// The shelf, the lines that wait for stock, the order's deletion and the
+// delivery note count a unit given back unsent once.
+function test_units_to_send_given_back_unsent_counts_once()
+{
+	foreach (array('stock_count_held', 'stock_waiting', 'order_delete_stock') as $module) {
+		require_once PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php';
+	}
+
+	require_once PG_FUNCTIONS_DIR . '/includes/erp/waybill_units.php';
+
+	$lines = array(array('id' => 1, 'quantity' => 3, 'shipped_quantity' => 1, 'show_shipped_quantity' => 1, 'returned' => 2));
+	$units = pg_units_to_send(array('type' => 'online', 'order_date' => 1000), $lines, 1000, 90);
+
+	pg_assert_same(1, pg_stock_count_held_units(3, 1, $units[1]), 'the shelf holds the one still to send');
+	pg_assert_same(0, pg_stock_waiting_owed(3, 2, 1, $units[1]), 'the one here covers it, none is owed');
+	$state = erp_waybill_units_state(array(array('id' => 1, 'product_id' => 7, 'product_name' => 'Frame', 'short_description' => 'Frame', 'quantity' => 3)), $units, array());
+	pg_assert_same(2.0, (float) $state['total'], 'a note may list two of the three');
+
+	$row = array('item' => 1, 'each' => 1, 'inventory' => 1, 'stock_taken' => 3, 'asked' => 3);
+	pg_assert_same(2, pg_order_delete_stock_offer(array(array('settled' => 0) + $row), $units)['here'], 'nothing put back yet: the two that never left');
+	pg_assert_same(1, pg_order_delete_stock_offer(array(array('settled' => 2) + $row), $units)['here'], 'the return put two back: one is left to give');
+}
+
 // A line of 3 units with 2 refunded, its address having the given parcels.
 function units_to_send_test_parcels(array $parcels, array $line = array(), $days = 1)
 {

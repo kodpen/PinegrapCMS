@@ -282,14 +282,16 @@ function erp_order_profit_rate_amount($base, $rate)
 
 /**
  * A line's amount as charged, tax included: what a marketplace takes its
- * commission on.
+ * commission on. A line whose price holds its tax was charged its price.
  *
- * @param array $item  order_items row: price, quantity, tax_total
+ * @param array $item  order_items row: price, quantity, tax_total and the
+ *                     order's prices_include_tax (pg_line_include_tax_select_sql())
  * @return int
  */
 function erp_order_profit_line_gross($item)
 {
-    return (int) erp_line_total((int) ($item['price'] ?? 0), (float) ($item['quantity'] ?? 0)) + (int) ($item['tax_total'] ?? 0);
+    return (int) erp_line_total((int) ($item['price'] ?? 0), (float) ($item['quantity'] ?? 0))
+        + pg_order_tax_added($item['prices_include_tax'] ?? 0, (int) ($item['tax_total'] ?? 0));
 }
 
 /**
@@ -762,7 +764,7 @@ function erp_order_profit_input($order, $rates)
 {
     $order_id = (int) $order['id'];
 
-    $items = (array) db_items("SELECT order_items.id, order_items.product_id, order_items.quantity, order_items.price,
+    $items = (array) db_items("SELECT order_items.id, order_items.product_id, order_items.quantity, order_items.price" . pg_line_include_tax_select_sql() . ",
             order_items.tax_total, order_items.recurring_payment_period, order_items.recurring_start_date,
             products.start AS product_start
         FROM order_items

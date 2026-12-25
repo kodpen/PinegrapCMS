@@ -245,5 +245,5 @@ function test_order_campaign_mails_language_places()
 
 	pg_assert_contains("'fields'        => function () use (", pg_test_function_source('pg_shipment_delivered'), 'delivered');
 	pg_assert_contains("'fields'        => function () use (", pg_test_function_source('pg_review_request_start'), 'review request');
-	pg_assert_contains('$fields = function () use ($order, $shipped_ids) {', (string) file_get_contents(PG_FUNCTIONS_DIR . '/update_order.php'), 'shipped');
+	pg_assert_contains('$fields = function () use ($order, $shipped_ids, $order_new_numbers) {', (string) file_get_contents(PG_FUNCTIONS_DIR . '/update_order.php'), 'shipped');
 }

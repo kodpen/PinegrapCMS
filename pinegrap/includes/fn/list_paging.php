@@ -489,6 +489,21 @@ function pg_product_search_column_where($term, $column, $charset)
 }
 
 /**
+ * The text to look for whole: what stands between the quotes when all of it
+ * is put in quotes, straight or as a phone writes them, else the text as
+ * typed. A single mark (12") belongs to the text. Pure.
+ *
+ * @param string $query
+ * @return string
+ */
+function pg_list_search_phrase($query)
+{
+    return preg_match('/^\s*["\x{201C}-\x{201F}\x{00AB}](.*[^\s].*)["\x{201C}-\x{201F}\x{00BB}]\s*$/usD', (string) $query, $phrase)
+        ? trim($phrase[1])
+        : (string) $query;
+}
+
+/**
  * The words of a product search that are also looked for each on its own, so
  * "kapak büyük" finds "Kapak Contası Büyük". None for one word, a text in
  * quotes (a phrase) and more than eight words. Pure.
@@ -500,7 +515,7 @@ function pg_product_search_words($query)
 {
     $query = (string) $query;
 
-    if (strpos($query, '"') !== false) {
+    if ((strpos($query, '"') !== false) || (pg_list_search_phrase($query) !== $query)) {
         return array();
     }
 
@@ -536,7 +551,7 @@ function pg_product_search_words($query)
  */
 function pg_product_search_where($query, $columns, $charset)
 {
-    $where = pg_list_search_where(array((string) $query), $columns, array(), (string) $charset);
+    $where = pg_list_search_where(array(pg_list_search_phrase($query)), $columns, array(), (string) $charset);
     $words = pg_product_search_words($query);
 
     if (!$words) {

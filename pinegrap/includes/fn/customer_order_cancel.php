@@ -46,9 +46,11 @@ function pg_customer_order_cancel_answer($order_id, $now = null)
 
     $lines = pg_customer_order_cancel_lines($order_id);
 
-    $facts = pg_customer_order_cancel_facts((array) $order, $lines,
-        $goods_close ? (array) db_values("SELECT ship_to_id FROM shipping_tracking_numbers WHERE (order_id = '" . $order_id . "') AND (TRIM(number) != '')") : array(),
-        $goods_close);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+    $parcels = $goods_close ? pg_order_parcels_left($order_id) : array('left' => array(), 'label' => array());
+
+    $facts = pg_customer_order_cancel_facts((array) $order, $lines, array_column($parcels['left'], 'ship_to_id'), $goods_close);
+    $facts['label'] = $parcels['label'] !== array();
     $facts['booking'] = pg_customer_order_cancel_booking($order_id, $now);
     $facts['form_fee'] = pg_customer_order_cancel_form_fee($order_id);
     $facts['unread'] = ($facts['booking'] === null) && !$facts['form_fee']
@@ -64,12 +66,14 @@ function pg_customer_order_cancel_answer($order_id, $now = null)
  * Reasons, strictest first: booking (the order is a booking's deposit),
  * form_fee (a form's), used (a ticket was used, or a gift card spent), begun
  * (an event began), delivered (a file, a membership, a gift card or an
- * Email Page, given when the order was paid), shipped (a tracking number), handed_over (left
- * the shop without a parcel).
+ * Email Page, given when the order was paid), label_ready (a bought label
+ * whose parcel is still in the shop), shipped (a parcel that left),
+ * handed_over (left the shop without a parcel).
  *
  * @param array $facts pg_customer_order_cancel_facts(), with booking (null,
  *                     or its page's address, '' when it has none),
- *                     form_fee (bool) and unread (bool, its record is
+ *                     form_fee (bool), label (bool, a bought label waits:
+ *                     pg_order_parcels_left()) and unread (bool, its record is
  *                     missing: pg_customer_order_cancel_record_missing())
  * @param int   $now   unix time
  * @return array pg_customer_order_cancel_answer()
@@ -95,6 +99,7 @@ function pg_customer_order_cancel_decide(array $facts, $now)
     );
 
     if ($facts['goods_close']) {
+        $reasons['label_ready'] = function () use ($facts) { return !empty($facts['label']); };
         $reasons['shipped'] = function ($line) { return $line['shipped']; };
         $reasons['handed_over'] = function ($line) { return $line['handed_over']; };
     }
@@ -102,13 +107,18 @@ function pg_customer_order_cancel_decide(array $facts, $now)
     foreach ($reasons as $reason => $closes) {
         foreach ($facts['lines'] as $line) {
             if ($closes($line)) {
-                // A parcel of an order with one line is the order's.
-                return $closed($reason, (($reason === 'shipped') && (count($facts['lines']) < 2)) ? '' : (string) $line['name']);
+                // A label is the order's, and so is a parcel of an order with
+                // one line.
+                return $closed($reason, (($reason === 'label_ready') || (($reason === 'shipped') && (count($facts['lines']) < 2))) ? '' : (string) $line['name']);
             }
         }
     }
 
-    // A parcel whose address no line names any more.
+    // A label or a parcel whose address no line names any more.
+    if ($facts['goods_close'] && !empty($facts['label'])) {
+        return $closed('label_ready');
+    }
+
     if ($facts['goods_close'] && $facts['parcel']) {
         return $closed('shipped');
     }
@@ -123,8 +133,9 @@ function pg_customer_order_cancel_decide(array $facts, $now)
  *
  * @param array $order       type, paid (nothing is owed any more)
  * @param array $lines       pg_customer_order_cancel_lines()
- * @param array $parcels     the ship_to_id of each parcel with a tracking
- *                           number, 0 for one of the whole order
+ * @param array $parcels     the ship_to_id of each parcel that left
+ *                           (pg_order_parcels_left()), 0 for one of the
+ *                           whole order
  * @param bool  $goods_close whether goods that left the shop close the order
  *                           (ECOMMERCE_ORDER_CANCEL_UNTIL_SHIPPED)
  * @return array paid, parcel, goods_close, lines: name, used, begins (unix
@@ -377,6 +388,8 @@ function pg_customer_order_cancel_text(array $answer)
             return $named('This order can no longer be cancelled: "{var:1}" was delivered when the order was paid. Please contact the shop.');
         case 'handed_over':
             return $named('This order can no longer be cancelled: "{var:1}" has already been handed over. Please contact the shop.');
+        case 'label_ready':
+            return lang('The shipping label of this order is ready, so it can no longer be cancelled here. Please contact the shop.');
         case 'shipped':
             return ($answer['line'] !== '')
                 ? $named('This order can no longer be cancelled: "{var:1}" has already shipped. Please contact the shop.')

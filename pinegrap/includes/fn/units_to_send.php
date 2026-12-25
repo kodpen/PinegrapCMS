@@ -66,6 +66,48 @@ function pg_shipment_left_shop_sql($alias, $ready = null)
 }
 
 /**
+ * An order's numbered parcels by whether they left the shop: on 'left' the
+ * parcels that did, on 'label' those with a bought label that has not moved.
+ * A label on an address with units marked as shipped left: somebody said so.
+ * Pure.
+ *
+ * @param array $parcels rows as pg_shipment_left_shop() takes them, with
+ *                       marked (units of the address marked as shipped)
+ * @return array left, label: lists of the rows
+ */
+function pg_order_parcels_split(array $parcels)
+{
+    $out = array('left' => array(), 'label' => array());
+
+    foreach ($parcels as $parcel) {
+        if (trim((string) ($parcel['number'] ?? '')) === '') {
+            continue;
+        }
+
+        $out[(pg_shipment_left_shop($parcel) || ((int) ($parcel['marked'] ?? 0) > 0)) ? 'left' : 'label'][] = $parcel;
+    }
+
+    return $out;
+}
+
+/**
+ * pg_order_parcels_split() of a stored order.
+ *
+ * @param int $order_id
+ * @return array left, label: lists of ship_to_id, number and what the rule reads
+ */
+function pg_order_parcels_left($order_id)
+{
+    return pg_order_parcels_split((array) db_items(
+        "SELECT parcel.ship_to_id, parcel.number" . (pg_shipment_rows_ready() ? ", parcel.source, parcel.status, parcel.delivered_at" : "") . ",
+            (SELECT COALESCE(SUM(order_items.shipped_quantity), 0) FROM order_items
+                WHERE (order_items.order_id = parcel.order_id) AND (order_items.ship_to_id = parcel.ship_to_id)) AS marked
+        FROM shipping_tracking_numbers AS parcel
+        WHERE (parcel.order_id = '" . (int) $order_id . "') AND (TRIM(parcel.number) != '')
+        ORDER BY parcel.id"));
+}
+
+/**
  * The word the Shipped pill (pg_order_view_address_shipping()) reads for a
  * parcel: its status, or 'label' for one that has not left the shop. Pure.
  *
@@ -97,7 +139,9 @@ function pg_shipment_pill_word(array $parcel)
  * - ship_date and delivery_date are not read: the checkout fills them in as
  *   an estimate.
  * - A unit refunded without a return never left while an unsent one is
- *   there; a returned one had been sent.
+ *   there; a returned one had been sent, as far as so many were: a return
+ *   may name goods that never left, and they are not sent after their money
+ *   went back.
  *
  * @param array $order        type (orders.type), order_date (unix time)
  * @param array $lines        rows of id, quantity, shipped_quantity,
@@ -134,7 +178,9 @@ function pg_units_to_send(array $order, array $lines, $now, $waiting_days)
             $known = !empty($line['tracked']) || !$old;
         }
 
-        $refunded = min($ordered - $sent, max(0, (int) ($line['refunded'] ?? 0) - max(0, (int) ($line['returned'] ?? 0))));
+        // A refund by lines and a return may name the same unit.
+        $returned = max(0, (int) ($line['returned'] ?? 0));
+        $refunded = min($ordered - $sent, max($returned, (int) ($line['refunded'] ?? 0)) - min($returned, $sent));
 
         $out[(int) $line['id']] = array(
             'ordered'  => $ordered,

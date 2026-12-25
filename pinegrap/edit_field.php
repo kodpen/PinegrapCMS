@@ -41,7 +41,8 @@ $query =
         product_id,
         " . (pg_pb_form_template_ready() ? 'product_group_id' : '0 AS product_group_id') . ",
         name as field_name,
-        rss_field
+        rss_field,
+        office_use_only
     FROM form_fields
     WHERE form_fields.id = ?";
 $result = db_q($query, array((string) $id)) or output_error('Query failed.');
@@ -62,6 +63,7 @@ $field_name = $row['field_name'];
 // Set the old rss field so later we can determine if field has been set as the title field,
 // so address names need to be updated for submitted forms for pretty URL feature.
 $old_rss_field = $row['rss_field'];
+$old_office_use_only = $row['office_use_only'];
 
 // A field of a form drawn in the visual designer: shown, never changed here.
 $designer_form = false;
@@ -597,6 +599,10 @@ if (!$_POST) {
                     timestamp = UNIX_TIMESTAMP()
                 WHERE id = '" . $id . "'";
         $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
+
+        if (($form_type == 'custom') && pg_form_field_leaves_index($old_office_use_only, $_POST['office_use_only'] ?? '')) {
+            pg_search_index_rebuild_soon();
+        }
 
         // The e-mails, view layouts and programmes that name the field follow.
         if ($form_type == 'custom') {
