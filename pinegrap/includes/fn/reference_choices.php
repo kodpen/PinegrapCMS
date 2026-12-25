@@ -372,7 +372,7 @@ function pg_reference_sign_in_hint($form_page_id, $choices)
 
 /**
  * Choices with the records a value names that they lack, as far as those are
- * offered. Pure.
+ * offered. One whose label a choice has already gets its code after it. Pure.
  *
  * @param array    $options    code => label
  * @param mixed    $asked      one value or a list of them, each one code or
@@ -394,7 +394,13 @@ function pg_reference_with_asked($options, $asked, $offered_of)
         }
     }
 
-    return $codes ? $options + call_user_func($offered_of, array_values(array_map('strval', $codes))) : $options;
+    $added = $codes ? call_user_func($offered_of, array_values(array_map('strval', $codes))) : array();
+
+    foreach ($added as $code => $label) {
+        $added[$code] = (((string) $label !== (string) $code) && in_array((string) $label, $options, true)) ? $label . ' (' . $code . ')' : $label;
+    }
+
+    return $options + $added;
 }
 
 /**
@@ -487,7 +493,8 @@ function pg_reference_visitor_kinds($kinds, $stored = array(), $liveform = null)
 
 /**
  * A rows field's spec (pg_coll_rows_spec()) as a visitor's form draws and
- * checks it: the reference fields of a row offer what a visitor is offered.
+ * checks it: the reference fields of a row offer what a visitor is offered,
+ * a product or page field what the form's own field of that kind takes.
  *
  * @param array $spec
  * @param array $kept the stored rows, code => field id => value
@@ -497,24 +504,11 @@ function pg_reference_visitor_kinds($kinds, $stored = array(), $liveform = null)
  */
 function pg_reference_visitor_rows_spec($spec, $kept = array(), $posted = array())
 {
-    foreach (empty($spec['ok']) ? array() : $spec['fields'] as $i => $field) {
-        if (isset($field['choices']) && (($field['collection_kind'] ?? '') === 'reference')) {
-            $stored = $asked = array();
-
-            foreach ((array) $kept as $row) {
-                $stored = array_merge($stored, array_values((array) ($row[(int) $field['id']] ?? array())));
-            }
-
-            foreach ((array) $posted as $row) {
-                $value = (is_array($row) && is_array($row['values'] ?? null)) ? ($row['values'][(int) $field['id']] ?? '') : '';
-                $asked = array_merge($asked, array_values((array) $value));
-            }
-
-            $spec['fields'][$i]['choices'] = pg_reference_visitor_options($field['reference_page_id'], $stored, $asked);
-        }
-    }
-
-    return $spec;
+    return pg_coll_rows_spec_asked($spec, $kept, $posted, function ($kind, $asked, $stored) {
+        return ($kind['kind'] === 'reference')
+            ? pg_reference_visitor_options($kind['reference_page_id'], $stored, $asked)
+            : pg_coll_choices_asked($kind, $asked);
+    });
 }
 
 /**

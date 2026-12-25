@@ -719,74 +719,69 @@ function pg_coll_reference_ok($value, $codes)
 }
 
 /**
- * What a posted value names that may not be named: neither one of the
- * choices offered nor, where $label_of is given, one it knows. The choices
- * are cut at the 500 most recent, so a record older than those is asked for
- * by itself. A part that is no code at all counts as ''. Pure.
+ * What a posted value names that is not among the choices. A part that is no
+ * code at all counts as ''. Pure.
  *
- * @param mixed         $value    as pg_coll_reference_ok() reads it
- * @param array         $choices  code => label
- * @param callable|null $label_of code => its label, null for one that may
- *                                not be named; null when $choices is all
+ * @param mixed $value   as pg_coll_reference_ok() reads it
+ * @param array $choices code => label
  * @return array the codes refused, none for a value that passes
  */
-function pg_coll_choices_unknown($value, $choices, $label_of = null)
+function pg_coll_choices_unknown($value, $choices)
 {
     $unknown = array();
     foreach (is_array($value) ? $value : explode(',', (string)$value) as $part) {
-        $code = is_scalar($part) ? trim((string)$part) : null;
-        if ($code === '') continue;
-        if ($code === null) {
-            $unknown[] = '';
-        } elseif (!isset($choices[$code]) && ($label_of === null || call_user_func($label_of, $code) === null)) {
-            $unknown[] = $code;
-        }
+        $code = is_scalar($part) ? trim((string)$part) : '';
+        if (is_scalar($part) && $code === '') continue;
+        if (!isset($choices[$code])) $unknown[] = $code;
     }
     return $unknown;
 }
 
 /**
- * The choices offered with those the stored value names beside them: a
- * record older than the 500 most recent stays chosen when its form is
- * opened and saved again. One that is gone is no choice. Pure.
+ * The records, products or pages among $codes a field of $kind may name,
+ * code => label, by the rule of its choices without their 500 most recent.
+ * All codes are read together; one that is gone, incomplete or in the
+ * recycle bin is left out.
  *
- * @param array    $choices  code => label
- * @param mixed    $held     the stored value, or a list of them
- * @param callable $label_of as pg_coll_choices_unknown() takes it
+ * @param array $kind  pg_coll_field_kinds() entry
+ * @param array $codes
  * @return array
  */
-function pg_coll_choices_with_held($choices, $held, $label_of)
+function pg_coll_choices_named($kind, $codes)
 {
-    foreach (pg_coll_choices_unknown($held, $choices) as $code) {
-        $label = ($code === '') ? null : call_user_func($label_of, $code);
-        if ($label !== null) $choices[$code] = $label;
+    if ($kind['kind'] !== 'reference') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/reference_labels.php');
+        return array_filter(pg_reference_labels($kind['kind'], $codes), 'is_string');
     }
-    return $choices;
+
+    // Ten characters are the column's width: a longer text is no code.
+    $codes = array_unique(array_filter(array_map('strval', $codes), function ($code) {
+        return $code !== '' && strlen($code) <= 10;
+    }));
+    $named = array();
+    foreach (array_chunk($codes, 500) as $some) {
+        $named += pg_coll_reference_options((int)$kind['reference_page_id'], "forms.reference_code IN ('" . implode("','", array_map('e', $some)) . "')");
+    }
+    return $named;
 }
 
 /**
- * The label of one reference, product or page a field of $kind may name, by
- * the rule of its choices without their 500 most recent
- * (pg_submitted_form_import_choice_exists()); null when it may not.
+ * The choices a field of $kind offers (pg_coll_kind_options()) with those
+ * $asked names beside them: the list is cut at the 500 most recent, and an
+ * older one is asked for by itself. Choices handed in with the kind are all
+ * there are. The staff's side; a visitor's is pg_reference_visitor_options().
  *
- * @param array  $kind pg_coll_field_kinds() entry
- * @param string $code
- * @return string|null
+ * @param array $kind  as pg_coll_kind_options() takes it
+ * @param mixed $asked a posted or stored value, or a list of them
+ * @return array|null null where pg_coll_kind_options() gives none
  */
-function pg_coll_choice_label($kind, $code)
+function pg_coll_choices_asked($kind, $asked)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
-    if (!pg_submitted_form_import_choice_exists($kind, $code)) return null;
-
-    if ($kind['kind'] === 'reference') {
-        $record = pg_coll_reference_lookup((int)$kind['reference_page_id'], $code);
-        return ($record !== null && $record['code'] === (string)$code) ? $record['label'] : null;
-    }
-
-    $label = trim((string)(($kind['kind'] === 'product')
-        ? db_value("SELECT IF(short_description != '', short_description, name) FROM products WHERE id = '" . (int)$code . "'")
-        : db_value("SELECT page_name FROM page WHERE page_id = '" . (int)$code . "'")));
-    return ($label !== '') ? $label : (string)$code;
+    $choices = pg_coll_kind_options($kind);
+    if ($choices === null || isset($kind['options'])) return $choices;
+    return pg_reference_with_asked($choices, $asked, function ($codes) use ($kind) {
+        return pg_coll_choices_named($kind, $codes);
+    });
 }
 
 /**
@@ -1073,13 +1068,8 @@ function pg_coll_check_field($liveform, $field, $kinds, $comma = null)
 
     // A reference, a product or a page names one of the listed choices; a
     // reference whose form is gone points nowhere and is not checked.
-    // Choices handed in with the field are all there are; the kind's own list
-    // is cut, and a record it leaves out is asked for by itself.
-    $choices  = pg_coll_kind_options($kinds[$id]);
-    $label_of = isset($kinds[$id]['options']) ? null : function ($code) use ($kinds, $id) {
-        return pg_coll_choice_label($kinds[$id], $code);
-    };
-    if ($choices !== null && pg_coll_choices_unknown($value, $choices, $label_of)) {
+    $choices = pg_coll_choices_asked($kinds[$id], $value);
+    if ($choices !== null && pg_coll_choices_unknown($value, $choices)) {
         $liveform->mark_error($field['id'], lang(array('string' => 'Please choose one of the listed items for {var:1}', 'vars' => $label)));
     }
 }

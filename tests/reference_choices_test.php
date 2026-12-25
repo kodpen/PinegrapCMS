@@ -199,7 +199,7 @@ function test_the_visitor_doors_ask_what_the_visitor_is_shown()
 	pg_assert_contains('pg_reference_visitor_options(', $read('includes/fn/custom_form.php'), 'the form');
 	pg_assert_contains('pg_reference_visitor_kinds(pg_coll_field_kinds((int) $page_id), $stored_answers', $read('edit_submitted_form.php'), 'an edit from a form item view page');
 	pg_assert_same(2, substr_count($read('includes/fn/record_edit.php'), '= pg_reference_visitor_options(') + substr_count($read('includes/fn/record_edit.php'), '? pg_reference_visitor_options('), 'record edit in place');
-	pg_assert_same(3, substr_count($read('includes/fn/collection_rows.php'), 'pg_reference_visitor_rows_spec('), 'the rows of a record');
+	pg_assert_same(4, preg_match_all('/[=?] pg_reference_visitor_rows_spec\\(/', $read('includes/fn/collection_rows.php')), 'the rows of a record');
 	pg_assert_contains('pg_reference_told_loaded(', $read('includes/fn/collections.php'), 'a referenced record printed on a page');
 
 	foreach (array('includes/forms/submitted_form_form.php', 'includes/import/write_record.php', 'includes/api/resources/forms.php') as $panel) {
@@ -235,7 +235,7 @@ function test_every_visitor_door_asks_for_the_value_sent()
 	};
 	pg_assert_contains(', array(), $liveform);', $read('custom_form.php'), 'the send');
 	pg_assert_contains('pg_reference_visitor_kinds(pg_coll_field_kinds((int) $page_id), $stored_answers, $liveform)', $read('edit_submitted_form.php'), 'an edit from a form item view page');
-	pg_assert_same(3, preg_match_all('/pg_reference_visitor_rows_spec\\(.*\\$posted\\);/', $read('includes/fn/collection_rows.php')), 'the rows');
+	pg_assert_same(4, preg_match_all('/pg_reference_visitor_rows_spec\\(.*\\$posted\\);?$/m', $read('includes/fn/collection_rows.php')), 'the rows');
 	pg_assert_contains('pg_cf_reference_ask($cf_field_map', $read('includes/fn/widgets.php'), 'a value an address gives');
 	pg_assert_contains('pg_reference_option_rows(', $read('get_form_item_view.php'), 'the edit form of a form item view page');
 }

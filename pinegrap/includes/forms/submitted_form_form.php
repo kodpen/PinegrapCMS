@@ -819,14 +819,11 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
         // products or pages, a pick list after an empty choice, as the site
         // form does (pg_cf_apply_field_bindings()).
         $coll_kind = isset($coll_kinds[(int) $field['id']]) ? $coll_kinds[(int) $field['id']] : array('kind' => '', 'reference_page_id' => 0);
-        $coll_choices = in_array($field['type'], array('pick list', 'radio button', 'check box'), true) ? pg_coll_kind_options($coll_kind) : null;
+        // The list is cut at the most recent: the stored record stays a
+        // choice, or the save would empty the field.
+        $coll_choices = in_array($field['type'], array('pick list', 'radio button', 'check box'), true) ? pg_coll_choices_asked($coll_kind, $liveform->get_field_value($field['id'])) : null;
 
         if ($coll_choices !== null) {
-            // The list is cut at the most recent: the stored record stays a
-            // choice, or the save would empty the field.
-            $coll_choices = pg_coll_choices_with_held($coll_choices, $liveform->get_field_value($field['id']), function ($code) use ($coll_kind) {
-                return pg_coll_choice_label($coll_kind, $code);
-            });
             $options = ($field['type'] == 'pick list')
                 ? array(array('id' => $field['id'] . '_ref', 'label' => '', 'value' => '', 'default_selected' => 0))
                 : array();

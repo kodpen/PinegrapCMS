@@ -1275,7 +1275,7 @@ if (!$_POST) {
 
             // The rows of its rows fields, before the record's revision is
             // taken, so its History holds the list as saved.
-            $rows_failed = array_merge($uploads_failed, pg_coll_rows_screen_write($liveform, $page_id, $id, ($new_complete == 1), $user['id'], $office_use_only_access));
+            $rows_failed = array_merge($uploads_failed, pg_coll_rows_screen_write($liveform, $page_id, $id, ($new_complete == 1), $user['id'], $office_use_only_access, !$submitted_forms_manager));
 
             pg_record_revision_after($id, $revision_before, $restore_revision ? 'restore' : 'edit', $user['id']);
 
