@@ -9,9 +9,9 @@ module: pick_waves
 - They read no price, total or e-mail. The order number links to the order screen only for those who see orders (`pg_pick_user_sees_orders()`).
 
 ## Which addresses wait to be picked?
-- `pg_pick_waiting_addresses()`: an address (`ship_tos`) of an order placed in the last 90 days (`PG_PICK_WAITING_DAYS`), `complete` or `exported`, paid or unpaid cash on delivery, with an active line. The rule (`pick-pack-rules.md`) then leaves out those with nothing still to send (`units-to-send.md`), packed or in an open wave. One sent in part waits for the rest.
+- `pg_pick_waiting_addresses()`: an address (`ship_tos`) of an order placed in the last 90 days (`PG_PICK_WAITING_DAYS`), `complete` or `exported`, paid or sent unpaid (COD, ERP account), with an active line. The rule (`pick-pack-rules.md`) then leaves out those with nothing still to send (`units-to-send.md`), packed or in an open wave. One sent in part waits for the rest.
 - Advance orders (#19349): an address with only running pre-orders is left out (`pg_preorder_address_waits_sql()`); scanned, it still opens in Pack. Once out, it counts from that day (order up to `PG_PREORDER_ORDER_DAYS`, 365).
-- Carrier: the method's `carrier`; marketplace: `marketplace_order_map.account_id`; location: `orders.stock_location_id`, 0 as the default; ship-by: `ship_tos.ship_date`, else paid day (unpaid COD: order date) plus `handle_days`; never before its pre-orders came out (`pg_pick_waiting_ship_by()`).
+- Carrier: the method's `carrier`; marketplace: `marketplace_order_map.account_id`; location: `orders.stock_location_id`, 0 as the default; ship-by: `ship_tos.ship_date`, else paid day (sent unpaid: order date) plus `handle_days`; never before its pre-orders came out (`pg_pick_waiting_ship_by()`).
 
 ## How is a wave made?
 - "Make a wave" drawer: Carrier, Marketplace, Stock location, Ship-by day (Due today or late, Due by tomorrow), "Single-item addresses only". Live count: `?preview=1`.

@@ -78,7 +78,7 @@ if ($request !== '') {
         $ids = pg_pack_find_code($code);
 
         if (!$ids) {
-            pack_json(array('ok' => false, 'message' => pg_cod_event_on() ? lang('No order ready to be sent has this code.') : lang('No paid order waiting to be sent has this code.')));
+            pack_json(array('ok' => false, 'message' => lang('No order ready to be sent has this code.')));
         }
 
         // An order sent to two addresses is two parcels: the packer picks one.
