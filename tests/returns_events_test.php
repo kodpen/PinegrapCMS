@@ -83,10 +83,40 @@ function test_returns_events_payload_shape()
 		'reason'       => 'damaged',
 		'without_goods' => false,
 		'items'        => array(
-			array('order_item_id' => 9201, 'quantity' => 2),
-			array('order_item_id' => 9202, 'quantity' => 1),
+			array('order_item_id' => 9201, 'quantity' => 2, 'pieces' => null),
+			array('order_item_id' => 9202, 'quantity' => 1, 'pieces' => null),
 		),
 	), $payload);
+}
+
+// A line names the pieces the return holds, as GET /orders/{id}/returns does;
+// null while nobody said which.
+function test_returns_events_payload_names_the_pieces()
+{
+	$row = returns_events_test_row();
+	$row['items'][0]['pieces'] = array(1, 3);
+
+	$payload = pg_return_event_payload($row, '99001');
+
+	pg_assert_same(array(1, 3), $payload['items'][0]['pieces']);
+	pg_assert_same(null, $payload['items'][1]['pieces']);
+
+	// Nothing the form of a piece says goes out.
+	$row['items'][0]['texts'] = array(1 => array('Name: Ada'));
+	pg_assert_same(array('order_item_id', 'quantity', 'pieces'), array_keys(pg_return_event_payload($row, '99001')['items'][0]));
+}
+
+// The catalogue tells the same: the text of items, and the sample.
+function test_returns_events_catalogue_names_the_pieces()
+{
+	require_once dirname(__DIR__) . '/pinegrap/includes/api/outbound/webhook_payloads.php';
+
+	foreach (array('requested', 'approved', 'received', 'refunded') as $status) {
+		$entry = api_webhook_event_payloads()['order.return.' . $status];
+
+		pg_assert_true(strpos($entry['fields']['items'][1], 'pieces') !== false, $status);
+		pg_assert_same(array('order_item_id', 'quantity', 'pieces'), array_keys($entry['sample']['items'][0]), $status);
+	}
 }
 
 // The refund adds its amount, how it was made and whether the service gave a

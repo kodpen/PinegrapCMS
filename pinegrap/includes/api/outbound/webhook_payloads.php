@@ -50,12 +50,12 @@ function api_webhook_event_payloads() {
 
 	$return = $order + array(
 		'return_id'  => array('integer', 'The return (GET /returns/{id}).'),
-		'ship_to_id' => array('integer', 'The shipping address of the order the return is about.'),
+		'ship_to_id' => array('integer', 'The shipping address of the order the return is about; 0 when its lines went to no address (event tickets, a counter sale).'),
 		'status'     => array('string', 'The return\'s status after the move: requested, approved, received or refunded.'),
 		'source'     => array('string', 'Who recorded the request: account (the customer in My Account), panel or api.'),
 		'reason'     => array('string', 'The reason\'s key, such as damaged or wrong_item.'),
 		'without_goods' => array('boolean', 'True when the shop does not want the goods back: nothing is sent, and the refund follows without them.'),
-		'items'      => array('object[]', 'The returned lines: order_item_id and quantity.')
+		'items'      => array('object[]', 'The returned lines: order_item_id, quantity and pieces, the numbers of the units of the line that come back (a ticket\'s is its number on the line), null while it was not said.')
 	);
 
 	$shipment_problem = $order + array(
@@ -74,7 +74,7 @@ function api_webhook_event_payloads() {
 		'kind' => 'stuck', 'province' => 'Ankara', 'days_in_transit' => 9, 'usual_days' => 2.5);
 
 	$return_sample = function ($status) use ($order_sample) {
-		return $order_sample + array('return_id' => 77, 'ship_to_id' => 1290, 'status' => $status, 'source' => 'account', 'reason' => 'damaged', 'without_goods' => false, 'items' => array(array('order_item_id' => 5521, 'quantity' => 1)));
+		return $order_sample + array('return_id' => 77, 'ship_to_id' => 1290, 'status' => $status, 'source' => 'account', 'reason' => 'damaged', 'without_goods' => false, 'items' => array(array('order_item_id' => 5521, 'quantity' => 1, 'pieces' => array(2))));
 	};
 
 	$marketplace = $order + array(

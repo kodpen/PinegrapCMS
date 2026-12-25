@@ -1358,14 +1358,16 @@ function pg_return_counter_goods($product, $shipping_on)
  * card can still be spent after the product was deleted or changed.
  *
  * @param int $order_id
- * @param int $ship_to_id one delivery only, or 0 for all
- * @return array order item id => id, ship_to_id (0 on a counter sale),
+ * @param int  $ship_to_id one delivery only, or 0 for all
+ * @param bool $staff      true: the lines without a delivery staff can take
+ *                         back too (pg_return_undelivered_line())
+ * @return array order item id => id, ship_to_id (0 without a delivery),
  *               product_id, name, code,
  *               quantity, price, shipped_quantity, held, gift_card,
  *               returnable (0 on a gift card line), and its pieces
  *               (pg_return_pieces_lines())
  */
-function pg_return_order_lines($order_id, $ship_to_id = 0)
+function pg_return_order_lines($order_id, $ship_to_id = 0, $staff = false)
 {
     $order_id = (int) $order_id;
     $ship_to_id = (int) $ship_to_id;
@@ -1387,13 +1389,17 @@ function pg_return_order_lines($order_id, $ship_to_id = 0)
             products.membership_renewal,
             products.grant_private_access,
             products.recurring" . (pg_schema_has('products', 'gives_tickets') ? ",
-            products.gives_tickets" : "") . "
+            products.gives_tickets" : "") . (pg_event_tickets_ready() ? ",
+            EXISTS (SELECT 1 FROM event_tickets WHERE event_tickets.order_item_id = order_items.id) AS tickets_issued" : "") . ",
+            order_items.calendar_event_id,
+            calendar_events.reservations
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
         LEFT JOIN products ON products.id = order_items.product_id
+        LEFT JOIN calendar_events ON calendar_events.id = order_items.calendar_event_id
         WHERE
             (order_items.order_id = '" . $order_id . "')
-            AND ((order_items.ship_to_id > 0) OR (orders.type = 'local'))
+            " . ($staff ? "" : "AND ((order_items.ship_to_id > 0) OR (orders.type = 'local'))") . "
             AND (order_items.saved_for_later = 0)
             " . (($ship_to_id > 0) ? "AND (order_items.ship_to_id = '" . $ship_to_id . "')" : "") . "
         ORDER BY order_items.id");
@@ -1404,7 +1410,7 @@ function pg_return_order_lines($order_id, $ship_to_id = 0)
     $shipping_on = defined('ECOMMERCE_SHIPPING') && (ECOMMERCE_SHIPPING == true);
 
     foreach ($rows as $row) {
-        if (((int) $row['ship_to_id'] === 0) && !pg_return_counter_goods($row, $shipping_on)) {
+        if (((int) $row['ship_to_id'] === 0) && !($staff ? pg_return_undelivered_line($row, $shipping_on) : pg_return_counter_goods($row, $shipping_on))) {
             continue;
         }
 
@@ -1473,8 +1479,9 @@ function pg_return_counter_state($sold_on)
  * @return array|null ship_to (id, name, ship_to_name, ship_date,
  *                    delivery_date, method_code), parcels (number, carrier, delivered),
  *                    goods_left, window (pg_return_window()), counter (true,
- *                    on a counter sale only); null when the delivery is not
- *                    the order's, or none is named and it is no counter sale
+ *                    on a counter sale only), undelivered (true, for the
+ *                    lines without a delivery of any other order); null when
+ *                    the delivery is not the order's
  */
 function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
 {
@@ -1488,9 +1495,11 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
     if ($ship_to_id === 0) {
         $sale = db_item("SELECT type, order_date FROM orders WHERE id = '" . $order_id . "'");
 
-        return ($sale && ((string) $sale['type'] === 'local'))
-            ? pg_return_counter_state(((int) $sale['order_date'] > 0) ? date('Y-m-d', (int) $sale['order_date']) : '')
-            : null;
+        if ($sale && ((string) $sale['type'] !== 'local')) {
+            return pg_return_undelivered_state();
+        }
+
+        return $sale ? pg_return_counter_state(((int) $sale['order_date'] > 0) ? date('Y-m-d', (int) $sale['order_date']) : '') : null;
     }
 
     $ship_to = db_item(
@@ -1790,8 +1799,9 @@ function pg_return_find_repeat($order_id, $ship_to_id, $source, $user_id, $reaso
  * items; '' when it is about the order or the delivery's timing) and a code
  * a caller branches on rather than on the sentence: not_installed,
  * reason_missing, note_missing, order_missing, order_not_returnable,
- * delivery_not_in_order, not_sent, delivery_date_unknown, window_closed or
- * lines.
+ * delivery_not_in_order, order_unpaid (lines without a delivery of an order
+ * whose payment is not recorded), not_sent, delivery_date_unknown,
+ * window_closed or lines.
  *
  * @param int    $order_id
  * @param int    $ship_to_id the delivery the goods came in
@@ -1804,7 +1814,8 @@ function pg_return_find_repeat($order_id, $ship_to_id, $source, $user_id, $reaso
  *               request this one repeats, or 0: its lines are not checked
  *               then), lines (order item id => quantity), pieces (order item
  *               id => the pieces that come back), counter (a counter
- *               sale's goods, received as the return is recorded)
+ *               sale's goods or lines without a delivery, received as the
+ *               return is recorded)
  */
 function pg_return_create_check($order_id, $ship_to_id, $quantities, $reason, $note, $options = array())
 {
@@ -1860,13 +1871,19 @@ function pg_return_create_check($order_id, $ship_to_id, $quantities, $reason, $n
         return $refuse(lang('Only a completed order can be returned.'), 'order_not_returnable');
     }
 
-    // The goods of a counter sale come back over the counter, where staff take
-    // them: only the panel records such a return.
-    $state = (($ship_to_id > 0) || ($result['source'] === 'panel')) ? pg_return_delivery_state($order_id, $ship_to_id, $result['today']) : null;
-    $result['counter'] = ($state !== null) && !empty($state['counter']);
+    // The goods of a counter sale come back over the counter, and a line
+    // without a delivery has nothing to send: staff, or an app for them,
+    // record such a return, never the customer.
+    $by_customer = pg_return_customer_rules($result['source'], $options);
+    $state = (($ship_to_id > 0) || (!$by_customer && ($options['no_delivery'] ?? true))) ? pg_return_delivery_state($order_id, $ship_to_id, $result['today']) : null;
+    $result['counter'] = pg_return_received_at_once($state);
 
     if ($state === null) {
         return $refuse(lang('That delivery is not part of this order.'), 'delivery_not_in_order', 'ship_to_id');
+    }
+
+    if (!empty($state['undelivered']) && pg_return_undelivered_waiting($order_id)) {
+        return $refuse(pg_return_unpaid_text(), 'order_unpaid');
     }
 
     // The same form sent again answers with the request it repeats before
@@ -1903,8 +1920,8 @@ function pg_return_create_check($order_id, $ship_to_id, $quantities, $reason, $n
         }
     }
 
-    $order_lines = pg_return_order_lines($order_id, $ship_to_id);
-    $checked = pg_return_pieces_check(pg_return_check_lines($quantities, $order_lines), $order_lines, $pieces, pg_return_customer_rules($result['source'], $options));
+    $order_lines = $by_customer ? pg_return_order_lines($order_id, $ship_to_id) : pg_return_staff_lines($order_id, $ship_to_id);
+    $checked = pg_return_pieces_check(pg_return_check_lines($quantities, $order_lines), $order_lines, $pieces, $by_customer);
 
     if (!$checked['ok']) {
         // The two reads above are not taken together: the request this one
@@ -1940,9 +1957,10 @@ function pg_return_create_check($order_id, $ship_to_id, $quantities, $reason, $n
  * announced as order.return.requested once it is written and the lock is
  * let go; the same form sent again is not.
  *
- * The goods of a counter sale are on the counter already: their return is
- * written as received, approved by the person who records it, and is
- * announced as order.return.received too.
+ * The goods of a counter sale are on the counter already, and a line without
+ * a delivery has nothing to send: their return is written as received,
+ * approved by the person who records it, and is announced as
+ * order.return.received too.
  *
  * @param int    $order_id
  * @param int    $ship_to_id the delivery the goods came in
@@ -2006,8 +2024,9 @@ function pg_return_create($order_id, $ship_to_id, $quantities, $reason, $note, $
         return array('ok' => true, 'error' => '', 'id' => $repeat, 'repeat' => true, 'field' => '', 'code' => '');
     }
 
-    $order_lines = pg_return_order_lines($order_id, $ship_to_id);
-    $lines = pg_return_pieces_check(pg_return_check_lines($quantities, $order_lines), $order_lines, $pieces, pg_return_customer_rules($source, $options));
+    $by_customer = pg_return_customer_rules($source, $options);
+    $order_lines = $by_customer ? pg_return_order_lines($order_id, $ship_to_id) : pg_return_staff_lines($order_id, $ship_to_id);
+    $lines = pg_return_pieces_check(pg_return_check_lines($quantities, $order_lines), $order_lines, $pieces, $by_customer);
 
     if (!$lines['ok']) {
         db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
@@ -2069,7 +2088,8 @@ function pg_return_create($order_id, $ship_to_id, $quantities, $reason, $note, $
  * What an order.return.* event carries. The order comes first, as in every
  * order.* event: id is the ORDER's id (the Workspace finds the record an
  * order.* event is about under id, ws_events_record_of()), then the return.
- * The lines are ids and quantities; the names are GET /orders/{id}'s.
+ * The lines are ids, quantities and the numbers of the pieces the return
+ * names; the names, and what a piece's form says, are GET /orders/{id}'s.
  *
  * @param array  $return       a row of pg_return_load(), with its items
  * @param string $order_number
@@ -2078,7 +2098,8 @@ function pg_return_create($order_id, $ship_to_id, $quantities, $reason, $note, $
  *                             fields above
  * @return array id, order_number, return_id, ship_to_id, status (after the
  *               move), source, reason, without_goods (they are not wanted
- *               back), items (order_item_id, quantity), then $extra
+ *               back), items (order_item_id, quantity, pieces: the units
+ *               that come back, null while not said), then $extra
  */
 function pg_return_event_payload($return, $order_number, $extra = array())
 {
@@ -2088,6 +2109,7 @@ function pg_return_event_payload($return, $order_number, $extra = array())
         $items[] = array(
             'order_item_id' => (int) $item['order_item_id'],
             'quantity'      => (int) $item['quantity'],
+            'pieces'        => !empty($item['pieces']) ? $item['pieces'] : null,
         );
     }
 
@@ -2429,7 +2451,7 @@ function pg_return_present($return, $enabled, $format_date)
 
     // The pieces of each line, for pg_return_pieces_told().
     foreach (array_values((array) ($return['items'] ?? array())) as $at => $item) {
-        $lines[$at] += array_intersect_key($item, array('forms' => 0, 'texts' => 0, 'pieces' => 0));
+        $lines[$at] += array_intersect_key($item, array('forms' => 0, 'texts' => 0, 'pieces' => 0, 'tickets' => 0, 'shared' => 0));
     }
 
     return array(
@@ -2508,7 +2530,7 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
     $order_open = pg_return_refund_order_open((string) ($order['status'] ?? ''));
 
     foreach (pg_returns_of_order($order_id) as $return) {
-        $return['items'] = pg_return_pieces_lines($return['items']);
+        $return['items'] = pg_return_tickets_lines(pg_return_pieces_lines($return['items']), 0, false);
 
         // "Money refunded" would be told to someone who never paid.
         if (pg_return_without_money($return, $order)) {
@@ -3308,8 +3330,8 @@ function pg_return_mail_context($return_id)
 
     $lines = array();
 
-    foreach (pg_return_pieces_lines($return['items']) as $item) {
-        $lines[] = array_intersect_key($item, array('name' => '', 'quantity' => 0, 'forms' => 0, 'texts' => 0, 'pieces' => 0));
+    foreach (pg_return_tickets_lines(pg_return_pieces_lines($return['items']), 0, false) as $item) {
+        $lines[] = array_intersect_key($item, array('name' => '', 'quantity' => 0, 'forms' => 0, 'texts' => 0, 'pieces' => 0, 'tickets' => 0, 'shared' => 0));
     }
 
     return array(
@@ -4679,7 +4701,7 @@ function pg_returns_panel_card($order_id)
     if (($order_id > 0) && pg_returns_ready()) {
         $status = (string) db_value("SELECT status FROM orders WHERE id = '" . $order_id . "'");
 
-        if (in_array($status, array('complete', 'exported'), true) && pg_return_recordable($status, pg_return_order_lines($order_id))) {
+        if (in_array($status, array('complete', 'exported'), true) && pg_return_recordable($status, pg_return_staff_lines($order_id))) {
             $add_url = 'add_return.php?order_id=' . $order_id;
         }
     }
@@ -4695,11 +4717,10 @@ function pg_returns_panel_card($order_id)
 
 /**
  * Can staff record a return for an order: it is complete or exported and a
- * line sent to an address, or sold at the counter, still has something left
- * to return.
+ * line still has something left to return.
  *
  * @param string $status orders.status
- * @param array  $lines  pg_return_order_lines() of the order
+ * @param array  $lines  pg_return_staff_lines() of the order
  * @return bool
  */
 function pg_return_recordable($status, $lines)
@@ -4757,10 +4778,11 @@ function pg_return_kept_hint($returns)
  * shows and an imported marketplace order fills instead), else by its number
  * in the order. Two deliveries with the same name carry their numbers too, so
  * the toolbar switch never offers the same text twice. A counter sale's goods
- * are listed under 0 as "Sold at the counter": they have no withdrawal
- * period, so they break no timing rule and have no timing.
+ * are listed under 0 as "Sold at the counter", the lines without a delivery
+ * of another order as "Not sent to an address" after its deliveries: they
+ * have no withdrawal period, so they break no timing rule and have no timing.
  *
- * @param array  $lines  pg_return_order_lines() of the order
+ * @param array  $lines  pg_return_staff_lines() of the order
  * @param array  $states ship_to_id => pg_return_delivery_state()
  * @param string $today  Y-m-d
  * @return array ship_to_id => ship_to_id, number (the delivery's place among
@@ -4794,7 +4816,7 @@ function pg_return_staff_deliveries($lines, $states, $today)
                 'label'      => '',
                 'lines'      => array(),
                 'left'       => 0,
-                'breach'     => empty($state['counter']) ? pg_return_rule_breach($state) : '',
+                'breach'     => pg_return_received_at_once($state) ? '' : pg_return_rule_breach($state),
                 'timing'     => pg_return_timing(isset($state['window']) ? $state['window'] : null, $today),
                 'state'      => $state,
             );
@@ -4807,6 +4829,13 @@ function pg_return_staff_deliveries($lines, $states, $today)
     // Numbered in the order the deliveries were made, the ones with nothing
     // left included, so a delivery keeps its number.
     ksort($deliveries);
+
+    if (isset($deliveries[0])) {
+        $bare = $deliveries[0];
+        unset($deliveries[0]);
+        $deliveries[0] = $bare;
+    }
+
     $number = 0;
     $names = array();
 
@@ -4830,6 +4859,8 @@ function pg_return_staff_deliveries($lines, $states, $today)
 
         if (!empty($delivery['state']['counter'])) {
             $label = lang('Sold at the counter');
+        } elseif (!empty($delivery['state']['undelivered'])) {
+            $label = lang('Not sent to an address');
         } elseif ($name === '') {
             $label = lang(array('string' => 'Delivery {var:1}', 'vars' => array($delivery['number'])));
         } elseif ($shared[$name] > 1) {
@@ -4934,6 +4965,7 @@ function pg_return_staff_refusal($code, $error)
         case 'order_missing':
             return array('to' => 'list', 'field' => '_error', 'message' => (string) $error);
         case 'order_not_returnable':
+        case 'order_unpaid':
         case 'not_installed':
             return array('to' => 'order', 'field' => '_error', 'message' => (string) $error);
         case 'reason_missing':
@@ -4952,7 +4984,8 @@ function pg_return_staff_refusal($code, $error)
  *
  * @param array $recorded pg_return_staff_record()'s answer: repeat, mailed
  *                        (null when no e-mail was asked for), mail_error,
- *                        counter (a counter sale's goods), stock
+ *                        counter (received as it was recorded),
+ *                        undelivered (lines without a delivery), stock
  * @return string text, not yet escaped
  */
 function pg_return_staff_notice($recorded)
@@ -4964,7 +4997,9 @@ function pg_return_staff_notice($recorded)
     if (!empty($recorded['counter'])) {
         $stock = isset($recorded['stock']) ? $recorded['stock'] : null;
 
-        return trim(lang('The return was recorded and its goods marked as received. Give the money back next.')
+        return trim((!empty($recorded['undelivered'])
+                ? lang('The return was recorded and marked as received. Give the money back next.')
+                : lang('The return was recorded and its goods marked as received. Give the money back next.'))
             . ($stock ? ' ' . ($stock['ok'] ? implode(' ', $stock['texts']) : lang('The goods are not in stock yet:') . ' ' . $stock['error']) : ''));
     }
 
@@ -5033,8 +5068,8 @@ function pg_return_order_number_input($value)
  * person within PG_RETURN_REPEAT_SECONDS answers with the request it repeats
  * and nothing else follows (whatever the e-mail box said). pg_return_create()
  * announces order.return.requested itself. No bell rings: the person who
- * would be told is the one who recorded it. The return of a counter sale is
- * received as it is recorded, so the request-received e-mail, which promises
+ * would be told is the one who recorded it. The return of a counter sale, or
+ * of lines without a delivery (ship_to_id 0), is received as it is recorded, so the request-received e-mail, which promises
  * an answer, is never sent for one.
  *
  * The caller has checked the person's commerce rights.
@@ -5051,8 +5086,8 @@ function pg_return_order_number_input($value)
  *                           pg_return_stock_short() reads)
  * @return array pg_return_create()'s answer (ok, error, id, repeat, field,
  *               code) and mailed (true or false when the e-mail was asked
- *               for, else null), counter (a counter sale's goods,
- *               received), stock (what moved into stock:
+ *               for, else null), counter (received as it was recorded),
+ *               undelivered (lines without a delivery), stock (what moved into stock:
  *               pg_return_stock_save()'s answer, null when nothing was said)
  */
 function pg_return_staff_record($order_id, $ship_to_id, $quantities, $reason, $note, $options = array())
@@ -5090,7 +5125,9 @@ function pg_return_staff_record($order_id, $ship_to_id, $quantities, $reason, $n
     $id = (int) $created['id'];
     $row = pg_return_load($id);
     $counter = ((int) $ship_to_id === 0);
-    $order_number = (string) db_value("SELECT order_number FROM orders WHERE id = '" . (int) $order_id . "'");
+    $order = (array) db_item("SELECT order_number, type FROM orders WHERE id = '" . (int) $order_id . "'");
+    $order_number = (string) ($order['order_number'] ?? '');
+    $undelivered = $counter && ((string) ($order['type'] ?? '') !== 'local');
 
     if ($order_number === '') {
         $order_number = (string) (int) $order_id;
@@ -5119,7 +5156,7 @@ function pg_return_staff_record($order_id, $ship_to_id, $quantities, $reason, $n
         $mail_error = $mailed ? '' : trim(pg_mail_last_error());
     }
 
-    return array_merge($created, array('mailed' => $mailed, 'mail_error' => $mail_error, 'counter' => $counter, 'stock' => $stock));
+    return array_merge($created, array('mailed' => $mailed, 'mail_error' => $mail_error, 'counter' => $counter, 'undelivered' => $undelivered, 'stock' => $stock));
 }
 
 /* ---------------------------------------------------------------------------

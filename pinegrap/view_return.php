@@ -374,7 +374,7 @@ $order = db_item(
 $order_number = ($order && ((string) $order['order_number'] !== '')) ? (string) $order['order_number'] : (string) (int) $return['order_id'];
 $status = (string) $return['status'];
 $state = pg_return_delivery_state($return['order_id'], $return['ship_to_id']);
-$lines = pg_return_order_lines($return['order_id'], $return['ship_to_id']);
+$lines = pg_return_order_lines($return['order_id'], $return['ship_to_id'], true);
 $actions = pg_return_staff_actions($status, $return);
 $without_goods = pg_return_without_goods($return);
 $reasons = pg_return_reasons();
@@ -394,7 +394,7 @@ $form_keys = get_token_field() . '
 // The lines of the return, with what each one is in the order.
 $output_lines = '';
 
-foreach (pg_return_pieces_lines($return['items']) as $item) {
+foreach (pg_return_tickets_lines(pg_return_pieces_lines($return['items'], $return_id), $return_id) as $item) {
     $output_pieces = '';
 
     foreach (pg_return_pieces_told($item) as $told) {
@@ -402,7 +402,8 @@ foreach (pg_return_pieces_lines($return['items']) as $item) {
     }
 
     if (pg_return_pieces_unsaid($item)) {
-        $output_pieces .= '<div class="small fg-secondary">' . h(lang('Which of its pieces come back was not said.')) . '</div>';
+        $output_pieces .= '<div class="small fg-secondary">' . h(lang('Which of its pieces come back was not said.'))
+            . ((!empty($item['tickets']) && in_array($status, pg_return_open_statuses(), true)) ? ' ' . h(lang('The refund ends the tickets not checked in first.')) : '') . '</div>';
     }
 
     $line = isset($lines[(int) $item['order_item_id']]) ? $lines[(int) $item['order_item_id']] : null;
@@ -890,6 +891,9 @@ if (!empty($state['counter'])) {
                             <span class="col fg-secondary">' . h(lang('Handed over')) . ':</span>
                             <span class="col text-end">' . h(pg_return_day_text($state['ship_to']['delivery_date'])) . '</span>
                         </div>';
+} elseif (!empty($state['undelivered'])) {
+    $output_window = '
+                        <p class="small fg-secondary mb-0">' . h(lang('There was nothing to send back.')) . '</p>';
 } elseif ($timing) {
     $output_window = '
                         <div class="row">
@@ -1232,7 +1236,7 @@ echo
                 <div class="card mb-7">
                     <h2 class="card-header bg-reset border-0 pg-title-section">' . h(lang('Delivery')) . '</h2>
                     <div class="card-body small">
-                        ' . (!empty($state['counter']) ? '<div class="fw-semibold mb-3">' . h(lang('Sold at the counter')) . '</div>' : '') . '
+                        ' . (!empty($state['counter']) ? '<div class="fw-semibold mb-3">' . h(lang('Sold at the counter')) . '</div>' : '') . (!empty($state['undelivered']) ? '<div class="fw-semibold mb-3">' . h(lang('Not sent to an address')) . '</div>' : '') . '
                         ' . (($state && ($state['ship_to']['name'] !== '')) ? '<div class="fw-semibold mb-3">' . h(lang(array('string' => 'Sent to {var:1}', 'vars' => array($state['ship_to']['name'])))) . '</div>' : '') . '
                         ' . (($output_parcels !== '') ? '<ul class="ps-5 mb-3">' . $output_parcels . '</ul>' : '') . '
                         ' . $output_window . $output_shipping_payer . '
