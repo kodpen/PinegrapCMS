@@ -93,7 +93,7 @@ function pg_config_text($key) { return ''; }
 function pg_config_text_save($key, $value) { return true; }
 function api_money($amount) { return (int) $amount; }
 
-foreach (array('fn/xlsx_write', 'fn/ecommerce', 'fn/order_currency', 'fn/order_discount_donation', 'fn/order_report', 'erp/bootstrap', 'fn/gift_card_sales',
+foreach (array('fn/ecommerce', 'fn/order_currency', 'fn/order_discount_donation', 'fn/order_report', 'erp/bootstrap', 'fn/gift_card_sales',
     'api/resources/reports', 'dashboard/v2/cards/goals', 'dashboard/widgets/widget_3') as $file) {
     require_once(PG_FUNCTIONS_DIR . '/includes/' . $file . '.php');
 }
@@ -108,6 +108,7 @@ $out['between'] = pg_gift_card_sales_between($shop['from'], $shop['to']);
 // The labels and amounts of the Profit and loss workbook's first sheet, for a
 // report of the same days with nothing else in it.
 if (class_exists('ZipArchive')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/xlsx_write.php');
     $path = tempnam(sys_get_temp_dir(), 'pgt');
     erp_profit_workbook(array(
         'from' => $shop['from'], 'to' => $shop['to'], 'totals' => erp_profit_finish(erp_profit_blank()), 'months' => array(), 'products' => array(), 'accounts' => array(),
