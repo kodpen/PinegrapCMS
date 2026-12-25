@@ -77136,7 +77136,7 @@ const StyleDesigner = (function () {
     // system_region_config.filters and applied on the server by
     // pg_sw_form_list_filter_sql(). Standard fields mirror
     // get_standard_fields_for_view(), plus submitter_name (the contact's
-    // name, pg_sw_standard_fields()); the type decides which dynamic values
+    // name, pg_sw_standard_fields()) and submitter_user_id; the type decides which dynamic values
     // a filter offers, exactly as the classic screen decides it.
     var _SW_FILTER_STANDARD = [
         ['reference_code', _sdT('Reference Code'), ''],
@@ -77147,6 +77147,7 @@ const StyleDesigner = (function () {
         ['referring_url', _sdT('Referring URL'), ''],
         ['submitter', _sdT('Submitter'), 'username'],
         ['submitter_name', _sdT('Author Name'), ''],
+        ['submitter_user_id', _sdT('Submitter User ID'), ''],
         ['submitted_date_and_time', _sdT('Submitted Date & Time'), 'date and time'],
         ['last_modifier', _sdT('Last Modifier'), 'username'],
         ['last_modified_date_and_time', _sdT('Last Modified Date & Time'), 'date and time'],
