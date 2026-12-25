@@ -3654,6 +3654,7 @@
     "operation is one of {var:1}.": "operation şunlardan biridir: {var:1}.",
     "opinion": "gorus",
     "opt_in goes with add: it is the choice of the contacts put into the group.": "opt_in, add ile birlikte verilir: gruba eklenen kişilerin tercihidir.",
+    "opted-in contacts only": "yalnızca e-posta izni veren kişilere",
     "optional": "isteğe bağlı",
     "or": "veya",
     "or $29.13/mo.": "ya da aylık 29,13 ₺",
