@@ -279,6 +279,48 @@ function test_explorer_page_link_found_on_this_site()
 	pg_assert_true(pg_explorer_page_link_found('/shop/de/about', 'about', array('path' => '/shop/') + $site), 'in the site\'s folder');
 }
 
+// The question before a page goes names the live flows that send it as an
+// e-mail, to whoever may open them, and says nothing when there are none.
+function test_page_delete_question_names_the_flows_that_mail_it()
+{
+	$graph = function ($nodes) {
+		return json_encode(array('v' => 1, 'nodes' => $nodes));
+	};
+	$mail = function ($page_id) {
+		return array('id' => 'mail_1', 'kind' => 'email', 'config' => array('recipient' => 'typed', 'to' => 'a@example.com', 'page_id' => $page_id));
+	};
+	$rows = array(
+		array('id' => 1, 'name' => 'Shipped', 'graph' => $graph(array($mail(9)))),
+		array('id' => 2, 'name' => 'Other page', 'graph' => $graph(array($mail(90)))),
+		array('id' => 3, 'name' => 'Form', 'graph' => $graph(array(array('id' => 'start', 'kind' => 'event', 'config' => array('page_id' => 9)), $mail(0)))),
+		array('id' => 4, 'name' => 'Hidden', 'graph' => $graph(array($mail('9')))),
+		array('id' => 5, 'name' => 'Twice', 'graph' => $graph(array($mail(12), $mail(9)))),
+		array('id' => 6, 'name' => 'Broken', 'graph' => 'x'));
+	$ids = function ($found) { return array_column($found, 'id'); };
+
+	pg_assert_same(array(1, 4, 5), $ids(pg_explorer_page_mail_flows_of($rows, array(9))), 'an e-mail box with the page, not a start on its form');
+	pg_assert_same(array(1, 2, 4, 5), $ids(pg_explorer_page_mail_flows_of($rows, array('9', '90'))), 'several pages, each flow once');
+	pg_assert_same(array(), pg_explorer_page_mail_flows_of($rows, array(0)), 'a text body is no page');
+	pg_assert_same(array(), pg_explorer_page_mail_flows_of($rows, array()));
+
+	pg_assert_same('', pg_explorer_page_mail_flows_text(array(), false), 'nothing to say');
+	pg_assert_contains('Shipped, Twice', pg_explorer_page_mail_flows_text(array('Shipped', 'Twice'), false));
+	pg_assert_false(strpos(pg_explorer_page_mail_flows_text(array('F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7'), true), 'F6'), 'five names, the rest counted');
+
+	$reader = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/explorer/handle_page_usage.php');
+	$reader = substr($reader, (int) strpos($reader, 'function pg_explorer_page_mail_flows('));
+	pg_assert_contains("status = 'live'", $reader);
+	pg_assert_contains("ws_flow_access(\$viewer, \$row) !== ''", $reader, 'only the flows the person reaches');
+	pg_assert_true(strpos($reader, 'if (!$rows)') < strpos($reader, 'bootstrap.php'), 'the Workspace is loaded only when a flow sends the page');
+
+	pg_assert_contains('pg_explorer_page_mail_flows_text(pg_explorer_page_mail_flows($user, array($page_id)), false)', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_page.php'));
+	pg_assert_contains('data-confirm-ask="delete_question"', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/view_pages.php'));
+	$bulk = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/edit_pages.php');
+	$asked = strpos($bulk, "isset(\$_POST['delete_question'])");
+	pg_assert_true(($asked !== false) && ($asked < strpos($bulk, "case 'edit':")), 'answered before anything is changed');
+	pg_assert_true(strpos($bulk, 'validate_token_field();') < $asked, 'behind the token');
+}
+
 // The page's id in a widget's settings, a design and a flow: 9, not 90, 19
 // nor another number of the row.
 function test_explorer_page_usage_json_found()

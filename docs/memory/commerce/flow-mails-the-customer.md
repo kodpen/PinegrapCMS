@@ -14,12 +14,12 @@ module: order_ship_mark
 
 ## What does a run do with a page that is gone?
 - Deleted: the box fails with "That page could not be found." and nobody is mailed.
-- In the Recycle Bin: the box sends it as before (tried on a sandbox, 2026-12-25), so such a flow counts as mailing. A check that calls it gone while the run still sends it would warn of a mail that arrives, and give the site a second booking e-mail.
+- In the Recycle Bin: the box sends it as before (tried on a sandbox, 2026-12-25), so such a flow counts as mailing. Architect (2026-12-25): it stays so; only a page that is no longer there is gone, in the run and in the count at once, as no running site stops telling its customers of a shipment because of an update.
 
 ## Why?
 - #21133: a starter's pages were removed, the shipping flow failed at every run, and neither the card nor the list said that the customer was told nothing.
 
 ## Who names the flow before its page goes?
-- The File Manager's "Where used" of the page lists it under Flows (`platform/file-manager-page-where-used-places.md`). No delete asks that list by itself.
+- The question of Edit Page's Delete and of the Pages list's Delete Selected (`platform/page-delete-names-flows.md`), and the File Manager's "Where used" (`platform/file-manager-page-where-used-places.md`).
 
 Tests: `tests/order_ship_mark_test.php`.
