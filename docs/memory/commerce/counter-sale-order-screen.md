@@ -15,7 +15,7 @@ module: order_view
 - ERP off (or not set up): "Paid at the counter"; nothing records the method.
 - ERP on: the receipts settled against `orders.erp_invoice_id` (erp_settlements → erp_account_transactions `collection` → erp_cash_transactions, a receipt with a `cancel` reversal left out), one row each: method · till, amount; the amount links to `erp_receipt.php` for whoever holds the ERP cash right.
 - ERP on, paid now and not recorded yet (`orders.paid_at`): "Paid at the counter", pill "Payment to record" (`erp/erp-counter-paid-at.md`).
-- ERP on, no receipt and not paid now (Collect later): "No payment recorded", and the head's pill says "Unpaid"; receipts short of the total: "Partially paid". Before, a Collect later sale was called "Paid".
+- ERP on and no receipt (Collect later, a failed invoice): "No payment recorded", and the head's pill says "Unpaid"; receipts short of the total: "Partially paid". Before, a Collect later sale was called "Paid".
 
 - The printed order says the same: `print-order-header-facts.md`.
 

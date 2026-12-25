@@ -34,6 +34,24 @@ function pg_order_is_counter_sale($order)
 }
 
 /**
+ * The SQL condition of a counter sale paid at the till whose ERP invoice is
+ * still open: the store has yet to record the money. '' on a site without
+ * the columns.
+ *
+ * @return string over the orders table
+ */
+function pg_counter_sale_to_record_sql()
+{
+    if (!pg_schema_has('orders', 'type') || !pg_schema_has('orders', 'paid_at') || !pg_schema_has('orders', 'erp_invoice_id') || !pg_schema_has('erp_invoices')) {
+        return '';
+    }
+
+    return "((orders.type = 'local') AND (orders.paid_at > 0) AND (orders.status IN ('complete', 'exported')) AND EXISTS (
+        SELECT 1 FROM erp_invoices
+        WHERE (erp_invoices.id = orders.erp_invoice_id) AND (erp_invoices.status IN ('issued', 'partially_paid'))))";
+}
+
+/**
  * The SQL condition that leaves counter sales out of a query on orders,
  * led by AND; '' on a site without orders.type.
  *
@@ -70,22 +88,4 @@ function pg_counter_sale_phone($customer)
     }
 
     return $phone;
-}
-
-/**
- * The SQL condition of a counter sale paid at the till whose ERP invoice is
- * still open: the store has yet to record the money. '' on a site without
- * the columns.
- *
- * @return string over the orders table
- */
-function pg_counter_sale_to_record_sql()
-{
-    if (!pg_schema_has('orders', 'type') || !pg_schema_has('orders', 'paid_at') || !pg_schema_has('orders', 'erp_invoice_id') || !pg_schema_has('erp_invoices')) {
-        return '';
-    }
-
-    return "((orders.type = 'local') AND (orders.paid_at > 0) AND (orders.status IN ('complete', 'exported')) AND EXISTS (
-        SELECT 1 FROM erp_invoices
-        WHERE (erp_invoices.id = orders.erp_invoice_id) AND (erp_invoices.status IN ('issued', 'partially_paid'))))";
 }
