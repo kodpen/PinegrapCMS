@@ -739,7 +739,7 @@ function pg_shipping_method_form_amount_error($field, $label, $value, $stored = 
         return array($field => lang(array('string' => '{var:1} is too large.', 'vars' => array($label))));
     }
 
-    $refusal = pg_money_fraction_refusal($label, pg_shipping_method_amount_cents($value), pg_shop_currency_code(), $stored);
+    $refusal = pg_money_fraction_refusal($label, pg_shipping_method_amount_cents($value), pg_shop_currency_code(), $stored, $value);
 
     if ($refusal !== '') {
         return array($field => h($refusal));

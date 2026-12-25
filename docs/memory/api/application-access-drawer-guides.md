@@ -1,16 +1,16 @@
 ---
 name: application-access-drawer-guides
-description: Application Access's edit drawer (head, tabs, Overview, Connect) and the connection guides of api_app_guides(), also shown in step 3 of New application; which guide suits which application
+description: What an application's window holds (head, tabs, General, Connect) and the connection guides of api_app_guides(), also step 3 of New application; which guide suits which application
 ---
 
-## What does the edit drawer show?
-- `#api_drawer`, `min(760px, 100%)`, from the end; under 576 px the script swaps in `drawer-bottom` (88vh). Drawn by `api_app_drawer_view()` (`includes/api/app_drawer_view.php`) to `application-access-drawings/app-edit.html` (#10884). `openApp()` in `api_settings.php` fills it.
+## What does an application's window show?
+- `#api_window`, a dialog (`application-access-window.md`), drawn by `api_app_drawer_view()` (`includes/api/app_drawer_view.php`). `openApp()` in `api_settings.php` fills it.
 - Head: the kind's tile, the name, "Integration · key and secret · Acts as: the application itself" (OAuth and team devices: "sign-in", "the person who signs in"), the list's state as a pill, Close.
-- Tabs (`pg-seg`): Overview, Connect, Permissions (its count beside it), Events, Devices (Connections on OAuth), Logs, AI agent (`application-access-agent-tab.md`). The old Security tab's fields are in Overview's Advanced row.
+- Tabs (`pg-seg`): General, Permissions (its count beside it), Events, Connect, AI agent (`application-access-agent-tab.md`), Devices (Connections on OAuth), Logs.
 
-## What is on Overview?
+## What is on General?
 - Four facts, the figure cards' compact form (`.pg-figures.pg-figures-sm`, Active `.is-good`, errors above 0 `.is-bad`): Status, Last used, Errors in 24 hours, Owner. Then Details, a card with the Active switch and the key, Summary (Permissions with Go to permissions; Advanced folded: IP list, end date, rate limit) and Danger at the foot: New secret (the old works a day) and Delete with its confirm.
-- Foot: "For the services the site reaches: Connections" and Save. On Connect the foot is "API Documentation" and Close: Connect saves nothing.
+- Connect ends with the links "API Documentation" and "For the services the site reaches: Connections"; it saves nothing, so its foot has Close alone.
 - A locked row hides Save, New secret and Danger (`application-access-keys.md`).
 
 ## Which guides are there?

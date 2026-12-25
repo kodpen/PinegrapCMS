@@ -8,7 +8,7 @@ module: lang
 - A page that only somebody outside the panel opens draws in the language of its address (`pg_lang`) where it has one, otherwise in the site's source language, as the mail that carried the link does ([[reader-language]]). Before, it drew in the panel's language: a German mail opened a Turkish page.
 - `pg_guest_page_language()` (`includes/fn/lang.php`) decides it; the page calls it right after `init.php`, before its first `lang()`. Messages, month names, numbers and the strings handed to the page's script follow.
 
-- Not held but defined (`FRONTEND_LANGUAGE`): a held language counts as a translated page (`pg_tr_active()`) and would rewrite addresses.
+- Not held but defined (`FRONTEND_LANGUAGE`): a held language is for one builder; a page speaks its own to the end of the request.
 - A page opened with `pg_lang` keeps it: its form addresses and redirects go through `pg_tr_script_url()`.
 
 ## Which part of a page stays out of it?

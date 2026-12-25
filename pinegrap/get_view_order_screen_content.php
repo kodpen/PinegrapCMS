@@ -392,6 +392,8 @@ function get_view_order_screen_body($properties)
                 $shipping_method_code = $row['shipping_method_code'] ?? '';
                 $shipping_method_name = $row['shipping_method_name'] ?? '';
                 $shipping_method_description = pg_stock_pickup_describe($shipping_method_id, $row['shipping_method_description'] ?? '', true, false);
+                // An order still open: without the tax it holds for one who pays none.
+                list($row) = pg_order_ship_to_rows($order_id, array(array('id' => $ship_to_id) + (array) $row));
                 $shipping_cost = ($row['shipping_cost'] ?? 0) / 100;
                 $original_shipping_cost = ($row['original_shipping_cost'] ?? 0) / 100;
                 $ship_to_offer_id = $row['offer_id'] ?? '';
@@ -641,8 +643,8 @@ function get_view_order_screen_body($properties)
 
                             $output_delivery_date = '';
 
-                            if ($order_item_gift_card['delivery_date'] == '0000-00-00') {
-                                $output_delivery_date = lang('Immediate');
+                            if (($delivery_word = pg_order_gift_card_delivery_word($order_item_id, $order_item_gift_card['delivery_date'])) !== '') {
+                                $output_delivery_date = $delivery_word;
 
                             } else {
                                 $output_delivery_date = get_absolute_time(array('timestamp' => strtotime($order_item_gift_card['delivery_date']), 'type' => 'date', 'size' => 'long'));
@@ -1628,6 +1630,7 @@ function get_view_order_screen_body($properties)
             LEFT JOIN arrival_dates ON ship_tos.arrival_date_id = arrival_dates.id
             WHERE ship_tos.order_id = '" . e($order_id) . "'
             ORDER BY ship_tos.id");
+        $ship_tos = pg_order_ship_to_rows($order_id, $ship_tos, 100);
 
         // Each country named in the visitor's language from the stored code,
         // also when the country was deleted after the order.

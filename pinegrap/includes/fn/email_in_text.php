@@ -36,27 +36,54 @@ function pg_email_protection_on($email, $mode)
  * match is passed over: a web address up to its query (an @ in its path is a
  * profile or a version), and a handle (@name, @name@server). A name and each
  * part of a domain keep to one script, so an address written without spaces
- * inside a Chinese or Japanese sentence is found alone.
+ * inside a Chinese or Japanese sentence is found alone. Every repeated group
+ * is bounded. The label is called by its name, as PCRE1 writes a bounded group
+ * out once a round and would find the pattern too large.
  *
  * @return string
  */
 function pg_email_text_pattern()
 {
     $other = '(?!\p{Latin})[\p{L}\p{M}]';
-    $name = '(?:[\p{Latin}\p{N}_](?:[\p{Latin}\p{M}\p{N}._%+\-\'&\~]){0,63}|' . $other . '(?:' . $other . '|[\p{N}._%+\-]){0,63}|"[^"@\r\n]{1,62}")';
+    $name = '(?:[\p{Latin}\p{N}_](?:[\p{Latin}\p{M}\p{N}._%+\-\'&\~]){0,63}+|' . $other . '(?:' . $other . '|[\p{N}._%+\-]){0,63}+|"[^"@\r\n]{1,62}")';
     // Atomic: a label of digits fits both scripts and is tried once.
     $label = '(?>[\p{Latin}\p{M}\p{N}\-]{1,63}(?=\.)|(?:' . $other . '|[\p{N}\-]){1,63}(?=\.))';
-    // A run of more labels than a domain can have is left out first: walking
-    // it uses up the stack of the older PCRE of PHP 7.1 and 7.2, and the whole
-    // text would be lost.
-    $domain = '(?:(?!(?:[^.\s@]{1,63}+\.){128})(?:' . $label . '\.)+(?:xn--[a-z0-9\-]+|[\p{Latin}\p{M}]{2,63}|(?:' . $other . '){2,63})|\[[0-9a-f.:]{3,45}\])';
+    $domain = '(?:(?&label){1,126}(?:xn--[a-z0-9\-]+|[\p{Latin}\p{M}]{2,63}|(?:' . $other . '){2,63})|\[[0-9a-f.:]{3,45}\])';
 
-    return '~(?:[a-z][a-z0-9+.\-]*://[^\s"\'<>,;|?，。、；]*'
+    return '~(?(DEFINE)(?<label>' . $label . '\.))'
+        . '(?:[a-z][a-z0-9+.\-]{0,30}+://[^\s"\'<>,;|?，。、；]*'
         . '|(?<![\p{L}\p{M}\p{N}._%+\-"])@[\p{L}\p{M}\p{N}._\-]+(?:@[\p{L}\p{M}\p{N}.\-]+)?)(*SKIP)(*FAIL)'
         . '|mailto:\s*[^\s<>"\'()\[\]]+'
         . '|' . $name . '@' . $domain
         // An address the text was cut in the middle of.
         . '|' . $name . '@[\p{L}\p{M}\p{N}.\-]*(?=\x{2026}\s*$)~iu';
+}
+
+/**
+ * A text with $mark in the place of every word that holds an @ or a mail
+ * link, for a text the pattern has no answer for. Coarser than the pattern: a
+ * handle goes as well.
+ *
+ * @param string $text
+ * @param string $mark
+ * @return string
+ */
+function pg_text_email_words_marked($text, $mark)
+{
+    $apart = " \t\r\n\f\v<>()[]";
+    $out = '';
+
+    for ($at = 0, $length = strlen($text); $at < $length;) {
+        $word = substr($text, $at, strcspn($text, $apart, $at));
+        $at += strlen($word);
+        $space = substr($text, $at, strspn($text, $apart, $at));
+        $at += strlen($space);
+
+        $out .= ((strpos($word, '@') !== false) || (stripos($word, 'mailto:') !== false)) ? $mark : $word;
+        $out .= $space;
+    }
+
+    return $out;
 }
 
 /**
@@ -87,29 +114,36 @@ function pg_text_without_email($text)
     // A noncharacter marks the places, so an ellipsis of the author's own is
     // told apart from one put in here.
     $mark = "\u{FDD0}";
-    $clean = preg_replace(pg_email_text_pattern(), $mark, str_replace($mark, '', $clean), -1, $count);
+    $clean = str_replace($mark, '', $clean);
+    $marked = preg_replace(pg_email_text_pattern(), $mark, $clean);
 
-    if ($clean === null) {
-        return '';
+    // Null: no answer from the pattern.
+    if ($marked === null) {
+        $marked = pg_text_email_words_marked($clean, $mark);
     }
 
-    if ($count === 0) {
+    if (strpos($marked, $mark) === false) {
         return $text;
     }
 
     // Spaces and the invisible marks of the writing direction.
-    $gap = '[\s\x{200E}\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}]*';
+    $gap = '[\s\x{200E}\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}]*+';
 
-    $clean = preg_replace(array(
-        '~' . $mark . '(?:' . $gap . '[,;/|،؛、，；]?' . $gap . $mark . ')+~u',
-        '~\s*(?:\(' . $gap . $mark . $gap . '\)|\[' . $gap . $mark . $gap . '\]|<' . $gap . $mark . $gap . '>|\{' . $gap . $mark . $gap . '\}|（' . $gap . $mark . $gap . '）|【' . $gap . $mark . $gap . '】)~u',
-        '~["\'«»“”„‘’‹›「]' . $gap . $mark . $gap . '["\'«»“”‘’‹›」]~u',
-        '~' . $mark . '\s?(?:\x{2026}|\.{1,3})(?=\s|$)~u',
-    ), array($mark, '', $mark, $mark), $clean);
+    $tidy = array(
+        '~' . $mark . '(?:' . $gap . '[,;/|،؛、，；]?' . $gap . $mark . ')++~u' => $mark,
+        '~(?<!\s)\s*+(?:\(' . $gap . $mark . $gap . '\)|\[' . $gap . $mark . $gap . '\]|<' . $gap . $mark . $gap . '>|\{' . $gap . $mark . $gap . '\}|（' . $gap . $mark . $gap . '）|【' . $gap . $mark . $gap . '】)~u' => '',
+        '~["\'«»“”„‘’‹›「]' . $gap . $mark . $gap . '["\'«»“”‘’‹›」]~u' => $mark,
+        '~' . $mark . '\s?(?:\x{2026}|\.{1,3})(?=\s|$)~u' => $mark,
+    );
 
-    $clean = trim(str_replace($mark, "\u{2026}", (string) $clean));
+    foreach ($tidy as $pattern => $replacement) {
+        $tidied = preg_replace($pattern, $replacement, $marked);
+        $marked = ($tidied === null) ? $marked : $tidied;
+    }
 
-    return preg_match('~[\p{L}\p{N}]~u', $clean) ? $clean : '';
+    $clean = trim(str_replace($mark, "\u{2026}", $marked));
+
+    return (preg_match('~[\p{L}\p{N}]~u', $clean) === 0) ? '' : $clean;
 }
 
 /**
@@ -190,6 +224,39 @@ function pg_jsonld_without_email($data, $hide, $typed = array())
 }
 
 /**
+ * A piece of HTML with $on_text applied to the texts that hold an @ and
+ * $on_tag to the tags. String functions find the parts, whatever the length.
+ *
+ * @param string        $html
+ * @param callable|null $on_text null: the texts stay
+ * @param callable      $on_tag
+ * @return string
+ */
+function pg_html_parts_changed($html, $on_text, $on_tag)
+{
+    $out = '';
+
+    for ($at = 0, $length = strlen($html); $at < $length;) {
+        $open = strpos($html, '<', $at);
+
+        // A sign before anything but a name is a character of the text.
+        while (($open !== false) && !preg_match('~^[a-z/!?]~i', substr($html, $open + 1, 1))) {
+            $open = strpos($html, '<', $open + 1);
+        }
+
+        $close = ($open === false) ? false : strpos($html, '>', $open);
+        $text = ($close === false) ? substr($html, $at) : substr($html, $at, $open - $at);
+        $tag = ($close === false) ? '' : substr($html, $open, $close - $open + 1);
+        $at += strlen($text) + strlen($tag);
+
+        $out .= (($on_text === null) || (strpos($text, '@') === false)) ? $text : $on_text($text);
+        $out .= ($tag === '') ? '' : $on_tag($tag);
+    }
+
+    return $out;
+}
+
+/**
  * A piece of HTML without the e-mail addresses in it: a mail link leaves its
  * words, and the texts and worded attributes go through
  * pg_name_without_email(). Without an address it comes back byte for byte.
@@ -214,26 +281,73 @@ function pg_html_without_email($html)
         }
 
         // The spaces that part the text from the elements beside it stay.
-        preg_match('~^\s*~', $text, $lead);
-        preg_match('~\s*$~', $text, $trail);
+        $space = " \t\r\n\f\v";
+        $rest = ltrim($text, $space);
 
-        return $lead[0] . h(trim($shown)) . $trail[0];
+        return substr($text, 0, strlen($text) - strlen($rest)) . h(trim($shown)) . substr($rest, strlen(rtrim($rest, $space)));
     };
 
-    $html = (string) preg_replace('~<a\b[^>]*\shref\s*=\s*["\']?\s*mailto:[^>]*>(.*?)</a\s*>~is', '$1', $html);
-    $parts = preg_split('~(<[^>]*>)~', $html, -1, PREG_SPLIT_DELIM_CAPTURE);
+    // The mail links go first, so an address half inside one is whole again.
+    $in_mail_link = false;
 
-    foreach ($parts as $i => $part) {
-        if (strpos($part, '@') === false) {
-            continue;
+    $html = pg_html_parts_changed($html, null, function ($tag) use (&$in_mail_link) {
+        if (preg_match('~^<a[\s/>]~i', $tag)) {
+            $in_mail_link = (stripos($tag, 'mailto:') !== false)
+                && (preg_match('~^<a\b[^>]*\shref\s*=\s*["\']?\s*mailto:~i', $tag) !== 0);
+
+            return $in_mail_link ? '' : $tag;
         }
 
-        $parts[$i] = ($i % 2 === 0) ? $clean($part) : preg_replace_callback('~(\s(?:alt|title|aria-label)=")([^"]*)(")~i', function ($m) use ($clean) {
+        if ($in_mail_link && preg_match('~^</a[\s>]~i', $tag)) {
+            $in_mail_link = false;
+
+            return '';
+        }
+
+        return $tag;
+    });
+
+    return pg_html_parts_changed($html, $clean, function ($tag) use ($clean) {
+        if (strpos($tag, '@') === false) {
+            return $tag;
+        }
+
+        $worded = preg_replace_callback('~(\s(?:alt|title|aria-label)=")([^"]*)(")~i', function ($m) use ($clean) {
             return $m[1] . $clean($m[2]) . $m[3];
-        }, $part);
+        }, $tag);
+
+        return ($worded === null) ? pg_text_email_words_marked($tag, '') : $worded;
+    });
+}
+
+/**
+ * A text with $change applied to what stands between each $open and the next
+ * $close.
+ *
+ * @param string   $text
+ * @param string   $open
+ * @param string   $close
+ * @param callable $change
+ * @return string
+ */
+function pg_text_between_changed($text, $open, $close, $change)
+{
+    $out = '';
+    $at = 0;
+
+    while (($start = strpos($text, $open, $at)) !== false) {
+        $start += strlen($open);
+        $end = strpos($text, $close, $start);
+
+        if ($end === false) {
+            break;
+        }
+
+        $out .= substr($text, $at, $start - $at) . $change(substr($text, $start, $end - $start)) . $close;
+        $at = $end + strlen($close);
     }
 
-    return implode('', $parts);
+    return $out . substr($text, $at);
 }
 
 /**
@@ -252,14 +366,18 @@ function pg_feed_items_without_email($items, $hide)
         return $items;
     }
 
-    $items = preg_replace_callback('~(<(title|description|category|dc:creator)>)([^<]*)(</\2>)~', function ($m) {
-        $plain = html_entity_decode($m[3], ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $shown = pg_name_without_email($plain);
+    foreach (array('title', 'description', 'category', 'dc:creator') as $name) {
+        $items = pg_text_between_changed($items, '<' . $name . '>', '</' . $name . '>', function ($text) {
+            if (strpos($text, '<') !== false) {
+                return $text;
+            }
 
-        return ($shown === $plain) ? $m[0] : $m[1] . h($shown) . $m[4];
-    }, $items);
+            $plain = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $shown = pg_name_without_email($plain);
 
-    return (string) preg_replace_callback('~(<content:encoded><!\[CDATA\[)(.*?)(\]\]></content:encoded>)~s', function ($m) {
-        return $m[1] . pg_html_without_email($m[2]) . $m[3];
-    }, (string) $items);
+            return ($shown === $plain) ? $text : h($shown);
+        });
+    }
+
+    return pg_text_between_changed($items, '<content:encoded><![CDATA[', ']]></content:encoded>', 'pg_html_without_email');
 }

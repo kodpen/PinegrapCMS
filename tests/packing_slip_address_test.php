@@ -34,7 +34,7 @@ function test_packing_slip_address_country_named()
 	$source = packing_slip_address_source();
 
 	pg_assert_contains("'country_label' => pg_order_view_country(\$ship_to['country'])", $source);
-	pg_assert_contains('pg_organization_address(), pg_order_view_country(ORGANIZATION_COUNTRY))', $source);
+	pg_assert_contains("pg_order_view_country(\$company['country'])", $source);
 	pg_assert_true(strpos($source, "h(\$ship_to['country'])") === false, 'ship-to country printed as its code');
 }
 

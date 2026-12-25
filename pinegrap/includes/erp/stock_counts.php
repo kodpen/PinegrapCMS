@@ -800,6 +800,9 @@ function erp_stock_count_apply($count_id, $user_id)
         return $fail(lang('Nothing has been counted yet.'));
     }
 
+    // Every line, as the list of counts tells it: one whose product has been
+    // deleted since is on the count too and changes nothing.
+    $line_count = (int) db_value("SELECT COUNT(*) FROM erp_stock_count_items WHERE count_id = '" . (int) $count_id . "'");
     $changed = 0;
     $skipped = 0;
     $touched = array();
@@ -861,6 +864,20 @@ function erp_stock_count_apply($count_id, $user_id)
         }
     }
 
+    // A product deleted while the count was open has no stock to set. Its line
+    // is given a stock at the scan equal to the count, which makes its change
+    // nothing (erp_stock_count_gone_row()); the figure of a real scan would
+    // read as pieces found.
+    if (erp_stock_count_scan_stock_ready() && ($line_count > count($items))
+        && (erp_query("UPDATE erp_stock_count_items i
+            LEFT JOIN products p ON p.id = i.product_id
+            SET i.scan_stock = i.counted
+            WHERE i.count_id = '" . (int) $count_id . "' AND p.id IS NULL") === false)) {
+        $error = erp_db_error();
+        erp_tx_rollback();
+        return $fail($error);
+    }
+
     if (erp_query("UPDATE erp_stock_counts SET status = 'applied', applied_by = '" . (int) $user_id . "', applied_at = UNIX_TIMESTAMP(), updated_at = UNIX_TIMESTAMP()
         WHERE id = '" . (int) $count_id . "'") === false) {
         $error = erp_db_error();
@@ -889,7 +906,7 @@ function erp_stock_count_apply($count_id, $user_id)
 
     erp_event_stock_count((int) $count_id, $changed);
 
-    return array('success' => true, 'error' => '', 'changed' => $changed, 'lines' => count($items), 'skipped' => $skipped, 'above' => $above);
+    return array('success' => true, 'error' => '', 'changed' => $changed, 'lines' => $line_count, 'skipped' => $skipped, 'above' => $above);
 }
 
 /**

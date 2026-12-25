@@ -369,6 +369,7 @@ function test_cloudflare_files_every_writer_calls_it()
 		'includes/fn/product_form_uploads.php::pg_pfu_remove_files_where' => $attachment,
 		'includes/fn/product_form_uploads.php::pg_pfu_take_back' => $attachment,
 		'includes/fn/signature.php::pg_signature_store' => $attachment,
+		'includes/fn/submitted_form_writes.php::pg_submitted_form_files_follow_option' => $attachment,
 		'includes/fn/site_migration.php::pg_migration_mark_design_files' => 'a file just written, put in the top folder',
 		'includes/install_starter_removal.php::pg_idt_remove_starter_leftovers' => $empty,
 		'includes/workspace/ai_content_kinds.php::ws_change_write_folder' => $empty,

@@ -21,5 +21,5 @@ module: order_ship_mark
 ## What was left?
 - An unpaid order can be marked shipped (product decision, as in `shipping-bulk-import-hunt.md`).
 - The card promises the e-mail when the profile's purpose is commercial and the contact opted out; the mailer skips such a contact. Shipping profiles are transactional by default; not met in practice.
-- A mark with no number sends the e-mail but no `order.shipped` event, SMS or WhatsApp: those need a number (`update_order()` by design).
+- A mark with no number sends the e-mail but no `order.shipped` webhook, SMS or WhatsApp: those need a number (`update_order()` by design). A flow hears it when its start box asks for it ([[workspace/workspace-flows-shipment-start-values]]).
 - A ShipWorks parcel still counts as told (#3443: ShipWorks mails nobody, but marking it would mail late).

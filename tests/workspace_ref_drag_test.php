@@ -219,7 +219,7 @@ function test_workspace_ref_drag_wiring()
 	// The menus.
 	pg_assert_true(strpos($workspace, 'function refAskItem(') !== false, 'one maker of the menu entry');
 	pg_assert_true(substr_count($workspace, 'refAskItem(') >= 3, 'task menu, message menu, plan item menu');
-	pg_assert_true(strpos($workspace, "showAssistant: function (key, ref)") !== false, 'the talk opens with the chip');
+	pg_assert_true(strpos($workspace, "showAssistant: function (key, ref, guide)") !== false, 'the talk opens with the chip');
 	pg_assert_true(strpos($workspace, 'window.pgAssistantPanel.ask(ref)') !== false, 'on another panel screen the column opens with the chip');
 	pg_assert_true(strpos($workspace, "pgUI.drawer.hide(node)") !== false, 'once the drawer the menu stood in has closed');
 

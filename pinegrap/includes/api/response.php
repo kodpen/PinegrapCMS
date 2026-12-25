@@ -919,6 +919,12 @@ function api_fail_scope($needed) {
 		'vars'   => $needed
 	));
 
+	if ($needed === 'customers:addresses') {
+
+		$message .= ' ' . lang('The addresses a subscription can be sent to, with their numbers, are on the Subscriptions screen of the panel.');
+
+	}
+
 	// Claude at work on a person's request: its answer carries a card that
 	// asks for the permission (assistant_permission_card.php).
 	if (api_fail_scope_card($needed)) {
