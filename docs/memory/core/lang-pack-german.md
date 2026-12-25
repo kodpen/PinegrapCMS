@@ -10,7 +10,7 @@ module: software_languages
 
 ## How complete is it?
 - 2026-12-21 (DE10, #17468): 88,135 of 88,135 Turkish keys. 2026-12-22: 88,294 of 89,064, `lang_pack.php de --check` 0 problems.
-- 2026-12-24 (DE11, #20234): 92,795 of 92,795, the sample texts of the design templates with the rest; no text is left out on purpose.
+- 2026-12-24 (DE11, #20234): 93,185 of 93,185, the sample texts of the design templates with the rest; no text is left out on purpose.
 - What the panel showed, word by word: [[panel-in-german-hunt]].
 - A key a later PR adds is shown in English in a German panel until a top-up; nothing breaks.
 
