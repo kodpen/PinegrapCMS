@@ -308,7 +308,7 @@ function test_volunteer_document_get_file_door()
 
 	pg_assert_contains('FROM volunteer_documents d', pg_test_function_source('pg_file_open_facts'));
 	pg_assert_true(($door !== false) && ($folder !== false) && ($door < $folder), 'the door before the folder check');
-	pg_assert_contains('$decided = $erp || $workspace || $lines || $holders;', $answer, 'the folder check skipped once let through');
+	pg_assert_contains('$decided = $erp || $workspace || ($left !== null) || $lines || $holders;', $answer, 'the folder check skipped once let through');
 	pg_assert_contains('if ($attachment && !$lines && !$holders) {', $answer, 'the attachment check skipped');
 	pg_assert_contains('($erp_document || $chat_attachment || $volunteer_document) ? \'private, no-store\'', volunteer_store_test_source('get_file.php'), 'no-store');
 }

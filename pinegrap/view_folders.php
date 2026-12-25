@@ -6797,10 +6797,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             return each.can_edit && !each.optimized && OPTIMIZABLE_TYPES.indexOf(each.type) !== -1;
         });
 
-        actions.push({ icon: 'bi-box-arrow-up-right', label: (first && first.kind === 'folder') ? L.open_folder : L.open_in_new_tab, action: 'open', off: !single });
+        actions.push({ icon: 'bi-box-arrow-up-right', label: (first && first.kind === 'folder') ? L.open_folder : L.open_in_new_tab, action: 'open', off: !single || !!first.closed });
         actions.push({ icon: 'bi-eye', label: L.quick_look, action: 'quick_look', off: !single || !quickLookable(first) });
         actions.push({ icon: 'bi-folder-symlink', label: L.move_to, action: 'move_to', off: !itemsMovable(selected) });
-        actions.push({ icon: 'bi-file-earmark-arrow-down', label: L.download, action: 'download', off: !single || (first.kind !== 'file') });
+        actions.push({ icon: 'bi-file-earmark-arrow-down', label: L.download, action: 'download', off: !single || (first.kind !== 'file') || !!first.closed });
         actions.push({ icon: 'bi-trash', label: L.delete, action: 'delete', off: !itemsDeletable(selected) });
         actions.push({ icon: 'bi-link-45deg', label: L.copy_address, action: 'copy_url_full', off: !addressable });
         actions.push({ icon: 'bi-folder-plus', label: L.copy_to, action: 'copy_to', off: !itemsCopyable(selected) });
@@ -8209,10 +8209,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             quickTools =
                 '<div class="btn-group btn-group-sm w-100 mb-5">' +
                 '<button type="button" class="btn btn-outline theme-secondary no-popover" data-role="copy-address" title="' + esc(L.copy_address) + '"><i class="bi bi-link-45deg"></i></button>' +
-                ((item.kind === 'file')
+                (((item.kind === 'file') && !item.closed)
                     ? ('<a class="btn btn-outline theme-secondary no-popover" href="' + esc(originalUrl(item.url)) + '" download title="' + esc(L.download) + '"><i class="bi bi-download"></i></a>')
                     : '') +
-                '<a class="btn btn-outline theme-secondary no-popover" href="' + esc(item.url) + '" target="_blank" rel="noopener" title="' + esc(L.open_in_new_tab) + '"><i class="bi bi-box-arrow-up-right"></i></a>' +
+                (item.closed ? '' : ('<a class="btn btn-outline theme-secondary no-popover" href="' + esc(item.url) + '" target="_blank" rel="noopener" title="' + esc(L.open_in_new_tab) + '"><i class="bi bi-box-arrow-up-right"></i></a>')) +
                 '</div>';
         }
 
@@ -9106,7 +9106,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         } else {
             var multi = selected.length > 1;
 
-            html += menuItem('bi-box-arrow-up-right', item.kind === 'folder' ? L.open_folder : L.open_in_new_tab, 'open', multi);
+            html += menuItem('bi-box-arrow-up-right', item.kind === 'folder' ? L.open_folder : L.open_in_new_tab, 'open', multi || !!item.closed);
             html += menuItem('bi-eye', L.quick_look + ' (' + L.space_key + ')', 'quick_look', multi || !quickLookable(item));
 
             // The preview panel is not on screen below its width; this opens
@@ -9121,7 +9121,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     html += menuItem('bi-folder2-open', L.open_containing_folder, 'open_containing', multi);
                 }
                 html += menuItem('bi-diagram-3', L.where_used, 'where_used', multi);
-                html += menuItem('bi-file-earmark-arrow-down', L.download, 'download', multi);
+                html += menuItem('bi-file-earmark-arrow-down', L.download, 'download', multi || !!item.closed);
                 if (wsSend) {
                     html += menuItem('bi-send', L.ws_send, 'ws_send', multi || insideWorkspaceFolder());
                 }

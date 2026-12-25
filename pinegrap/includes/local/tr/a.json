@@ -4477,7 +4477,6 @@
     "A user could not be deleted because it was the only administrator.": "Tek yönetici olduğu için bir kullanıcı silinemedi.",
     "A user needs an e-mail address.": "Kullanıcının bir e-posta adresi olmalı.",
     "A user with this e-mail address exists already.": "Bu e-posta adresine sahip bir kullanıcı zaten var.",
-    "A valid field name could not be found. Please make sure there is at least one valid field name in the first row of the CSV file.": "Geçerli bir alan adı bulunamadı. Lütfen CSV dosyasının ilk satırında en az bir geçerli alan adı olduğundan emin olun.",
     "A value from the page address, compared with is equal to, finds records": "Sayfa adresindeki değer eşittir ile karşılaştırıldı ve kayıt buldu",
     "A value is kept for a component field that is closed.": "Kapatılmış bir bileşen alanı için bir değer duruyor.",
     "A value may go only into the path or query of the address, never into its host or scheme.": "Bir değer yalnız adresin yol veya sorgu kısmına girebilir; sunucu adına veya şemasına asla.",

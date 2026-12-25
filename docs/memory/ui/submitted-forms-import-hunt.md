@@ -12,8 +12,8 @@ module: submitted_form_import
 - The picker offered forms in the Recycle Bin and the import took them, though Add Submitted Form refuses them (`ui/forms-screen-create-menu.md`). It now lists `pg_submitted_form_live_forms()` and refuses a posted one with `pg_submitted_form_add_refusal()`.
 - A check box group or multiple pick list split every cell on commas, so an option "Red, dark" came back as two values. `pg_submitted_form_import_split()` takes the longest run of pieces that is an option's value first.
 - A collection number was stored as typed: "12,5" sorted and filtered as 12. Stored through `pg_coll_number_value()` like the add screen; "1.234,50" is read as 1234.50 (`core/import-cell-reader.md`), text is refused and its line named.
-- `fgetcsv()` with a 100,000 cap cut an unquoted longer cell, and the rest of its line became a record of its own. `pg_submitted_form_import_row()` reads with no cap.
-- A heading naming an information block filled it with form_data rows; `pg_submitted_form_import_field()` leaves such blocks out (the heading is listed as naming no field).
+- `fgetcsv()` with a 100,000 cap cut an unquoted longer cell, and the rest of its line became a record of its own. `pg_submitted_form_import_row()` reads with no cap (and a backslash before a quote: `submitted-form-import-headings.md`).
+- A heading naming an information block filled it with form_data rows; `pg_submitted_form_import_field()` leaves such blocks out (the heading is listed as naming no field, and is not read as another field's label).
 - A heading written "name, city" by hand left the city column out (leading space); headings are trimmed.
 
 ## What read clean?

@@ -5093,6 +5093,19 @@ function pg_order_rights_orders_sql($user_id)
 }
 
 /**
+ * The SQL condition on orders matching the account's order history, as My
+ * Account lists it and the storefront API answers it: the orders whose rights
+ * are the account's, placed ones only.
+ *
+ * @param int $user_id
+ * @return string
+ */
+function pg_order_history_sql($user_id)
+{
+    return "(" . pg_order_rights_orders_sql($user_id) . " AND (orders.status IN ('complete', 'exported', 'cancelled')))";
+}
+
+/**
  * Gives the order's user private access for ever to the store's private
  * folder, when one is set: not over edit rights, nor over a private access
  * that already never ends (pg_order_folder_access_extends()).
