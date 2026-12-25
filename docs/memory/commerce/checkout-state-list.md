@@ -21,7 +21,8 @@ module: widgets_express_order, widgets_shipping_address
 - By the address's country: [[checkout-required-by-country]].
 
 ## And the rows the server draws itself?
-- A layout without address fields gets `_eo_render_shipping_section()` and `_eo_render_billing_address()`. Both draw the state with `_eo_state_row_html()`: a text box and a pick list, the star and `required` only for a country with states, in the markup already; `_eo_state_list_scripts()` switches them (#20294).
+- A layout without address fields gets `_eo_render_shipping_section()` and `_eo_render_billing_address()`. Both draw the state with `_eo_state_row_html()`: a text box and a pick list, the star and `required` only for a country with states, in the markup already; `_eo_state_list_scripts()` switches them (PR #20446).
+- Before, the billing state was a required text box in every country (issue #20294), and the shipping state had no star and never its list: a second script moved it back to the text box.
 
 ## What is not changed?
 - The editor's canvas shows the starter's text box; the list is added at render.
