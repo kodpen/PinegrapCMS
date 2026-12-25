@@ -1062,6 +1062,28 @@ div.pg-guest-poll-option {
   color: var(--pg-fg-2);
 }
 
+/* A document an agent's answer made, unfolded in place, and the line of
+   what is still being drawn. */
+.pg-guest-doc {
+  margin-top: .35rem;
+  padding: .45rem .6rem;
+  border: 1px solid var(--pg-border-color);
+  border-radius: .5rem;
+  background: var(--pg-bg-body);
+}
+
+.pg-guest-doc > summary {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.pg-guest-made-line {
+  margin-top: .35rem;
+  font-size: .78rem;
+  color: var(--pg-fg-2);
+}
+
 /* An agent's live page: the card, and the guarded frame on Open. */
 .pg-guest-page {
   margin-top: .35rem;

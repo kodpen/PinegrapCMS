@@ -602,6 +602,7 @@
     "Saved in the Artifact Canvas": "Yapıt Tuvali'nde kaydedildi",
     "Saved in the Photos folder and put in the picture's place.": "Fotoğraflar klasörüne kaydedilir ve resmin yerine konur.",
     "Saved in the channel's memory": "Kanalın belleğine kaydedildi",
+    "Saved in the folder {var:1}": "{var:1} klasörüne kaydedildi",
     "Saved in “{folder}” as a canvas picture": "“{folder}” klasörüne tuval görseli olarak kaydedildi",
     "Saved on the account card and on this document: {var:1}.": "Cari kartına ve bu belgeye kaydedildi: {var:1}.",
     "Saved on this site": "Bu sitede kaydedilenler",

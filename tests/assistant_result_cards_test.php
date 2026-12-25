@@ -114,7 +114,7 @@ function test_assistant_result_document_write_keeps_newest()
 {
 	$source = assistant_result_cards_test_source('includes/workspace/assistant_talk_results.php', 'ws_talk_document_write');
 
-	pg_assert_contains('ws_channel_is_assistant_talk($channel)', $source, 'only in a talk');
+	pg_assert_contains("if (ws_ai_made_window(\$row) === '')", $source, 'only in a talk or a channel');
 	pg_assert_contains('ws_talk_documents_add(', $source, 'the newest kept');
 	pg_assert_false(strpos($source, 'ws_store_file_bytes') !== false, 'never a file');
 	pg_assert_false(strpos($source, 'INSERT') !== false, 'no row');

@@ -157,8 +157,8 @@ function ws_talk_document_note($title, $left)
 }
 
 /**
- * write_document for a request of a talk: the document kept in the
- * request's work file for the answer's card. Nothing else is written.
+ * write_document for a request of a talk or a channel: the document kept in
+ * the request's work file for the answer's card. Nothing else is written.
  *
  * @param array $row  the request (ws_ai_requests)
  * @param array $args title, text
@@ -166,10 +166,8 @@ function ws_talk_document_note($title, $left)
  */
 function ws_talk_document_write($row, $args)
 {
-    $channel = ((int) ($row['channel_id'] ?? 0) > 0) ? ws_channel((int) $row['channel_id']) : null;
-
-    if (!is_array($channel) || !ws_channel_is_assistant_talk($channel)) {
-        return array('error' => 'A document is written here only in the person\'s talk with you. Nothing was kept.');
+    if (ws_ai_made_window($row) === '') {
+        return array('error' => 'A document is written here only in a channel or in the person\'s talk with you. Nothing was kept.');
     }
 
     $document = ws_talk_document_clean($args);

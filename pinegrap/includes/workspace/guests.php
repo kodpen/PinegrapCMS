@@ -1791,6 +1791,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80)
 
     $all_ids = array_map(function ($row) { return (int) $row['id']; }, $rows);
     $ids = array_map(function ($row) { return (int) $row['id']; }, $kept);
+    $made = ws_ai_made_guest_map($ids, PATH . SOFTWARE_DIRECTORY . '/workspace_guest.php');
     $reactions = array();
 
     if (!empty($ids)) {
@@ -1949,6 +1950,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80)
             'approval'  => null,
             'task'      => null,
             'page'      => null,
+            'made'      => $agent ? ($made[$id] ?? null) : null,
             'reactions' => array_values($reactions[$id] ?? array()),
             'highlights' => ws_highlights_guest_list($highlights[$id] ?? array(), $html, $highlight_people),
         );
@@ -2052,7 +2054,7 @@ function ws_guest_messages($context, $after = 0, $limit = 80)
 
         // An agent's line with nothing a guest reads is left out, and so is a
         // forward without words: its copies are the team's (forward.php).
-        if (($agent || isset($forwards[$id])) && (trim(strip_tags($html)) === '') && ($message['poll'] === null) && ($message['file'] === null) && ($message['file_gone'] === null) && ($message['approval'] === null) && ($message['task'] === null) && ($message['page'] === null)) {
+        if (($agent || isset($forwards[$id])) && (trim(strip_tags($html)) === '') && ($message['poll'] === null) && ($message['file'] === null) && ($message['file_gone'] === null) && ($message['approval'] === null) && ($message['task'] === null) && ($message['page'] === null) && ($message['made'] === null)) {
             continue;
         }
 
@@ -2332,12 +2334,14 @@ function ws_guest_votes_ready()
 }
 
 /**
- * Sends the guest a file staff put in their room, or answers 404.
+ * Sends the guest a file staff put in their room, or one an agent's answer
+ * there made (assistant_channel_cards.php), or answers 404.
  *
  * @param array|null $context
  * @param int        $message_id
+ * @param int        $made_id    the made file, 0 for the message's own
  */
-function ws_guest_file_send($context, $message_id)
+function ws_guest_file_send($context, $message_id, $made_id = 0)
 {
     // MySQL 8 reserves STORED: the stored name is aliased stored_name.
     $channel_id = $context ? (int) $context['channel']['id'] : 0;
@@ -2356,6 +2360,14 @@ function ws_guest_file_send($context, $message_id)
         if (!ws_guest_file_reached($row, $channel_id, ws_guest_room_floor($channel_id), array_keys(ws_guest_agent_apps()), !empty($mcp), $page)) {
             $row = null;
         }
+    }
+
+    if ($context && ((int) $made_id > 0)) {
+        $row = db_item("SELECT id, channel_id, deleted_at, sender_kind, sender_id, kind FROM ws_messages
+            WHERE id = '" . (int) $message_id . "' AND " . ws_guest_message_reach_sql($channel_id, ws_guest_room_floor($channel_id)));
+        $name = (is_array($row) && ws_guest_quote_reached($row, $channel_id, ws_guest_room_floor($channel_id), array_keys(ws_guest_agent_apps())))
+            ? ws_ai_made_guest_file((int) $row['id'], (int) $made_id) : '';
+        $row = ($name !== '') ? array('stored_name' => $name, 'file_name' => $name) : null;
     }
 
     // The local file, or a copy of one moved to the object store: the guest
