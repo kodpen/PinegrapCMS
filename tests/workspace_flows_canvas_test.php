@@ -2019,6 +2019,68 @@ JS
 	pg_assert_same(1, $result['alone'], 'a box with nothing before offers no value');
 }
 
+// A value of the start that is one of a few (where a submitted form's record
+// came from) is picked by its label; a value left from another field goes.
+function test_workspace_flows_canvas_condition_one_of_a_few()
+{
+	$result = ws_flows_canvas_test_node(
+		array('nodeById', 'kindOf', 'rawTitle', 'titleOf', 'namedTitle', 'nameOf', 'orderedNodes', 'stepLists', 'arrowMaps', 'boxesBefore', 'sureBefore', 'boxValues', 'taskFieldValues', 'flowLoops', 'loopOf', 'valueGroups', 'valueSources', 'valueNames',
+			'field', 'textInput', 'changeInput', 'siteDecimal', 'siteNumber', 'siteShown', 'conditionValue', 'conditionCompare', 'conditionValueRule', 'valueOps', 'startsOnTask', 'conditionFieldValue', 'conditionMeta'),
+		<<<'JS'
+var uid = 0;
+var VALUE_OPS = { number: ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'empty', 'not_empty'], text: ['eq', 'neq', 'contains', 'empty', 'not_empty'] };
+var KINDS = { event: { into: false, out: ['next'] }, condition: { name: 'Condition', into: true, out: ['yes', 'no'] } };
+var FL = {
+    outputs: { condition: [] },
+    trigger_outputs: { kinds: { event: [{ key: 'record_id', type: 'number', label: 'Record' }] }, events: { 'form.submitted': [{ key: 'source', type: 'text', label: 'Where from', values: { site: 'Sent on the site', order: 'Made by an order' } }] } },
+    steps: { operators: { eq: 'is', neq: 'is not', contains: 'contains', empty: 'is empty', not_empty: 'is not empty' }, where: { operators: {}, types: {} }, task_fields: {} }
+};
+K.select = function (options, value) {
+    var node = new FakeNode('select');
+    options.forEach(function (option) {
+        var item = new FakeNode('option', '', option[1]);
+        item.value = String(option[0]);
+        node.appendChild(item);
+    });
+    node.value = String(value);
+    return node;
+};
+function refreshNode() {}
+function drawSettings() {}
+state = { edit: true, graph: { nodes: [{ id: 'start', kind: 'event', label: '', config: { event: 'form.submitted' }, x: 0, y: 0 }, { id: 'cond', kind: 'condition', label: '', config: {}, x: 0, y: 1 }], edges: [{ from: 'start', to: 'cond', on: 'next' }] } };
+function controls(box) { return box.children.map(function (wrap) { return wrap.children[1]; }); }
+function options(select) { return select.children.map(function (item) { return item.value + '=' + item.textContent; }); }
+var rule = { type: 'value', ref: '{{trigger.record_id}}', op: 'gt', value: '7' };
+var node = nodeById('cond');
+node.config.rule = rule;
+var form = new FakeNode('div');
+conditionValueRule(form, node, rule);
+var pick = controls(form)[0];
+pick.value = '{{trigger.source}}';
+pick.listeners.change.forEach(function (fn) { fn(); });
+var out = { rule: [rule.op, rule.value] };
+form = new FakeNode('div');
+conditionValueRule(form, node, rule);
+out.ops = options(controls(form)[1]).map(function (item) { return item.split('=')[0]; });
+out.values = options(controls(form)[2]);
+var value = controls(form)[2];
+value.value = 'order';
+value.listeners.change.forEach(function (fn) { fn(); });
+out.kept = rule.value;
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('eq', ''), $result['rule'], 'the number typed for another value is gone');
+	pg_assert_same(array('eq', 'neq', 'empty', 'not_empty'), $result['ops']);
+	pg_assert_same(array('=fl_cond_value_pick', 'site=Sent on the site', 'order=Made by an order'), $result['values'], 'in words');
+	pg_assert_same('order', $result['kept'], 'kept by its key');
+}
+
 // A condition on a task field: a start that waits for a task's event in one
 // channel lists that channel's fields under "Task fields", each compared as
 // a workflow table column of its type: a status chosen from its choices,

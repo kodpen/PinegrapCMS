@@ -9,7 +9,7 @@ module: address_order
 - `$writing` names today's way of a country whose order is the software's own (`pg_address_own_writing()`: document, plain, receipt, slip, panel, parts, print, recipient, line, contact). Such a country prints to the letter as before; a country of the list ignores it.
 - The country's name is the last line, also in Japan. The state prints as given, code or name; a Latin address gets the Latin name of one in the country's letters (`platform/install-region-states-data.md`). A missing field leaves no line, comma or space. A layout with the name in a cell of its own passes `name` as '' and keeps it there.
 - Untouched, by field: carriers, marketplaces, e-documents, exports, the API's fields, the boxes of the forms.
-- A text that always wrote town, state, postcode (an ERP paper, a mail footer) asks `pg_address_order_differs()` first and keeps its own words where it says no (a country not listed, and the United States, whose order is what they wrote).
+- A text that always wrote town, state, postcode (an ERP paper, a mail footer) asks `pg_address_order_differs()` first and keeps its own words where it says no.
 - The ERP's papers: `erp/erp-address-country-language.md`; campaign footers: `mail-footer-address-order.md`.
 
 ## Where does the list come from?
@@ -23,7 +23,7 @@ module: address_order
 - As CLDR: Han, Kana, Hangul, Khmer, Sinhala, Tamil, Telugu letters put the family name first in every country; in shared letters only HU, VN (Latin) and MN (Cyrillic). "Taro Yamada" in Latin letters keeps the given name first.
 
 ## What did the architect decide?
-Architect (2026-12-24): no short list typed by hand; a tool builds it once from Google's address data (local format for local letters, else the Latin one) and CLDR's names, for every country whose order there differs from today's. A country whose order is today's keeps today's writing, separators too. A name without an address takes its own country's order, else the site's. One function for each; the shop's address follows the shop's country.
+Architect (2026-12-24): no short list typed by hand; a tool builds it once from Google's address data (local format for local letters, else the Latin one) and CLDR's names, for every country whose order there differs from today's. A name without an address takes its own country's order, else the site's. One function for each; the shop's address follows the shop's country.
 
 ## What is left?
 - Layout templates a site copies (`includes/templates/` order_receipt, view_order, order_preview, shipping_method, my_account): read token by token.

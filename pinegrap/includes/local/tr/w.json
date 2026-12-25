@@ -2563,6 +2563,7 @@
     "Where the pharmacy is, its opening hours and phone lines, and how to reach it by car, bus or on foot.": "Eczanenin yeri, çalışma saatleri ve telefon hatları, arabayla, otobüsle ya da yürüyerek nasıl ulaşılacağı.",
     "Where the platform query goes; the API address itself comes back from that query. Leave empty for {var:1}.": "Platform sorgusunun gittiği adres; API adresinin kendisi bu sorgunun yanıtından gelir. {var:1} için boş bırakın.",
     "Where the practice is, its opening hours and emergency line, and how to reach it by car, bus or on foot.": "Kliniğin yeri, çalışma saatleri ve acil hattı; arabayla, otobüsle ya da yürüyerek nasıl gelinir.",
+    "Where the record came from": "Kaydın nereden geldiği",
     "Where the restaurant is, when it is open for lunch and dinner and how to reach it on foot, by bus or by car.": "Restoranın yeri, öğle ve akşam yemeği için ne zaman açık olduğu ve yürüyerek, otobüsle ya da arabayla nasıl gelineceği.",
     "Where the saddle sits over the pedals.": "Selenin pedallara göre nerede durduğu.",
     "Where the seller is named and how the printed documents look.": "Satıcının nerede tanımlandığı ve basılı belgelerin nasıl göründüğü.",

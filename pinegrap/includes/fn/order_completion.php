@@ -3983,7 +3983,8 @@ function pg_order_line_fill_field_values($content, array $variable_fields, $prod
  * the line's "where" value (variables filled from the order and the unit's
  * product form), and writes the product's update fields into it. A field
  * whose value is ^^quantity^^ adds the line's quantity to a number already
- * there.
+ * there. The record was submitted before, so nothing is announced and no
+ * campaign starts.
  *
  * @param array      $line            product_id, quantity, submit_form_update,
  *                                    submit_form_update_where_field, _where_value,
@@ -4271,11 +4272,12 @@ function pg_order_form_admin_addresses(array $option_addresses, $to)
  * product's custom form page with the product's create fields (variables
  * filled from the order and the unit's product form), then sends the page's
  * submitter e-mail (to the billing address and the watcher) and
- * administrator e-mail, and starts the page's custom_form_submitted
- * campaigns. Its tracking and affiliate codes, referrer and IP address come
+ * administrator e-mail, starts the page's custom_form_submitted campaigns
+ * and announces form.submitted. Its tracking and affiliate codes, referrer and IP address come
  * from the order row, so the visitor's request is not needed.
  *
- * @param array      $line            product_id, submit_form_custom_form_page_id
+ * @param array      $line            product_id, submit_form_custom_form_page_id,
+ *                                    order_item_id
  * @param array      $order           id, user_id, contact_id, billing_email_address
  * @param array      $variable_fields pg_order_line_variable_fields()
  * @param array|null $product_form    the unit's product form fields, null for none
@@ -4319,7 +4321,8 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
 
     $billing_email_address = $order['billing_email_address'];
 
-    $query = pg_order_form_insert_query($page_id, $order['user_id'], $order['contact_id'], generate_form_reference_code(), pg_order_form_origin($order['id']));
+    $reference_code = (string) generate_form_reference_code();
+    $query = pg_order_form_insert_query($page_id, $order['user_id'], $order['contact_id'], $reference_code, pg_order_form_origin($order['id']));
     db_q($query['sql'], $query['params']) or output_error('Query failed.');
 
     $submitted_form_id = mysqli_insert_id(db::$con);
@@ -4506,6 +4509,20 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
         'action' => 'custom_form_submitted',
         'action_item_id' => $page_id,
         'contact_id' => $order['contact_id']));
+
+    // Announced as a sent form is (custom_form.php), once for the record
+    // made: a flow, a webhook or a satisfaction survey waiting for the form
+    // hears of it, and source lets them leave an order's records out.
+    pg_announce('form.submitted', array(
+        'id'             => (int) $submitted_form_id,
+        'form_id'        => $page_id,
+        'form_name'      => (string) $custom_form_page['form_name'],
+        'reference_code' => $reference_code,
+        'contact_id'     => ((int) $order['contact_id'] > 0) ? (int) $order['contact_id'] : null,
+        'source'         => 'order',
+        'order_id'       => (int) $order['id'],
+        'order_item_id'  => (int) ($line['order_item_id'] ?? 0),
+    ));
 
     return (int) $submitted_form_id;
 }

@@ -262,8 +262,8 @@ if (!$_POST) {
                                             <label class="pg-text-2" for="send_notifications">' . lang('Send notification e-mails') . '</label>
                                         </div>
                                         <div id="send_notifications_help" class="pg-field-help">' . (($typed_fee_settings !== null)
-                                                ? lang('Off by default. When on, the receipt of the fee is sent now. The e-mails of the form are sent when the payment is recorded, also when this is off.')
-                                                : lang('Off by default. When on, the same e-mails that a visitor submission would send are sent.')) . '</div>'),
+                                                ? lang('Off by default. When on, the receipt of the fee is sent now and the flows and webhooks that wait for this form run. The e-mails of the form are sent when the payment is recorded, also when this is off.')
+                                                : lang('Off by default. When on, the same e-mails that a visitor submission would send are sent, and the flows and webhooks that wait for this form run.')) . '</div>'),
                             '
                                         <button type="submit" name="save_for_later_button" value="Save for Later" class="btn my-1  btn-solid theme-secondary " data-pg-save-shortcut><span class="material-icons me-3">save_as</span><span class="pg-btn-label" >' . lang(array('string'=>'Save for Later') ) . '</span></button>
                                         <button type="submit" name="complete_button" value="Complete" class="btn my-1  btn-solid theme-success"><span class="material-icons me-3">save</span><span class="pg-btn-label">' . lang(array('string'=>'Save and Complete') ) . '</span></button>'
@@ -336,6 +336,10 @@ if (!$_POST) {
         // Its fee, as an offline payment nobody has recorded yet.
         $fee_failed = ($typed_fee !== null)
             && !pg_typed_fee_write($created['id'], $typed_fee, $user, ($liveform->get_field_value('send_notifications') == 1));
+
+        // Flows and webhooks waiting for the form hear of it when the form's
+        // campaign profiles start: with the notifications on.
+        pg_submitted_form_typed_announce($page_id, $created['id'], $form_name, $reference_code, ($new_complete == 1), ($liveform->get_field_value('send_notifications') == 1));
 
         // A record the screen's user (who may edit the form's records)
         // completed: its texts go to the languages that translate on save.
