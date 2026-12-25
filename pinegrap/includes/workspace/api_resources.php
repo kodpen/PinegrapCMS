@@ -1213,7 +1213,13 @@ function ws_api_message_canvas_file_ids($rows)
  */
 function ws_api_message_made($viewer, $row)
 {
-    $made = (((string) $row['sender_kind'] === 'app') && ((int) $row['deleted_at'] <= 0)) && function_exists('ws_ai_made_map') ? (ws_ai_made_map($viewer, array($row['id']))[(int) $row['id']] ?? null) : null;
+    $made = null;
+
+    if (((string) $row['sender_kind'] === 'app') && ((int) $row['deleted_at'] <= 0)) {
+        ws_ai_cards_load();
+        $made = ws_ai_made_map($viewer, array($row['id']))[(int) $row['id']] ?? null;
+    }
+
     $out = array();
 
     foreach (array('pictures' => 'picture', 'videos' => 'video') as $list => $kind) {
