@@ -274,8 +274,9 @@ function local_sale_tax_label($which = 'tax')
  * way a register reads where sales tax is charged on top (config
  * local_sale_prices = 'net'). By default it shows them with VAT included,
  * the way shelf prices are written where VAT applies. The sale itself is the
- * same either way: product prices are kept without tax and the tax is worked
- * out on the line; only what the till view shows changes.
+ * same either way: the tax is worked out on the line, on top of the product's
+ * price or, in a shop whose prices hold their tax, out of it; only what the
+ * till view shows changes.
  *
  * @return bool
  */
@@ -367,10 +368,10 @@ function local_sale_line_tax($item)
 /**
  * The cart's lines with their figures worked out.
  *
- * net / tax / gross are the line's; unit_gross is the price with VAT a shelf
- * label would carry, for display only. agreed says the account's terms set
- * the line's price; unit_list and unit_list_till are then what it costs
- * everybody else, without and as the till view shows it.
+ * The figures are pg_local_order_lines()'s, by the shop's rule of now. agreed
+ * says the account's terms set the line's price; unit_list and unit_list_till
+ * are then what it costs everybody else, without tax and as the till view
+ * shows it.
  *
  * @param int $order_id
  * @param int $account_id  local_sale_price_account(), 0 for the list prices
@@ -385,7 +386,8 @@ function local_sale_lines($order_id, $account_id = 0, $exempt = false)
         return array();
     }
 
-    $agreed = local_sale_reprice($order_id, $account_id);
+    $include = pg_prices_include_tax() ? 1 : 0;
+    $agreed = local_sale_reprice($order_id, $account_id, $exempt, $include);
 
     $rows = db_items(
         "SELECT oi.id, oi.product_id, oi.product_name, oi.quantity, oi.price, oi.added_by_offer,
@@ -397,14 +399,14 @@ function local_sale_lines($order_id, $account_id = 0, $exempt = false)
          ORDER BY oi.id"
     );
 
-    $lines = pg_local_order_lines((array) $rows, $exempt);
+    $lines = pg_local_order_lines((array) $rows, $exempt, $include);
 
     foreach ($lines as $index => $line) {
-        $list = pg_local_order_round($line['list_price']);
+        $list = $agreed[(int) $line['id']] ?? $line['price'];
 
-        $lines[$index]['agreed'] = in_array((int) $line['id'], $agreed, true);
-        $lines[$index]['unit_list'] = $list;
-        $lines[$index]['unit_list_till'] = local_sale_prices_net() ? $list : pg_local_order_unit_gross($list, $line['rate']);
+        $lines[$index]['agreed'] = isset($agreed[(int) $line['id']]);
+        $lines[$index]['unit_list'] = pg_local_order_unit_shown($list, $line['rate'], $include, true);
+        $lines[$index]['unit_list_till'] = pg_local_order_unit_shown($list, $line['rate'], $include, local_sale_prices_net());
     }
 
     return $lines;
@@ -423,9 +425,12 @@ function local_sale_lines($order_id, $account_id = 0, $exempt = false)
  *
  * @param int $order_id
  * @param int $account_id  local_sale_price_account(), 0 for the list prices
- * @return array  the ids of the lines at an agreed price
+ * @param bool  $exempt    the sale is without tax (local_sale_tax_exempt())
+ * @param mixed $include   whether the prices hold their tax
+ * @return array  id => what the line would cost at the list price, for the
+ *                lines at an agreed one
  */
-function local_sale_reprice($order_id, $account_id = 0)
+function local_sale_reprice($order_id, $account_id = 0, $exempt = false, $include = 0)
 {
     $order_id = (int) $order_id;
     $account_id = (int) $account_id;
@@ -437,7 +442,7 @@ function local_sale_reprice($order_id, $account_id = 0)
 
     $rows = db_items(
         "SELECT oi.id, oi.product_id, oi.price, oi.added_by_offer, oi.offer_id,
-                p.price AS list_price, p.selection_type, p.gift_card
+                p.price AS list_price, p.selection_type, p.gift_card, p.taxable, p.tax_rate" . pg_shop_tax_class_sql('p.') . "
          FROM order_items oi
          INNER JOIN products p ON p.id = oi.product_id
          INNER JOIN orders o ON o.id = oi.order_id
@@ -447,10 +452,11 @@ function local_sale_reprice($order_id, $account_id = 0)
 
     foreach ((array) $rows as $row) {
         $terms = ($account_id > 0) ? erp_account_price_terms($account_id, (int) $row['product_id']) : null;
-        $pick = local_sale_line_price($row, $terms);
+        $untaxed_rate = pg_local_order_untaxed_rate($row, $exempt, $include);
+        $pick = local_sale_line_price($row, $terms, $untaxed_rate);
 
         if ($pick['agreed']) {
-            $agreed[] = (int) $row['id'];
+            $agreed[(int) $row['id']] = local_sale_line_price($row, null, $untaxed_rate)['price'];
         }
 
         if ($pick['price'] !== (int) $row['price']) {
@@ -468,15 +474,19 @@ function local_sale_reprice($order_id, $account_id = 0)
 
 /**
  * @param array $lines  from local_sale_lines()
- * @return array  count, units, net, tax, gross, rates (rate => VAT)
+ * @return array  count, units, amount (the lines as they are priced), net,
+ *                tax, gross, rates (rate => VAT), include_tax (1: the prices
+ *                hold their tax)
  */
 function local_sale_totals($lines)
 {
-    $totals = array('count' => 0, 'units' => 0, 'net' => 0, 'tax' => 0, 'gross' => 0, 'rates' => array());
+    $totals = array('count' => 0, 'units' => 0, 'amount' => 0, 'net' => 0, 'tax' => 0, 'gross' => 0, 'rates' => array(), 'include_tax' => 0);
 
     foreach ($lines as $line) {
         $totals['count']++;
         $totals['units'] += (int) $line['quantity'];
+        $totals['amount'] += (int) $line['amount'];
+        $totals['include_tax'] = (int) $line['include_tax'];
         $totals['net'] += (int) $line['net'];
         $totals['tax'] += (int) $line['tax'];
         $totals['gross'] += (int) $line['gross'];
@@ -1953,13 +1963,13 @@ function local_sale_render_rows($lines, $line_errors = array(), $flash_id = 0)
             . '<td class="pg-sale-c-thumb pg-kasa">' . $image . '</td>'
             . '<td class="pg-sale-c-no pg-belge">' . $number . '</td>'
             . '<td class="pg-sale-c-name"><span class="pg-sale-pname">' . h($label) . '</span><span class="pg-sale-psub">' . $sub . '</span>'
-                . '<span class="pg-sale-unit-inline">' . $list . '<span class="pg-kasa-inline">' . local_sale_money($line['unit_till']) . '</span><span class="pg-belge-inline">' . local_sale_money($line['price']) . '</span> / ' . lang('each') . '</span></td>'
+                . '<span class="pg-sale-unit-inline">' . $list . '<span class="pg-kasa-inline">' . local_sale_money($line['unit_till']) . '</span><span class="pg-belge-inline">' . local_sale_money($line['unit_net']) . '</span> / ' . lang('each') . '</span></td>'
             . '<td class="pg-sale-c-qty"><span class="pg-sale-step">'
                 . '<button type="button" class="no-submit" data-sale-dec="' . $id . '" aria-label="' . h(lang('Decrease')) . '"><i class="bi bi-dash-lg" aria-hidden="true"></i></button>'
                 . '<input type="text" inputmode="numeric" value="' . (int) $line['quantity'] . '" data-sale-qty="' . $id . '" aria-label="' . h(lang(array('string' => 'Quantity of {var:1}', 'vars' => array($label)))) . '">'
                 . '<button type="button" class="no-submit" data-sale-inc="' . $id . '" aria-label="' . h(lang('Increase')) . '"' . ($at_limit ? ' disabled' : '') . '><i class="bi bi-plus-lg" aria-hidden="true"></i></button>'
                 . '</span>' . (($error !== '') ? '<span class="pg-sale-linemsg" role="alert">' . h($error) . '</span>' : '') . '</td>'
-            . '<td class="pg-sale-c-unit text-end">' . $list . '<span class="pg-kasa-inline">' . local_sale_money($line['unit_till']) . '</span><span class="pg-belge-inline">' . local_sale_money($line['price']) . '</span></td>'
+            . '<td class="pg-sale-c-unit text-end">' . $list . '<span class="pg-kasa-inline">' . local_sale_money($line['unit_till']) . '</span><span class="pg-belge-inline">' . local_sale_money($line['unit_net']) . '</span></td>'
             . '<td class="pg-sale-c-rate text-end pg-belge">' . h(local_sale_percent($line['rate'])) . '</td>'
             . '<td class="pg-sale-c-tax text-end pg-belge">' . local_sale_money($line['tax']) . '</td>'
             . '<td class="pg-sale-c-amount text-end"><strong><span class="pg-kasa-inline">' . local_sale_money($line['amount_till']) . '</span><span class="pg-belge-inline">' . local_sale_money($line['net']) . '</span></strong></td>'

@@ -336,14 +336,30 @@ function pg_payment_paytr_oid_valid($oid)
 
 /**
  * The basket PayTR shows: [name, unit price as decimal text, quantity] per
- * order line with a price, base64 of the JSON.
+ * order line with a price, base64 of the JSON. Where the prices hold their
+ * tax the basket adds up to the amount charged: the discount, the shipping
+ * and a gift card's part are shared over the lines, each then one piece.
  *
- * @param array $lines order lines as submit_order.php reads them
+ * @param array    $lines  order lines as submit_order.php reads them
+ * @param int|null $amount what is charged, hundredths, for prices that hold
+ *                         their tax; null for a tax added to them
+ * @param string   $today  Y-m-d, today's date when ''
  * @return string
  */
-function pg_payment_paytr_basket($lines)
+function pg_payment_paytr_basket($lines, $amount = null, $today = '')
 {
     $items = array();
+
+    if ($amount !== null) {
+        $shares = pg_payment_basket_shares($lines, $amount, $today);
+        $lines = array();
+
+        foreach ($shares as $share) {
+            list($line, $quantity, $cents) = $share;
+            $whole = $cents === (int) $line['price'] * $quantity;
+            $lines[] = array('price' => $whole ? $line['price'] : $cents, 'quantity' => $whole ? $quantity : 1, 'pieces' => $whole ? 1 : $quantity) + $line;
+        }
+    }
 
     foreach ((is_array($lines) ? $lines : array()) as $line) {
         $price = (isset($line['price']) && is_numeric($line['price'])) ? (int) round((float) $line['price']) : 0;
@@ -359,7 +375,8 @@ function pg_payment_paytr_basket($lines)
             $name = isset($line['product_name']) ? trim((string) $line['product_name']) : '';
         }
 
-        $items[] = array(($name !== '') ? $name : '-', pg_payment_decimal($price), $quantity);
+        $name = (($name !== '') ? $name : '-');
+        $items[] = array((($line['pieces'] ?? 1) > 1) ? $line['pieces'] . ' x ' . $name : $name, pg_payment_decimal($price), $quantity);
     }
 
     return base64_encode((string) json_encode($items));
@@ -481,7 +498,8 @@ function pg_payment_paytr_token_fields($order, $amount, $payment, $settings, $oi
         'merchant_oid'      => $oid,
         'email'             => $value('billing_email_address'),
         'payment_amount'    => pg_payment_paytr_amount($amount),
-        'user_basket'       => pg_payment_paytr_basket(is_array($payment) && isset($payment['lines']) ? $payment['lines'] : array()),
+        'user_basket'       => pg_payment_paytr_basket(is_array($payment) && isset($payment['lines']) ? $payment['lines'] : array(),
+            (is_array($payment) && !empty($payment['prices_include_tax'])) ? (int) $amount : null),
         // A single payment unless the store allows instalments; the token
         // hash covers both fields.
         'no_installment'    => ($installments > 0) ? '0' : '1',

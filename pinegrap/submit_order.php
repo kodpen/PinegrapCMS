@@ -2266,6 +2266,7 @@ function submit_order($type) {
                 'recurring'                => ($recurring_transaction === TRUE),
                 'subtotal'                 => $subtotal,
                 'discount'                 => $discount,
+                'prices_include_tax'       => $include_tax,
                 // What the instalment charge is settled against: it goes the
                 // fewest kurus lower where it would leave a rate's total out
                 // of reach, as the shipping does (pg_order_installment_charge()).
@@ -2756,7 +2757,7 @@ function submit_order($type) {
                                 </orderoptions>
                                 <payment>
                                     <subtotal>' . $subtotal / 100 . '</subtotal>
-                                    <tax>' . $tax / 100 . '</tax>
+                                    <tax>' . pg_order_tax_added($include_tax, $tax) / 100 . '</tax>
                                     <shipping>' . $shipping / 100 . '</shipping>
                                     <chargetotal>' . sprintf("%01.2lf", $total / 100) . '</chargetotal>
                                 </payment>
@@ -3123,7 +3124,8 @@ function submit_order($type) {
                         if (($gift_card_discount == 0) && ($surcharge == 0)) {
                             $transaction_values['ITEMAMT'] = sprintf("%01.2lf", ($subtotal - $discount) / 100);
                             $transaction_values['SHIPPINGAMT'] = sprintf("%01.2lf", $shipping / 100);
-                            $transaction_values['TAXAMT'] = sprintf("%01.2lf", $tax / 100);
+                            // PayPal adds the three up: a tax the items hold is not told apart.
+                            $transaction_values['TAXAMT'] = sprintf("%01.2lf", pg_order_tax_added($include_tax, $tax) / 100);
                         }
                         
                         $post_data = '';
@@ -3578,7 +3580,7 @@ function submit_order($type) {
                     $paypal_express_checkout_order_details .=
                         'PAYMENTREQUEST_0_ITEMAMT=' . sprintf("%01.2lf", ($subtotal - $discount) / 100) . '&' .
                         'PAYMENTREQUEST_0_SHIPPINGAMT=' . sprintf("%01.2lf", $shipping / 100) . '&' .
-                        'PAYMENTREQUEST_0_TAXAMT=' . sprintf("%01.2lf", $tax / 100) . '&';
+                        'PAYMENTREQUEST_0_TAXAMT=' . sprintf("%01.2lf", pg_order_tax_added($include_tax, $tax) / 100) . '&';
 
                     // loop through non-recurring order items in order to send order item details to PayPal Express Checkout
                     foreach ($nonrecurring_products as $line_item_number => $product) {
@@ -3593,7 +3595,7 @@ function submit_order($type) {
                     if ($discount) {
                         $line_item_number += 1;
 
-                        $tax_discount = $original_tax - $tax;
+                        $tax_discount = pg_order_tax_added($include_tax, $original_tax - $tax);
 
                         $paypal_express_checkout_order_details .=
                             'L_PAYMENTREQUEST_0_NAME' . $line_item_number . '=' . urlencode('Discount') . '&' .

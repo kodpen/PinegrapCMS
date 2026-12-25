@@ -8385,19 +8385,20 @@ function _pg_sw_search_groups_read($group_ids)
 // The price of a product group's row as HTML, from its get_price_range().
 function _pg_sw_search_group_price($range)
 {
+    $tax_note = pg_tax_note_range_html($range);
     $range = pg_price_range_shown($range);
     if (empty($range['non_donation_products_exist'])) return '';
     $discounted = !empty($range['discounted_products_exist']);
     if ($range['smallest_price'] == $range['largest_price']) {
         if (($range['number_of_products'] == 1) && $discounted) {
-            return pg_shown_price_output($range['original_price'], true, $range['smallest_price'], 'html');
+            return pg_shown_price_output($range['original_price'], true, $range['smallest_price'], 'html') . $tax_note;
         }
         $price = pg_shown_price_output($range['smallest_price'], false, '', 'html');
     } else {
         $price = pg_shown_price_output($range['smallest_price'], false, '', 'html', false) . ' - '
                . pg_shown_price_output($range['largest_price'], false, '', 'html');
     }
-    return $discounted ? '<span class="software_discounted_price">' . $price . '</span>' : $price;
+    return ($discounted ? '<span class="software_discounted_price">' . $price . '</span>' : $price) . $tax_note;
 }
 
 // One search of _pg_sw_search_collect(), without synonyms or promoted results.
