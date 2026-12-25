@@ -36719,7 +36719,8 @@ label.ws-cb-mi:hover {
 .ws-form-card-head {
     display: flex;
     align-items: center;
-    gap: .4rem;
+    flex-wrap: wrap;
+    gap: .1rem .4rem;
     margin-bottom: .3rem;
     font-weight: 600;
     color: var(--pg-fg-body);

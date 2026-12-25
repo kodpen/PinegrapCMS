@@ -1441,6 +1441,9 @@ function erp_edoc_parasut_line_text($text, $sku = '')
  * The sales_invoices body for an invoice, field for field from the
  * documentation. Unit prices are VAT-exclusive; the discount travels as the
  * line's rate when that rate is its only discount, as its amount otherwise.
+ * Paraşüt multiplies the quantity and the unit price, so a line whose own
+ * total is not their product goes at a price and a discount that come to it
+ * (erp_line_at_its_price()).
  * Where Paraşüt's VAT on a rate's whole amount is not the ERP's line VAT, the
  * rate's amount moves by a kurus or so to keep the ERP's total
  * (erp_edoc_parasut_vat_shift()); a total it cannot keep is refused.
@@ -1462,7 +1465,7 @@ function erp_edoc_parasut_line_text($text, $sku = '')
 function erp_edoc_parasut_invoice_payload($invoice, $lines, $contact_id)
 {
     $details = array();
-    $lines = array_values((array) $lines);
+    $lines = array_map('erp_line_at_its_price', array_values((array) $lines));
     $shift = erp_edoc_parasut_vat_shift($lines);
 
     if ($shift['refusal'] !== array()) {

@@ -413,6 +413,8 @@ function test_site_log_visitor_sign_in_and_account_lines_translated()
 		'device_limit.php',
 		'signin.php',
 		'reserve_calendar_event.php',
+		'includes/fn/address_book.php',
+		'includes/fn/return_customer.php',
 		'order_return.php',
 		'email_preferences.php',
 		'add_or_remove_watcher.php',

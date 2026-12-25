@@ -817,12 +817,17 @@ function pg_sms_marketing_identity_filled($marketing)
 }
 
 /**
- * The reason a marketing message is refused while the identity is empty.
+ * The reason a marketing message is refused while the identity is empty; the
+ * settings ask the MERSİS number in Turkey alone.
  *
  * @return string
  */
 function pg_sms_marketing_identity_missing()
 {
+    if (strtoupper(trim(pg_address_default_country())) !== 'TR') {
+        return lang('A marketing SMS needs the sender identity: fill in the trade name in Settings › Communication › SMS Messages.');
+    }
+
     return lang('A marketing SMS needs the sender identity: fill in the trade name or the MERSİS number in Settings › Communication › SMS Messages.');
 }
 

@@ -1596,12 +1596,14 @@ function ws_ai_store_read_line($kind, $row)
     }
 
     if ($kind === 'commission') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_past.php');
+
         return array(
             'type'           => 'commission',
             'id'             => (int) $row['id'],
             'reference_code' => (string) $row['reference_code'],
             'affiliate_code' => (string) $row['affiliate_code'],
-            'amount'         => (int) $row['amount'],
+            'amount'         => pg_base_move_past_commission_base($row, pg_base_move_past()),
             'status'         => (string) $row['status'],
             'order_id'       => (int) $row['order_id'],
             'order_number'   => (string) ($row['order_number'] ?? ''),
@@ -1665,7 +1667,7 @@ function ws_ai_store_rows(&$state, $kind, $try, $id = 0)
         $where = ($id > 0) ? "c.id = '" . (int) $id . "'" : ($digits ? "(c.id = '" . (int) $try . "' OR c.order_id = '" . (int) $try . "' OR o.order_number = '" . e($try) . "')"
             : (($status !== '') ? "c.status = '" . e($status) . "'"
             : (($try !== '') ? "(c.affiliate_code LIKE '%" . $like . "%' OR c.reference_code LIKE '%" . $like . "%')" : '1 = 1')));
-        $rows = (array) db_items("SELECT c.id, c.reference_code, c.affiliate_code, c.amount, c.status, c.order_id, o.order_number
+        $rows = (array) db_items("SELECT c.id, c.reference_code, c.affiliate_code, c.amount, c.status, c.created_timestamp, c.last_modified_timestamp, c.order_id, o.order_number
             FROM commissions c LEFT JOIN orders o ON o.id = c.order_id WHERE " . $where . " ORDER BY c.id DESC LIMIT " . (int) WS_AI_STORE_READ_MAX);
     } else {
         $status = in_array(strtolower($try), array('open', 'ordered', 'cancelled'), true) ? strtolower($try) : '';
