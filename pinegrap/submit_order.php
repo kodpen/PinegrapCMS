@@ -3850,7 +3850,7 @@ function submit_order($type) {
     }
 
     if ($affiliate_rate !== null) {
-        $commission = pg_order_commission(pg_order_mark_donations($nonrecurring_products, (int) ($_SESSION['ecommerce']['order_id'] ?? 0)), $affiliate_rate, $discount, $subtotal, $gift_card_discount, $total_without_surcharge);
+        $commission = pg_order_commission(pg_order_mark_donations($nonrecurring_products, (int) ($_SESSION['ecommerce']['order_id'] ?? 0)), $affiliate_rate, $discount, $subtotal, $gift_card_discount, $total_without_surcharge, $include_tax);
     }
     
     // if Credit/Debit Card payment method was selected, then prepare to update fields in order table for Credit/Debit Card

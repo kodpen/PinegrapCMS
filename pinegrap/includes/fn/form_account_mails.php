@@ -433,6 +433,46 @@ function pg_form_account_paid_mail($form_id, array $order)
 }
 
 /**
+ * Whether a paid record still keeps what its payment gives
+ * (pg_form_gives_kept()): the giving broke off. Once its account or contact
+ * has the folder and the membership, given by hand, nothing is missing.
+ *
+ * @param int $form_id
+ * @return bool
+ */
+function pg_form_account_gift_missing($form_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_gives.php');
+
+    $wait = pg_form_payment_ready() ? pg_form_gives_kept($form_id) : array();
+
+    if (!$wait) {
+        return false;
+    }
+
+    $row = db_item(
+        "SELECT forms.order_id, forms.paid_at, " . pg_form_payment_ended_sql('forms') . " AS fee_ended,
+            user.user_id, user.user_role, contacts.member_id
+        FROM forms
+        LEFT JOIN user ON user.user_id = forms.user_id
+        LEFT JOIN contacts ON contacts.id = IF(forms.contact_id > 0, forms.contact_id, user.user_contact)
+        WHERE forms.id = '" . (int) $form_id . "'
+        LIMIT 1");
+
+    if (!is_array($row) || (pg_form_payment_state($row) !== 'paid')) {
+        return false;
+    }
+
+    $folder_id = (int) ($wait['folder'] ?? 0);
+    $folder = ($folder_id > 0) && ((int) $row['user_id'] > 0);
+    $member = !empty($wait['member_days']);
+
+    return (!$folder && !$member)
+        || ($folder && !pg_folder_private_access($folder_id, (int) $row['user_id'], (int) $row['user_role'])['access'])
+        || ($member && ((string) $row['member_id'] === ''));
+}
+
+/**
  * The same for staff, on the submission's screen and in their copy.
  *
  * @param int $form_id
@@ -442,7 +482,13 @@ function pg_form_account_staff_line($form_id)
 {
     $address = pg_form_account_fee_waits($form_id);
 
-    return ($address === '') ? '' : lang(array(
+    if ($address === '') {
+        return pg_form_account_gift_missing($form_id)
+            ? lang('The fee is paid, but the sender did not get what this form gives. Give it by hand.')
+            : '';
+    }
+
+    return lang(array(
         'string' => 'What this form gives has not been given: it was sent without signing in, and {var:1} already has an account. Give it by hand once you know that the account is the sender\'s.',
         'vars' => array($address)));
 }

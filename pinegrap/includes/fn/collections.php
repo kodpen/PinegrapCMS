@@ -302,6 +302,7 @@ function pg_coll_ref_load($page_id, $codes)
                     form_fields.type    AS field_type,
                     form_fields.wysiwyg AS field_wysiwyg,"
                     . (pg_coll_ready() ? " form_fields.collection_kind AS field_coll_kind," : "")
+                    . (pg_schema_has('form_fields', 'rules') ? " form_fields.rules AS field_rules," : "")
                     . (pg_schema_has('form_fields', 'translate_values') ? " form_fields.translate_values AS field_translate," : "") . "
                     files.name          AS file_name
                  FROM form_data
@@ -310,7 +311,8 @@ function pg_coll_ref_load($page_id, $codes)
                  WHERE form_data.form_id IN (" . implode(',', $ids) . ")
                    AND form_fields.office_use_only = 0"
             );
-            $have['records'] = pg_sw_index_form_data($data_rows) + $have['records'];
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_option_answers.php');
+            $have['records'] = pg_sw_index_form_data(pg_cf_option_rows_today($data_rows)) + $have['records'];
         }
     }
 
@@ -375,6 +377,10 @@ function pg_coll_ref_load_products($ids)
     $detail = pg_sw_catalog_detail_page_name(0);
     $prefix = ($detail !== '') ? $base . encode_url_path($detail) . '/' : '';
     $binned = pg_schema_has('products', 'recycled') ? "AND recycled = '0'" : '';
+    // Without what only pages closed to the visitor list.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+    $ids = array_values(array_diff($ids, array_keys(pg_catalog_closed_products($ids))));
+    if (!$ids) return $out;
     pg_market_prices_read($ids);
     // No picture whose file was deleted, asked once for all of them.
     foreach (pg_shop_rows_pictures(db_items(

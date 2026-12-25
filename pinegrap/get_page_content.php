@@ -7018,6 +7018,13 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // it shows.
     if (!$email && ($mode != 'edit') && function_exists('pg_img_place_html')) {
         $content = pg_img_place_html($content);
+
+        // A moving picture stands still where less motion is asked for
+        // (pg_picture_loop_page()). The module loads only for such a page.
+        if (stripos($content, '-loop') !== false) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_loop.php');
+            $content = pg_picture_loop_page($content);
+        }
     }
 
     // The regions are filled in: the cookie notice is drawn, and what waits

@@ -70,7 +70,8 @@ function test_workspace_change_names_who_sees()
 
 	$map = pg_test_function_source('ws_changes_map');
 	pg_assert_contains('$sees = ws_change_sees($viewer, $type, $right, $row);', $map);
-	pg_assert_contains('if (!$sees && (ws_change_decision_private($type) || ', $map, 'nor is the customer\'s name the card\'s title');
+	pg_assert_contains('if (!$sees && ws_change_name_held($type, $right)) {', $map, 'nor is the customer\'s name the card\'s title');
+	pg_assert_true(ws_change_name_held('contact', 'contacts'));
 }
 
 // A change that leaves the name as it is names the record it was made on; a

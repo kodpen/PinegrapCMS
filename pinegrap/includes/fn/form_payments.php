@@ -499,6 +499,10 @@ function pg_form_payment_mark_paid($order_id, $now = null)
     );
 
     if ($row) {
+        // What the form gives, before the event and the e-mails tell of it.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_gives.php');
+        $row['contact_id'] = pg_form_gives_paid($row);
+
         pg_announce('form.paid', pg_form_paid_event_payload($row));
 
         pg_cf_form_mails_send_for_record($row);

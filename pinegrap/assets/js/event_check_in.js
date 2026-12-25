@@ -44,6 +44,7 @@
     var notes = document.getElementById('check_in_notes');
     var said = document.getElementById('check_in_said');
     var listNote = document.getElementById('check_in_list_note');
+    var member = document.getElementById('check_in_member');
     var moreButton = document.getElementById('check_in_more');
     var reloadButton = document.getElementById('check_in_reload');
     var csvLink = document.getElementById('check_in_csv');
@@ -489,6 +490,37 @@
         });
     }
 
+    // Whoever holds the typed text as their member number: a card under the
+    // guests, which are the first answer, and nothing to press on it. The
+    // box around it stays on the page, so that a screen reader reads it out.
+    function drawMember(found) {
+        member.textContent = '';
+
+        if (!found) {
+            return;
+        }
+
+        var card = make('div', 'pg-card-inner mt-3');
+
+        if (found.note) {
+            card.appendChild(make('div', 'pg-card-inner-row pg-text-2', found.note));
+        }
+
+        found.rows.forEach(function (row) {
+            var line = make('div', 'pg-card-inner-row');
+            var text = make('div', 'flex-grow-1');
+
+            text.appendChild(make('div', 'pg-list-row-title', row.name));
+            text.appendChild(make('div', 'pg-text-2' + (row.ended ? ' fg-danger' : ''), row.end));
+            line.appendChild(text);
+            line.appendChild(make('span', 'pg-pill flex-shrink-0 pg-tone-' + row.tone, row.pill));
+            card.appendChild(line);
+        });
+
+        member.appendChild(make('h3', 'pg-field-label mt-5 mb-0', found.title));
+        member.appendChild(card);
+    }
+
     function showListNote(text) {
         listNote.textContent = text || '';
         listNote.classList.toggle('d-none', !text);
@@ -544,6 +576,7 @@
                 (data.notes || []).forEach(function (text) {
                     notes.appendChild(make('p', 'mb-3', text));
                 });
+                drawMember(data.member);
             }
 
             listClosed = data.closed === true;
@@ -577,6 +610,7 @@
         results.textContent = '';
         notes.textContent = '';
         said.textContent = '';
+        drawMember(null);
         moreButton.classList.add('d-none');
     }
 

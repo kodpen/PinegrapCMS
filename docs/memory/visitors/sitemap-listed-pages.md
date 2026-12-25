@@ -28,4 +28,4 @@ module: seo
 - The rows are one read, `pg_seo_pages_summary_rows()` (`includes/fn/seo.php`), which the dashboard's SEO health card reads too (`ui/dashboard-v2-seo-card.md`).
 - It still counts pages with the switch on, not sitemap.xml's `<loc>` lines (records, products, unlisted types are not page rows).
 
-Related: docs/memory/visitors/page-noindex-switch.md, docs/memory/visitors/ai-crawlers-llms-txt.md
+Related: docs/memory/visitors/page-noindex-switch.md, docs/memory/visitors/ai-crawlers-llms-txt.md, sitemap-designed-calendar-events.md

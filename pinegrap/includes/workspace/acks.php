@@ -759,7 +759,7 @@ function ws_acks_waiting($viewer, $limit = 5)
             continue;
         }
 
-        $text = ws_plain_excerpt($viewer, (string) $row['body'], 140);
+        $text = ws_plain_excerpt($viewer, (string) ws_rows_as_read($viewer, array($row))[0]['body'], 140);
 
         $out[] = array(
             'message_id' => (int) $row['id'],

@@ -674,7 +674,7 @@ function erp_product_for_line($row, $account_id = 0)
     // What the product has cost the store (includes/erp/stock.php): the line
     // editor prices a purchase at the last purchase and shows the average on
     // a sale. Null before the first purchase.
-    $cost = function_exists('erp_stock_cost') ? erp_stock_cost((int) $row['id']) : null;
+    $cost = function_exists('erp_stock_price_hint') ? erp_stock_price_hint((int) $row['id']) : null;
 
     return array(
         'id' => (int) $row['id'],
