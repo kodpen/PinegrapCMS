@@ -95,6 +95,7 @@ foreach (array('new' => erp_home_value(1005, $rate), 'old' => erp_to_base(1005, 
 $out['credit'] = array(erp_credit_take(500, 1005, erp_home_value(1005, $rate), $rate)['base'], erp_credit_take(500, 1005, erp_to_base(1005, $rate) * 100 + 53, $rate)['base']);
 $due = erp_store_credit_order_due(1005, array('in' => 1005, 'in_base' => erp_home_value(500, $rate) + erp_home_value(505, $rate), 'out' => 0, 'out_base' => 0, 'posted' => 0, 'posted_base' => 0), $rate);
 $out['order_due'] = array($due['base'], $due['difference']);
+$out['square'] = array(erp_fx_square_text('USD', -47), erp_fx_square_text('USD', 99), erp_fx_square_text('USD', 100), erp_fx_square_text('USD', 1));
 $out['draft'] = erp_credit_draft_adding(array('grand_total' => 1005, 'grand_total_base' => 0, 'currency' => 'USD', 'exchange_rate' => $rate), $base = erp_base_currency(), false);
 $transfer = erp_transfer_sides('USD', 'GBP', 1005, 800, $base, '2026-12-24', array('rate' => $rate), array('rate' => $rate * 1.25));
 $out['transfer'] = array($transfer['out']['amount_base'], $transfer['in']['amount_base']);
@@ -180,6 +181,22 @@ function test_erp_home_figures_money_at_the_invoice_rate_leaves_nothing()
 
 // A foreign invoice of two rates, a discount, a second tax and a withholding
 // given back in pieces comes to nothing at every rate, in whole yen.
+// The line that brings an account to zero names a rate only where one can
+// have left it: under one yen it is a fraction booked before whole units.
+function test_erp_home_figures_a_fraction_left_on_an_account_is_named()
+{
+	$rate = 'Exchange difference, the balance in USD is zero';
+	$fraction = 'Remainder of amounts booked in fractions before whole units, the balance in USD is zero';
+
+	pg_assert_same(array($fraction, $fraction, $rate, $fraction), erp_home_figures_run('JPY', 150.5)['square'] ?? null, 'yen');
+
+	foreach (erp_home_figures_shops() as $base => $value) {
+		pg_assert_same(array($rate, $rate, $rate, $rate), erp_home_figures_run($base, $value)['square'] ?? null, $base);
+	}
+
+	pg_assert_contains("'description' => erp_fx_square_text(\$currency, \$position['base']),", pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/fx.php'));
+}
+
 function test_erp_home_figures_returns_cancel_a_yen_invoice_at_each_rate()
 {
 	$run = pg_test_php_run('

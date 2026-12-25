@@ -21,7 +21,7 @@ module: order_currency
 - The receipt or return that closes the rest at the invoice's own rate takes what is left of the home total (`erp_home_allocation_read()`). Money put on the account does the same when it brings the currency to zero (`erp_home_on_account()`).
 - An invoice whose money all came at its own rate has no exchange difference (`erp_fx_invoice_difference()`).
 - Only without decimals: in lira three part receipts can still post 0.01, as before.
-- Left: money booked with a fraction before the change that pays an invoice issued after it. The invoice gets no difference, but the account coming to zero writes the fraction (0.47 yen) as one.
+- Money booked with a fraction before the change that pays an invoice issued after it: the invoice gets no difference, and the account coming to zero in the currency writes the 0.47 yen left (`fx_diff` / `fx_square`), since it must come to zero. Under one unit the line reads "Remainder of amounts booked in fractions before whole units, …", so nobody looks for a rate (architect, 2026-12-25; `erp_fx_square_text()`).
 
 ## Which conversions are not home values?
 - A stock cost (`erp_stock_post_invoice()`) and a supplier feed's buy price are unit costs in the home currency and keep their fraction (`erp_to_base()`).

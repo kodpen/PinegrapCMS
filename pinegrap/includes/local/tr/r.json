@@ -1213,6 +1213,7 @@
     "Relief warehouse": "Yardım deposu",
     "Religion": "Din",
     "Reload": "Yenile",
+    "Remainder of amounts booked in fractions before whole units, the balance in {var:1} is zero": "Tam birimden önce küsuratlı kaydedilen tutarlardan kalan, {var:1} bakiyesi sıfır",
     "Remainder of {var:1} closed": "{var:1} kalan tutarı kapatıldı",
     "Remainder of {var:1} open again": "{var:1} kalan tutarı yeniden açıldı",
     "Remaining Balance": "Kalan Bakiye",

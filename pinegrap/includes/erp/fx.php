@@ -1086,6 +1086,25 @@ function erp_fx_square_left($account, $currency = '')
 }
 
 /**
+ * What the line of a square account says. Less than one unit of a home
+ * currency without decimals is what money booked in fractions before whole
+ * units left, no rate's doing, and an accountant would look for one.
+ *
+ * @param string $currency  the one that is at zero
+ * @param int    $base      what is left in the home currency
+ * @return string
+ */
+function erp_fx_square_text($currency, $base)
+{
+    return lang(array(
+        'string' => (abs((int) $base) < erp_home_unit())
+            ? 'Remainder of amounts booked in fractions before whole units, the balance in {var:1} is zero'
+            : 'Exchange difference, the balance in {var:1} is zero',
+        'vars' => (string) $currency,
+    ));
+}
+
+/**
  * Write what a square account has left as an exchange difference.
  *
  * Keyed on the movement that brought the account to zero, so it can go when
@@ -1112,10 +1131,7 @@ function erp_fx_square_write($account_id, $currency, $position, $date, $created_
         'amount_base' => abs($position['base']),
         'doc_type' => 'fx_square',
         'doc_id' => $position['last_id'],
-        'description' => lang(array(
-            'string' => 'Exchange difference, the balance in {var:1} is zero',
-            'vars' => (string) $currency,
-        )),
+        'description' => erp_fx_square_text($currency, $position['base']),
         'created_by' => (int) $created_by,
     ));
 
