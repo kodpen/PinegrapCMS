@@ -44,6 +44,7 @@ $query =
         forms.page_id,
         forms.form_editor_user_id,
         custom_form_pages.form_name,
+        custom_form_pages.enabled AS form_enabled,
         forms.reference_code,
         forms.complete,
         forms.address_name,
@@ -67,6 +68,7 @@ $custom_form_page_id = $row['page_id'];
 $submitter_id = $row['user_id'];
 $form_editor_user_id = $row['form_editor_user_id'];
 $form_name = $row['form_name'];
+$form_enabled = $row['form_enabled'];
 $reference_code = $row['reference_code'];
 $complete = $row['complete'];
 $old_address_name = $row['address_name'];
@@ -143,13 +145,20 @@ if (
                 'user_id'             => $submitter_id,
                 'complete'            => $complete,
                 'form_editor_user_id' => $form_editor_user_id,
+                'enabled'             => $form_enabled,
             ),
-            $user['id']);
+            $user['id'],
+            isset($_POST['delete_button']));
 
         // If the form_item_view page does not belong to the custom form being submitted, output error
         if ($item_view_refusal === 'mismatch') {
             log_activity(lang('access denied to edit form submission'), $_SESSION['sessionusername']);
             output_error(lang('Access denied. The submitted form item view page does not match the custom form id.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        }
+
+        // The form is switched off: its sent answers stay as they are.
+        if ($item_view_refusal === 'closed') {
+            output_error(h(pg_form_answers_closed_sentence()) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
         }
 
         if ($item_view_refusal !== '') {

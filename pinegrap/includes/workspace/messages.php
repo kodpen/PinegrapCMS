@@ -221,6 +221,7 @@ function ws_message_payloads($viewer, $rows, $options = array())
         }
     }
 
+    $rows = ws_rows_as_read($viewer, $rows);
     $tokens = array();
     $senders = array();
     $task_ids = array();
@@ -2381,7 +2382,7 @@ function ws_message_tell_apps($channel, $message_id, $tokens, $edited = false)
         }
 
         $owner = pg_load_user_row((int) $apps[$app_id]['owner_user_id']);
-        $reader = is_array($owner) ? ws_viewer($owner) : null;
+        $reader = is_array($owner) ? ws_viewer_of_app(ws_viewer($owner), $apps[$app_id]) : null;
         $reads[$app_id] = ws_app_reads_channel($reader, $channel);
 
         if (!$reads[$app_id]) {
@@ -3702,7 +3703,7 @@ function ws_channel_file_rows($channel_id, $before = 0, $limit = 300, $after = 0
  * @param int    $limit
  * @return array[] ws_messages rows, newest first, each with _channel (its channel row)
  */
-function ws_message_readable_rows($viewer, $where, $limit)
+function ws_message_readable_rows($viewer, $where, $limit, $query = '')
 {
     $channels = array();
     $closed = array();
@@ -3730,7 +3731,8 @@ function ws_message_readable_rows($viewer, $where, $limit)
                 }
             }
 
-            if ($channels[$id] !== null) {
+            // An application finds a message by the words it is given of it.
+            if (($channels[$id] !== null) && (!isset($viewer['record_scopes']) || ws_change_scoped_found($viewer, $row, $query))) {
                 $row['_channel'] = $channels[$id];
                 $visible[] = $row;
             }
@@ -3763,8 +3765,8 @@ function ws_message_search($viewer, $query, $channel_id = 0)
         return array();
     }
 
-    $visible = ws_search_phrase_first($query, ws_search_message_fields(), 50, function ($found, $limit) use ($viewer, $channel_id) {
-        return ws_message_readable_rows($viewer, $found . ws_channel_search_sql(ws_channel_search_ids($channel_id)), $limit);
+    $visible = ws_search_phrase_first($query, ws_search_message_fields(), 50, function ($found, $limit) use ($viewer, $channel_id, $query) {
+        return ws_message_readable_rows($viewer, $found . ws_channel_search_sql(ws_channel_search_ids($channel_id)), $limit, $query);
     });
     $channels = array_column($visible, '_channel', 'channel_id');
 

@@ -7802,6 +7802,7 @@
     "The payment taken was not recorded either: once the invoice is issued, record it on the invoice.": "Tampoco se registró el pago cobrado: una vez emitida la factura, regístrelo en ella.",
     "The payment to the customer has to be recorded on the order's \"Invoice and delivery documents\" card; the invoice and the account then show a note about this money.": "El pago al cliente se tiene que registrar en la tarjeta \"Facturas y documentos de entrega\" del pedido; la factura y la cuenta muestran entonces una nota sobre este dinero.",
     "The payment to the customer is recorded in the ERP; the invoice and the account show a note about this money.": "El pago al cliente está registrado en el ERP; la factura y la cuenta muestran una nota sobre este dinero.",
+    "The payment was NOT refunded automatically. Give the amount back to the customer.": "El pago NO se reembolsó automáticamente. Devuelva el importe al cliente.",
     "The payment was NOT refunded automatically. Process the refund in your payment provider dashboard.": "El pago NO se reembolsó automáticamente. Tramite el reembolso en el panel de su proveedor de pagos.",
     "The payment was NOT refunded automatically. Refund it on the provider's own screen ({var:1}).": "El pago NO se reembolsó automáticamente. Reembólselo en la pantalla propia del proveedor ({var:1}).",
     "The payment was NOT refunded automatically. Send the amount back to the customer by bank transfer.": "El pago NO se reembolsó automáticamente. Devuelva el importe al cliente por transferencia bancaria.",

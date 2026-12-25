@@ -339,6 +339,8 @@ function pg_return_pieces_differ($items, $sent)
  */
 function pg_return_piece_label(array $line, $piece)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+
     $text = (string) ($line['texts'][$piece] ?? '');
 
     if (isset($line['tickets'][$piece])) {
@@ -533,6 +535,8 @@ function pg_return_pieces_kept(array $line, $liveform)
  */
 function pg_return_pieces_choosable(array $return)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+
     $lines = array();
 
     if (!pg_return_pieces_ready() || !in_array((string) $return['status'], pg_return_open_statuses(), true)) {

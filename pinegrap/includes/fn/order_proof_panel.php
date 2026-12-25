@@ -552,13 +552,25 @@ function pg_order_proof_panel_approve($order_id, $order_item_id, $newest, $note,
 
 /**
  * The one place where the buyer is told of a version that was sent, or that
- * staff approved one for them. No mail is written yet, so nobody is told and
- * the screen says so.
+ * staff approved one for them.
  *
  * @param array $proof the order_item_proofs row after the write
- * @return bool whether a mail went out
+ * @return string '' when a mail went out, else why none did, for the person
  */
 function pg_order_proof_tell_buyer(array $proof)
 {
-    return false;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs_mail.php');
+
+    $told = ((string) $proof['status'] === 'approved') ? pg_order_proof_mail_approved($proof['id']) : pg_order_proof_mail_sent($proof['id']);
+
+    if ($told) {
+        return '';
+    }
+
+    $reasons = array(
+        'address' => lang('No e-mail went to the buyer, as the order has no e-mail address: tell them yourself.'),
+        'page' => lang('No e-mail went to the buyer, as they have no way to the proof\'s page: the site has no encryption key of its own and the order no account. Tell them yourself.'),
+    );
+
+    return $reasons[pg_order_proof_mail_problem($proof['id'])] ?? lang('No e-mail went to the buyer: tell them yourself.');
 }

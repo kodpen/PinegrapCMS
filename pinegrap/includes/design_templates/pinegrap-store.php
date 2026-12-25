@@ -198,7 +198,7 @@ $category_url = function ($key) {
 $announcement = function () use ($el, $icon, $span) {
     return $el('p', 'd-flex align-items-center gap-2 mb-0 text-body-secondary', lang('Announcement'), array(
         $icon('bi-truck', 'text-primary'),
-        $span(lang('Sent the same working day · Returns within 14 days'), ''),
+        $span(lang('Sent the same working day · Easy returns'), ''),
     ));
 };
 
@@ -480,7 +480,7 @@ $benefits = function ($class = 'py-5 border-top') use ($el, $icon, $para, $conta
         $container(array(
             $rise($row(array(
                 $item('bi-truck', lang('Fast dispatch'), lang('Orders placed by 3 pm on a working day leave the same day.')),
-                $item('bi-arrow-repeat', lang('Easy returns'), lang('Changed your mind? Send it back within 14 days.')),
+                $item('bi-arrow-repeat', lang('Easy returns'), lang('Changed your mind? Send it back, and the money goes back the way you paid.')),
                 $item('bi-credit-card', lang('Ways to pay'), lang('The checkout lists every way you can pay before you place your order.')),
                 $item('bi-headset', lang('Friendly support'), lang('A real person answers, on weekdays from 9 to 6.')),
             ), '4')),
@@ -1017,7 +1017,7 @@ $pages[] = array(
                         $fx($el('div', 'h-100 rounded-4 p-4 p-lg-5 text-bg-primary d-flex flex-column justify-content-center', lang('Campaign'), array(
                             $span(lang('New season'), 'badge text-bg-secondary align-self-start mb-3', lang('Badge')),
                             $heading('h1', lang('Everything you love, delivered to your door'), 'display-5 fw-bold mb-3'),
-                            $para(lang('Fresh arrivals in every category, sent the same working day, and returns within 14 days.'), 'lead mb-4'),
+                            $para(lang('Fresh arrivals in every category, sent the same working day, and no fuss if you send something back.'), 'lead mb-4'),
                             $el('div', 'd-flex flex-wrap gap-2 mb-4', lang('Buttons'), array(
                                 $link(lang('Shop Now'), '{{page:shop}}', 'btn btn-secondary btn-lg px-4'),
                                 $link(lang('See the Offers'), $category_url('electronics'), 'btn btn-link btn-lg text-reset'),
@@ -1385,7 +1385,7 @@ $pages[] = array(
             $container(array(
                 $row(array(
                     $help_card('bi-truck', lang('Shipping'), lang('Orders placed by 3 pm on a working day leave the same day and arrive in 1–3 working days. The checkout shows the shipping cost before you pay.')),
-                    $help_card('bi-arrow-repeat', lang('Returns'), lang('Send a product back unused within 14 days of delivery. The money goes back the way you paid within a week.')),
+                    $help_card('bi-arrow-repeat', lang('Returns'), lang('Send a product back unused. The money goes back the way you paid once the parcel reaches us.')),
                     $help_card('bi-credit-card', lang('Payment'), lang('The checkout lists every way you can pay before you place your order.')),
                 ), '4'),
             )),
@@ -1711,7 +1711,7 @@ $sample_posts = array(
         'title'       => lang('How returns work, step by step'),
         'summary'     => lang('Changed your mind? Sending an order back takes a few minutes. Here is what happens and when your money comes back.'),
         'content'     => $post_body(array(
-            lang('You can send back what you ordered within 14 days of receiving it, as long as it is unused and in its box.'),
+            lang('You can send back what you ordered as long as it is unused and in its box.'),
             lang('Write to us from the contact page with your order number. We answer with the return address and, where it applies, a prepaid label. Pack the item well and hand it to the courier.'),
             lang('As soon as the parcel reaches us and we have checked it, the money goes back the way you paid. Your inbox on the site shows every step.'),
         )),
@@ -1822,7 +1822,7 @@ $pages[] = array(
                     $col(array(
                         $el('div', 'accordion', lang('FAQ'), array(
                             $faq(11, lang('Where is my order?'), lang('The order summary and My Account show every order and, once it has left, its tracking number. The e-mail we send when an order leaves carries it too.'), lang('order status, tracking, delivery, shipment, parcel'), 'ps-help-faq'),
-                            $faq(12, lang('How do I return a product?'), lang('Write to us from the contact page with your order number within 14 days of delivery. We send you the return address and refund the money once the parcel reaches us.'), lang('return, refund, exchange, send back'), 'ps-help-faq'),
+                            $faq(12, lang('How do I return a product?'), lang('Write to us from the contact page with your order number. We send you the return address and refund the money once the parcel reaches us.'), lang('return, refund, exchange, send back'), 'ps-help-faq'),
                             $faq(13, lang('I forgot my password. What now?'), lang('Press Forgot Password on the sign-in page and enter your e-mail address. We send you a link to choose a new password.'), lang('password, sign in, log in, account, reset'), 'ps-help-faq'),
                             $faq(14, lang('Where do I find your answer to my message?'), lang('In your inbox: sign in and open Inbox from the menu under your name. Every reply is on the conversation page, and you can write back there.'), lang('inbox, reply, answer, conversation'), 'ps-help-faq'),
                         ), array('id' => 'ps-help-faq')),
@@ -3151,7 +3151,7 @@ $catalog = array(
     // The Details tab of every product page.
     'details' => array(
         lang('Sent within one working day; delivered in 1–3 working days.'),
-        lang('Returns within 14 days of delivery.'),
+        lang('Easy returns if you change your mind.'),
     ),
     'groups' => array(
         'store' => array(
@@ -3319,7 +3319,7 @@ $store_css = implode("\n", array(
 
 return array(
     'name'        => lang('Online Store'),
-    'version'     => '1.6.7',
+    'version'     => '1.6.8',
     // Switched on at the first Publish where they are off: the shop, and
     // the forms the newsletter, the contact page and the blog's staff form
     // are.

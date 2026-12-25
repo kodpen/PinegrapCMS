@@ -89,10 +89,12 @@ function erp_profit_goods_lost($from, $to, $orders)
             }
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_supplier_held.php');
         $picks = !pg_stock_ready() ? array() : (array) db_items("SELECT m.delta, m.created_at, c.avg_cost
             FROM stock_moves m
             LEFT JOIN erp_product_costs c ON c.product_id = m.product_id
-            WHERE m.created_at BETWEEN '" . $start . "' AND '" . $end . "' AND m.reason = 'count' AND m.delta <> 0");
+            WHERE m.created_at BETWEEN '" . $start . "' AND '" . $end . "' AND m.reason = 'count' AND m.delta <> 0
+                AND NOT " . pg_stock_supplier_held_where('m.product_id'));
     }
 
     return erp_profit_goods_lost_fold($lines, $counts, $picks, BASE_CURRENCY_CODE);
