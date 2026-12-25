@@ -1352,8 +1352,9 @@ if ($liveform->check_form_errors() == false) {
 
                 // Bind this fresh session to a device token, so it is in the
                 // session lists, counts toward the device limit and can be signed
-                // out from another device.
-                pg_login_set_device_cookie((int) $_SESSION['sessionuserid'], false);
+                // out from another device. The browser gets no cookie: this
+                // sign-in ends with its session.
+                pg_login_set_device_cookie((int) $_SESSION['sessionuserid'], false, false);
 
                 require_once(dirname(__FILE__) . '/connect_user_to_order.php');
                 connect_user_to_order();
