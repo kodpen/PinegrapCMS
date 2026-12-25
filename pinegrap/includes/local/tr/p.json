@@ -3702,6 +3702,7 @@
     "Proposal discarded": "Öneri atıldı",
     "Proposal sent": "Teklif gönderildi",
     "Proposal {var:1} / {var:2}": "Öneri {var:1} / {var:2}",
+    "Proposals in the talk of {var:1} with {var:2}: {var:3}": "{var:1} ile {var:2} konuşmasındaki öneriler: {var:3}",
     "Proposals under this answer: {var:1}": "Bu yanıtın altındaki öneri sayısı: {var:1}",
     "Proposals waiting for your approval · {var:1}": "Onayınızı bekleyen öneriler · {var:1}",
     "Propose a redirect for an address not found": "Bulunamayan adrese yönlendirme öner",

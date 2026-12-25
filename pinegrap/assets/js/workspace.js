@@ -10838,7 +10838,30 @@
             pressKeys: pressKeys, pictureLine: pictureLine,
             mcpConnect: mcpConnect, dateField: pgDateField,
             boot: function () { return BOOT; },
+            changeCards: changeCards,
             openTask: function (taskId, onSaved) { taskDrawer.open(taskId, null, onSaved || taskDrawer.onSaved); }
+        };
+    }
+
+    // The cards of proposed changes outside a channel: the channel's own
+    // (app.changesNode()), with what a decision sets off done by the holder.
+    // holder: task_id, sync() after a decision or a bulk change's slice,
+    // told(answer, change) in place of the channel's words on Apply. Answers
+    // node(changes, ai), the cards of one answer.
+    function changeCards(holder) {
+        var view = Object.create(app);
+
+        view.channel = null;
+        view.bulkRunning = {};
+        view.bulkUnfolded = {};
+        view.flowGraphs = {};
+        view.flowOpen = null;
+        view.taskId = holder.task_id;
+        view.sync = holder.sync;
+        view.applied = holder.told;
+
+        return function (changes, ai) {
+            return view.changesNode({ changes: changes, sender: { ai: ai } });
         };
     }
 
@@ -23900,6 +23923,8 @@
                                 // A leave over bookings already made says so.
                                 if (answer && answer.bookings) {
                                     planItemSaved(answer);
+                                } else if (self.applied) {
+                                    self.applied(answer, change);
                                 } else {
                                     toast(t(change.agent ? 'mcp_agent_sent' : 'change_done'), 'success');
                                 }
@@ -23960,7 +23985,7 @@
                         connect.disabled = true;
                         mcpConnect(change.connect.server_id, self.channel ? self.channel.id : 0, function () {
                             connect.disabled = false;
-                        });
+                        }, self.taskId);
                     });
 
                     actions.appendChild(connect);
