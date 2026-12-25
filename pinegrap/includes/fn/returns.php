@@ -1726,6 +1726,11 @@ function pg_return_create_check($order_id, $ship_to_id, $quantities, $reason, $n
         $breach = pg_return_rule_breach($state);
 
         if ($breach === 'not_sent') {
+            // A bought label closes the customer's cancel too.
+            if ($state['parcels']) {
+                return $refuse(lang('This delivery has not been sent yet. Please contact the shop.'), 'not_sent');
+            }
+
             return $refuse(lang('This delivery has not been sent yet. The order can be cancelled instead.'), 'not_sent');
         }
 

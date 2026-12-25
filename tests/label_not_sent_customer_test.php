@@ -136,6 +136,42 @@ function test_label_not_sent_opens_no_return()
 	pg_assert_same('not_sent', label_not_sent_read(array())['breach'], 'a voided label');
 }
 
+// What a cancel does with the stock, where nobody chose, asks the same.
+function test_label_not_sent_puts_the_stock_back()
+{
+	$label = label_not_sent_parcel();
+	$moved = label_not_sent_parcel(array('number' => 'L2', 'status' => 'in_transit'));
+	$split = function (array $parcels) {
+		$split = pg_order_parcels_split($parcels);
+		return array(array_column($split['left'], 'number'), array_column($split['label'], 'number'));
+	};
+
+	pg_assert_same(array(array(), array('L1')), $split(array($label)));
+	pg_assert_same(array(array('L2'), array('L1')), $split(array($label, $moved)), 'one of two');
+	pg_assert_same(array(array('L1'), array()), $split(array($label + array('marked' => 2))), 'marked as shipped');
+	pg_assert_same(array(array(), array()), $split(array(array('number' => ' '))), 'no number, no parcel');
+
+	if (!label_not_sent_can_run()) {
+		return;
+	}
+
+	$read = label_not_sent_read(array($label));
+	pg_assert_same(array(false, array('L1')), array($read['gone'], $read['labels']), 'the goods are still here');
+	pg_assert_same(false, label_not_sent_read(array())['gone'], 'a voided label');
+
+	foreach (array(array(array($label, $moved), 0), array(array(label_not_sent_parcel(array('source' => 'panel'))), 0), array(array($label), 2)) as $case) {
+		pg_assert_same(true, label_not_sent_read($case[0], array('shipped' => $case[1]))['gone'], 'a parcel left');
+	}
+}
+
+// A refused return points to the cancel only where the customer has one.
+function test_label_not_sent_return_names_no_cancel()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
+
+	pg_assert_contains("if (\$state['parcels']) {\n                return \$refuse(lang('This delivery has not been sent yet. Please contact the shop.'), 'not_sent');", str_replace("\r\n", "\n", $source));
+}
+
 // The period of a parcel that left is the one it was before.
 function test_label_not_sent_leaves_the_return_period()
 {

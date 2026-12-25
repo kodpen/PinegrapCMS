@@ -2,7 +2,7 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * What the return rules, the API's parcels and the guest's parcel lookup say
+ * What the return rules, a cancel's stock default, the API's parcels and the guest's parcel lookup say
  * of an address with a bought shipping label, over an SQLite database held in
  * memory. Prints the answers as JSON.
  *
@@ -72,6 +72,8 @@ $state = pg_return_delivery_state(1, 7, $case['today']);
 echo json_encode(array(
 	'left'    => $state['goods_left'],
 	'breach'  => pg_return_rule_breach($state),
+	'gone'    => _order_has_shipped(1),
+	'labels'  => array_column(pg_order_parcels_left(1)['label'], 'number'),
 	'numbers' => array_column($state['parcels'], 'number'),
 	'window'  => $state['window'],
 	'api'     => array_column(pg_shipment_api_parcels(7), 'shipped_at'),

@@ -1817,6 +1817,8 @@ function pg_order_view_shipping_shown($shipping_on, array $order)
  *                  (pg_order_cancel_parts_lines()), lang() arguments
  *   'credit_offer' what the cancelled order still owes, printed, when its
  *                  refund dialog can give it as store credit; '' otherwise
+ *   'labels'       bought labels whose parcel has not left, each text (the
+ *                  number) and href (its address's labels on the screen)
  *   'mails'        the customer is e-mailed (the setting, the order's kind,
  *                  an address and the site's sender)
  *   'gift_cards'   gift cards the order issued that are still usable
@@ -1826,7 +1828,8 @@ function pg_order_view_shipping_shown($shipping_on, array $order)
  *   'invoice'      the number of the order's ERP invoice the box may name,
  *                  '' when none
  * @return array list of ['key' => string, 'tone' => 'secondary'|'warning'|'info',
- *               'icon' => string, 'text' => lang() argument]
+ *               'icon' => string, 'text' => lang() argument], and on the
+ *               labels' line 'links' => the 'labels' given
  */
 function pg_order_cancel_effects(array $facts)
 {
@@ -1872,6 +1875,14 @@ function pg_order_cancel_effects(array $facts)
         $add('credit_offer', 'info', 'bi-person-check', array('string' => 'Afterwards "Mark refund as processed" can give everything the order still owes, {var:1}, as store credit instead.', 'vars' => array($credit_offer)));
     }
 
+    $labels = array_values((array) ($facts['labels'] ?? array()));
+    if ($labels) {
+        $add('label', 'warning', 'bi-upc-scan', array('string' => (count($labels) === 1)
+            ? 'A shipping label was bought for this order. Cancel it with the carrier.'
+            : 'Shipping labels were bought for this order. Cancel them with the carrier.'));
+        $effects[count($effects) - 1]['links'] = $labels;
+    }
+
     $add('mail', 'secondary', 'bi-envelope', array('string' => !empty($facts['mails']) ? 'The customer gets an e-mail.' : 'No e-mail is sent.'));
 
     $gift_cards = (int) ($facts['gift_cards'] ?? 0);
@@ -1897,13 +1908,13 @@ function pg_order_cancel_effects(array $facts)
 
 /**
  * The cancel box's "Put the stock back" switch: drawn only when the cancel
- * would put units back (pg_order_stock_put_back_units()); on unless the
- * order has a tracking number, the default a cancel with no box takes
+ * would put units back (pg_order_stock_put_back_units()); on unless a
+ * parcel of the order left, the default a cancel with no box takes
  * (pg_order_cancel_puts_stock_back()). A counter sale has none, so it is
  * on, and its line says the goods come back at the counter. Pure.
  *
  * @param int  $units   the units the put-back would give
- * @param bool $shipped the order has a tracking number (_order_has_shipped())
+ * @param bool $shipped a parcel of the order left (_order_has_shipped())
  * @param bool $local   a counter sale (orders.type = 'local')
  * @return array|null null for no switch, else 'on' bool, 'units' int,
  *                    'line' and 'counter' (null or) lang() arguments
