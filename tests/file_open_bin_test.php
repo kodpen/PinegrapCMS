@@ -119,6 +119,7 @@ function file_open_bin_test_answers()
 				"notes" => array(70 => array("id" => 1, "user_id" => 8, "owner_channel_id" => 0), 71 => array("id" => 2, "user_id" => 8, "owner_channel_id" => 3)),
 				"chat" => array($ids["chat"] => array(array("initiator_user_id" => "8", "target_user_id" => "50"))),
 				"product_form" => array($ids["product_form"] => array(array("order_id" => 4, "order_user_id" => 8))),
+				"order_proof" => array(),
 				"volunteer" => array($ids["volunteer"] => array(array("volunteer_id" => 1, "contact_id" => 33, "link_issued_at" => 0, "link_hash" => "", "state" => "active", "coordinators" => "[\"8\"]"))));
 			foreach ($files as $what => $file) {
 				$answer = pg_file_open_answer($file, $ask);

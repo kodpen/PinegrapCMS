@@ -3695,6 +3695,7 @@
     "Proof Contact Sheet": "Prova Kontak Baskısı",
     "Proof Selections": "Prova Seçimleri",
     "Proof approved": "Prova onaylandı",
+    "Proof approved: order #{var:1}": "Prova onaylandı: sipariş #{var:1}",
     "Proof frame {var}": "Prova karesi {var}",
     "Proof of Address": "Adres Belgesi",
     "Proof of cookie and marketing consents": "Çerez ve pazarlama onaylarının kanıtı",

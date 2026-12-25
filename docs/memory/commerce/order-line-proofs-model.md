@@ -30,8 +30,8 @@ module: order_proofs
 - Edit Product › After the sale › Proof, "Needs a proof before it is made", off for a new product. The products file has the column `proof_required`, the API and an assistant's proposal the field of that name (a proposal waits for a person), and a copy keeps it.
 
 ## What do the later steps find open?
-- `pg_file_open()` does not know the proofs' files yet, nor does Files' "Where is this used?".
+- Files' "Where is this used?" does not name the proofs' files yet.
 - The erasure, the export and the privacy inventory do not name the table yet; `answer_name`, `answer_note` and `note` are personal.
 - `delete_order()` removes the rows and files. A marketplace line dropped alone leaves its rows until then; no reader lists them.
 
-Related: docs/memory/plans/order-line-proofs-rules.md, docs/memory/commerce/product-form-uploads.md
+Related: docs/memory/commerce/order-line-proofs-buyer.md, docs/memory/plans/order-line-proofs-rules.md, docs/memory/commerce/product-form-uploads.md
