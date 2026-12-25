@@ -4163,6 +4163,7 @@
     "passkey not added ({var:1})": "geçiş anahtarı eklenmedi ({var:1})",
     "passkey sign-in on": "geçiş anahtarıyla giriş açık",
     "passkey, webauthn": "geçiş anahtarı, passkey, webauthn",
+    "passkey: {var:1}": "geçiş anahtarı: {var:1}",
     "passkeys": "geçiş anahtarları",
     "passport, vaccination card, microchip, weight, record": "pasaport, aşı kartı, mikroçip, kilo, kayıt",
     "passport, visa, insurance, vaccination, packing list": "pasaport, vize, sigorta, aşı, eşya listesi",

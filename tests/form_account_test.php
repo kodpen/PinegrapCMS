@@ -104,7 +104,7 @@ function test_form_account_is_asked_before_the_user_is_read()
 
 	$form = _form_account_source('custom_form.php');
 	pg_assert_true(strpos($form, "define('PG_CUSTOM_FORM_ENTRY', true);") < strpos($form, "include('init.php');"), 'custom_form.php says who it is');
-	pg_assert_contains("pg_session_sign_in(\$user_id, \$username);\n                pg_form_account_mark(\$user_id);", $form, 'marked after the sign-in');
+	pg_assert_contains("pg_session_sign_in(\$user_id, \$username, 'form');\n                pg_form_account_mark(\$user_id);", $form, 'marked after the sign-in');
 }
 
 function test_form_account_kiosk_signs_nobody_in()

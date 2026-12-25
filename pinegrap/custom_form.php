@@ -1375,7 +1375,7 @@ if ($liveform->check_form_errors() == false) {
             // A kiosk's browser is the next visitor's too and stays signed out:
             // the set password link goes by e-mail (pg_form_account_kiosk_mail()).
             if (!USER_LOGGED_IN && !pg_form_account_in_kiosk($_SESSION)) {
-                pg_session_sign_in($user_id, $username);
+                pg_session_sign_in($user_id, $username, 'form');
                 pg_form_account_mark($user_id);
 
                 // Bind this fresh session to a device token, so it is in the
@@ -1386,8 +1386,6 @@ if ($liveform->check_form_errors() == false) {
 
                 require_once(dirname(__FILE__) . '/connect_user_to_order.php');
                 connect_user_to_order();
-
-                log_activity(pg_log_lang(array('string' => 'user was auto-logged in by custom form auto-registration')), $_SESSION['sessionusername']);
             }
 
             // Update the submitter for the submitted form, so it matches

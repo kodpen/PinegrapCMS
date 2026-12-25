@@ -512,8 +512,13 @@ function pg_auth_token_row_is_web($row)
 // Verify a cookie value and return the user id, or false. An expired or
 // mismatched token is not trusted; an expired row is also deleted in passing.
 // A row of another kind is no cookie's and is left as it is.
-function pg_auth_token_verify($cookie_value)
+// $returned answers whether this request brings the browser back: false while
+// the token was in use from the same address in the last ten seconds, as when
+// a browser opens several tabs at once and each arrives without a session.
+function pg_auth_token_verify($cookie_value, &$returned = null)
 {
+    $returned = false;
+
     if (!is_string($cookie_value) || (strpos($cookie_value, ':') === false)) {
         return false;
     }
@@ -543,9 +548,17 @@ function pg_auth_token_verify($cookie_value)
     }
 
     // The address follows the activity, as in the session's own stamp
-    // (initialize_user(), includes/fn/auth.php).
+    // (initialize_user(), includes/fn/auth.php). Of requests that arrive
+    // together only the first one changes the row, so one of them is the
+    // return.
+    $address = escape(pg_auth_request_address());
+    $before = time() - 10;
+
     db("UPDATE auth_tokens SET last_used_at = '" . time() . "', ip_address = '" . escape(pg_auth_request_address()) . "'
-        WHERE selector = '" . escape($selector) . "'");
+        WHERE selector = '" . escape($selector) . "'
+            AND (((last_used_at < '" . $before . "') AND (created_at < '" . $before . "')) OR (ip_address <> '" . $address . "'))");
+
+    $returned = (db::$con instanceof mysqli) && (mysqli_affected_rows(db::$con) > 0);
 
     return (int) $row['user_id'];
 }
@@ -734,7 +747,11 @@ function pg_session_leave_account(array $session)
 // travels in a Set-Cookie header); when either is missing the identity is
 // still written and the id is left as it was - PHP would only warn and keep
 // the old id anyway.
-function pg_session_sign_in($user_id, $username)
+//
+// Every completed sign-in passes here, so the site log's line about it is
+// written here, once. $road names what completed it and $detail what the line
+// says about it (pg_sign_in_log_text()).
+function pg_session_sign_in($user_id, $username, $road = '', $detail = array())
 {
     if ((session_status() === PHP_SESSION_ACTIVE) && !headers_sent()) {
         session_regenerate_id(true);
@@ -774,7 +791,9 @@ function pg_session_sign_in($user_id, $username)
     // that person's act.
     $signed_in_as_other = defined('USER_LOGGED_IN') && USER_LOGGED_IN && defined('USER_ID') && ((int) USER_ID !== (int) $user_id);
 
-    if (!$signed_in_as_other) {
+    // A tab that came back beside another one ('same_return') is no sign-in
+    // of its own: its stamp would put the last visit at this moment.
+    if (!$signed_in_as_other && ($road !== 'same_return')) {
         pg_session_sign_in_stamp($user_id);
     }
 
@@ -793,6 +812,113 @@ function pg_session_sign_in($user_id, $username)
     // functions.php is not loaded by get_file.php.
     if (!$signed_in_as_other && function_exists('pg_lead_sign_in')) {
         pg_lead_sign_in((int) $user_id);
+    }
+
+    if (class_exists('db') && (db::$con instanceof mysqli)) {
+        pg_sign_in_log($username, $road, $detail);
+    }
+}
+
+/**
+ * The site log's line for a completed sign-in, by the road that completed it.
+ * A road this function does not know still gets a line, so a new one is never
+ * silent. The line holds no password, code, token or cookie value.
+ *
+ * @param string   $road   what completed the sign-in
+ * @param string[] $detail 'provider' and 'passkey': its name. 'two_step': what
+ *                         came first ('' for a password, 'remember_me', or a
+ *                         provider's name), then the second step ('app',
+ *                         'recovery', 'passkey', 'sms' or 'setup'), then the
+ *                         passkey's name or the number of codes left.
+ * @return string '' when the sign-in writes no line here
+ */
+function pg_sign_in_log_text($road, $detail = array())
+{
+    $detail = array_map('strval', array_values((array) $detail)) + array('', '', '');
+
+    switch ($road) {
+        // The same person's session goes on (a password change, a second tab
+        // of a browser that came back), or the screen writes a line that
+        // names both accounts (login_as_user.php).
+        case 'goes_on':
+        case 'same_return':
+        case 'login_as':
+            return '';
+
+        case 'password':
+            return pg_log_lang(array('string' => 'user signed in with a password'));
+
+        case 'two_step':
+            if ($detail[0] === '') {
+                $first = pg_log_lang(array('string' => 'a password'));
+            } elseif ($detail[0] === 'remember_me') {
+                $first = pg_log_lang(array('string' => 'a remembered browser'));
+            } else {
+                $first = $detail[0];
+            }
+
+            if ($detail[1] === 'recovery') {
+                $second = pg_log_lang(array('string' => 'recovery code, {var:1} left', 'vars' => array($detail[2])));
+            } elseif ($detail[1] === 'passkey') {
+                $second = pg_log_lang(array('string' => 'passkey: {var:1}', 'vars' => array($detail[2])));
+            } elseif ($detail[1] === 'sms') {
+                $second = pg_log_lang(array('string' => 'code sent by SMS'));
+            } elseif ($detail[1] === 'setup') {
+                $second = pg_log_lang(array('string' => 'set up at this sign-in'));
+            } else {
+                $second = pg_log_lang(array('string' => 'code of the authenticator app'));
+            }
+
+            return pg_log_lang(array(
+                'string' => 'user signed in with {var:1} and two-step verification ({var:2})',
+                'vars'   => array($first, $second)));
+
+        case 'remembered':
+            return pg_log_lang(array('string' => 'user signed in by a remembered browser'));
+
+        case 'provider':
+            return pg_log_lang(array('string' => 'user signed in with {var:1}', 'vars' => array($detail[0])));
+
+        case 'passkey':
+            return pg_log_lang(array('string' => 'user signed in with a passkey ({var:1})', 'vars' => array($detail[0])));
+
+        case 'reset_link':
+            return pg_log_lang(array('string' => 'User set password and was automatically logged in.'));
+
+        case 'device_limit':
+            return pg_log_lang(array('string' => 'user signed in after clearing older devices'));
+
+        case 'new_account':
+            return pg_log_lang(array('string' => 'user opened an account and was signed in'));
+
+        case 'form':
+            return pg_log_lang(array('string' => 'user was auto-logged in by custom form auto-registration'));
+
+        case 'order':
+            return pg_log_lang(array('string' => 'user was auto-logged in by order auto-registration'));
+
+        case 'installation':
+            return pg_log_lang(array('string' => 'user signed in from the last screen of the installation'));
+    }
+
+    return pg_log_lang(array('string' => 'user signed in'));
+}
+
+/**
+ * Writes the line of pg_sign_in_log_text(), with the user and the address the
+ * site log keeps for every line.
+ *
+ * @param string   $username
+ * @param string   $road
+ * @param string[] $detail
+ * @return void
+ */
+function pg_sign_in_log($username, $road, $detail = array())
+{
+    $text = pg_sign_in_log_text($road, $detail);
+
+    if ($text !== '') {
+        log_activity($text, (string) $username);
     }
 }
 
