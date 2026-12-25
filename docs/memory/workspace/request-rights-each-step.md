@@ -17,6 +17,15 @@ description: An assistant's request asks its rights anew before each step (a mod
 - An answer about a record (a note's lock, which is its owner's PIN; a discussion's row; a folder's access type; the shares of a flow; the switch of an assistant) is kept under `ws_person_asks`, the count of all calls. Held channel rows are dropped.
 - `ws_request_places()` asks anew for one request without a reader; a list or a person's reading does not.
 
+## Whose inspection of a private channel counts?
+- Architect (2026-12-25): an opened inspection (`ws_audit_open()`) counts only for the person whose session it is, in a page they opened; a request's viewer never has one, whoever's session carries the loop.
+
+## What about whoever shared a record?
+- Architect (2026-12-25): the sharer's role is asked anew with the rest, at the same moments; lowered or disabled during the run ends it the same way.
+
+## When does a cancelled request stop?
+- Architect (2026-12-25): a cancelled request runs no further tool: its status is read before each tool call of a round. A tool already running finishes what it writes.
+
 ## What must a new cache do?
 - A `static` that keeps a right by person uses `ws_person_key()`; one that keeps a record's openness reads `ws_person_asks`. Add it to `tests/workspace_request_steps_test.php`.
 - Left as they are: what only names or offers (the menus, `ws_ai_permission_reach()`, `ws_ai_posts_writable()`: the tool asks its own).
