@@ -155,6 +155,7 @@
 - content-translation-record-save-jobs.md: Translate on save for form records: who opens a translation job by saving a record (never a visitor), the records scope, and the save paths that are not hooked [decision: decisions-made-product-284.md, decisions-made-product-38.md]
 - content-translation-result-check.md: pg_tr_result_check(): when a translation of a site text is refused or marked suspicious, and why a brand name the glossary keeps is not suspicious
 - content-translation-uses.md: translation_uses (where a text of the front-end translation is drawn): owner types, who rewrites them, and how a deleted or binned page's texts leave the counts and the pending list [decision: decisions-made-product-284.md]
+- create-contact-opt-in.md: Create Contact's "Opt-In Status" is three choices, Not asked yet, Has agreed, Has refused: what each writes, an address that refused before, an old open page, the doors beside it [decision] [decision: decisions-made-product-136.md]
 - cross-site-json-requests.md: api.php and booking_slots.php refuse a browser's cross-site request (pg_request_cross_site()), because the session cookie can be SameSite=None after a checkout.
 - css-bundles.md: The panel stylesheet served minified from one or more sources (pg_css_bundles(), tools/build_css.php, tools/css_minify.php): what the minifier keeps, src mode, private label, how it was proved equal
 - csv-escape-argument.md: Every fgetcsv(), fputcsv() and str_getcsv() call passes enclosure '"' and escape '\\': PHP 8.4 deprecates leaving the escape out; why '\\' and not '', and the test that holds it
@@ -445,7 +446,7 @@
 - recycle-bin-purge-rights.md: The daily recycle bin purge deletes as the software (administrator role), whoever's explorer visit claims it; a hidden short link is refused, never its record dropped
 - recycle-bin-restore-order.md: File Manager Restore of several items: an item goes back into its own folder whatever order they were sent in; a restored folder brings its pages' binned styles
 - recycle-bin-stale-records.md: A bin record whose folder, page or file left the bin another way: Empty Recycle Bin, the daily purge and Restore drop the record and leave the row alone (#17400)
-- refusal-outlives-contact.md: A marketing refusal belongs to the address, not to the contact: what the three imports ask before they opt anybody in, which answers count, when a file's yes counts over an earlier file's no [decision: decisions-made-product-357.md]
+- refusal-outlives-contact.md: A marketing refusal belongs to the address, not to the contact: what the imports and Create Contact ask before an opt-in, which answers count, when a file's yes does [decision: decisions-made-product-357.md]
 - refused-form-reason.md: Which reason a refused form or sign-in gives (server could not keep the session, no cookie, session ended), how a full or unwritable session folder is found, and where the administrator reads it
 - registration-gate-form-submitter.md: The registration folder gate in get_page.php lets a visitor without a session reach a custom form's confirmation page with the code of a form this session submitted (PR #4959, bug #4804)
 - remembered-sign-in-refusals.md: The one decision that refuses a remembered device (software[auth] token): disabled, blocked member, required two-step missing; asked by initialize_user() and get_file.php alike (#11454)
