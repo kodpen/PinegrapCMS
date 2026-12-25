@@ -277,7 +277,7 @@ if (!defined('PG_INIT_LOADED')) {
 </div>
 <?php endif ?>
 <?php endif ?>
-<?php if ($complete_orders or $incomplete_orders): ?>
+<?php if ($complete_orders or $canceled_orders or $incomplete_orders): ?>
 <h2><?=h(lang('Order History'))?></h2>
 <?php if ($complete_orders): ?>
 <h3><?=h(lang('Complete Orders'))?></h3>
@@ -308,6 +308,38 @@ if (!defined('PG_INIT_LOADED')) {
 				<a href="<?=h($order['reorder_url'])?>" class="btn btn-default btn-secondary btn-sm">
 				<?=h(lang('Reorder'))?>
 				</a>
+			</td>
+		</tr>
+		<?php endforeach ?>
+	</table>
+</div>
+<?php endif ?>
+<?php if ($canceled_orders): ?>
+<h3><?=h(lang('Cancelled Orders'))?></h3>
+<div class="table-responsive">
+	<table class="table table-striped">
+		<tr>
+			<th><?=h(lang('Order Number'))?></th>
+			<th><?=h(lang('Date & Time'))?></th>
+			<th class="text-right"><?=h(lang('Total'))?></th>
+			<th></th>
+		</tr>
+		<?php foreach($canceled_orders as $order): ?>
+		<tr>
+			<td><?=h($order['order_number'])?></td>
+			<td>
+				<?=get_relative_time(array(
+					'timestamp' => $order['order_date']))?>
+			</td>
+			<td class="text-right">
+				<?=$order['total_info']?>
+			</td>
+			<td class="text-center">
+				<?php if ($order['view_url']): ?>
+				<a href="<?=h($order['view_url'])?>" class="btn btn-default btn-secondary btn-sm">
+				<?=h(lang('View'))?>
+				</a>
+				<?php endif ?>
 			</td>
 		</tr>
 		<?php endforeach ?>

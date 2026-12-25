@@ -59212,6 +59212,8 @@ const StyleDesigner = (function () {
         my_account: [
             ['has_orders', _sdT('The member has orders')],
             ['no_orders',  _sdT('The member has no orders')],
+            ['has_complete_orders', _sdT('The member has orders that are not cancelled')],
+            ['has_cancelled_orders', _sdT('The member has cancelled orders')],
             ['is_staff',   _sdT('The visitor may open the staff page')],
             ['has_bookings', _sdT('The member has bookings')],
             ['has_upcoming_bookings', _sdT('The member has upcoming bookings')],
