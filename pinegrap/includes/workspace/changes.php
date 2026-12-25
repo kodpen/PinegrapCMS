@@ -5089,7 +5089,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
 
         // A customer's name is one of the values the reader may not see, and
         // so is the name of a record only some people open.
-        if (!$sees && (ws_change_decision_private($type) || ($right === ''))) {
+        if (!$sees && (ws_change_decision_private($type) || ws_change_in_folder($type) || ($right === ''))) {
             $label = '';
         }
 
@@ -5111,7 +5111,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
         $title = '';
 
         if ($sees && ($types[$type]['tag'] === '') && ((int) $row['record_id'] > 0)) {
-            $hidden = ($action === 'delete') && !$asker && !ws_change_decision_named($viewer, $type, null, null);
+            $hidden = ($action === 'delete') && !$asker && ws_change_decision_kept($type);
 
             if ($hidden || (($action === 'update') && ($label === ''))) {
                 $title = ws_change_reader_name($viewer, $type, (int) $row['record_id']);
@@ -5670,15 +5670,17 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
     }
 
     $label = (($types[$type]['tag'] === '') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, $record_id) : '';
-    $decision = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, ws_change_decision_named($viewer, $type, is_array($record) ? $record : $values, $channel),
-        ws_ai_pk_own_talk($channel, (int) $viewer['id']));
+    $named = ws_change_decision_named($viewer, $type, is_array($record) ? $record : $values, $channel, array('action' => $action, 'id' => $record_id, 'values' => $values));
+    $decision = ws_change_decision_text($types, $type, $action, $fields, $values, $record, $record_id, $done, $label, $named, ws_ai_pk_own_talk($channel, (int) $viewer['id']));
     $body = $decision['body'];
 
-    if ($notice !== '') {
+    // What goes beside the change is about the record as well; who applied it
+    // is told it either way.
+    if (($notice !== '') && $named) {
         $body .= "\n" . $notice;
     }
 
-    $off_sale = ws_off_sale_said(ws_off_sale_facts_after($type, $action, $record, $values, $done));
+    $off_sale = $named ? ws_off_sale_said(ws_off_sale_facts_after($type, $action, $record, $values, $done)) : '';
 
     if ($off_sale !== '') {
         $body .= "\n" . $off_sale;
@@ -5789,8 +5791,8 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
 {
     $record_id = (int) $record_id;
     // A name the change gives is a value too.
-    $tag = $named
-        ? ws_change_decision_name($types[$type], $type, ws_change_decision_name_said($type, $named, $own) ? ws_change_name_after($types[$type], $type, $values, $record, true) : '', $record_id, $label)
+    $tag = ws_change_decision_name_said($type, $named, $own)
+        ? ws_change_decision_name($types[$type], $type, ws_change_name_after($types[$type], $type, $values, $record, true), $record_id, $label)
         : ws_change_decision_name($types[$type], $type, '', $record_id);
 
     if ($type === 'setting') {
@@ -5861,7 +5863,7 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
             }
 
             $name = ws_change_decision_name_said($type, $named, $own) ? ws_change_record_name($type, (array) $record, $types[$type]) : '';
-            $tag = $types[$type]['label'] . ' #' . $record_id;
+            $tag = ws_change_decision_unnamed($types[$type], $type, $record_id);
             $tag = ($name !== '') ? '“' . $name . '” (' . $tag . ')' : $tag;
 
             if (empty($lines)) {

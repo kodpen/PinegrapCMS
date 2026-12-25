@@ -1,0 +1,449 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for what a channel is told about a change: never more than each of
+ * its readers could open on the record itself
+ * (includes/workspace/change_open.php), run over tables of their own.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+namespace PgChangeOpen {
+
+	if (!defined('PG_TEST_RUNNER')) {
+		exit;
+	}
+
+	/** The tables, and how often they were asked. */
+	class Site
+	{
+		public static $db;
+		public static $asked = 0;
+	}
+
+	function db_items($sql)
+	{
+		Site::$asked++;
+		$out = array();
+		$result = Site::$db->query($sql);
+
+		while ($result && ($row = $result->fetchArray(SQLITE3_ASSOC))) {
+			$out[] = $row;
+		}
+
+		return $out;
+	}
+
+	function db_item($sql)
+	{
+		return db_items($sql)[0] ?? null;
+	}
+
+	function db_value($sql)
+	{
+		$row = db_item($sql);
+
+		return is_array($row) ? reset($row) : null;
+	}
+
+	function pg_folder_access_tree()
+	{
+		$rows = array();
+
+		foreach (db_items('SELECT folder_id, folder_parent, folder_access_control_type FROM folder') as $row) {
+			$rows[(int) $row['folder_id']] = $row;
+		}
+
+		return array('rows' => $rows, 'bin' => 9);
+	}
+
+	function pg_page_draft_folder_id($create = false) { return 8; }
+	function pg_files_not_chat_sql($column) { return ''; }
+	function pg_files_public_sql() { return \pg_files_public_sql_for(\pg_folder_public_ids(pg_folder_access_tree()['rows'], 9)); }
+	function pg_user_has_erp_columns() { return true; }
+	function pg_user_has_erp_readonly_column() { return true; }
+	function ws_team_condition() { return "((u.user_role < 3) OR (u.manage_workspace = 1)) AND (p.excluded IS NULL OR p.excluded = 0)"; }
+	function ws_guests_ready() { return true; }
+	function ws_channel($id) { return db_item("SELECT * FROM ws_channels WHERE id = '" . (int) $id . "'"); }
+	function ws_channels_by_ids($ids) { return array_column(db_items('SELECT * FROM ws_channels WHERE id IN (' . implode(',', $ids) . ')'), null, 'id'); }
+	function ws_thread_parent_channel($channel) { return ws_channel($channel['parent']); }
+	function ws_channel_membership($channel_id, $user_id) { return db_item("SELECT * FROM ws_channel_members WHERE channel_id = '" . (int) $channel_id . "' AND user_id = '" . (int) $user_id . "'"); }
+	function ws_can_read_channel($viewer, $channel) { return is_array($channel) && (($channel['kind'] === 'public') || ws_channel_membership($channel['id'], $viewer['id'])); }
+	function ws_ai_content_menu_access($viewer, $menu_id) { return ($viewer['role'] < 3) || ((int) $menu_id === 1); }
+
+	/** The rights that are read here, without the modules' switches. */
+	function ws_viewer_rights($viewer, $user)
+	{
+		foreach (array('ecommerce', 'forms', 'contacts', 'calendars', 'emails', 'erp') as $right) {
+			$viewer[$right] = ($viewer['role'] < 3) || !empty($user['manage_' . $right]);
+		}
+
+		return $viewer + array('users' => $viewer['role'] < 3, 'designs' => $viewer['role'] <= 1);
+	}
+
+	/** The rights of the kinds, whatever tables the test's site has. */
+	function ws_change_types()
+	{
+		$rights = array('product' => 'ecommerce', 'order' => 'ecommerce', 'gift_card' => 'ecommerce', 'user' => 'users', 'form' => 'forms', 'record_new' => 'forms',
+			'calendar_event' => 'calendars', 'common_region' => 'designs');
+
+		return array_map(function ($right) {
+			return array('right' => $right);
+		}, $rights);
+	}
+
+	/** For the user role alone: the one booking and event they reach. */
+	function ws_change_allowed($viewer, $type, $id = 0)
+	{
+		return ($viewer['role'] < 3) || (in_array($type, array('booking', 'calendar_event'), true) && ((int) $id === 1));
+	}
+}
+
+namespace {
+
+	if (!defined('PG_API_PANEL')) {
+		define('PG_API_PANEL', true);
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+	require_once(__DIR__ . '/helpers/source_reader.php');
+
+	/**
+	 * The site the tests ask about. People: 1 administrator, 2 manager, 3 and
+	 * 4 users in the team (3 with every module's right, 4 with none), 5
+	 * outside the team. Folders: 1 open to all, 2 under it, 3 members only, 4
+	 * under that, 5 open but archived, 8 the drafts, 9 the bin, 10 in the
+	 * bin. Channels: 10 private (1, 2, 3), 11 private (1, 4), 12 open to the
+	 * team, 13 open and shared with a guest, 14 a guest's room, 15 a
+	 * discussion of 12, 16 private with managers alone, 17 a share that
+	 * ended, 18 private with 1 and 3.
+	 */
+	function _workspace_change_open_site()
+	{
+		if (!class_exists('SQLite3')) {
+			pg_assert_true(true, 'no SQLite here');
+
+			return false;
+		}
+
+		if (!function_exists('PgChangeOpen\ws_change_readers_open')) {
+			$source = 'namespace PgChangeOpen; ';
+			$own = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/change_open.php');
+			preg_match_all('/^function (ws_[a-z_]+)\(/m', $own, $found);
+
+			foreach (array_merge($found[1], array('ws_change_decision_named', 'ws_change_sees', 'ws_change_place_reached', 'pg_folder_edit_access')) as $function) {
+				$source .= pg_test_function_source($function) . "\n";
+			}
+
+			eval($source);
+		}
+
+		$db = new SQLite3(':memory:');
+		$db->exec("CREATE TABLE user (user_id INTEGER, user_role INTEGER, user_manage_ecommerce INTEGER, user_manage_forms INTEGER, user_manage_contacts INTEGER, user_manage_calendars INTEGER,
+				user_manage_emails INTEGER, manage_erp INTEGER, manage_erp_cash INTEGER, manage_erp_readonly INTEGER, manage_workspace INTEGER);
+			INSERT INTO user VALUES (1,0,0,0,0,0,0,0,0,0,0), (2,2,0,0,0,0,0,0,0,0,0), (3,3,1,1,1,1,1,1,0,0,1), (4,3,0,0,0,0,0,0,0,0,1), (5,3,0,0,0,0,0,0,0,0,0);
+			CREATE TABLE ws_profiles (user_id INTEGER, excluded INTEGER);
+			CREATE TABLE ws_channels (id INTEGER, kind TEXT, parent INTEGER, created_by INTEGER);
+			INSERT INTO ws_channels VALUES (10,'private',0,1), (11,'private',0,1), (12,'public',0,1), (13,'public',0,1), (14,'guest',0,1), (15,'thread',12,1), (16,'private',0,1), (17,'private',0,1), (18,'private',0,1), (19,'assistant',0,1);
+			CREATE TABLE ws_channel_members (channel_id INTEGER, user_id INTEGER);
+			INSERT INTO ws_channel_members VALUES (10,1), (10,2), (10,3), (11,1), (11,4), (14,1), (15,1), (16,1), (16,2), (17,1), (18,1), (18,3), (19,1);
+			CREATE TABLE ws_guests (id INTEGER, channel_id INTEGER, ended_at INTEGER);
+			INSERT INTO ws_guests VALUES (1,13,0), (2,14,0), (3,17,99);
+			CREATE TABLE ws_tasks (id INTEGER, channel_id INTEGER);
+			INSERT INTO ws_tasks VALUES (1,10), (2,12), (3,0), (4,11), (5,12);
+			CREATE TABLE folder (folder_id INTEGER, folder_parent INTEGER, folder_access_control_type TEXT, folder_archived TEXT);
+			INSERT INTO folder VALUES (1,0,'public','0'), (2,1,'','0'), (3,1,'private','0'), (4,3,'','0'), (5,1,'public','1'), (8,1,'private','0'), (9,1,'','0'), (10,9,'public','0');
+			CREATE TABLE aclfolder (aclfolder_user INTEGER, aclfolder_folder INTEGER, aclfolder_rights INTEGER);
+			INSERT INTO aclfolder VALUES (3,3,2), (4,3,1);
+			CREATE TABLE page (page_id INTEGER, page_folder INTEGER);
+			INSERT INTO page VALUES (1,2), (2,4), (3,8), (4,10), (5,5);
+			CREATE TABLE files (id INTEGER, folder INTEGER, attachment TEXT);
+			INSERT INTO files VALUES (1,2,'0'), (2,4,'0'), (3,2,'1'), (4,9,'0');
+			CREATE TABLE forms (id INTEGER, page_id INTEGER);
+			INSERT INTO forms VALUES (1,1), (2,2);
+			CREATE TABLE products (id INTEGER, enabled INTEGER);
+			INSERT INTO products VALUES (1,1), (2,0);
+			CREATE TABLE comments (id INTEGER, page_id INTEGER, published INTEGER, item_type TEXT, item_id INTEGER);
+			INSERT INTO comments VALUES (1,1,1,'',0), (2,1,0,'',0), (3,2,1,'',0), (4,1,1,'product',1), (5,1,1,'product',2), (6,1,1,'submitted_form',1);");
+		\PgChangeOpen\Site::$db = $db;
+		\PgChangeOpen\Site::$asked = 0;
+
+		return true;
+	}
+
+	/** What channel $channel_id is told, asked as the administrator applies it. */
+	function _workspace_change_open_named($type, $record, $channel_id, $change = array())
+	{
+		return \PgChangeOpen\ws_change_decision_named(array('id' => 1), $type, $record, \PgChangeOpen\ws_channel($channel_id), $change);
+	}
+
+	/** The channels of the site that are told a record's name and values. */
+	function _workspace_change_open_where($type, $record, $change = array())
+	{
+		return array_values(array_filter(range(10, 18), function ($id) use ($type, $record, $change) {
+			return _workspace_change_open_named($type, $record, $id, $change);
+		}));
+	}
+
+	// A memory, a note, a Word file and a file of a channel: in that channel
+	// and its discussions, and in the person's own talk.
+	function test_workspace_change_open_kept_in_a_channel()
+	{
+		if (!_workspace_change_open_site()) {
+			return;
+		}
+
+		foreach (ws_change_decision_kinds_alone() as $type) {
+			$values = array('channel_id' => 12, 'title' => 'Plan', 'body' => 'Words', 'text' => 'Words');
+			$change = array('action' => 'create', 'id' => 7, 'values' => $values);
+			pg_assert_same(array(12, 15), _workspace_change_open_where($type, $values, $change), $type);
+			pg_assert_same(array(10), _workspace_change_open_where($type, array('channel_id' => 10) + $values, array('values' => array('channel_id' => 10) + $values) + $change), $type);
+			pg_assert_true(_workspace_change_open_named($type, $values, 19, $change), $type . ' in the own talk');
+			pg_assert_same(array(14), _workspace_change_open_where($type, array('channel_id' => 14), array('id' => 7, 'action' => 'create')), $type . ' of a guest\'s room');
+
+			$types = array($type => array('label' => 'Kept', 'tag' => '', 'names' => array('title'), 'fields' => array('title' => array('text', 200, 'Title', 'title'))));
+			$fields = array(array('name' => 'title', 'from' => null, 'to' => 'Plan'));
+			$body = ws_change_decision_text($types, $type, 'create', $fields, $values, null, 7, array('ok' => true), '', false)['body'];
+			pg_assert_same(trim(lang(array('string' => '{var:1} was added on Claude\'s proposal. {var:2}', 'vars' => array('Kept', '')))), $body, $type . ' by its kind alone');
+			pg_assert_same('Kept', ws_change_undo_name($types[$type], $type, 'delete', array(), array('title' => 'Plan'), 7, '', false));
+			pg_assert_same('Kept', ws_change_said_name($types[$type], $type, 'delete', array(), array('title' => 'Plan'), 7, '', false));
+			pg_assert_same(array(12), \PgChangeOpen\ws_change_places($type, null, array('values' => $values)));
+		}
+	}
+
+	// A task and what is on it: in its channel, and among the team while that
+	// one is open; a task without a channel in no channel.
+	function test_workspace_change_open_tasks()
+	{
+		if (!_workspace_change_open_site()) {
+			return;
+		}
+
+		$team = array(10, 11, 12, 15, 16, 17, 18);
+		$places = array(1 => array(10), 2 => $team, 3 => array(), 4 => array(11), 77 => array());
+
+		foreach ($places as $id => $where) {
+			foreach (array('task', 'task_item', 'task_repeat', 'task_restore', 'task_handover', 'task_timer') as $type) {
+				pg_assert_same($where, _workspace_change_open_where($type, array('id' => $id, 'title' => 'Secret'), array('id' => $id)), $type . ' ' . $id);
+			}
+
+			foreach (array('task_note', 'task_file', 'task_note_edit', 'task_time') as $type) {
+				pg_assert_same($where, _workspace_change_open_where($type, array('task_id' => array($id)), array('action' => 'create', 'id' => 9)), $type . ' on ' . $id);
+				pg_assert_same($where, _workspace_change_open_where($type, array('id' => 9, 'task_id' => $id), array('id' => 9)), $type . ' row on ' . $id);
+			}
+		}
+
+		pg_assert_same(array(11), _workspace_change_open_where('task_copy', array('task_id' => array(2)), array('action' => 'create', 'id' => 4)), 'the task copied and its copy, which stands in 11');
+		pg_assert_same($team, _workspace_change_open_where('task_copy', array('task_id' => array(2)), array('action' => 'create', 'id' => 5)));
+		pg_assert_true(_workspace_change_open_named('task', array('id' => 3), 19, array('id' => 3)), 'the own talk');
+	}
+
+	// A channel's own settings and its board.
+	function test_workspace_change_open_channel()
+	{
+		if (!_workspace_change_open_site()) {
+			return;
+		}
+
+		foreach (array('channel', 'board_statuses', 'board_import') as $type) {
+			pg_assert_same(array(11), _workspace_change_open_where($type, array('id' => 11), array('id' => 11)), $type);
+			pg_assert_same(array(10, 11, 12, 15, 16, 17, 18), _workspace_change_open_where($type, array('id' => 12), array('id' => 12)), $type);
+			pg_assert_same(array(14), _workspace_change_open_where($type, array('id' => 14), array('id' => 14)), $type);
+		}
+
+		pg_assert_same(array(11), _workspace_change_open_where('board_column', array('id' => 1, 'channel_id' => 11)));
+	}
+
+	// Pages, files and comments: whole where every visitor opens them, before
+	// and after the change; the same in every channel.
+	function test_workspace_change_open_on_the_site()
+	{
+		if (!_workspace_change_open_site()) {
+			return;
+		}
+
+		$all = range(10, 18);
+		$page = function ($type, $folder, $id, $action = 'update') {
+			return _workspace_change_open_where($type, array('id' => $id, 'page_folder' => $folder), array('action' => $action, 'id' => $id));
+		};
+
+		foreach (array('page', 'page_text', 'translation', 'page_restore', 'page_times', 'review_date') as $type) {
+			pg_assert_same($all, $page($type, 2, 1), $type . ' on the site');
+			pg_assert_same(array(), $page($type, 4, 2), $type . ' in a folder with access');
+			pg_assert_same(array(), $page($type, 8, 3), $type . ' of a draft');
+			pg_assert_same(array(), $page($type, 5, 5), $type . ' in an archived folder');
+			pg_assert_same(array(), $page($type, 4, 1), $type . ' that came from such a folder');
+			pg_assert_same(array(), $page($type, 2, 2), $type . ' that went into one');
+			pg_assert_same(array(), $page($type, 2, 99), $type . ' that is gone');
+		}
+
+		pg_assert_same($all, $page('page', 2, 4, 'delete'), 'a deleted page, by where it lay');
+		pg_assert_same(array(), $page('page', 4, 4, 'delete'));
+		pg_assert_same($all, $page('page_publish', 8, 1), 'published now');
+		pg_assert_same(array(), $page('page_publish', 2, 3), 'taken off');
+
+		foreach (array('page_new', 'form_new') as $type) {
+			pg_assert_same(array(), _workspace_change_open_where($type, array('title' => 'New'), array('action' => 'create', 'id' => 3)), $type . ' is a draft');
+		}
+
+		$file = function ($folder, $attachment, $id, $action = 'update') {
+			return _workspace_change_open_where('file', array('id' => $id, 'folder' => $folder, 'attachment' => $attachment), array('action' => $action, 'id' => $id));
+		};
+		pg_assert_same($all, $file(2, '0', 1));
+		pg_assert_same(array(), $file(4, '0', 2));
+		pg_assert_same(array(), $file(2, '1', 3), 'a file sent with a form');
+		pg_assert_same($all, $file(2, '0', 4, 'delete'));
+		pg_assert_same(array(), $file(4, '0', 4, 'delete'));
+		pg_assert_same($all, _workspace_change_open_where('file', array('name' => 'a.png'), array('action' => 'create', 'id' => 1)));
+
+		foreach (array(1 => $all, 2 => array(), 3 => array(), 4 => $all, 5 => array(), 6 => array()) as $id => $where) {
+			$row = \PgChangeOpen\db_item('SELECT * FROM comments WHERE id = ' . $id);
+			pg_assert_same($where, _workspace_change_open_where('comment', $row, array('id' => $id)), 'comment ' . $id);
+			pg_assert_same($where, _workspace_change_open_where('comment', $row, array('action' => 'delete', 'id' => $id)), 'comment ' . $id . ' deleted');
+		}
+	}
+
+	// A kind with a right: where every reader holds it and reaches the
+	// record; never where a guest reads along.
+	function test_workspace_change_open_by_the_readers_rights()
+	{
+		if (!_workspace_change_open_site()) {
+			return;
+		}
+
+		foreach (array('product', 'order', 'gift_card') as $type) {
+			pg_assert_same(array(10, 16, 17, 18), _workspace_change_open_where($type, array('id' => 4), array('id' => 4)), $type);
+		}
+
+		pg_assert_same(array(16, 17), _workspace_change_open_where('user', array('id' => 4)), 'the managers\' own');
+		pg_assert_same(array(17), _workspace_change_open_where('common_region', array('id' => 4)), 'the designers\'');
+		pg_assert_same(array(16, 17), _workspace_change_open_where('form', array('id' => 1), array('id' => 1)), 'a form\'s folder is asked too');
+		pg_assert_same(array(10, 16, 17, 18), _workspace_change_open_where('form', array('id' => 2), array('id' => 2)), 'and may be given');
+		pg_assert_same(array(10, 16, 17, 18), _workspace_change_open_where('calendar_event', array('id' => 1), array('id' => 1)));
+		pg_assert_same(array(16, 17), _workspace_change_open_where('calendar_event', array('id' => 2), array('id' => 2)));
+		pg_assert_same(array(10, 11, 12, 15, 16, 17, 18), _workspace_change_open_where('plan_item', array('id' => 4)), 'the team\'s plan');
+		pg_assert_same(range(10, 18), _workspace_change_open_where('setting', array('id' => 1)));
+
+		// A person taken out of the team reads nothing any more.
+		\PgChangeOpen\Site::$db->exec('INSERT INTO ws_profiles VALUES (4, 1)');
+		pg_assert_same(array(10, 11, 12, 15, 16, 17, 18), _workspace_change_open_where('product', array('id' => 4)));
+
+		// An answer that did not come says nothing.
+		\PgChangeOpen\Site::$db->exec('DROP TABLE ws_channel_members');
+		pg_assert_false(@_workspace_change_open_named('product', array('id' => 4), 10));
+	}
+
+	// The readers and the place are read once, however many records.
+	function test_workspace_change_open_asks_once_for_many()
+	{
+		if (!_workspace_change_open_site()) {
+			return;
+		}
+
+		foreach (array('product' => array(10, true), 'task' => array(10, false), 'page' => array(12, false), 'file' => array(12, false), 'calendar_event' => array(10, false)) as $type => $expected) {
+			$channel = \PgChangeOpen\ws_channel($expected[0]);
+			\PgChangeOpen\Site::$asked = 0;
+			pg_assert_same($expected[1], \PgChangeOpen\ws_change_decision_named(array('id' => 1), $type, null, $channel, array('action' => 'update', 'ids' => range(1, 200))), $type);
+			pg_assert_true(\PgChangeOpen\Site::$asked <= 5, $type . ' asked ' . \PgChangeOpen\Site::$asked . ' times');
+		}
+
+		pg_assert_true(_workspace_change_open_named('task', null, 10, array('ids' => array(1, 2))), 'tasks of this channel and an open one');
+		pg_assert_false(_workspace_change_open_named('task', null, 10, array('ids' => array(1, 4))), 'one of another private channel');
+		pg_assert_true(_workspace_change_open_named('page', null, 12, array('ids' => array(1))));
+	}
+
+	// The card of a record not made yet asks the folder it will lie in, as
+	// the record itself once made.
+	function test_workspace_change_open_card_of_a_new_record_asks_its_place()
+	{
+		if (!_workspace_change_open_site()) {
+			return;
+		}
+
+		$three = array('id' => 3, 'role' => 3, 'member' => true, 'forms' => true, 'designs' => false);
+		$four = array('id' => 4, 'role' => 3, 'member' => true, 'forms' => true, 'designs' => false);
+		$manager = array('id' => 2, 'role' => 2, 'member' => true, 'forms' => true);
+		// The form's page or the folder: one user 3 edits, one they do not.
+		$lies = array(
+			'record_new' => array('forms', 'form', 2, 1),
+			'form'       => array('forms', 'form_id', 2, 1),
+			'file'       => array('', 'folder_id', 4, 2),
+			'folder'     => array('', 'parent_id', 4, 1),
+			'menu_item'  => array('', 'menu_id', 1, 2),
+		);
+
+		foreach ($lies as $type => $case) {
+			list($right, $field, $theirs, $other) = $case;
+			$row = function ($place) use ($type, $field) {
+				return array('record_id' => 0, 'requested_by' => 1, 'record_type' => $type, 'fields' => json_encode($place ? array(array('name' => $field, 'from' => null, 'to' => $place)) : array()));
+			};
+
+			pg_assert_true(\PgChangeOpen\ws_change_sees($three, $type, $right, $row($theirs)), $type . ' in their folder');
+			pg_assert_false(\PgChangeOpen\ws_change_sees($three, $type, $right, $row($other)), $type . ' in another');
+			pg_assert_false(\PgChangeOpen\ws_change_sees($three, $type, $right, $row(0)), $type . ' that names none');
+			pg_assert_true(\PgChangeOpen\ws_change_sees($manager, $type, $right, $row($other)), $type . ' for a manager');
+			pg_assert_true(\PgChangeOpen\ws_change_sees($four, $type, $right, array('requested_by' => 4) + $row($other)), $type . ' for the person who asked');
+
+			if ($type !== 'menu_item') {
+				pg_assert_false(\PgChangeOpen\ws_change_sees($four, $type, $right, $row($theirs)), $type . ' with a right to look only');
+				pg_assert_true(\ws_change_in_folder($type), $type);
+			}
+		}
+
+		// Made, the same folder is asked.
+		pg_assert_true(\PgChangeOpen\ws_change_sees($three, 'record_new', 'forms', array('record_id' => 2, 'requested_by' => 1, 'fields' => '[]')));
+		pg_assert_false(\PgChangeOpen\ws_change_sees($three, 'record_new', 'forms', array('record_id' => 1, 'requested_by' => 1, 'fields' => '[]')));
+
+		// A new page waits among the drafts.
+		foreach (array('page_new', 'form_new') as $type) {
+			$row = array('record_id' => 0, 'requested_by' => 1, 'fields' => json_encode(array(array('name' => 'folder', 'to' => 4))));
+			pg_assert_false(\PgChangeOpen\ws_change_sees($three, $type, '', $row), $type);
+			pg_assert_true(\PgChangeOpen\ws_change_sees($manager, $type, '', $row), $type);
+		}
+
+		\PgChangeOpen\Site::$db->exec('INSERT INTO aclfolder VALUES (3,8,2)');
+		pg_assert_true(\PgChangeOpen\ws_change_sees($three, 'page_new', '', array('record_id' => 0, 'requested_by' => 1, 'fields' => json_encode(array(array('name' => 'folder', 'to' => 4))))));
+		pg_assert_false(\PgChangeOpen\ws_change_sees($three, 'page_new', '', array('record_id' => 0, 'requested_by' => 1, 'fields' => json_encode(array(array('name' => 'folder', 'to' => 2))))));
+
+		// The kinds made with a field that names a folder or a form are all
+		// asked.
+		foreach (pg_test_ws_change_types() + ws_change_types() as $type => $kind) {
+			foreach (array_keys(($kind['fields'] ?? array()) + ($kind['create'] ?? array())) as $name) {
+				if (in_array('create', (array) ($kind['actions'] ?? array()), true) && in_array($name, array('folder', 'folder_id', 'parent_id', 'form_id'), true)
+					&& !in_array($type, array('menu_item', 'product_group', 'variant_set', 'channel_file'), true)) {
+					pg_assert_true(ws_change_in_folder($type), $type . '.' . $name);
+				}
+			}
+		}
+	}
+
+	// What no visitor reads on the site is named without its value, and so is
+	// a translated answer.
+	function test_workspace_change_open_fields_off_the_site()
+	{
+		foreach (array('page' => 'search_keywords', 'page_times' => 'publish_at', 'review_date' => 'review_on', 'file' => 'folder_id', 'record_translation' => 'tr') as $type => $name) {
+			pg_assert_same('label', ws_change_decision_says($type, $name, 'update'), $type);
+			pg_assert_same('value', ws_change_decision_says($type, $name, 'update', true, true), $type . ' in the own talk');
+		}
+
+		foreach (array('page' => 'title', 'page_publish' => 'published', 'file' => 'content', 'comment' => 'reply', 'translation' => 'tr') as $type => $name) {
+			pg_assert_same('value', ws_change_decision_says($type, $name, 'update'), $type);
+		}
+	}
+
+	// Every text made of a change asks for its own record, once.
+	function test_workspace_change_open_every_text_asks()
+	{
+		foreach (array('ws_change_apply' => 1, 'ws_agent_change_undo' => 1, 'ws_bulk_finish' => 1, 'ws_scheduled_change' => 1, 'ws_quick_edit_save' => 1, 'ws_quick_create_save' => 1, 'ws_step_change_told' => 1) as $function => $times) {
+			pg_assert_same($times, substr_count(pg_test_function_source($function), 'ws_change_decision_named('), $function);
+		}
+
+		foreach (array('ws_change_apply', 'ws_agent_change_undo', 'ws_quick_edit_save') as $function) {
+			pg_assert_true(preg_match('/\$(?:all_)?named \? ws_off_sale_said\(/', pg_test_function_source($function)) === 1, $function . ' says what goes beside it by the same answer');
+		}
+	}
+}

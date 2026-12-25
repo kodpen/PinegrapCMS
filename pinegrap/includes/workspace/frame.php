@@ -691,7 +691,19 @@ function ws_mail_box_settings($box)
  */
 function ws_viewer($user)
 {
-    $viewer = ws_rights($user);
+    return ws_viewer_rights(ws_rights($user), $user);
+}
+
+/**
+ * The rights on the site's modules beside the workspace's own, from an
+ * account's row read already.
+ *
+ * @param array $viewer ws_rights(), or at least id, role and member
+ * @param array $user   pg_load_user_row(), or its manage_* columns
+ * @return array
+ */
+function ws_viewer_rights($viewer, $user)
+{
     $staff = ($viewer['role'] < 3);
 
     $yes = function ($value) {

@@ -31,7 +31,7 @@ description: Pinegrap AI proposes a board's columns, its task fields and a Trell
 
 ## Who reads what?
 - A card's values: whoever reads the board's channel; an import's whoever may open its file, a private one's only the person who asked until the channel is there (`ws_ai_bk_sees()`).
-- The decision names a column or field only where its readers read the board, in the person's own talk or for a public channel (`ws_ai_bk_named()`); an import's never the file, name or people.
+- The decision names a column or field only where its readers read the board, in the person's own talk or for a public channel (`ws_change_readers_open()`); an import's never the file, name or people.
 
 ## How are the ids found?
 - `read_module` kinds `board_parts` (id: a channel, the request's when left out) and `board_file` (id: the message, of_id: a file): the window's preview. A channel closed to the assistant is not read.
