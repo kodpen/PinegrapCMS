@@ -1284,6 +1284,13 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
         pg_base_move_completed_log($order_id, $order_number);
     }
 
+    // The named taxes inside the shipping and the surcharges, now that what
+    // was charged for them is final.
+    if (pg_order_tax_parts($order_id)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_parts_order.php');
+        pg_order_charge_tax_parts_save($order_id);
+    }
+
     // A cart quote whose link filled this cart is now ordered.
     pg_cart_quote_order_completed($order_id);
 

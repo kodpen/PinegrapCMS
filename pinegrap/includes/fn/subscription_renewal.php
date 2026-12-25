@@ -1535,14 +1535,22 @@ function pg_subscription_renewal_order_write($row, $first, $answer, $now)
         $line['tax_rate'] = format_tax_rate(pg_subscription_renewal_line_rate($item, $figures));
     }
 
+    // The address that taxes the line.
+    $place = ($ship_to_id > 0) ? db_item("SELECT country, state FROM ship_tos WHERE id = '" . $ship_to_id . "'") : null;
+    $place = ($ship_to_id > 0) ? array((string) ($place['country'] ?? ''), (string) ($place['state'] ?? '')) : array((string) $order['billing_country'], (string) $order['billing_state']);
+
     if (pg_schema_has('order_items', 'tax_country')) {
-        $country = ($ship_to_id > 0) ? (string) db_value("SELECT country FROM ship_tos WHERE id = '" . $ship_to_id . "'") : (string) $order['billing_country'];
+        $country = $place[0];
         $line['tax_country'] = pg_subscription_renewal_tax_country($order, $ship_to_id, $country, (string) pg_erp_store_country(), pg_tax_switched_on(), date('Y-m-d', (int) $now));
     }
 
     db_q("INSERT INTO order_items (" . implode(', ', array_keys($line)) . ")
         VALUES (" . implode(', ', array_fill(0, count($line), '?')) . ")", array_values($line)) or output_error('Query failed.');
     $line_id = (int) mysqli_insert_id(db::$con);
+
+    // A renewal is a sale of its own day: the zone's names as they are now.
+    pg_order_line_tax_parts_save($order_id, array($line_id => array('rate' => pg_subscription_renewal_line_rate($item, $figures), 'place' => $place)),
+        array($line_id => $figures['tax']), pg_order_money_step($order_id));
 
     db_q(pg_subscription_renewal_answers_sql(), pg_subscription_renewal_answers_params($answered, $order_id, $ship_to_id, $line_id)) or output_error('Query failed.');
 
