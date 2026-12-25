@@ -258,9 +258,8 @@ function test_contact_form_new_opt_in()
 	pg_assert_same('', pg_contact_form_new_opt_in(array('opt_in' => 'no')), 'none of the three');
 
 	$add = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_contact.php');
-	pg_assert_contains('pg_contact_form_new_opt_in($sent)', $add, 'the screen asks the function');
-	pg_assert_false(strpos($add, 'name="opt_in" value="1" checked="checked"') !== false, 'no fixed checked switch');
-	pg_assert_contains("lang('Turn on only for a person who agreed to receive commercial messages.')", $add, 'the line under the switch');
+	pg_assert_contains('pg_contact_form_new_opt_in_field(pg_contact_form_new_opt_in($sent))', $add, 'the screen draws the choice posted');
+	pg_assert_false(strpos($add, 'name="opt_in"') !== false, 'no switch of its own');
 }
 
 // A refused save draws the form with what was posted over the stored

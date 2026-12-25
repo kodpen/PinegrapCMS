@@ -58,12 +58,7 @@ if (!$_POST) {
                                             <label for="email_address" class="form-label pg-field-label">' . lang('Email') . '</label>
                                             <input value="' . pg_contact_form_value($values, 'email_address') . '" type="text" name="email_address" autocomplete="off" id="email_address" class="pg-input" maxlength="100" inputmode="email" data-inputmask-alias="email" />
                                         </div>
-                                        <div class="col-12 my-3">
-                                            <div class="d-flex align-items-center gap-3">
-                                                <input type="checkbox" class="pg-switch" id="opt_in" name="opt_in" value="1" aria-describedby="opt_in_hint"' . ((pg_contact_form_new_opt_in($sent) === '1') ? ' checked="checked"' : '') . '>
-                                                <label class="pg-text-2" for="opt_in">' . lang('Opt-In Status') . '</label>
-                                            </div>
-                                            <div class="pg-field-help" id="opt_in_hint">' . lang('Turn on only for a person who agreed to receive commercial messages.') . '</div>
+                                        <div class="col-12 my-3">' . pg_contact_form_new_opt_in_field(pg_contact_form_new_opt_in($sent)) . '
                                         </div>')
                             . pg_contact_form_detail_cards($values, '', pg_contact_form_group_cells($contact_groups, pg_contact_form_sent_group_states($contact_groups, array(), $sent)), null, pg_erp_store_country()),
                         pg_contact_form_picture_card($values),
@@ -99,7 +94,11 @@ if (!$_POST) {
     // The code is saved even while the affiliate program is off ('').
     $affiliate_code = (AFFILIATE_PROGRAM == true) ? pg_contact_form_affiliate_code($_POST, 0) : '';
 
-    $columns = pg_contact_form_columns($_POST, $user['id']) + pg_contact_form_affiliate_columns($_POST, $affiliate_code);
+    // Not asked yet, agreed or refused; an address that refused before stays so.
+    $opt_in_answer = pg_contact_form_new_opt_in($_POST);
+    $address_refused = pg_contact_form_address_refused($_POST['email_address']);
+
+    $columns = array_merge(pg_contact_form_columns($_POST, $user['id']), pg_contact_form_new_opt_in_columns($opt_in_answer, $address_refused)) + pg_contact_form_affiliate_columns($_POST, $affiliate_code);
 
     db_q(
         "INSERT INTO contacts (" . implode(', ', array_keys($columns)) . ", timestamp)
@@ -110,14 +109,16 @@ if (!$_POST) {
 
     pg_audit_record('create', 'contacts', $contact_id);
 
+    $refusal_kept = pg_contact_form_new_opt_in_keep($contact_id, $_POST['email_address'], $opt_in_answer);
+
     // A contact that did not exist a moment ago. The panel's own screen is as
     // much a source of new customers as the checkout is, so an integration
     // watching the address book hears about this one too.
     pg_announce_contact_created($contact_id);
 
-    // The other contacts with this address take its opt-in status; the new
-    // contact's create line is already written.
-    pg_contact_form_sync_opt_in($contact_id, $_POST['email_address'], $columns['opt_in']);
+    // The other contacts with this address take an answer that was given; the
+    // new contact's create line and event are already written.
+    pg_contact_form_new_opt_in_pass_on($contact_id, $_POST['email_address'], $opt_in_answer, $address_refused, $refusal_kept);
 
     pg_contact_form_save_groups($user, $contact_id, $contact_groups, $_POST);
 
@@ -135,6 +136,10 @@ if (!$_POST) {
 
     $liveform_view_contacts = new liveform('view_contacts');
     $liveform_view_contacts->add_notice(lang('The contact has been created.'));
+
+    if ($address_refused && ($opt_in_answer !== '0')) {
+        $liveform_view_contacts->add_warning(h(lang('This e-mail address opted out earlier, so the contact stays opted out.')));
+    }
 
     pg_form_saved_once_remember('add_contact', pg_safe_redirect_path($_REQUEST['send_to'] ?? '', PATH . SOFTWARE_DIRECTORY . '/view_contacts.php'), 'view_contacts');
     pg_contact_form_redirect();

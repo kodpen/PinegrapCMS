@@ -186,6 +186,117 @@ function pg_contact_form_new_opt_in($post)
 }
 
 /**
+ * The "Opt-In Status" choice of Create Contact. Pure.
+ *
+ * @param string $answer pg_contact_form_new_opt_in()'s answer, the one chosen
+ * @return string
+ */
+function pg_contact_form_new_opt_in_field($answer)
+{
+    $output = '';
+
+    foreach (array(
+        array('', 'opt_in_not_asked', lang('Not asked yet')),
+        array('1', 'opt_in_agreed', lang('Has agreed')),
+        array('0', 'opt_in_refused', lang('Has refused')),
+    ) as list($value, $id, $label)) {
+        $output .= '
+                                                    <label class="pg-seg-item" for="' . $id . '"><input type="radio" class="visually-hidden" id="' . $id . '" name="opt_in" value="' . $value . '"' . (($answer === $value) ? ' checked="checked"' : '') . '>' . h($label) . '</label>';
+    }
+
+    return '
+                                            <fieldset aria-describedby="opt_in_hint">
+                                                <legend class="form-label pg-field-label">' . h(lang('Opt-In Status')) . '</legend>
+                                                <div class="pg-seg pg-seg-wrap">' . $output . '
+                                                </div>
+                                                <div class="pg-field-help" id="opt_in_hint">' . h(lang('Choose "Has agreed" only for a person who agreed to receive commercial messages.')) . '</div>
+                                            </fieldset>';
+}
+
+/**
+ * Whether the address of a contact about to be created refused marketing
+ * e-mail before: a contact on file opted out of it, or its last recorded
+ * answer is a refusal, also one whose contact is gone. Ask it before the
+ * INSERT.
+ *
+ * @param string $email_address
+ * @return bool
+ */
+function pg_contact_form_address_refused($email_address)
+{
+    if ((string) $email_address === '') {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketing_refusal.php');
+
+    return ((int) db_value("SELECT COUNT(*) FROM contacts WHERE (" . pg_email_address_sql('email_address', $email_address) . ") AND " . pg_contact_refused_sql()) > 0)
+        || pg_marketing_refused_before($email_address, 'email', false);
+}
+
+/**
+ * The opt-in columns Create Contact stores: the answer chosen, the mark where
+ * nobody was asked, and a refusal for an address that refused before,
+ * whatever was chosen.
+ *
+ * @param string    $answer          pg_contact_form_new_opt_in()
+ * @param bool      $address_refused pg_contact_form_address_refused()
+ * @param bool|null $ready           as pg_contact_opt_in_columns() takes it
+ * @return array  column => '0' or '1'
+ */
+function pg_contact_form_new_opt_in_columns($answer, $address_refused, $ready = null)
+{
+    return $address_refused
+        ? pg_contact_opt_in_columns(true, true, 0, $ready)
+        : pg_contact_opt_in_columns($answer !== '', true, $answer, $ready);
+}
+
+/**
+ * Right after the INSERT, before the contact is announced: a refusal a
+ * contact on file holds reaches every contact of the address. A refusal
+ * chosen on the screen is passed on by pg_contact_form_new_opt_in_pass_on().
+ *
+ * @param int    $contact_id
+ * @param string $email_address
+ * @param string $answer pg_contact_form_new_opt_in()
+ * @return bool  whether a contact on file held one
+ */
+function pg_contact_form_new_opt_in_keep($contact_id, $email_address, $answer)
+{
+    if ($answer === '0') {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+
+    // The new contact's own 0 is no refusal of a contact on file.
+    return pg_email_keep_opt_out($contact_id, $email_address, false, false, false);
+}
+
+/**
+ * Once the contact is announced: the answer chosen goes to the address's
+ * other contacts and to the consent log, as a moved switch of Edit Contact
+ * does. Where nobody was asked nothing is written, and where the address
+ * refused before, only that refusal is kept in the log.
+ *
+ * @param int    $contact_id
+ * @param string $email_address
+ * @param string $answer          pg_contact_form_new_opt_in()
+ * @param bool   $address_refused pg_contact_form_address_refused()
+ * @param bool   $kept            pg_contact_form_new_opt_in_keep()
+ * @return void
+ */
+function pg_contact_form_new_opt_in_pass_on($contact_id, $email_address, $answer, $address_refused, $kept)
+{
+    if (($answer === '0') || (($answer === '1') && !$address_refused)) {
+        pg_contact_form_sync_opt_in($contact_id, $email_address, $answer);
+    } elseif ($kept) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent_staff.php');
+        pg_consent_log_staff((int) $contact_id, $email_address, false);
+    }
+}
+
+/**
  * The fields a refused save of the form stored in the session
  * (add_fields_to_session()), array() until a save was refused.
  *
