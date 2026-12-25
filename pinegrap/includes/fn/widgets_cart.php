@@ -908,7 +908,10 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     }
 
     // A link whose cart was ordered or removed meanwhile says so.
-    if (pg_preview_as_may_write()) pg_cart_link_note_add($_pg_cart_form_lf);
+    if (pg_preview_as_may_write()) {
+        pg_cart_link_note_add($_pg_cart_form_lf);
+        pg_checkout_gone_tell($_pg_cart_form_lf);
+    }
 
     // Make sure offers/prices/inventory checks have run for this cart so the
     // discount / shipping / tax computed below reflect the latest state.

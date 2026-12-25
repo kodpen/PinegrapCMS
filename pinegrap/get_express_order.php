@@ -66,7 +66,7 @@ function get_express_order_content($properties) {
     $custom_billing_form_name = $properties['form_name'];
     $custom_billing_form_label_column_width = $properties['form_label_column_width'];
     $card_verification_number_page_id = $properties['card_verification_number_page_id'];
-    $offline_payment_always_allowed = $properties['offline_payment_always_allowed'];
+    $offline_payment_always_allowed = pg_checkout_page_drawn_always($page_id, $properties['offline_payment_always_allowed']);
     $offline_payment_label = $properties['offline_payment_label'];
     $terms_page_id = $properties['terms_page_id'];
     $terms_page_name = get_page_name($properties['terms_page_id']);

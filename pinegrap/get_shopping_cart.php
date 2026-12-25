@@ -88,6 +88,8 @@ function get_shopping_cart_content($properties) {
     $_SESSION['ecommerce']['billing_information_page_id'] = $next_page_id_without_shipping;
     
     $form = new liveform('shopping_cart');
+
+    pg_checkout_gone_tell($form);
     
     // If a reference code was passed in the query string, then retrieve order.
 
