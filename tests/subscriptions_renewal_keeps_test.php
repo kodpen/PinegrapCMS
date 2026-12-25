@@ -65,3 +65,26 @@ function test_renewal_line_is_taxed_where_the_checkout_taxes_it()
 	pg_assert_same('', pg_subscription_renewal_tax_country($consumer, 0, 'US', 'US', true, '2027-02-01'), 'outside the EU');
 	pg_assert_same('', pg_subscription_renewal_tax_country($consumer, 0, 'FR', 'DE', false, '2027-02-01'), 'tax switched off');
 }
+
+// The printed invoice and the app's order read complete recipients alone, so
+// the parcel of a renewal stood on neither.
+function test_renewal_recipient_is_a_complete_one()
+{
+	$columns = 'ship_to_name, salutation, first_name, last_name, company, address_1, address_2, city, state, zip_code, country, phone_number, address_verified, address_type, shipping_method_id, shipping_method_code';
+	$pdo = new PDO('sqlite::memory:');
+	$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+	$pdo->exec('CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, order_id INT, ' . $columns . ', district, complete INT NOT NULL DEFAULT 0)');
+	$pdo->exec("INSERT INTO ship_tos (id, order_id, first_name, city, district, shipping_method_id, complete) VALUES (4, 1, 'Ada', 'Izmir', 'Bornova', 8, 1)");
+
+	foreach (array(false, true) as $index => $district) {
+		$pdo->prepare(pg_subscription_renewal_recipient_sql($district))->execute(array(2 + $index, 4));
+		$row = $pdo->query('SELECT * FROM ship_tos WHERE order_id = ' . (2 + $index))->fetch(PDO::FETCH_ASSOC);
+
+		pg_assert_same(1, intval($row['complete']), 'complete, as the first order\'s');
+		pg_assert_same(array('Ada', 'Izmir', 8), array($row['first_name'], $row['city'], intval($row['shipping_method_id'])));
+		pg_assert_same($district ? 'Bornova' : null, $row['district'], 'the district where the column stands');
+	}
+
+	pg_assert_contains('pg_subscription_renewal_recipient_sql(', pg_test_function_source('pg_subscription_renewal_order_write'));
+	pg_assert_contains("'complete' => 1", pg_test_function_source('pg_subscription_address_write_recipient'), 'and one that goes to a chosen address');
+}

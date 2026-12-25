@@ -3341,7 +3341,8 @@ function pg_product_stock_threshold()
  * threshold: what the dashboard's "Running low" counts and the products
  * list's "Running low" view shows. Products on backorder never run out, and
  * ones that do not track stock have no level to run low on; a product at 0
- * is out of stock, not low. Pure.
+ * is out of stock, not low. A product off sale is left out, as the low-stock
+ * bell leaves it out. Pure.
  *
  * @param int $threshold the low-stock line, pg_product_stock_threshold()
  * @return string SQL over products, or ''
@@ -3354,7 +3355,7 @@ function pg_product_low_stock_where($threshold)
         return '';
     }
 
-    return "(products.inventory = '1' AND products.backorder != '1'"
+    return "(products.enabled = '1' AND products.inventory = '1' AND products.backorder != '1'"
         . " AND products.inventory_quantity BETWEEN 1 AND " . $threshold . ')';
 }
 

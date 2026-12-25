@@ -520,7 +520,7 @@ function ws_talk_canvas_outline_write($message_id, $outline)
         }
     }
 
-    unset($outline['picture']);
+    unset($outline['picture'], $outline['drawings']);
 
     return ws_talk_canvas_line_write('canvas', $message_id, $outline);
 }

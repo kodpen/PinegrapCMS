@@ -91,6 +91,7 @@ function ws_assistant_abilities()
         'canvas'       => array('draw_canvas', 'read_canvas', 'edit_canvas'),
         'photos'       => array('find_photos'),
         'open_canvas'  => array('change_canvas'),
+        'drawing3d'    => array('read_3d_guide', 'draw_3d'),
         'picture'      => array('draw_picture'),
         'video'        => array('make_video'),
         'document'     => array('write_document'),
@@ -106,7 +107,10 @@ function ws_assistant_abilities()
 function ws_assistant_window_kinds()
 {
     $studio = array('studio' => 'left_out: the Studio\'s Console and its search over a whole design stand in the Studio alone');
-    $canvas = array('open_canvas' => 'left_out: no open canvas stands behind the window');
+    $canvas = array(
+        'open_canvas' => 'left_out: no open canvas stands behind the window',
+        'drawing3d'   => 'owed: a 3D drawing is made on the open canvas alone',
+    );
     $talk = array(
         'channel_read' => 'left_out: a talk is read with read_talk; it is no channel others write in',
         'channel_work' => 'left_out: pins, emoji, the summary and the topic are a channel\'s, and a talk has none',

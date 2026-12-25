@@ -65,7 +65,7 @@
 - canvas-presentations-hunt.md: Bug hunt of Canvas presentations (#15018): Present's bar and options, Slides outside the editor; what was fixed, what read clean, what was left
 - canvas-slides-preview.md: A canvas of two scenes or more outside the editor (CP5): Slides in the file window, Quick Look and a channel, the card's pill and Present, the doors that answer its document
 - certificate-chain-key-check.md: Certificate chain key check: a certificate authority on P-256 told once a certificate by the Certificate alert, and the System Status tile "Certificate Chain"
-- chat-attachment-access.md: Panel team chat attachments open only for the conversation's sides or a role-0 administrator, served private, no-store, whatever their folder allows (#5973)
+- chat-attachment-access.md: Panel team chat attachments open only for the conversation's sides or a role-0 administrator, served private, no-store, whatever their folder allows (#5973) [decision: decisions-made-product-376.md]
 - clean-up-tool-file-list.md: The Cleanup tool's list (pg_clean_up_file_list()) and data/temp sweep: never list a live file name, how to verify before adding, and $temp_keep for non-regenerable temp files. [decision: decisions-made-product-205.md, decisions-made.md]
 - clean-up-tool-folder-files.md: Clean Up shows what a folder it deletes whole holds: the row's file count, the paths opened (first 50, then "and N more"), the list key over them, Fix the selected's confirm count
 - clean-up-tool-folder-rows.md: Clean Up shows what a retired folder holds before deleting it (architect, 2026-12-18, hunt #16241): the row's file count, the names on opening, the list key, the fix's confirmation [decision: here]
@@ -266,6 +266,7 @@
 - import-sms-consent.md: The answer to marketing SMS in a shop's customers file (Shopify, Wix; #20297): the consent_log row, for which number, a no given here, a second upload, the report
 - import-sources.md: Which platforms' exports the import screen reads (2026.11.0): the six kinds and their files, the order pg_import_detect_kind() tells them apart in, and what each site builder exports no file for
 - import-squarespace.md: Squarespace import (2026.11.0, kind squarespace, 11.0.282): site XML through the WordPress reader, products and customers CSV, old product addresses, units asked, no subscribed customers [decision: decisions-made-schema-53.md]
+- import-tax-exempt.md: Shopify's customers file, column Tax Exempt: nobody is made exempt, the import's report names the customers (card "Tax exempt in the old shop"), by contact id, with a CSV of all of them
 - import-webflow.md: Webflow import (2026.11.0, kind webflow): which of its three CSV files is which, products as product items, the old /product/<handle> address, 301 redirects and the skipped (.*) lines
 - import-wix.md: Wix import (2026.11.0, kind wix): collection, products (two layouts) and contacts CSV told apart, product brand, barcode and cost, contacts paired column by column, no old address
 - import-woocommerce-headings.md: WooCommerce products export in another language (#20296): the columns are told by the exporter's order and their cells, no word list; when it is refused and what the person reads; the decimal comma
@@ -604,7 +605,7 @@
 - short-link-closed-destination.md: A short link to a page, file, product or address of this site the visitor may not open: what it answers, where it asks, when the visit counts, the line on the link's screens [decision: here]
 - short-link-csv-hunt.md: Bug hunt of the short link CSV export and import (2026-12-19): encodings, note columns, Replace, closed and timed links, a skipped first line fixed; what read clean, what was left [decision: here]
 - short-link-csv-mode-expiry.md: The mode and expiry columns of the short link CSV file (5th and 6th): how a timed link is written and read back, a past expiry skipped, an old file read as permanent, one-time links not carried [decision: here]
-- short-link-csv.md: Short links as a CSV file (2026.11.0): the list's export (from,to,code,note,mode,expiry), import_short_links.php and its line rules, the reader's encodings, separators and heading, the formula guard.
+- short-link-csv.md: Short links as a CSV file (2026.11.0): the list's export (from,to,code,note,mode,expiry), import_short_links.php and its line rules, the reader's encodings, separators, heading.
 - short-link-gone-destination.md: A short link whose page or file was deleted answers its address as no link had it (404 or a pattern), not with the home page; pg_short_link_destination_gone() in router.php
 - short-link-names.md: Short link names (2026.11.0): the name and address rules, a pasted old address as a name, how a request finds its link, IIS name recovery, how two names compare.
 - short-link-once-timed-hunt.md: Bug hunt of one-time and timed short links (2026-12-17): a file kept a week by caches past the link's close, a prefetch spending a one-time link, bots counted as visits; what read clean

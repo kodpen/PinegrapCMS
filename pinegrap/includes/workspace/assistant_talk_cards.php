@@ -180,6 +180,11 @@ function ws_talk_work_line($name, $args, $result, $now)
         return null;
     }
 
+    // A 3D drawing laid on the canvas is told as that.
+    if (($name === 'change_canvas') && !empty($result['placed'])) {
+        $name = 'place_3d';
+    }
+
     $ok = !(is_array($result) && isset($result['error']));
     $report = (($name === 'read_report') && $ok && is_scalar($args['report'] ?? null)) ? (string) $args['report'] : '';
     $line = array('tool' => $name, 'ok' => $ok, 'report' => $report, 'at' => (int) $now);
@@ -310,6 +315,18 @@ function ws_talk_work_label($tool)
 
     if ($tool === 'change_canvas') {
         return lang('Prepared changes for the canvas');
+    }
+
+    if ($tool === 'read_3d_guide') {
+        return lang('Read how a 3D drawing is made');
+    }
+
+    if ($tool === 'draw_3d') {
+        return lang('Drew a 3D draft');
+    }
+
+    if ($tool === 'place_3d') {
+        return lang('Placed a 3D drawing');
     }
 
     if ($tool === 'fill_screen') {

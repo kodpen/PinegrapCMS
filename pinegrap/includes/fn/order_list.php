@@ -870,7 +870,7 @@ function pg_order_list_parcels_sql($order_ids, $status_ready)
     return "SELECT
             ship_to_id,
             number,
-            " . ($status_ready ? 'status, source, delivered_at' : "'' AS status, '' AS source, 0 AS delivered_at") . "
+            " . ($status_ready ? 'status, status_at, source, shipped_at, delivered_at' : "'' AS status, 0 AS status_at, '' AS source, 0 AS shipped_at, 0 AS delivered_at") . "
         FROM shipping_tracking_numbers
         WHERE order_id IN (" . implode(', ', $ids) . ")
         ORDER BY ship_to_id ASC, id ASC";
@@ -919,10 +919,20 @@ function pg_order_list_addresses(array $lines, array $parcels)
         );
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
+    $of_address = array();
+
+    foreach ($parcels as $parcel) {
+        if (trim((string) ($parcel['number'] ?? '')) !== '') {
+            $of_address[(int) ($parcel['ship_to_id'] ?? 0)][] = $parcel;
+        }
+    }
+
     foreach ($parcels as $parcel) {
         $ship_to_id = (int) ($parcel['ship_to_id'] ?? 0);
 
-        if (!isset($owner[$ship_to_id]) || (trim((string) ($parcel['number'] ?? '')) === '')) {
+        if (!isset($owner[$ship_to_id]) || (trim((string) ($parcel['number'] ?? '')) === '')
+            || pg_shipment_made_good($parcel, $of_address[$ship_to_id])) {
             continue;
         }
 
@@ -1458,9 +1468,13 @@ function pg_order_list_quick_state_sql($status_ready, $left, $gone, $end = 'deli
     $parcel = "FROM shipping_tracking_numbers AS p WHERE p.order_id = a.order_id AND p.ship_to_id = a.ship_to_id AND ";
     $numbered = "TRIM(p.number) <> ''";
     $went = "EXISTS (SELECT 1 " . $parcel . $gone . ")";
-    // Without the parcels' status no address is known to be at its end.
+    // Without the parcels' status no address is known to be at its end. A
+    // parcel that came back keeps no address from being delivered once the
+    // one sent after it arrived.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
+    $made_good = ($end === 'delivered') ? " WHEN " . pg_shipment_made_good_sql('p') . " THEN 0" : '';
     $ended = $status_ready
-        ? "((SELECT MAX(CASE WHEN p.status = '" . $end . "' THEN 1 ELSE 2 END) " . $parcel . $numbered . ") = 1)"
+        ? "((SELECT MAX(CASE WHEN p.status = '" . $end . "' THEN 1" . $made_good . " ELSE 2 END) " . $parcel . $numbered . ") = 1)"
         : '(1 = 0)';
     // A quantity typed on the line, of which units are left, keeps its
     // address from being delivered; a returned address is one all the same.

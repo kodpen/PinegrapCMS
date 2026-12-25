@@ -71,19 +71,20 @@ function erp_bank_line_statuses()
 
 /**
  * Read an uploaded CSV into rows of cells: the separator is the one given, or
- * guessed from the first lines (see erp_bank_csv_separator()), and a file
- * that is not UTF-8 is read in the code page of the site's own language, the
- * way the banks of its country save it (pg_text_file_encoding()).
+ * guessed from the first lines (see erp_bank_csv_separator()), and the
+ * character set is found by erp_bank_csv_lines().
  * The non-empty lines come back too, so the statement can keep them and be
  * split again on another separator before its columns are chosen.
  *
  * @param string $path
  * @param string $separator  One character, or '' to guess it
+ * @param string $encoding   The character set a person picked, '' for none
+ * @param array|null $set    Set to what the file was read as (pg_csv_read_state())
  * @return array ['rows' => array, 'lines' => array, 'error' => string]
  */
-function erp_bank_read_csv($path, $separator = '')
+function erp_bank_read_csv($path, $separator = '', $encoding = '', &$set = null)
 {
-    $read = erp_bank_csv_lines($path);
+    $read = erp_bank_csv_lines($path, $encoding, $set);
 
     if ($read['error'] !== '') {
         return array('rows' => array(), 'lines' => array(), 'error' => $read['error']);
@@ -94,12 +95,16 @@ function erp_bank_read_csv($path, $separator = '')
 
 /**
  * The non-empty lines of an uploaded CSV as UTF-8 text, the byte order mark
- * dropped, at most ERP_BANK_IMPORT_MAX_ROWS of them.
+ * dropped, at most ERP_BANK_IMPORT_MAX_ROWS of them. Read by
+ * pg_csv_bytes_utf8(): with no pick, a file that is not UTF-8 is read the way
+ * the banks of the site's country save it.
  *
  * @param string $path
+ * @param string $encoding The character set a person picked, '' for none
+ * @param array|null $set  Set to what the file was read as (pg_csv_read_state())
  * @return array ['lines' => array, 'error' => string]
  */
-function erp_bank_csv_lines($path)
+function erp_bank_csv_lines($path, $encoding = '', &$set = null)
 {
     $text = @file_get_contents($path);
 
@@ -107,12 +112,10 @@ function erp_bank_csv_lines($path)
         return array('lines' => array(), 'error' => lang('The file could not be read.'));
     }
 
-    if (strncmp($text, "\xEF\xBB\xBF", 3) === 0) {
-        $text = substr($text, 3);
-    }
+    $text = pg_csv_bytes_utf8($text, $encoding, $set);
 
-    if (!mb_check_encoding($text, 'UTF-8')) {
-        $text = pg_text_file_utf8($text, pg_text_file_encoding($text));
+    if ($text === null) {
+        return array('lines' => array(), 'error' => pg_csv_open_message($set['error'], $set));
     }
 
     $lines = array();
@@ -275,10 +278,13 @@ function erp_bank_csv_separator($lines)
  * @param string $path
  * @param string $file_name
  * @param int    $sheet  which sheet of a workbook, 0 for the first
+ * @param string $encoding the character set picked for a CSV, '' for none
+ * @param array|null $set  set to what a CSV was read as (pg_csv_read_state()), null for a workbook
  * @return array ['rows' => array, 'error' => string, 'csv_lines' => array (CSV only)]
  */
-function erp_bank_read_file($path, $file_name, $sheet = 0)
+function erp_bank_read_file($path, $file_name, $sheet = 0, $encoding = '', &$set = null)
 {
+    $set = null;
     $extension = strtolower((string) pathinfo((string) $file_name, PATHINFO_EXTENSION));
 
     if (in_array($extension, array('numbers', 'pdf'), true)) {
@@ -288,7 +294,7 @@ function erp_bank_read_file($path, $file_name, $sheet = 0)
     if (in_array($extension, array('xlsx', 'xlsm', 'xls', 'ods'), true)) {
         $read = erp_bank_read_spreadsheet($path, $extension, $sheet);
     } else {
-        $read = erp_bank_read_csv($path);
+        $read = erp_bank_read_csv($path, '', $encoding, $set);
         $read['csv_lines'] = $read['lines'];
         unset($read['lines']);
     }
@@ -715,9 +721,11 @@ function erp_bank_statement_kinds_sql($alias = '')
  * @param string $file_name
  * @param int    $user_id
  * @param int    $sheet  which sheet of a workbook, 0 for the first
+ * @param string $encoding the character set picked for a CSV, '' for none
+ * @param array|null $set  set to what a CSV was read as (pg_csv_read_state())
  * @return array ['success' => bool, 'id' => int, 'error' => string]
  */
-function erp_bank_statement_upload($cash_account_id, $path, $file_name, $user_id, $sheet = 0)
+function erp_bank_statement_upload($cash_account_id, $path, $file_name, $user_id, $sheet = 0, $encoding = '', &$set = null)
 {
     if (!erp_bank_import_ready()) {
         return array('success' => false, 'id' => 0, 'error' => lang('Bank statements come with the software update; run the update to use them.'));
@@ -729,7 +737,7 @@ function erp_bank_statement_upload($cash_account_id, $path, $file_name, $user_id
         return array('success' => false, 'id' => 0, 'error' => lang('Choose the bank account.'));
     }
 
-    $read = erp_bank_read_file($path, $file_name, $sheet);
+    $read = erp_bank_read_file($path, $file_name, $sheet, $encoding, $set);
 
     if ($read['error'] !== '') {
         return array('success' => false, 'id' => 0, 'error' => $read['error']);

@@ -7510,15 +7510,17 @@ function pg_sw_record_named_on_page($page_id, $form_page_id)
  * page), a record on a Form Item View widget (?r=, or /<page>/<name> when
  * the page answers for its name, pg_sw_record_named_on_page()). Beside a
  * catalog widget the address is the group's or product's it names, else the
- * record's. The item is
+ * record's. Last, one date of an event on a Calendar Event widget (?id=, with
+ * &recurrence_number= for a later date of a repeating one). The item is
  * resolved the way the widgets resolve it. null when the page shows no item of its own:
  * the bare page, an address that names nothing, the widget's own root group,
- * a record the visitor may not see.
+ * a record the visitor may not see, a date that does not take place.
  *
  * @param int    $page_id
  * @param string $page_name
  * @param bool   $home      the page is the site's home page
- * @return array|null type (product | product_group | record), id (a
+ * @return array|null type (product | product_group | record |
+ *                    calendar_event), id (a
  *                    product's only), path (from
  *                    PATH, encoded), query ('' or '?…', encoded), title,
  *                    description (plain text, '' when the item has none),
@@ -7540,7 +7542,7 @@ function pg_sw_page_item($page_id, $page_name, $home = false)
     // one record after another on the same page in one process.
     $cache_key = $page_id;
 
-    foreach (array('page', 'r', 'cat', 'pid') as $cache_name) {
+    foreach (array('page', 'r', 'cat', 'pid', 'id', 'recurrence_number') as $cache_name) {
         $cache_key .= '|' . ((isset($_GET[$cache_name]) && is_scalar($_GET[$cache_name])) ? (string) $_GET[$cache_name] : '');
     }
 
@@ -7703,6 +7705,35 @@ function pg_sw_page_item($page_id, $page_name, $home = false)
                 'query'       => ($address !== '') ? '' : '?r=' . rawurlencode((string) $context['form']['reference_code']),
                 'title'       => '',
                 'description' => '',
+                'image_name'  => '',
+            );
+        }
+    }
+
+    $event_id = (isset($_GET['id']) && is_scalar($_GET['id'])) ? (int) $_GET['id'] : 0;
+
+    if (($event_id > 0) && _pg_find_system_widget_on_page($page_id, 'calendar_event_view')
+        && pg_sw_calendar_event_page_allows($page_id, $event_id)
+    ) {
+        $number = (isset($_GET['recurrence_number']) && is_scalar($_GET['recurrence_number'])) ? max(0, (int) $_GET['recurrence_number']) : 0;
+        $event = get_calendar_event($event_id, $number);
+
+        if (is_array($event) && ((int) $event['published'] === 1) && pg_calendar_event_occurrence_takes_place($event, $number)) {
+            // An event that takes place once has one address, whatever
+            // number the address carries.
+            $later = ($number > 0) && ((int) $event['recurrence'] === 1);
+            $description = pg_sw_item_text($event['short_description'], 160);
+
+            if ($description === '') {
+                $description = pg_sw_item_text($event['full_description'], 160);
+            }
+
+            return $cache[$cache_key] = array(
+                'type'        => 'calendar_event',
+                'path'        => $home ? PATH : $base,
+                'query'       => '?id=' . $event_id . ($later ? '&recurrence_number=' . $number : ''),
+                'title'       => trim((string) $event['name']),
+                'description' => $description,
                 'image_name'  => '',
             );
         }

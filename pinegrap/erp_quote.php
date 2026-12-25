@@ -220,7 +220,7 @@ echo '<!DOCTYPE html>
 <link rel="stylesheet" href="' . $software . '/assets/css/cart_quote.css?v=' . $version('/assets/css/cart_quote.css') . '">
 </head>
 <body class="pg-cart-quote">
-<main class="pg-cart-quote-card">
+<main class="pg-cart-quote-card pg-cart-quote-wide">
     <div class="pg-cart-quote-site"><i class="bi bi-file-earmark-text me-1" aria-hidden="true"></i>' . h(lang('Sales quote')) . (($site !== '') ? ' · ' . pg_rtl_isolate(h($site)) : '') . '</div>
     ' . $card . '
 </main>' . $scripts . '

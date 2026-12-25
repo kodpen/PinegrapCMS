@@ -124,6 +124,11 @@ function ws_notes_import_staged($viewer, $token, $empty, $warnings = array())
 {
     $stage = ws_note_import_plan($viewer, ws_note_import_load($viewer, $token));
 
+    if ($stage['refused'] !== '') {
+        ws_note_import_remove($stage['dir']);
+        ws_notes_import_refuse($stage['refused']);
+    }
+
     if (empty($stage['rows'])) {
         ws_note_import_remove($stage['dir']);
         ws_notes_import_refuse($empty);
@@ -157,6 +162,7 @@ function ws_notes_import_staged($viewer, $token, $empty, $warnings = array())
         'capacity' => (int) $stage['capacity'],
         'more'     => (int) $stage['more'],
         'warnings' => array_values($warnings),
+        'read_as'  => $stage['read_as'],
     ));
 }
 
@@ -181,7 +187,7 @@ if (!is_array($request)) {
 
 // The keys read as text. One sent as a list or an object counts as not given,
 // where (string) logged "Array to string conversion".
-foreach (array('token', 'step', 'query', 'section', 'stage', 'mode') as $import_key) {
+foreach (array('token', 'step', 'query', 'section', 'stage', 'mode', 'encoding') as $import_key) {
     if (isset($request[$import_key]) && !is_scalar($request[$import_key])) {
         unset($request[$import_key]);
     }
@@ -238,7 +244,7 @@ if ($step === 'upload') {
         pg_time_limit(300);
     }
 
-    $staged = ws_note_import_stage($viewer, ws_notes_import_files($_FILES['files'] ?? null), $upload_token);
+    $staged = ws_note_import_stage($viewer, ws_notes_import_files($_FILES['files'] ?? null), $upload_token, (string) ($request['encoding'] ?? ''));
 
     if (!$staged['ok']) {
         ws_notes_import_refuse($staged['error']);

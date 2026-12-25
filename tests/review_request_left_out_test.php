@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Whom the review request e-mail leaves alone (includes/fn/reviews.php): an
- * item its buyer has reviewed, an order with nothing left to ask about, and a
- * renewal of a subscription that was asked. Runs on SQLite in a process of
+ * item its buyer has reviewed, an order with nothing left to ask about or
+ * whose goods went off sale, and a renewal of a subscription that was asked. Runs on SQLite in a process of
  * its own.
  *
  * @author      Erdal Güral (Kodpen)
@@ -275,6 +275,27 @@ send_pass(1);
 $out[] = status(2);
 PHP
 	, 'cancelled only once nothing is left');
+}
+
+// Goods shipped in the last week of the season: their review request comes
+// due after they went off sale, when their page takes no review.
+function test_review_request_left_out_off_sale_at_sending()
+{
+	review_request_left_out_assert(array('ready', 'cancelled', 'ready'), <<<'PHP'
+order(1, array(1));
+order(2, array(2, 1), 6, 'online', 60);
+ask(1);
+ask(2);
+db("UPDATE products SET enabled = '0' WHERE id = 2");
+send_pass();
+$out[] = status(1);
+db("UPDATE products SET enabled = '0' WHERE id = 1");
+db("UPDATE products SET enabled = '1' WHERE id = 2");
+send_pass();
+$out[] = status(1);
+$out[] = status(2);
+PHP
+	, 'nothing left on sale');
 }
 
 function test_review_request_left_out_places()
