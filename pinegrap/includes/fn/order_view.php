@@ -1616,6 +1616,57 @@ function pg_order_view_kv($label, $value_html)
 }
 
 /**
+ * How the order screen and the printed order name an order's offers. An offer
+ * whose only name is the code the buyer typed is not named a second time: the
+ * typed code has a row of its own, which then says that it applied.
+ *
+ * @param array  $offers     rows of pg_sw_list_order_applied_offers()
+ * @param string $typed_code orders.special_offer_code
+ * @return array 'names' the offers' names, plain text; 'typed' the typed code
+ *               names an applied offer
+ */
+function pg_order_view_offer_names(array $offers, $typed_code)
+{
+    $typed_code = pg_list_search_fold(trim((string) $typed_code));
+    $names = array();
+    $typed = false;
+
+    foreach ($offers as $offer) {
+        $name = pg_offer_public_label($offer);
+
+        if ($name === '') {
+            continue;
+        }
+
+        if (($typed_code !== '') && (pg_list_search_fold($name) === $typed_code)) {
+            $typed = true;
+            continue;
+        }
+
+        $names[] = $name;
+    }
+
+    return array('names' => $names, 'typed' => $typed);
+}
+
+/**
+ * The Order Information card's row of the applied offers, a line each.
+ *
+ * @param array $names plain text (pg_order_view_offer_names())
+ * @return string '' without an offer
+ */
+function pg_order_view_offers_row(array $names)
+{
+    $lines = '';
+
+    foreach ($names as $name) {
+        $lines .= '<span class="d-block' . (($lines !== '') ? ' mt-2' : '') . '"><bdi>' . h($name) . '</bdi></span>';
+    }
+
+    return pg_order_view_kv((count($names) > 1) ? lang('Applied Offers') : lang('Applied Offer'), $lines);
+}
+
+/**
  * A recurring line's amounts added to its payment period's sums on My
  * Account's order page. A recurring product may be saved without a payment
  * period, and an older order may hold a name no longer offered: such a

@@ -3053,6 +3053,7 @@ if (!$_POST) {
 
     // Order Information of the side panel; the order's number and status are
     // the head's. Under a hairline, where the order came from.
+    $order_offers = pg_order_view_offer_names(pg_sw_list_order_applied_offers($id), $special_offer_code);
     $output_order_information_card =
         '<div class="card pg-card mt-5">
             <div class="card-header bg-reset border-0 d-flex align-items-center gap-3">
@@ -3064,7 +3065,8 @@ if (!$_POST) {
                     ' . pg_order_view_kv(lang('Order Date'), $order_date) . '
                     ' . ($order_is_local ? pg_order_view_kv(lang('Sold by'), $output_order_user) : '') . '
                     ' . $output_cancellation_rows . '
-                    ' . pg_order_view_kv(lang('Special Offer Code'), h($special_offer_code)) . '
+                    ' . pg_order_view_kv(lang('Special Offer Code'), h($special_offer_code) . ($order_offers['typed'] ? '<span class="pg-kv-note">' . h(lang('Applied')) . '</span>' : '')) . '
+                    ' . pg_order_view_offers_row($order_offers['names']) . '
                     ' . pg_order_view_kv(lang('Reference Code'), ((string) $reference_code !== '') ? '<span id="pg_order_reference_code" class="pg-tabular">' . h($reference_code) . '</span> <span class="pg-copy">' . pg_copy_button($reference_code, lang('Copy the reference code'), 'pg_order_reference_code') . '</span>' : '') . '
                     ' . $output_currency_code_row . '
                 </dl>

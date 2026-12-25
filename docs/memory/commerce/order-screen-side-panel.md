@@ -8,7 +8,7 @@ module: order_view
 - The status column of `view_order.php` (`col-12 lg:col-4 2xl:col-3 order-2`) holds three cards, each a `.pg-kv` of the rows that hold a value (`pg_order_view_kv()`, '' for an empty value).
 - Customer: the contact's picture, name (a link when `pg_can_open_contact()`) and "Contact · N orders"; rows Email with a copy button, Phone, Fax, User, the member id, Opt-In, IP Address. With no contact: "No contact".
 - Billing Information: the address block with a copy button in the title (no button with no address), then the tax number (VKN / TCKN on a Turkish store), Tax Office, EU VAT ID with the VIES note, Tax-Exempt only when yes, PO Number, Salutation, Custom Field #1 and #2. No address, no row: a grey "No billing address" (#11204).
-- Order Information: Type, Order Date, the cancellation reason, Special Offer Code, Reference Code with a copy button, Currency; the Paraşüt status rows as a second list; then "Source" under a hairline: Tracking Code, Referring URL, Referral Source, and the UTM rows as a second list.
+- Order Information: Type, Order Date, the cancellation reason, Special Offer Code, Applied Offers (`order-screen-applied-offers.md`), Reference Code with a copy button, Currency; the Paraşüt status rows as a second list; then "Source" under a hairline: Tracking Code, Referring URL, Referral Source, and the UTM rows as a second list.
 - The number and status rows are the head's (`order-screen-head.md`).
 
 ## Why does the status column no longer stick?
