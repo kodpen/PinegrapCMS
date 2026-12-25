@@ -2346,6 +2346,7 @@
     "The access ends soon mail of user {var:1} for folder {var:2} could not be prepared: {var:3}": "{var:1} numaralı kullanıcının {var:2} numaralı klasör için erişim bitiyor e-postası hazırlanamadı: {var:3}",
     "The access key could not be saved.": "Erişim anahtarı kaydedilemedi.",
     "The access key is removed from this site. Photos already placed from Unsplash stay. Unsplash leaves the image editor and the picker until a key is saved again.": "Erişim anahtarı bu siteden kaldırılır. Unsplash'tan önceden yerleştirilen fotoğraflar kalır. Yeniden bir anahtar kaydedilene kadar Unsplash görsel düzenleyiciden ve görsel seçiciden kalkar.",
+    "The access to folders that hold files you may not open was left as it is.": "Açamayacağınız dosyaların bulunduğu klasörlerin erişimi olduğu gibi bırakıldı.",
     "The access to these private folders has already expired: {var:1}": "Şu özel klasörlere verilen erişimin süresi zaten dolmuş: {var:1}",
     "The access token has expired. Renew it with the refresh token.": "Erişim jetonunun süresi doldu. Yenileme jetonuyla yenileyin.",
     "The access token is 20 to 512 letters and digits without spaces.": "Erişim belirteci boşluksuz 20 ile 512 harf ve rakamdır.",

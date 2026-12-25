@@ -235,6 +235,53 @@ function pg_folder_left_refused($folder_id, $person = null)
 }
 
 /**
+ * The folders among these that belonged to a deleted note or conversation,
+ * in the Recycle Bin too, and whose files this person may not open. A right
+ * on such a folder is given, changed or taken only by who may open its files,
+ * so a door that writes folder rights asks this first and leaves these as
+ * they are. Asked of a file that would lie in the folder: a folder emptied
+ * since still speaks for its files in the bin.
+ *
+ * @param int[]      $folder_ids
+ * @param array|null $person null: the request's visitor; array('id' => 0):
+ *                           nobody, for a right no person gives
+ * @return int[]
+ */
+function pg_folders_right_refused_ids($folder_ids, $person = null)
+{
+    $files = array();
+
+    foreach ((array) $folder_ids as $id) {
+        if ((int) $id > 0) {
+            // No file has a number below zero, so none's own record answers.
+            $files[(int) $id] = array('id' => -(int) $id, 'name' => '', 'folder_id' => (int) $id, 'attachment' => 0);
+        }
+    }
+
+    if (!$files) {
+        return array();
+    }
+
+    $left = array_flip(pg_folders_left_ids(array_keys($files)));
+
+    foreach (pg_file_open_binned($files) as $id => $bin) {
+        if (isset($bin['author'])) {
+            $left[-$id] = true;
+        }
+    }
+
+    $refused = array();
+
+    foreach (pg_files_open(array_intersect_key($files, $left), $person) as $id => $answer) {
+        if (!$answer['open']) {
+            $refused[] = -$id;
+        }
+    }
+
+    return $refused;
+}
+
+/**
  * The files among these rows that belong to something beside their folder (an
  * ERP document, a conversation's or a note's file, a chat's, a form's or
  * a comment's upload), whoever asks: the site search holds none of them, as

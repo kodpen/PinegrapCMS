@@ -1718,6 +1718,7 @@
     "{var:1} holds at most {var:2} characters.": "{var:1} en fazla {var:2} karakter alır.",
     "{var:1} holds at most {var:2} lines.": "{var:1} en fazla {var:2} satır alır.",
     "{var:1} holds files you may not open, so it stays where it is.": "{var:1} açamadığınız dosyalar içeriyor, bu yüzden yerinde kalıyor.",
+    "{var:1} holds files you may not open, so its access was not changed.": "{var:1} klasöründe açamayacağınız dosyalar var, bu yüzden erişimi değiştirilmedi.",
     "{var:1} holds more than the {var:2} items accepted in one request.": "{var:1}, tek istekte kabul edilen {var:2} kalemden fazlasını içeriyor.",
     "{var:1} holds {var:2} of free space ({var:3} %); OPTIMIZE TABLE gives it back": "{var:1} içinde {var:2} boş alan var (% {var:3}); OPTIMIZE TABLE bu alanı geri kazandırır",
     "{var:1} holds {var:2} submitted form(s) and cannot be deleted.": "{var:1} sayfasında {var:2} gönderilmiş form var, bu yüzden silinemez.",
