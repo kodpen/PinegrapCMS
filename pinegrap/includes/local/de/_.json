@@ -3507,6 +3507,7 @@
     "{var:1}: units not fit for sale can only go to a location closed to sale.": "{var:1}: Nicht verkaufsfähige Stücke können nur an einen für den Verkauf geschlossenen Lagerort gehen.",
     "{var:1}: unknown field {var:2}.": "{var:1}: unbekanntes Feld {var:2}.",
     "{var:1}: waiting for the ALTER TABLE on {var:2} that is still running": "{var:1}: wartet auf das noch laufende ALTER TABLE auf {var:2}",
+    "{var:1}: waiting for the instructor. {var:2}: read the feedback and send a new version. {var:3}: well done.": "{var:1}: wartet auf den Kursleiter. {var:2}: Lesen Sie das Feedback und senden Sie eine neue Version. {var:3}: gut gemacht.",
     "{var:1}: writes": "{var:1}: schreibt",
     "{var:1}: writes, moves money": "{var:1}: schreibt, bewegt Geld",
     "{var:1}: written by Pinegrap AI for each of {var:2} records ({var:3}) - {var:4}": "{var:1}: von Pinegrap AI für jeden von {var:2} Datensätzen geschrieben ({var:3}) - {var:4}",

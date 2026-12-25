@@ -3507,6 +3507,7 @@
     "{var:1}: units not fit for sale can only go to a location closed to sale.": "{var:1}: las unidades no aptas para la venta solo pueden ir a una ubicación cerrada a la venta.",
     "{var:1}: unknown field {var:2}.": "{var:1}: campo desconocido {var:2}.",
     "{var:1}: waiting for the ALTER TABLE on {var:2} that is still running": "{var:1}: a la espera del ALTER TABLE en {var:2}, que sigue en ejecución",
+    "{var:1}: waiting for the instructor. {var:2}: read the feedback and send a new version. {var:3}: well done.": "{var:1}: a la espera del instructor. {var:2}: lea los comentarios y envíe una nueva versión. {var:3}: bien hecho.",
     "{var:1}: writes": "{var:1}: escribe",
     "{var:1}: writes, moves money": "{var:1}: escribe, mueve dinero",
     "{var:1}: written by Pinegrap AI for each of {var:2} records ({var:3}) - {var:4}": "{var:1}: escrito por Pinegrap AI para cada uno de {var:2} registros ({var:3}) - {var:4}",
