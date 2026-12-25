@@ -75,6 +75,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_picture_line.php');
 // The line of a product switched off that goes on being sold.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/product_off_sale_line.php');
 
+// The other ways in an account keeps when its e-mail address changes.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/user_ways_in_line.php');
+
 // Who reads a change's values, and what its record is called.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/change_names.php');
 
@@ -5160,6 +5163,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             'warning'      => $warning,
             'picture'      => ($pending && $sees) ? ws_picture_line_change($type, $action, (int) $row['record_id'], $values) : null,
             'off_sale'     => $sees ? ws_off_sale_line_change($type, $action, (int) $row['record_id'], $values, (string) $row['status']) : null,
+            'ways_in'      => $sees ? ws_ways_in_line_change($viewer, $row, $action, $fields) : null,
             'status'       => (string) $row['status'],
             'error'        => (string) $row['error'],
             'asker'        => (string) ($people[(int) $row['requested_by']]['name'] ?? ''),
@@ -5588,6 +5592,14 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
         $warnings[] = $bookings['text'];
     }
 
+    // So are the other ways in of an account given another e-mail address:
+    // the card says them too, to whoever may change the account.
+    $ways_in = ws_ways_in_after($viewer, $type, $action, $record, $values);
+
+    if ($ways_in !== '') {
+        $warnings[] = $ways_in;
+    }
+
     // So is what a task's change altered (task_whole.php).
     if (!empty($done['undo']) && (($by_kind !== '') || in_array($type, ws_ai_tw_undone(), true))) {
         $change['snapshot'] = json_encode(array('task_undo' => $done['undo']), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -5625,6 +5637,10 @@ function ws_change_apply($viewer, $change_id, $by_app = false)
 
     if ($off_sale !== '') {
         $body .= "\n" . $off_sale;
+    }
+
+    if (($ways_in !== '') && ws_ways_in_decision($viewer, $channel)) {
+        $body .= "\n" . $ways_in;
     }
 
     if (function_exists('ws_ai_voice')) {

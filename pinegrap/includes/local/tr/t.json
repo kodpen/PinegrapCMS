@@ -2398,6 +2398,7 @@
     "The account with the buyer's e-mail address has not verified it, so the days went to the contact made with this order and the account does not have them. Set the end date on the account's own contact by hand once you know the account is the buyer's.": "Alıcının e-posta adresini kullanan hesap bu adresi doğrulamamış, bu yüzden günler bu siparişle oluşan kişiye yazıldı ve hesapta yok. Hesabın alıcıya ait olduğundan emin olduğunuzda bitiş tarihini hesabın kendi kişi kaydında elle ayarlayın.",
     "The account with the buyer's e-mail address has not verified it, so the order was not joined to it. Give the access by hand on the user's screen once you know the account is the buyer's.": "Alıcının e-posta adresini kullanan hesap bu adresi doğrulamamış, bu yüzden sipariş o hesaba bağlanmadı. Hesabın alıcıya ait olduğundan emin olduğunuzda erişimi kullanıcının ekranından elle verin.",
     "The account with this tax number. The purchase invoice is written to it.": "Bu vergi numarasının carisi. Alış faturası buna yazılır.",
+    "The account {var:1} keeps its other ways in when its e-mail address changes: {var:2}.": "{var:1} hesabı, e-posta adresi değiştiğinde diğer giriş yollarını korur: {var:2}.",
     "The account's address is proven": "Hesabın adresi doğrulanmış",
     "The account's address is proven. Ask for more only when the request is about somebody else.": "Hesabın adresi doğrulanmış. Yalnızca başvuru başka biriyle ilgiliyse ek bilgi isteyin.",
     "The account's address was not proven": "Hesabın adresi doğrulanmamıştı",

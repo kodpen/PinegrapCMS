@@ -23851,6 +23851,10 @@
                     card.appendChild(pictureLine(change.off_sale));
                 }
 
+                if (change.ways_in) {
+                    card.appendChild(pictureLine(change.ways_in));
+                }
+
                 var actions = el('div', 'ws-draft-actions');
 
                 if (change.can_apply) {

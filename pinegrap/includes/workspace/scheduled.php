@@ -5897,8 +5897,19 @@ function ws_scheduled_change($viewer, $row, $action)
         $text .= '. ' . (((int) $row['channel_id'] > 0) ? preg_replace('/<#[a-z_]+:([0-9]+)>/', '#$1', $goes_on) : $plain);
     }
 
+    // The other ways in of an account given another e-mail address: the log
+    // and a flow's box say them; a channel's run line and decision only in
+    // the person's own talk (user_ways_in_line.php).
+    $ways_in = ws_ways_in_after($viewer, $type, $change['action'], $record, $values);
+    $ways_in_shown = ($ways_in !== '') && (((int) $row['channel_id'] <= 0) || ws_ways_in_decision($viewer, $channel));
+
+    if ($ways_in !== '') {
+        $log .= '. ' . $ways_in;
+        $text .= $ways_in_shown ? '. ' . $ways_in : '';
+    }
+
     if ($channel && ws_can_post_channel($viewer, $channel)) {
-        $body = $said['body'] . (($goes_on !== '') ? "\n" . $goes_on : '');
+        $body = $said['body'] . (($goes_on !== '') ? "\n" . $goes_on : '') . ($ways_in_shown ? "\n" . $ways_in : '');
         $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $row['message_id']));
 
         if ($sent['ok']) {
