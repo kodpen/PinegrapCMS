@@ -256,6 +256,7 @@
 - checkout-required-by-country.md: The star and the required mark of the state and the zip code follow the address's country on every designed address form; a star written into a label's words stays
 - checkout-state-list.md: The checkout's state as a text box and a pick list (_eo_fit_state_lists(), #6146), one state script per address (data-pg-sa-for)
 - checkout-terms-checkbox.md: When submit_order.php asks for the terms checkbox (terms, agree_terms): a page with a Terms Page that drew it; the express order leaves its own terms row out while Legal documents are on [decision: here]
+- checkout-terms-return-period.md: The return sentence of the checkout's default Order Terms names the shop's own return period when the page is drawn: which of the two numbers, what it says without one, the token, texts kept [decision: decisions-made-product-374.md]
 - city-run-hunt.md: Bug hunt of a city run from sign-up to results (2026-12-24, #20108): many places in one order, results imported from a CSV or a workbook and listed on the site; fixed, read clean, left
 - classic-catalog-pages.md: How the classic Catalog page (get_catalog.php) shows a group with thousands of products: 120 a page with links; order, address, title and canonical of a later page (#19914)
 - classic-catalog-search-limit.md: How many matches the classic Catalog page with Search on (get_catalog.php) prints: the best 100, the total found and a sentence that says so, in the system and in a custom layout (#19702)
@@ -694,6 +695,7 @@
 - order-line-answers-edit.md: "Edit the answers" on View Order: staff correct a typing mistake in a line's product form (the engraved name) after the order, until that piece has left; what may be changed, by whom, the trail [decision: decisions-made-product-350.md]
 - order-line-empty-period-and-name.md: What an order prints for a recurring product without a Payment Period and for a product with only a SKU or only a name: no PHP warning, no lonely dash
 - order-line-proofs-model.md: An order line's proofs (order_item_proofs, products.proof_required): versions, states, when a line or an order waits, the signed link, the switch "Needs a proof before it is made" [decision: here]
+- order-line-proofs-panel.md: Proofs of order lines in the panel: the block "Proof" of View Order, the orders list badge and filter, what each shipping door does with a line that waits, the bell
 - order-list-product-filter.md: All Orders' exact product filter (product_id=) beside the Product Name search; what Edit Product's Performance card links open (#13145)
 - order-long-words.md: A long product code, answer or address without a space breaks inside its cell on View Order, the receipt page, My Account's order and the receipt e-mail (PR #18537)
 - order-mail-button-account.md: The "View your order" button of an order's mails, drawn only when the order has an account; a visitor an order or a page refused signs in or signs up and comes back to it (pg_sign_in_refused())
