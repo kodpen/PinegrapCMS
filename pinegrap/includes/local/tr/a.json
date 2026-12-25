@@ -1358,6 +1358,7 @@
     "A form answer": "Bir form yanıtı",
     "A form cannot go inside another form": "Bir form başka bir formun içine giremez",
     "A form field provides the title, but none provides the description": "Bir form alanı başlığı sağlıyor ama açıklamayı sağlayan alan yok",
+    "A form in a part that several pages share, such as a newsletter form in the footer, counts as a form on each of those pages, so none of them is kept.": "Birkaç sayfanın ortak kullandığı bir bölümdeki form, örneğin alt bilgideki bülten formu, bu sayfaların her birinde form sayılır; bu yüzden hiçbiri saklanmaz.",
     "A form is sent": "Bir form gönderilir",
     "A form is submitted": "Form gönderildi",
     "A form named “{var:1}” is there already.": "“{var:1}” adında bir form zaten var.",
