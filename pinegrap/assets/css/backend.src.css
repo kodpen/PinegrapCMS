@@ -7544,6 +7544,12 @@ body.pg-code-field-open {
   .erp-list-table > tbody > tr > td {
     min-width: 6rem;
   }
+  /* The names are what Expense categories is about: wide enough for the ones
+     the ERP comes with, in the cell rule's own selector, which is stronger
+     than the column's class alone. */
+  .erp-list-table > tbody > tr > td.erp-category-cell-name {
+    min-width: 16rem;
+  }
 }
 /* The ERP audit trail on a phone: an entry's date, user and action one
    under the other, the heading row kept for a screen reader only. Scrolling
