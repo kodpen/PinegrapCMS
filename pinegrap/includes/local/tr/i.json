@@ -1842,6 +1842,7 @@
     "It is stored encrypted and never shown again. The site's own account at the service pays for the transcripts.": "Şifreli saklanır ve bir daha gösterilmez. Dökümlerin ücretini sitenin hizmetteki kendi hesabı öder.",
     "It is switched off on the card, so it is not offered at checkout.": "Kartta kapalı, bu yüzden ödeme adımında sunulmuyor.",
     "It is switched off on the card, so no labels are made with it.": "Kartta kapalı, bu yüzden onunla etiket oluşturulmuyor.",
+    "It is taken off the contact, and nothing here says any more that there was one. To keep it on file, end it today instead.": "Belge kişiden kaldırılır ve burada böyle bir belge olduğunu gösteren bir şey kalmaz. Kayıtta kalmasını isterseniz bunun yerine bugün bitirin.",
     "It is the best time for long walks and for mushrooms; ask at the reception which paths are the most beautiful this week.": "Uzun yürüyüşler ve mantar için en güzel zamandır; bu hafta hangi patikaların en güzel olduğunu resepsiyona sorun.",
     "It is the e-document provider picked on the card.": "Kartta seçilen e-belge sağlayıcısıdır.",
     "It is the exchange rate saved on {var:1}, last changed on {var:2}. To use another, cancel, save the rate on the currency, then make it the base.": "Bu, {var:1} para biriminde kayıtlı döviz kurudur; son değişiklik: {var:2}. Başka bir kur için vazgeçin, kuru para biriminde kaydedin, sonra onu ana para birimi yapın.",
