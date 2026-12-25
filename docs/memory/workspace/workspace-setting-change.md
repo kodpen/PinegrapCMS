@@ -10,10 +10,10 @@ module: settings_fields
 
 ## Which fields?
 - Only the list in `includes/fn/settings_fields.php` (`pg_settings_field_catalogue()`), approved by the architect (2026-12-16).
-- General › Organization (name, address 1 and 2, city, state, zip code, country, phone); General › Date and time (Date Format, Time Format), SEO › Search engines (Web Browser Title, Web Browser Description, Allow large image previews), SEO › Social sharing (Share card), SEO › Structured data (the switch), SEO › AI crawlers (Publish llms.txt), Communication › Chat on the site (Bubble label, Welcome message).
+- General › Organization (name, address 1 and 2, city, state, zip, country, phone); General › Date and time (Date Format, Time Format), SEO › Search engines (Web Browser Title, Web Browser Description, Allow large image previews), SEO › Social sharing (Share card), SEO › Structured data (the switch), SEO › AI crawlers (Publish llms.txt), Communication › Chat on the site (Bubble label, Welcome message).
 - A field off the list does not exist for an assistant: neither read (`pg_settings_fields_read()` selects the listed columns only) nor proposed. A column an upgrade has not made drops its field (`pg_settings_fields_offered()`).
 - Left out on purpose (architect, 2026-12-16): the never list of `plans/assistant-reach-settings.md`, plus Support E-mail, logos and icons, tax fields, Timezone, robots/sitemap/JSON-LD texts, Merchant fields, the chat bubble switch, cookie and legal texts.
-- The catalogue's `setting` lines repeat the list: `tests/workspace_setting_change_test.php` holds them equal (kind, limit, label, column; the `config_text` ones as `__share_card` and `__organization_phone`).
+- The catalogue's `setting` lines repeat the list: `tests/workspace_setting_change_test.php` holds them equal (kind, limit, label, column; `config_text` ones: `__share_card`, `__organization_phone`).
 
 ## How is a value checked and written?
 - Architect (2026-12-16): the cards' UPDATEs are not rewritten. Each listed field's posted value passes `pg_settings_field_value()` in its card's save (general, seo, contact `.save.php`), and the apply passes the same rule: the screen and a proposal write the same value.
