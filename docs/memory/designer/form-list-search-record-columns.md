@@ -16,8 +16,12 @@ module: widgets_list_search
 - A whole code is compared (the column has a unique index). Four characters or more are looked for anywhere in the code, as the panel's Forms screen does; three only at its end; fewer never, as they stand in too many codes. A text with another letter is no code.
 - A record's number is found whole only: 12 does not find 1284.
 
+## How is a typed day matched?
+- A date answer is stored as 2027-03-04. A whole day typed the way the page prints it also finds that (`pg_sw_list_search_day()`, #20432): the order is the page's own date format (`pg_sw_default_date_format('date')`), so 4/3/2027 is 4 March on a page with the day first and 3 April with the month first; a year typed first is year, month, day. `/`, `.` and `-` separate. It finds a date and time by its day too.
+- A day without its year, a two-digit year and a month's name find nothing more. Before, the Hotel's enquiry search promised "date" and found only 2027-03-04.
+
 ## What is left out?
-- Dates (their order differs from country to country; the list's filters read them), counters and the newest comment.
+- The record's own dates (submitted, modified; the list's filters read them), counters and the newest comment.
 - 0 and O, 1 and I are both in the codes and are not taken for each other.
 
 ## Which templates name the reference code?
