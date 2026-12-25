@@ -186,35 +186,83 @@ function test_order_card_data_note_says_the_filter_and_takes_it_off()
 	pg_assert_contains('href="view_orders.php?card_data=&amp;list_tab=abc"', $note);
 }
 
+// Every order that holds card data: the rule of pg_card_data_needs_clearing(),
+// order by order.
+function test_order_card_data_held_where_is_the_rule_of_clearing()
+{
+	if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+		return;
+	}
+
+	$cases = order_card_data_cases() + array(
+		'a code alone'       => array('card_number' => '', 'card_verification_number' => '123'),
+		'a code, masked'     => array('card_number' => '************1111', 'card_verification_number' => '***'),
+		'an empty code NULL' => array('card_number' => '', 'card_verification_number' => null),
+		'nothing at all'     => array('card_number' => null, 'card_verification_number' => null),
+	);
+	$needs = array_keys(array_filter($cases, function ($case) {
+		$case += array('card_number' => 'pgc1:abc', 'card_verification_number' => '');
+		return pg_card_data_needs_clearing($case['card_number'], $case['card_verification_number']);
+	}));
+
+	pg_assert_same($needs, order_card_data_named($cases, pg_order_card_data_held_where()));
+	pg_assert_true(in_array('an amount to charge', $needs, true) && in_array('a code alone', $needs, true));
+	pg_assert_false(in_array('masked', $needs, true) || in_array('no card', $needs, true), 'nothing to remove');
+}
+
+// The right is the person's: all of the selection or none of it.
+function test_order_card_data_split_by_the_right()
+{
+	pg_assert_same(array('ids' => array(4, 7), 'left' => 0, 'refused' => false), pg_order_card_data_split(array('4', '7', '4', '0'), array('role' => 3, 'view_card_data' => true)));
+	pg_assert_same(array('ids' => array(), 'left' => 0, 'refused' => true), pg_order_card_data_split(array(), array('role' => 3, 'view_card_data' => false)));
+
+	$split = pg_test_function_source('pg_order_card_data_split');
+	pg_assert_contains('pg_order_card_data_open_to($user)', $split);
+	pg_assert_contains('pg_order_card_data_held_where()', $split);
+}
+
 // The question: how many, and what becomes of a subscription charged by hand.
 function test_order_card_data_question_names_the_count()
 {
-	$subscription = lang('A subscription charged by hand from such a card number needs another card afterwards.');
+	$question = pg_order_card_data_question(array('ids' => range(1, 1200), 'left' => 0, 'refused' => false));
 
-	$question = pg_order_card_data_question(1200, 0);
 	pg_assert_contains(pg_format_number(1200, 0), $question['message']);
-	pg_assert_contains($subscription, $question['message']);
+	pg_assert_contains(lang('A subscription charged by hand from such a card number needs another card afterwards.'), $question['message']);
 	pg_assert_same(null, $question['check']);
-
-	$left = pg_order_card_data_question(5, 2);
-	pg_assert_contains(pg_order_card_data_left_alone_text(2), $left['message']);
-	pg_assert_contains($subscription, $left['message']);
-	pg_assert_false(strpos($question['message'], pg_order_card_data_left_alone_text(0)), 'nothing said of none');
+	pg_assert_false(isset($question['refused']));
 }
 
-// The action keeps the way of one order at a time, and leaves the orders of
-// the condition to those with the right.
-function test_order_card_data_action_order_by_order()
+// Refused: the right by its label on Edit User, how many orders, no removal.
+function test_order_card_data_question_refused_names_the_right()
+{
+	$question = pg_order_card_data_question(array('ids' => array(), 'left' => 1200, 'refused' => true));
+
+	pg_assert_same(true, $question['refused']);
+	pg_assert_same(pg_order_card_data_refused_text(1200), $question['message']);
+	pg_assert_contains('"' . lang('View card data') . '"', $question['message']);
+	pg_assert_contains(pg_format_number(1200, 0), $question['message']);
+	pg_assert_contains("lang('View card data')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php'));
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	pg_assert_contains('refused: answer.refused === true', $js);
+	pg_assert_contains("modalEl.querySelector('[data-pg-action=\"confirm\"]').remove();", $js);
+}
+
+// The action refuses by itself before any order is changed, and keeps the way
+// of one order at a time; the list draws the button by the same right.
+function test_order_card_data_action_asks_the_right()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_orders.php');
 	$start = (int) strpos($source, "case 'remove_card_data':");
 	$block = substr($source, $start, (int) strpos($source, "case 'delete':", $start) - $start);
 
 	pg_assert_contains('pg_order_card_data_split($_POST[\'orders\'], $user)', $block);
-	pg_assert_contains('pg_order_card_data_clear($order_id)', $block);
+	pg_assert_contains('pg_order_card_data_refused_text(', $block);
+	pg_assert_true(strpos($block, "if (\$card_data_split['refused'])") < strpos($block, 'pg_order_card_data_clear($order_id)'));
 
 	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_orders.php');
 	pg_assert_contains('data-confirm-ask="card_data_question"', $list);
+	pg_assert_contains('$output_card_data_button = pg_order_card_data_open_to($user)', $list);
 	pg_assert_true(strpos($list, 'pg_order_page_list_selected_ids(') < strpos($list, "\$_POST['card_data_question']"), 'the whole selection is counted');
 }
 

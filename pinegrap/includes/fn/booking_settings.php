@@ -1545,18 +1545,22 @@ function pg_booking_settings_workweek()
  * its action is switched on; a text while its SMS event is switched on. Both
  * are set on their own screens; this row only shows them and writes nothing.
  * An event is said to go out as it happens only by a profile that sends at
- * once to every customer; any other profile gets a line of its own.
+ * once to every customer; any other profile gets a line of its own. Every
+ * event is named, on or not.
  *
  * @param array[]  $mail_profiles  the switched-on campaign profiles: action,
  *                                 schedule_length, schedule_unit,
  *                                 schedule_time, purpose
  * @param string[] $sms_events     the switched-on SMS events
  * @param int[]    $reminder_hours the policy's reminder_hours
+ * @param string[] $first          the actions whose profile the first such
+ *                                 booking makes (pg_booking_mail_profile_due())
+ * @param string[] $flows          the actions a live flow mails instead
  * @return array rows (mails, texts: name, lines of text and late), line (the
  *               folded row's), warning (reminders set but nothing sends one),
  *               meta
  */
-function pg_booking_settings_messages($mail_profiles, $sms_events, $reminder_hours)
+function pg_booking_settings_messages($mail_profiles, $sms_events, $reminder_hours, $first = array(), $flows = array())
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_start.php');
 
@@ -1577,27 +1581,29 @@ function pg_booking_settings_messages($mail_profiles, $sms_events, $reminder_hou
     // With Reminders left empty no reminder goes, whatever is switched on.
     $reminding = count((array) $reminder_hours) > 0;
 
+    $list = function ($actions) use ($phrases) {
+        $parts = array_values(array_intersect_key($phrases, array_flip($actions)));
+        $last = array_pop($parts);
+
+        return $parts ? lang(array('string' => '{var:1} and {var:2}', 'vars' => array(implode(', ', $parts), $last))) : $last;
+    };
+
     // $on: the events that go at once; $apart: the lines of those that go
     // otherwise; $all: the events of both.
-    $lines = function ($on, $apart, $all) use ($phrases, $reminding) {
+    $lines = function ($on, $apart, $all) use ($phrases, $reminding, $list) {
         if (!$reminding) {
-            $on = array_values(array_diff($on, array('booking_reminder')));
+            $on = array_diff($on, array('booking_reminder'));
+            $all = array_diff($all, array('booking_reminder'));
         }
 
-        $parts = array_values(array_intersect_key($phrases, array_flip($on)));
-        $unsent = $reminding && in_array('booking_reminder', $all, true) ? '' : lang('Reminder: Not sent');
+        $unsent = array_diff(array_keys($phrases), $all);
 
-        if (!$parts && !$apart) {
-            return array(array('text' => lang('Nothing is sent'), 'late' => false));
+        if ($on) {
+            array_unshift($apart, array('text' => lang(array('string' => 'Goes out {var:1}', 'vars' => $list($on))), 'late' => false));
         }
 
-        if ($parts) {
-            $last = array_pop($parts);
-            $list = $parts ? lang(array('string' => '{var:1} and {var:2}', 'vars' => array(implode(', ', $parts), $last))) : $last;
-            $line = lang(array('string' => 'Goes out {var:1}', 'vars' => $list));
-            array_unshift($apart, array('text' => ($unsent === '') ? $line : $line . ' · ' . $unsent, 'late' => false));
-        } elseif ($unsent !== '') {
-            $apart[] = array('text' => $unsent, 'late' => false);
+        if ($unsent) {
+            $apart[] = array('text' => lang(array('string' => 'Nothing goes out {var:1}', 'vars' => $list($unsent))), 'late' => false);
         }
 
         return $apart;
@@ -1636,7 +1642,19 @@ function pg_booking_settings_messages($mail_profiles, $sms_events, $reminder_hou
         }
     }
 
-    $mails = array_values($mails);
+    // An event with a profile of its own needs neither.
+    $first = array_values(array_diff($first, $mails));
+    $flows = array_values(array_diff($flows, $mails, $first));
+
+    if ($first) {
+        $apart[] = array('text' => lang(array('string' => 'Goes out {var:1}: its e-mail is made with the first one', 'vars' => $list($first))), 'late' => false);
+    }
+
+    if ($flows) {
+        $apart[] = array('text' => lang(array('string' => 'A Workspace flow writes {var:1}', 'vars' => $list($flows))), 'late' => false);
+    }
+
+    $mails = array_merge(array_values($mails), $first, $flows);
     $texts = array_values(array_intersect(array_keys($phrases), array_map('strval', (array) $sms_events)));
     $warning = (count((array) $reminder_hours) > 0)
         && !in_array('booking_reminder', $mails, true) && !in_array('booking_reminder', $texts, true);

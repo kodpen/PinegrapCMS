@@ -1314,7 +1314,7 @@ function erp_bank_statement_match_again($statement, $line_id = 0)
  */
 function erp_bank_statement_lines($statement_id)
 {
-    return (array) db_items("SELECT l.*, t.description AS cash_description, t.doc_type AS cash_doc_type, a.title AS account_title,
+    return (array) db_items("SELECT l.*, t.description AS cash_description, t.doc_type AS cash_doc_type, " . erp_account_copy_select('erp_cash_transactions', 't', 'a') . ",
             (l.cash_id > 0 AND EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = l.cash_id)) AS cash_cancelled
         FROM erp_bank_statement_lines l
         LEFT JOIN erp_cash_transactions t ON t.id = l.cash_id

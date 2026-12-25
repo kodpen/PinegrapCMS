@@ -1011,7 +1011,8 @@ function pg_order_line_returned_sql($line = 'l')
  *
  * @param array $rows       the list's rows (id, status, total, payment_method,
  *                          paid_at, refunded_amount, erp_on_account,
- *                          gift_card_short)
+ *                          gift_card_short, refund_status and
+ *                          pg_order_refund_cards_select_sql())
  * @param bool  $paid_known whether orders.paid_at exists
  * @param string $today     Y-m-d
  * @return array order id => array('payment' => pill|null, 'shipping' => pill|null, 'items' => first line row|null)

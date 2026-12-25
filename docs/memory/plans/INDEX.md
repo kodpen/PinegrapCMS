@@ -87,6 +87,7 @@
 - design-template-own-looks-order.md: The polishing round after Launch, finished 2026-12-08: how a template's family and pages steps went, their order, the PR of every shipped template; no step is left
 - design-template-own-looks.md: Plan (owner 2026-11-07): block families in their own source files (B0), Launch as an Apple-like product page (L1-L3), then a polishing round for every template
 - erp-edocument-leftovers.md: Open ERP work (e-document phase 3): Paraşüt send path, queue worker, İşbaşı live key, code lists, e-waybill, accountant sign-off; owner works on it locally
+- erp-fine-unit-prices.md: Plan (owner 2026-12-25, polls 512 and 513): a unit price and a stock cost finer than a hundredth in the ERP, totals staying in hundredths; steps FP1-FP6
 - erp-fiscal-year-start.md: Plan (owner 2026-12-24, poll 445): the ERP's fiscal year starts on a day and month the firm sets, 1 January by default; reports, letters and yearly numbers follow it; steps FY1-FY4
 - erp-parasut-open-work.md: Paraşüt work left after the staging round of 2026-11-27 and its six fixes: what staging could not try, the decisions #2440-#2442, the queue worker, incoming e-invoices; where to start
 - features-merged-2.md: Plan (owner 2026-12-22), second file of the merging steps: the log screens share period, search, figures, clear button and failure notice; one read and one card of a person; LG, PN steps

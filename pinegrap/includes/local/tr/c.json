@@ -640,6 +640,7 @@
     "Cancelled at the provider": "Sağlayıcıda iptal edildi",
     "Cancelled automatically: bank transfer not received within {var:1} days.": "Otomatik iptal: havale {var:1} gün içinde alınmadı.",
     "Cancelled before its time; not sent.": "Zamanı gelmeden iptal edildi; gönderilmedi.",
+    "Cancelled booking e-mail": "İptal edilen randevu e-postası",
     "Cancelled bookings": "İptal edilen randevular",
     "Cancelled documents (listed, not counted)": "İptal edilen belgeler (listede var, toplama girmez)",
     "Cancelled if it rains": "Yağmur yağarsa iptal",
@@ -4334,6 +4335,9 @@
     "Consent history": "Onay geçmişi",
     "Consent history: 3 years, the answer in force always": "Onay geçmişi: 3 yıl, yürürlükteki yanıt her zaman",
     "Consent is not kept in step with İYS": "İzinler İYS ile eşitlenmiyor",
+    "Consent log: no marketing answer is left in the audit trail alone": "Onay günlüğü: yalnızca denetim izinde kalan pazarlama yanıtı yok",
+    "Consent log: the marketing answers of the audit trail are being copied, line {var:1} of {var:2}": "Onay günlüğü: denetim izindeki pazarlama yanıtları kopyalanıyor, satır {var:1} / {var:2}",
+    "Consent log: {var:1} marketing answers copied from the audit trail": "Onay günlüğü: denetim izinden {var:1} pazarlama yanıtı kopyalandı",
     "Consent text": "Onay metni",
     "Consents": "Onaylar",
     "Conservation Gifts": "Koruma Bağışları",
@@ -6205,5 +6209,6 @@
     "customer sign-in through an application was refused (email or username: {var:1})": "bir uygulama üzerinden müşteri girişi reddedildi (e-posta veya kullanıcı adı: {var:1})",
     "customer signed in through an application ({var:1})": "müşteri bir uygulama üzerinden oturum açtı ({var:1})",
     "customer signed out through an application ({var:1})": "müşteri bir uygulama üzerinden oturumu kapattı ({var:1})",
+    "customer updated their account through an application ({var:1})": "müşteri bir uygulama üzerinden hesabını güncelledi ({var:1})",
     "customer visits ahead that lose this person: {var:1}": "bu kişiyi kaybeden ileri tarihli müşteri ziyaretleri: {var:1}"
 }

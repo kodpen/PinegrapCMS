@@ -388,8 +388,8 @@ function pg_list_search_code_sql($column, $charset, $as = null)
  *
  * - 'panel': the ID / SKU, the name, MPN, GTIN and the barcodes; for people
  *   and keys that may read the product's codes.
- * - 'site': MPN and GTIN, which a product's own page gives out; never the
- *   barcodes, which are the shop's own. The caller keeps to the products a
+ * - 'site': MPN, GTIN and the brand, which a product's own page gives out;
+ *   never the barcodes, which are the shop's own. The caller keeps to the products a
  *   visitor may see.
  * - 'options': the labels of the product's attribute options.
  *
@@ -419,7 +419,9 @@ function pg_product_search_columns($where = 'panel', $alias = 'products', $barco
     $columns[] = array('expr' => $alias . '.mpn', 'code' => 'products.mpn');
     $columns[] = array('expr' => $alias . '.gtin', 'code' => 'products.gtin');
 
-    if ($where !== 'site') {
+    if ($where === 'site') {
+        $columns[] = $alias . '.brand';
+    } else {
         if ($barcodes === null) {
             $barcodes = function_exists('pg_schema_has') && pg_schema_has('product_barcodes', 'barcode');
         }

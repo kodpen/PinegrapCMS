@@ -123,7 +123,7 @@ function test_image_editor_bundles_run_the_model_first()
 	$editor = array_values(array_diff($editor, array('assets/js/workspace_dates.js')));
 
 	foreach (array_slice($editor, 4) as $file) {
-		pg_assert_true((bool) preg_match('#^assets/js/pg_image_editor_[a-z]+\.js$#', $file) && is_file(PG_FUNCTIONS_DIR . '/' . $file), $file . ' is a tool file');
+		pg_assert_true((bool) preg_match('#^assets/js/pg_image_editor_[a-z0-9]+\.js$#', $file) && is_file(PG_FUNCTIONS_DIR . '/' . $file), $file . ' is a tool file');
 	}
 	pg_assert_same(array('assets/css/pg_image_editor.src.css'), $styles['assets/css/pg_image_editor.min.css'], 'the stylesheet source');
 }
