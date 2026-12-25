@@ -3186,6 +3186,7 @@
     "{var:1} was not saved: the database could not store its record. Please try again.": "{var:1} kaydedilmedi: veritabanı dosyanın kaydını saklayamadı. Lütfen tekrar deneyin.",
     "{var:1} was not saved: too many files were sent from your connection. Please try again later.": "{var:1} kaydedilmedi: bağlantınızdan çok fazla dosya gönderildi. Lütfen daha sonra yeniden deneyin.",
     "{var:1} was not sent: send pictures (JPG, PNG, GIF, WebP), PDF, office documents or ZIP files.": "{var:1} gönderilmedi: resim (JPG, PNG, GIF, WebP), PDF, ofis belgesi veya ZIP dosyası gönderin.",
+    "{var:1} was not told about your message: mentions in this channel do not reach it.": "{var:1} mesajınızdan haberdar edilmedi: bu kanaldaki anmalar ona ulaşmıyor.",
     "{var:1} was not told the answer to its question: it is not set up or not allowed in this channel.": "{var:1} sorusunun cevabını alamadı: kurulu değil ya da bu kanalda izinli değil.",
     "{var:1} was not written: the books are locked up to {var:2}.": "{var:1} yazılmadı: defterler {var:2} dahil kilitli.",
     "{var:1} was overdue": "{var:1} gecikmişti",
