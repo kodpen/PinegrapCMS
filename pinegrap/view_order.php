@@ -197,6 +197,7 @@ if (!$_POST) {
     $order_type = $row['type'];
     $order_number = $row['order_number'];
     $order_date = get_absolute_time(array('timestamp' => $row['order_date']));
+    $order_placed_at = (int) $row['order_date'];
     $subtotal = $row['subtotal'] / 100;
     $discount = $row['discount'] / 100;
     $tax = $row['tax'] / 100;
@@ -564,6 +565,8 @@ if (!$_POST) {
 
     // if there is a gift card discount, then prepare to output row for it
     if ($gift_card_discount > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_past.php');
+
         // get applied gift cards in order to output them
         $query =
             "SELECT
@@ -2114,7 +2117,7 @@ if (!$_POST) {
             $output_applied_gift_card_rows .=
                 '<div class="d-flex justify-content-between gap-3">
                     <span class="translateable fg-secondary">' . lang('Remaining Balance') . '</span>
-                    <span class="text-end text-break">' . pg_format_money($applied_gift_card['new_balance'] / 100, BASE_CURRENCY_SYMBOL) . '</span>
+                    <span class="text-end text-break">' . pg_format_money(pg_base_move_past_card_base($applied_gift_card['new_balance'], $order_placed_at, pg_base_move_past()) / 100, BASE_CURRENCY_SYMBOL) . '</span>
                 </div>';
         }
         
