@@ -6402,7 +6402,7 @@
     "The lines of delivery note {var:1} are on this draft. Fill in the prices and issue the invoice.": "Las líneas de la nota de entrega {var:1} están en este borrador. Rellene los precios y emita la factura.",
     "The lines of the document; repeat a block with {{#lines}} ... {{/lines}}": "Las líneas del documento; repita un bloque con {{#lines}} ... {{/lines}}",
     "The lines of the invoice at Paraşüt could not be matched to the withholding codes; nothing was converted.": "No se pudieron asociar las líneas de la factura de Paraşüt con los códigos de retención; no se convirtió nada.",
-    "The lines of this order cannot be exchanged here: choose \"Money back\".": "Las líneas de este pedido no se pueden cambiar aquí: elija «Devolución del dinero».",
+    "The lines of this order cannot be exchanged here: choose \"Money back\".": "Las líneas de este pedido no se pueden cambiar aquí: elija \"Devolución del dinero\".",
     "The lines were saved as the template {var:1}.": "Las líneas se guardaron como la plantilla {var:1}.",
     "The link could not be found.": "No se pudo encontrar el enlace.",
     "The link could not be made": "No se pudo crear el enlace",

@@ -101,9 +101,9 @@ function pg_return_exchange_sets(array $product_ids)
             WHERE products_groups_xref.product IN (" . implode(',', $ids) . ")
             GROUP BY products_groups_xref.product
         ) AS own
-        INNER JOIN products_groups_xref AS member ON member.product_group = own.set_id
-        INNER JOIN products ON products.id = member.product
-        ORDER BY own.product, member.sort_order, products.id") as $row) {
+        INNER JOIN products_groups_xref AS variant ON variant.product_group = own.set_id
+        INNER JOIN products ON products.id = variant.product
+        ORDER BY own.product, variant.sort_order, products.id") as $row) {
         $sets[(int) $row['own_id']][(int) $row['id']] = $row;
     }
 

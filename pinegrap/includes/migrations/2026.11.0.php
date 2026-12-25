@@ -850,7 +850,8 @@ function upgrade_2026_11_0_order_returns() {
 	// reminder was given, 0 not yet. refund_amount (minor units), refund_method
 	// (driver, manual, '' while nothing is known), refund_reference and
 	// refund_unclear (1: the payment service gave no clear answer) keep the
-	// refund. updated_at: the return's last change.
+	// refund. updated_at: the return's last change. exchange_order_id: the
+	// order that sends another variant instead, 0 none.
 	install_create_table('order_returns', "CREATE TABLE order_returns (
 		id                         INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		order_id                   INT UNSIGNED NOT NULL DEFAULT 0,
@@ -878,6 +879,7 @@ function upgrade_2026_11_0_order_returns() {
 		refund_reference           VARCHAR(255) NOT NULL DEFAULT '',
 		refund_unclear             TINYINT UNSIGNED NOT NULL DEFAULT 0,
 		updated_at                 INT UNSIGNED NOT NULL DEFAULT 0,
+		exchange_order_id          INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		KEY idx_order (order_id),
 		KEY idx_status (status, requested_at),
@@ -887,7 +889,8 @@ function upgrade_2026_11_0_order_returns() {
 	// fit_quantity: the units found fit for sale when the goods came back, NULL
 	// while nobody has said; fit_location_id: the stock location that took them,
 	// 0 none. pieces: which pieces of a line with a form a piece come back, as
-	// their numbers ("1,3"), NULL while it was not said.
+	// their numbers ("1,3"), NULL while it was not said. exchange_product_id: the
+	// variant wished for instead, 0 money back.
 	install_create_table('order_return_items', "CREATE TABLE order_return_items (
 		id              INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		return_id       INT UNSIGNED NOT NULL DEFAULT 0,
@@ -896,6 +899,7 @@ function upgrade_2026_11_0_order_returns() {
 		fit_quantity    INT(10) UNSIGNED NULL DEFAULT NULL,
 		fit_location_id INT(10) UNSIGNED NOT NULL DEFAULT 0,
 		pieces          TEXT NULL,
+		exchange_product_id INT UNSIGNED NOT NULL DEFAULT 0,
 		PRIMARY KEY (id),
 		UNIQUE KEY uq_return_item (return_id, order_item_id),
 		KEY idx_order_item (order_item_id)
@@ -13557,11 +13561,16 @@ function upgrade_2026_11_0_order_exchanges() {
 
 	install_add_column('order_returns', 'exchange_order_id', "INT UNSIGNED NOT NULL DEFAULT 0");
 
-	foreach (array('follows_order_id' => "INT UNSIGNED NOT NULL DEFAULT 0", 'follows_kind' => "VARCHAR(16) NOT NULL DEFAULT ''") as $column => $definition) {
+	$columns = array(
+		'follows_order_id' => "INT UNSIGNED NOT NULL DEFAULT 0",
+		'follows_kind'     => "VARCHAR(16) NOT NULL DEFAULT ''",
+	);
 
-		if (!install_add_columns_instant('orders', array($column => $definition))) {
+	if (!install_add_columns_instant('orders', $columns)) {
 
-			if (install_pass_spent()) {
+		foreach ($columns as $column => $definition) {
+
+			if (install_pass_spent() && !install_column_exists('orders', $column)) {
 
 				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'orders.' . $column)));
 
