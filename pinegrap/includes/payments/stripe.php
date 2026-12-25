@@ -220,6 +220,17 @@ function pg_payment_stripe_earlier($order, $amount, $context)
     return ($earlier['answer'] !== null) ? $earlier['answer'] : array('success' => true, 'status' => 'none', 'log' => $earlier['log']);
 }
 
+function pg_payment_stripe_look($order, $amount)
+{
+    $settings = pg_payment_stripe_order_settings(pg_payment_stripe_settings(), $order) + array('time' => time());
+
+    if ($settings['secret_key'] === '') {
+        return pg_payment_earlier_unknown('Stripe', (int) pg_payment_stripe_order_value($order, 'id'), pg_payment_stripe_order_value($order, 'transaction_id'), pg_payment_no_keys_message());
+    }
+
+    return pg_payment_stripe_look_with($order, $amount, $settings, 'pg_payment_stripe_request');
+}
+
 function pg_payment_stripe_save_card($order, $payment)
 {
     return pg_payment_stripe_save_card_with($order, $payment, pg_payment_stripe_settings(), 'pg_payment_stripe_request');
@@ -1341,6 +1352,85 @@ function pg_payment_stripe_earlier_with($order, $amount, $settings, $http)
     }
 
     return $go_on;
+}
+
+/**
+ * What Stripe says of an order's PaymentIntent, with nothing cancelled or
+ * given back (pg_payment_<key>_look() in driver.php). A debit under way, a
+ * voucher or a transfer the buyer still has to pay waits however long it
+ * takes: Stripe itself ends one that ran out. A step on the bank's page or in
+ * its app that nobody finished ends with pg_payment_look_seconds().
+ *
+ * @param array    $order
+ * @param int      $amount   hundredths the order totals now
+ * @param array    $settings the order's own; time
+ * @param callable $http
+ * @return array an answer: paid, authorized, waiting, none, or a failure
+ */
+function pg_payment_stripe_look_with($order, $amount, $settings, $http)
+{
+    $none = array('success' => true, 'status' => 'none');
+    $waiting = array('success' => true, 'status' => 'waiting');
+    $intent_id = pg_payment_stripe_order_value($order, 'transaction_id');
+    $order_id = pg_payment_stripe_order_value($order, 'id');
+
+    if ((pg_payment_stripe_order_value($order, 'status') !== 'incomplete') || (preg_match('/^pi_[A-Za-z0-9]{1,250}$/D', $intent_id) !== 1)) {
+        return $none;
+    }
+
+    $call = pg_payment_stripe_call($http, $settings, 'GET', '/v1/payment_intents/' . $intent_id, array('expand' => array('payment_method', 'latest_charge.balance_transaction')));
+
+    if (!$call['ok']) {
+        return ($call['status'] === 404) ? $none : pg_payment_earlier_unknown('Stripe', (int) $order_id, $intent_id, $call['message']);
+    }
+
+    $intent = $call['body'];
+    $status = (isset($intent['status']) && is_string($intent['status'])) ? $intent['status'] : '';
+
+    if ($status === '') {
+        return pg_payment_earlier_unknown('Stripe', (int) $order_id, $intent_id, '');
+    }
+
+    if (!isset($intent['metadata']['order_id']) || ((string) $intent['metadata']['order_id'] !== $order_id)) {
+        return $none;
+    }
+
+    if ($status === 'processing') {
+        return $waiting;
+    }
+
+    if ($status === 'requires_action') {
+        $type = (isset($intent['next_action']['type']) && is_string($intent['next_action']['type'])) ? $intent['next_action']['type'] : '';
+        $by_clock = in_array($type, array('', 'redirect_to_url', 'use_stripe_sdk', 'blik_authorize', 'wechat_pay_display_qr_code', 'cashapp_handle_redirect_or_display_qr_code', 'swish_handle_redirect_or_display_qr_code', 'alipay_handle_redirect'), true);
+        $since = isset($intent['created']) ? (int) $intent['created'] : (int) $settings['time'];
+
+        return ($by_clock && ((int) $settings['time'] - $since >= pg_payment_look_seconds())) ? $none + array('raw' => array('withdraw' => true)) : $waiting;
+    }
+
+    if (!in_array($status, array('succeeded', 'requires_capture'), true)) {
+        return $none;
+    }
+
+    $charge = (isset($intent['latest_charge']) && is_array($intent['latest_charge'])) ? $intent['latest_charge'] : array();
+
+    if (($status === 'succeeded') && !empty($charge['refunded'])) {
+        return $none;
+    }
+
+    if ((($status === 'succeeded') && ((int) ($charge['amount_refunded'] ?? 0) > 0))
+        || !isset($intent['amount'], $intent['currency'])
+        || ((int) $intent['amount'] !== pg_payment_stripe_amount($amount, $settings['currency']))
+        || (strtolower((string) $intent['currency']) !== $settings['currency'])) {
+        return $waiting;
+    }
+
+    $answer = pg_payment_stripe_intent_answer($order, $amount, $intent, $settings, $http, false);
+
+    if (!empty($answer['success'])) {
+        $answer['log'] = array(pg_log_lang(array('string' => 'Order #{var:1} was already paid by payment {var:2}, whose result had not reached the store: it was not charged again.', 'vars' => array((int) $order_id, $intent_id))));
+    }
+
+    return $answer;
 }
 
 /**
