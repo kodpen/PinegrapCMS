@@ -1605,6 +1605,36 @@ function pg_payment_checkout_driver_methods($recurring)
     return $methods;
 }
 
+/**
+ * A redirect driver's method on a checkout page that has a layout file of its
+ * own, the starter site's five among them: a heading when it is the order's
+ * only method (the page posts that one in a hidden field), a radio beside
+ * others.
+ *
+ * @param string $method the value the form posts
+ * @param string $label
+ * @param int    $number_of_payment_methods
+ * @param bool   $boxed the radio in the starter theme's own drawn box, else the plain label
+ * @return string HTML
+ */
+function pg_payment_checkout_row_html($method, $label, $number_of_payment_methods, $boxed)
+{
+    $label = h((string) $label);
+    $heading = $boxed ? '<h5 class="mb8">' . $label . '</h5>' : '<h3>' . $label . '</h3>';
+
+    if ((int) $number_of_payment_methods === 1) {
+        return $heading;
+    }
+
+    $radio = '<input type="radio" name="payment_method" value="' . h((string) $method) . '">';
+
+    if ($boxed) {
+        return '<div class="radio"><div class="radio-option"><div class="inner"></div>' . $radio . '<span>' . $heading . '</span></div></div>';
+    }
+
+    return '<div class="radio"><label>' . $radio . ' ' . $label . '</label></div>';
+}
+
 
 /* ---------------------------------------------------------------------------
    Checkout (submit_order.php)
