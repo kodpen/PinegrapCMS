@@ -1866,7 +1866,7 @@ pg_page_shell([
                                 <span>' . lang('Subtotal') . '</span><b>' . $money((int) $invoice['subtotal']) . '</b>
                             </div>
                             <div class="d-flex justify-content-between py-1">
-                                <span>' . lang('Discount') . '</span><b>&minus;' . $money((int) $invoice['discount_total']) . '</b>
+                                <span>' . lang('Discount') . '</span><b>' . (((int) $invoice['discount_total'] !== 0) ? '&minus;' : '') . $money((int) $invoice['discount_total']) . '</b>
                             </div>
                             <div class="d-flex justify-content-between py-1">
                                 <span>' . h(erp_tax_label('tax')) . '</span><b>' . $money((int) $invoice['tax_total'] - (int) ($invoice['tax2_total'] ?? 0)) . '</b>

@@ -425,6 +425,13 @@ function pg_order_stock_put_back($order_id, $source, $note = '', array $sent = a
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_put_back_note.php');
     $mark = pg_stock_put_back_mark();
 
+    // Units a return of the order already said where they went stay there.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+
+    foreach (pg_return_stock_settled(array($order_id)) as $item_id => $units) {
+        $sent[$item_id] = max($units, isset($sent[$item_id]) ? (int) $sent[$item_id] : 0);
+    }
+
     foreach ($items as $item) {
         $quantity = max(1, (int) $item['quantity']);
 
@@ -468,7 +475,8 @@ function pg_order_stock_put_back($order_id, $source, $note = '', array $sent = a
  *
  * @param array $rows list of ['inventory', 'stock_taken', 'asked'], a plain
  *                    line or a bundle component (asked: per bundle ×
- *                    the line's quantity)
+ *                    the line's quantity), with each and settled (units of
+ *                    the line a return already said where they went)
  * @return int
  */
 function pg_order_stock_put_back_preview(array $rows)
@@ -480,7 +488,7 @@ function pg_order_stock_put_back_preview(array $rows)
             continue;
         }
 
-        $units += pg_stock_taken_put_back($row['stock_taken'] ?? null, $row['asked'] ?? 0);
+        $units += pg_stock_put_back_here(pg_stock_taken_put_back($row['stock_taken'] ?? null, $row['asked'] ?? 0), $row['each'] ?? 1, $row['settled'] ?? 0);
     }
 
     return $units;
@@ -532,8 +540,9 @@ function pg_orders_stock_put_back_units(array $order_ids)
  * The rows pg_order_stock_put_back_preview() counts, by order.
  *
  * @param int[] $order_ids whole numbers above 0
- * @return array order id => rows, each also with item (the order line's id)
- *               and each (units of the product in one unit of the line)
+ * @return array order id => rows, each also with item (the order line's id),
+ *               each (units of the product in one unit of the line) and
+ *               settled (pg_return_stock_settled())
  */
 function pg_orders_stock_put_back_rows(array $order_ids)
 {
@@ -568,9 +577,12 @@ function pg_orders_stock_put_back_rows(array $order_ids)
     }
 
     $rows = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+    $settled = pg_return_stock_settled($order_ids);
 
     foreach ($items as $item) {
         $quantity = max(1, (int) $item['quantity']);
+        $away = $settled[(int) $item['id']] ?? 0;
 
         if (isset($components[(int) $item['id']])) {
             foreach ($components[(int) $item['id']] as $component) {
@@ -580,12 +592,13 @@ function pg_orders_stock_put_back_rows(array $order_ids)
                     'inventory'   => $component['inventory'],
                     'stock_taken' => $component['stock_taken'],
                     'asked'       => max(1, (int) $component['quantity']) * $quantity,
+                    'settled'     => $away,
                 );
             }
             continue;
         }
 
-        $rows[(int) $item['order_id']][] = array('item' => (int) $item['id'], 'each' => 1, 'inventory' => pg_stock_row_moves_stock($item['inventory'], $item['bundle']) ? '1' : '0', 'stock_taken' => $item['stock_taken'], 'asked' => $quantity);
+        $rows[(int) $item['order_id']][] = array('item' => (int) $item['id'], 'each' => 1, 'inventory' => pg_stock_row_moves_stock($item['inventory'], $item['bundle']) ? '1' : '0', 'stock_taken' => $item['stock_taken'], 'asked' => $quantity, 'settled' => $away);
     }
 
     return $rows;

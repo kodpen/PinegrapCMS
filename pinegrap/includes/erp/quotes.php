@@ -919,7 +919,7 @@ function erp_quote_mail_send($quote_id, $to, $subject, $message, $user_id, $link
 
     // The page the link opens speaks the mail's language too.
     if ($link_url !== '') {
-        $link_url = pg_tr_script_url($link_url, pg_tr_request_language($language));
+        $link_url = erp_quote_link_for_account($link_url, (int) $quote['account_id']);
     }
 
     $body = erp_outsider_lang($language, function () use ($quote, $message, $sender, $link_url) {

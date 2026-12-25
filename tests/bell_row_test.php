@@ -89,6 +89,7 @@ function test_bell_row_module_of_every_known_action()
 		'launch_answer'    => 'system',
 		'goal_reached'     => 'system',
 		'webhook_scope'    => 'system',
+		'webhook_owner'    => 'system',
 		'tax_rate_change'  => 'system',
 		'zone_whole_country' => 'system',
 		'base_currency_moved' => 'system',

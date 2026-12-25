@@ -172,17 +172,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
 $order_date_str = $order_date_ts > 0 ? pg_short_time_text($order_date_ts) : '';
 
 // Billing one-liner blocks
-$billing_name = trim((string)$order['billing_first_name'] . ' ' . (string)$order['billing_last_name']);
-$billing_lines = array_filter(array(
-    $billing_name,
-    (string)$order['billing_company'],
-    (string)$order['billing_address_1'],
-    (string)$order['billing_address_2'],
-    implode(' ', pg_legal_document_city_line($order['billing_zip_code'], '', $order['billing_city'], $order['billing_state'])),
-    pg_order_view_country($order['billing_country']),
-    (string)$order['billing_phone_number'],
-    (string)$order['billing_email_address'],
-));
+$billing_lines = array_merge(
+    pg_address_lines(array('salutation' => '', 'country_label' => pg_order_view_country($order['billing_country'])) + pg_address_of($order, 'billing_')),
+    array_filter(array((string)$order['billing_phone_number'], (string)$order['billing_email_address']), 'strlen')
+);
 
 // The state the order page shows: an unpaid order awaits its payment.
 $order_state = pg_order_customer_state_of($order);

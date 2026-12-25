@@ -440,7 +440,8 @@ function pg_local_order_line_errors($lines, $contents = null)
         }
     }
 
-    return $line_errors;
+    // The limits of the pre-orders among them, which the lines share.
+    return $line_errors + pg_preorder_line_errors($lines);
 }
 
 /**
