@@ -4,8 +4,8 @@ description: Why Application Access asked "Leave site?" after a new key (#19709)
 ---
 
 ## Why did Application Access ask before leaving after a new key?
-- The form keeper marks a changed form when it is sent; on the next page an error box means the save was refused and what was typed is still unsaved (`form-keeper.md`). The screen keeps an empty, hidden `.alert.theme-danger` for a later fault (`#d_hook_form_error`), and that box counted, so every save of the screen looked refused. The "I copied the token" tick was never the cause: it has no name, so the keeper does not count it.
-- Since #19709 a box counts only with text in it and outside `.d-none` / `[hidden]` (`tellsError()`, `showsError()` in `assets/js/pg_form_keeper.js`). Other screens with such a box (campaign send, Add Design File, product screen, two-step verification) get the same.
+- The form keeper marks a changed form when it is sent; on the next page an error box means the save was refused and what was typed in that form is still unsaved (`form-keeper-refused-form.md`). The screen keeps an empty, hidden `.alert.theme-danger` for a later fault (`#d_hook_form_error`), and that box counted, so every save of the screen looked refused. The "I copied the token" tick was never the cause: it has no name, so the keeper does not count it.
+- Since #19709 a box counts only with text in it and outside `.d-none` / `[hidden]` (`tellsError()`, `errors()` in `assets/js/pg_form_keeper.js`). Other screens with such a box (campaign send, Add Design File, product screen, two-step verification) get the same.
 
 ## A page reports a fault, but the form was stored. What then?
 - Print `data-pg-form-saved` on the part that shows the result: no form is marked as refused then. The window with an application's new token carries it (`includes/api/app_new_view.php`), as "Agent in a channel" can make the application and refuse only the agent.
@@ -21,4 +21,4 @@ description: Why Application Access asked "Leave site?" after a new key (#19709)
 
 Tests: `tests/form_keeper_test.php`.
 
-Related: docs/memory/ui/form-keeper.md, docs/memory/api/application-access-keys.md
+Related: docs/memory/ui/form-keeper.md, docs/memory/ui/form-keeper-refused-form.md, docs/memory/api/application-access-keys.md
