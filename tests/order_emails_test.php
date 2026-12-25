@@ -132,7 +132,7 @@ function test_order_emails_cancellation_total_currency()
 	pg_assert_same(false, strpos($send, 'BASE_CURRENCY_SYMBOL'), 'the total is not written with the base symbol');
 	pg_assert_true(strpos($send, 'pg_order_money($order') !== false, 'the total is written in the order\'s currency');
 
-	$select = order_emails_test_function('includes/fn/ecommerce.php', 'process_order_cancellation_locked');
+	$select = order_emails_test_function('includes/fn/ecommerce.php', 'pg_order_cancel_row');
 	pg_assert_true(strpos($select, 'charged_currency') !== false, 'the cancellation reads the order\'s currency');
 }
 

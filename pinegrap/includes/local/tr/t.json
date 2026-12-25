@@ -7480,7 +7480,6 @@
     "The order was marked as delivered again later, and the run of that delivery writes instead.": "Sipariş sonradan yeniden teslim edildi olarak işaretlendi; onun yerine o teslimatın çalışması yazar.",
     "The order was never completed.": "Sipariş hiç tamamlanmamış.",
     "The order was not cancelled. Cancel it on its own screen, which asks you to confirm.": "Sipariş iptal edilmedi. Siparişi kendi ekranından iptal ediniz; ekran sizden onay ister.",
-    "The order was paid through a payment provider (refund by hand)": "Sipariş bir ödeme sağlayıcısıyla ödendi (geri ödeme elle)",
     "The order was sent.": "Sipariş gönderildi.",
     "The order will be deleted.": "Sipariş silinecek.",
     "The order's customer, the form's sender, the booking's guest or the e-mail's sender. Marketing goes only to a person who agreed to marketing e-mail, with an unsubscribe link; otherwise the box sends nothing and the run says why.": "Siparişin müşterisi, formu gönderen, rezervasyonun konuğu ya da e-postayı gönderen. Pazarlama yalnızca pazarlama e-postasına izin veren kişiye, abonelikten çıkma bağlantısıyla gider; aksi halde kutu bir şey göndermez ve çalıştırma nedenini söyler.",

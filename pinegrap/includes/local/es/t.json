@@ -7381,7 +7381,6 @@
     "The order was marked as delivered again later, and the run of that delivery writes instead.": "El pedido se marcó de nuevo como entregado más tarde, y escribe en su lugar la ejecución de esa entrega.",
     "The order was never completed.": "El pedido nunca se completó.",
     "The order was not cancelled. Cancel it on its own screen, which asks you to confirm.": "El pedido no se canceló. Cancélelo en su propia pantalla, que le pide confirmación.",
-    "The order was paid through a payment provider (refund by hand)": "El pedido se pagó a través de un proveedor de pagos (reembolso a mano)",
     "The order was sent.": "Se envió el pedido.",
     "The order will be deleted.": "Se eliminará el pedido.",
     "The order's customer, the form's sender, the booking's guest or the e-mail's sender. Marketing goes only to a person who agreed to marketing e-mail, with an unsubscribe link; otherwise the box sends nothing and the run says why.": "El cliente del pedido, el remitente del formulario, el huésped de la reserva o el remitente del correo. El marketing solo va a una persona que aceptó recibir correos de marketing, con un enlace para darse de baja; de lo contrario, el cuadro no envía nada y la ejecución dice por qué.",
