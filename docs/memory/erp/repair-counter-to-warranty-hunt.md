@@ -24,6 +24,6 @@ description: Second bug hunt of a repair workshop with a shop (2026-12-24, #2025
 ## What was left?
 - Fixed by #20195: the quote page's date form, "The earlier guest link no longer works" after a first e-mail, "−0.00" beside Discount.
 - Submitted Forms finds a phone number only as typed (`ui/phone-search-places.md`, on purpose).
-- Asked of the coordinator: no way to decline or ask on the quote's page; no paper for an advance; a request staff typed in belongs to them and makes no contact; "no cost known" on labour.
+- Asked of the coordinator: no way to decline or ask on the quote's page; no paper for an advance; a request staff typed in belongs to them and makes no contact; "no cost known" on labour (since answered: `erp-profit-service-without-cost.md`).
 
 Related: docs/memory/erp/repair-workshop-hunt.md, docs/memory/erp/erp-quotes-hunt.md, docs/memory/commerce/counter-sale-overview.md
