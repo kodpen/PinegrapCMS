@@ -11261,6 +11261,8 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
     // Ids are final now, including the ones invented above, so a label that
     // names nothing can be pointed at the control beside it.
     pg_cf_link_labels($tree_decoded);
+    // A hint under a control is read with it.
+    pg_cf_link_hints($tree_decoded);
     // A control set to offer articles (_cf.suggest_folder) asks
     // article_suggest.php as the visitor types; not in an e-mail, the SEO
     // pass or the editor's Preview. A form without one costs one strpos().

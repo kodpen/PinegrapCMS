@@ -3278,6 +3278,101 @@ function pg_cf_link_labels(&$tree)
 }
 
 /**
+ * Give every hint to the control it stands under.
+ *
+ * A hint is a text with the class `form-text` beside a control. Seen, it
+ * belongs to the field; a screen reader reads it with the field only when the
+ * control names it in aria-describedby, which a design seldom writes. The
+ * control is the one the hint's element holds; over several, a fieldset (a
+ * radio group, a table question) takes the hint itself, and any other element
+ * is left alone: whose hint it is would be a guess. A hint without an id gets
+ * one, a control keeps what it named before. After pg_cf_link_labels(), when
+ * the ids are final.
+ */
+function pg_cf_link_hints(&$tree)
+{
+    $class_of = function ($n) {
+        return ' ' . (is_array($n) ? trim((string) ($n['props']['cssClass'] ?? '')) : '') . ' ';
+    };
+    $id_of = function ($n, $attrs) {
+        $id = trim((string) ($n['props']['id'] ?? ''));
+
+        return ($id !== '') ? $id : trim((string) ($attrs['id'] ?? ''));
+    };
+    // The controls an element holds, as paths of child indexes from it.
+    $controls = function ($node, $path) use (&$controls) {
+        $tag = ((($node['type'] ?? '') === 'semantic') && isset($node['props']['tag'])) ? strtolower((string) $node['props']['tag']) : '';
+
+        if (in_array($tag, array('input', 'select', 'textarea'), true)) {
+            $type = strtolower((string) (_pg_cf_node_attrs($node)['type'] ?? ''));
+
+            return in_array($type, array('hidden', 'submit', 'reset', 'button', 'image'), true) ? array() : array($path);
+        }
+
+        $out = array();
+
+        foreach ((isset($node['children']) && is_array($node['children'])) ? $node['children'] : array() as $i => $child) {
+            if (is_array($child)) $out = array_merge($out, $controls($child, array_merge($path, array($i))));
+        }
+
+        return $out;
+    };
+    $describe = function (&$node, $ids) {
+        $named = preg_split('/\s+/', trim((string) (_pg_cf_node_attrs($node)['aria-describedby'] ?? '')), -1, PREG_SPLIT_NO_EMPTY);
+        $all = array_merge($named, array_diff($ids, $named));
+
+        if ($all !== $named) _pg_form_node_set_attr($node, 'aria-describedby', implode(' ', $all));
+    };
+    $walk = function (&$node) use (&$walk, $class_of, $id_of, $controls, $describe) {
+        if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) return;
+
+        $hints = array();
+        foreach ($node['children'] as $i => $child) {
+            if (strpos($class_of($child), ' form-text ') !== false) $hints[] = $i;
+        }
+
+        if ($hints) {
+            $found = $controls($node, array());
+            $group = (($node['type'] ?? '') === 'semantic') && (strtolower((string) ($node['props']['tag'] ?? '')) === 'fieldset');
+            $base = '';
+
+            if (count($found) === 1) {
+                $control = &_pg_form_node_at($node, $found[0]);
+                $base = $id_of($control, _pg_cf_node_attrs($control));
+            } elseif ((count($found) > 1) && $group) {
+                $control = &$node;
+                $first = &_pg_form_node_at($node, $found[0]);
+                $base = $id_of($first, _pg_cf_node_attrs($first));
+                unset($first);
+            }
+
+            if ($base !== '') {
+                $ids = array();
+
+                foreach ($hints as $n => $i) {
+                    $id = $id_of($node['children'][$i], _pg_cf_node_attrs($node['children'][$i]));
+
+                    if ($id === '') {
+                        $id = $base . '-hint' . (($n > 0) ? '-' . ($n + 1) : '');
+                        $node['children'][$i]['props']['id'] = $id;
+                    }
+
+                    $ids[] = $id;
+                }
+
+                $describe($control, $ids);
+            }
+
+            unset($control);
+        }
+
+        foreach ($node['children'] as &$child) { $walk($child); }
+        unset($child);
+    };
+    $walk($tree);
+}
+
+/**
  * Resolve every control of a designed form against the page's field rows.
  *
  * custom_form.php addresses fields by their numeric row id ($_POST[<id>]), so

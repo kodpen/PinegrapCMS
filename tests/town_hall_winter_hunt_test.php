@@ -148,3 +148,63 @@ function test_town_hall_paid_fee_prints_in_the_page_words()
 		pg_assert_contains('pg_form_standard_shown(', file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file);
 	}
 }
+
+function town_hall_node($tag, $class, $attrs = array(), $children = array(), $id = '')
+{
+	$list = array();
+
+	foreach ($attrs as $name => $value) {
+		$list[] = array('name' => $name, 'value' => $value);
+	}
+
+	return array('type' => 'semantic', 'props' => array('tag' => $tag, 'id' => $id, 'cssClass' => $class, '_attrs' => $list), 'children' => $children);
+}
+
+/**
+ * A hint under a field is read with the field.
+ */
+function test_town_hall_hint_is_named_by_its_control()
+{
+	$hint = array('type' => 'content', 'props' => array('contentType' => 'paragraph', 'cssClass' => 'small form-text', 'text' => 'Where exactly?'), 'children' => array());
+	$named = $hint;
+	$named['props']['id'] = 'place-help';
+	$described = function ($node) {
+		$attrs = _pg_cf_node_attrs($node);
+
+		return $attrs['aria-describedby'] ?? '';
+	};
+
+	$tree = array('type' => 'root', 'props' => array(), 'children' => array(
+		// A hint with an id, one without, a box in a group, an error first.
+		town_hall_node('div', 'mb-3', array(), array(town_hall_node('textarea', '', array(), array(), 'place'), $named)),
+		town_hall_node('div', 'mb-3', array(), array(town_hall_node('input', '', array('type' => 'text'), array(), 'since'), $hint)),
+		town_hall_node('div', 'mb-3', array(), array(
+			town_hall_node('div', 'input-group', array(), array(
+				town_hall_node('input', '', array('type' => 'email', 'aria-describedby' => 'mail-feedback'), array(), 'mail'),
+				town_hall_node('input', '', array('type' => 'submit'), array(), 'send'),
+			)), $hint)),
+		// Several controls: the group takes it; a plain box does not guess.
+		town_hall_node('fieldset', '', array(), array(
+			town_hall_node('input', '', array('type' => 'radio'), array(), 'by-1'),
+			town_hall_node('input', '', array('type' => 'radio'), array(), 'by-2'), $hint)),
+		town_hall_node('div', 'row', array(), array(
+			town_hall_node('input', '', array('type' => 'text'), array(), 'a'),
+			town_hall_node('input', '', array('type' => 'text'), array(), 'b'), $hint)),
+	));
+
+	pg_cf_link_hints($tree);
+	$once = $tree;
+	pg_cf_link_hints($tree);
+	pg_assert_same($once, $tree, 'a second pass changes nothing');
+
+	$rows = $tree['children'];
+	pg_assert_same('place-help', $described($rows[0]['children'][0]));
+	pg_assert_same('since-hint', $described($rows[1]['children'][0]));
+	pg_assert_same('since-hint', $rows[1]['children'][1]['props']['id']);
+	pg_assert_same('mail-feedback mail-hint', $described($rows[2]['children'][0]['children'][0]));
+	pg_assert_same('by-1-hint', $described($rows[3]));
+	pg_assert_same('', $described($rows[3]['children'][0]));
+	pg_assert_same('', $described($rows[4]['children'][0]));
+	pg_assert_same('', $described($rows[4]['children'][1]));
+	pg_assert_contains('pg_cf_link_hints($tree_decoded);', file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php'));
+}
