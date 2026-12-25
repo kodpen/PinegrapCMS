@@ -527,7 +527,7 @@ function erp_import_step_result($outcome)
 
 // Every field of the steps but the mapping is one value. One posted as an
 // array counts as not given: (string) read it as "Array" with a notice.
-pg_request_single_values(array('step', 'default_kind', 'import_token', 'duplicate_mode', 'submit_recheck', 'submit_run'));
+pg_request_single_values(array('step', 'default_kind', 'import_token', 'duplicate_mode', 'submit_recheck', 'submit_run', 'encoding'));
 
 // The form uploads one file; a multi-file post (file[]=) is no file. Its
 // array name and error reached the string checks below with "Array to

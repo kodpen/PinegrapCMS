@@ -41,7 +41,7 @@ if ($_POST) {
 
     // The till is one value. One posted as an array counts as not given:
     // (int) read it as till 1 and took the statement in there.
-    pg_request_single_values(array('cash_account_id'));
+    pg_request_single_values(array('cash_account_id', 'encoding'));
 
     // A refused file comes back with the bank account still chosen; without
     // it the select fell back to the first account.
