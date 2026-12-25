@@ -222,7 +222,7 @@ function account_blocks_test_subscriptions_as_development_printed($rows, $action
 
 		$html .= '<div class="list-group-item">'
 			. '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2">'
-			. '<span class="fw-semibold">' . h((string) $row['product_name']) . '</span>'
+			. '<span class="fw-semibold text-break">' . h((string) $row['product_name']) . '</span>'
 			. '<span>' . h(trim(pg_format_number($amount / 100, 2) . ' ' . (string) $row['currency'])) . '</span>'
 			. '</div>'
 			. '<div class="small text-body-secondary">'

@@ -57065,7 +57065,7 @@ const StyleDesigner = (function () {
         if (section === 'subscriptions') {
             var sub = _sdPartEl('div', 'list-group-item', _sdT('Subscription'), {}, [
                 _sdPartEl('div', 'd-flex flex-wrap justify-content-between align-items-center gap-2', _sdT('Heading'), {}, [
-                    bound('span', 'fw-semibold', _sdT('Product'), '__subscription_product'),
+                    bound('span', 'fw-semibold text-break', _sdT('Product'), '__subscription_product'),
                     bound('span', '', _sdT('Amount'), '__subscription_amount')
                 ]),
                 _sdPartEl('div', 'small text-body-secondary', _sdT('Details'), {},
@@ -57447,7 +57447,7 @@ const StyleDesigner = (function () {
         return '<div class="list-group pg-sw-subscriptions">' + view.map(function (r) {
             var html = '<div class="list-group-item">'
                 + '<div class="d-flex flex-wrap justify-content-between align-items-center gap-2">'
-                + '<span class="fw-semibold">' + esc(r.product) + '</span>'
+                + '<span class="fw-semibold text-break">' + esc(r.product) + '</span>'
                 + '<span>' + esc(r.amount) + '</span>'
                 + '</div>'
                 + '<div class="small text-body-secondary">'

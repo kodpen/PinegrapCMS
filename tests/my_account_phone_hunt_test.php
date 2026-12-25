@@ -59,3 +59,13 @@ function test_my_account_phone_long_word_breaks_right_to_left()
 {
 	pg_assert_same(1, preg_match('/^\.text-break \{\s*overflow-wrap: anywhere;/m', _test_maph_source('assets/css/pg_rtl.css')));
 }
+
+// A subscription's product name without a space pushed the page to twice a
+// phone's width.
+function test_my_account_phone_subscription_name_breaks()
+{
+	$view = array(array('product' => 'X', 'amount' => '1', 'tone' => 'success', 'status_label' => 'Active', 'next' => '', 'price' => '',
+		'card' => '', 'event' => '', 'address' => '', 'address_note' => '', 'confirm_url' => '', 'actions_html' => ''));
+	pg_assert_contains('<span class="fw-semibold text-break">X</span>', pg_subscription_customer_view_html($view));
+	pg_assert_contains('"fw-semibold text-break"', json_encode(pg_acct_part('subscriptions')));
+}

@@ -2595,7 +2595,7 @@ function pg_acct_part($section)
     if ($section === 'subscriptions') {
         $item = pg_sw_part_el('div', 'list-group-item', lang('Subscription'), array(), array(
             pg_sw_part_el('div', 'd-flex flex-wrap justify-content-between align-items-center gap-2', lang('Heading'), array(), array(
-                $bound('span', 'fw-semibold', lang('Product'), '__subscription_product'),
+                $bound('span', 'fw-semibold text-break', lang('Product'), '__subscription_product'),
                 $bound('span', '', lang('Amount'), '__subscription_amount'),
             )),
             pg_sw_part_el('div', 'small text-body-secondary', lang('Details'), array(), array_merge(
