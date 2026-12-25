@@ -17,7 +17,9 @@ module: catalog_reach
 ## What of a page in Drafts or the Recycle Bin?
 - It counts in the folder it came from, a page in a binned folder by the access that folder had: what only a private page lists stays closed, what an open page listed stays open, also beside a private page that lists the same. Architect (2026-12-25): a doubt is settled towards closed.
 - It ends when the page is erased, made open, or the group is taken off it. A page whose old folder is not known or is erased counts as closed.
-- A draft that no revision shows in the folder it is meant for (`pg_catalog_reach_was_in()`) opens nothing. The product feeds leave every page off the site out.
+- A draft that no revision shows in the folder it is meant for (`pg_catalog_reach_was_in()`) opens nothing, also one that was open but has no revision. The product feeds leave every page off the site out.
+- An open page that listed the whole catalog and was put away keeps everything open until it is erased.
+- The bin's daily purge does not raise the generation: its effect shows after an hour at most.
 
 ## Which doors ask?
 - One rule, `pg_catalog_group_closed()` and `pg_catalog_closed_products()` in `includes/fn/catalog_reach.php`, loaded by each door where it is needed, never by `functions.php`.
