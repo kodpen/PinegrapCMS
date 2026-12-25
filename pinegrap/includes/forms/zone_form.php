@@ -516,7 +516,7 @@ function pg_zone_form_selected_count($items, $selected_ids)
  *                                'products', 'methods' (the zone's users)
  * @return string  HTML
  */
-function pg_zone_form_cards($values, $country_options, $state_options, $errors = array(), $summary = array())
+function pg_zone_form_cards($values, $country_options, $state_options, $errors = array(), $summary = array(), $states_hint = '')
 {
     $name_error = isset($errors['name']) ? (string) $errors['name'] : '';
     $name_class = ($name_error !== '') ? ' is-invalid' : '';
@@ -611,7 +611,7 @@ function pg_zone_form_cards($values, $country_options, $state_options, $errors =
                                 <div class="card-body pt-0">
                                     <label for="allowed_states" class="form-label mt-3">' . lang('Allowed States') . '</label>
                                     <select data-pg-combobox class="form-control w-100" data-placeholder="' . lang('Click to select state(s)') . '" id="allowed_states" name="allowed_states[]" multiple="multiple" aria-describedby="allowed_states_help">' . $state_options . '</select>
-                                    <div class="form-text" id="allowed_states_help">' . h(pg_zone_form_states_help()) . '</div>
+                                    <div class="form-text" id="allowed_states_help">' . h(pg_zone_form_states_help()) . '</div>' . $states_hint . '
                                 </div>
                             </div>' . pg_fields_script() . '
                         </div>

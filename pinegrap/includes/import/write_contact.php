@@ -12,7 +12,9 @@
  *   line (source "import") records it, granted or refused, as exported. Null
  *   where the export has no such column or it was left out: nobody was asked,
  *   so the contact starts not subscribed with the mark that says so
- *   (contact_unasked.php) and no line is written.
+ *   (contact_unasked.php) and no line is written. An address that refused
+ *   before (pg_marketing_refused_before()) comes in opted out, with no line
+ *   either, and is counted for the report.
  * - sms_opt_in is the same answer for marketing SMS: true, false, or null for
  *   none. The consent log is its only record (channel "sms"), so it needs a
  *   mobile number; the answers without one are counted for the report.
@@ -36,6 +38,8 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketing_refusal.php');
 
 /**
  * The contacts columns an item may fill.
@@ -200,8 +204,8 @@ function pg_import_precheck_contact($item)
  * A yes needs a number a message can go to, read as an SMS campaign reads it
  * (the contact's country, else the site's). A no is kept for any number
  * written, since a refusal is found by every form the number can have. A yes
- * does not lift a no the person gave on this site before: the campaign then
- * finds no yes for the new contact.
+ * does not lift a no given before (pg_marketing_refused_before()): the
+ * campaign then finds no yes for the new contact.
  *
  * @param bool|null            $answer     the row's sms_opt_in
  * @param array<string,string> $values     pg_import_contact_values()
@@ -221,12 +225,8 @@ function pg_import_contact_sms_record($answer, $values, $contact_id)
         return 'no_number';
     }
 
-    if ($answer && ($values['email_address'] !== '')) {
-        $current = pg_consent_log_current(pg_consent_log_rows(array('email' => $values['email_address'])));
-
-        if (($current['sms:marketing']['status'] ?? '') === 'refused') {
-            return 'refused';
-        }
+    if ($answer && pg_marketing_refused_before($values['email_address'], 'sms', true)) {
+        return 'refused';
     }
 
     pg_consent_log_record(array(
@@ -291,6 +291,9 @@ function pg_import_write_contact($item, $import)
 
     $asked = isset($data['opt_in']);
     $opt_in = (!empty($data['opt_in']) && ($values['email_address'] !== '')) ? 1 : 0;
+    // Asked before the contact is written, so it is never opted in meanwhile.
+    $held = ($opt_in === 1) && pg_marketing_refused_before($values['email_address'], 'email', true);
+    $opt_in = $held ? 0 : $opt_in;
     $sets = array();
 
     foreach ($values as $column => $value) {
@@ -309,8 +312,9 @@ function pg_import_write_contact($item, $import)
     }
 
     // The answer the shop had, granted or refused, with the import as where
-    // it came from; no address of this request is recorded for it.
-    if ($asked && ($values['email_address'] !== '') && function_exists('pg_consent_log_record')) {
+    // it came from; no address of this request is recorded for it. A yes that
+    // was not taken is no new answer.
+    if ($asked && !$held && ($values['email_address'] !== '') && function_exists('pg_consent_log_record')) {
         pg_consent_log_record(array(
             'channel'    => 'email',
             'purpose'    => 'marketing',
@@ -346,8 +350,8 @@ function pg_import_write_contact($item, $import)
     return array(
         'result'  => 'made',
         'id'      => $contact_id,
-        'reason'  => ($sms_lost === 'refused') ? lang('This person has refused marketing SMS on this site, so the yes in the file was not taken.') : '',
-        'counted' => ($sms_lost === 'no_number') ? ($sms_answer ? 'sms_yes_lost' : 'sms_no_lost') : '',
+        'reason'  => '',
+        'counted' => trim(($held ? 'email_held ' : '') . (($sms_lost === 'refused') ? 'sms_held' : (($sms_lost === 'no_number') ? ($sms_answer ? 'sms_yes_lost' : 'sms_no_lost') : ''))),
     );
 }
 

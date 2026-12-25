@@ -176,6 +176,16 @@ function test_sales_reps_counter_sale_paid_by_offline_payment()
 		pg_assert_same(lang($word), pg_counter_sale_payment_pill($received, 1000, 'complete')[0], 'the list\'s pill of sale ' . $id);
 	}
 
+	// Paid at the till and not recorded, or only in part: the list, its search
+	// and the order screen ask the store, not the buyer.
+	$db->exec('UPDATE orders SET paid_at = 1798000000');
+	$words = $db->query('SELECT id, ' . $sql . ' AS word FROM orders ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR);
+	pg_assert_same(array(1 => 'to_record', 2 => 'to_record'), array_slice($words, 0, 2, true), 'the words of a sale paid at the till');
+	pg_assert_same(lang('Payment to record'), pg_counter_sale_payment_pill(0, 1000, 'complete', true)[0]);
+	pg_assert_same(lang('Payment to record'), pg_counter_sale_payment_pill(400, 1000, 'complete', true)[0]);
+	pg_assert_same(null, pg_counter_sale_payment_pill(1000, 1000, 'complete', true), 'recorded in full');
+
 	$source = pg_test_function_source('pg_order_list_row_states');
+	pg_assert_contains("(int) (\$row['paid_at'] ?? 0) > 0)", $source, 'the list hands the stamp over');
 	pg_assert_true(strpos($source, "\$row['part_payment']") < strpos($source, '$owed = '), 'the counter sale\'s pill is laid over the transfer\'s');
 }

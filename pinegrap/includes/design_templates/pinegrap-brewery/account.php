@@ -432,6 +432,12 @@ $account_widgets = array(
                                 $link(lang('Taproom Events'), '{{page:events}}', 'btn btn-primary px-4'),
                                 $link(lang('The Taproom'), '{{page:taproom}}', 'btn btn-outline-primary px-4'),
                             ), 'p-4 rounded-4 border mb-4'),
+                        // The free times booked online: they are bookings, not
+                        // requests, so the lists of the requests leave them out.
+                        $heading('h2', lang('My Booked Times'), 'h5 fw-semibold mb-3', $show_when('has_bookings')),
+                        $el('div', 'mb-4', lang('My Booked Times'), array(
+                            $el('div', '', lang('Appointments'), array(), array('_bindings' => array('section' => 'bookings'))),
+                        ), $show_when('has_bookings')),
                         // The Beer Club term charged every quarter, with its
                         // way to stop it.
                         $heading('h2', lang('My Subscriptions'), 'h5 fw-semibold mb-3', $show_when('has_subscriptions')),

@@ -448,6 +448,12 @@ $account_widgets = array(
                                 $link(lang('My Private Viewings'), '{{page:my_viewings}}', 'btn btn-outline-primary px-4'),
                                 $link(lang('Book a Private Viewing'), '{{page:viewing}}', 'btn btn-outline-primary px-4'),
                             )),
+                        // The free times booked online: they are bookings, not
+                        // requests, so the lists of the requests leave them out.
+                        $heading('h2', lang('My Booked Times'), 'pgl-display h5 mb-3', $show_when('has_bookings')),
+                        $el('div', 'mb-4', lang('My Booked Times'), array(
+                            $el('div', '', lang('Appointments'), array(), array('_bindings' => array('section' => 'bookings'))),
+                        ), $show_when('has_bookings')),
                         $heading('h2', lang('My Orders'), 'pgl-display h5 mb-3', $show_when('has_orders')),
                         $el('div', 'mb-4', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),
                         $el('div', 'p-4 rounded bg-body-tertiary', lang('Inbox Card'), array(

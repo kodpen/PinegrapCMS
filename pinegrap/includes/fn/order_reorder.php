@@ -130,3 +130,65 @@ function pg_order_reorder_check()
 
     return $notices;
 }
+
+// Whether the prices of a placed order can be held against a new cart's: both
+// in one currency, and both with the tax inside or both without it. Pure but
+// for pg_order_amount_currency().
+function pg_order_reorder_prices_comparable($order, $cart_currency, $base, $include_tax)
+{
+    return (pg_order_amount_currency((array) $order, $base) === pg_order_currency_code(($cart_currency === '') ? $base : $cart_currency))
+        && ((bool) (int) ($order['prices_include_tax'] ?? 0) === (bool) $include_tax);
+}
+
+// The lines that came back at another price than they were ordered at: line
+// id => name, from, to. $lines hold line, name and old_price, $prices the new
+// lines' price by id. Two old lines that became one are told only when the
+// price is neither's. Pure.
+function pg_order_reorder_price_moves($lines, $prices)
+{
+    $moves = array();
+    $kept = array();
+
+    foreach ($lines as $line) {
+        $id = (int) $line['line'];
+
+        if (!isset($prices[$id])) {
+            continue;
+        }
+
+        if ((int) $prices[$id] === (int) $line['old_price']) {
+            $kept[$id] = true;
+        }
+
+        $moves[$id] = array('name' => (string) $line['name'], 'from' => (int) $line['old_price'], 'to' => (int) $prices[$id]);
+    }
+
+    return array_diff_key($moves, $kept);
+}
+
+// What the shopper reads about the prices that are not the old order's any
+// more, in the sentence an open cart says it with. The offers are weighed
+// first, so a quantity price or a campaign counts as the price. HTML.
+function pg_order_reorder_price_notices($order_id, $old_order, $lines)
+{
+    $market = pg_market_cart($order_id);
+    $base = defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '';
+
+    if (!$lines || !pg_order_reorder_prices_comparable($old_order, (string) ($market['code'] ?? ''), $base, pg_prices_include_tax())) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php');
+    update_order_item_prices();
+    apply_offers_to_cart();
+
+    $prices = array();
+
+    foreach ((array) db_items("SELECT id, price FROM order_items WHERE order_id = '" . (int) $order_id . "'") as $row) {
+        $prices[(int) $row['id']] = (int) $row['price'];
+    }
+
+    $moves = pg_order_reorder_price_moves($lines, $prices);
+
+    return $moves ? pg_cart_price_change_sentences($order_id, $moves) : array();
+}

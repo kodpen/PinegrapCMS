@@ -3041,7 +3041,9 @@ function pg_privacy_erase_live_links(array $scope, $now = null)
 /**
  * The after side of an erasure's audit line: the person token (under a name
  * the trail does not mask), the ids, and the rows of each table. No address
- * and no name. With records of a shared address left out also how many
+ * and no name. A person with several addresses has the tokens of the rest
+ * under others: an import asks for every address erased
+ * (pg_marketing_erased_tokens()). With records of a shared address left out also how many
  * (left) and the marks of those addresses: pg_privacy_address_kept() reads
  * them. Pure.
  *
@@ -3063,6 +3065,10 @@ function pg_privacy_erase_audit_entry(array $scope, array $tables, $left = 0, ar
 
     foreach ($tables as $table => $done) {
         $entry[($done['action'] === 'delete') ? 'deleted' : 'anonymised'][$table] = (int) $done['rows'];
+    }
+
+    if (count($scope['tokens']) > 1) {
+        $entry['others'] = array_values(array_slice($scope['tokens'], 1));
     }
 
     return $marks ? $entry + array('left' => (int) $left, 'marks' => array_values($marks)) : $entry;
@@ -3236,12 +3242,19 @@ function _pg_privacy_erase_apply_forms($where, array $fields, array $scope, $nam
         pg_submitted_form_mails_drop($form_ids);
     }
 
+    // Their unpaid fee orders go with them, and nobody is e-mailed.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_fee_delete.php');
+    $fees = pg_form_fee_delete_read($form_ids);
+
     foreach ($form_ids as $form_id) {
         pg_sfv_delete_views('submitted_form_id', $form_id);
         pg_comment_delete_record_thread($form_id);
     }
 
     _pg_privacy_erase_write('forms', $where, $fields, $name);
+
+    pg_form_fee_delete_apply($fees);
+    pg_form_fee_delete_results();
 }
 
 /**
