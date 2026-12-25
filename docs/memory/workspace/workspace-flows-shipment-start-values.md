@@ -1,6 +1,6 @@
 ---
 name: workspace-flows-shipment-start-values
-description: Values a flow started by "Order shipped" or "Order delivered" gives its e-mail: tracking, recipient_names (not in webhooks), ^^tracking_numbers^^; which shipping profile converts
+description: Values a flow started by "Order shipped" or "Order delivered" gives its e-mail: tracking, recipient_names (not in webhooks), ^^tracking_numbers^^; shipments with no number
 module: events, campaign_profile_flow
 ---
 
@@ -20,7 +20,14 @@ module: events, campaign_profile_flow
 - A new installation's own row is still not converted by itself: the installer marks the conversion before it adds the row, and a profile above the mark's highest id stays ([[core/campaign-profile-flow-switch]]).
 - One that uses `^^pickup_place^^` stays: no start gives the pickup place.
 
-## What does the flow not hear?
-- An address marked shipped with no tracking number: `update_order()` announces `order.shipped` for a new number only, while a profile's e-mail goes for every mark ([[commerce/order-ship-mark-hunt]]). A converted profile sends nothing for it.
+## What of an address shipped without a tracking number? (#20288)
+- The start box of "When an order is shipped" has "Also when no tracking number is entered": `untracked` in its config and rule, kept only when on. On in a flow made from a profile, in a quick flow and when the event is picked on the canvas; a box without the key hears a recorded number alone, as before.
+- The box says "tracked or not" or "only when tracked" (`trackingNote()` in `workspace_flow.js`), and so do the flow list and the conversion's dry run. On a card it stands on its own line, which the width would else cut off.
+- `update_order()` records such an address with `pg_event_record()` alone, its payload marked `untracked` (`pg_order_ship_flows_only()`): no webhook, SMS or WhatsApp, whose meaning is "a number was recorded". Only start boxes hear it (`ws_events_untracked()`): no waiting box, leave rule or watched channel.
+- Not for a marketplace order, whose customer the campaign does not write to either. The event with a number is announced for one, as it always was.
+- A save with a number and the mark starts the flow once. A number entered later starts it again, as the campaign's e-mail goes again.
+- GET /workspace/flow-choices says `untracked` for the event; flow-kinds lists the setting, else a patch could not set it (`ws_flow_ai_setting_keys()`).
+
+## Where does it differ from the campaign?
 - One event per address: an order's two addresses shipped in one save give two e-mails, each naming its own recipient; a profile sends one that names both.
-- Tests: `tests/workspace_flow_shipment_start_values_test.php`.
+- Tests: `tests/workspace_flow_shipment_start_values_test.php`, `tests/workspace_flow_shipment_untracked_test.php`, `tests/order_ship_mark_test.php`.

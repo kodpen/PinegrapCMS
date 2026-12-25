@@ -915,6 +915,15 @@
         return (people.length > 2) ? t('fl_people_more', people.slice(0, 2).join(', '), people.length - 2) : people.join(', ');
     }
 
+    // Whether a start on a shipment hears one without a tracking number too,
+    // in words; '' for every other box.
+    function trackingNote(node) {
+        var events = (node.kind === 'event') ? stepLists().events : null;
+        var info = events ? events.list[node.config.event] : null;
+
+        return (info && info.untracked) ? (node.config.untracked ? info.untracked.on : info.untracked.off) : '';
+    }
+
     function metaOf(node) {
         var config = node.config || {};
 
@@ -1051,7 +1060,8 @@
             var column = (events && events.list[config.event] && events.list[config.event].per_channel && config.status)
                 ? channelStages(config.channel_id).filter(function (stage) { return String(stage[0]) === String(config.status); })[0] : null;
 
-            return happening ? happening + (column ? ' · ' + column[1] : '') : t('fl_when_none');
+
+            return happening ? [happening, column ? column[1] : '', trackingNote(node)].filter(Boolean).join(' · ') : t('fl_when_none');
         }
 
         if (node.kind === 'lead') {
@@ -4601,13 +4611,25 @@
         var meta = metaOf(node);
         var missing = titleMissing(node);
         var titleNode = box.querySelector('.wsf-node-title');
+        var note = trackingNote(node);
+        var under = (title || missing) ? meta : '';
+        var heading = headingOf(node);
 
-        titleNode.textContent = headingOf(node);
+        // At the end of one line the card's width would cut the note off: it
+        // stands under the event, or first under a title of the box's own.
+        if (note) {
+            var happening = meta.slice(0, -(' · ' + note).length);
+
+            heading = title || happening;
+            under = title ? note + ' · ' + happening : note;
+        }
+
+        titleNode.textContent = heading;
         titleNode.classList.toggle('wsf-placeholder', missing);
-        box.querySelector('.wsf-node-meta').textContent = (title || missing) ? meta : '';
+        box.querySelector('.wsf-node-meta').textContent = under;
         // Each line is cut to the card's width: the tooltip holds them whole,
         // then the box's problems and warnings (markProblems()).
-        box.setAttribute('data-face', [t(kindOf(node).name), titleNode.textContent, (title || missing) ? meta : ''].filter(Boolean).join('\n'));
+        box.setAttribute('data-face', [t(kindOf(node).name), heading, under].filter(Boolean).join('\n'));
         boxTip(box);
         box.setAttribute('aria-label', boxLabel(t(kindOf(node).name), title || (missing ? t('fl_untitled_box') : ''), meta));
         paintMark(box, box.querySelector('.wsf-node-head'), node);
@@ -12130,6 +12152,14 @@
             config.page_id = 0;
             config.status = '';
             config.channel_id = 0;
+            delete config.untracked;
+
+            // On for a box that starts hearing shipments now; a box kept
+            // without the setting stays as it was.
+            if (events.list[config.event] && events.list[config.event].untracked) {
+                config.untracked = true;
+            }
+
             refreshNode(node);
             drawSettings();
         });
@@ -12165,6 +12195,23 @@
                 refreshNode(node);
             });
             box.appendChild(field(info.filter_label || t('fl_event_status'), status));
+        }
+
+        if (info.untracked) {
+            var untracked = el('input', 'pg-checkbox');
+
+            untracked.type = 'checkbox';
+            untracked.checked = !!config.untracked;
+            untracked.addEventListener('change', function () {
+                if (untracked.checked) {
+                    config.untracked = true;
+                } else {
+                    delete config.untracked;
+                }
+
+                refreshNode(node);
+            });
+            box.appendChild(field(info.untracked.label, untracked, info.untracked.help));
         }
 
         if (info.channel) {

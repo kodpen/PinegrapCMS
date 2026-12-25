@@ -75,6 +75,10 @@ function pg_profile_flow_start($profile)
         $start['page_id'] = $item;
     } elseif ($event === 'contact_group.joined') {
         $start['status'] = (string) $item;
+    } elseif ($event === 'order.shipped') {
+        // The profile's e-mail goes for every address marked shipped, with
+        // a tracking number or without one.
+        $start['untracked'] = true;
     } elseif ($event === 'calendar_event.reserved') {
         $condition = array('rule' => array('type' => 'value', 'ref' => '{{trigger.record_id}}', 'op' => 'eq', 'value' => (string) $item));
     }
@@ -605,6 +609,10 @@ function pg_profile_flow_box_line($node, $events = array())
         case 'event':
             $filter = ((int) $config['page_id'] > 0) ? ' · ' . lang(array('string' => 'form #{var:1}', 'vars' => (int) $config['page_id']))
                 : (($config['status'] !== '') ? ' · ' . lang(array('string' => 'contact group #{var:1}', 'vars' => $config['status'])) : '');
+
+            if ($config['event'] === 'order.shipped') {
+                $filter .= ' · ' . (!empty($config['untracked']) ? lang('tracked or not') : lang('only when tracked'));
+            }
 
             return lang(array('string' => 'When something happens: {var:1}', 'vars' => (string) ($events[$config['event']] ?? $config['event']))) . $filter;
 

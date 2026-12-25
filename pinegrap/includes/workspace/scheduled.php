@@ -1447,6 +1447,10 @@ function ws_scheduled_rule_input($viewer, $rule)
 
             $out = array('type' => 'event', 'event' => $event);
 
+            if (ws_flow_event_takes_untracked($event) && !empty($rule['untracked'])) {
+                $out['untracked'] = true;
+            }
+
             if ($info['filter'] === 'page') {
                 $page_id = max(0, (int) ($rule['page_id'] ?? 0));
 
@@ -2605,6 +2609,10 @@ function ws_scheduled_rule_text($viewer, $rule)
 
             $status = (string) ($rule['status'] ?? '');
             $text = (string) $info['when'];
+
+            if (ws_flow_event_takes_untracked($rule['event'])) {
+                $text .= ' · ' . (!empty($rule['untracked']) ? lang('tracked or not') : lang('only when tracked'));
+            }
 
             if ($status !== '') {
                 switch ($info['filter']) {
