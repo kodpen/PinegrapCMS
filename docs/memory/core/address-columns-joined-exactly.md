@@ -1,6 +1,6 @@
 ---
 name: address-columns-joined-exactly
-description: A query that puts two e-mail address columns together (booking groups, "sent no form", survey bookings, MailChimp opt-outs, campaign figures) compares them exactly through pg_email_address_columns_sql()
+description: A query that puts two e-mail address columns together (contact groups, surveys, MailChimp opt-outs, campaign figures) compares them exactly: pg_email_address_columns_sql()
 module: pasted_address
 ---
 
