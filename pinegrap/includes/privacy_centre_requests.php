@@ -91,7 +91,7 @@ if ($requests_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
                 'file'       => lang('The export file could not be written. Nothing was sent; try again.'),
                 'busy'       => lang('Another erasure is running now. Try again in a minute.'),
                 'unfinished' => lang('The erasure is not finished: the Answer tab says what is left.'),
-                'answer'     => lang('The person\'s data was erased, but the answer could not be sent. Finish the erasure to send it.'),
+                'answer'     => lang('The person\'s data was erased, but the answer could not be sent. Send it again from the Answer tab.'),
                 'choose'     => pg_privacy_people_none_text(),
             );
 
@@ -102,6 +102,22 @@ if ($requests_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
             if ($requests_sent === 'ok') {
                 unset($_SESSION['pg_privacy_request_people']);
                 $liveform->add_notice(($requests_request['kind'] === 'erasure') ? lang('The answer was sent and the person\'s data erased.') : lang('The answer was sent.'));
+            } else {
+                $liveform->add_error($requests_errors[$requests_sent] ?? lang('The request could not be saved.'));
+            }
+        } elseif ($requests_action === 'finish_unsent') {
+            $requests_sent = pg_privacy_request_send($requests_request, '', $requests_operator, false, pg_privacy_people_input($_POST), true);
+            $requests_errors = array(
+                'open'       => lang('This request is already closed.'),
+                'busy'       => lang('Another erasure is running now. Try again in a minute.'),
+                'refused'    => lang('Your role may not see this person\'s data: someone with a higher role answers this request.'),
+                'request'    => lang('This person has another open privacy request. Answer or refuse it first, then erase.'),
+                'unfinished' => lang('The erasure is not finished: the Answer tab says what is left.'),
+            );
+
+            if ($requests_sent === 'ok') {
+                unset($_SESSION['pg_privacy_request_people']);
+                $liveform->add_notice(lang('The request was closed without an answer; the address is no longer kept.'));
             } else {
                 $liveform->add_error($requests_errors[$requests_sent] ?? lang('The request could not be saved.'));
             }

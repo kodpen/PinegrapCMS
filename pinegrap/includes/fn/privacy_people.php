@@ -642,6 +642,14 @@ function pg_privacy_address_names(array $emails)
         if (isset($owners['email'], $owners['name']) && pg_schema_has($table, $owners['email'])) {
             $found = _pg_privacy_address_rows($table, $owners['email'], $emails);
 
+            // One whose person is erased names nobody.
+            if ($found && ($table === 'privacy_requests')) {
+                $held = pg_privacy_erase_held_requests();
+                $found = array_filter($found, function ($row) use ($held) {
+                    return !in_array((int) $row['id'], $held, true);
+                });
+            }
+
             if (isset($owners['where'])) {
                 $kept = array_flip(_pg_privacy_export_ids((array) db_values("SELECT id FROM `" . $table . "` WHERE " . $owners['where'] . " AND " . _pg_privacy_export_in('id', _pg_privacy_export_column($found, 'id') ?: array(0)))));
                 $found = array_filter($found, function ($row) use ($kept) {

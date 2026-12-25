@@ -557,6 +557,48 @@ function pg_privacy_request_save(array $request, array $input)
 }
 
 /**
+ * A request as others than who answers it read it: once the person is
+ * erased and the answer alone is missing, without the name, the address, the
+ * message and the answer's draft. Pure when the works are given.
+ *
+ * @param array           $row
+ * @param stdClass[]|null $works  pg_privacy_erase_left_works(), null to read
+ * @param string|null     $word   what stands for the name, null for the
+ *                                screens' word
+ * @return array
+ */
+function pg_privacy_request_held(array $row, $works = null, $word = null)
+{
+    if ((($row['kind'] ?? '') !== 'erasure') || (($row['status'] ?? '') !== 'open') || !in_array((int) $row['id'], pg_privacy_erase_held_requests($works), true)) {
+        return $row;
+    }
+
+    return array_intersect_key(array('name' => ($word === null) ? lang('Deleted customer') : $word, 'email' => '', 'message' => '', 'answer' => ''), $row) + $row;
+}
+
+/**
+ * What becomes of the answer of an erasure under way, said after what is
+ * left of it. Pure but for lang().
+ *
+ * @param stdClass $work
+ * @return string
+ */
+function pg_privacy_request_answer_state($work)
+{
+    if ($work->mailed) {
+        return lang('The answer has gone and is not sent again.');
+    }
+
+    if ($work->unsent) {
+        return lang('The request is closed without an answer.');
+    }
+
+    return pg_privacy_erase_answer_left($work)
+        ? lang('Send it again, or finish without the answer when the person cannot be reached: the address is then emptied.')
+        : lang('The answer goes when everything is erased.');
+}
+
+/**
  * Send the answer by e-mail and close the request. For an erasure the person
  * is erased first and the answer goes once every section has succeeded,
  * just before the request loses the address; then the answer is kept with
@@ -573,6 +615,8 @@ function pg_privacy_request_save(array $request, array $input)
  * @param bool   $refuse
  * @param array  $choice    who is meant when several people share the
  *                          address: people, address_only
+ * @param bool   $unsent    finish an erasure whose answer cannot reach the
+ *                          person: nothing is sent, the address goes
  * @return string  ok | open | unverified | empty | mail | choose (nobody is
  *                 ticked) | refused (the
  *                 erasure or the export was refused) | request (the person
@@ -581,9 +625,10 @@ function pg_privacy_request_save(array $request, array $input)
  *                 (the export could not be written) | busy (another erasure
  *                 runs) | unfinished (sections of the erasure are left) |
  *                 answer (the person is erased, the answer could not be
- *                 sent) | begun (an erasure under way is not refused)
+ *                 sent) | begun (an erasure under way is not refused) | save
+ *                 (done, but the request could not be closed)
  */
-function pg_privacy_request_send(array $request, $text, array $operator, $refuse = false, array $choice = array())
+function pg_privacy_request_send(array $request, $text, array $operator, $refuse = false, array $choice = array(), $unsent = false)
 {
     $input = pg_privacy_request_input($request, $choice);
     $text = trim((string) $text);
@@ -592,7 +637,7 @@ function pg_privacy_request_send(array $request, $text, array $operator, $refuse
         return 'open';
     }
 
-    if ($text === '') {
+    if (($text === '') && !$unsent) {
         return 'empty';
     }
 
@@ -614,9 +659,24 @@ function pg_privacy_request_send(array $request, $text, array $operator, $refuse
             return 'open';
         }
 
-        if ($refuse && (pg_privacy_erase_left_of_request((int) $request['id']) !== null)) {
+        if ($refuse && (pg_privacy_erase_left_answering((int) $request['id']) !== null)) {
             return 'begun';
         }
+    }
+
+    // Finishing without the answer is for a person who cannot be reached,
+    // once their data is erased.
+    $left = $erase ? pg_privacy_erase_left_of_request((int) $request['id']) : null;
+
+    if ($unsent && (($left === null) || (!$left->unsent && !pg_privacy_erase_answer_left($left)))) {
+        return 'unfinished';
+    }
+
+    $unsent = $unsent || (($left !== null) && $left->unsent);
+
+    // An answer that has gone is kept as it went, whatever is written now.
+    if (($left !== null) && $left->mailed && (trim((string) $request['answer']) !== '')) {
+        $text = (string) $request['answer'];
     }
 
     // The kinds without an export or an erasure of their own check here who
@@ -690,19 +750,35 @@ function pg_privacy_request_send(array $request, $text, array $operator, $refuse
     };
 
     // The person's other open erasure requests are answered by this one
-    // erasure; they are read first, as the erasure anonymises them.
+    // erasure; they are read first, as the erasure anonymises them, and those
+    // an earlier run found are known by their ids.
     $siblings = $erase ? pg_privacy_erase_sibling_erasures($dry['scope'] ?? pg_privacy_erase_scope($dry['found']), (int) $request['id']) : array();
+
+    foreach (($left !== null) ? array_diff($left->siblings, array_map('intval', array_column($siblings, 'id'))) : array() as $id) {
+        $sibling = pg_privacy_request_get($id);
+
+        if (($sibling !== null) && ($sibling['status'] === 'open')) {
+            $siblings[] = $sibling;
+        }
+    }
+
+    // The answer to an erasure is kept without the person it greets.
+    $kept = $unsent ? '' : mb_substr($erase ? pg_privacy_request_answer_kept($text, array_merge(array($request), $siblings), $erased_word) : $text, 0, 60000, 'UTF-8');
     $begun = $erase && ($dry['status'] === 'ok');
 
     if ($begun) {
+        $write = function ($answer) use ($request) {
+            return (db_q("UPDATE privacy_requests SET answer = ? WHERE id = ?", array($answer, (int) $request['id'])) !== false);
+        };
+
         // Kept while the erasure is under way: whoever finishes it sends
-        // what was written.
-        db_q("UPDATE privacy_requests SET answer = ? WHERE id = ?", array(mb_substr($text, 0, 60000, 'UTF-8'), (int) $request['id']));
-        $input += array('answer' => $send, 'language' => $language);
+        // what was written, and once it has gone, what is kept of it.
+        $write(($unsent || $dry['work']->mailed) ? $kept : mb_substr($text, 0, 60000, 'UTF-8'));
+        $input += array('answer' => $send, 'language' => $language, 'unsent' => $unsent, 'siblings' => array_column($siblings, 'id'), 'kept' => function () use ($write, $kept) { $write($kept); });
         $done = pg_privacy_erase($input, $operator, true, (int) $request['id']);
 
         if ($done['status'] !== 'ok') {
-            return ($done['work']->failed === array('answer')) ? 'answer' : 'unfinished';
+            return pg_privacy_erase_answer_left($done['work']) ? 'answer' : 'unfinished';
         }
     } elseif (!$send()) {
         if ($link !== null) {
@@ -712,22 +788,23 @@ function pg_privacy_request_send(array $request, $text, array $operator, $refuse
         return 'mail';
     }
 
-    // The answer to an erasure is kept without the person it greets.
-    if ($erase) {
-        $text = pg_privacy_request_answer_kept($text, array_merge(array($request), $siblings), $erased_word);
-    }
-
     $closed = array(
         'status'    => $refuse ? 'refused' : 'answered',
         'result'    => $refuse ? 'refused' : ($erase ? 'erased' : 'sent'),
-        'answer'    => mb_substr($text, 0, 60000, 'UTF-8'),
+        'answer'    => $kept,
         'closed_at' => time(),
     );
 
-    _pg_privacy_request_write($request, $closed, $refuse ? 'refuse' : 'answer');
-
+    // The request the erasure is finished from closes last: until then
+    // pressing again closes the others.
     foreach ($siblings as $sibling) {
-        _pg_privacy_request_write($sibling, $closed, 'answer');
+        if (!_pg_privacy_request_write($sibling, $closed, 'answer') && $begun) {
+            return 'save';
+        }
+    }
+
+    if (!_pg_privacy_request_write($request, $closed, $refuse ? 'refuse' : 'answer') && $begun) {
+        return 'save';
     }
 
     if ($begun) {
@@ -904,7 +981,7 @@ function pg_privacy_request_gather_lists($mode, array $raw, $own = 0)
         foreach ((isset($raw['tables']) && is_array($raw['tables'])) ? $raw['tables'] : array() as $key => $table) {
             // A copy of the name the software made and cleaned is no record
             // kept of the person.
-            if (in_array($key, array('site_log', 'product_audit', 'import_reports', 'webhook_queue', 'public_addresses', 'erp_bank_ledger', 'erp_bank_cash'), true)) {
+            if (in_array($key, array('site_log', 'product_audit', 'import_reports', 'webhook_queue', 'erp_bank_ledger', 'erp_bank_cash'), true)) {
                 continue;
             }
 
@@ -1453,7 +1530,7 @@ function pg_privacy_request_answer_pane(array $request, $gathered, $draft = '')
 
     // An erasure under way, and the sections that cannot run: said where the
     // answer is written, as the gather step is folded by then.
-    $left = (($work !== null) ? '<div class="alert theme-warning small py-3">' . h(pg_privacy_erase_left_text($work) . ' ' . (!$work->mailed ? lang('The answer goes when everything is erased.') : lang('The answer has gone and is not sent again.'))) . '</div>' : '')
+    $left = (($work !== null) ? '<div class="alert theme-warning small py-3">' . h(pg_privacy_erase_left_text($work) . ' ' . pg_privacy_request_answer_state($work)) . '</div>' : '')
         . pg_privacy_erase_cannot_html(is_array($gathered) && isset($gathered['work']) ? $gathered['work']->cannot : array(), 'small py-3') . $left;
     $number = is_array($gathered) ? ($gathered['people']['number'] ?? null) : null;
 
@@ -1658,19 +1735,21 @@ function pg_privacy_request_due_pill(array $row, $now)
  */
 function pg_privacy_request_list_cells(array $row, array $labels, $now, $works = array())
 {
-    $begun = pg_privacy_erase_left_of_request((int) $row['id'], $works);
+    $begun = pg_privacy_erase_left_answering((int) $row['id'], $works);
+    $unanswered = ($begun !== null) && pg_privacy_erase_answer_left($begun);
     $id = (int) $row['id'];
+    $row = pg_privacy_request_held($row, $works);
     $person = ($row['name'] !== '') ? $row['name'] : pg_privacy_shown_address($row['email'], 'words');
     $tones = array('open' => 'blue', 'answered' => 'teal', 'refused' => 'rose');
 
     return array(
-        'person'   => pg_list_cell('<a href="privacy_centre.php?view=requests&amp;request=' . $id . '">' . h($person) . '</a>' . (($row['name'] !== '') ? '<div class="pg-text-meta">' . h(pg_privacy_shown_address($row['email'], 'words')) . '</div>' : '')),
+        'person'   => pg_list_cell('<a href="privacy_centre.php?view=requests&amp;request=' . $id . '">' . h($person) . '</a>' . ((($row['name'] !== '') && ($row['email'] !== '')) ? '<div class="pg-text-meta">' . h(pg_privacy_shown_address($row['email'], 'words')) . '</div>' : '')),
         'kind'     => pg_list_cell(h($labels['kinds'][$row['kind']] ?? $row['kind'])),
         'received' => pg_list_table_when_cell((int) $row['received_at']),
         'due'      => pg_list_cell(pg_privacy_request_due_pill($row, $now), 'align-middle', array('data-pg-sort-value' => (int) $row['due_at'])),
         'handler'  => pg_list_cell(h((string) ($row['assigned_name'] ?? ''))),
         'status'   => pg_list_cell(($begun !== null)
-            ? '<span class="pg-pill pg-tone-amber">' . h(lang('Erasure not finished')) . '</span>' . ($begun->failed ? '<div class="pg-text-meta">' . h(pg_privacy_erase_section_names($begun->failed)) . '</div>' : '')
+            ? '<span class="pg-pill pg-tone-amber">' . h($unanswered ? lang('Answer not sent') : lang('Erasure not finished')) . '</span>' . (($begun->failed && !$unanswered) ? '<div class="pg-text-meta">' . h(pg_privacy_erase_section_names($begun->failed)) . '</div>' : '')
             : '<span class="pg-pill pg-tone-' . ($tones[$row['status']] ?? 'gray') . '">' . h($labels['statuses'][$row['status']] ?? $row['status']) . '</span>'),
         'result'   => pg_list_cell(h($labels['results'][$row['result']] ?? '')),
     );
@@ -1873,8 +1952,14 @@ function pg_privacy_request_drawer(array $request, array $labels, $now, $tab = '
         return ((int) $at > 0) ? h(get_absolute_time(array('timestamp' => (int) $at, 'format' => 'plain_text'))) : '–';
     };
 
+    // Of a person already erased the drawer says no name and no address but
+    // where the answer goes.
+    $works = pg_privacy_erase_left_works();
+    $shown = pg_privacy_request_held($request, $works);
+    $work = pg_privacy_erase_left_answering($id, $works);
+
     $facts = '<dl class="pg-kv mb-5">'
-        . '<dt>' . h(lang('E-mail address')) . '</dt><dd>' . h(pg_privacy_shown_address($request['email'], 'words')) . '</dd>'
+        . '<dt>' . h(lang('E-mail address')) . '</dt><dd>' . h(($shown !== $request) ? lang('Kept only to send the answer') : pg_privacy_shown_address($request['email'], 'words')) . '</dd>'
         . '<dt>' . h(lang('Came from')) . '</dt><dd>' . h($labels['sources'][$request['source']] ?? $request['source']) . '</dd>'
         . '<dt>' . h(lang('Proof of the address')) . '</dt><dd>' . h(pg_privacy_request_source_text((string) $request['source'], 'address', pg_privacy_request_account_proof($request))) . '</dd>'
         . '<dt>' . h(lang('Who asks')) . '</dt><dd>' . h(((int) $request['verified_at'] > 0) ? lang('Checked') : lang('Not checked yet')) . '</dd>'
@@ -1927,22 +2012,28 @@ function pg_privacy_request_drawer(array $request, array $labels, $now, $tab = '
     $steps = pg_privacy_request_answer_steps($request, $gathered);
     $erase = ($request['kind'] === 'erasure');
     $held = is_array($gathered) && in_array($gathered['status'] ?? '', array('request', 'link'), true);
-    $begun = $erase && (pg_privacy_erase_left_of_request($id) !== null);
+    $begun = $erase && ($work !== null);
+    $unanswered = $begun && ($work->request === $id) && pg_privacy_erase_answer_left($work);
+    $unreached = $unanswered
+        ? '<button type="submit" name="action" value="finish_unsent" class="pg-button pg-button-quiet" data-privacy-foot="answer" data-confirm-content="' . h(lang('Nothing is sent. The address is emptied and the request is closed. This cannot be undone.')) . '"' . ($answer ? '' : ' hidden') . '>' . h(lang('Finish without the answer')) . '</button>'
+        : '';
+    $warns = $unanswered ? lang('The answer is sent to the address in the request, then the request is closed.') : lang('The person\'s data is erased, then the answer is sent. This cannot be undone.');
 
     // An erasure under way is finished, no longer refused.
     $foot = $open
         ? ($begun ? '' : '<button type="submit" name="action" value="refuse" class="pg-button pg-button-danger" data-privacy-foot="request" data-confirm-content="' . h(lang('The reason is sent to the person and the request is closed.')) . '"' . ($answer ? ' hidden' : '') . '>' . h(lang('Refuse')) . '</button>')
+            . $unreached
             . '<span class="flex-grow-1"></span>'
             . '<button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Cancel')) . '</button>'
             . '<button type="submit" name="action" value="save" class="pg-button pg-button-fill" data-privacy-foot="request"' . ($answer ? ' hidden' : '') . '>' . h(lang('Save')) . '</button>'
             // While another open request or a live link holds the erasure,
             // "Erase and send" is not offered: Refuse stays on the Request tab.
             . ($held ? '' : '<button type="submit" name="action" value="send" class="pg-button ' . ($erase ? 'pg-button-danger' : 'pg-button-fill') . '" data-privacy-foot="answer"'
-                . ($erase ? ' data-confirm-content="' . h(lang('The person\'s data is erased, then the answer is sent. This cannot be undone.')) . '"' : '')
-                . ($steps['can_send'] ? '' : ' disabled') . ($answer ? '' : ' hidden') . '>' . h($begun ? lang('Finish the erasure') : ($erase ? lang('Erase and send') : lang('Send the answer'))) . '</button>')
+                . ($erase ? ' data-confirm-content="' . h($warns) . '"' : '')
+                . ($steps['can_send'] ? '' : ' disabled') . ($answer ? '' : ' hidden') . '>' . h($begun ? ($unanswered ? lang('Send again') : lang('Finish the erasure')) : ($erase ? lang('Erase and send') : lang('Send the answer'))) . '</button>')
         : '<span class="flex-grow-1"></span><button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Close')) . '</button>';
 
-    $person = ($request['name'] !== '') ? $request['name'] : pg_privacy_shown_address($request['email'], 'words');
+    $person = ($shown['name'] !== '') ? $shown['name'] : pg_privacy_shown_address($shown['email'], 'words');
     $head = h($labels['kinds'][$request['kind']] ?? $request['kind']) . ' ' . pg_privacy_request_due_pill($request, $now);
 
     return _pg_privacy_request_drawer_frame('privacy_request', $person, $head, $tabs . '</span>', $body, $foot, true, $messages);

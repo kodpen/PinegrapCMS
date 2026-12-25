@@ -4127,6 +4127,7 @@
     "Nothing is sent while the survey is off.": "Solange die Umfrage ausgeschaltet ist, wird nichts gesendet.",
     "Nothing is sent while this application has expired. Clear or move its expiry date first.": "Solange diese Anwendung abgelaufen ist, wird nichts gesendet. Löschen oder verschieben Sie zuerst ihr Ablaufdatum.",
     "Nothing is sent while this application is switched off. Turn it on first.": "Solange diese Anwendung ausgeschaltet ist, wird nichts gesendet. Schalten Sie sie zuerst ein.",
+    "Nothing is sent. The address is emptied and the request is closed. This cannot be undone.": "Es wird nichts gesendet. Die Adresse wird geleert und die Anfrage geschlossen. Dies kann nicht rückgängig gemacht werden.",
     "Nothing is set for {var}.": "Für {var} ist nichts festgelegt.",
     "Nothing is shared outside this channel.": "Nichts wird außerhalb dieses Kanals geteilt.",
     "Nothing is shared with you yet": "Noch nichts mit Ihnen geteilt",

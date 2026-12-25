@@ -3162,6 +3162,14 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
 
     $result['requests'] = pg_privacy_erase_open_requests($scope, $let_through);
 
+    // One begun from another request that is still open is finished there:
+    // its answer was written there.
+    if (($work->request > 0) && ($work->request !== (int) $let_through)) {
+        $asked = db_items("SELECT id, kind, status, received_at, due_at FROM privacy_requests WHERE (id = '" . $work->request . "') AND (status = 'open')");
+        $result['requests'] = array_merge($asked, $result['requests']);
+        $work->request = $asked ? $work->request : 0;
+    }
+
     if ($result['requests']) {
         $result['status'] = 'request';
 
@@ -3194,7 +3202,7 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     $result['coming'] = pg_privacy_coming($scope['public_addresses'], $scope, time());
     $result['erp_audit_left'] = $trail['left'];
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_names_left.php');
-    $result['names_left'] = pg_privacy_names_left($scope);
+    $result['names_left'] = pg_privacy_erase_names_left($work->names_left, pg_privacy_names_left($scope));
     $result['scope'] = $scope;
     $result['wtables'] = $scope['wtable_form_rows'];
     $result['threads'] = $scope['threads'];
@@ -3216,7 +3224,11 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     $work->steps = pg_privacy_erase_steps($scope, $marks);
 
     if ($apply && ($result['tables'] || $work->cannot || ($work->id !== ''))) {
-        pg_privacy_erase_start($work, $scope, $input, (int) ($operator['id'] ?? 0), $let_through);
+        // Done and said already, or said to be left and still so: no second
+        // line of the same.
+        $closing = $work->whole && !$work->owed;
+        $told = $work->told;
+        pg_privacy_erase_start($work, $scope, array('names_left' => $result['names_left']) + $input, (int) ($operator['id'] ?? 0), $let_through);
     }
 
     if (!$result['tables'] && !$work->cannot && ($work->id === '')) {
@@ -3228,7 +3240,10 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
         });
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/lone_box_people.php');
         pg_lone_box_forget($scope);
-        pg_audit('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, $result['tables'], $left, $marks, pg_privacy_names_left_entry($result['names_left'])), '');
+
+        if ($result['tables'] || !($work->whole ? $closing : $told)) {
+            pg_audit('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, $result['tables'], $left, $marks, pg_privacy_names_left_entry($result['names_left'])), '');
+        }
     }
 
     if ($apply && ($result['status'] === 'ok')) {
@@ -3447,6 +3462,11 @@ function pg_privacy_erase_audit_entry(array $scope, array $tables, $left = 0, ar
         $entry['finished'] = true;
     }
 
+    // Finished without the answer to the request that asked for it.
+    if (isset($scope['work']) && $scope['work']->unsent) {
+        $entry['answer'] = $scope['work']->sending ? 'not_known' : 'not_sent';
+    }
+
     return $marks ? $entry + array('left' => (int) $left, 'marks' => array_values($marks)) : $entry;
 }
 
@@ -3504,6 +3524,15 @@ function _pg_privacy_erase_apply_privacy_requests($where, array $fields, array $
 
     foreach (db_values("SELECT id FROM privacy_requests WHERE " . $where) as $id) {
         pg_privacy_link_delete((int) $id);
+    }
+
+    // The answer that has gone stays with its request, as it is kept: with
+    // no name and no address.
+    $answered = (isset($scope['work']) && $scope['work']->mailed) ? (int) $scope['work']->request : 0;
+
+    if ($answered > 0) {
+        _pg_privacy_erase_write('privacy_requests', '(' . $where . ") AND (id = '" . $answered . "')", array_diff_key($fields, array('answer' => '')), $name);
+        $where = '(' . $where . ") AND (id <> '" . $answered . "')";
     }
 
     _pg_privacy_erase_write('privacy_requests', $where, $fields, $name);

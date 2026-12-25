@@ -34,20 +34,26 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *                   (entry => rows of a section begun and not finished),
  *                   owed (entry => action, rows: no audit line says them
  *                   yet), failed (entries), roots (the sections the person is
- *                   found by have begun), mailed (the answer has gone), told
- *                   (a partial audit line is written), whole; and of
+ *                   found by have begun), sending (the answer was being sent
+ *                   when the last run ended), mailed (the answer has gone),
+ *                   unsent (it is finished without the answer), told
+ *                   (a partial audit line is written), whole, siblings (the
+ *                   person's other erasure requests, answered together),
+ *                   names_left (pg_privacy_names_left() of every run); and of
  *                   this run alone cannot (entries the dry run saw fail),
  *                   tried (entries it has called),
  *                   steps (entry => callable, run before the person's
  *                   contact and account go), answer (callable or null, run
- *                   before the person's requests lose their address)
+ *                   before the person's requests lose their address), kept
+ *                   (callable or null, run once the answer has gone)
  */
 function pg_privacy_erase_work(array $kept = array())
 {
     $work = new stdClass();
 
     foreach (array('id' => '', 'request' => 0, 'at' => 0, 'by' => 0, 'tokens' => array(), 'contact_ids' => array(), 'user_ids' => array(), 'choice' => array(), 'language' => '',
-        'ids' => array(), 'done' => array(), 'part' => array(), 'owed' => array(), 'failed' => array(), 'roots' => false, 'mailed' => false, 'told' => false, 'whole' => false) as $key => $empty) {
+        'ids' => array(), 'done' => array(), 'part' => array(), 'owed' => array(), 'failed' => array(), 'roots' => false, 'sending' => false, 'mailed' => false, 'unsent' => false, 'told' => false,
+        'whole' => false, 'siblings' => array(), 'names_left' => array()) as $key => $empty) {
         $value = array_key_exists($key, $kept) ? $kept[$key] : $empty;
         $work->$key = (gettype($value) === gettype($empty)) ? $value : $empty;
     }
@@ -56,6 +62,7 @@ function pg_privacy_erase_work(array $kept = array())
     $work->tried = array();
     $work->steps = array();
     $work->answer = null;
+    $work->kept = null;
 
     return $work;
 }
@@ -153,9 +160,10 @@ function pg_privacy_erase_guard($work, $key, callable $part, $apply = true)
 /**
  * Whether an entry with this mark may run now. The marked ones wait until
  * every section before them has succeeded, and stop at the first that does
- * not. Before the person's contact and account the closing steps run, which
- * need their address and number; before their requests the answer goes, which
- * needs the request's address.
+ * not. Before the first of them the closing steps run, which need the
+ * address and the numbers of the person's records; before their requests the
+ * answer goes, which needs the request's address. A request keeps its
+ * address until its answer has gone or is given up.
  *
  * @param stdClass $work
  * @param int      $mark  the entry's 'last', 0 for none
@@ -167,29 +175,39 @@ function pg_privacy_erase_goes($work, $mark)
         return true;
     }
 
-    if (!$work->failed && ($mark >= 3)) {
+    if (!$work->failed) {
         $steps = $work->steps;
         $work->steps = array();
 
         foreach ($steps as $step) {
             pg_privacy_erase_guard($work, $step[0], $step[1]);
         }
+    }
 
+    if ($mark >= 3) {
         $work->roots = $work->roots || !$work->failed;
     }
 
-    if (!$work->failed && ($mark >= 4) && ($work->answer !== null) && !$work->mailed) {
+    if (!$work->failed && ($mark >= 4) && ($work->request > 0) && !$work->mailed && !$work->unsent) {
         $sent = false;
         $answer = $work->answer;
+        $work->sending = $work->sending || ($answer !== null);
+        pg_privacy_erase_keep($work);
         pg_privacy_erase_guard($work, 'answer', function () use ($answer, &$sent) {
-            $sent = (bool) $answer();
+            $sent = ($answer !== null) && $answer();
         });
 
         if ($sent) {
             $work->mailed = true;
-            pg_privacy_erase_keep($work);
-        } elseif (!$work->failed) {
+        } elseif (!in_array('answer', $work->failed, true)) {
             $work->failed[] = 'answer';
+        }
+
+        $work->sending = $work->sending && ($answer === null);
+        pg_privacy_erase_keep($work);
+
+        if ($sent && ($work->kept !== null)) {
+            pg_privacy_erase_guard($work, 'privacy_requests', $work->kept);
         }
     }
 
@@ -401,8 +419,9 @@ function pg_privacy_erase_scope_kept(array $scope, $work)
 
 /**
  * Keep an erasure's state. One that is not kept yet (no id) is a dry run's
- * or a retention rule's and writes nothing. The ids are left out when they
- * do not fit: the marks still keep the person findable.
+ * or a retention rule's and writes nothing. What does not fit is left out:
+ * first the links of the names left, then the ids, as the marks still keep
+ * the person findable.
  *
  * @param stdClass $work
  */
@@ -414,11 +433,20 @@ function pg_privacy_erase_keep($work)
 
     $kept = array();
 
-    foreach (array('request', 'at', 'by', 'tokens', 'contact_ids', 'user_ids', 'choice', 'language', 'done', 'part', 'owed', 'failed', 'roots', 'mailed', 'told', 'whole', 'ids') as $key) {
+    foreach (array('request', 'at', 'by', 'tokens', 'contact_ids', 'user_ids', 'choice', 'language', 'done', 'part', 'owed', 'failed', 'roots', 'sending', 'mailed', 'unsent', 'told', 'whole', 'siblings', 'names_left', 'ids') as $key) {
         $kept[$key] = $work->$key;
     }
 
     $json = (string) json_encode($kept);
+
+    foreach (array(100, 0) as $links) {
+        if (strlen($json) > 60000) {
+            $kept['names_left'] = array_map(function ($found) use ($links) {
+                return array('ids' => array_slice((array) $found['ids'], 0, $links)) + $found;
+            }, $kept['names_left']);
+            $json = (string) json_encode($kept);
+        }
+    }
 
     if (strlen($json) > 60000) {
         $json = (string) json_encode(array('ids' => array()) + $kept);
@@ -488,6 +516,80 @@ function pg_privacy_erase_left_of_request($request, $works = null)
 }
 
 /**
+ * The unfinished erasure a request is answered by: its own, or that of
+ * another request of the same person. Such a request is not refused.
+ *
+ * @param int             $request  0 for none
+ * @param stdClass[]|null $works    pg_privacy_erase_left_works(), null to read
+ * @return stdClass|null
+ */
+function pg_privacy_erase_left_answering($request, $works = null)
+{
+    $works = ($works === null) ? pg_privacy_erase_left_works() : $works;
+    $own = pg_privacy_erase_left_of_request($request, $works);
+
+    foreach (($own === null) ? $works : array() as $work) {
+        if (in_array((int) $request, $work->siblings, true)) {
+            return $work;
+        }
+    }
+
+    return $own;
+}
+
+/**
+ * The requests whose person is erased and that are open for the answer
+ * alone: their name and address serve nothing else and are read by nobody
+ * else, no list, export or API.
+ *
+ * @param stdClass[]|null $works  pg_privacy_erase_left_works(), null to read
+ * @return int[]
+ */
+function pg_privacy_erase_held_requests($works = null)
+{
+    $held = array();
+
+    foreach (($works === null) ? pg_privacy_erase_left_works() : $works as $work) {
+        if ($work->roots && ($work->request > 0)) {
+            $held = array_merge($held, array($work->request), $work->siblings);
+        }
+    }
+
+    return array_values(array_unique(array_map('intval', $held)));
+}
+
+/**
+ * Whether the answer is all that is missing of an erasure. Pure.
+ *
+ * @param stdClass $work
+ * @return bool
+ */
+function pg_privacy_erase_answer_left($work)
+{
+    return !$work->mailed && !$work->unsent && !$work->whole && (($work->failed === array('answer')) || ($work->sending && !$work->failed));
+}
+
+/**
+ * Where the name may still stand, over every run of an erasure: a later run
+ * finds less, as the name itself is gone by then. Pure.
+ *
+ * @param array $kept   the runs before
+ * @param array $found  pg_privacy_names_left() of this run
+ * @return array
+ */
+function pg_privacy_erase_names_left(array $kept, array $found)
+{
+    foreach ($kept as $kind => $before) {
+        $now = $found[$kind] ?? array('rows' => 0, 'more' => false, 'ids' => array());
+        $all = array('rows' => max((int) $before['rows'], (int) $now['rows']), 'more' => $before['more'] || $now['more'], 'ids' => array_values(array_unique(array_merge($before['ids'], $now['ids']))));
+        $goes = max((int) ($before['goes'] ?? 0), (int) ($now['goes'] ?? 0));
+        $found[$kind] = $all + (($goes > 0) ? array('goes' => $goes) : array());
+    }
+
+    return $found;
+}
+
+/**
  * The unfinished erasure of the person found: the one asked for by its id,
  * the request's, or one that shares an account or a contact with them. An
  * address alone tells the person only where nobody had to be ticked. Pure.
@@ -550,7 +652,9 @@ function pg_privacy_erase_needs_address($work, array $tokens)
  * @param stdClass $work
  * @param array    $scope
  * @param array    $input     people, address_only, number_only; answer (a
- *                            callable that sends the answer), language
+ *                            callable that sends the answer), kept (a
+ *                            callable run once it has gone), language,
+ *                            siblings (request ids), unsent, names_left
  * @param int      $by        the user who erases
  * @param int      $request
  */
@@ -566,6 +670,10 @@ function pg_privacy_erase_start($work, array $scope, array $input, $by, $request
     $work->request = ((int) $request > 0) ? (int) $request : $work->request;
     $work->language = ($work->language !== '') ? $work->language : (string) ($input['language'] ?? '');
     $work->answer = $input['answer'] ?? null;
+    $work->kept = $input['kept'] ?? null;
+    $work->unsent = $work->unsent || !empty($input['unsent']);
+    $work->siblings = array_values(array_unique(array_merge($work->siblings, array_map('intval', (array) ($input['siblings'] ?? array())))));
+    $work->names_left = (array) ($input['names_left'] ?? $work->names_left);
     $work->tokens = $scope['tokens'];
     $work->ids = pg_privacy_erase_scope_ids($scope);
     $work->contact_ids = $work->ids['contact_ids'] ?? array();
@@ -640,8 +748,11 @@ function pg_privacy_erase_section_names(array $keys)
  */
 function pg_privacy_erase_left_text($work)
 {
-    if ($work->failed === array('answer')) {
-        return lang('The person\'s data is erased. The answer could not be sent yet: finish the erasure to send it.');
+    if (pg_privacy_erase_answer_left($work)) {
+        return ($work->sending
+                ? lang('The person\'s data is erased. The server stopped while the answer was being sent: it may have gone.')
+                : lang('The person\'s data is erased. The answer has not been sent.'))
+            . ' ' . lang('The request keeps the address only to send it.');
     }
 
     return (($work->failed)

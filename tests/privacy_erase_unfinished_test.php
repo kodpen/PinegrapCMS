@@ -129,7 +129,7 @@ function test_privacy_erase_each_section_may_fail()
 	pg_assert_same(count($tables) + 3, count($got['entries'] ?? array()), 'every entry and the closing steps');
 	pg_assert_same(array(1, true), array($got['whole']['mails'], $got['whole']['whole']), 'a whole erasure, one answer');
 	pg_assert_same(count($tables), $got['whole']['entries'], 'each entry counted');
-	pg_assert_same(array(), array_intersect(array('partial', 'left_sections', 'finished'), array_keys($got['whole']['entry'])), 'its line says neither partial nor finished');
+	pg_assert_same(array(), array_intersect(array('partial', 'left_sections', 'finished', 'answer'), array_keys($got['whole']['entry'])), 'its line says neither partial nor finished');
 
 	foreach ($got['entries'] as $key => $row) {
 		$entry = (strpos($key, ':') === false) ? $key : strstr($key, ':', true);
@@ -247,7 +247,13 @@ function test_privacy_erase_unfinished_is_said()
 		$labels = pg_privacy_erase_labels();
 		pg_assert_contains($labels['files'] . ', ' . $labels['chat_messages'], pg_privacy_erase_left_text($work));
 		pg_assert_contains('stopped before its end', pg_privacy_erase_left_text(pg_privacy_erase_work(array('id' => 'a'))));
-		pg_assert_contains('finish the erasure to send it', pg_privacy_erase_left_text(pg_privacy_erase_work(array('failed' => array('answer')))));
+		$unanswered = pg_privacy_erase_work(array('id' => 'a', 'request' => 3, 'roots' => true, 'failed' => array('answer')));
+		pg_assert_contains('The answer has not been sent. The request keeps the address only to send it.', pg_privacy_erase_left_text($unanswered));
+		pg_assert_contains('it may have gone', pg_privacy_erase_left_text(pg_privacy_erase_work(array('sending' => true))), 'the server stopped while it was sent');
+		pg_assert_contains('finish without the answer', pg_privacy_request_answer_state($unanswered));
+		pg_assert_contains('goes when everything is erased', pg_privacy_request_answer_state($work));
+		pg_assert_contains('not sent again', pg_privacy_request_answer_state(pg_privacy_erase_work(array('mailed' => true))));
+		pg_assert_contains('closed without an answer', pg_privacy_request_answer_state(pg_privacy_erase_work(array('unsent' => true))));
 		pg_assert_same('', pg_privacy_erase_cannot_html(array()));
 		pg_assert_contains(h($labels['files']), pg_privacy_erase_cannot_html(array('files')));
 
@@ -257,6 +263,13 @@ function test_privacy_erase_unfinished_is_said()
 		pg_assert_contains('pg-tone-amber', $cells);
 		pg_assert_false(strpos(json_encode(pg_privacy_request_list_cells($row, pg_privacy_request_labels(), time())), 'Erasure not finished') !== false);
 
+		// The answer alone is missing: its row says so, and names nobody.
+		$cells = json_encode(pg_privacy_request_list_cells($row, pg_privacy_request_labels(), time(), array('a' => $unanswered)));
+		pg_assert_contains('Answer not sent', $cells);
+		pg_assert_contains('Deleted customer', $cells);
+		pg_assert_false(stripos($cells, 'dora') !== false, 'no name and no address');
+		pg_assert_contains('Erasure not finished', json_encode(pg_privacy_request_list_cells(array('id' => 4) + $row, pg_privacy_request_labels(), time(), array('a' => pg_privacy_erase_work(array('request' => 3, 'siblings' => array(4)))))), 'a request answered together');
+
 		$gathered = array('status' => 'ok', 'mode' => 'erase', 'work' => $work, 'lists' => array());
 		pg_assert_same($work, pg_privacy_request_begun($gathered));
 		pg_assert_same(null, pg_privacy_request_begun(array('work' => pg_privacy_erase_work()) + $gathered));
@@ -264,6 +277,75 @@ function test_privacy_erase_unfinished_is_said()
 		$all = pg_privacy_erase_all_rows(array('files' => array('action' => 'delete', 'rows' => 1)), pg_privacy_erase_work(array('done' => array('files' => 2, 'orders' => 3))));
 		pg_assert_same(array('files' => array('action' => 'delete', 'rows' => 3), 'orders' => array('action' => 'anonymise', 'rows' => 3)), $all, 'the answer says what is done and what is left');
 	});
+}
+
+// The process ends at a point and the next one finishes: the same rows,
+// refusals, names left and counts as an erasure in one go.
+function test_privacy_erase_cut_off_and_finished()
+{
+	$cuts = _privacy_erase_unfinished_run()['cuts'] ?? array();
+	$whole = $cuts['']['site'] ?? null;
+
+	pg_assert_same(16, count($cuts));
+	pg_assert_same(array(true, array('123', '456', '789'), array('contracts', 'products'), array(6)), array($whole['whole'], $whole['refusals'], $whole['names_left'], $whole['siblings']), 'in one go');
+
+	foreach ($cuts as $point => $row) {
+		pg_assert_true($row['cut'], $point . ': ended there');
+		pg_assert_same($whole, $row['site'], $point . ': the same end');
+		pg_assert_same(array(1, 'Hello Deleted customer'), array($row['lines'], $row['text']), $point . ': one line, the answer kept without the name');
+		// Only where the server ended with the mail on its way is it unknown
+		// whether it went, and the screen says so before it is sent again.
+		pg_assert_same(($point === 'inside:answer') ? 2 : 1, $row['mails'], $point . ': the answers sent');
+		pg_assert_same(in_array($point, array('before:answer', 'inside:answer'), true), $row['answer_left'], $point . ': the answer alone is missing');
+		pg_assert_same($row['answer_left'], $row['sending'], $point . ': it may have gone');
+		pg_assert_true($row['request'] || ($row['mails_before'] === 1), $point . ': the request keeps its address until the answer has gone');
+	}
+
+	foreach (array('before:watchers', 'before:consent', 'after:orders') as $point) {
+		pg_assert_same(array(), $cuts[$point]['held'], $point . ': the person is still there');
+	}
+
+	pg_assert_same(array(5, 6), $cuts['before:answer']['held'], 'the requests nobody else reads');
+}
+
+function test_privacy_erase_finished_without_the_answer()
+{
+	pg_assert_same(array('goes' => false, 'left' => true, 'mails' => 0, 'whole' => true, 'said' => 'not_sent', 'still' => false), _privacy_erase_unfinished_run()['unsent'] ?? array());
+}
+
+// A request kept for its answer alone is read by nobody else.
+function test_privacy_erase_held_request_is_read_by_nobody()
+{
+	$works = array('a' => pg_privacy_erase_work(array('request' => 3, 'siblings' => array(4), 'roots' => true)), 'b' => pg_privacy_erase_work(array('request' => 8)));
+	$row = array('id' => '3', 'kind' => 'erasure', 'status' => 'open', 'name' => 'Dora', 'email' => 'dora@example.com', 'message' => 'I am Dora', 'answer' => 'Hello Dora', 'due_at' => 9);
+
+	pg_assert_same(array('name' => '', 'email' => '', 'message' => '', 'answer' => '', 'id' => '3', 'kind' => 'erasure', 'status' => 'open', 'due_at' => 9), pg_privacy_request_held($row, $works, ''));
+	pg_assert_same('', pg_privacy_request_held(array('id' => '4') + $row, $works, '')['email'], 'one answered together');
+	pg_assert_same('Dora', pg_privacy_request_held(array('id' => '8') + $row, $works, '')['name'], 'the person is not erased yet');
+	pg_assert_same('Dora', pg_privacy_request_held(array('status' => 'answered') + $row, $works, '')['name'], 'a closed one is as it was closed');
+
+	pg_assert_contains('AND NOT `id` IN (3, 4) ORDER BY', pg_privacy_export_requests_sql(array(), array(), array('dora@example.com'), null, array(3, 4)));
+	pg_assert_same(false, strpos(pg_privacy_export_requests_sql(array(), array(), array('dora@example.com')), 'NOT'), 'none held');
+
+	foreach (array('api_privacy_requests_list', 'api_privacy_request_read') as $name) {
+		if (function_exists($name)) {
+			pg_assert_contains('pg_privacy_request_held(', pg_test_function_source($name), $name);
+		}
+	}
+
+	pg_assert_contains('pg_privacy_erase_held_requests()', pg_test_function_source('pg_privacy_address_names'), 'nor offered as a person of the address');
+}
+
+function test_privacy_erase_names_left_of_every_run()
+{
+	$got = pg_privacy_erase_names_left(
+		array('products' => array('rows' => 3, 'more' => true, 'ids' => array(8, 9, 10)), 'site_log' => array('rows' => 1, 'more' => false, 'goes' => 500, 'ids' => array())),
+		array('products' => array('rows' => 1, 'more' => false, 'ids' => array(9, 11)), 'contracts' => array('rows' => 1, 'more' => false, 'ids' => array(3)))
+	);
+
+	pg_assert_same(array('rows' => 3, 'more' => true, 'ids' => array(8, 9, 10, 11)), $got['products']);
+	pg_assert_same(array('rows' => 1, 'more' => false, 'ids' => array(), 'goes' => 500), $got['site_log']);
+	pg_assert_same(array('rows' => 1, 'more' => false, 'ids' => array(3)), $got['contracts']);
 }
 
 function test_privacy_erase_request_is_answered_when_whole()
