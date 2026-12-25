@@ -3591,6 +3591,7 @@
     "Not available in a shared component": "Ortak bileşende kullanılamaz",
     "Not available on this site: the hosting platform runs its CDN.": "Bu sitede kullanılamaz: CDN'i barındırma platformu yönetir.",
     "Not available this time": "Bu kez mümkün değil",
+    "Not available with {var:1}": "{var:1} ile kullanılamaz",
     "Not available: {why}": "Kullanılamıyor: {why}",
     "Not before this field": "Bu alandan önce olamaz",
     "Not before today": "Bugünden önce olamaz",
