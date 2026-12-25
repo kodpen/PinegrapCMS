@@ -168,8 +168,15 @@ function pg_drawing_3d_held(array $context = array())
 {
     $now = (int) ($context['now'] ?? time());
     $state = pg_drawing_3d_state($context);
-    $count = $state['daily']['draft'] ?? null;
-    $used = max((int) ($state['used_until']['draft'] ?? 0), (($count !== null) && ($count['used'] >= $count['most'])) ? $state['resets_at'] : 0);
+    $count = $state['daily']['draft'] ?? array();
+    $full = function ($used, $most) use ($count) {
+        return (($count[$most] ?? 0) > 0) && (($count[$used] ?? 0) >= $count[$most]);
+    };
+    $licence = $full('used', 'most');
+    $site = $full('site_used', 'site_most');
+    $used = max((int) ($state['used_until']['draft'] ?? 0), ($licence || $site) ? $state['resets_at'] : 0);
+    // Whose number it is, in the address's own words.
+    $reason = (!$licence && ($site || !empty($state['used_site']['draft']))) ? 'daily_site_drawings_used' : 'daily_drawings_used';
     // Nobody drew when it was last asked: it may be another way in a minute.
     $away = max($state['away_until'], $state['draw_until'], $state['available'] ? 0 : $now + PG_DRAWING_3D_PAUSE);
 
@@ -177,7 +184,7 @@ function pg_drawing_3d_held(array $context = array())
         return null;
     }
 
-    $read = ($used > $now) ? array('result' => 'used', 'wait' => $used - $now) : array('result' => 'away', 'wait' => $away - $now);
+    $read = ($used > $now) ? array('result' => 'used', 'wait' => $used - $now, 'body' => (object) array('reason' => $reason)) : array('result' => 'away', 'wait' => $away - $now);
 
     return pg_drawing_3d_told($read + array('id' => '', 'body' => new stdClass(), 'fault' => ''), $context);
 }
@@ -199,18 +206,19 @@ function pg_drawing_3d_things(array $names, array $context = array())
     $pictures = array_fill_keys($names, '');
     $calls = array();
     $base = (string) ($context['url'] ?? pg_vendor_api_base());
+    $mark = pg_drawing_3d_site_mark($context);
 
     foreach ($names as $name) {
         $bytes = (string) @file_get_contents(pg_drawing_3d_folder($context) . '/things/' . $name . '.webp');
         $pictures[$name] = pg_drawing_3d_file_fits($bytes, 'image/webp') ? $bytes : '';
 
         if ($pictures[$name] === '') {
-            $calls[$name] = array('GET', $base . '/3d/things/' . $name . '.webp', pg_drawing_3d_options(pg_drawing_3d_key($context), pg_drawing_3d_site_mark($context),
+            $calls[$name] = array('GET', $base . '/3d/things/' . $name . '.webp', pg_drawing_3d_options(pg_drawing_3d_key($context), $mark,
                 (string) ($context['version'] ?? pg_vendor_api_version()), array('most' => PG_DRAWING_3D_CATALOGUE_BYTES)));
         }
     }
 
-    if (!$calls || ($base === '') || !pg_drawing_3d_offered($context) || (pg_drawing_3d_state($context)['away_until'] > (int) ($context['now'] ?? time()))) {
+    if (!$calls || ($base === '') || ($mark === '') || !pg_drawing_3d_offered($context) || (pg_drawing_3d_state($context)['away_until'] > (int) ($context['now'] ?? time()))) {
         return $pictures;
     }
 
