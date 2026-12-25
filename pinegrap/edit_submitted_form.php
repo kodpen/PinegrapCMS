@@ -1214,6 +1214,17 @@ if (!$_POST) {
             }
         }
 
+        // Nor is a draft completed into a form switched off since it was saved,
+        // or into a second answer to a form that takes one of each member.
+        if (!$office_use_only_access && !$complete && $new_complete) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_one_answer.php');
+            $draft_refusal = pg_form_draft_refusal($custom_form_page_id, $id, $reference_code, $submitter_id);
+
+            if ($draft_refusal !== '') {
+                $liveform->add_error(h($draft_refusal));
+            }
+        }
+
         // The sender's own first finish of a draft (includes/fn/form_finish.php)
         // is checked, gives and is charged as a form sent in one go.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_finish.php');
