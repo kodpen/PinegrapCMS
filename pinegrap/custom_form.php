@@ -1500,17 +1500,19 @@ if ($liveform->check_form_errors() == false) {
     if (!empty($_SESSION['software']['custom_form_auto_registration'][$form_id]['kiosk'])) {
         $_SESSION['software']['custom_form_auto_registration'][$form_id] = pg_form_account_kiosk_mail($_SESSION['software']['custom_form_auto_registration'][$form_id]);
 
-    // Elsewhere the link gets an e-mail of its own when the copy did not carry
-    // it and the visitor stays on the form's page, which cannot show it.
+    // Elsewhere the link gets an e-mail of its own when neither the copy nor
+    // the page that follows brings it.
     } else if (isset($_SESSION['software']['custom_form_auto_registration'][$form_id])) {
         $_SESSION['software']['custom_form_auto_registration'][$form_id] = pg_form_account_tell_new(
             $_SESSION['software']['custom_form_auto_registration'][$form_id],
-            !$quiz_passed || pg_cf_confirmation_shows_message($confirmation_type, $confirmation_page_id));
+            (!$quiz_passed || pg_cf_confirmation_shows_message($confirmation_type, $confirmation_page_id)) ? 0 : (int) $confirmation_page_id,
+            (int) $_POST['page_id']);
     }
 
     // A signed-out visitor whose address has an account got nothing that goes
     // to an account, and only that address is told why. Not when a fee is
-    // owed: sending the form again would owe it again.
+    // owed: sending the form again would owe it again
+    // (pg_form_account_tell_paid() tells the payer).
     if ($auto_registration_existing_user_found && !USER_LOGGED_IN && ($form_fee === null)) {
         pg_form_account_tell_known((int) $existing_user_id, $submitter_email_address, array(
             'page_id'           => (int) $_POST['page_id'],

@@ -579,7 +579,7 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
     if ($plan['administrator_send']) {
         // The administrator's e-mail in the site's own language, whatever
         // language the form was sent from.
-        list($administrator_email_subject, $body) = pg_staff_lang(function () use ($administrator_email_subject, $administrator_email_format, $administrator_email_page_id, $administrator_email_body, $page_id, $form_id, $offer, $key_code) {
+        list($administrator_email_subject, $body) = pg_staff_lang(function () use ($administrator_email_subject, $administrator_email_format, $administrator_email_page_id, $administrator_email_body, $page_id, $form_id, $offer, $key_code, $mail) {
             // The signed links belong to the sender alone: empty in the administrator's
             // e-mail, filled into the template before the submitted values go in.
             $administrator_email_subject = pg_cf_fill_mail_links($administrator_email_subject, array(), 'plain_text');
@@ -642,6 +642,11 @@ function pg_cf_form_mails_send($page_id, $form_id, array $settings, array $mail)
 
                 $body = pg_cf_fill_mail_link_tokens($body, array(), 'html');
 
+            }
+
+            // A paid form whose gift waits for staff.
+            if (isset($mail['order'])) {
+                $body = pg_form_account_staff_line_in($body, ($administrator_email_format == 'plain_text') ? 'plain_text' : 'html', pg_form_account_staff_line($form_id));
             }
 
             return array($administrator_email_subject, $body);

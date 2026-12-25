@@ -21,7 +21,7 @@ if (PHP_SAPI !== 'cli') {
 	exit;
 }
 
-$case = json_decode(base64_decode($argv[1]), true) + array('access' => false, 'binned' => false, 'enabled' => true, 'member' => '', 'pass' => 0);
+$case = json_decode(base64_decode($argv[1]), true) + array('access' => false, 'binned' => false, 'enabled' => true, 'member' => '', 'pass' => 0, 'fee' => null, 'account' => 5);
 
 foreach (array('PG_FUNCTIONS_DIR' => dirname(dirname(__DIR__)) . '/pinegrap', 'PATH' => '/', 'SOFTWARE_DIRECTORY' => 'pinegrap', 'URL_SCHEME' => 'https://',
 	'HOSTNAME_SETTING' => 'shop.example.com', 'ORGANIZATION_NAME' => 'Shop', 'EMAIL_ADDRESS' => 'shop@example.com') as $name => $value) {
@@ -42,6 +42,11 @@ state::$case = $case;
 
 function time() { return state::$now; }
 function lang($text) { return is_array($text) ? str_replace('{var:1}', implode('', (array) $text['vars']), $text['string']) : $text; }
+function pg_order_mail_lang($order, $build) { return $build(); }
+function pg_form_payment_ready() { return true; }
+function pg_form_payment_ended_sql($table = 'forms') { return "''"; }
+function pg_email_address_sql($column, $address) { return $column . " = '" . $address . "'"; }
+function db_value($sql) { return (strpos($sql, "'k@example.com'") !== false) ? state::$case['account'] : ''; }
 function pg_site_lang($build, $own = false) { return $build(); }
 function pg_user_enabled_sql($alias = '') { return ''; }
 function pg_folder_binned($folder_id) { return state::$case['binned']; }
@@ -56,8 +61,14 @@ function pg_tr_script_url($url) { return $url; }
 function pg_sw_sign_in_url($back, $fallback, $type, $designed, $page_id) { return '/sign-in?send_to=' . urlencode($back); }
 function email($mail) { state::$mails[] = $mail; return true; }
 
+function db_items($sql) { return array(array('id' => 1, 'type' => 'email address', 'contact_field' => '', 'data' => 'k@example.com')); }
+
 function db_item($sql)
 {
+	if (strpos($sql, 'FROM forms') !== false) {
+		return state::$case['fee'] ? state::$case['fee'] + array('page_id' => 3, 'fee_ended' => '') : null;
+	}
+
 	if (strpos($sql, 'FROM user') !== false) {
 		return state::$case['enabled'] ? array('role' => 3, 'member_id' => state::$case['member']) : null;
 	}
@@ -86,10 +97,15 @@ function waf_rate_record($subject, $scope, $seconds)
 
 // --- the product's functions -------------------------------------------------
 
-$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/form_account.php'));
+$sources = '';
 
-foreach (array('pg_form_account_private_left_out', 'pg_form_account_left_out', 'pg_form_account_known_turn', 'pg_form_account_known_mail') as $name) {
-	if (preg_match('/^function ' . $name . '\(.*?^\}$/ms', $source, $match)) {
+foreach (array('form_account', 'form_mails', 'form_payments', 'custom_form') as $file) {
+	$sources .= str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $file . '.php')) . "\n";
+}
+
+foreach (array('pg_form_account_private_left_out', 'pg_form_account_left_out', 'pg_form_account_known_turn', 'pg_form_account_known_mail',
+	'pg_form_payment_state', 'pg_cf_quiz_passed', 'pg_cf_record_submitter_address', 'pg_form_account_fee_waits', 'pg_form_account_paid_mail') as $name) {
+	if (preg_match('/^function ' . $name . '\(.*?^\}$/ms', $sources, $match)) {
 		eval('namespace PgFormAccountKnown; ' . $match[0]);
 	}
 }
@@ -99,4 +115,7 @@ foreach ($case['forms'] as $form) {
 	state::$now += $case['pass'];
 }
 
-echo json_encode(array('mails' => state::$mails));
+$waits = pg_form_account_fee_waits(8);
+pg_form_account_paid_mail(8, array());
+
+echo json_encode(array('mails' => state::$mails, 'waits' => $waits));

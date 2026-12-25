@@ -21,4 +21,4 @@ module: form_mails
 ## Tested?
 - `tests/form_mails_test.php`: the plan (no fee, fee owed, Bcc alone, nobody), the option addresses, the sender's address, the wiring. `form_mail_links_test.php` and `auto_registration_set_password_test.php` read the module for the sender copy's order and secrecy. No mail sent in a browser run.
 
-Related: docs/memory/designer/custom-form-payment.md, docs/memory/ui/form-mail-link-variables.md
+Related: docs/memory/designer/custom-form-payment.md, docs/memory/ui/form-mail-link-variables.md, docs/memory/core/form-account-told-by-mail.md (the payer's own e-mail after these)

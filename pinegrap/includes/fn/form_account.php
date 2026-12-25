@@ -272,18 +272,87 @@ function pg_form_account_after_answer(callable $work)
 
 /**
  * Whether the set password link of an account a form opened needs an e-mail
- * of its own outside kiosk mode: the sender's copy did not carry it and no
- * page follows that could. Pure.
+ * of its own outside kiosk mode. Pure.
  *
- * @param mixed $entry       the session's note of the account
- * @param bool  $link_mailed pg_form_account_link_mailed()
- * @param bool  $stays       the visitor stays on the form's page and reads a
- *                           message or a notice
+ * @param mixed $entry   the session's note of the account
+ * @param bool  $carried pg_form_account_link_carried()
  * @return bool
  */
-function pg_form_account_own_mail_due($entry, $link_mailed, $stays)
+function pg_form_account_own_mail_due($entry, $carried)
 {
-    return is_array($entry) && empty($entry['kiosk']) && empty($entry['own_mail']) && !$link_mailed && $stays;
+    return is_array($entry) && empty($entry['kiosk']) && empty($entry['own_mail']) && !$carried;
+}
+
+/**
+ * Whether anything the sender of a form gets carries the set password link:
+ * their copy, or the page that follows. A form's message and a notice on the
+ * form's page never do.
+ *
+ * @param string $set_password_url pg_set_password_link()
+ * @param int    $next_page_id     the page that follows, 0 when the visitor
+ *                                 stays on the form's page
+ * @param int    $form_page_id
+ * @return bool
+ */
+function pg_form_account_link_carried($set_password_url, $next_page_id, $form_page_id)
+{
+    return pg_form_account_link_mailed($set_password_url)
+        || (((int) $next_page_id > 0) && pg_form_account_page_draws_link(pg_form_account_page_facts((int) $next_page_id, (int) $form_page_id)));
+}
+
+/**
+ * What pg_form_account_page_draws_link() asks about a form's next page.
+ *
+ * @param int $page_id
+ * @param int $form_page_id
+ * @return array type (page type), same_form (a form item view shows this
+ *               form's records), code (the site's own layout file, null for
+ *               a shipped layout; for any other page the designs of its
+ *               widgets that show a record of this form)
+ */
+function pg_form_account_page_facts($page_id, $form_page_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
+
+    $drawn = pg_layout_drawn_pages(array($page_id))[$page_id] ?? array('type' => '', 'drawn' => '');
+    $facts = array('type' => $drawn['type'], 'same_form' => false, 'code' => '');
+
+    if ($drawn['type'] === 'form item view') {
+        $facts['same_form'] = (int) db_value("SELECT custom_form_page_id FROM form_item_view_pages WHERE page_id = '" . (int) $page_id . "'") === (int) $form_page_id;
+        $layout = ($drawn['drawn'] === 'file') ? pg_layout_read((int) $page_id) : null;
+        $facts['code'] = is_array($layout) ? (string) $layout['content'] : null;
+
+        return $facts;
+    }
+
+    foreach (pg_sw_page_widgets($page_id) as $widget) {
+        if ((($widget['cfg']['regionType'] ?? '') === 'form_item_view') && ((int) ($widget['cfg']['custom_form_page_id'] ?? 0) === (int) $form_page_id)) {
+            $facts['code'] .= (string) db_value("SELECT tree_json FROM shared_components WHERE id = '" . (int) $widget['id'] . "'");
+        }
+    }
+
+    return $facts;
+}
+
+/**
+ * Whether a form's next page draws a new account's set password link. Pure.
+ *
+ * @param array $page pg_form_account_page_facts()
+ * @return bool
+ */
+function pg_form_account_page_draws_link(array $page)
+{
+    if ($page['type'] === 'custom form confirmation') {
+        return true;
+    }
+
+    if ($page['type'] === 'form item view') {
+        return !empty($page['same_form'])
+            && (($page['code'] === null) || (preg_match('/\$auto_registration_(set_password_url|password)\b/', $page['code']) === 1));
+    }
+
+    // The button's address and the sentence older designs print.
+    return preg_match('/__new_account_(set_password_url|password)\b/', (string) $page['code']) === 1;
 }
 
 /**
@@ -291,15 +360,17 @@ function pg_form_account_own_mail_due($entry, $link_mailed, $stays)
  * brings it. The note keeps that it did (own_mail), so a copy of the form
  * that waits for a payment leaves the link out.
  *
- * @param array $entry the session's note of the account: email_address, user_id
- * @param bool  $stays pg_form_account_own_mail_due()
+ * @param array $entry        the session's note of the account: email_address,
+ *                            user_id
+ * @param int   $next_page_id pg_form_account_link_carried()
+ * @param int   $form_page_id
  * @return array the note
  */
-function pg_form_account_tell_new(array $entry, $stays)
+function pg_form_account_tell_new(array $entry, $next_page_id, $form_page_id)
 {
     $url = pg_set_password_link((int) $entry['user_id']);
 
-    if (($url === '') || !pg_form_account_own_mail_due($entry, pg_form_account_link_mailed($url), $stays)) {
+    if (($url === '') || !pg_form_account_own_mail_due($entry, pg_form_account_link_carried($url, $next_page_id, $form_page_id))) {
         return $entry;
     }
 
@@ -465,6 +536,152 @@ function pg_form_account_known_mail($user_id, $email_address, array $form)
         'format' => 'plain_text',
         'body' => $body,
         'queue' => true));
+}
+
+/**
+ * The typed address of a paid form whose gift waits: it was sent signed out,
+ * the address has an account, and that account does not have what the form
+ * gives. A payment proves no more than the typed address does, so nothing is
+ * given by itself. Read from the record as it is now: once staff gave it, or
+ * the payment went back, nothing waits.
+ *
+ * @param int $form_id
+ * @return string '' when nothing waits
+ */
+function pg_form_account_fee_waits($form_id)
+{
+    if (!pg_form_payment_ready()) {
+        return '';
+    }
+
+    $row = db_item(
+        "SELECT forms.page_id, forms.user_id, forms.order_id, forms.paid_at, forms.quiz_score, " . pg_form_payment_ended_sql('forms') . " AS fee_ended,
+            custom_form_pages.auto_registration, custom_form_pages.membership, custom_form_pages.membership_days,
+            custom_form_pages.private, custom_form_pages.private_folder_id, custom_form_pages.private_days,
+            custom_form_pages.quiz, custom_form_pages.quiz_pass_percentage
+        FROM forms
+        INNER JOIN custom_form_pages ON custom_form_pages.page_id = forms.page_id
+        WHERE forms.id = '" . (int) $form_id . "'
+        LIMIT 1");
+
+    if (!is_array($row) || ((int) $row['user_id'] > 0) || !$row['auto_registration'] || (pg_form_payment_state($row) !== 'paid')
+        || !pg_cf_quiz_passed($row['quiz_score'], $row['quiz'] ? $row['quiz_pass_percentage'] : 0)) {
+        return '';
+    }
+
+    $contact_value = '';
+    $values = array();
+
+    foreach ((array) db_items(
+        "SELECT form_fields.id, form_fields.type, form_fields.contact_field, form_data.data
+        FROM form_fields
+        LEFT JOIN form_data ON form_data.form_field_id = form_fields.id AND form_data.form_id = '" . (int) $form_id . "'
+        WHERE form_fields.page_id = '" . (int) $row['page_id'] . "'
+            AND (form_fields.type = 'email address' OR form_fields.contact_field = 'email_address')") as $field) {
+        if (($field['contact_field'] === 'email_address') && ($contact_value === '')) {
+            $contact_value = (string) $field['data'];
+        }
+
+        if ($field['type'] === 'email address') {
+            $values[(int) $field['id']] = (string) $field['data'];
+        }
+    }
+
+    $address = trim(pg_cf_record_submitter_address($contact_value, '', $values));
+    $user_id = ($address === '') ? 0 : (int) db_value("SELECT user_id FROM user WHERE " . pg_email_address_sql('user_email', $address));
+
+    return (($user_id > 0) && pg_form_account_left_out($user_id, array(
+        'membership' => ((int) $row['membership'] === 1) && ((int) $row['membership_days'] > 0),
+    ) + $row)) ? $address : '';
+}
+
+/**
+ * Tells the payer of such a form that it is paid and what waits
+ * (pg_form_account_fee_waits()), once the request has answered. Called for a
+ * record as it is marked paid, which happens once.
+ *
+ * @param array $record forms row: id; legal_acceptance of the fee's order
+ * @return void
+ */
+function pg_form_account_tell_paid(array $record)
+{
+    $form_id = (int) $record['id'];
+    $order = array('legal_acceptance' => $record['legal_acceptance'] ?? null);
+
+    pg_form_account_after_answer(function () use ($form_id, $order) {
+        pg_form_account_paid_mail($form_id, $order);
+    });
+}
+
+/**
+ * The e-mail of pg_form_account_tell_paid(), when something waits.
+ *
+ * @param int   $form_id
+ * @param array $order   legal_acceptance, for the language it was paid in
+ * @return bool sent or queued
+ */
+function pg_form_account_paid_mail($form_id, array $order)
+{
+    $address = pg_form_account_fee_waits($form_id);
+
+    if ($address === '') {
+        return false;
+    }
+
+    list($subject, $body) = pg_order_mail_lang($order, function () {
+        return array(
+            lang('Your form is paid'),
+            lang('We received the payment for the form you sent.') . "\n\n" .
+            lang('The form was sent without signing in, and this e-mail address already has an account. What the form gives opens for that account once we have given it.'));
+    });
+
+    return (bool) email(array(
+        'to' => $address,
+        'from_name' => ORGANIZATION_NAME,
+        'from_email_address' => EMAIL_ADDRESS,
+        'subject' => $subject,
+        'format' => 'plain_text',
+        'body' => $body,
+        'queue' => true));
+}
+
+/**
+ * The same for staff, on the submission's screen and in their copy.
+ *
+ * @param int $form_id
+ * @return string plain text, '' when nothing waits
+ */
+function pg_form_account_staff_line($form_id)
+{
+    $address = pg_form_account_fee_waits($form_id);
+
+    return ($address === '') ? '' : lang(array(
+        'string' => 'What this form gives has not been given: it was sent without signing in, and {var:1} already has an account. Give it by hand once you know that the account is the sender\'s.',
+        'vars' => array($address)));
+}
+
+/**
+ * Staff's copy with that line at its end, in a page before it closes. Pure.
+ *
+ * @param string $body
+ * @param string $format html or plain_text
+ * @param string $line   pg_form_account_staff_line()
+ * @return string
+ */
+function pg_form_account_staff_line_in($body, $format, $line)
+{
+    if ($line === '') {
+        return $body;
+    }
+
+    if ($format === 'plain_text') {
+        return rtrim($body) . "\n\n" . $line;
+    }
+
+    $at = strripos($body, '</body>');
+    $line = '<p>' . h($line) . '</p>';
+
+    return ($at === false) ? $body . $line : substr($body, 0, $at) . $line . substr($body, $at);
 }
 
 /**
