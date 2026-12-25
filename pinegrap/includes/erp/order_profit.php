@@ -748,9 +748,9 @@ function erp_order_profit_input($order, $rates)
 {
     $order_id = (int) $order['id'];
 
-    $items = (array) db_items("SELECT order_items.id, order_items.product_id, order_items.quantity, order_items.price,
+    $items = (array) db_items("SELECT order_items.id, order_items.product_id, order_items.quantity, order_items.price" . pg_line_include_tax_select_sql() . ",
             order_items.tax_total, order_items.recurring_payment_period, order_items.recurring_start_date,
-            products.start AS product_start, products.selection_type" . pg_line_include_tax_select_sql() . "
+            products.start AS product_start, products.selection_type
         FROM order_items
         LEFT JOIN products ON products.id = order_items.product_id
         WHERE order_items.order_id = '" . $order_id . "' AND order_items.saved_for_later = 0
