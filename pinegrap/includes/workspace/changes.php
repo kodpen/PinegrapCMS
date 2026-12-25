@@ -6797,6 +6797,12 @@ function ws_change_write_order($viewer, $action, $record, $values)
             $notice = implode(' ', array_map('pg_stock_put_back_note_text', pg_stock_put_back_notes((int) $record['id'])));
         }
 
+        // A contact group the buyer is still in.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_group_left.php');
+        foreach (pg_order_group_left_notes((int) $record['id']) as $group_note) {
+            $notice = trim($notice . ' ' . pg_order_group_left_text($group_note['group_name']));
+        }
+
         // A booking that could not be cancelled with it is not left unsaid.
         foreach (pg_booking_deposit_cancel_notices($outcome['booking'] ?? null, false) as $booking_notice) {
             $notice = trim($notice . ' ' . $booking_notice['text']);
