@@ -488,7 +488,7 @@ JS
 function test_drawing_3d_words_typing()
 {
 	$r = drawing_3d_words_test_editor(<<<'JS'
-var out = {}, type = function (value) { e.change(function (doc) { X.find(doc, 'l5').text = value; }, 'type', true); };
+var out = {}, type = function (value) { e.change(function (doc) { var l = X.find(doc, 'l5'); l.marks = M.marksAfterEdit(l.text, value, l.marks); l.text = value; }, 'type', true); };
 e.textEdit = { id: 'l5' };
 out.lines = get('l5').text;
 get('l5').marks = [{ from: 4, to: 8, kind: 'block', color: '#ffff00' }];
