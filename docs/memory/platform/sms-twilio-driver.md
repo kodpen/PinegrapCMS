@@ -5,7 +5,7 @@ description: Twilio SMS driver (includes/sms/twilio.php, PR #3647): Basic auth, 
 
 ## What does Twilio take?
 - `POST https://api.twilio.com/2010-04-01/Accounts/{AccountSID}/Messages.json`, Basic auth Account SID : Auth Token, form-encoded `To` (+E.164), `From` (an account number) or `MessagingServiceSid` (`MG…`), `Body`. Success is 201 with `sid` (`SM…`, 34 characters, fits `sms_outbox.provider_id`).
-- Every country `pg_sms_number()` reads goes out (`pg_sms_twilio_number()` adds the plus); the account's Geo permissions decide (21408). A national `5xx…` still reads as a Turkish mobile; foreign numbers need `+`/`00`.
+- Every country `pg_sms_number()` reads goes out (`pg_sms_twilio_number()` adds the plus); the account's Geo permissions decide (21408). A number without a code is read by the contact's country, else the site's ([[sms-number-country]]); the help on its page says so and names no country (#20574).
 - One active provider: no routing of Turkish numbers to Netgsm and the rest to Twilio (a product question if wanted).
 - Sources: twilio.com/docs/{usage/requests-to-twilio, messaging/api/message-resource, phone-numbers/api/incomingphonenumber-resource, usage/twilios-response, api/errors}, cited in the file header. Not tried against a live account.
 
