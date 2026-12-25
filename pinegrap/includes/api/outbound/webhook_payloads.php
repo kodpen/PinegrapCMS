@@ -203,7 +203,7 @@ function api_webhook_event_payloads() {
 		'stage'                 => array('string', 'The stage now: regular, due, late, slipping (slipping away), lost or won_back.'),
 		'previous_stage'        => array('string?', 'The stage before the last move, null when the customer has not moved yet.'),
 		'interval_days'         => array('integer', 'The customer\'s own days between orders as fixed at their last order (the store\'s median days to a second order for a one-order customer); 0 when not known.'),
-		'days_since_last_order' => array('integer', 'Days since the customer\'s last order.'),
+		'days_since_last_order' => array('integer', 'Days since the customer\'s last order, closed days of the shop included.'),
 		'chance'                => array('integer', 'The chance in per cent that the customer still orders again.'),
 		'expected_value'        => array('integer', 'Expected spend in the next 12 months, in minor units (cents) of the base currency.'),
 		'last_order_id'         => array('integer', 'The customer\'s last order (GET /orders/{id}).'),

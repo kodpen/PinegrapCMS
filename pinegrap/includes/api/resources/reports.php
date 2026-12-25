@@ -1361,9 +1361,11 @@ function api_reports_customer_rhythm($params) {
 
 	$out = array();
 
+	$closed = pg_customer_rhythm_closed($now);
+
 	foreach ($rows as $row) {
 
-		$out[] = api_customer_rhythm_customer_present($row, $names_shown, $now);
+		$out[] = api_customer_rhythm_customer_present($row, $names_shown, $now, $closed);
 
 	}
 
@@ -1505,8 +1507,9 @@ function api_customer_rhythm_due($row, $summary, $now) {
 }
 
 // One customer of GET /reports/customer-rhythm. Pure: the row as
-// api_customer_rhythm_page_query() reads it, whether names are shown, now.
-function api_customer_rhythm_customer_present($row, $names_shown, $now) {
+// api_customer_rhythm_page_query() reads it, whether names are shown, now, the
+// shop's closed periods as times.
+function api_customer_rhythm_customer_present($row, $names_shown, $now, $closed = array()) {
 
 	$name = null;
 
@@ -1531,7 +1534,7 @@ function api_customer_rhythm_customer_present($row, $names_shown, $now) {
 		'last_order_number'     => ((int)$row['order_number'] > 0) ? (int)$row['order_number'] : null,
 		'days_since_last_order' => pg_customer_rhythm_days_since($row, $now),
 		'interval_days'         => (int)$row['interval_days'],
-		'own_interval'          => pg_customer_rhythm_own_interval($row),
+		'own_interval'          => pg_customer_rhythm_own_interval($row, $closed),
 		'chance'                => (int)$row['chance'],
 		'expected_value'        => (int)$row['expected_value'],
 		'average_order'         => (int)$row['avg_order'],
