@@ -226,12 +226,14 @@ if ($preset_refusal !== '') {
     }
 
     $till_options = array();
+    $till_methods = array();
     $till_count = 0;
     $till_options[lang('Choose a till or bank account')] = '';
 
-    foreach ((array) db_items("SELECT id, name, currency FROM erp_cash_accounts WHERE is_active = 1 ORDER BY sort_order ASC, name ASC") as $till) {
+    foreach ((array) db_items("SELECT id, name, currency, kind FROM erp_cash_accounts WHERE is_active = 1 ORDER BY sort_order ASC, name ASC") as $till) {
         // The till's currency on the label, since the money has to match it.
         $till_options[h(erp_till_option_label($till['name'], $till['currency'], erp_base_currency(), $show_till_currency))] = (string) (int) $till['id'];
+        $till_methods[(int) $till['id']] = erp_till_usual_method($till['kind']);
         $till_count++;
     }
 
@@ -353,6 +355,7 @@ if ($preset_refusal !== '') {
                                     'type' => 'select', 'id' => 'cash_account_id', 'name' => 'cash_account_id',
                                     'class' => 'form-control', 'options' => $till_options, 'required' => 'required'))
                                 . erp_no_till_hint($till_count) . '
+                                <script type="application/json" id="erp_receipt_till_methods">' . json_encode((object) $till_methods, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . '</script>
                             </div>
                             <div class="col-12 md:col-3 my-3">
                                 <label for="amount" class="form-label">' . lang('Amount') . '</label>
@@ -485,6 +488,27 @@ if ($preset_refusal !== '') {
         };
         method.addEventListener("change", swap);
         swap();
+    }
+
+    // The method follows the till: money into a card terminal is a card
+    // payment. A method the operator picked, or the form came with, stays.
+    var till = document.getElementById("cash_account_id");
+    var methods = document.getElementById("erp_receipt_till_methods");
+    if (till && method && methods) {
+        var usual = JSON.parse(methods.textContent || "{}");
+        var own = (method.value !== "cash");
+        var following = false;
+        method.addEventListener("change", function () {
+            own = own || !following;
+        });
+        till.addEventListener("change", function () {
+            if (!own && usual[till.value]) {
+                following = true;
+                method.value = usual[till.value];
+                method.dispatchEvent(new Event("change", { bubbles: true }));
+                following = false;
+            }
+        });
     }
 
     // The amount box names the currency the money is entered in.
