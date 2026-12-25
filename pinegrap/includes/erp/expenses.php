@@ -1146,9 +1146,10 @@ function erp_expense_save_check($data, $id = 0)
         'tax_deductible' => !empty($data['tax_deductible']) ? 1 : 0,
     );
 
-    // Money paid for a customer; the receipt's tax figures stay as printed.
+    // Money paid for a customer; the receipt's tax figures stay as printed
+    // and none of it is taken back.
     if (erp_on_behalf_ready('erp_expenses')) {
-        $columns['on_behalf'] = erp_on_behalf_expense((array) $data, $existing);
+        $columns = erp_on_behalf_expense_columns($columns, erp_on_behalf_expense((array) $data, $existing));
     }
 
     if (!$paid) {

@@ -13189,6 +13189,7 @@
     "This product is out of stock right now.": "Bu ürün şu anda stokta yok.",
     "This product is out of stock.": "Bu ürün stokta yok.",
     "This product is out of stock. You cannot add it to cart.": "Bu ürün stokta kalmamış. Sepete ekleyemezsiniz.",
+    "This product is paid on the customer's behalf, so it is set to no tax. Taking the mark off does not bring the tax back.": "Bu ürün müşteri adına ödeniyor, bu yüzden vergisiz yapıldı. İşareti kaldırmak vergiyi geri getirmez.",
     "This product is part of a bundle. Take it out of the bundle before deleting it.": "Bu ürün bir paketin parçası. Silmeden önce paketten çıkarın.",
     "This product is part of a bundle: {var:1}. Whoever buys the bundle does not get what the product gives when it is sold alone ({var:2}). Give it to them yourself.": "Bu ürün bir paketin parçası: {var:1}. Ürün tek başına satıldığında verilen {var:2}, paketi alan müşteriye kendiliğinden verilmez. Müşteriye siz verin.",
     "This product is part of: {var:1}.": "Bu ürünün içinde olduğu paketler: {var:1}.",

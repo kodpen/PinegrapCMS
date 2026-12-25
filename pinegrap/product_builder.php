@@ -1018,6 +1018,13 @@ function pg_pb_update_row($table, $data, $id_column, $id, $guard = array())
         "UPDATE `" . $table . "`
         SET " . implode(', ', $assignments) . "
         WHERE `" . $id_column . "` = '" . (int) $id . "'" . $where);
+
+    // Only a write that names a tax or the mark asks, and none of those has
+    // a guard: mysqli_affected_rows() stays the caller's to read.
+    if (($table === 'products') && !$guard && array_intersect_key($data, array('on_behalf' => 1, 'taxable' => 1, 'tax_rate' => 1, 'tax_class' => 1))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_on_behalf.php');
+        pg_products_on_behalf_untax(array($id));
+    }
 }
 
 
@@ -1885,6 +1892,11 @@ function pg_pb_create_product($product, $relations = array())
 
     $product = pg_product_day_added_row($product, $product['timestamp']);
     $product_id = pg_pb_insert_row('products', $product);
+
+    if (!empty($product['on_behalf'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_on_behalf.php');
+        pg_products_on_behalf_untax(array($product_id));
+    }
 
     // The first price of the product starts its history, right after the row
     // exists so that a failure further down cannot leave it out. A variant
@@ -9699,6 +9711,12 @@ function pg_pb_quick_update($product_id, $field, $value, $user = null, $was = nu
         }
 
         pg_audit_record('update', 'products', $product_id, $audit_before);
+
+        // A product paid on the customer's behalf stays without tax: the
+        // list shows what was stored.
+        if ($field === 'taxable') {
+            $product['taxable'] = (string) db_value("SELECT taxable FROM products WHERE id = '" . (int) $product_id . "'");
+        }
 
         if ($field === 'price') {
             pg_price_history_record($product_id, 'panel');

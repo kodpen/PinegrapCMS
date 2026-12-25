@@ -3850,6 +3850,7 @@ function erp_api_vat_kind_schema()
         'net' => 'integer',
         'vat' => 'integer',
         'tax2' => 'integer',
+        'on_behalf_tax' => 'integer',
         'withholding' => 'integer',
         'total' => 'integer',
     );
@@ -3866,6 +3867,7 @@ function erp_api_vat_kind_present($figures)
         'net' => api_money($figures['net'] ?? 0),
         'vat' => api_money($figures['vat'] ?? 0),
         'tax2' => api_money($figures['tax2'] ?? 0),
+        'on_behalf_tax' => api_money($figures['on_behalf_tax'] ?? 0),
         'withholding' => api_money($figures['withholding'] ?? 0),
         'total' => api_money($figures['total'] ?? 0),
     );

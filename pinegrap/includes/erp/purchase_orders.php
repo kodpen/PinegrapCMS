@@ -290,7 +290,7 @@ function erp_purchase_order_save($data, $order_id, $user_id, $shown_hash = '')
 
     // A caller that does not know the on-behalf mark leaves the stored one.
     $lines_in = erp_on_behalf_fill_lines($data['lines'] ?? array(), is_array($stored) ? erp_purchase_order_lines($stored) : array());
-    $built = erp_manual_lines_build($lines_in, pg_currency_minor_step($header['currency']));
+    $built = erp_manual_lines_build($lines_in, pg_currency_minor_step($header['currency']), 'purchase');
 
     if ($built['error'] !== '') {
         return $fail($built['error'], $built['field']);

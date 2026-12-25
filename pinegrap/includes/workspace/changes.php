@@ -6587,6 +6587,9 @@ function ws_change_write_product($viewer, $action, $record, $values)
 
     db("UPDATE products SET " . implode(', ', $set) . " WHERE id = '" . (int) $record['id'] . "' LIMIT 1");
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_on_behalf.php');
+    pg_products_on_behalf_untax(array((int) $record['id']));
+
     if (!empty($reach)) {
         ws_pr_write($record, $reach);
     }

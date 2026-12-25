@@ -126,8 +126,9 @@ function erp_invoice_series($direction = 'sales', $series = null)
  * out, so the lines still add up to the document; a unit price stays as it
  * was typed.
  *
- * A line paid on the customer's behalf (includes/erp/on_behalf.php) carries
- * no tax: whatever rate came with it is taken off here, for every writer.
+ * A sales line paid on the customer's behalf (includes/erp/on_behalf.php)
+ * carries no tax: whatever rate came with it is taken off here, for every
+ * writer. A purchase line keeps the tax its supplier charged.
  *
  * A refused line says which field on which row is wrong ('field', in the
  * lines[n][name] shape the form posts), so the screen can mark it.
@@ -137,10 +138,11 @@ function erp_invoice_series($direction = 'sales', $series = null)
  *                         discount_rate, offer_id, offer_discount_rate,
  *                         withholding_code, withholding_rate, tax2_rate,
  *                         source_line, on_behalf
- * @param int   $step      pg_currency_minor_step() of the document's currency
+ * @param int    $step      pg_currency_minor_step() of the document's currency
+ * @param string $direction sales | purchase: a purchase line keeps its tax
  * @return array ['lines' => array, 'totals' => array, 'error' => string, 'field' => string]
  */
-function erp_manual_lines_build($lines_in, $step = 1)
+function erp_manual_lines_build($lines_in, $step = 1, $direction = 'sales')
 {
     $fail = function ($message, $field = '_error') {
         return array('lines' => array(), 'totals' => array(), 'error' => $message, 'field' => $field);
@@ -162,7 +164,7 @@ function erp_manual_lines_build($lines_in, $step = 1)
 
     foreach ($lines_in as $index => $line) {
         $row_no++;
-        $line = erp_on_behalf_line($line);
+        $line = erp_on_behalf_line($line, $direction);
 
         // The posted name of a field on this row, for the screen to mark.
         $field = function ($name) use ($index) {
@@ -719,7 +721,7 @@ function erp_invoice_draft_save($data, $invoice_id = 0)
 
     // A caller that does not know the on-behalf mark leaves the stored one.
     $lines_in = erp_on_behalf_fill_lines($data['lines'] ?? array(), erp_on_behalf_invoice_lines($invoice_id));
-    $built = erp_manual_lines_build($lines_in, pg_currency_minor_step($header['currency']));
+    $built = erp_manual_lines_build($lines_in, pg_currency_minor_step($header['currency']), $header['direction']);
     if ($built['error'] !== '') {
         return $fail($built['error'], $built['field']);
     }
@@ -1052,7 +1054,7 @@ function erp_invoice_issue($invoice_id, $created_by = 0)
     }
 
     $rows = (array) db_items("SELECT * FROM erp_invoice_items WHERE invoice_id = '" . $invoice_id . "' ORDER BY line_no ASC, id ASC");
-    $built = erp_manual_lines_build($rows, pg_currency_minor_step((string) $invoice['currency']));
+    $built = erp_manual_lines_build($rows, pg_currency_minor_step((string) $invoice['currency']), (string) $invoice['direction']);
 
     if ($built['error'] !== '') {
         erp_tx_rollback();

@@ -1,6 +1,7 @@
 ---
 name: erp-on-behalf-mark
-description: The mark "Paid on the customer's behalf" (on_behalf) on invoice lines, products, expenses and expense categories; whose mark counts, why a marked line has no tax, what a caller without the field does
+description: The mark "Paid on the customer's behalf" (on_behalf) on invoice lines, products, expenses and expense categories; whose mark counts, which side keeps its tax, what a caller without the field does
+module: product_on_behalf
 ---
 
 ## What is the mark, and where does it stand?
@@ -13,13 +14,18 @@ description: The mark "Paid on the customer's behalf" (on_behalf) on invoice lin
 - A document made from stored lines says the mark outright (`erp_on_behalf_as_stored()`): the product changed later changes nothing and the agreed total stays.
 - An expense without the key keeps its own; a new one takes its category's.
 
-## Why has a marked line no tax?
-- The tax on the original charge is the customer's. `erp_manual_lines_build()` takes tax, second tax and withholding off a marked line, for every writer; it never refuses the save.
-- A purchase line of a marked product carries no tax either: the price typed has to include it.
-- An expense keeps the tax its receipt prints, and `tax_deductible` is not touched by the mark.
+## Does a marked line have a tax?
+- Sold (invoice, quote, template, repeating invoice): none. `erp_manual_lines_build()` takes tax, second tax and withholding off, for every writer; it never refuses the save.
+- Bought (purchase invoice, purchase order) or an expense: the tax the supplier charged, exactly as typed, because the paper has to equal the supplier's. The builder is told the side: `erp_manual_lines_build($lines, $step, 'purchase')`. What was paid on is the whole amount, tax included.
+- That tax is never deductible. `erp_vat_add_document()` puts it in the bucket's `on_behalf` part; the VAT report and the accountant's pack leave it out of input tax. API: `on_behalf_tax` of the kind. Withholding on such a line stays declared.
+- A marked expense is stored with `tax_deductible` 0 whatever was sent; taking the mark off does not switch it back.
+
+## What does the mark do to a product?
+- It sets it to no tax: `taxable` 0, no `tax_rate`, standard `tax_class` (`includes/fn/product_on_behalf.php`). A tax sent while the mark is on is dropped, and the API says so in `warnings`. Taking the mark off does not bring the old rate back. So the checkout charges none without a rule of its own.
+- A new writer of a product's tax or mark calls `pg_products_on_behalf_untax($ids)` after its write.
 
 ## A shop order's invoice?
-- A line is marked only when its product is and the order charged no tax on it: the invoice has to come to what the customer paid. Shipping, surcharges and fees have no product and are never marked.
+- A line is marked only when its product is and the order charged no tax on it: the invoice has to come to what the customer paid (an order placed before the product was marked). Shipping, surcharges and fees have no product and are never marked.
 
 ## A repeating expense?
 - `erp_expense_recurrences` has no column: the next expense takes the mark of the last one written, else of the first, else of the category. A category switched later does not reach a running repeat.

@@ -502,7 +502,7 @@ function erp_api_purchase_order_in($params, $order)
 
     // A line sent back with its key stays the line it was, so the drafts made
     // from the order keep counting against it. A new order gives the keys.
-    $lines = $sent('lines') ? erp_api_lines_in($params['lines'], $account_id, empty($order) ? '' : 'key') : erp_purchase_order_lines($order);
+    $lines = $sent('lines') ? erp_api_lines_in($params['lines'], $account_id, empty($order) ? '' : 'key', 'purchase') : erp_purchase_order_lines($order);
 
     // Filled here as the save fills it, so a dry run comes to the same total.
     $lines = erp_on_behalf_fill_lines($lines, empty($order) ? array() : erp_purchase_order_lines($order));

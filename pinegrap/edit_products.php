@@ -469,6 +469,11 @@ if (!$_POST) {
                                 user = '" . USER_ID . "'
                             WHERE id = '" . escape($product_id) . "'");
 
+                        if ($sql_tax_rate !== '') {
+                            require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_on_behalf.php');
+                            pg_products_on_behalf_untax(array($product_id));
+                        }
+
                         pg_audit_record('update', 'products', $product_id, $audit_before);
 
                         // Stock locations: rows follow the tracking chosen.

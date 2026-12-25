@@ -97,7 +97,7 @@ function erp_api_on_behalf_check($value, $table, $field)
  * @param string $key_field   The field carrying a purchase order line's key; '' for none
  * @return array
  */
-function erp_api_lines_in($raw, $account_id, $key_field = '')
+function erp_api_lines_in($raw, $account_id, $key_field = '', $direction = 'sales')
 {
     $known = array('product_id', 'description', 'quantity', 'unit', 'unit_price', 'discount_rate', 'tax_rate', 'tax2_rate', 'withholding_code', 'withholding_rate', 'on_behalf');
 
@@ -240,8 +240,8 @@ function erp_api_lines_in($raw, $account_id, $key_field = '')
 
             erp_api_on_behalf_check($line['on_behalf'], 'erp_invoice_items', $field('on_behalf'));
             $lines[$index]['on_behalf'] = $line['on_behalf'] ? 1 : 0;
-            // A marked line carries no tax, so none is asked for.
-            $lines[$index] = erp_on_behalf_line($lines[$index]);
+            // A marked line that is sold carries no tax, so none is asked for.
+            $lines[$index] = erp_on_behalf_line($lines[$index], $direction);
         }
 
         if ($product_id > 0) {
@@ -461,7 +461,7 @@ function erp_api_document_check($data, $names = array())
         api_fail_validation($header['error'], erp_api_document_field($header['field'], $names));
     }
 
-    $built = erp_manual_lines_build($data['lines'] ?? array(), pg_currency_minor_step($header['header']['currency']));
+    $built = erp_manual_lines_build($data['lines'] ?? array(), pg_currency_minor_step($header['header']['currency']), $header['header']['direction']);
 
     if ($built['error'] !== '') {
         api_fail_validation(erp_api_document_line_message($built['error'], $names), erp_api_document_field($built['field'], $names));
@@ -606,7 +606,7 @@ function erp_api_invoice_draft_in($params, $kept)
     $header = erp_api_document_header($params, $kept, 'due_date', 'due_date');
 
     if ($sent('lines')) {
-        $lines = erp_api_lines_in($params['lines'], $account_id, 'purchase_order_line');
+        $lines = erp_api_lines_in($params['lines'], $account_id, 'purchase_order_line', $direction);
 
         // Only a purchase draft made from a purchase order counts its lines
         // against the order's; anywhere else a key would mean nothing.
@@ -815,7 +815,7 @@ function erp_api_invoices_issue($params)
     }
 
     $rows = (array) db_items("SELECT * FROM erp_invoice_items WHERE invoice_id = '" . (int) $invoice['id'] . "' ORDER BY line_no ASC, id ASC");
-    $built = erp_manual_lines_build($rows, pg_currency_minor_step((string) $invoice['currency']));
+    $built = erp_manual_lines_build($rows, pg_currency_minor_step((string) $invoice['currency']), (string) $invoice['direction']);
 
     if ($built['error'] !== '') {
         api_fail_validation($built['error'], erp_api_document_field($built['field']));

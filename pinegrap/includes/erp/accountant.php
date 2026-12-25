@@ -259,12 +259,14 @@ function erp_accountant_lines($documents)
 
     $tax2 = waf_table_has_column('erp_invoice_items', 'tax2_amount');
     $withholding = waf_table_has_column('erp_invoice_items', 'withholding_amount');
+    $on_behalf = waf_table_has_column('erp_invoice_items', 'on_behalf');
     $by_invoice = array();
 
     foreach (array_chunk($ids, 500) as $chunk) {
         foreach ((array) db_items("SELECT invoice_id, tax_rate, line_total, discount_amount, tax_total, withholding_code, withholding_rate"
             . ($tax2 ? ", tax2_rate, tax2_amount" : ", 0 AS tax2_rate, 0 AS tax2_amount")
-            . ($withholding ? ", withholding_amount" : ", 0 AS withholding_amount") . "
+            . ($withholding ? ", withholding_amount" : ", 0 AS withholding_amount")
+            . ($on_behalf ? ", on_behalf" : ", 0 AS on_behalf") . "
             FROM erp_invoice_items WHERE invoice_id IN (" . implode(',', $chunk) . ")
             ORDER BY id ASC") as $line) {
             $by_invoice[(int) $line['invoice_id']][] = $line;
@@ -449,6 +451,8 @@ function erp_accountant_collect($from, $to, $options = array())
         'cancelled' => 0,
     );
     $files = array();
+    // Tax on purchase lines paid on the customer's behalf: never deductible.
+    $paid_on_vat = 0;
 
     foreach ($documents as $index => $document) {
         $id = (int) $document['id'];
@@ -509,7 +513,8 @@ function erp_accountant_collect($from, $to, $options = array())
             $summary[$key]['total'] += $figures['total_base'];
             $summary['withholding_' . $direction] += $is_return ? -$figures['withholding_base'] : $figures['withholding_base'];
 
-            erp_vat_add_document($bucket, $key, $document, $document_lines);
+            $paid_on = erp_vat_add_document($bucket, $key, $document, $document_lines);
+            $paid_on_vat += $is_return ? -$paid_on['vat'] : $paid_on['vat'];
         }
 
         $files[] = array('document' => array(
@@ -598,7 +603,7 @@ function erp_accountant_collect($from, $to, $options = array())
     }
 
     $output_vat = $summary['sales']['vat'] - $summary['sales_return']['vat'];
-    $input_vat = $summary['purchase']['vat'] - $summary['purchase_return']['vat'];
+    $input_vat = $summary['purchase']['vat'] - $summary['purchase_return']['vat'] - $paid_on_vat;
 
     $vat_rows[] = array();
     $vat_rows[] = array(array('v' => lang('Calculated VAT (sales less sales returns)'), 't' => 'bold'), '', '', '', '', array('v' => $output_vat, 't' => 'money_bold'));

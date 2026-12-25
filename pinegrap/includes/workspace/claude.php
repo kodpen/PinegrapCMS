@@ -2279,7 +2279,8 @@ Work through the queue:
           container_required, preparation_time (days), selection_type
           (checkbox, quantity, donation or autoselect), default_quantity and
           tax_class (standard, reduced or zero), on_behalf (a fee or duty the
-          store pays for its customer and passes on without earning on it).
+          store pays for its customer and passes on without earning on it;
+          the product is then set to no tax).
           Its sale settings too, a new
           product's as well, by the names PATCH /products/{id}/sale-settings
           takes (an id 0 is none): recurring, start_days (days before the first

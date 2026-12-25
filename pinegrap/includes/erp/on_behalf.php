@@ -14,9 +14,11 @@
  * or the category later changes nothing that is already written. A quote and
  * a quote template carry it inside their lines' JSON.
  *
- * A marked line carries no tax: erp_manual_lines_build() takes the taxes off
- * it, whoever writes the line. The tax on the original charge is the
- * customer's, not the store's to charge again.
+ * A marked line the store sells carries no tax: erp_manual_lines_build()
+ * takes the taxes off it, whoever writes the line. The tax on the original
+ * charge is the customer's, not the store's to charge again. A marked line
+ * the store buys, and a marked expense, keep the tax the supplier charged, as
+ * the paper has to equal the supplier's; that tax is never deductible.
  *
  * A caller that does not know the field sends no key. erp_on_behalf_fill()
  * then keeps the mark the stored line has, or gives a new line its product's.
@@ -55,15 +57,16 @@ function erp_on_behalf_marked($row)
 }
 
 /**
- * A line with its taxes taken off when it is marked, as it came otherwise.
- * Pure.
+ * A line with its taxes taken off when it is marked and sold, as it came
+ * otherwise: a purchase line keeps the tax its supplier charged. Pure.
  *
- * @param array $line
+ * @param array  $line
+ * @param string $direction sales | purchase
  * @return array
  */
-function erp_on_behalf_line($line)
+function erp_on_behalf_line($line, $direction = 'sales')
 {
-    if (!erp_on_behalf_marked($line)) {
+    if (($direction === 'purchase') || !erp_on_behalf_marked($line)) {
         return $line;
     }
 
@@ -374,6 +377,25 @@ function erp_on_behalf_expense($data, $existing)
     }
 
     return erp_on_behalf_category((int) ($data['category_id'] ?? 0)) ? 1 : 0;
+}
+
+/**
+ * An expense's mark beside its "Tax taken back": what is paid for the
+ * customer is no input tax of the store, whatever the switch says. Pure.
+ *
+ * @param array $columns The columns to write (tax_deductible)
+ * @param int   $marked  erp_on_behalf_expense()
+ * @return array
+ */
+function erp_on_behalf_expense_columns($columns, $marked)
+{
+    if ($marked) {
+        $columns['tax_deductible'] = 0;
+    }
+
+    $columns['on_behalf'] = $marked ? 1 : 0;
+
+    return $columns;
 }
 
 /**
