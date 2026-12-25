@@ -218,7 +218,9 @@ function pg_launch_journey_hidden_clean($hidden)
  * @return array tax_zone_missing, shipping_method_missing, zone_missing,
  *               zones_empty (the zones are there and none has a country),
  *               products_no_zone, zones_no_method (names; none while the shop
- *               has no zone or no method at all, which is said instead)
+ *               has no zone or no method at all, which is said instead),
+ *               method_protected (the method is missing because the one there
+ *               is Protected)
  */
 function pg_launch_journey_taxes_shipping_missing($shop)
 {
@@ -236,6 +238,7 @@ function pg_launch_journey_taxes_shipping_missing($shop)
         'zones_empty'             => $read('shipping_on') && !$read('zone_set') && $read('zone_any') && $needed('shippable'),
         'products_no_zone'        => $read('shipping_on') && $read('zone_set') && $read('no_zone'),
         'zones_no_method'         => ($read('shipping_on') && $read('zone_set') && $read('method_set')) ? (array) ($shop['zones_unserved'] ?? array()) : array(),
+        'method_protected'        => $read('shipping_on') && !$read('method_set') && $read('method_protected'),
     );
 }
 
@@ -1189,6 +1192,12 @@ function pg_launch_journey_step_line($row, $facts)
     );
 
     $code = $row['key'] . ':' . (($row['state'] === 'done') ? '' : $row['reason']);
+
+    // A shop whose one method is Protected reads why it counts as none.
+    if (!empty($facts['method_protected']) && (($code === 'taxes_shipping:none') || ($code === 'taxes_shipping:no_shipping_method'))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_settings_fold.php');
+        $lines[$code] .= '. ' . pg_shipping_method_protected_text();
+    }
 
     return isset($lines[$code]) ? $lines[$code] : lang('Could not be checked');
 }

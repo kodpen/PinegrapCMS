@@ -2077,7 +2077,8 @@ function pg_dashboard_brief_zone_method_advice($unserved)
     if (empty($unserved['method_set'])) {
         return array(lang(array(
             'string' => 'Nothing in the shop can be shipped until a shipping method serves a zone: {var:1}.',
-            'vars' => $link(lang('All Shipping Methods')))));
+            'vars' => $link(lang('All Shipping Methods'))))
+            . (empty($unserved['method_protected']) ? '' : ' ' . h(pg_shipping_method_protected_text())));
     }
 
     return array((count($names) === 1)

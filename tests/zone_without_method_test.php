@@ -86,6 +86,7 @@ function test_zone_without_method_which_method_serves()
 		'ends today, later' => array(array('end' => '2026-06-15 18:00:00'), true),
 		'starts next month' => array(array('start' => '2026-07-01 00:00:00'), true),
 		'business addresses alone' => array(array('type' => 'business'), true),
+		'Protected' => array(array('protected' => '1'), false),
 	);
 
 	foreach ($cases as $name => $case) {
@@ -100,6 +101,47 @@ function test_zone_without_method_which_method_serves()
 	pg_assert_same(array(), zone_method_test_names($db, pg_zone_unserved_sql(0, ZONE_METHOD_TEST_NOW)), 'every zone served');
 	pg_assert_same(array('Germany'), zone_method_test_names($db, pg_zone_unserved_sql(1, ZONE_METHOD_TEST_NOW)), 'without the first method');
 	pg_assert_same(array('Switzerland'), zone_method_test_names($db, pg_zone_unserved_sql(2, ZONE_METHOD_TEST_NOW)), 'without the second');
+}
+
+function test_zone_without_method_protected_beside_an_ordinary_method()
+{
+	$protected = zone_method_test_method(array(1, 2), array('protected' => '1'));
+	$reaches = function ($db, $asked) {
+		return (bool) $db->query(pg_shipping_method_reaches_sql(ZONE_METHOD_TEST_NOW, $asked))->fetchColumn();
+	};
+
+	$both = zone_method_test_shop(array(1 => $protected, 2 => zone_method_test_method(array(1))));
+	pg_assert_same(array('EU', 'Switzerland'), zone_method_test_names($both, pg_zone_unserved_sql(0, ZONE_METHOD_TEST_NOW)), 'Germany has the ordinary one');
+	pg_assert_true($reaches($both, false));
+
+	$alone = zone_method_test_shop(array(1 => $protected));
+	pg_assert_false($reaches($alone, false));
+	pg_assert_true($reaches($alone, true), 'the Protected method is why');
+
+	$off = zone_method_test_shop(array(1 => zone_method_test_method(array(1), array('protected' => '1', 'status' => 'disabled'))));
+	pg_assert_false($reaches($off, true), 'one switched off is not');
+}
+
+function test_zone_without_method_says_why_a_protected_method_is_none()
+{
+	$why = lang('A Protected method counts as none: only staff can choose it.');
+
+	pg_assert_contains($why, pg_zone_no_method_text());
+	pg_assert_contains($why, pg_zone_left_text(array('EU'), true));
+	pg_assert_false(strpos(pg_zone_left_text(array('EU')), $why) !== false, 'a method switched off or deleted');
+	pg_assert_same('', pg_zone_left_text(array(), true));
+
+	pg_assert_contains($why, pg_commerce_fold_shipping(true, true, false, array(), '', false, true)['line']);
+	pg_assert_same(lang('No shipping method reaches a country yet'), pg_commerce_fold_shipping(true, true, false, array(), '', false)['line']);
+
+	foreach (array('none', 'no_shipping_method') as $reason) {
+		$row = array('key' => 'taxes_shipping', 'state' => 'todo', 'reason' => $reason);
+		pg_assert_contains($why, pg_launch_journey_step_line($row, array('method_protected' => true)));
+		pg_assert_false(strpos(pg_launch_journey_step_line($row, array('method_protected' => false)), $why) !== false);
+	}
+
+	$greeting = pg_dashboard_brief_zone_method_advice(array('zones' => array('EU'), 'method_set' => false, 'method_protected' => true));
+	pg_assert_contains(h($why), $greeting[0]);
 }
 
 function test_zone_without_method_on_sale_names_zones_that_hold_goods()

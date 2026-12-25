@@ -54,6 +54,7 @@ $commerce_head = '
 $commerce_tax_set = ($ecommerce_tax != 1) || pg_tax_by_country_on()
     || (bool) db_value(pg_tax_zone_covers_sql());
 $commerce_method_set = ($ecommerce_shipping != 1) || (bool) db_value(pg_shipping_method_reaches_sql());
+$commerce_method_protected = !$commerce_method_set && pg_shipping_method_protected_reaches();
 
 // ── Store ──
 // The checked pack before a label (includes/fn/shipment_labels.php), a
@@ -209,7 +210,7 @@ $commerce_parts['shipping'] = array('html' => '
             </div>
             <div class="card-body">
                 <div class="row gy-5">' . pg_commerce_settings_switch('ecommerce_shipping', $ecommerce_shipping_checked !== '', lang('Shipping')) . ($commerce_method_set ? '' : '
-                    <div class="col-12 form-text mt-0">' . lang('A product that ships cannot be ordered until a shipping method has a shipping zone, and the zone a country.') . ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_shipping_methods.php') . '">' . lang('All Shipping Methods') . '</a></div>') . '
+                    <div class="col-12 form-text mt-0">' . lang('A product that ships cannot be ordered until a shipping method has a shipping zone, and the zone a country.') . ($commerce_method_protected ? ' ' . h(pg_shipping_method_protected_text()) : '') . ' <a href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_shipping_methods.php') . '">' . lang('All Shipping Methods') . '</a></div>') . '
                     <div class="col-12">' . pg_commerce_settings_seg(lang('Recipient mode'), 'ecommerce_recipient_mode', $commerce_seg_options('ecommerce_recipient_mode', array(
                         array('single recipient', 'single_recipient', lang('Single recipient'), $ecommerce_recipient_mode_single_recipient),
                         array('multi-recipient', 'multirecipient', lang('Several recipients'), $ecommerce_recipient_mode_multirecipient),
@@ -257,7 +258,7 @@ $commerce_parts['shipping'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_commerce_fold_shipping($commerce_on, $ecommerce_shipping == 1, $ecommerce_recipient_mode !== 'single recipient', $commerce_carriers, $commerce_shipping_unconnected, $commerce_method_set);
+    </div>') + pg_commerce_fold_shipping($commerce_on, $ecommerce_shipping == 1, $ecommerce_recipient_mode !== 'single recipient', $commerce_carriers, $commerce_shipping_unconnected, $commerce_method_set, $commerce_method_protected);
 
 // ── Stock locations ──
 // Where units are kept (includes/fn/stock_moves.php). A location is never

@@ -12,9 +12,10 @@ module: zone_without_method
 - Five names at most, then "+2".
 
 ## Which method serves a zone?
-- One that is enabled and whose end time has not passed: `pg_shipping_method_serves_where()` (`commerce_settings_fold.php`), read by `pg_zone_served_sql()` and by Site Settings' `pg_shipping_method_reaches_sql()`, so the two never disagree.
+- One that is enabled, whose end time has not passed and that is not Protected: `pg_shipping_method_serves_where()` (`commerce_settings_fold.php`), read by `pg_zone_served_sql()` and by Site Settings' `pg_shipping_method_reaches_sql()`, so the two never disagree.
 - A start time ahead, business addresses only, or some weekdays alone still serve it: the shop has set the zone up and the checkout opens it by itself. An end time passed never opens again.
-- A Protected method serves it too, though the checkout offers it only to signed-in users of the role Manager or above, also while logged in as a customer (`get_protected_shipping_method_filter()`). A zone served by Protected methods alone refuses every shopper and is not named.
+- A Protected method counts as none: the checkout offers it only to signed-in users of the role Manager or above, also while logged in as a customer (`get_protected_shipping_method_filter()`). It is a hint: the checkout and staff orders are as before.
+- The sentence "A Protected method counts as none: only staff can choose it." stands in the zone's note, in the warning when a method is made Protected (also in the quick edit), and beside "No shipping method reaches a country yet" and the greeting only when a Protected method would reach one (`pg_shipping_method_protected_reaches()`).
 
 ## What does a new shop hear?
 - One sentence: no zone, zones without a country, or no method at all are each said first and alone. With no method that reaches a country the greeting says that nothing can be shipped, without zone names, and the step keeps "No shipping method reaches a country yet".

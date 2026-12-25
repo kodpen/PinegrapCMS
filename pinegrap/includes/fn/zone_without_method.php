@@ -94,7 +94,8 @@ function pg_zone_unserved($except_method_id = 0)
  * greeting and the set-up step.
  *
  * @return array|null zones (their names), method_set (a method reaches a
- *                    country); null while the store does not ship
+ *                    country), method_protected (none does, and a Protected
+ *                    one would); null while the store does not ship
  */
 function pg_zone_unserved_on_sale()
 {
@@ -104,7 +105,9 @@ function pg_zone_unserved_on_sale()
 
     $zones = array_column((array) db_items(pg_zone_unserved_on_sale_sql(pg_catalog_bin_live_sql('products'))), 'name');
 
-    return array('zones' => $zones, 'method_set' => $zones && db_value(pg_shipping_method_reaches_sql()));
+    $method_set = $zones && db_value(pg_shipping_method_reaches_sql());
+
+    return array('zones' => $zones, 'method_set' => $method_set, 'method_protected' => $zones && !$method_set && pg_shipping_method_protected_reaches());
 }
 
 /**
@@ -137,16 +140,18 @@ function pg_zone_names_text(array $names)
  * The sentence that names the zones a shipping method's change or delete
  * leaves without one, or ''.
  *
- * @param string[] $names pg_zone_left_names()
+ * @param string[] $names     pg_zone_left_names()
+ * @param bool     $protected whether the method is Protected now, which is
+ *                            then why it leaves them
  * @return string not escaped
  */
-function pg_zone_left_text(array $names)
+function pg_zone_left_text(array $names, $protected = false)
 {
     if (!$names) {
         return '';
     }
 
-    return lang(array('string' => 'Shipping zones left without a shipping method: {var:1}. The checkout refuses an address that only they cover.', 'vars' => array(pg_zone_names_text($names))));
+    return lang(array('string' => 'Shipping zones left without a shipping method: {var:1}. The checkout refuses an address that only they cover.', 'vars' => array(pg_zone_names_text($names)))) . ($protected ? ' ' . pg_shipping_method_protected_text() : '');
 }
 
 /**
@@ -156,7 +161,7 @@ function pg_zone_left_text(array $names)
  */
 function pg_zone_no_method_text()
 {
-    return lang('No enabled shipping method serves this zone, so the checkout refuses an address that only this zone covers.') . ' ' . lang('A method past its end time counts as none.');
+    return lang('No enabled shipping method serves this zone, so the checkout refuses an address that only this zone covers.') . ' ' . lang('A method past its end time counts as none.') . ' ' . pg_shipping_method_protected_text();
 }
 
 /**

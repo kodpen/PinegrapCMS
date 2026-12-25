@@ -124,7 +124,7 @@ if (!$_POST) {
     }
 
     // The zones the save or the delete left with no method: the list says so.
-    $left_text = pg_zone_left_text(pg_zone_left_names($unserved, pg_zone_unserved()));
+    $left_text = pg_zone_left_text(pg_zone_left_names($unserved, pg_zone_unserved()), !empty($columns['protected']));
 
     if ($left_text !== '') {
         (new liveform('view_shipping_methods'))->add_warning(h($left_text));

@@ -1908,7 +1908,7 @@ function api_schema() {
 			'handler' => 'api_store_zones_list',
 			'returns' => array('list' => 'StoreZone'),
 			'summary' => 'Shipping zones',
-			'description' => 'The areas shipping methods ship to (zone_ids on a method), each with the countries (ISO codes) and states it covers and the rates it adds to the method\'s own. served is false while no enabled shipping method that has not ended ships to the zone: the checkout then refuses an address that only this zone covers. One page.',
+			'description' => 'The areas shipping methods ship to (zone_ids on a method), each with the countries (ISO codes) and states it covers and the rates it adds to the method\'s own. served is false while no shipping method that is enabled, has not ended and is not protected (staff alone can choose those) ships to the zone: the checkout then refuses a shopper\'s address that only this zone covers. One page.',
 			'params'  => array()
 		),
 
