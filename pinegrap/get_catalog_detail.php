@@ -115,79 +115,27 @@ function get_catalog_detail($properties) {
 
     // Not every catalog item query selects these columns.
     $item['parent_id'] = isset($row['parent_id']) ? $row['parent_id'] : '';
-    $item['image_name'] = $row['image_name'];
     // The name shown: an item saved without a Product Name has only its own name.
     $item['short_description'] = pg_product_store_name($row['short_description'], $row['name']);
     $item['full_description'] = $row['full_description'];
     $item['keywords'] = $row['keywords'];
     $item['details'] = $row['details'];
 
-    //check if type is product group or product
-    if($item['type'] == 'product group'){
-    	//check for image list from product_groups_images_xref
-    	$item_images = "SELECT product_group,file_name FROM product_groups_images_xref WHERE product_group = ?";
-        $image_results = db_q($item_images, array((string) $item['id'])) or output_error('Query failed');
-	} else {
-    	//check for image list from products_images_xref
-    	$item_images = "SELECT product,file_name FROM products_images_xref WHERE product = ?";
-        $image_results = db_q($item_images, array((string) $item['id'])) or output_error('Query failed');
+    // The pictures the page draws: none whose file was deleted. The first of
+    // the gallery that is there stands in for a product's main one.
+    $item_is_product = ($item['type'] != 'product group');
+    $item_pictures = pg_shop_item_pictures($row['image_name'], pg_shop_gallery($item['id'], $item_is_product), $item_is_product);
+    $item['image_name'] = $row['image_name'] = $item_pictures['image_name'];
+
+    // The code with its picture loop (^^image_loop_start^^ ... ^^image_url^^
+    // ... ^^image_loop_end^^), once for each picture, or as it is without one.
+    $item_picture_addresses = array();
+
+    foreach (array_merge(array($item_pictures['image_name']), $item_pictures['gallery']) as $item_picture) {
+        $item_picture_addresses[] = pg_product_picture_url($item_picture, PATH);
     }
-    //if code has ^^image_loop_start^^ and ^^image_url^^ and ^^image_loop_end^^. with these we can make an ease loop
-    if( (strpos($row['code'], '^^image_url^^') !== false)&&
-        (strpos($row['code'], '^^image_loop_start^^') !== false)&&
-        (strpos($row['code'], '^^image_loop_end^^') !== false)
-    ){        
-        $code_header_position = strpos($row['code'], '^^image_loop_start^');//number
-        $code_content_position = strpos($row['code'], '^^image_url^^');
-        $code_footer_position = strpos($row['code'], '^^image_loop_end^');//number
-        $code_header = substr( $row['code'], 0 ,strpos($row['code'], '^^image_loop_start^') );
-        $code_content_raw = substr( $row['code'], (strpos($row['code'], '^^image_loop_start^') + 20) , (strpos($row['code'], '^^image_loop_end^') - strpos($row['code'], '^^image_loop_start^')  - 20) );
-        $code_footer = substr($row['code'], strpos($row['code'], '^^image_loop_end^') + 18 );
-        $code_image_alt = false;
-        if(strpos($row['code'], '^^image_alt^^') !== false){  
-            $code_image_alt = true;
-        }
 
-        //if product image xref or product group  xref exist. this mean this selected multiple product image
-        if(mysqli_num_rows($image_results) != 0){
-            //if there is image alt tag
-            if($code_image_alt !== false){  
-                $code_content = str_replace("^^image_url^^", pg_product_picture_url($item['image_name'], PATH) , str_replace("^^image_alt^^", $item['short_description'] ,$code_content_raw) );
-            //if there is no image alt tag
-            }else{
-                $code_content = str_replace("^^image_url^^", pg_product_picture_url($item['image_name'], PATH) , $code_content_raw);
-
-            }
-            while ($image = mysqli_fetch_assoc($image_results)){
-                //if there is image alt tag
-                if($code_image_alt !== false){  
-                    $code_content .= str_replace("^^image_url^^", pg_product_picture_url($image['file_name'], PATH) , str_replace("^^image_alt^^", $item['short_description'] ,$code_content_raw) );
-                //if there is no image alt tag
-                }else{
-                    $code_content .= str_replace("^^image_url^^", pg_product_picture_url($image['file_name'], PATH) , $code_content_raw);
-                }
-            }
-            $item['code'] = $code_header.$code_content.$code_footer;
-        }else{
-            //else if less an image selected and only one image selected, but there is code for action we output single image
-            if($item['image_name']){
-                //if there is image alt tag
-                if($code_image_alt !== false){  
-                    $code_single_content = str_replace("^^image_url^^", pg_product_picture_url($item['image_name'], PATH) , str_replace("^^image_alt^^", $item['short_description'] ,$code_content_raw) );
-                //if there is no image alt tag
-                }else{
-                    $code_single_content = str_replace("^^image_url^^", pg_product_picture_url($item['image_name'], PATH) , $code_content_raw);
-                }
-                $item['code'] = $code_header.$code_single_content.$code_footer;
-            }else{
-                $item['code'] ='';
-            }
-        }
-
-    }else{
-        // else there is no code spacial elements so we output direct code.
-        $item['code'] = $row['code'];
-    }
+    $item['code'] = pg_shop_code_with_pictures($row['code'], $item_picture_addresses, $item['short_description']);
 
 
 
@@ -314,6 +262,9 @@ function get_catalog_detail($properties) {
                 (products_groups_xref.product_group = '" . escape($item['id']) . "')
                 AND (products.enabled = '1')
             ORDER BY products_groups_xref.sort_order, products.name");
+
+        // The variants' pictures, asked once for all of them.
+        $products = pg_shop_rows_pictures($products);
     }
 
     $non_donation_products_exist = false;
