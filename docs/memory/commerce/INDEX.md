@@ -630,7 +630,7 @@
 - order-auto-registration-set-password-link.md: An account an order's auto-registration opens has no password and gets the set password link; the receipt e-mail is split so the store's BCC copy never carries the link (PR #1220).
 - order-buyer-note.md: The note a buyer writes with an order (orders.notes): the one function that cleans and cuts it, the doors that write it, and every place that shows, prints, mails, exports, copies or erases it
 - order-campaign-mails-language.md: The language of the automatic campaign e-mails about one order (shipped, delivered, review request, abandoned cart) or a subscription, caller by caller; how they write dates and amounts
-- order-cancel-box-effects.md: The order screen's cancel box lists what process_order_cancellation() does to the order, a line per effect that applies (pg_order_cancel_effects()); the Cancelled rows
+- order-cancel-box-effects.md: The order screen's cancel box lists what process_order_cancellation() does to the order, a line per effect that applies (pg_order_cancel_effects()); the Cancelled rows [decision: decisions-made-product-370.md]
 - order-cancel-card-parts.md: What the Cancel Order box, the notice after it and the cancellation e-mail say of the gift card and store credit part, in the order's currency; one function, pg_order_cancel_parts()
 - order-cancel-commissions.md: Affiliate commissions on order cancel and restore (#4174): voided to ineligible with status_before_cancel, profiles stopped with disabled_by_cancel, hand edit clears it, list badge [decision: decisions-made-product-15.md, decisions-made-product-315.md]
 - order-cancel-folder-access.md: Private folder access an order granted, taken back on cancel and on a refunded return, given again on restore (#7204); no order reference on aclfolder, so it goes by user and folder [decision: decisions-made-product-34.md]
@@ -642,7 +642,7 @@
 - order-cancel-points.md: A cancellation takes the reward points of the units no refund or return counted yet, each unit once; Restore Order gives back what it took, from the record left on the order (#18435)
 - order-cancel-reason-language.md: The reason printed in a cancelled order's e-mail: a sentence of the software's own is said in the buyer's language, a typed one stays as typed, the order's record keeps the panel's
 - order-cancel-refunded-payment.md: What a cancellation does to the payment (pg_order_cancel_payment_plan()): refunded in full or in part, bank transfer received or not, the wording, the log order number (PR #1222, #974, #4298, #4299)
-- order-cancel-shipping-gate.md: Who the shipping gate blocks on order cancel (customer only, by tracking code), why ship_date is ignored, USER_MANAGE_ECOMMERCE check, validate_user id key.
+- order-cancel-shipping-gate.md: Who the shipping gate blocks on order cancel (customer only), why ship_date is ignored, USER_MANAGE_ECOMMERCE check, validate_user id key.
 - order-cancel-stock.md: A cancel's stock put-back and a restore's take again: $put_stock_back and its default, the callers, the cancel box's switch, the list's confirms, Restore, the API, Paraşüt [decision: decisions-made-product-141.md, decisions-made-product-370.md, decisions-made-schema-62.md]
 - order-cancel-subscriptions.md: Cancelling the first order of a running subscription cancels the subscription too: the cancel window's switch, every caller's default, a move that could not be made, restore, the return screen
 - order-cancellation-config.md: The customer's cancel switch on Site Settings, the other cancel defines, cancel_order.php, order_view cancel tokens and flags, cancel and refund columns, e-mail and driver refund gates [decision: decisions-made-schema-110.md]
@@ -1120,6 +1120,7 @@
 - sign-in-half-way-hunt.md: A guest who signs in or registers half way: what the session keeps, when the cart joins the account and is priced for it, whose draft a form in steps shows
 - site-units-hunt.md: Bug hunt of 2026-12-02 on the site's Units choice (UN1, UN2): what it fixed (the product lists' Weight and Dim cells and quick edit) and what read clean
 - ski-resort-winter-hunt.md: Bug hunt of a ski resort's winter (2026-12-25, #20495): season passes, family day passes, ski hire, lessons, closed days, gift cards, the end sale; fixed, read clean, left
+- small-electronics-maker-hunt.md: Bug hunt (2026-12-25) of a small maker of electronics with serial numbers, from the batch bought in parts to the firmware file, the unit replaced under guarantee and the order abroad
 - software-licences-year-hunt.md: Bug hunt (2026-12-24) of a software maker who sells licences and downloads for a year: an ended licence on the receipt, doubled messages, My Account's Purchased Access; what read clean, what is left
 - sold-out-and-back-hunt.md: A product sells out and comes back, end to end: links pressed again after a restock, the "out of stock since" day of API and ERP writes, stored lists after a sale or cancel by the job
 - sold-out-product-page.md: A sold-out product's own page: when the item view draws Add to Cart disabled (no choice left that can be bought), and the stock note's fall-back to "Out of stock" [decision: here]
