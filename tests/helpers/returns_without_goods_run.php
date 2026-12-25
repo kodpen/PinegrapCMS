@@ -99,6 +99,7 @@ function pg_return_shipping_of($return, $window) { return array('payer' => 'cust
 function pg_return_shipping_text($payer, $carrier) { return 'You pay for sending the goods back.'; }
 function pg_shipping_carriers() { return array('aras' => array('name' => 'Aras Kargo')); }
 function pg_return_pieces_lines($lines) { return $lines; }
+function pg_return_tickets_lines($lines, $except = 0, $states = true) { return $lines; }
 function pg_return_order_lines($order_id, $ship_to_id = 0) { return array(); }
 function pg_return_came_back($return) { return false; }
 function pg_return_delivery_state($order_id, $ship_to_id, $today = '') { return null; }
