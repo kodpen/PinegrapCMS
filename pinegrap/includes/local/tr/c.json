@@ -4845,6 +4845,7 @@
     "Correct the value of {var:1}": "{var:1} değerini düzelt",
     "Correct them": "Düzeltin",
     "Correct these fields and save again:": "Şu alanları düzeltip yeniden kaydedin:",
+    "Correct what the customer typed for this product. The prints, the export and the customer's order page show the new text; no e-mail is sent.": "Müşterinin bu ürün için yazdıklarını düzeltin. Çıktılar, dışa aktarım ve müşterinin sipariş sayfası yeni metni gösterir; e-posta gönderilmez.",
     "Corrected by hand: 1 text": "Elle düzeltildi: 1 metin",
     "Corrected by hand: {n} texts": "Elle düzeltildi: {n} metin",
     "Corrected mean": "Düzeltilmiş ortalama",

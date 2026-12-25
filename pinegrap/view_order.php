@@ -55,6 +55,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 // The files the customer sent, all at once.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_files.php');
 
+// "Edit the answers" of a line's product form.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_answers.php');
+
 // Handle Parasut API actions submitted from the order detail page.
 if (isset($_POST['parasut_action'])) {
     validate_token_field();
@@ -1710,7 +1713,7 @@ if (!$_POST) {
                         }
                         
                         $output_forms .=
-                            pg_order_view_line_part($output_legend_content, '<table>' . pg_order_long_words_breakable(get_submitted_product_form_content_without_form_fields($order_item_id, $quantity_number, 'backend')) . '</table>');
+                            pg_order_view_line_part($output_legend_content, '<table>' . pg_order_long_words_breakable(get_submitted_product_form_content_without_form_fields($order_item_id, $quantity_number, 'backend')) . '</table>' . pg_order_line_answers_button($id, $order_item_id, $quantity_number));
                     }
 
                     $output_forms .= pg_product_form_pieces_without_html($order_item['form_quantity_type'], $quantity, $number_of_forms);
@@ -2012,7 +2015,7 @@ if (!$_POST) {
                     }
                     
                     $output_forms .=
-                        pg_order_view_line_part($output_legend_content, '<table>' . pg_order_long_words_breakable(get_submitted_product_form_content_without_form_fields($order_item_id, $quantity_number, 'backend')) . '</table>');
+                        pg_order_view_line_part($output_legend_content, '<table>' . pg_order_long_words_breakable(get_submitted_product_form_content_without_form_fields($order_item_id, $quantity_number, 'backend')) . '</table>' . pg_order_line_answers_button($id, $order_item_id, $quantity_number));
                 }
 
                 $output_forms .= pg_product_form_pieces_without_html($order_item['form_quantity_type'], $quantity, $number_of_forms);

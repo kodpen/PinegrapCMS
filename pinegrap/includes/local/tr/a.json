@@ -1228,6 +1228,7 @@
     "A file or folder this request carried cannot be used any more. Write the request again in the box and attach what it needs there.": "Bu istekle gelen bir dosya ya da klasör artık kullanılamıyor. İsteği kutuya yeniden yazın ve gerekenleri orada ekleyin.",
     "A file sold on pre-order opens on the day it is out, and its days of access start on that day. The buyer gets one e-mail then. Files that are open now stay open.": "Ön siparişle satılan dosya çıktığı gün açılır ve erişim günleri o günden başlar. Alıcıya o zaman bir e-posta gider. Şu an açık olan dosyalar açık kalır.",
     "A file that only some pages need (a map, a form script) is better kept to those pages, so the others open faster.": "Yalnızca bazı sayfaların ihtiyaç duyduğu bir dosyayı (harita, form betiği) o sayfalarla sınırlayın; diğer sayfalar daha hızlı açılır.",
+    "A file the customer sent is not changed here.": "Müşterinin gönderdiği dosya burada değiştirilmez.",
     "A file the service fetches; a format offered is no account.": "Hizmetin aldığı bir dosyadır; sunulan bir biçim hesap değildir.",
     "A file was added to task {var:1} in the Workspace, on an assistant's proposal.": "Çalışma Alanında bir asistanın önerisiyle {var:1} görevine bir dosya eklendi.",
     "A file was added to {var:1} on Claude's proposal. {var:2}": "Claude'un önerisiyle {var:1} görevine bir dosya eklendi. {var:2}",
