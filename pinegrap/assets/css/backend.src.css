@@ -8099,6 +8099,17 @@ table.monthly_calendar td.today {
     opacity: 1;
   }
 }
+.pg-calmonth .pg-cal-day-more > button {
+  height: 1.7rem;
+}
+@media (hover: hover) and (min-width: 768px) {
+  .pg-calmonth .pg-cal-day-more > button:not([aria-expanded="true"]) {
+    opacity: 0;
+  }
+  .pg-calmonth .ws-cal-day:is(:hover, :focus-within) .pg-cal-day-more > button {
+    opacity: 1;
+  }
+}
 .pg-calmonth-rest > summary {
   width: fit-content;
   margin-bottom: .18rem;
@@ -8174,6 +8185,27 @@ table.monthly_calendar td.today {
     margin: 0;
     padding: 12px 10px;
   }
+}
+
+/* The window "Close this day" (calendar_day_close_html.php). */
+#pg_day_close { --bs-dialog-width: 36rem; }
+.pg-dc-rows { max-height: 19rem; margin: 0 0 12px; padding: 4px 0; overflow-y: auto; list-style: none; }
+.pg-dc-row { display: flex; align-items: center; gap: 12px; }
+.pg-dc-rows > .pg-dc-row { padding-block: 4px; }
+.pg-dc-row > .pg-checkbox, .pg-dc-none { flex: none; }
+.pg-dc-none { width: 18px; }
+.pg-dc-row > label { flex: 1; min-width: 0; margin: 0; padding-block: 4px; cursor: pointer; }
+.pg-dc-row .pg-list-row-title, .pg-dc-row .pg-list-row-text { display: block; overflow-wrap: anywhere; white-space: normal; }
+.pg-dc-all { padding: 0 12px 4px; }
+.pg-dc-language { width: auto; max-width: 60%; }
+.pg-dc-mail { padding: 12px 14px; overflow-wrap: anywhere; }
+.pg-dc-mail > p:last-child { margin-bottom: 0; }
+.pg-dc-orders { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 6px 12px; }
+.pg-dc-orders > a { overflow-wrap: anywhere; }
+@media (max-width: 767.98px) {
+  .pg-calmonth .pg-cal-day-more { margin-inline-start: auto; }
+  .pg-calmonth .pg-cal-day-more > button { width: var(--pg-icon-button-touch); height: var(--pg-icon-button-touch); }
+  .pg-dc-row > label { padding-block: 8px; }
 }
 
 /* Weekly list: one card per day. */

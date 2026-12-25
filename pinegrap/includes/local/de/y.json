@@ -1533,6 +1533,8 @@
     "Your reservation opens its own page, and an account for you if you have none.": "Ihre Reservierung erhält eine eigene Seite und, falls Sie noch keines haben, ein Konto für Sie.",
     "Your reservation requests, their status and our answers, newest first.": "Ihre Reservierungsanfragen, ihr Status und unsere Antworten, die neuesten zuerst.",
     "Your reservations": "Ihre Reservierungen",
+    "Your reservations on ^^date^^ will not take place: ^^events^^": "Ihre Reservierungen am ^^date^^ finden nicht statt: ^^events^^",
+    "Your reservations on {var:1} will not take place": "Ihre Reservierungen am {var:1} finden nicht statt",
     "Your reserved titles": "Ihre vorgemerkten Titel",
     "Your results and next steps wait for you in your account.": "Ihre Ergebnisse und nächsten Schritte warten in Ihrem Konto auf Sie.",
     "Your return code": "Ihr Rücksendecode",

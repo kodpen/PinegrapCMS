@@ -1941,6 +1941,7 @@
     "Places reserved here: {var:1}. Those who reserved are not told of the change by themselves: write to them, and refund their orders where needed.": "Burada ayrılmış yer: {var:1}. Yer ayıranlara değişiklik kendiliğinden bildirilmez: onlara yazın, gerekirse siparişlerini iade edin.",
     "Places reserved here: {var:1}. Those who reserved will be told by e-mail, or by text message where their order has no e-mail address. Refund their orders where needed.": "Burada ayrılmış yer: {var:1}. Rezervasyon yapanlara e-postayla, siparişinde e-posta adresi olmayanlara kısa mesajla haber verilecek. Gerekiyorsa siparişlerinin ücretini iade edin.",
     "Places reserved here: {var:1}. Those who reserved will be told by e-mail. Refund their orders where needed.": "Burada ayrılmış yer: {var:1}. Rezervasyon yapanlara e-postayla haber verilecek. Gerekiyorsa siparişlerinin ücretini iade edin.",
+    "Places reserved: {var:1}": "Ayrılan yer: {var:1}",
     "Places still free": "Hâlâ boş yerler",
     "Places to Stay": "Konaklama Seçenekleri",
     "Places to stay": "Konaklama seçenekleri",

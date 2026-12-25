@@ -1,9 +1,42 @@
 ---
 name: calendar-close-a-day
-description: "Close this day" on the panel's calendar: all dates of one day removed in slices, one message a buyer for all their dates, what a half-finished closing leaves and how it goes on
+description: "Close this day" on the Calendars screen: a day's dates removed in slices, one message a buyer for all their dates, what a half-finished closing keeps and how it goes on, the rights, the figures
+module: calendar_day_close, calendar_day_close_html, calendar_event_remove
 ---
 
 ## What does "Close this day" do?
-- It removes the dates of one day of the ticked events, each as "Remove" does (`docs/memory/ui/calendar-event-exception-endpoint.md`), and tells each buyer once for all their dates of that day (`docs/memory/commerce/event-changed-notice.md`).
+- A day of the Calendars screen (month and week) has a "…" menu with it while a removable date begins on that day and is not over. The window lists the day's dates ticked, with hours and reserved places, how many buyers are written to, and the message in each of their languages. "Close the day" is the first write.
+- Each ticked date goes as "Remove" takes it, by one function for both, `pg_calendar_event_date_remove()`. Before (TT5, #20842) a museum's closed day was 60 times "Remove", and a buyer with two entries got two e-mails.
+- There is no switch: the buyers are always told. Nothing is refunded; the result lists the orders and whom to call.
 
-Related: docs/memory/commerce/event-changed-notice.md, docs/memory/ui/calendar-event-exception-endpoint.md
+## Which dates belong to a day?
+- Those that begin on it, in the site's time zone: over midnight, all day or over several days too. With one calendar viewed, that calendar's events only, and the window says so.
+- An event with one date is listed with a link and no tick: closing never deletes an event. A date already over has no tick.
+- A series that shares its places: everybody who holds one is told, of this date alone.
+
+## What does a buyer get?
+- One message, however many events and orders. With one event it is word for word Remove's; with several, one that names each event with its time and place (`pg_calendar_event_notice_mail_day()`), or a text with the day first (`pg_calendar_event_text_day()`). Customer texts stand in every shipped language pack.
+
+## How does it stand a cut connection or two people at once?
+- One `config_text` row a day, `event_day_close_<YYYYMMDD>`: dates still to go, dates taken off, counts, order ids; no address. Every request runs under a named lock of the day; a removal under one of the site, which "Remove" takes too.
+- Written before done: the date at hand, then the person at hand. A date found gone on resuming was this closing's. A person found so may have been written to: never again, but staff read them among those to call.
+- People go in the order of a salted hash of their address, so an order changed in between moves nobody.
+- Messages start once every date is off, and leave out a date that was put back.
+- A line above the calendar names each day left half done ("Go on") or whose result nobody closed ("See the result"). "Done" deletes the row; an unread result goes after a week.
+
+## Who may do what?
+- `pg_calendar_day_close_allowed()`, asked on every request: the event's calendar is theirs, and a published event needs the right to publish. Other events are not named, only that some stay.
+- Going on and reading the result need the right to every event of the closing, as one message names several.
+- Without the right to orders the result shows counts alone.
+
+## What does it cost?
+- Sandbox, 65 dates, 2,402 places, 1,502 buyers in four languages, 22,000 order lines: the window opens in 0.6 s with 171 queries (two a date, for its places); all dates go in 0.5 s and 1,837 queries; all messages are queued in 1.8 s and 3,455 queries, 182 MB without OPcache, 85 of them the bare request (confirmed 1, 2026-12-25).
+- A request works three seconds and answers (`PG_CALENDAR_DAY_CLOSE_SECONDS`); the window asks for the next.
+
+## What is left?
+- An order still being paid when its date goes is told nothing, as with "Remove".
+- Every function takes the user and the day, so an API route can call them.
+
+Tests: `tests/calendar_day_close_test.php`.
+
+Related: docs/memory/commerce/event-changed-notice.md, docs/memory/commerce/event-date-back-notice.md, docs/memory/ui/calendar-event-exception-endpoint.md, docs/memory/ui/calendar-month-screen.md

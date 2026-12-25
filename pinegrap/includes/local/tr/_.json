@@ -1839,6 +1839,7 @@
     "{var:1} is closed to sale, so customers cannot pick up orders there and the checkout does not offer this method. Choose another location.": "{var:1} satışa kapalı; müşteriler siparişlerini oradan teslim alamaz ve ödeme sayfası bu yöntemi sunmaz. Başka bir konum seçin.",
     "{var:1} is closed to sale, so no units are taken from it. Transfer them to an open location first.": "{var:1} satışa kapalı, oradan adet düşülmez. Önce adetleri satışa açık bir konuma aktarın.",
     "{var:1} is closed.": "{var:1} kapalı.",
+    "{var:1} is closed. The orders to look after are listed in the result.": "{var:1} günü kapatıldı. İlgilenilecek siparişler sonuçta listelenir.",
     "{var:1} is committed to ensuring digital accessibility for people with disabilities. This statement applies to: {var:2}.": "{var:1}, engelli bireyler için dijital erişilebilirliği sağlamayı taahhüt eder. Bu beyan şunlar için geçerlidir: {var:2}.",
     "{var:1} is connected": "{var:1} bağlandı",
     "{var:1} is connected.": "{var:1} bağlandı.",
