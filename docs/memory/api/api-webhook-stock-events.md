@@ -4,7 +4,7 @@ description: pg_product_stock_changed(): rules, callers, quiet writers, the out_
 ---
 
 ## What must a stock write do?
-- `pg_product_stock_changed($product_id, $before, $after, $source)` (`includes/fn/ecommerce.php`), once per product after the write: stamps `products.timestamp` (`GET /products?updated_since=`), announces `inventory.changed`, `stock.low` once on crossing `ECOMMERCE_LOW_STOCK_THRESHOLD` downward, queues the marketplace (`pg_marketplace_product_changed()`).
+- `pg_product_stock_changed($product_id, $before, $after, $source)` (`includes/fn/ecommerce.php`), once per product after the write: stamps `products.timestamp` (`GET /products?updated_since=`), announces `inventory.changed`, `stock.low` once on crossing the low-stock line downward, queues the marketplace (`pg_marketplace_product_changed()`).
 - `$before`: prior stock (checkout, local sale: read just before the decrement), `null`: untracked so far; `$after`: stock left, `null` reads it back (checkout decrements in SQL). Returns it (next `$before` for a product met twice: two recipients).
 - Pure, tested (`product_stock_events_test.php`): `pg_product_stock_events()` (events, payloads); `pg_product_stock_delta()`: whether a whole-row save moved stock (same count or tracking off: no; tracking on with a count: from no level).
 
@@ -13,7 +13,7 @@ description: pg_product_stock_changed(): rules, callers, quiet writers, the out_
 
 ## What do the payloads carry?
 - `inventory.changed`: `product_id`, `quantity`, `out_of_stock` (stock API keys), `source` (below).
-- `stock.low`: `product_id`, `name`, `quantity`, `threshold`; only on the crossing (`before > threshold` or no level before), threshold set, product tracked.
+- `stock.low`: `product_id`, `name`, `quantity`, `threshold`; only on the crossing (`before > threshold` or no level before), product tracked; the line: [[low-stock-one-answer]].
 
 ## Who calls it, who stays quiet?
 - Calls it, by `source`: `checkout` (`submit_order.php`); `local_sale` (`fn/local_order.php`); `panel`: product screen save, list stock cell (`product_builder.php`), file manager `explorer_catalog_quick_edit` (`includes/explorer/handle_catalog_edit.php`; count changed); `barcode`: barcode screens (moves only; else marketplace queue only); `bulk_edit`: `edit_products.php`, file manager `explorer_products_bulk_edit` (`includes/explorer/handle_products_bulk.php`; moved rows; a selection, not import).

@@ -438,7 +438,7 @@ if (function_exists('erp_mail_ready') && erp_mail_ready()) {
                     ' . erp_pdf_letters_send_note($pdf_letters, $pdf_letters_url) . '
                 </div>
                 <div class="col-12 d-flex flex-wrap gap-3 align-items-center">
-                    <button type="submit" class="btn btn-sm btn-solid theme-primary"><i class="bi bi-envelope me-3" aria-hidden="true"></i>' . lang('Send the e-mail') . '</button>
+                    <button type="submit" class="pg-button pg-button-sm pg-button-quiet"><i class="bi bi-envelope" aria-hidden="true"></i>' . lang('Send the e-mail') . '</button>
                     <span class="small fg-secondary" role="status" aria-live="polite" data-erp-send-once-status></span>
                 </div>
             </form>';

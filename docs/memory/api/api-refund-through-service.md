@@ -24,8 +24,8 @@ module: order_refund
 
 ## What when the payment service gives no clear answer?
 - As the screen: nothing is booked, the service's words are given. The route answers 200 with `changed` false and `service_refund.unclear` true: an error would give the Idempotency-Key back and the same call would send the money again.
-- The Site Log line (`pg_order_refund_unclear_line()`) is the trace, written for the screen's refund too. For an hour (`PG_ORDER_REFUND_UNCLEAR_WAIT`) any API refund of the order is refused with 409 `refund_unclear`, until `confirm_unclear` true says a person looked. Architect (2026-12-24).
-- The screen shows the warning and is not held back.
+- The Site Log line (`pg_order_refund_unclear_line()`) is the trace, written for the screen's refund too. For an hour (`PG_ORDER_REFUND_UNCLEAR_WAIT`) any API refund of the order is refused with 409 `refund_unclear`, until `confirm_unclear` true says a person looked, or staff recorded it on View Order (`commerce/order-refund-record-only.md`). Architect (2026-12-24).
+- The screen shows the warning, is not held back and offers to record the refund.
 - Limit: the line is found by its text, so a software language changed within the hour hides it.
 
 ## Who is refused?

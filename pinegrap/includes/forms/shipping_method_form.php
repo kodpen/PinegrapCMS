@@ -20,6 +20,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipping_method_rename.php');
+
 // The largest amount in minor units the rate and subtotal columns hold
 // (INT UNSIGNED); the list's quick edit refuses above it too.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
@@ -298,37 +300,6 @@ function pg_shipping_method_zone_warning($zone_options)
         . '<span>' . h(pg_shipping_method_no_zone_text()) . '</span>'
         . ($site_has_zones ? '' : '<a href="add_zone.php">' . h(lang('Create a zone')) . '</a>')
         . '</div>';
-}
-
-/**
- * Whether an order past the cart goes with a shipping method: one row is
- * enough, nothing is counted. STRAIGHT_JOIN keeps ship_tos first, so the
- * read ends at the method's first order.
- *
- * @param int $shipping_method_id
- * @return bool
- */
-function pg_shipping_method_has_orders($shipping_method_id)
-{
-    $result = db_q(
-        "SELECT 1
-        FROM ship_tos
-        STRAIGHT_JOIN orders ON orders.id = ship_tos.order_id
-        WHERE ship_tos.shipping_method_id = ? AND orders.status != 'incomplete'
-        LIMIT 1", array((int) $shipping_method_id));
-
-    return $result && (mysqli_num_rows($result) > 0);
-}
-
-/**
- * What another name does to a method orders already use: an order keeps the
- * method's id, and its screens and papers read the name of today.
- *
- * @return string
- */
-function pg_shipping_method_rename_text()
-{
-    return lang('Orders that already used this method, and their papers, show the new name too. For a new carrier, create a shipping method of its own.');
 }
 
 /**

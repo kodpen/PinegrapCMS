@@ -25,7 +25,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_mail.php');
 function order_refund_mail_test_handler()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
-	$start = strpos($source, "get_field_value('submit_payment_refund') == 'refund') {");
+	$start = strpos($source, "get_field_value('submit_payment_refund'), array('refund', 'record'), true)) {");
 	$end = ($start === false) ? false : strpos($source, "get_field_value('submit_mark_paid') == 'paid'", $start);
 
 	pg_assert_true(($start !== false) && ($end !== false), 'the refund handler is found');
