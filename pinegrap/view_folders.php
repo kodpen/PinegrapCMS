@@ -705,6 +705,8 @@ $explorer_lang = array(
     'bulk_price_increase_percent' => lang('Increase by a percentage'),
     'bulk_price_decrease_percent' => lang('Decrease by a percentage'),
     'bulk_price_note' => lang('A product whose price the change would take to zero or below is left alone.'),
+    // Markup, put on the page as it is.
+    'bulk_price_hint_html' => pg_bulk_price_change_hint_html(),
     'bulk_inventory_label' => lang('Track inventory'),
     'bulk_quantity_label' => lang('Inventory quantity'),
     'bulk_quantity_value' => lang('Set to this quantity'),
@@ -16031,7 +16033,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 ], L.bulk_price_note) +
                 bulkCompanion('bulk_price_wrap',
                     '<label class="form-label" for="bulk_price_value">' + esc(L.amount) + '</label>' +
-                    '<input type="text" inputmode="decimal" id="bulk_price_value" class="form-control" />') +
+                    '<input type="text" inputmode="decimal" id="bulk_price_value" class="form-control" aria-describedby="bulk_price_value_hint" />' +
+                    '<div class="form-text" id="bulk_price_value_hint">' + L.bulk_price_hint_html + '</div>') +
                 '<hr />' +
                 bulkSelect('bulk_inventory', L.bulk_inventory_label, [['1', L.yes], ['0', L.no]]) +
                 bulkSelect('bulk_quantity_mode', L.bulk_quantity_label, [

@@ -65,6 +65,7 @@ function pg_agent_guide_store_sections() {
 			'heading' => 'Frequent mistakes',
 			'lines'   => array(
 				'A price as 19.99: send 1999. A decimal is refused, never rounded.',
+				'A sale of a few days made by lowering many prices: they change at once and stay, and under a lowest-price rule no old price stands beside them. {tool:offers.create} on a product group starts and ends by its dates and shows the old price.',
 				'A name another product has: 409 name_taken, since the name is the SKU.',
 				'Stock sent to {tool:products.update}: it is not written there. A bundle\'s stock follows its products.',
 				'group_ids, attributes and images on an update replace the whole list; an empty list removes them all.',
