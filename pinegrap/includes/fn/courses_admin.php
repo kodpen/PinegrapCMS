@@ -602,7 +602,8 @@ function pg_course_member_count($folder_id, $course_id)
 /**
  * One learner's row from what was read for the list. Pure.
  *
- * @param array $member         user_id, username, email, expiration_date ('' for none)
+ * @param array $member         user_id, username, email, and the contact's
+ *                              first_name, last_name and home_country
  * @param array $progress       done, first_open_at, completed_at, last_at, since
  *                              (the earliest row of any kind)
  * @param int   $first_order_at the first counting order's time, 0 for none
@@ -622,9 +623,11 @@ function pg_course_learner_row(array $member, array $progress, $first_order_at, 
         $last_at = 0;
     }
 
+    $name = pg_person_name($member['first_name'] ?? '', $member['last_name'] ?? '', (string) ($member['home_country'] ?? ''));
+
     return array(
         'user_id'      => (int) $member['user_id'],
-        'name'         => (string) ($member['username'] ?? ''),
+        'name'         => ($name !== '') ? $name : (string) ($member['username'] ?? ''),
         'email'        => (string) ($member['email'] ?? ''),
         'enrolled'     => pg_course_enrolment_day($orders, (int) ($progress['since'] ?? $first_open_at)),
         'done'         => min((int) $lesson_count, (int) ($progress['done'] ?? 0)),
@@ -784,7 +787,13 @@ function pg_course_learners(array $course)
     $lesson_count = count($lesson_ids);
     $out = array();
 
-    foreach ((array) db_items("SELECT user_id, user_username AS username, user_email AS email FROM user WHERE user_id IN (" . $in . ") ORDER BY user_username ASC") as $member) {
+    foreach ((array) db_items(
+        "SELECT user.user_id, user.user_username AS username, user.user_email AS email,
+            contacts.first_name, contacts.last_name, contacts.home_country
+        FROM user
+        LEFT JOIN contacts ON contacts.id = user.user_contact
+        WHERE user.user_id IN (" . $in . ")
+        ORDER BY contacts.last_name, contacts.first_name, user.user_username") as $member) {
         $user_id = (int) $member['user_id'];
         $out[] = pg_course_learner_row($member, $progress[$user_id] ?? array(), $first_orders[$user_id] ?? 0, $lesson_count);
     }

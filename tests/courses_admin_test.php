@@ -339,3 +339,14 @@ function test_courses_admin_learner_row_with_the_order_kept()
 	$done = array('done' => 1, 'first_open_at' => 0, 'completed_at' => 0, 'last_at' => $ordered + 86400, 'since' => $ordered + 86400);
 	pg_assert_same('2026-11-02', pg_course_learner_row($member, $done, 0, 6)['enrolled'], 'only a done lesson: its day');
 }
+
+// A checkout makes the account's username from the e-mail address; the list
+// names the person, as their certificate does.
+function test_courses_admin_learner_is_named_as_the_person()
+{
+	$member = array('user_id' => '5', 'username' => 'lzolc7', 'email' => 'l@example.com', 'first_name' => 'Łukasz', 'last_name' => 'Żółć', 'home_country' => 'PL');
+
+	pg_assert_same('Łukasz Żółć', pg_course_learner_row($member, array(), 0, 4)['name'], 'the contact\'s name');
+	pg_assert_same('lzolc7', pg_course_learner_row(array('first_name' => ' ', 'last_name' => null) + $member, array(), 0, 4)['name'], 'no name kept: the username');
+	pg_assert_same('lzolc7', pg_course_learner_row(array('user_id' => 5, 'username' => 'lzolc7'), array(), 0, 4)['name'], 'no contact: the username');
+}
