@@ -174,14 +174,16 @@ function test_csv_picked_set_an_unknown_name_is_refused()
 function test_csv_picked_set_no_pick_reads_as_before()
 {
 	$page = strtolower(pg_text_code_page_fitting("\xFC", pg_text_site_language()));
+	// FC is "ü" in Western Europe and another letter on a Greek or Russian site.
+	$name = 'G' . pg_text_page_utf8("\xFC", $page) . 'ral';
 	$cases = array(
 		array("Łódź,1\n", "Łódź,1\n", 'utf-8', 'utf-8', ''),
 		array("a,1\n", "a,1\n", 'utf-8', 'utf-8', ''),
 		array("\xEF\xBB\xBFŁ,1\n", "Ł,1\n", 'utf-8', 'mark', ''),
-		array("G\xFCral,1\n", "Güral,1\n", $page, 'guess', $page),
+		array("G\xFCral,1\n", $name . ",1\n", $page, 'guess', $page),
 		// A line that is UTF-8 by itself keeps its letters.
-		array("Łódź,1\nG\xFCral,2\n", "Łódź,1\nGüral,2\n", $page, 'guess', $page),
-		array("\xEF\xBB\xBFŁ,1\nG\xFCral,2\n", "Ł,1\nGüral,2\n", $page, 'guess', $page),
+		array("Łódź,1\nG\xFCral,2\n", "Łódź,1\n" . $name . ",2\n", $page, 'guess', $page),
+		array("\xEF\xBB\xBFŁ,1\nG\xFCral,2\n", "Ł,1\n" . $name . ",2\n", $page, 'guess', $page),
 	);
 
 	foreach ($cases as $index => $case) {
