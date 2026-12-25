@@ -105,6 +105,12 @@ function ws_approval_of_message($message_id)
         return null;
     }
 
+    $ahead = ws_row_ahead('approval', $message_id);
+
+    if ($ahead !== false) {
+        return $ahead;
+    }
+
     $row = db_item("SELECT * FROM ws_approvals WHERE message_id = '" . (int) $message_id . "'");
 
     return is_array($row) ? $row : null;
