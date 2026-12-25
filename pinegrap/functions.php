@@ -405,6 +405,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_unasked.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/audit.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/audit_view.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_retention.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_own_notes.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_export.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_subscription.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_proof.php');

@@ -1704,6 +1704,9 @@ function pg_privacy_export_collect(array $found)
         $workspace[] = ws_personal_plans_export($contact_ids, $limit);
     }
 
+    // The notes that go with the person's account.
+    $workspace[] = pg_privacy_own_notes_export($user_ids, $limit);
+
     $sections['workspace'] = pg_privacy_export_join($workspace);
 
     // The person's own privacy requests, found as the erasure finds them.
