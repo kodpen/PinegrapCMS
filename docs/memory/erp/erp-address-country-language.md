@@ -14,7 +14,7 @@ description: The country in an ERP address line (drawer, invoice, quote, purchas
 - A template a shop saved itself prints the street and `locality` under it: that place line follows the country's order, but a town written above the street (Hungary, Japan) needs `address_lines`. ERP Settings lists the placeholder.
 - A delivery note has no field for the postcode, it stands behind the street; `erp_waybill_ship_to_lines()` sets it apart in a country with an order of its own.
 - An e-document is sent the address by its fields: no file of `includes/erp/edoc/` asks these functions.
-- The PDF font has no Chinese, Japanese or Korean letters: such an address prints empty boxes, in the right order.
+- Letters the PDF font lacks (`core/pdf-letters-not-drawn.md`) stand as empty boxes in the right order; the warning reads `address_lines` too.
 
 ## Which language is an ERP document written in?
 - The account's Document language, else the site's; an invoice made from an order speaks the order's (`erp-document-language.md`). The language is held around the whole drawing (`pg_tr_hold_language()`), so the labels and the country follow it alike: a line of text on a document never picks a language of its own.

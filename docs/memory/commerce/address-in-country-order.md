@@ -7,10 +7,10 @@ module: address_order
 ## In which order is an address written?
 - In the order of its own country (#20062). Every writer asks `pg_address_rows($address, $writing)`, `pg_address_lines()` or `pg_address_html()` (`includes/fn/address_order.php`) and keeps no order of its own.
 - `$writing` names today's way of a country whose order is the software's own (`pg_address_own_writing()`: document, plain, receipt, slip, panel, parts, print, recipient, line, contact). Such a country prints to the letter as before; a country of the list ignores it.
-- The country's name is the last line, also in Japan. The state prints as a code or a name, as given. A missing field leaves no line, comma or space. A layout with a cell for the name passes `name` as ''.
+- The country's name is the last line, also in Japan. The state prints as a code or a name, as given. A missing field leaves no line, comma or space. A layout with the name in a cell of its own passes `name` as '' and keeps it there.
+- Untouched, by field: carriers, marketplaces, e-documents, exports, the API's fields, the boxes of the forms.
 - A text that always wrote town, state, postcode (an ERP paper, a mail footer) asks `pg_address_order_differs()` first and keeps its own words where it says no (a country not listed, and the United States, whose order is what they wrote).
 - The ERP's papers: `erp/erp-address-country-language.md`; campaign footers: `mail-footer-address-order.md`.
-- Untouched, by field: carriers, marketplaces, e-documents, exports, the API's fields, the boxes of the forms.
 
 ## Where does the list come from?
 - `includes/geo/address_order.php`, written by `tools/build_address_order.php` from libaddressinput (CC-BY 4.0) and CLDR (Unicode-3.0); attribution, versions and day in its head.
@@ -26,7 +26,7 @@ module: address_order
 Architect (2026-12-24): no short list typed by hand; a tool builds it once from Google's address data (local format for local letters, else the Latin one) and CLDR's names, for every country whose order there differs from today's. A country whose order is today's keeps today's writing, separators too. A name without an address takes its own country's order, else the site's. One function for each; the shop's address follows the shop's country. No schema change.
 
 ## What is left?
-- Layout templates a site copies (`includes/templates/` order_receipt, view_order, order_preview, shipping_method, my_account): `layout_convert.php` reads them token by token.
+- Layout templates a site copies (`includes/templates/` order_receipt, view_order, order_preview, shipping_method, my_account): read token by token.
 - Names SQL still joins: a list's Author Name (`pg_sw_submitter_name_sql()`) and the API's subscription customers. Lists still sort and search given name first.
 - An ERP account's title made from a person's name: an e-document takes its last word for the surname (`erp_edoc_person_name()`), so a paper prints "János Nagy".
 - Names joined in PHP elsewhere (`referral.php`, `sms_campaigns.php` ...), the privacy export, the verified address.
