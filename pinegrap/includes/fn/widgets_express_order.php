@@ -512,6 +512,8 @@ function _eo_restore_cart_from_reference_code()
 //   ^^__legal_kvkk_consent_html^^           the KVKK consent sentence, line
 //                                           breaks as <br>; flags
 //                                           has_legal_kvkk(_notice|_consent)
+//   ^^__return_terms^^                      the order terms' return sentence,
+//                                           with the shop's return period
 //
 // Tokens — PER ITEM (replaced inside loop template for each cart item):
 //   ^^__item_id^^                    "612"            (order_items.id)
@@ -578,6 +580,7 @@ function _eo_compute_static_tokens($state)
         // (legal_document.php), for the links beside their acceptance boxes.
         '^^__legal_preinfo_url^^'            => h(pg_legal_document_cart_url('preinfo')),
         '^^__legal_contract_url^^'           => h(pg_legal_document_cart_url('contract')),
+        '^^__return_terms^^'                 => h(pg_return_terms_text()),
     ) + _eo_legal_kvkk_tokens($state['legal_kvkk'] ?? array());
 }
 
@@ -3010,7 +3013,11 @@ function _eo_default_designer_tree()
                             $sem('h6', 'mb-3',         lang('1. General Terms')),
                             $sem('p',  'small',        lang('By confirming your order you agree that the amount is charged with the payment method you chose and that the products/services are supplied to you by us.')),
                             $sem('h6', 'mb-3 mt-4',    lang('2. Cancellation and Refund')),
-                            $sem('p',  'small',        lang('Digital products cannot be returned once downloaded. For physical products you have the right to withdraw within 14 days of delivery.')),
+                            // The shop's own return period, read at each draw
+                            // (pg_return_terms_text()); the text is what is
+                            // left to edit when the binding is taken off.
+                            $sem('p',  'small',        lang('Digital products cannot be returned once downloaded. For physical products the rights the law gives you apply.'),
+                                 array('bindings' => array('text' => '__return_terms'))),
                             $sem('h6', 'mb-3 mt-4',    lang('3. Delivery')),
                             $sem('p',  'small',        lang('Delivery time depends on the carrier you choose and on your address. Your tracking number is emailed to you once the order is confirmed.')),
                             $sem('h6', 'mb-3 mt-4',    lang('4. Protection of Personal Data')),
@@ -4185,7 +4192,7 @@ function _eo_default_terms_html()
     return '<h6 class="mb-3">' . h(lang('1. General Terms')) . '</h6>'
          . '<p class="small">' . h(lang('By confirming your order you agree that the amount is charged with the payment method you chose and that the products/services are supplied to you by us.')) . '</p>'
          . '<h6 class="mb-3 mt-4">' . h(lang('2. Cancellation and Refund')) . '</h6>'
-         . '<p class="small">' . h(lang('Digital products cannot be returned once downloaded. For physical products you have the right to withdraw within 14 days of delivery.')) . '</p>'
+         . '<p class="small">' . h(pg_return_terms_text()) . '</p>'
          . '<h6 class="mb-3 mt-4">' . h(lang('3. Delivery')) . '</h6>'
          . '<p class="small">' . h(lang('Delivery time depends on the carrier you choose and on your address. Your tracking number is emailed to you once the order is confirmed.')) . '</p>'
          . '<h6 class="mb-3 mt-4">' . h(lang('4. Protection of Personal Data')) . '</h6>'

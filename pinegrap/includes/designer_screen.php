@@ -476,6 +476,8 @@ function pg_designer_screen_render($ctx)
             'member_id_label' => defined('MEMBER_ID_LABEL') ? (string)MEMBER_ID_LABEL : '',
             'password_rules'  => function_exists('get_strong_password_requirements')
                 ? '<div class="pg-password-rules small text-muted">' . get_strong_password_requirements() . '</div>' : '',
+            // The return sentence of the checkout's order terms.
+            'return_terms'    => pg_return_terms_text(),
             // The sign-in buttons the member widgets print, drawn on the
             // canvas in their sections (pg_signin_canvas_sample()).
             'signin_buttons'  => function_exists('pg_signin_canvas_sample') ? pg_signin_canvas_sample() : '',

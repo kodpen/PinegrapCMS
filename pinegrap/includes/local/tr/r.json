@@ -2300,6 +2300,7 @@
     "Return requests of the order": "Siparişin iade talepleri",
     "Return requests of the order with their status and the customer's moves (ready-made HTML)": "Siparişin iade talepleri, durumları ve müşterinin yapabilecekleriyle (hazır HTML)",
     "Return sent back #{var:1}": "İade gönderildi #{var:1}",
+    "Return sentence of the order terms": "Sipariş şartlarının iade cümlesi",
     "Return shipping": "İade kargosu",
     "Return shipping after the legal period": "Yasal süreden sonra iade kargosu",
     "Return shipping within the legal period": "Yasal süre içinde iade kargosu",

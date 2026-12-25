@@ -22142,6 +22142,8 @@ const StyleDesigner = (function () {
             __billing_form_title: _sdT('Billing Information'), __purchase_now_label: _sdT('Purchase Now'),
             __offline_payment_label: _sdT('Pay by bank transfer'), __tax_exempt_label: _sdT('Tax exempt'),
             __opt_in_label: _sdT('Send me news and offers by e-mail'),
+            // The shop's own sentence, as the checkout draws it now.
+            __return_terms: _sdSiteWord('return_terms') || _sdT('Digital products cannot be returned once downloaded. For physical products the rights the law gives you apply.'),
             // The shipping address (the one recipient).
             __shipping_name: ship[0] + ' ' + ship[1], __shipping_first_name: ship[0], __shipping_last_name: ship[1],
             __shipping_salutation: _sdT('Ms.'), __shipping_company: ship[2], __shipping_phone: ship[9],
@@ -54748,7 +54750,8 @@ const StyleDesigner = (function () {
             ['__legal_preinfo_url',               _sdT('Pre-Information Form page URL')],
             ['__legal_contract_url',              _sdT('Distance Sales Contract page URL')],
             ['__legal_kvkk_notice_url',           _sdT('Personal Data Notice page URL')],
-            ['__legal_kvkk_consent_html',         _sdT('Explicit consent sentence (KVKK)')]
+            ['__legal_kvkk_consent_html',         _sdT('Explicit consent sentence (KVKK)')],
+            ['__return_terms',                    _sdT('Return sentence of the order terms')]
         ]},
         // The recipient loop had no entry here at all, so every one of its
         // tokens had to be typed by hand through "Custom".
@@ -81484,7 +81487,9 @@ const StyleDesigner = (function () {
                             sem('h6', 'mb-3',       _sdT('1. General Terms')),
                             sem('p',  'small',      _sdT('By confirming your order you agree that the amount is charged with the payment method you chose and that the products/services are supplied to you by us.')),
                             sem('h6', 'mb-3 mt-4',  _sdT('2. Cancellation and Refund')),
-                            sem('p',  'small',      _sdT('Digital products cannot be returned once downloaded. For physical products you have the right to withdraw within 14 days of delivery.')),
+                            // Filled at each draw (pg_return_terms_text()).
+                            sem('p',  'small',      _sdT('Digital products cannot be returned once downloaded. For physical products the rights the law gives you apply.'),
+                                { bindings: { text: '__return_terms' } }),
                             sem('h6', 'mb-3 mt-4',  _sdT('3. Delivery')),
                             sem('p',  'small',      _sdT('Delivery time depends on the carrier you choose and on your address. Your tracking number is emailed to you once the order is confirmed.')),
                             sem('h6', 'mb-3 mt-4',  _sdT('4. Protection of Personal Data')),
