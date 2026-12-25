@@ -8308,6 +8308,7 @@
     "Answer: {var:1}": "Cevap: {var:1}",
     "Answered": "Yanıtlandı",
     "Answered a survey": "Bir anketi yanıtladı",
+    "Answered by e-mail": "E-posta ile yanıtlandı",
     "Answered for {var:1}": "{var:1} için yanıtladı",
     "Answered through {var:1}, for {var:2}": "{var:1} aracıyla, {var:2} için yanıtladı",
     "Answered today": "Bugün yanıtlanan",

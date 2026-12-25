@@ -2245,7 +2245,9 @@ function _pg_acct_staff_url($staff_page_id)
 // account.referrals (pg_referral_account_shown()); section requests (the member's support requests, each linking
 // to its signed page, pg_support_request_account_html()) with flag
 // has_requests, the same rows feeding the list account.requests
-// (pg_support_request_account_shown()); section volunteering (the member's
+// (pg_support_request_account_shown()), 'requests_note' the sentence over them
+// while the member's address is not proven and the rows have no link
+// (pg_support_request_account_unlink()); section volunteering (the member's
 // volunteer programmes: next shifts, shifts for them, documents,
 // pg_volunteer_account_html()) with
 // flag has_volunteering, 'volunteering' its views (pg_volunteer_account_views(),
@@ -2286,7 +2288,7 @@ function _pg_my_account_extras($logged_in, $cfg = array())
                                   'has_referrals' => false, 'no_referrals' => false, 'has_volunteering' => false, 'has_requests' => false),
                  'orders' => array(), 'order_view_url' => '', 'bookings' => array('upcoming' => array(), 'past' => array()),
                  'subscriptions' => array(), 'store_credit' => array('balance_info' => '', 'cards' => array()), 'tickets' => array(),
-                 'volunteering' => array());
+                 'volunteering' => array(), 'requests_note' => '');
     if (!$logged_in) return $out;
 
     $links['__profile_url']           = _pg_acct_page_url(0, 'my account profile');
@@ -2334,6 +2336,7 @@ function _pg_my_account_extras($logged_in, $cfg = array())
         $requests = pg_support_request_account($viewer['id']);
         $out['sections']['requests'] = $requests['section'];
         $out['flags']['has_requests'] = $requests['has'];
+        $out['requests_note'] = $requests['note'];
     }
 
     if ($shop && $viewer['id'] > 0) {

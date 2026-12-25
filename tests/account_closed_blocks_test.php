@@ -180,10 +180,10 @@ function account_blocks_test_text($html)
 }
 
 // A part of the my account widget drawn with its lists filled from $rows.
-function account_blocks_test_draw($section, $rows, $flags, $sections = array(), $values = array())
+function account_blocks_test_draw($section, $rows, $flags, $sections = array(), $values = array(), $tree = null)
 {
 	static $sid = 70;
-	$tree = array('type' => 'root', 'props' => array(), 'children' => pg_acct_part($section));
+	$tree = ($tree !== null) ? $tree : array('type' => 'root', 'props' => array(), 'children' => pg_acct_part($section));
 	pg_cf_apply_section_bindings($tree, $sections);
 	_eo_apply_visibility_bindings($tree, $flags);
 	$scope = pg_sw_finish_open(array('sid' => ++$sid, 'kind' => 'my_account', 'email' => false));
@@ -486,7 +486,7 @@ function account_blocks_test_tickets()
 }
 
 // Requests in each state, answered and not.
-function account_blocks_test_requests()
+function account_blocks_test_requests($proven = true)
 {
 	$row = array('created_at' => 1700000000, 'last_in_at' => 1700000000);
 
@@ -494,7 +494,7 @@ function account_blocks_test_requests()
 		array('id' => 9, 'subject' => 'Broken <b>mug</b> & lid', 'status' => 'waiting', 'last_out_at' => 1700049600) + $row,
 		array('id' => 8, 'subject' => 'My address', 'status' => 'open', 'last_out_at' => 0) + $row,
 		array('id' => 7, 'subject' => 'Late parcel', 'status' => 'closed', 'last_out_at' => 1700049600) + $row,
-	), str_repeat('k', 64), '/support_request.php', 'd.m.Y');
+	), str_repeat('k', 64), '/support_request.php', 'd.m.Y', $proven);
 }
 
 // The opened tickets and requests say what the sections say, in their classes.
@@ -568,6 +568,27 @@ function test_account_blocks_ticket_request_twins()
 	pg_assert_same(json_decode(json_encode(pg_acct_part('requests')), true), $drawn[1], 'the requests part');
 	pg_assert_same(pg_event_tickets_account_html($tickets), $drawn[2], 'the tickets section');
 	pg_assert_same(pg_support_request_account_html($requests), $drawn[3], 'the requests section');
+}
+
+// An account whose address is not proven: the opened list says what the
+// section says, without a link, and the editor draws the section as the site.
+function test_account_blocks_requests_without_links()
+{
+	$requests = account_blocks_test_requests(false);
+	$note = 'Sent to a***@example.com & kept.';
+	$section = pg_support_request_account_html($requests, $note);
+	$tree = array('type' => 'root', 'props' => array(), 'children' => pg_acct_part('requests'));
+	pg_support_request_account_unlink($tree, $note);
+	$opened = account_blocks_test_draw('requests', pg_sw_list_account_request_rows(7, $requests), array('has_requests' => true), array(), array(), $tree);
+	pg_assert_same(account_blocks_test_text($section), account_blocks_test_text($opened), 'the same words');
+	foreach (array('<a', 'href', 'list-group-item-action') as $absent) {
+		pg_assert_false(strpos($section . $opened, $absent) !== false, 'nothing to press: ' . $absent);
+	}
+	pg_assert_same(2, substr_count($opened, lang('Answered by e-mail')), 'the two that were answered');
+	$drawn = account_blocks_test_run('_sdAccountRequestsHtml(' . json_encode(pg_sw_list_account_request_rows(7, $requests)['account.requests'][7]) . ', ' . json_encode($note) . ')');
+	if ($drawn !== null) {
+		pg_assert_same($section, $drawn, 'the twin');
+	}
 }
 
 // The list is known to the editor, with a card, a second row and a starter.

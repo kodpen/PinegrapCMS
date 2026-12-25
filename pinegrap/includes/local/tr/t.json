@@ -2731,6 +2731,8 @@
     "The answer you entered for the question was incorrect. Please try again.": "Soru için girdiğiniz cevap yanlış. Lütfen tekrar deneyin.",
     "The answer's file could not be read, or WhatsApp does not take it.": "Yanıtın dosyası okunamadı ya da WhatsApp bu dosyayı kabul etmiyor.",
     "The answer's text is sent to the speech service; the sound is kept beside the answer.": "Yanıtın metni konuşma hizmetine gönderilir; oluşan ses yanıtın yanında saklanır.",
+    "The answers are sent by e-mail to the address each request was made with. They are shown here once the address of your account is confirmed.": "Yanıtlar, her talebin gönderildiği e-posta adresine iletilir. Hesabınızın adresi doğrulandığında burada da gösterilir.",
+    "The answers are sent to {var:1}. They are shown here once this address is confirmed.": "Yanıtlar {var:1} adresine gönderilir. Bu adres doğrulandığında burada da gösterilir.",
     "The answers of the submission are too long for a flow to carry: nothing was read.": "Gönderinin yanıtları bir akışın taşıyamayacağı kadar uzun: hiçbir şey okunmadı.",
     "The apartment feels as old as it is and works like a new one.": "Daire olduğu kadar eski hissettiriyor ve yeni bir daire gibi işliyor.",
     "The app": "Uygulama",
