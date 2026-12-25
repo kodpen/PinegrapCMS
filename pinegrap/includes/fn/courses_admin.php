@@ -498,10 +498,39 @@ function pg_course_read_problems(array $course, array $lessons)
 }
 
 /**
+ * Whether a product gives access to the course's folder, itself or a folder
+ * above it. A course without one still works: access can be given by hand.
+ *
+ * @param int $folder_id
+ * @return bool
+ */
+function pg_course_folder_has_product($folder_id)
+{
+    return (bool) db_value(
+        "SELECT 1 FROM products
+        WHERE (products.grant_private_access = '1') AND " . pg_course_grant_folder_sql(pg_course_folder_ids($folder_id)) . "
+        LIMIT 1");
+}
+
+/**
+ * The gray line under a course no product opens, '' for none: a hint, no
+ * problem, so the course's state stays as it is. Not said of a folder that
+ * closes nothing, whose problem comes first. Pure but for lang().
+ *
+ * @param bool  $has_product pg_course_folder_has_product()
+ * @param array $problems    pg_course_problems()
+ * @return string plain text
+ */
+function pg_course_no_product_hint($has_product, array $problems)
+{
+    return ($has_product || array_filter($problems, 'pg_course_problem_blocks')) ? '' : lang('No product opens this folder.');
+}
+
+/**
  * Every course with its figures and problems, for the Courses list.
  *
  * @return array rows: the course's columns, folder_name, lessons, learners,
- *               completions, problems
+ *               completions, problems, hint (pg_course_no_product_hint())
  */
 function pg_course_list()
 {
@@ -533,6 +562,7 @@ function pg_course_list()
         $course['learners'] = pg_course_member_count((int) $course['folder_id'], (int) $course['id']);
         $course['completions'] = (int) ($figures[(int) $course['id']]['completions'] ?? 0);
         $course['problems'] = pg_course_read_problems($course, $lessons);
+        $course['hint'] = pg_course_no_product_hint(pg_course_folder_has_product((int) $course['folder_id']), $course['problems']);
         $out[] = $course;
     }
 

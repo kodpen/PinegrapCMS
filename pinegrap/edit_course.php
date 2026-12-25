@@ -296,6 +296,12 @@ if ($course !== null) {
     } else {
         $course_status .= '<p class="mt-5 mb-0"><span class="pg-pill pg-tone-teal">' . h(lang('Working')) . '</span></p>';
     }
+
+    $course_hint = pg_course_no_product_hint(pg_course_folder_has_product((int) $course['folder_id']), $course_problems);
+
+    if ($course_hint !== '') {
+        $course_status .= '<p class="mt-3 mb-0 pg-text-meta fg-secondary">' . h($course_hint) . '</p>';
+    }
 }
 
 echo $course_shell . '
@@ -343,7 +349,7 @@ echo $course_shell . '
                         <div class="card mb-7">
                             <h2 class="card-header bg-reset border-0 pg-title-section">' . h(lang('Lessons')) . '</h2>
                             <div class="card-body pt-0">
-                                <p class="pg-text-2 fg-secondary mt-0">' . h(lang('Pages of the folder in the order they are taken. A lesson opens the given number of days after enrolment (0: at once); with a quiz it is done only when the member scored at least the score needed.')) . '</p>
+                                <p class="pg-text-2 fg-secondary mt-0">' . h(lang('Pages of the folder in the order they are taken. A lesson opens the given number of days after enrolment (0: at once); with a quiz it is done only when the member scored at least the score needed.')) . ' ' . h(lang('A lesson page without the "Mark as done" block shows a standard button at its end; place the block to put the button elsewhere.')) . '</p>
                                 <div class="table-responsive">
                                     <table class="table align-middle mb-3 pg-course-lessons">
                                         <colgroup><col class="pg-course-col-number" /><col /><col class="pg-course-col-days" /><col class="pg-course-col-quiz" /><col class="pg-course-col-score" /><col class="pg-course-col-actions" /></colgroup>

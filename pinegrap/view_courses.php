@@ -63,6 +63,10 @@ foreach (pg_course_list() as $course) {
         }
     }
 
+    if ($course['hint'] !== '') {
+        $problem_lines .= '<div class="pg-text-meta fg-secondary">' . h($course['hint']) . '</div>';
+    }
+
     if ($blocked) {
         $state = '<span class="pg-pill pg-tone-rose">' . h(lang('Closes nothing')) . '</span>';
     } elseif ($problems) {
