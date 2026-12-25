@@ -1002,14 +1002,6 @@ function pg_privacy_erase_tables()
         'shipment_labels' => array('find' => array('order_id' => 'order_ids'), 'action' => 'anonymise', 'fields' => array(
             'label_file' => '',
         )),
-        // The proofs of the order's lines keep their versions, states and
-        // days; what was written and the files, which may show the person's
-        // own words, go (_pg_privacy_erase_apply_order_item_proofs()).
-        'order_item_proofs' => array('find' => array('order_id' => 'order_ids'), 'action' => 'anonymise', 'fields' => array(
-            'note'        => '',
-            'answer_name' => '',
-            'answer_note' => '',
-        )),
         // The ad services' events of the person's orders, sent or not: the
         // buyer's ids and what each order said; and their Lead and sign-up
         // rows, which have no order, found by the hashed e-mail they hold.
@@ -1141,6 +1133,14 @@ function pg_privacy_erase_tables()
         'erp_document_mails' => array('find' => array('id' => 'document_mail_ids'), 'action' => 'anonymise', 'fields' => array(
             'to_address' => '{token}',
             'message'    => '',
+        )),
+        // The proofs of the order's lines keep their versions, states and
+        // days; what was written and the files, which may show the person's
+        // own words, go (_pg_privacy_erase_apply_order_item_proofs()).
+        'order_item_proofs' => array('find' => array('order_id' => 'order_ids'), 'action' => 'anonymise', 'fields' => array(
+            'note'        => '',
+            'answer_name' => '',
+            'answer_note' => '',
         )),
         'comments' => array('find' => array('created_user_id' => 'user_ids'), 'action' => 'anonymise', 'fields' => array(
             'name'            => '',
@@ -1542,7 +1542,6 @@ function pg_privacy_erase_labels()
         'order_documents'              => lang('Accepted documents'),
         'order_returns'                => lang('Returns'),
         'shipment_labels'              => lang('Shipping labels'),
-        'order_item_proofs'            => lang('Proofs of order lines'),
         'ad_conversion_events'         => lang('Ad service events'),
         'gift_cards'                   => lang('Gift cards'),
         'order_item_gift_cards'        => lang('Gift card details on order lines'),
@@ -1561,6 +1560,7 @@ function pg_privacy_erase_labels()
         'erp_cash_transactions'        => lang('Receipts and payments'),
         'erp_cheques'                  => lang('Cheques and notes'),
         'erp_document_mails'           => lang('E-mails sent with accounting documents'),
+        'order_item_proofs'            => lang('Proofs of order lines'),
         'comments'                     => lang('Comments and reviews'),
         'prototype_comments'           => lang('Prototype comment answers'),
         'prototype_verdicts'           => lang('Prototype approvals'),
