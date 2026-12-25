@@ -3783,7 +3783,7 @@ function pg_return_previous_approvals($return_id)
     $labelled = "'0'";
 
     if (function_exists('pg_shipment_labels_ready') && pg_shipment_labels_ready() && pg_shipment_labels_link_returns()) {
-        $labelled = "(EXISTS (SELECT 1 FROM shipment_labels WHERE shipment_labels.order_return_id = order_returns.id))";
+        $labelled = "(EXISTS (SELECT 1 FROM shipment_labels WHERE (shipment_labels.order_return_id = order_returns.id) AND (shipment_labels.state IN ('active', 'cancelled'))))";
     }
 
     $rows = db_items(
@@ -4585,11 +4585,13 @@ function pg_return_send_label_mail($return_id)
  *
  * The caller has checked the person's commerce rights.
  *
- * @param int $return_id
- * @param int $user_id
+ * @param int  $return_id
+ * @param int  $user_id
+ * @param bool $confirm_unclear the person looked at the service for the
+ *                              label it did not say it made
  * @return array ok, error, code, mailed
  */
-function pg_return_create_label($return_id, $user_id = 0)
+function pg_return_create_label($return_id, $user_id = 0, $confirm_unclear = false)
 {
     $out = array('ok' => false, 'error' => '', 'code' => '', 'mailed' => false, 'mail_error' => '');
     $before = pg_return_load($return_id);
@@ -4604,7 +4606,7 @@ function pg_return_create_label($return_id, $user_id = 0)
         return $out;
     }
 
-    $label = pg_shipment_label_create_for_return($before, $user_id);
+    $label = pg_shipment_label_create_for_return($before, $user_id, $confirm_unclear);
 
     if (!$label['ok']) {
         $out['error'] = $label['error'];

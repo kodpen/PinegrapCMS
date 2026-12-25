@@ -197,11 +197,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $chosen = ($match[1] === 'create' && is_scalar($_POST['label_driver'] ?? null)) ? (string) $_POST['label_driver'] : '';
         // The yeses to the order screen's questions: a cash-on-delivery order
         // whose carrier does not collect (confirm_no_collection), a box with
-        // units refunded before sending (confirm_refunded).
+        // units refunded before sending (confirm_refunded), a label the
+        // service did not say it made (confirm_unclear, a return label's too).
         $confirm_names = pg_shipment_label_confirm_names();
-        $confirmed = ($match[1] === 'create') ? array_values(array_filter($confirm_names, function ($name) {
-            return ($_POST[$name] ?? '') === '1';
-        })) : array();
+        $confirmed = array_values(array_filter($confirm_names, function ($name) use ($match) {
+            return (($_POST[$name] ?? '') === '1') && (($match[1] === 'create') || ($name === 'confirm_unclear'));
+        }));
+
+        if (in_array('confirm_unclear', $confirmed, true)) {
+            pg_shipment_label_asked_looked((int) $match[2], $match[1] === 'return');
+        }
+
         $result = pg_shipment_label_create((int) $match[2], USER_ID, $match[1] === 'return', $chosen,
             in_array('confirm_no_collection', $confirmed, true), in_array('confirm_refunded', $confirmed, true));
         $notice = lang(array('string' => 'The shipping label was created. Tracking number: {var:1}', 'vars' => array(h($result['number']))))

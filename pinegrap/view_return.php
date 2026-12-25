@@ -134,7 +134,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // A return label for an approved request (pg_return_create_label()): the
     // request keeps its status, its return code becomes the label's code.
     if ($action === 'label') {
-        $label = pg_return_create_label($return_id, (int) $user['id']);
+        $label = pg_return_create_label($return_id, (int) $user['id'], ($_POST['confirm_unclear'] ?? '') === '1');
 
         if (!$label['ok']) {
             $refuse('_error', $label['error']);
@@ -698,6 +698,17 @@ if ($return_labels || $label_drivers) {
         $return_label_driver = pg_label_driver($return_label['driver']);
         $return_label_cancelled = ($return_label['state'] === 'cancelled');
 
+        // One the service did not say it made has no code and no document.
+        if (in_array($return_label['state'], array('asked', 'failed'), true)) {
+            $output_labels .= '
+                        <li class="d-flex flex-wrap align-items-center gap-3 py-2 border-bottom">
+                            <span class="badge theme-danger text-wrap text-break">' . h(lang('The service did not say whether this label was created')) . '</span>
+                            <span class="small fg-secondary">' . h($return_label_driver ? $return_label_driver['label'] : $return_label['driver']) . ' · ' . h(pg_return_time_text($return_label['created_at'])) . '</span>
+                            ' . (($return_label['state'] === 'asked') ? '<span class="small w-100">' . h(lang('Check the shipment at the service. If the label is there, use its number; if it is not, create the label again.')) . '</span>' : '') . '
+                        </li>';
+            continue;
+        }
+
         $output_labels .= '
                         <li class="d-flex flex-wrap align-items-center gap-3 py-2 border-bottom">
                             <span class="fw-medium text-break">' . h(pg_shipment_label_return_code($return_label)) . '</span>
@@ -707,7 +718,9 @@ if ($return_labels || $label_drivers) {
                         </li>';
     }
 
-    $label_plan = $label_drivers ? pg_shipment_label_return_plan($return, $return_labels, $label_drivers) : null;
+    // While one stands the button asks first and sends the yes.
+    $label_asked = pg_shipment_label_asked_pick($return_labels, $return_id);
+    $label_plan = $label_drivers ? pg_shipment_label_return_plan($return, $return_labels, $label_drivers, true) : null;
     $output_label_action = '';
 
     if ($label_plan && ($label_plan['driver'] !== '')) {
@@ -716,7 +729,8 @@ if ($return_labels || $label_drivers) {
         $output_label_action = '
                     <form method="post" action="view_return.php">
                         ' . $form_keys . '
-                        <button type="submit" name="action" value="label" class="btn btn-solid theme-primary" data-confirm-content="' . h(lang(array('string' => 'A return label is created with {var:1}; the service may charge for it. Its code is sent to the customer by e-mail.', 'vars' => array($label_driver ? $label_driver['label'] : $label_plan['driver'])))) . '"><i class="bi bi-upc-scan me-1" aria-hidden="true"></i>' . h(lang('Create Return Label')) . '</button>
+                        ' . ($label_asked ? '<input type="hidden" name="confirm_unclear" value="1">' : '') . '
+                        <button type="submit" name="action" value="label" class="btn btn-solid theme-primary" data-confirm-content="' . h(($label_asked ? pg_shipment_label_asked_refusal($label_asked)['error'] . ' ' : '') . lang(array('string' => 'A return label is created with {var:1}; the service may charge for it. Its code is sent to the customer by e-mail.', 'vars' => array($label_driver ? $label_driver['label'] : $label_plan['driver'])))) . '"><i class="bi bi-upc-scan me-1" aria-hidden="true"></i>' . h(lang('Create Return Label')) . '</button>
                     </form>';
     } elseif ($label_plan && ($label_plan['label_id'] === 0)) {
         $output_label_action = '
