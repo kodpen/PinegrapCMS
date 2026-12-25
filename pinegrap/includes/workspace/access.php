@@ -579,8 +579,9 @@ function ws_can_read_channel($rights, $channel)
 }
 
 /**
- * Reads the person's membership of the private channels among these rows in
- * one query, before ws_can_read_channel() asks it for each of them.
+ * Reads the person's membership of the channels among these rows that it
+ * opens (private ones, a guest's, a mailbox's room) in one query, before
+ * ws_can_read_channel() asks it for each of them.
  *
  * @param array   $rights
  * @param array[] $channels ws_channels rows
@@ -593,7 +594,7 @@ function ws_channels_can_read_ahead($rights, $channels)
     $wanted = array();
 
     foreach (empty($rights['member']) ? array() : (array) $channels as $channel) {
-        if (is_array($channel) && ((string) $channel['kind'] === 'private') && !array_key_exists($prefix . (int) $channel['id'] . $suffix, $rows)) {
+        if (is_array($channel) && in_array((string) $channel['kind'], array('private', 'guest', 'mailbox'), true) && !array_key_exists($prefix . (int) $channel['id'] . $suffix, $rows)) {
             $wanted[(int) $channel['id']] = (int) $channel['id'];
         }
     }
