@@ -5,7 +5,7 @@ description: A mention typed by hand (@handle, @username) becomes the tag a pick
 
 ## What happens to a typed @name?
 - When a channel or discussion message is written or changed, `ws_mentions_typed_channel()` (`includes/workspace/refs.php`, beside `ws_tokens_normalise()`) turns `@name` into a tag: `<@app:N>` when it is the handle of an agent the channel's @ list offers (`ws_agent_picker_entries()` over `ws_agent_reach_rows()`), else `<@user:N>` when exactly one team member has that username and may read the channel. #9992.
-- Last, when no team member has the name, `<@app:N>` for any other application whose handle it is (`ws_app_typed_entries()`, #20325), told or not ([[app-mention-one-rule]]).
+- Last, when no team member has the name, `<@app:N>` for another application with a subscription to mentions whose handle it is (`ws_app_typed_entries()`, #20325), told or not ([[app-mention-one-rule]]).
 - Names are folded as `ws_command_fold()` folds them (case, Turkish letters). A handle is looked up before a username. The rule is the one `/task` has for a typed assignee (`ws_command_typed_assignees()`): only an exact, single match counts.
 - The pure part is `ws_mentions_typed($body, $agents, $people)`; tests in `tests/workspace_mentions_typed_test.php`.
 

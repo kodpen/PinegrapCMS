@@ -78,14 +78,14 @@ function workspace_app_mention_reach_test_run($channel_id, $apps)
 	$tables['ws_profiles'][] = array(6, 1);
 	array_push($tables['ws_channel_groups'], array(3, 0, 'Sales', 1), array(7, 3, 'Abroad', 1), array(8, 0, 'Stock', 2));
 	array_push($tables['ws_channels'], array(1, 'open', 'public', 7, 0), array(2, 'closed', 'private', 7, 0),
-		array(3, 'about', 'thread', 0, 0), array(4, 'direct', 'direct', 0, 0));
+		array(3, 'about', 'thread', 0, 0), array(4, 'direct', 'direct', 0, 0), array(5, 'visitor', 'guest', 0, 0));
 	array_push($tables['ws_channel_members'], array(2, 1, 0), array(3, 1, 0), array(4, 1, 0));
 	$tables['ws_threads'][] = array(3, 1, 90);
 
 	$hook_id = 0;
 
 	foreach ($apps as $id => $app) {
-		$tables['api_apps'][] = array($id, 'App ' . $id, $app[1], json_encode($app[0]), $app[2]['status'] ?? 'active', $app[2]['expires_at'] ?? 0, $app[2]['kind'] ?? 'server');
+		$tables['api_apps'][] = array($id, $app[2]['name'] ?? 'App ' . $id, $app[1], json_encode($app[0]), $app[2]['status'] ?? 'active', $app[2]['expires_at'] ?? 0, $app[2]['kind'] ?? 'server');
 
 		foreach ($app[3] as $hook) {
 			$tables['api_webhooks'][] = array(++$hook_id, $id, json_encode($hook[0]), 'active', $hook[1]);
@@ -104,7 +104,7 @@ function workspace_app_mention_reach_test_run($channel_id, $apps)
 
 	pg_assert_true(is_array($answer), 'the run answers: ' . implode("\n", $lines));
 
-	return (array) $answer + array('offered' => null, 'queued' => null, 'told' => null, 'unread' => array(), 'untold' => array(), 'queries' => 0);
+	return (array) $answer + array('offered' => null, 'queued' => null, 'told' => null, 'unread' => array(), 'untold' => array(), 'queries' => 0, 'typed' => null);
 }
 
 // One list of applications through both: whoever is offered is told, and
@@ -158,6 +158,28 @@ function test_workspace_app_mention_reach_the_writer_is_told()
 	pg_assert_contains('@acme, @beta', ws_app_mention_untold_line(array('@acme', '@beta')), 'names each');
 	pg_assert_same($one, ws_message_writer_notice(array(), array(), array('@acme')), 'alone');
 	pg_assert_same(ws_app_mention_unread_line(array('@beta')) . ' ' . $one . ' Off.', ws_message_writer_notice(array('@beta'), array('off' => 'Off.'), array('@acme')), 'after the other line');
+}
+
+// A typed handle names an application that has a subscription to mentions,
+// stopped, expired or told nothing now included. One that never asked for
+// mentions (22, 23) is not named, nor two that share a name, nor any in a
+// direct message or a guest's room, where the list offers none.
+function test_workspace_app_mention_reach_typed_handles()
+{
+	$apps = workspace_app_mention_reach_test_apps();
+	$asked = array_values(array_diff(array_keys($apps), array(22, 23)));
+
+	foreach (array(1, 2, 3) as $channel_id) {
+		pg_assert_same($asked, workspace_app_mention_reach_test_run($channel_id, $apps)['typed'], 'channel ' . $channel_id);
+	}
+
+	foreach (array(4, 5) as $channel_id) {
+		pg_assert_same(array(), workspace_app_mention_reach_test_run($channel_id, $apps)['typed'], 'channel ' . $channel_id);
+	}
+
+	$apps[11][2]['name'] = $apps[16][2]['name'] = 'Order Bot';
+
+	pg_assert_same(array_values(array_diff($asked, array(11, 16))), workspace_app_mention_reach_test_run(1, $apps)['typed'], 'a name two of them share');
 }
 
 // The list settles an application once and an owner once, however many

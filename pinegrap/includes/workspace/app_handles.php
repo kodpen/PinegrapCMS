@@ -305,7 +305,10 @@ function ws_app_mention_reached($channel)
 /**
  * The applications a typed @handle may name in a channel, whether a mention
  * reaches them or not: the tag then tells the application, or its writer
- * that it was not told (ws_message_tell_apps()). Left out are the
+ * that it was not told (ws_message_tell_apps()). Only one with a
+ * subscription to mentions, whatever state either is in now: the handle of
+ * any other stays text without a word, so a guess tells nobody which
+ * integrations the site has. Left out are the
  * assistants and the registry agents, which are read by their own rules,
  * and a handle two applications share, which names neither. None in a
  * guest's room, a direct message and a talk with an assistant, where the
@@ -323,7 +326,9 @@ function ws_app_typed_entries($channel)
     $agents = function_exists('ws_agent_tags') ? ws_agent_tags() : array();
     $apps = array();
 
-    foreach ((array) db_items("SELECT id, name FROM api_apps") as $app) {
+    foreach ((array) db_items("SELECT DISTINCT api_apps.id, api_apps.name
+        FROM api_apps INNER JOIN api_webhooks ON api_webhooks.app_id = api_apps.id
+        WHERE api_webhooks.events LIKE '%\"workspace.app.mentioned\"%'") as $app) {
         if (!isset($agents[(int) $app['id']])) {
             $apps[(int) $app['id']] = $app;
         }

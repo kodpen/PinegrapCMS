@@ -18,6 +18,7 @@ description: The @ list of a channel or discussion offers the applications a men
 
 ## And a handle typed by hand?
 - `@order-bot` typed without picking becomes the application's tag, so it is told or named in the line ([[workspace-typed-mention]]). Before, it stayed text and nobody was told.
+- Only an application with a subscription to mentions, stopped and expired ones included; any other handle stays text without a line, so a guess tells nobody which integrations the site has (`ws_app_typed_entries()`).
 
 ## Who gets the line?
 - The panel's send and edit: `notice` (`ws_message_writer_notice()`).

@@ -8,7 +8,7 @@
  * (ws_channel_app_hook_picker()), the real sending (ws_message_tell_apps())
  * and the real webhook queue (api_webhook_enqueue()) on an SQLite database
  * holding the rows the test gives. Prints as JSON the applications offered,
- * the ones an event was queued for, the ones the writer reads were not told
+ * the ones a typed handle may name, the ones an event was queued for, the ones the writer reads were not told
  * and the queries the list took. A process of its own, as the test runner
  * has the real db_items() and the rights are kept for a whole request.
  *
@@ -195,6 +195,9 @@ db::$queries = 0;
 $offered = $ids(array_column(ws_channel_app_hook_picker($channel), 'token'), '/^<@app:(\d+)>$/');
 $queries = db::$queries;
 
+$typed = $ids(array_column(ws_app_typed_entries($channel), 'token'), '/^<@app:(\d+)>$/');
+sort($typed);
+
 $message = ws_message($ask['message']);
 $told = ws_message_tell_apps($channel, $ask['message'], ws_tokens($message['body']));
 $queued = $ids(db_values('SELECT DISTINCT api_webhooks.app_id FROM api_webhook_queue INNER JOIN api_webhooks ON api_webhooks.id = api_webhook_queue.webhook_id'), '/^(\d+)$/');
@@ -210,4 +213,5 @@ echo json_encode(array(
 	'unread'  => $ids($told['unread'], '/^@app-?(\d+)$/'),
 	'untold'  => $ids($told['untold'], '/^@app-?(\d+)$/'),
 	'queries' => $queries,
+	'typed'   => $typed,
 ));

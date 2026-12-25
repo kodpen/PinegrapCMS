@@ -146,5 +146,15 @@ function test_workspace_mentions_typed_application()
 	pg_assert_same('<@app:7>', $run('@mimar'), 'an agent before it');
 	pg_assert_same('<@user:3>', $run('@erdal'), 'a person before it');
 	pg_assert_same('@gizli', $run('@gizli'), 'a person who may not read the channel is not read as an application');
+	pg_assert_same("```\n@order-bot\n```", $run("```\n@order-bot\n```"), 'a block of code');
+	pg_assert_same('[x](https://a.test/@order-bot) https://a.test/@order-bot', $run('[x](https://a.test/@order-bot) https://a.test/@order-bot'), 'a link and an address');
+	pg_assert_same(array('> <@app:20>', '> <@app:7>'), array($run('> @order-bot'), $run('> @mimar')), 'a quoted line is read as an agent\'s handle in it is');
+
+	// An edit of a message written before: both texts are read the same way
+	// (ws_message_edit()), so a handle it held is no new mention.
+	$old = ws_mentioned_app_ids(ws_tokens($run('@order-bot bak')));
+
+	pg_assert_same($old, ws_mentioned_app_ids(ws_tokens($run('@order-bot bak, lütfen'))), 'nobody is told afterwards');
+	pg_assert_same(array(20), $old);
 	pg_assert_same('@claude `@order-bot` a@order-bot.com', $run('@claude `@order-bot` a@order-bot.com'), 'the assistants, code and an address stay');
 }
