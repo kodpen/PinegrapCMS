@@ -2049,7 +2049,7 @@ function api_return_stock_moves_present($changes) {
 // has no name for. refund is api_order_return_refund_present()'s, withdrawal
 // api_order_return_withdrawal_present()'s, from $windows: the deliveries'
 // return windows, prepared once per request by api_order_return_windows().
-// refund_due_by and payment_recorded are read from $payments, prepared by
+// refund_deadline and payment_recorded are read from $payments, prepared by
 // api_order_return_payments(): both null while no refund falls due.
 function api_order_return_present($row, $reasons = null, $windows = array(), $payments = array()) {
 
@@ -2117,7 +2117,7 @@ function api_order_return_present($row, $reasons = null, $windows = array(), $pa
 		'return_shipping_paid_by' => api_order_return_shipping_present($row, $windows),
 		// The last day of the refund, and whether a payment of the order is
 		// recorded, in full or in part, to give back by then.
-		'refund_due_by'    => ($refund_due !== '') ? $refund_due : null,
+		'refund_deadline'  => ($refund_due !== '') ? $refund_due : null,
 		'payment_recorded' => ($refund_due !== '') ? ($payment['payment'] !== 'none') : null
 	);
 
@@ -2641,7 +2641,7 @@ function api_order_return_schema() {
 		'refund'          => 'OrderReturnRefund?',
 		'withdrawal'      => 'OrderReturnWithdrawal?',
 		'return_shipping_paid_by' => 'string?',
-		'refund_due_by'   => 'date?',
+		'refund_deadline' => 'date?',
 		'payment_recorded' => 'boolean?'
 	);
 

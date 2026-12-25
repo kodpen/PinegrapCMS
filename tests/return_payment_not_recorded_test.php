@@ -123,7 +123,7 @@ function test_return_payment_api_says_it_beside_the_date()
 	$told = function ($payment, $status = 'complete') use ($row) {
 		$shown = api_order_return_present($row, array(), array(), array(9 => array('status' => $status, 'money' => 6000, 'payment' => $payment)));
 
-		return array($shown['refund_due_by'], $shown['payment_recorded']);
+		return array($shown['refund_deadline'], $shown['payment_recorded']);
 	};
 
 	pg_assert_same(array('2026-10-24', false), $told('none'), 'the date stays');

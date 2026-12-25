@@ -8,7 +8,7 @@ module: returns, return_payment
 - The date and the reminder stay, since the money may be with the courier of a cash on delivery order. Staff read "Payment not recorded: check it, then refund or close the return" in place of "Refund due by" and "Refund overdue"; before, a return nobody had paid for read as an overdue refund.
 - View Return: the sentence, then "Last day: …", red once past. Returns list: the date with the sentence under it, whole in Details and on the phone card (rows are one line: `ui/list-table-layout.md`); the export keeps the date alone.
 - Daily job: the event `refund_unrecorded` in place of `refund_due` and `refund_overdue`; stages, stamps and counts are the same.
-- Staff API (`OrderReturn`): `refund_due_by` (null when no refund falls due) and `payment_recorded` (false: nothing recorded; null without a date).
+- Staff API (`OrderReturn`): `refund_deadline` (null when no refund falls due) and `payment_recorded` (false: nothing recorded; null without a date).
 - The customer sees no date until a payment is recorded: `pg_return_customer_view()` leaves `refund_deadline` empty for the order page and the storefront API, with nothing in its place.
 
 ## When is a payment recorded?
