@@ -15,6 +15,7 @@ module: sms_campaigns, email_campaign_send, email_campaign_pick, campaign_hold
 - An SMS campaign read "0 sent" a week later (`platform/sms-campaign-pace.md`); the Site API counted expired messages as waiting or failed and gave nothing for a stopped one (`api/api-sms-campaigns.md`).
 - Pasted HTML lost the address of links by path such as `/shop` (`designer/campaign-email-body-mail-pass.md`).
 - The dry run of `POST /campaigns` passed a campaign with nobody to go to (`api/api-campaign-create.md`).
+- Fixed with it: the Twilio help said a number without a country code is Turkish (#20574).
 - Tests: `tests/campaign_month_hunt_test.php`.
 
 ## What was tried and is right?
@@ -26,7 +27,6 @@ module: sms_campaigns, email_campaign_send, email_campaign_pick, campaign_hold
 
 ## What was left?
 - Picked but dropped at the send: who unticked one list and has just met the rules of another group of the campaign (#20573).
-- The Twilio help still says a number without a country code is Turkish (#20574).
 - After 30 days the expired messages leave the queue as well, so "queued" counts them again; no column keeps their number.
 - Read in the code only: a flow's e-mail to a group, and Try. Not tried: a real SMS provider, İYS.
 
