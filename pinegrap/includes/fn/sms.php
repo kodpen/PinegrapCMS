@@ -2163,6 +2163,16 @@ function pg_sms_queue_next_id($lanes = null)
 }
 
 /**
+ * How long the queue keeps a message that was sent.
+ *
+ * @return int seconds
+ */
+function pg_sms_queue_sent_kept()
+{
+    return 604800;
+}
+
+/**
  * Sends what is due in the queue. Called by job.php on every run and by the
  * Run now button of the queue screen. Bounded by wall-clock time, so a
  * provider that does not answer, which costs its timeout per message, does
@@ -2319,7 +2329,7 @@ function pg_sms_queue_run($seconds = 15, $marketing = true)
     // Sent messages are kept a week and the others a month, as the mail queue
     // keeps its rows, so the queue screen can show what happened; then they
     // are swept.
-    db("DELETE FROM sms_outbox WHERE (status = 'sent') AND (sent_at < " . (time() - 604800) . ")");
+    db("DELETE FROM sms_outbox WHERE (status = 'sent') AND (sent_at < " . (time() - pg_sms_queue_sent_kept()) . ")");
     db("DELETE FROM sms_outbox WHERE (status IN ('failed', 'uncertain')) AND (created_at < " . (time() - 2592000) . ")");
 
     return $result;

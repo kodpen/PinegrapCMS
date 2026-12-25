@@ -4756,6 +4756,7 @@ function ws_handle_action($action, $request)
             if ($template) {
                 $applied = ws_template_apply($viewer, ws_channel($result['channel_id']), $template, array('new_channel' => true));
                 $made[($applied['ok'] && !$applied['warning']) ? 'notice' : 'warning'] = $applied['ok'] ? $applied['message'] : $applied['error'];
+                $made['clashes_url'] = $applied['away_url'];
             }
 
             return ws_action_ok($made);
@@ -4791,6 +4792,7 @@ function ws_handle_action($action, $request)
             return ws_action_ok(array(
                 'message'    => $result['message'],
                 'warning'    => $result['warning'],
+                'clashes_url' => $result['away_url'],
                 'tasks'      => $result['tasks'],
                 'notes'      => $result['notes'],
                 'unassigned' => $result['unassigned'],
@@ -6878,6 +6880,7 @@ function ws_handle_action($action, $request)
             }
 
             $event['people'] = array_map('intval', (array) db_values("SELECT user_id FROM ws_event_people WHERE event_id = '" . (int) $event['id'] . "'"));
+            $event['left'] = ws_people_left($event['people']);
             $event['start'] = date('Y-m-d', (int) $event['starts_at']);
             $event['end'] = date('Y-m-d', (int) $event['ends_at']);
             $event['start_time'] = date('H:i', (int) $event['starts_at']);
