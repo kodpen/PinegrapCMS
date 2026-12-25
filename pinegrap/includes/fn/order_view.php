@@ -1742,6 +1742,21 @@ function pg_order_view_period_add(array $periods, $period, $amount, $tax)
 }
 
 /**
+ * Whether a line of a placed order was sold as a recurring one, as an SQL
+ * expression: the checkout writes the payment period on such a line. The
+ * product says what is sold today: asked instead, a line sold at the till or
+ * before its product became a subscription, paid in full with the order, was
+ * listed under the recurring charges. Pure.
+ *
+ * @param string $line the order_items table or its alias
+ * @return string 1 or 0
+ */
+function pg_order_line_recurring_sql($line)
+{
+    return "(" . $line . ".recurring_payment_period != '')";
+}
+
+/**
  * Whether a line's payment schedule (frequency, number of payments, start
  * date) is printed on the order preview, the receipts and My Account's order
  * page: the one the buyer set, and one the product fixes that ends after a
