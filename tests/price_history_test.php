@@ -760,3 +760,101 @@ function test_price_history_record_goes_on_after_a_failed_chunk()
 	pg_assert_same(1, substr_count($body, 'return $written;'), 'a failure goes on with the next chunk; only the end returns');
 	pg_assert_same(3, substr_count($body, 'pg_price_history_log_failure('), 'each failure is still logged');
 }
+
+// The reference of rows read as the page reads them: marked, then judged.
+function price_history_test_unpriced($rows, $current, $now, $priced_before = false, $rule = 'lowest_30d')
+{
+	$rows = pg_price_history_mark_unpriced($rows, $priced_before);
+
+	return pg_price_history_reference($rows, $current, $rule, pg_price_history_reference_window_end($rows, $now, $current));
+}
+
+// A 0 from before the first price above 0 is no price the product was
+// offered at: a bundle priced by its parts is saved with 0 first.
+function test_price_history_reference_before_the_first_price()
+{
+	$now = 1760000000;
+	$day = 86400;
+	$lowest = function ($price) {
+		return array('price' => $price, 'kind' => 'lowest', 'days' => 30);
+	};
+	$current = function ($price) {
+		return array('price' => $price, 'kind' => 'current', 'days' => 30);
+	};
+	$zero = price_history_test_row(1, $now - 5 * $day, 0);
+	$price = price_history_test_row(2, $now - 5 * $day + 60, 6749);
+	$offer = price_history_test_row(3, $now - $day, 6049, 'offer');
+
+	pg_assert_same($lowest(6749), price_history_test_unpriced(array($zero, $price, $offer), 6049, $now), '0, price, offer');
+	pg_assert_same($lowest(6749), price_history_test_unpriced(array($offer, $price, $zero), 6049, $now), 'rows in any order');
+	pg_assert_same($lowest(6749), price_history_test_unpriced(array($zero, $price), 6049, $now), 'the offer is not in the history yet');
+	pg_assert_same($lowest(6749), price_history_test_unpriced(array($price, $offer), 6049, $now), 'created with its price');
+	pg_assert_same($lowest(6749), price_history_test_unpriced(array($zero, price_history_test_row(2, $now - 5 * $day, 6749), $offer), 6049, $now), 'priced in the same second');
+	pg_assert_same($current(6049), price_history_test_unpriced(array($zero), 6049, $now), '0 only');
+	pg_assert_same($current(6049), price_history_test_unpriced(array($zero, price_history_test_row(2, $now - 4 * $day, 0)), 6049, $now), 'two rows of 0');
+
+	// 0 on day -40, its first price on day -5: the window starts at 0.
+	pg_assert_same($lowest(6749), price_history_test_unpriced(array(price_history_test_row(1, $now - 40 * $day, 0), $price, $offer), 6049, $now), 'the window starts before the first price');
+}
+
+// A 0 after a real price is a price like any other, also where the real
+// price lies before the rows the page reads.
+function test_price_history_reference_zero_after_a_price()
+{
+	$now = 1760000000;
+	$day = 86400;
+	$rows = array(
+		price_history_test_row(1, $now - 9 * $day, 0),
+		price_history_test_row(2, $now - 8 * $day, 5000),
+		price_history_test_row(3, $now - 7 * $day, 0),
+		price_history_test_row(4, $now - 6 * $day, 5000),
+		price_history_test_row(5, $now - $day, 4000, 'offer'),
+	);
+	$given_away = array('price' => 0, 'kind' => 'lowest', 'days' => 30);
+
+	pg_assert_same($given_away, price_history_test_unpriced($rows, 4000, $now), '0, price, 0, price');
+
+	$late = array(price_history_test_row(3, $now - 40 * $day, 0), $rows[3], $rows[4]);
+
+	pg_assert_same($given_away, price_history_test_unpriced($late, 4000, $now, true), 'priced before the rows read');
+	pg_assert_same(5000, price_history_test_unpriced($late, 4000, $now)['price'], 'never priced before them');
+}
+
+// An 'initial' 0 inside the window still says that the time before it is
+// unknown; one at or before its start says nothing more.
+function test_price_history_reference_initial_zero()
+{
+	$now = 1760000000;
+	$day = 86400;
+	$rows = function ($days) use ($now, $day) {
+		return array(
+			price_history_test_row(1, $now - $days * $day, 0, 'initial'),
+			price_history_test_row(2, $now - 5 * $day, 6749),
+			price_history_test_row(3, $now - $day, 6049, 'offer'),
+		);
+	};
+
+	pg_assert_same('current', price_history_test_unpriced($rows(12), 6049, $now)['kind'], 'inside the window');
+	pg_assert_same(array('price' => 6749, 'kind' => 'lowest', 'days' => 30), price_history_test_unpriced($rows(40), 6049, $now), 'before the window');
+}
+
+// Only a product whose first row read is 0 is asked about, one read a page.
+function test_price_history_priced_before()
+{
+	$rows = array(
+		4 => array(price_history_test_row(2, 200, 900), price_history_test_row(1, 100, 0)),
+		5 => array(price_history_test_row(3, 100, 900), price_history_test_row(4, 200, 0)),
+		6 => array(price_history_test_row(5, 100, 0)),
+	);
+
+	pg_assert_same(array(4, 6), pg_price_history_zero_first($rows));
+
+	$sql = pg_price_history_priced_before_sql(array(4, '6', 'x'), 'market:3', 1757408000);
+
+	pg_assert_contains('(product_id IN (4,6))', $sql);
+	pg_assert_contains("(channel = 'market:3')", $sql);
+	pg_assert_contains("(changed_at <= '1757408000')", $sql);
+	pg_assert_contains('(price > 0)', $sql);
+	pg_assert_same('', pg_price_history_priced_before_sql(array(), 'web', 1), 'no product');
+	pg_assert_same('', pg_price_history_priced_before_sql(array(4), 'shop', 1), 'not a channel');
+}

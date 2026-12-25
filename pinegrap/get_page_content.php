@@ -1460,9 +1460,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         // A stored ID that is not a Google tag ID prints no tag at all: it
         // would break the script address and the inline script.
         // An ID stored in lower case before the form took it in upper case.
+        // None while staff act as the customer: their browsing, and the order
+        // they place, are no visit of the customer's.
         $google_analytics_tag_id = strtoupper(pg_ga_tag_id(GOOGLE_ANALYTICS_WEB_PROPERTY_ID));
 
-        if ((GOOGLE_ANALYTICS == TRUE) && ($google_analytics_tag_id !== '') && !pg_seo_rendering()) {
+        if ((GOOGLE_ANALYTICS == TRUE) && ($google_analytics_tag_id !== '') && !pg_seo_rendering()
+            && !pg_consent_staff_session($_SESSION['software'] ?? null)) {
 
             $output_ecommerce_tracking_data = '';
 

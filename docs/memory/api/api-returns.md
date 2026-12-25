@@ -14,7 +14,8 @@ module: returns
 - `action` approve, without_goods, reject, ship, receive, stock, close, not_sent, give_back, refund: the buttons of `view_return.php` but the return label (it may cost money at the carrier). Writes only through `pg_return_staff_move()`, `pg_return_not_sent()` (commerce/order-returns-closed-taken-up.md) and `pg_return_refund()`, so the decision and refund mails, the audit line and `order.return.approved|received|refunded` are the screen's.
 - `api_return_action_check($row, $params, $context)` (pure) runs every check before `api_dry_run_stop()`: the action's starting status (`pg_return_staff_actions()`, refund only from received), a field the action does not read (422, not dropped), `status_was` (optional, 409 `return_changed`), the reject note, the refund's amount, method and `pg_return_refund_plan()` (driver present, more than 0 for a driver, at most `remaining`).
 - approve without carrier and code takes `pg_return_suggested_approval()`; a carrier alone takes its latest code (`pg_return_approval_codes()`), as the form swaps an untouched code. ship with an empty carrier keeps the approval's. A manual refund keeps `reference`; a driver refund the service's id.
-- The move passes the status it read as `status_was`, so `pg_return_move()` compares it again under the order's return lock (order-returns-stale-moves.md).
+- `notify`: false mails nobody ([[return-mail-tick]]).
+- The move passes the status it read as `status_was`, compared again under the lock (order-returns-stale-moves.md).
 
 ## Which answers?
 - 409 `return_not_movable`, `return_changed`, `return_in_progress` (lock busy), `refund_driver_unavailable`, `refund_money_elsewhere`, `refund_refused` (the service's words; the return stays received). An unclear driver answer is 200 with `refund.unclear` true, the return stays refunded, as on the screen.

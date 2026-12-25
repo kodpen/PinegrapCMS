@@ -735,7 +735,7 @@ function pg_push_badge($user_id)
 
 	$count = 0;
 
-	foreach (pg_notification_unread_rows((int) $user_id) as $notification) {
+	foreach (pg_notification_rows_ahead(pg_notification_unread_rows((int) $user_id), (int) $user_id) as $notification) {
 		if (pg_notification_visible_to_user($notification, $user_row)) {
 			$count++;
 		}
