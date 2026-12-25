@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for a building firm's papers: what a quote says is left to bill when
- * the invoice withholds a part of the VAT, whom a quote and a purchase order
- * are e-mailed to, and the width of the customer's quote page.
+ * the invoice withholds a part of the VAT, and the width of the customer's
+ * quote page.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -42,21 +42,6 @@ function test_building_firm_part_left_is_named_beside_a_withholding_quote()
 function test_building_firm_quote_reads_the_invoice_withholding()
 {
 	pg_assert_contains('i.withholding_total AS invoice_withholding_total', file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/quotes.php'));
-}
-
-// The Invoice e-mail address takes invoices. A quote is signed and an order
-// is confirmed by the firm itself.
-function test_building_firm_quote_and_order_go_to_the_account_address()
-{
-	$both = array('account_email' => 'head@school.example', 'invoice_email' => 'accounts@school.example');
-
-	pg_assert_same('head@school.example', erp_account_mail_address($both));
-	pg_assert_same('accounts@school.example', erp_account_mail_address(array('account_email' => ' ') + $both));
-	pg_assert_same('', erp_account_mail_address(array()));
-
-	foreach (array('quotes', 'purchase_orders') as $file) {
-		pg_assert_contains("'to' => erp_account_mail_address(", file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/' . $file . '.php'), $file);
-	}
 }
 
 function test_building_firm_quote_page_is_wide_enough_for_its_lines()

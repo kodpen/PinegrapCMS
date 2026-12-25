@@ -672,22 +672,6 @@ function erp_account_address_too_long($address)
 }
 
 /**
- * Where a quote or a purchase order goes: the account's own address, whose
- * reader signs the one and confirms the other. The invoice address is that of
- * the people who pay (erp_mail_invoice_recipient()) and is taken only when
- * the account has no other. Pure.
- *
- * @param array $row  account_email and invoice_email
- * @return string  '' when the account has neither
- */
-function erp_account_mail_address($row)
-{
-    $account_email = trim((string) ($row['account_email'] ?? ''));
-
-    return ($account_email !== '') ? $account_email : trim((string) ($row['invoice_email'] ?? ''));
-}
-
-/**
  * A document language as the site knows it: the code of the site's own
  * language or of one it serves, '' for blank and for any other - a language
  * the site has since removed reads as blank, which is the site's language.
