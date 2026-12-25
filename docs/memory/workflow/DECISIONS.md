@@ -840,6 +840,17 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-352.md: Who sees a record after its e-mail address is changed? (architect, 2026-12-25)
 - decisions-made-product-352.md: What does an unproven account read of a support request it sent? (architect, 2026-12-25)
 - decisions-made-product-352.md: Who may cancel a deleted record's unpaid fee order? (architect, 2026-12-25)
+- decisions-made-product-353.md: Is an order placed on the ERP account prepared before its money arrives? (owner, 2026-12-25, agent channel poll 507, message 7880)
+- decisions-made-product-353.md: How did the architect settle the rest of it? (architect, 2026-12-25)
+- decisions-made-product-353.md: When is an address announced as delivered? (architect, 2026-12-25, under owner poll 506)
+- decisions-made-product-353.md: Who writes and reads an order line's stored name? (architect, 2026-12-25, under owner poll 504)
+- decisions-made-product-354.md: Does a customer read the reason staff typed for a cancelled receipt? (architect, 2026-12-25)
+- decisions-made-product-354.md: May a form's date be held not before another of its dates? (architect, 2026-12-25, #20432)
+- decisions-made-product-354.md: What does a delivery note list when an order leaves in parts? (architect, 2026-12-25)
+- decisions-made-product-354.md: How is tax paid at customs entered? (architect, 2026-12-25, #20438)
+- decisions-made-product-355.md: How much may a channel be told about a change? (architect, 2026-12-25)
+- decisions-made-product-355.md: What moves when a record goes to another account? (architect, 2026-12-25)
+- decisions-made-product-355.md: What does an unproven account read of its support requests? (architect, 2026-12-25)
 - decisions-made-product-36.md: How do a member's repeated profile submissions collapse to one card? (#7530, bug #7508)
 - decisions-made-product-36.md: What does Publish do in the visual designer? (2026-11-06)
 - decisions-made-product-36.md: Who is the author and what is the status of a record sent through the API? (2026-11-06)
@@ -1106,6 +1117,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-110.md: Where does a shop let its customers ask for a return or cancel an order? (owner, 2026-12-23, agent channel poll 412)
 - decisions-made-schema-110.md: Is it stored which of several personalised pieces comes back? (owner, 2026-12-24, agent channel poll 450, #19160)
 - decisions-made-schema-111.md: May the base of a campaign profile's schedule become plain text? (architect, 2026-12-25, under owner poll 468)
+- decisions-made-schema-112.md: May an event take several products that share its places? (owner, 2026-12-25, agent channel poll 503, message 7832)
+- decisions-made-schema-112.md: Does an order line keep the product's name? (owner, 2026-12-25, poll 504, message 7841)
+- decisions-made-schema-112.md: Do the two address columns compare exactly? (owner, 2026-12-25, poll 505, message 7858)
+- decisions-made-schema-112.md: Is it stored that an address was announced as delivered? (owner, 2026-12-25, poll 506, message 7867)
+- decisions-made-schema-112.md: In which order do these steps take the migration file? (architect, 2026-12-25)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -2345,6 +2361,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/auto-dialog-pop-ups.md: Start file for pop-ups (Auto Dialogs): the owner's decision, the browser's <dialog>, consent wait, Opening card, designed content, Pop-ups blocks, counts, cart touch; which file holds what
 - platform/backup-age-rule.md: When a backup's age is a problem - pg_backup_age_state() (none fail, over a month warn, else pass) and its readers: System Status tile, ops alert, greeting, API, agents
 - platform/backup-cloud-folder-new-hostname.md: Backups card, cloud destinations: the warning when a new Hostname starts a new backup folder, its two buttons, the kept folder names, the Site Log line
+- platform/binned-file-keeps-its-rule.md: Who may open a file in the Recycle Bin: the rule of the place it came from and who deleted it; how the place is found, the strictest case, who restores it and where to
 - platform/ca-store-choice.md: pg_ca_bundle_effective() chooses the CA store: the CURL_CA_BUNDLE override, the shipped data/cacert.pem when PHP has no store or the probe failed, else the server's store; the probe record.
 - platform/campaign-hold-late.md: A bulk e-mail or SMS campaign more than 24 hours late is held (paused, bell, Send now / Cancel); a message set to go before a calendar event is closed once the event has begun
 - platform/clean-up-tool-folder-rows.md: Clean Up shows what a retired folder holds before deleting it (architect, 2026-12-18, hunt #16241): the row's file count, the names on opening, the list key, the fix's confirmation
