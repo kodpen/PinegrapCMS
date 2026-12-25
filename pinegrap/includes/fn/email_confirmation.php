@@ -378,8 +378,9 @@ function pg_sign_up_send($email, array $data)
 }
 
 /**
- * Whether the username the form asked for was taken since: the link's page
- * asks for another one then.
+ * Whether the username of a request is taken: the one typed on the form, or
+ * the one made from the address where the form asked for none. The link's
+ * page asks for another one then.
  *
  * @param array $row pg_email_confirmation_by_token()
  * @return bool
@@ -388,7 +389,11 @@ function pg_sign_up_username_taken(array $row)
 {
     $username = (string) ($row['data']['username'] ?? '');
 
-    return ($username !== '') && pg_link_request_address_known($username);
+    if ($username === '') {
+        $username = (string) strtok((string) ($row['data']['address'] ?? $row['email']), '@');
+    }
+
+    return pg_link_request_address_known($username);
 }
 
 /**

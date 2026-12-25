@@ -141,6 +141,27 @@ function test_membership_sign_up_same_answer_for_both_kinds_of_address()
 	pg_assert_same(array(), $off['after'], 'off: no mail');
 }
 
+// A username nobody typed is settled on the link's page, never at the form.
+function test_sign_up_username_nobody_typed_is_settled_on_the_links_page()
+{
+	$form = _sign_up_same_form();
+	unset($form['username']);
+	$free = _sign_up_same_run(array('form' => $form));
+	$taken = _sign_up_same_run(array('form' => $form, 'accounts' => array('ada')));
+
+	pg_assert_same(true, $taken['answer']['sent'], 'the form ends as any other');
+	pg_assert_same(array($free['answer'], $free['form']), array($taken['answer'], $taken['form']), 'the same page');
+
+	$asks = function ($username, $accounts) {
+		return _sign_up_same_run(array('door' => 'username', 'form' => array('address' => 'Ada@example.org', 'username' => $username), 'accounts' => $accounts));
+	};
+
+	pg_assert_same(false, $asks('', array()), 'made from the address and free: nothing is asked');
+	pg_assert_same(true, $asks('', array('ada')), 'made from the address and taken: the page asks');
+	pg_assert_same(false, $asks('countess', array('ada')), 'a typed one that is free');
+	pg_assert_same(true, $asks('countess', array('countess')), 'a typed one taken since');
+}
+
 // A yes is asked on the day the box was ticked and given on the day the
 // address was proven; a no counts from its own day.
 function test_sign_up_consents_have_both_days()

@@ -8,7 +8,7 @@
  * prints what the form holds and what was done as JSON. A process of its own,
  * because the stand-ins take names the test runner has.
  * Usage: php sign_up_doors_run.php <json: on, table, door, form, accounts, contact, held;
- *        door consents: answers, rows>
+ *        door consents: answers, rows; door username: form is the request's data>
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -73,8 +73,9 @@ function db_value($sql)
 		throw new Exception('Not expected: ' . $sql);
 	}
 
+	// The columns' collation does not tell letter cases apart.
 	foreach (S::$in['accounts'] as $account) {
-		if (strpos($sql, "'" . $account . "'") !== false) {
+		if (stripos($sql, "'" . $account . "'") !== false) {
 			return 1;
 		}
 	}
@@ -141,6 +142,11 @@ if (S::$in['door'] === 'consents') {
 
 	pg_sign_up_consents(array('email' => 'ada@example.org', 'user_id' => 9), S::$in['answers'], 500);
 	echo json_encode(S::$done);
+	exit;
+}
+
+if (S::$in['door'] === 'username') {
+	echo json_encode(pg_sign_up_username_taken(array('email' => 'ada@example.org', 'data' => S::$in['form'])));
 	exit;
 }
 

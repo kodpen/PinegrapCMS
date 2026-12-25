@@ -15,7 +15,7 @@ module: email_confirmation, link_request
 
 ## What does the link's page do?
 - `confirm_sign_up.php`: a visit changes nothing; its POST spends the token, opens the account with the address proven, signs in and goes on as the form would have (`pg_sign_up_done()`).
-- A username taken meanwhile is asked for again there. A link that is used, over 24 hours old, replaced, or whose address got an account since reads one sentence.
+- A username nobody typed is settled on the link's page: one made from the address is used when it is free, else the page asks. A typed one taken meanwhile is asked for again. A link that is used, over 24 hours old, replaced, or whose address got an account since reads one sentence.
 - "This was not me" ends the request.
 
 ## What does the table hold?

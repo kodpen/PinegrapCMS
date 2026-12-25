@@ -79,9 +79,15 @@ switch ($pg_su_state) {
             $pg_su_form->assign_field_value('remember_me', '1');
         }
 
-        $pg_su_content = $pg_su_form->get_messages() . '<p>' . h($pg_su_name_taken
-            ? lang('The username you asked for was taken meanwhile. Choose another one and a password to open your account.')
-            : lang('Choose a password to open your account.')) . '</p>
+        if (!$pg_su_name_taken) {
+            $pg_su_ask = lang('Choose a password to open your account.');
+        } elseif ((string) ($pg_su_row['data']['username'] ?? '') !== '') {
+            $pg_su_ask = lang('The username you asked for was taken meanwhile. Choose another one and a password to open your account.');
+        } else {
+            $pg_su_ask = lang('Choose a username and a password to open your account.');
+        }
+
+        $pg_su_content = $pg_su_form->get_messages() . '<p>' . h($pg_su_ask) . '</p>
             <form action="' . $pg_su_action . '" method="post">' . $pg_su_hidden;
 
         if ($pg_su_name_taken) {
