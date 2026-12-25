@@ -202,3 +202,38 @@ function test_search_rows_translation_counts_where_its_source_is_shown()
 	pg_assert_false($found('wire'), 'a part of a word');
 	pg_assert_false(pg_search_rows_entry_holds($entry, ''));
 }
+
+// On the page in English: the recipe whose rows hold every word, though more
+// than a hundred others hold one of them; not one whose row its page hides,
+// nor where the page prints its rows untranslated.
+function test_search_rows_found_by_their_translation()
+{
+	$records = array();
+
+	for ($i = 1; $i <= 130; $i++) {
+		$records['RECIPE' . str_pad((string) $i, 4, '0', STR_PAD_LEFT)] = array(_search_rows_row('tuz'));
+	}
+
+	$records['RECIPE0129'][] = _search_rows_row('safran telleri');
+	$records['RECIPE0130'][] = _search_rows_row('safran telleri', 'withdrawn');
+	$input = array(
+		'records' => $records,
+		'draw'    => array('RECIPE0001', 'RECIPE0129', 'RECIPE0130'),
+		'cfg'     => array('translate_records' => 1),
+		'words'   => array('tuz' => 'salt', 'safran telleri' => 'saffron threads', 'Recipe RECIPE0129' => 'Rice pudding'),
+		'search'  => array('saffron', 'saffron salt', 'pudding saffron', 'saffron pepper'),
+	);
+	$answer = _search_rows_run($input);
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array('RECIPE0129'), $answer['found']['saffron']);
+	pg_assert_same(array('RECIPE0129'), $answer['found']['saffron salt'], 'words in two rows');
+	pg_assert_same(array(), $answer['found']['saffron pepper']);
+	pg_assert_same(array(), $answer['found']['pudding saffron'], 'a title its entry does not hold');
+
+	$answer = _search_rows_run(array('cfg' => array('translate_records' => 0)) + $input);
+	pg_assert_same(array(), $answer['found']['saffron'], 'the page shows the rows as they are stored');
+}

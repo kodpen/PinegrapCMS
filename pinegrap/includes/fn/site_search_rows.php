@@ -82,33 +82,50 @@ function pg_search_rows_fields()
 }
 
 /**
- * The newest change among each record's rows. Pure.
+ * The records whose lists hold one of the rows given, each with the newest
+ * time among them. Pure.
  *
- * @param array $lists   rows: reference_code (the record's), data (its rows'
- *                       codes)
- * @param array $changed row's reference code => time it changed
+ * @param array $lists rows: reference_code (the record's), data (its rows'
+ *                     codes)
+ * @param array $times row's reference code => time
  * @return array record's reference code => time
  */
-function pg_search_rows_newest(array $lists, array $changed)
+function pg_search_rows_newest(array $lists, array $times)
 {
-    $times = array();
+    $newest = array();
 
     foreach ($lists as $list) {
         foreach (pg_coll_rows_codes($list['data']) as $code) {
-            if (isset($changed[$code])) {
+            if (isset($times[$code])) {
                 $parent = (string) $list['reference_code'];
-                $times[$parent] = max($times[$parent] ?? 0, (int) $changed[$code]);
+                $newest[$parent] = max($newest[$parent] ?? 0, (int) $times[$code]);
             }
         }
     }
 
-    return $times;
+    return $newest;
+}
+
+/**
+ * pg_search_rows_newest() over the lists of one field, all read at once: a
+ * search for each row's code would read them as often as there are rows.
+ *
+ * @param int   $field_id
+ * @param array $times
+ * @return array
+ */
+function pg_search_rows_holders($field_id, array $times)
+{
+    return $times ? pg_search_rows_newest((array) db_items(
+        "SELECT forms.reference_code, form_data.data
+        FROM form_data
+        INNER JOIN forms ON forms.id = form_data.form_id
+        WHERE (form_data.form_field_id = '" . (int) $field_id . "') AND (form_data.data != '')"), $times) : array();
 }
 
 /**
  * The records one of whose rows changed since the oldest entry of the index
- * was written, read once a run. Each field's lists are read once, however
- * many rows changed.
+ * was written, read once a run.
  *
  * @return array record's reference code => time of its rows' newest change
  */
@@ -124,26 +141,12 @@ function pg_search_rows_changed()
     $since = (int) db_value("SELECT MIN(timestamp) FROM search_items");
 
     foreach (pg_search_rows_fields() as $field) {
-        $changed = array();
-
-        foreach ((array) db_items(
+        $changed = array_column((array) db_items(
             "SELECT reference_code, last_modified_timestamp
             FROM forms
-            WHERE (page_id = '" . (int) $field['reference_page_id'] . "') AND (last_modified_timestamp > '" . $since . "')") as $row) {
-            $changed[(string) $row['reference_code']] = (int) $row['last_modified_timestamp'];
-        }
+            WHERE (page_id = '" . (int) $field['reference_page_id'] . "') AND (last_modified_timestamp > '" . $since . "')"), 'last_modified_timestamp', 'reference_code');
 
-        if (!$changed) {
-            continue;
-        }
-
-        $lists = (array) db_items(
-            "SELECT forms.reference_code, form_data.data
-            FROM form_data
-            INNER JOIN forms ON forms.id = form_data.form_id
-            WHERE (form_data.form_field_id = '" . (int) $field['id'] . "') AND (form_data.data != '')");
-
-        foreach (pg_search_rows_newest($lists, $changed) as $code => $time) {
+        foreach (pg_search_rows_holders($field['id'], $changed) as $code => $time) {
             $times[$code] = max($times[$code] ?? 0, $time);
         }
     }
@@ -169,56 +172,42 @@ function pg_search_rows_dated($forms, array $times)
 }
 
 /**
- * Note that a row of a record was deleted, before the quick update of the
- * index next runs: nothing else tells, since the record keeps the row's code
- * and its own time. A row deleted with its record, or by the record's own
- * save, stands in no list any more.
+ * Note that a record that may be a row of another was deleted, for the quick
+ * update of the index: nothing else tells, since the other record keeps the
+ * row's code and its own time.
  *
  * @param int    $page_id the row's form
  * @param string $code    the row's reference code
  */
 function pg_search_rows_deleted($page_id, $code)
 {
-    static $fields = null;
+    static $forms = null;
 
-    if ($fields === null) {
-        $fields = pg_search_rows_fields();
+    if ($forms === null) {
+        $forms = array_flip(array_column(pg_search_rows_fields(), 'reference_page_id'));
     }
 
-    foreach ($fields as $field) {
-        if (((int) $field['reference_page_id'] !== (int) $page_id) || ((string) $code === '')) {
-            continue;
-        }
-
-        foreach ((array) db_values(
-            "SELECT forms.reference_code
-            FROM form_data
-            INNER JOIN forms ON forms.id = form_data.form_id
-            WHERE (form_data.form_field_id = '" . (int) $field['id'] . "')
-                AND " . pg_coll_reference_holds_sql('form_data.data', $code)) as $parent) {
-            // The text column holds some 5,900 codes; what comes past them
-            // waits for the daily pass.
-            db_q(
-                "INSERT INTO config_text (name, value) VALUES ('search_rows_due', ?)
-                ON DUPLICATE KEY UPDATE value = IF(FIND_IN_SET(VALUES(value), value) OR (LENGTH(value) > 65000), value, CONCAT(value, ',', VALUES(value)))",
-                array((string) $parent));
-        }
+    if (!isset($forms[(int) $page_id]) || ((string) $code === '') || !pg_schema_has('config_text')) {
+        return;
     }
+
+    // The column holds some 5,900 codes; pg_search_rows_due() tells a full one.
+    db_q(
+        "INSERT INTO config_text (name, value) VALUES ('search_rows_due', ?)
+        ON DUPLICATE KEY UPDATE value = IF(LENGTH(value) > 65000, value, CONCAT(value, ',', VALUES(value)))",
+        array((string) $code));
 }
 
 /**
- * The records pg_search_rows_deleted() noted, forgotten here. One noted
- * while they are read stays for the next run.
+ * The records that list a row pg_search_rows_deleted() noted, the notes
+ * forgotten here; one made meanwhile stays for the next run. After more
+ * notes than are kept the next run reads the whole index again.
  *
  * @return array reference code => true
  */
 function pg_search_rows_due()
 {
-    if (!pg_schema_has('config_text')) {
-        return array();
-    }
-
-    $value = (string) db_value("SELECT value FROM config_text WHERE name = 'search_rows_due'");
+    $value = pg_schema_has('config_text') ? (string) db_value("SELECT value FROM config_text WHERE name = 'search_rows_due'") : '';
 
     if ($value === '') {
         return array();
@@ -226,7 +215,18 @@ function pg_search_rows_due()
 
     db_q("DELETE FROM config_text WHERE (name = 'search_rows_due') AND (value = ?)", array($value));
 
-    return array_fill_keys(explode(',', $value), true);
+    if (strlen($value) > 65000) {
+        pg_search_index_refresh_soon();
+    }
+
+    $deleted = array_fill_keys(explode(',', $value), 1);
+    $due = array();
+
+    foreach (pg_search_rows_fields() as $field) {
+        $due += array_fill_keys(array_keys(pg_search_rows_holders($field['id'], $deleted)), true);
+    }
+
+    return $due;
 }
 
 /**
@@ -253,6 +253,17 @@ function pg_search_rows_page_forms($page_id)
 }
 
 /**
+ * A stored text without its tags and entities, blanks folded. Pure.
+ *
+ * @param string $text HTML or plain
+ * @return string
+ */
+function pg_search_rows_plain($text)
+{
+    return trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(str_replace('<', ' <', (string) $text)), ENT_QUOTES, 'UTF-8')));
+}
+
+/**
  * Whether an entry holds a text as whole words: what a row's translation was
  * made from. A row its page hides, or a field it does not print, is not in
  * the entry. Pure.
@@ -263,13 +274,10 @@ function pg_search_rows_page_forms($page_id)
  */
 function pg_search_rows_entry_holds($content, $source)
 {
-    $plain = function ($text) {
-        return trim((string) preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags(str_replace('<', ' <', (string) $text)), ENT_QUOTES, 'UTF-8')));
-    };
-    $source = $plain($source);
+    $source = pg_search_rows_plain($source);
 
     return ($source !== '')
-        && (preg_match('/(?<![\p{L}\p{N}])' . preg_quote($source, '/') . '(?![\p{L}\p{N}])/u', $plain($content)) === 1);
+        && (preg_match('/(?<![\p{L}\p{N}])' . preg_quote($source, '/') . '(?![\p{L}\p{N}])/u', pg_search_rows_plain($content)) === 1);
 }
 
 /**
@@ -287,7 +295,7 @@ function pg_search_rows_entry_found($content, array $texts, array $words)
 
     foreach ($texts as $text) {
         if (pg_search_rows_entry_holds($content, $text['source_text'])) {
-            $held[] = html_entity_decode(strip_tags((string) $text['text']), ENT_QUOTES, 'UTF-8');
+            $held[] = pg_search_rows_plain($text['text']);
         }
     }
 
@@ -298,7 +306,7 @@ function pg_search_rows_entry_found($content, array $texts, array $words)
  * The entries of the records found, on a page in another language, by the
  * translated texts of their rows, their own counted with them: only where
  * the record's page lists its rows in that language and its entry holds the
- * texts translated. The first hundred records.
+ * texts translated. The best hundred records.
  *
  * @param string $query
  * @param string $fence as pg_tr_search_record_items()
@@ -350,7 +358,20 @@ function pg_search_rows_translated($query, $fence, $live)
         }
     }
 
-    $parents = array_slice($parents, 0, 100, true);
+    // Those whose texts together hold every word, the best hundred.
+    $bodies = array();
+
+    foreach ($parents as $form_id => $listed) {
+        $found = $texts[$form_id] ?? array();
+
+        foreach (array_merge(...array_values($listed)) as $row_id) {
+            $found = array_merge($found, $texts[$row_id]);
+        }
+
+        $bodies[$form_id] = array('seo' => '', 'body' => pg_search_rows_plain(implode("\n", array_column($found, 'text'))));
+    }
+
+    $parents = array_intersect_key($parents, array_flip(array_slice(pg_tr_search_rank($bodies, $words), 0, 100)));
     $items = $parents ? pg_tr_search_record_items(array_keys($parents), $fence, $live) : array();
 
     if (!$items) {

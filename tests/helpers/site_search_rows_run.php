@@ -10,7 +10,9 @@
  * Usage: php site_search_rows_run.php <json: index (draw for the index),
  *        cfg (added to the list's settings), row (the row's nodes),
  *        records (code => rows, each name, amount, state, note), draw
- *        (codes, all when empty), do (statements run before "due")>
+ *        (codes, all when empty), do (statements run before "due"), words
+ *        (stored text => its translation), search (queries on the page in
+ *        the other language)>
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -89,6 +91,11 @@ foreach ($pg_rows_input['records'] as $code => $rows) {
 
 $pg_rows_db->commit();
 
+class db
+{
+	public static $con = true;
+}
+
 function pg_rows_query($sql)
 {
 	global $pg_rows_db;
@@ -113,7 +120,7 @@ function db_q($sql, $params)
 
 	// The note of a deleted row's record, in SQLite's words.
 	if (strpos($sql, 'ON DUPLICATE KEY UPDATE') !== false) {
-		$sql = "INSERT INTO config_text (name, value) VALUES ('search_rows_due', ?) ON CONFLICT(name) DO UPDATE SET value = CASE WHEN FIND_IN_SET(excluded.value, value) THEN value ELSE value || ',' || excluded.value END";
+		$sql = "INSERT INTO config_text (name, value) VALUES ('search_rows_due', ?) ON CONFLICT(name) DO UPDATE SET value = value || ',' || excluded.value";
 	}
 
 	return $pg_rows_db->prepare($sql)->execute($params);
@@ -131,7 +138,7 @@ foreach ($pg_rows_modules[1] as $pg_rows_module) {
 
 $pg_rows_core = str_replace("\r", '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/core.php'));
 
-foreach (array('unhtmlspecialchars', 'pg_seo_rendering') as $pg_rows_name) {
+foreach (array('unhtmlspecialchars', 'pg_seo_rendering', 'escape_like', 'encode_url_path') as $pg_rows_name) {
 	preg_match('/^function ' . $pg_rows_name . '\(.*?^}/ms', $pg_rows_core, $pg_rows_found);
 	eval($pg_rows_found[0]);
 }
@@ -172,6 +179,40 @@ foreach ($pg_rows_input['do'] ?? array() as $step) {
 	} else {
 		pg_search_rows_deleted(8, $step['deleted']);
 	}
+}
+
+if (!empty($pg_rows_input['search'])) {
+	define('FRONTEND_LANGUAGE', 'en');
+	require_once(PG_FUNCTIONS_DIR . '/includes/translate/search.php');
+	$pg_rows_db->exec('DROP TABLE search_items');
+	$pg_rows_db->exec('CREATE TABLE search_items (url TEXT, title TEXT, description TEXT, content TEXT, page_id INT, timestamp INT)');
+	$pg_rows_db->exec('CREATE TABLE page (page_id INTEGER PRIMARY KEY, page_name TEXT, page_title TEXT, page_style INT, page_folder INT)');
+	$pg_rows_db->exec('CREATE TABLE style (style_id INTEGER PRIMARY KEY, style_tree_json TEXT)');
+	$pg_rows_db->exec('CREATE TABLE shared_components (id INTEGER PRIMARY KEY, system_region_config TEXT)');
+	$pg_rows_db->exec('CREATE TABLE translation_strings (id INTEGER PRIMARY KEY, source_text TEXT)');
+	$pg_rows_db->exec('CREATE TABLE translation_uses (string_id INT, owner_type TEXT, owner_id INT, field TEXT)');
+	$pg_rows_db->exec('CREATE TABLE translations (string_id INT, language TEXT, text TEXT)');
+	$pg_rows_db->exec("INSERT INTO page VALUES (9, 'recipe', 'Recipe', 3, 1)");
+	$pg_rows_db->prepare('INSERT INTO style VALUES (3, ?)')->execute(array(json_encode(pg_rows_node('root', array(), array(pg_rows_node('shared_ref', array('sharedId' => 1)))))));
+	$pg_rows_db->prepare('INSERT INTO shared_components VALUES (1, ?)')->execute(array(json_encode($pg_rows_cfg)));
+
+	foreach ($pg_rows_out['text'] as $code => $text) {
+		$pg_rows_db->prepare('INSERT INTO search_items VALUES (?, ?, ?, ?, 9, 100)')->execute(array('recipe?r=' . $code, $code, '', $text));
+	}
+
+	foreach ($pg_rows_input['words'] as $source => $text) {
+		$pg_rows_db->prepare('INSERT INTO translation_strings (source_text) VALUES (?)')->execute(array($source));
+		$id = (int) $pg_rows_db->lastInsertId();
+		$pg_rows_db->prepare("INSERT INTO translations VALUES ($id, 'en', ?)")->execute(array($text));
+		$pg_rows_db->prepare("INSERT INTO translation_uses SELECT $id, 'form_records', forms.page_id, 'r' || forms.id || ':' || form_data.form_field_id FROM form_data INNER JOIN forms ON forms.id = form_data.form_id WHERE form_data.data = ?")->execute(array($source));
+	}
+
+	foreach ($pg_rows_input['search'] as $query) {
+		$pg_rows_out['found'][$query] = array_column(pg_search_rows_translated($query, '', ''), 'title');
+	}
+
+	echo json_encode($pg_rows_out);
+	exit;
 }
 
 $pg_rows_out['changed'] = pg_search_rows_changed();
