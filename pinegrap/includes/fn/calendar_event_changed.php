@@ -274,11 +274,11 @@ function pg_calendar_event_messages_follow($event_id, array $waiting)
 
 /**
  * When a flow's Wait box that counts from the reserved start or end waits
- * until once its event has moved: its time before the new moment, on to its
- * time of day. A moment that has passed while the event is still to come is now, as
- * a waiting campaign goes at once; it leaves a wait alone whose new moment
- * has passed too. Null for a box that waits on anything else. Pure but for
- * the site's zone.
+ * until once its event has moved: its time before or after the new moment, on
+ * to its time of day. A moment that has passed is now, as a waiting campaign
+ * goes at once: for a time before, while the event is still to come (a wait
+ * whose start or end has passed too is left alone), for a time after, always.
+ * Null for a box that waits on anything else. Pure but for the site's zone.
  *
  * @param array $config the box's settings
  * @param int[] $moments the moments that moved: start_at, end_at => unix time now
@@ -295,13 +295,15 @@ function pg_calendar_event_flow_wait_moved($config, array $moments, $now)
 
     $moment = (int) $moments[$match[1]];
 
-    $until = ws_flow_delay_at_time($moment - ws_flow_delay_minutes($config) * 60, $config['time']);
+    $until = ws_flow_delay_side_moment($config, $moment);
 
     if ($until > (int) $now) {
         return $until;
     }
 
-    return ($moment > (int) $now) ? (int) $now : null;
+    $after = ($config['side'] === 'after') && (ws_flow_delay_minutes($config) > 0);
+
+    return ($after || ($moment > (int) $now)) ? (int) $now : null;
 }
 
 /**

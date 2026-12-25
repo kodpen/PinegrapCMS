@@ -6,7 +6,7 @@ module: campaign_profile_flow, calendar_event_changed
 
 ## How does a box wait until a time after a date?
 - Setting `side` of the `delay` box (`ws_flow_delay_normalize()`): `before` (default; a flow drawn without it keeps its way) or `after`. Read only in until mode, where the amount is the time before or after the date; amount empty or 0 is the date itself on either side.
-- On the canvas: "Before or after" (Before the date, After the date), then "This long before it" or "This long after it"; the box reads "1 day after …". API, MCP and the assistant's drafts: `delay.side` in `ws_flow_setting_values()` and the hint in `flow_draft.php`.
+- On the canvas: "Before or after" (Before the date, After the date), then "This long before it" or "This long after it"; the box reads "1 day after …" with the value's name (Turkish puts the length first, as the card cuts the end). API, MCP and the assistant's drafts: `delay.side` in `ws_flow_setting_values()` and the hint in `flow_draft.php`.
 
 ## Which moment is it?
 - `ws_flow_delay_side_moment()`: the date plus the length, then on to the time of day (`ws_flow_delay_at_time()`). A day after is a calendar day in the site's zone: 1 day after 28 March 18:00 is 29 March 18:00 when the clocks change that night. Minutes and hours are exact.
@@ -22,5 +22,6 @@ module: campaign_profile_flow, calendar_event_changed
 
 ## Which campaign profiles become flows by it?
 - "N after the start" and "N after the end" of a calendar event, with or without a send time: [[campaign-profile-flow-map]]. "Before the end" is refused.
+- A site whose profiles were switched before (#20558) keeps those it left: the switch runs once. Its stored report still holds the reason "It waits a time after the calendar event's start, which no Wait box counts from.", so that key stays in the language files.
 
 Tests: `tests/workspace_flow_delay_after_test.php`, `tests/calendar_event_changed_test.php`, `tests/campaign_profile_flow_test.php`.
