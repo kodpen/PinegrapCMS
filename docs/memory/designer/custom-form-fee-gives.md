@@ -18,11 +18,12 @@ module: form_gives, form_payments, form_finish
 - A record with nothing in it gives nothing when paid: it was sent before the rule and gave at the send, or has nothing to give.
 
 ## How do staff see that the giving broke off?
-- The column is emptied after the giving, so a paid record that still has it was not given. Staff read "The fee is paid, but the sender did not get what this form gives." in their copy and under "Access" until account and contact have the folder and membership (`pg_form_account_gift_missing()`).
+- The column is emptied after the giving (for a known address sent signed out it keeps the account's part, see docs/memory/core/form-paid-link.md), so a paid record that still has it was not given. Staff read "The fee is paid, but the sender did not get what this form gives." in their copy and under "Access" until account and contact have the folder and membership (`pg_form_account_gift_missing()`).
 - When the column could not be written at the send, only the Site Log tells it.
 
 ## How is it given, and once?
 - `pg_form_gives_paid()`, called only by `pg_form_payment_mark_paid()` behind the UPDATE that sets `forms.paid_at` from 0, before `form.paid` and the e-mails. A second message or press finds no row to mark.
+- Group, key code and volunteer application of a known address sent signed out are given; its membership and folder wait for the link.
 - To the account and the contact the record holds (`forms.user_id`, `forms.contact_id`), never to who is signed in. Days count from the payment's day; the key code is made then.
 - A contact that is a member already keeps its number and a later or open end (`pg_form_membership_after_payment()`).
 - Double opt-in: the link is mailed at the payment, so the group waits for both.

@@ -173,7 +173,9 @@ function pg_form_gives_kept($form_id)
  * account and the contact the record holds; whoever is signed in is not
  * asked. Called by pg_form_payment_mark_paid() alone, for the one call that
  * set the record's paid mark, so it runs once. A record nothing is kept for
- * gives nothing: it gave at its send, or has nothing to give. What is kept is
+ * gives nothing: it gave at its send, or has nothing to give. What only an
+ * account can get stays kept when the form was sent signed out with the
+ * address of one (pg_form_gives_for_account()). The rest of what is kept is
  * emptied last, so a giving that broke off can still be read
  * (pg_form_account_gift_missing()).
  *
@@ -202,6 +204,15 @@ function pg_form_gives_paid(array $record)
     $contact_id = (int) db_value("SELECT id FROM contacts WHERE id = '" . $contact_id . "'");
 
     $form = pg_form_gives_paid_form($wait, $record);
+
+    // The account of a typed address gets its part through the payer's link
+    // (includes/fn/form_paid_link.php), not the contact the form made.
+    $for_account = pg_form_gives_for_account($wait, (int) $record['user_id']);
+
+    if ($for_account) {
+        $form['membership'] = 0;
+        $form['private'] = 0;
+    }
 
     // An offer for new contacts is one a contact, however many of its unpaid
     // submissions are paid.
@@ -239,9 +250,38 @@ function pg_form_gives_paid(array $record)
     }
 
     pg_form_give_private($form, $user_id);
-    pg_form_gives_keep($form_id, $reference_code, array());
+    pg_form_gives_keep($form_id, $reference_code, $for_account);
 
     return $contact_id;
+}
+
+/**
+ * Whether something of what waits lasts a number of days. Pure.
+ *
+ * @param array $wait pg_form_gives_kept()
+ * @return bool
+ */
+function pg_form_gives_has_days(array $wait)
+{
+    return !empty($wait['member_days']) || (!empty($wait['folder']) && !empty($wait['folder_days']));
+}
+
+/**
+ * What stays kept for the account of a typed address after the payment: the
+ * membership and the folder of a form sent signed out. Pure.
+ *
+ * @param array $wait    pg_form_gives_waiting()
+ * @param int   $user_id the record's account, 0 for none
+ * @return array empty when nothing waits for an account
+ */
+function pg_form_gives_for_account(array $wait, $user_id)
+{
+    if (((int) $user_id > 0) || empty($wait['known_address']) || (empty($wait['member_days']) && empty($wait['folder']))) {
+        return array();
+    }
+
+    return array_intersect_key($wait, array('member_days' => 1, 'member_page' => 1, 'folder' => 1, 'folder_days' => 1, 'folder_page' => 1))
+        + array('for_account' => 1);
 }
 
 /**

@@ -39,7 +39,7 @@ function test_mail_link_way_on_leads_to_the_site()
 
 function test_mail_link_pages_end_with_a_way_on()
 {
-	foreach (array('tickets.php', 'booking_manage.php', 'erp_invoice.php', 'erp_quote.php', 'cart_quote.php', 'confirm_subscription.php', 'subscription_card.php') as $file) {
+	foreach (array('tickets.php', 'booking_manage.php', 'erp_invoice.php', 'erp_quote.php', 'cart_quote.php', 'confirm_subscription.php', 'open_paid_form.php', 'subscription_card.php') as $file) {
 		pg_assert_contains('pg_mail_link_', mail_link_landing_test_source($file), $file);
 	}
 }

@@ -2993,6 +2993,7 @@ function waf_sensitive_scripts()
         'workspace_approval.php', 'erp_accountant_download.php',
         'subscription_card.php', 'confirm_subscription.php', 'confirm_email_address.php', 'confirm_membership.php',
         'proof.php',
+        'open_paid_form.php',
     );
 }
 
@@ -3929,6 +3930,7 @@ function waf_credential_params($script)
         'subscription_card.php'     => array('k'),
         'confirm_subscription.php'  => array('s'),
         'confirm_email_address.php' => array('s'),
+        'open_paid_form.php'        => array('s'),
         'privacy_request.php'       => array('s'),
         'connect.php'               => array('code', 'state'),
         'get_oauth_token.php'       => array('code', 'state'),

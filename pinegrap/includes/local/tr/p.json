@@ -365,6 +365,7 @@
     "Paid on": "Ödeme tarihi",
     "Paid on delivery, on the road": "Kapıda ödemeli, yolda",
     "Paid on {var:1} from {var:2}. The amount and the date are what left the till; to change them, cancel the expense and record it again.": "{var:1} tarihinde {var:2} hesabından ödendi. Tutar ve tarih kasadan çıkan paradır; değiştirmek için gideri iptal edip yeniden kaydedin.",
+    "Paid on {var:2}, waits for the sender's sign-in: the form was sent without signing in, and {var:1} already has an account. The link in the e-mail to that address gives what the form gives. You can also give it by hand once you know that the account is the sender's.": "{var:2} tarihinde ödendi, gönderenin oturum açmasını bekliyor: form oturum açılmadan gönderildi ve {var:1} adresinin zaten bir hesabı var. O adrese giden e-postadaki bağlantı, formun sağladıklarını verir. Hesabın gönderene ait olduğundan eminseniz elle de verebilirsiniz.",
     "Paid per delivery and charged again each time until you stop it under My Account; we agree the address and the day with you after the order.": "Teslimat başına ödenir ve siz Hesabım bölümünden durdurana kadar her seferinde yeniden tahsil edilir; adresi ve günü siparişten sonra sizinle kararlaştırırız.",
     "Paid tracking code mark": "Ücretli izleme kodu işareti",
     "Paid with": "Ödeme aracı",

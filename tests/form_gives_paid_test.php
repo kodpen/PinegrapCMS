@@ -29,13 +29,14 @@ function _form_gives_load()
 
 	$code = '';
 
-	foreach (array('pg_form_gives', 'pg_form_gives_later', 'pg_form_gives_waiting', 'pg_form_gives_keep', 'pg_form_gives_paid', 'pg_form_gives_paid_form', 'pg_form_gives_kept', 'pg_form_offer_open', 'pg_form_account_gift_missing') as $function) {
+	foreach (array('pg_form_gives', 'pg_form_gives_later', 'pg_form_gives_waiting', 'pg_form_gives_keep', 'pg_form_gives_paid', 'pg_form_gives_paid_form', 'pg_form_gives_kept', 'pg_form_gives_for_account', 'pg_form_offer_open', 'pg_form_account_gift_missing') as $function) {
 		$code .= pg_test_function_source($function);
 	}
 
 	eval('namespace PgFormGives;
 		function pg_form_gives_ready() { return true; }
 		function pg_form_payment_ready() { return true; }
+		function pg_form_account_fee_gift($form_id) { return array("user_id" => $GLOBALS["_gives"]["address_account"]); }
 		function pg_form_payment_ended_sql($table) { return ""; }
 		function pg_folder_binned($folder_id) { return false; }
 		function pg_folder_private_access($folder_id, $user_id, $role) { return array("access" => $GLOBALS["_gives"]["access"]); }
@@ -86,7 +87,7 @@ function _form_gives_load()
 function _form_gives_state(array $state = array())
 {
 	_form_gives_load();
-	$GLOBALS['_gives'] = $state + array('writes' => true, 'known' => false, 'kept' => array(), 'folder' => 137, 'record' => null, 'access' => false, 'refused' => 0, 'other_codes' => 0, 'programmes' => array(),
+	$GLOBALS['_gives'] = $state + array('writes' => true, 'known' => false, 'address_account' => 5, 'kept' => array(), 'folder' => 137, 'record' => null, 'access' => false, 'refused' => 0, 'other_codes' => 0, 'programmes' => array(),
 		'users' => array(5 => 80, 9 => 90), 'contacts' => array(80, 90), 'codes' => array(), 'folders' => array(), 'parts' => array(), 'log' => array());
 }
 
@@ -167,6 +168,8 @@ function test_form_gives_to_the_account_and_contact_of_the_record()
 	_form_gives_send(true, array(), array('user_id' => '', 'existing_user_found' => true));
 	_form_gives_pay(array('user_id' => 0));
 	pg_assert_same(array(array(), 80, true), array($GLOBALS['_gives']['folders'], $GLOBALS['_gives']['parts'][0]['sender']['contact_id'], $GLOBALS['_gives']['parts'][0]['sender']['existing_user_found']));
+
+	pg_assert_same(array(137, 1), array(json_decode($GLOBALS['_gives']['kept'][31], true)['folder'], json_decode($GLOBALS['_gives']['kept'][31], true)['for_account']), 'the folder stays kept for that account');
 
 	// An account and a contact deleted before the payment.
 	_form_gives_state();
@@ -396,11 +399,16 @@ function test_form_gives_names_a_paid_record_whose_giving_broke_off()
 		'refunded'                    => array(false, $folder, array('fee_ended' => 'refunded'), false),
 		'the folder given by hand'    => array(false, $folder, array(), true),
 		'the member number, by hand'  => array(false, $member, array('member_id' => 'M1'), false),
+		'waits for the link'          => array(false, $folder + array('for_account' => 1), array('user_id' => null, 'user_role' => null), false),
+		'broke off after the link'    => array(true, $folder + array('for_account' => 1), array(), false),
 		'one of the two by hand'      => array(true, $folder + $member, array(), true),
 	) as $what => $case) {
 		_form_gives_state(array('record' => $case[2] + $record, 'kept' => array(31 => $case[1] ? json_encode($case[1]) : null), 'access' => $case[3]));
 		pg_assert_same($case[0], \PgFormGives\pg_form_account_gift_missing(31), $what);
 	}
+
+	_form_gives_state(array('record' => array('user_id' => null, 'user_role' => null) + $record, 'kept' => array(31 => json_encode($folder + array('for_account' => 1))), 'address_account' => 0));
+	pg_assert_true(\PgFormGives\pg_form_account_gift_missing(31), 'the address has no account any more, so no link can give it');
 
 	_form_gives_state(array('record' => $record));
 	_form_gives_send(true);

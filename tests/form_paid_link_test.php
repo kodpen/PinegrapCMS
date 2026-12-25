@@ -1,0 +1,216 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the link in the payer's e-mail (includes/fn/form_paid_link.php,
+ * open_paid_form.php): it gives what a paid form gives once, to the account
+ * of the form's address, signed in with a proof.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_gives.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_paid_link.php');
+
+// A paid record of form 31 whose gift waits for account 5.
+function _form_paid_link_gift(array $gift = array())
+{
+	return $gift + array('paid' => true, 'paid_at' => 100, 'address' => 'marie@example.fr', 'user_id' => 5, 'owner_id' => 0, 'waits' => true, 'kept' => true);
+}
+
+function _form_paid_link_state(array $gift = array(), array $viewer = array(), $signed = null)
+{
+	$link = array('f' => 31, 's' => ($signed === null) ? pg_form_paid_link_token(31, 100, 'marie@example.fr', 'key') : $signed);
+	$gift = ($gift === array('deleted')) ? array() : _form_paid_link_gift($gift);
+
+	return pg_form_paid_link_state($link, $gift, $viewer + array('user_id' => 5, 'proven' => true), 'key');
+}
+
+function test_form_paid_link_gives_to_the_account_of_the_address()
+{
+	pg_assert_same('give', _form_paid_link_state());
+	pg_assert_same('give', _form_paid_link_state(array('address' => ' Marie@Example.FR ')), 'another spelling of the address');
+}
+
+function test_form_paid_link_refuses_everybody_else_alike()
+{
+	foreach (array(
+		'another account'                    => _form_paid_link_state(array(), array('user_id' => 9)),
+		'another account, given already'     => _form_paid_link_state(array('owner_id' => 5, 'waits' => false, 'kept' => false), array('user_id' => 9)),
+		'another account, not paid'          => _form_paid_link_state(array('paid' => false), array('user_id' => 9)),
+		'a record of another account'        => _form_paid_link_state(array('owner_id' => 9)),
+		'the form record deleted'            => _form_paid_link_state(array('deleted')),
+		'not paid, or the payment went back' => _form_paid_link_state(array('paid' => false)),
+		'went back after it was given'       => _form_paid_link_state(array('paid' => false, 'owner_id' => 5)),
+		'a changed signature'                => _form_paid_link_state(array(), array(), str_repeat('a', 64)),
+		'another record\'s signature'        => _form_paid_link_state(array(), array(), pg_form_paid_link_token(32, 100, 'marie@example.fr', 'key')),
+		'another address on the record'      => _form_paid_link_state(array('address' => 'paul@example.fr')),
+		'no address any more'                => _form_paid_link_state(array('address' => '')),
+		'no account has the address now'     => _form_paid_link_state(array('user_id' => 0)),
+		'another key'                        => _form_paid_link_state(array(), array(), pg_form_paid_link_token(31, 100, 'marie@example.fr', 'other')),
+	) as $what => $state) {
+		pg_assert_same('refused', $state, $what);
+	}
+
+	pg_assert_same('refused', pg_form_paid_link_state(null, array(), array('user_id' => 0, 'proven' => false), 'key'), 'no link at all');
+	pg_assert_same('refused', pg_form_paid_link_state(array('f' => 31, 's' => ''), _form_paid_link_gift(), array('user_id' => 5, 'proven' => true), ''), 'a site without a key of its own');
+}
+
+// Signed out, the answer tells nothing about the record.
+function test_form_paid_link_asks_for_the_sign_in_first()
+{
+	foreach (array(array(), array('paid' => false), array('owner_id' => 5), array('deleted')) as $gift) {
+		pg_assert_same('sign_in', _form_paid_link_state($gift, array('user_id' => 0, 'proven' => false)));
+		pg_assert_same('sign_out', _form_paid_link_state($gift, array('proven' => false)), 'a sign-in without a proof');
+	}
+
+	pg_assert_same('sign_in', _form_paid_link_state(array(), array('user_id' => 0, 'proven' => false), str_repeat('a', 64)), 'a changed signature');
+}
+
+function test_form_paid_link_knows_a_sign_in_with_a_proof()
+{
+	$session = array('sessionuserid' => 5, 'software' => array());
+	pg_assert_same(array('user_id' => 5, 'proven' => true), pg_form_paid_link_viewer($session, true, 5));
+	pg_assert_same(array('user_id' => 0, 'proven' => false), pg_form_paid_link_viewer(array(), false, 0), 'signed out');
+	pg_assert_false(pg_form_paid_link_viewer(array('software' => array('form_account_user' => 5)) + $session, true, 5)['proven'], 'only a form opened the session');
+	pg_assert_false(pg_form_paid_link_viewer(array('software' => array('logged_in_as_different_user' => true)) + $session, true, 5)['proven'], 'staff signed in as the member');
+}
+
+function test_form_paid_link_opened_twice()
+{
+	pg_assert_same('given', _form_paid_link_state(array('owner_id' => 5, 'waits' => false, 'kept' => false)));
+	pg_assert_same('given', _form_paid_link_state(array('waits' => false)), 'given by hand since');
+	pg_assert_same('broken', _form_paid_link_state(array('owner_id' => 5, 'waits' => false)), 'the giving broke off');
+	pg_assert_same('refused', _form_paid_link_state(array('kept' => false)), 'nothing is kept for the account');
+}
+
+function test_form_paid_link_values()
+{
+	$link = array('f' => '31', 's' => str_repeat('b', 64));
+	pg_assert_same(array('f' => 31, 's' => str_repeat('b', 64)), pg_form_paid_link_parse($link));
+
+	foreach (array(null, 'f=31', array(), array('f' => '31'), array('f' => array('31')) + $link, array('f' => '031') + $link, array('f' => '-1') + $link,
+		array('f' => '0') + $link, array('s' => 'B' . str_repeat('b', 63)) + $link, array('s' => str_repeat('b', 65)) + $link, array('s' => array('b')) + $link) as $source) {
+		pg_assert_same(null, pg_form_paid_link_parse($source));
+	}
+
+	$token = pg_form_paid_link_token(31, 100, 'marie@example.fr', 'key');
+	pg_assert_same(64, strlen($token));
+
+	foreach (array(array(32, 100, 'marie@example.fr', 'key'), array(31, 101, 'marie@example.fr', 'key'), array(31, 100, 'paul@example.fr', 'key')) as $other) {
+		pg_assert_true($token !== pg_form_paid_link_token(...$other));
+	}
+
+	foreach (array(array(0, 100, 'marie@example.fr', 'key'), array(31, 0, 'marie@example.fr', 'key'), array(31, 100, '', 'key'), array(31, 100, 'marie@example.fr', '')) as $part) {
+		pg_assert_same('', pg_form_paid_link_token(...$part), 'a part is missing');
+	}
+}
+
+// What goes to an account stays kept for it; the rest was given at the payment.
+function test_form_paid_link_what_stays_for_the_account()
+{
+	$wait = array('member_days' => 30, 'member_page' => 12, 'group' => 7, 'more_groups' => '2', 'folder' => 137, 'folder_days' => 60, 'offer' => 3, 'volunteer' => '4', 'known_address' => 1, 'at' => 5);
+
+	pg_assert_same(array('member_days' => 30, 'member_page' => 12, 'folder' => 137, 'folder_days' => 60, 'for_account' => 1), pg_form_gives_for_account($wait, 0));
+	pg_assert_same(array(), pg_form_gives_for_account($wait, 5), 'the record has an account');
+	pg_assert_same(array(), pg_form_gives_for_account(array('known_address' => 0) + $wait, 0), 'no account had the address');
+	pg_assert_same(array(), pg_form_gives_for_account(array('group' => 7, 'offer' => 3, 'known_address' => 1), 0), 'nothing for an account');
+}
+
+// The giving with stand-ins for the database and the two writers.
+function _form_paid_link_give(array $state = array(), array $wait = array())
+{
+	if (!function_exists('PgFormPaidLink\\pg_form_paid_link_give')) {
+		$code = '';
+
+		foreach (array('pg_form_paid_link_give', 'pg_form_paid_link_contact', 'pg_form_gives_paid_form') as $function) {
+			$code .= pg_test_function_source($function);
+		}
+
+		eval('namespace PgFormPaidLink;
+			class db { public static $con = null; }
+			function mysqli_affected_rows($con) { return $GLOBALS["_paid_link"]["claimed"]; }
+			function pg_form_payment_ended_sql($table) { return "\'\'"; }
+			function pg_log_lang($text) { return $text; }
+			function log_activity($text) { $GLOBALS["_paid_link"]["log"][] = $text; }
+			function e($text) { return addslashes((string) $text); }
+			function pg_email_address_sql($column, $address) { return $column . " = \'" . $address . "\'"; }
+			function db_q($sql, $params) { $GLOBALS["_paid_link"]["writes"][] = array($sql, $params); return true; }
+			function db_value($sql) { return (strpos($sql, "FROM contacts") !== false) ? $GLOBALS["_paid_link"]["free_contact"] : $GLOBALS["_paid_link"]["contact"]; }
+			function pg_form_give_private(array $form, $user_id) { $GLOBALS["_paid_link"]["gave"][] = array("folder", $user_id, $form["private_folder_id"], $form["private_days"]); }
+			function pg_form_contact_part(array $form, array $sender, array $answers) {
+				$GLOBALS["_paid_link"]["programmes"] = $form["volunteer_programmes"] ?? null;
+				$GLOBALS["_paid_link"]["gave"][] = array("member", $sender["user_id"], $sender["contact_id"], $form["membership_days"], $form["contact_group_id"], $answers["sql"]);
+				return 70;
+			}
+			function pg_form_gives_keep($form_id, $reference_code, array $wait) { $GLOBALS["_paid_link"]["gave"][] = array("kept", $form_id, $wait); }
+			' . $code);
+	}
+
+	$GLOBALS['_paid_link'] = $state + array('claimed' => 1, 'contact' => 70, 'free_contact' => 0, 'writes' => array(), 'gave' => array(), 'log' => array());
+
+	return \PgFormPaidLink\pg_form_paid_link_give(array(
+		'record' => array('id' => 31, 'page_id' => 4, 'reference_code' => 'AB12', 'contact_id' => 80),
+		'address' => 'marie@example.fr', 'user_id' => 5, 'wait' => $wait + array('folder' => 137, 'folder_days' => 60, 'for_account' => 1),
+	));
+}
+
+function test_form_paid_link_gives_once()
+{
+	pg_assert_true(_form_paid_link_give());
+	$state = $GLOBALS['_paid_link'];
+	pg_assert_same(array(array('folder', 5, 137, 60), array('kept', 31, array())), $state['gave'], 'the folder, then what was kept is emptied');
+	pg_assert_contains('user_id = 0', $state['writes'][0][0], 'taken by one request alone');
+	pg_assert_contains('paid_at > 0', $state['writes'][0][0], 'and only while it is paid');
+	pg_assert_same(array('5', '31'), $state['writes'][0][1]);
+
+	pg_assert_false(_form_paid_link_give(array('claimed' => 0)), 'the second of two at once');
+	pg_assert_same(array(), $GLOBALS['_paid_link']['gave']);
+}
+
+function test_form_paid_link_gives_a_membership_to_the_accounts_contact()
+{
+	$member = array('member_days' => 30, 'folder' => 0);
+
+	_form_paid_link_give(array(), $member);
+	pg_assert_same(array('member', 5, 70, 30, 0, ''), $GLOBALS['_paid_link']['gave'][0], 'its own contact, and no group of the form');
+	pg_assert_same(array(), $GLOBALS['_paid_link']['programmes'], 'the volunteer application was made at the payment');
+
+	_form_paid_link_give(array('contact' => 0, 'free_contact' => 80), $member);
+	pg_assert_same(80, $GLOBALS['_paid_link']['gave'][0][2], 'an account without a contact takes the one the form made');
+	pg_assert_contains('user_contact', $GLOBALS['_paid_link']['writes'][1][0]);
+
+	_form_paid_link_give(array('contact' => 0), $member);
+	pg_assert_same(array('', "email_address = 'marie@example.fr', "), array($GLOBALS['_paid_link']['gave'][0][2], $GLOBALS['_paid_link']['gave'][0][5]), 'or gets one with its address');
+}
+
+// Opening the address changes nothing: mail scanners open links on their own.
+function test_form_paid_link_page()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/open_paid_form.php');
+	$token = strpos($source, 'validate_token_field();');
+	$give = strpos($source, 'pg_form_paid_link_give(');
+
+	pg_assert_true(($token !== false) && ($give > $token), 'the form token first');
+	pg_assert_contains("if (\$pg_pl_post && (\$pg_pl_state === 'give'))", $source, 'only the button gives');
+	pg_assert_contains('no-referrer', $source);
+
+	foreach (array('order_mail_button', 'form_account_mails', 'form_gives', 'form_paid_link', 'mail_link_landing') as $file) {
+		pg_assert_contains("/includes/fn/" . $file . ".php');", $source, $file . ' is loaded by the page');
+	}
+
+	pg_assert_contains('no-store', $source);
+	pg_assert_contains("array('sign_in', 'sign_out', 'refused'), true) ? lang('Your form') :", $source, 'a link not checked, or void, does not say that the form is paid');
+	pg_assert_contains('have not begun', $source, 'the page says when the days count from');
+	pg_assert_contains('/open_paid_form.php?f=31&s=*', waf_mask_request_url('/pinegrap/open_paid_form.php?f=31&s=' . str_repeat('b', 64), 'open_paid_form.php'), 'the signature stays out of the firewall log');
+	pg_assert_true(in_array('open_paid_form.php', waf_sensitive_scripts(), true));
+	pg_assert_true(in_array('open_paid_form.php', pg_tr_visitor_scripts(), true));
+}
