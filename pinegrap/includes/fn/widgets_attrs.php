@@ -65,6 +65,31 @@ function pg_sw_attr_token_ok($token)
     return !isset($keys[strtolower((string)$token)]);
 }
 
+// The attributes a browser reads as a number: a bar's figures and what a
+// hand-drawn bar tells a screen reader. There "6.317" is six, not 6317.
+function pg_sw_attr_number_names()
+{
+    return array('value', 'max', 'min', 'low', 'high', 'optimum', 'aria-valuenow', 'aria-valuemax', 'aria-valuemin');
+}
+
+// The whole counts the widgets print with the page language's thousands
+// separator (pg_format_number($n, 0)). A record's own number is not among
+// them: its point may be a decimal one.
+function pg_sw_attr_count_tokens()
+{
+    return array('__result_count', '__comments_count', '__comments_likes_count', '__comments_boosts_count',
+                 '__comment_closed_replies', '__comment_like_count');
+}
+
+// A printed whole count without its separators: "6.317", "6 317" => "6317".
+// A text that is no such figure is returned as it is.
+function pg_sw_attr_plain_count($text)
+{
+    $text = (string)$text;
+    if (!preg_match('/^\d{1,3}(?:[.,\'’\s\x{00A0}\x{202F}]\d{3})+$/u', $text)) return $text;
+    return preg_replace('/\D+/u', '', $text);
+}
+
 // The tokens of a written attribute value, in order: the names inside
 // {{...}} (the characters a binding keeps, no space).
 function pg_sw_attr_tokens($value)
@@ -106,8 +131,11 @@ function pg_sw_attr_value_html($name, $value)
         }
         if (!$name_ok || !pg_sw_attr_token_ok($part)) continue;
         $k = ++$seq;
+        $count   = in_array(strtolower(trim((string)$name)), pg_sw_attr_number_names(), true)
+            && in_array(strtolower($part), pg_sw_attr_count_tokens(), true);
         $out    .= 'pgav-' . $nonce . '-' . $k . '-';
-        $queue[] = '<!--pg-cv:' . $nonce . ':a' . $k . '-->^^' . $part . '^^<!--/pg-cv:' . $nonce . ':a' . $k . '-->';
+        // "pgan:" tells pg_sw_attr_resolve() that the attribute takes a number.
+        $queue[] = '<!--pg-cv:' . $nonce . ':a' . $k . '-->' . ($count ? 'pgan:' : '') . '^^' . $part . '^^<!--/pg-cv:' . $nonce . ':a' . $k . '-->';
     }
     return $out;
 }
@@ -181,7 +209,9 @@ function pg_sw_attr_resolve($html, $nonce)
         if ($ev[1] === 0) {
             $stack[$ev[2]][] = $i;
         } elseif (!empty($stack[$ev[2]])) {
-            $values[array_pop($stack[$ev[2]])] = h(pg_sw_cond_text(pg_sw_sweep_tokens($ev[3])));
+            $count = (strncmp($ev[3], 'pgan:', 5) === 0);
+            $text  = pg_sw_cond_text(pg_sw_sweep_tokens($count ? substr($ev[3], 5) : $ev[3]));
+            $values[array_pop($stack[$ev[2]])] = h($count ? pg_sw_attr_plain_count($text) : $text);
         }
     }
 

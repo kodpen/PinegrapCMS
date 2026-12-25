@@ -80,3 +80,35 @@ function test_petition_who_said_no_to_news_is_not_asked_by_mail()
 	$send = strpos($source, 'pg_fs_hold_submission($form_id, $contact_id, $form_contact_group_id);');
 	pg_assert_true(($ask !== false) && ($send !== false) && ($ask < $send), 'asked before the mail is made');
 }
+
+// The count prints with the page language's thousands separator; a bar reads
+// "6.317" as six.
+function test_petition_the_bar_reads_the_count_as_a_number()
+{
+	$draw = function ($shown, $attrs, $tag = 'progress') {
+		$scope = pg_sw_finish_open(array('sid' => 41, 'kind' => 'form_list_view', 'email' => false));
+
+		try {
+			$list = array();
+			foreach ($attrs as $name => $value) {
+				$list[] = array('name' => $name, 'value' => $value);
+			}
+
+			$html = trim(_render_tree_node(array('type' => 'semantic', 'props' => array('tag' => $tag, 'cssClass' => 'el', '_attrs' => $list), 'children' => array()), 0, 0));
+
+			return pg_sw_finish_widget_html(_pg_sw_fill_tokens($html, array('__result_count' => $shown, 'amount' => $shown)), $scope);
+		} finally {
+			pg_sw_finish_close();
+		}
+	};
+
+	foreach (array('6.317', '6,317', "6\u{00A0}317", "6\u{202F}317", "6'317", '6’317', '6317') as $shown) {
+		pg_assert_contains('value="6317"', $draw($shown, array('max' => '5000', 'value' => '{{__result_count}}')), 'shown as ' . $shown);
+	}
+
+	pg_assert_contains('value="1234567"', $draw('1.234.567', array('value' => '{{__result_count}}')), 'over a million');
+	pg_assert_contains('value="0"', $draw('0', array('value' => '{{__result_count}}')), 'nobody yet');
+	pg_assert_contains('aria-valuenow="6317"', $draw('6.317', array('aria-valuenow' => '{{__result_count}}'), 'div'), 'a bar drawn by hand');
+	pg_assert_contains('aria-label="6.317 signatures"', $draw('6.317', array('aria-label' => '{{__result_count}} signatures')), 'words keep the page\'s figure');
+	pg_assert_contains('value="6.317"', $draw('6.317', array('value' => '{{amount}}')), 'a record\'s own value stays as stored: it may be a fraction');
+}
