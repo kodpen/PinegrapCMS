@@ -42,3 +42,19 @@ function test_craft_brewery_required_product_notice_callers()
 		pg_assert_contains('$liveform->add_notice(pg_required_product_notice(', $source, $file . ' writes the one notice');
 	}
 }
+
+// A crate sent to Dad put its deposit under a new recipient, "myself": the
+// buyer was asked for a second address and charged for a second parcel.
+function test_craft_brewery_required_product_goes_with_its_line()
+{
+	foreach (array('submit_order.php' => "\$product['order_item_id']", 'shopping_cart.php' => "\$order_item['id']") as $file => $line) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains("['required_product'], " . $line . ')', $source, $file . ' names the line that requires it');
+	}
+
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php'));
+	$start = strpos($source, 'function pg_required_product_add(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+	pg_assert_contains('INNER JOIN ship_tos ON ship_tos.id = order_items.ship_to_id', $body, 'reads the recipient of the line');
+	pg_assert_contains("add_order_item(\$product_id, 1, 0, \$recipient, '')", $body, 'and adds the product to it');
+}

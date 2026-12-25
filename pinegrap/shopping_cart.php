@@ -1021,7 +1021,7 @@ foreach ($order_items as $order_item) {
 
             // add required product to cart, unless it cannot be bought now
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_product_changes.php');
-            if (!pg_required_product_add($order_item['required_product'])) {
+            if (!pg_required_product_add($order_item['required_product'], $order_item['id'])) {
                 $liveform->mark_error('required_product', pg_required_product_error(($order_item['short_description'] != '') ? $order_item['short_description'] : $order_item['name']));
                 continue;
             }

@@ -1612,7 +1612,7 @@ function submit_order($type) {
                 // add required product to cart; one that cannot be bought now
                 // holds the order, which was sent back for ever with the
                 // notice that it had been added
-                if (!pg_required_product_add($product['required_product'])) {
+                if (!pg_required_product_add($product['required_product'], $product['order_item_id'])) {
                     $liveform->mark_error('required_product', pg_required_product_error(($product['short_description'] != '') ? $product['short_description'] : $product['product_name']));
                     continue;
                 }
