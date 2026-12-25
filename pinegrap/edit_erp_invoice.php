@@ -1155,6 +1155,9 @@ if (((string) $invoice['direction'] === 'sales')
         ? ' <span class="badge theme-warning">' . h((string) $edoc_environment['label']) . '</span>'
         : '';
     $empty = '<span class="fg-secondary">&mdash;</span>';
+    $edoc_left_text = ($edoc_carrier === 'parasut')
+        ? erp_edoc_parasut_left_text((int) $invoice['grand_total'], erp_edoc_parasut_invoice_left($invoice, $lines), (string) $invoice['currency'])
+        : '';
 
     $output_edoc_buttons = '';
 
@@ -1451,6 +1454,7 @@ if (((string) $invoice['direction'] === 'sales')
                             <div class="' . (in_array($edoc_status, array('error', 'rejected'), true) ? 'fg-danger' : '') . '">' . h($invoice['edoc_error']) . '</div>
                         </div>'
                             : '') . '
+                        ' . (($edoc_left_text !== '') ? '<div class="col-12 my-3"><div class="form-text">' . h($edoc_left_text) . '</div></div>' : '') . '
                         ' . ((!$edoc_gate['ok'] && in_array($edoc_status, array('none', 'error'), true))
                             ? '<div class="col-12 my-3"><div class="form-text">' . h($edoc_gate['reason']) . '</div></div>'
                             : '') . '
