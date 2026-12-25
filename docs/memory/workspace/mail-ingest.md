@@ -20,7 +20,7 @@ description: ws_mail_ingest() (includes/workspace/mail.php): de-duplication, loo
 
 ## When is a sender verified?
 - `ws_mail_auth()` reads `dmarc=pass | fail` only from an `Authentication-Results` header whose authserv-id equals the box's `settings.auth_server` (RFC 8601: a server strips forged headers with its own id). A box naming no server stays `none`.
-- Only `pass` ties a new conversation to `contacts.email_address` (`contact_id`) or `user.user_email` (`user_id`).
+- Only `pass` ties a new conversation to `contacts.email_address` (`contact_id`) or a proven `user.user_email` (`user_id`).
 
 ## How is the conversation found?
 - `ws_mail_find_conversation()`: `mail-threading.md`.

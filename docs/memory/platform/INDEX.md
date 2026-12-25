@@ -122,7 +122,7 @@
 - design-template-install-at-setup.md: The installer's Design step installs a template: the two requests, StyleDesigner.starterTree() API, home/staff keys, starter removal and preview lists
 - development-mode.md: Development mode from config.php or the Site Settings switch: the reader pg_development_mode(), what it changes (sources, no integrity check, no security alert), the save and audit [decision: here]
 - diagnostics-pages-hunt.md: Bug hunt of the panel JavaScript error reports and the System Info page (2026-12-19): what was fixed, what read clean
-- disable-functions-rule.md: Shared hosts remove functions via disable_functions; in PHP 8 they throw Error, so guard with function_exists() and treat their output as optional. ini_set() goes through pg_ini_set().
+- disable-functions-rule.md: Hosts remove functions via disable_functions, on PHP 8 a call throws: pg_ini_set(), pg_time_limit(), pg_ignore_user_abort(), others behind function_exists(); jobs lost when time runs out
 - disk-full-backup-hunt.md: Second full-disk hunt (2026-12-22, #18221): backup, restore, update backup, archive extraction and the exports; what was wrong, what is right, what is left
 - disk-full-hunt.md: What a full disk or an unwritable folder does to each write: the helpers that keep files whole, the test helper that imitates a full disk, what was fixed and what is left
 - dkim-key-in-file-manager.md: dkim.key never leaves the server through the panel (no view, archive, copy, rename, channel copy) and only staff may give a file that name; pg_file_withheld(), pg_file_name_reserved()
@@ -134,6 +134,7 @@
 - download-assistant-download-and-unpack.md: Root download_assistant.php: folder and entries checked before unpacking, streamed https-only download capped at 300 MB, package always removed, own headers, one-card screen (#12681)
 - download-assistant-session.md: Who starts the session in the root download_assistant.php: pinegrap/init.php on an installed site, the assistant itself (da_session_start()) only before an install (#10439)
 - download-assistant-signature.md: Root download_assistant.php checks manifest.json and its .sig before the package (#12682): unsigned only when both are 404, half an answer fails, OpenSSL required, size and SHA-256 of the entry [decision: decisions-made-product-130.md]
+- drawing-3d-client.md: The client of the Kodpen API's 3D drawing address (drawing_3d.php): what a call sends, its functions and results, what is kept in data/cache/drawing_3d, when 3D is offered, the stand-in for sandboxes
 - editor-image-upload-refusals.md: The rich text editor's Image > Upload (editor_add_file.php): a discarded body, a missing file, an upload error code or a failed copy() is refused in the dialog, never inserted as a picture.
 - email-campaign-report-hunt.md: Bug hunt of one campaign e-mail from its draft to its report (2026-12-23, #18817): blank body, stale design, tracking codes of a copy and a test, who is mailed when groups change, stuck "Scheduled"
 - email-campaigns-hunt.md: Bug hunt of e-mail campaigns from campaign to inbox (2026-12-12): ?t= codes skipped on ?cat= links, Edit Campaign's two ids, the web version's order code; what read clean, what was left
@@ -166,6 +167,7 @@
 - feedback-store.md: Satisfaction survey tables feedback_surveys and feedback_responses (11.0.263, FD1b): defaults, NULL token_hash, person_hash of a number, personal data erasure, export and inventory of the answers [decision: here]
 - feedback-whatsapp.md: A satisfaction survey's WhatsApp message (FD4b, #11111): the template chosen on the Sent by card, kept in the texts JSON, its values, rows waiting while it cannot be sent, kind feedback
 - ffmpeg-host.md: The host's ffmpeg (includes/fn/ffmpeg.php, PS4 #14715): where it is found, the call without a shell, the file,pipe whitelist, time and size limits, the probe kept in data/temp, the System Status line [decision: decisions-made-product-196.md]
+- file-box-says-types-and-size.md: A form's file box says beside it which types and what size it takes, and the browser refuses a file at the box before anything is sent: product forms, custom forms, applications, a member's form
 - file-copy-chat-attachments.md: File Manager paste, folder copy, zip archives and the Workspace file picker refuse a team chat attachment to anyone get_file.php refuses it to; an archive holding a form upload stays an attachment
 - file-designed-sign-in.md: A closed file sends a signed-out visitor to the designed sign-in page (includes/file_sign_in.php), else to the classic screen; what a file request loads for it (#17811)
 - file-manager-page-where-used-places.md: Every place a page's "Where is it used?" reads (explorer_page_usage): the texts shared with a file's search, the records that keep the page's id, what is left out, how long it takes
@@ -248,11 +250,13 @@
 - import-media.md: Content import pages and media (2026.11.0): page items as draft designer pages, attachments and body pictures fetched into Files, body addresses rewritten, notes in the report
 - import-my-site-hunt.md: Bug hunt of Import My Site (import_design.php), 2026-12-19: three faults fixed (page names, disk room, failed saves), what read clean, what was left
 - import-my-site-scans.md: Import My Site scans kept by id with their folder name; long names cut before the uniqueness check; empty URL parts; meta values read like Import ZIP File; backup of an existing file
+- import-product-kinds.md: What a shop import keeps of tax, tax class, gift cards, shipping, back order, brand, barcode and search texts, by platform; Shopify's renamed columns; what the report names, what no column carries
 - import-records.md: Content import record and comment writers (2026.11.0): a post as a record of the mapped form, field kinds, categories and tags, author account, late featured image, comment threads, undo paths
 - import-redirects.md: Content import redirects (2026.11.0): which items keep their old address as a 301 short link, destinations, refusals, report line, CSV download, undo [decision: decisions-made-schema-52.md]
 - import-screen.md: import.php screen rules: menu entry, picker choices (no Recycle Bin or Workspace, path labels), field rows by type, dry run refusals, discard and 7-day sweep, undo answers
-- import-shopify.md: Shopify products and customers CSV import (2026.11.0, #6236): rows grouped by handle, product items as WooCommerce, the contact writer, consent line, tag groups, undo
-- import-skipped-rows.md: Content import: when an item counts as imported before (another shop's handle, deleted since, after 30 days) and what a skipped row still does: its no to marketing e-mail, the old address named
+- import-shopify.md: Shopify products and customers CSV import (2026.11.0, #6236): rows grouped by handle, product items as WooCommerce, the contact writer, e-mail and SMS consent, tag groups, undo
+- import-skipped-rows.md: Content import: when an item counts as imported before (another shop's handle, deleted since, 30 days on) and what a skipped row still does: its no to marketing e-mail and SMS, the old address
+- import-sms-consent.md: The answer to marketing SMS in a shop's customers file (Shopify, Wix; #20297): the consent_log row, for which number, a no given here, a second upload, the report
 - import-sources.md: Which platforms' exports the import screen reads (2026.11.0): the six kinds and their files, the order pg_import_detect_kind() tells them apart in, and what each site builder exports no file for
 - import-squarespace.md: Squarespace import (2026.11.0, kind squarespace, 11.0.282): site XML through the WordPress reader, products and customers CSV, old product addresses, units asked, no subscribed customers [decision: decisions-made-schema-53.md]
 - import-webflow.md: Webflow import (2026.11.0, kind webflow): which of its three CSV files is which, products as product items, the old /product/<handle> address, 301 redirects and the skipped (.*) lines
@@ -294,6 +298,7 @@
 - install-region-own-states.md: The region files of Australia, Switzerland, Canada and India: GST 10 % and VAT 8.1 % with their sources, whose states are listed, why CH has no cantons and CA and IN no tax [decision: here]
 - install-region-second-set.md: The region files of AE, PL, CZ, RO, GR, SA and MX: rate and source, the tax's own word, sample price, shipping days; why Ukraine and Brazil have none [decision: here]
 - install-region-shipping.md: IB4b: the shipping zones, shipping methods and excluded transit dates a region file carries, how the loader links them, what tr and default hold [decision: here]
+- install-region-states-data.md: The states a new site lists: its own country's alone, from Google's address data, else ISO 3166-2; codes, names in two scripts, how a country is added, what a running site keeps [decision: here]
 - install-run-cut-request.md: A new installation request cut by the web server: the continuation waits for it, a run the server finished shows its result, a refused one leads to sign-in (#13137)
 - install-run-screen.md: The installer's run, result and restore way (ND6): steps ticking in the Summary's place, one success block, a fault with Try again, backups as rows over a drop area
 - install-sample-pictures-list.md: Which 13 photos of english_default and which two Artifact Canvas posters go into a new site's "Sample pictures" folder, what is left out (portraits, watches, a picture with a word) and why [decision: here]
@@ -378,6 +383,7 @@
 - office-cell-edits.md: Excel cells changed in the file window (office_edit.php, PR #656): what may change, how a typed value is stored, the row splice
 - office-cell-locks.md: Which workbook cells the file window never changes (formulas that are not simple, merges, tables, signed or password-reserved files) and how the grid tells which cells of a protected sheet are open
 - office-collects-client-documents-hunt.md: Bug hunt (#20181) of an accounting office that collects its client firms' papers every month, in Turkish and German; what the walk covers, what was fixed, read clean and left [decision: decisions-made-product-340.md]
+- office-csv-character-sets.md: Which character sets the Character set choice above a .csv or .tsv preview offers: UTF-8 and the guessed page as buttons, every other page this server reads in the "Other" list, how each is named
 - office-csv-preview.md: .csv and .tsv as a sheet in Quick Look and a channel's Preview (PR #10484): separator and character set guessed, the choice above the sheet, limits, view only
 - office-direction.md: Where Office files stand in the product (owner 2026-11-28): the own types (note, table, canvas) are the centre, Office files the way in and out; in-place editing is not grown further [decision: decisions-made-product-120.md, decisions-made-workspace-56.md]
 - office-documents-hunt.md: Bug hunt of Office documents in the File Manager (2026-12-11, PR #15028): what was fixed, what read clean, what was left

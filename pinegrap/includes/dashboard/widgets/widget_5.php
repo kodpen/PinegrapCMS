@@ -101,7 +101,7 @@ function pg_dashboard_widget_5($request, $user)
         $h_today_js = '';
         $h_today_views_js = '';
         for ($h = 0; $h <= $current_hour; $h++) {
-            $h_today_labels_js .= '"' . str_pad($h, 2, '0', STR_PAD_LEFT) . ':00",';
+            $h_today_labels_js .= '"' . pg_form_output_time($h . ':00') . '",';
             $h_today_js .= $h_today[$h] . ',';
             $h_today_views_js .= $h_today_views[$h] . ',';
         }
@@ -110,7 +110,7 @@ function pg_dashboard_widget_5($request, $user)
         $h_yest_js = '';
         $h_yest_views_js = '';
         for ($h = 0; $h < 24; $h++) {
-            $h_yest_labels_js .= '"' . str_pad($h, 2, '0', STR_PAD_LEFT) . ':00",';
+            $h_yest_labels_js .= '"' . pg_form_output_time($h . ':00') . '",';
             $h_yest_js .= $h_yest[$h] . ',';
             $h_yest_views_js .= $h_yest_views[$h] . ',';
         }

@@ -2352,7 +2352,7 @@ function waf_verify_bot($ip, $token)
         return $row['verdict'];
     }
 
-    $host = @gethostbyaddr($ip);
+    $host = function_exists('gethostbyaddr') ? @gethostbyaddr($ip) : '';
 
     // gethostbyaddr returns the input unchanged when there is no PTR record.
     if (!$host || $host === $ip) {
@@ -2389,7 +2389,7 @@ function waf_verify_bot($ip, $token)
     } elseif (strpos($ip, ':') === false) {
         $forward = array();
 
-        foreach ((array) @gethostbynamel($host) as $address) {
+        foreach ((array) (function_exists('gethostbynamel') ? @gethostbynamel($host) : array()) as $address) {
             $forward[] = array('type' => 'A', 'ip' => $address);
         }
     } else {

@@ -763,7 +763,11 @@ function api_products_create($params) {
 	// in the catalogue. A rehearsal says which zones it would ship to.
 	api_dry_run_stop('created', 'product', array('name' => $name, 'zone_ids' => $zone_ids));
 
-	$id = (int)pg_pb_create_product($product, $relations);
+	$id = (int)pg_product_options_locked($attributes, function ($held) use ($product, $relations) {
+
+		return pg_pb_create_product($product, array_merge($relations, array('attributes' => $held)));
+
+	});
 
 	if (!$id) {
 
@@ -1220,7 +1224,9 @@ function api_products_create_variant_set_hold($attributes, $group_ids, $attribut
 // one attribute, and a product carrying option "Red" under attribute "Size"
 // would list correctly in the panel and mean nothing on a marketplace. One
 // value per attribute, because two answers to "what size is it" is not a thing
-// the shop can act on.
+// the shop can act on; an attribute marked "A product can have several of
+// these" (the models a part fits) takes a row for each of its options, as the
+// product is read.
 function api_products_create_attributes($params) {
 
 	if (!array_key_exists('attributes', $params)) {
@@ -1229,8 +1235,24 @@ function api_products_create_attributes($params) {
 
 	}
 
-	$pairs = array();
-	$seen  = array();
+	$pairs  = array();
+	$marked = pg_product_attribute_several_ids();
+	$seen   = array();
+	$sent   = array();
+
+	foreach ($params['attributes'] as $entry) {
+
+		$sent[] = (is_array($entry) && isset($entry['option_id'])) ? (int)api_products_bundle_whole($entry['option_id']) : 0;
+
+	}
+
+	$sent = array_filter(array_unique($sent));
+
+	// product_attribute_options.product_attribute_id is the owning attribute -
+	// the xref calls the same thing attribute_id, which is why this reads
+	// like a typo and is not one.
+	$owners = $sent ? array_column(api_rows(
+		"SELECT id, product_attribute_id FROM product_attribute_options WHERE id IN (" . implode(',', $sent) . ")"), 'product_attribute_id', 'id') : array();
 
 	foreach ($params['attributes'] as $index => $entry) {
 
@@ -1249,7 +1271,7 @@ function api_products_create_attributes($params) {
 
 		}
 
-		if (isset($seen[$attribute_id])) {
+		if (isset($seen[$attribute_id]) && !in_array($attribute_id, $marked, true)) {
 
 			api_fail_validation(lang(array(
 				'string' => 'Attribute {var:1} was sent twice. A product carries one option per attribute.',
@@ -1258,14 +1280,7 @@ function api_products_create_attributes($params) {
 
 		}
 
-		// product_attribute_options.product_attribute_id is the owning attribute -
-		// the xref calls the same thing attribute_id, which is why this reads
-		// like a typo and is not one.
-		$belongs = api_value(
-			"SELECT id FROM product_attribute_options
-			WHERE (id = '" . $option_id . "') AND (product_attribute_id = '" . $attribute_id . "') LIMIT 1");
-
-		if (!$belongs) {
+		if (!isset($owners[$option_id]) || ((int)$owners[$option_id] !== $attribute_id)) {
 
 			api_fail_validation(lang(array(
 				'string' => 'Option {var:1} does not belong to attribute {var:2}.',
@@ -1280,7 +1295,7 @@ function api_products_create_attributes($params) {
 
 	}
 
-	return $pairs;
+	return pg_product_options_held($pairs, $marked)['pairs'];
 
 }
 
@@ -1870,7 +1885,11 @@ function api_products_update($params) {
 
 	if ($attributes !== null) {
 
-		pg_product_options_write($id, $attributes, 'api_exec');
+		pg_product_options_locked($attributes, function ($held) use ($id) {
+
+			pg_product_options_write($id, $held, 'api_exec');
+
+		});
 
 	}
 

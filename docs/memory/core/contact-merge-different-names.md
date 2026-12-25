@@ -16,7 +16,7 @@ module: contacts
 
 ## What does the person see?
 - The notice counts these addresses under the reason `names` (`contact-merge-refused.md`) and points to Merge Selected.
-- Merge Selected merges what staff tick by hand. Its question is asked of the server (`data-confirm-ask`, `edit_contacts.php`) and names the contacts of each ticked address whose first names differ.
+- Merge Selected merges what staff tick by hand. Its question is asked of the server (`data-confirm-ask`, `edit_contacts.php`) and names the contacts of each ticked address whose first names differ, and those of each shared phone number ([[contact-duplicates-by-phone]]).
 - `merge_contacts()` leaves such an address unless its third argument says that a person ticked the contacts, so a new caller is safe without knowing the rule.
 
 Test: `tests/contact_merge_different_names_test.php`.

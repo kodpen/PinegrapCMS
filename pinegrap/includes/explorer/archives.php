@@ -154,7 +154,7 @@ function pg_explorer_backup_chmod_one($path, $mode)
 {
     $before = @fileperms($path);
 
-    if (@chmod($path, $mode) == false) {
+    if (!function_exists('chmod') || (@chmod($path, $mode) == false)) {
         return false;
     }
 
@@ -183,7 +183,7 @@ function pg_explorer_backup_delete_path($path)
         return @unlink($path);
     }
 
-    @chmod($path, 0755);
+    function_exists('chmod') && @chmod($path, 0755);
     @clearstatcache(true, $path);
 
     $names = @scandir($path);

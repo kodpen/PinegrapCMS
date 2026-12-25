@@ -546,7 +546,7 @@ function ws_api_board_imports_run($params)
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(60);
+        pg_time_limit(60);
     }
 
     // Read again under the lock: a call that ended a moment ago moved it.

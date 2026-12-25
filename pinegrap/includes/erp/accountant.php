@@ -834,14 +834,20 @@ function erp_accountant_collect($from, $to, $options = array())
     ), 'rows' => $balance_rows);
 
     $stock_value = 0;
+    $stock_closed = 0;
+    $closed_units = 0;
 
     if (function_exists('erp_stock_ready') && erp_stock_ready()) {
         $stock_rows = array();
 
-        foreach (erp_stock_costed_products() as $product) {
+        $costed = erp_stock_costed_products();
+        $closed_units = array_sum(array_column($costed, 'closed_quantity'));
+
+        foreach ($costed as $product) {
             $tracked = ((int) $product['inventory'] === 1);
-            $value = $tracked ? (int) round((int) $product['avg_cost'] * max(0, (int) $product['inventory_quantity'])) : 0;
-            $stock_value += $value;
+            $worth = erp_stock_worth($product);
+            $stock_value += $worth['total'];
+            $stock_closed += $worth['closed'];
 
             $stock_rows[] = array(
                 (trim((string) $product['product_name']) !== '') ? (string) $product['product_name'] : (string) $product['product_sku'],
@@ -850,8 +856,13 @@ function erp_accountant_collect($from, $to, $options = array())
                 (int) $product['avg_cost'],
                 (int) $product['last_cost'],
                 ((string) $product['last_cost_date'] > '0000-00-00') ? (string) $product['last_cost_date'] : '',
-                $tracked ? $value : '',
+                $tracked ? $worth['total'] : '',
             );
+
+            // Goods at a location closed to sale stand apart, when there are any.
+            if ($closed_units > 0) {
+                array_push($stock_rows[count($stock_rows) - 1], $tracked ? $worth['closed_units'] : '', $tracked ? $worth['sale'] : '', $tracked ? $worth['closed'] : '');
+            }
         }
 
         $sheets['stock'] = array('title' => lang('Stock value'), 'columns' => array(
@@ -863,6 +874,13 @@ function erp_accountant_collect($from, $to, $options = array())
             array('label' => lang('Last purchase date'), 'type' => 'date', 'width' => 12),
             array('label' => lang('Stock value'), 'type' => 'money', 'width' => 15),
         ), 'rows' => $stock_rows);
+
+        if ($closed_units > 0) {
+            array_push($sheets['stock']['columns'],
+                array('label' => lang('Units closed to sale'), 'type' => 'int', 'width' => 12),
+                array('label' => lang('Value for sale'), 'type' => 'money', 'width' => 15),
+                array('label' => lang('Value closed to sale'), 'type' => 'money', 'width' => 15));
+        }
     }
 
     $summary['collections'] = $collections;
@@ -957,6 +975,11 @@ function erp_accountant_collect($from, $to, $options = array())
 
     if (isset($sheets['stock'])) {
         $summary_rows[] = array(lang('Stock value (when the pack was prepared)'), $money($stock_value));
+
+        if ($closed_units > 0) {
+            $summary_rows[] = array(lang('Value for sale'), $money($stock_value - $stock_closed));
+            $summary_rows[] = array(lang('Value closed to sale'), $money($stock_closed));
+        }
     }
 
     $summary_rows[] = array();
@@ -1460,7 +1483,7 @@ function erp_accountant_document_file($entry, $render, $user_id)
 function erp_accountant_more_time()
 {
     if (function_exists('set_time_limit')) {
-        @set_time_limit(300);
+        pg_time_limit(300);
     }
 }
 

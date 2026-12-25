@@ -357,7 +357,7 @@ function pg_privacy_link_prepare(array $request, array $operator, array $choice 
         return $out;
     }
 
-    @chmod($dir . '/' . $name, 0600);
+    function_exists('chmod') && @chmod($dir . '/' . $name, 0600);
 
     return array('status' => 'ok', 'url' => pg_privacy_link_url($id, $expires_at, $nonce, $signature), 'expires_at' => $expires_at, 'document' => $built['document'], 'name' => $name);
 }

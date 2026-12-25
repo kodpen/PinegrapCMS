@@ -870,6 +870,7 @@ function pg_designer_screen_render($ctx)
                     'date'     => date(pg_sw_default_date_format('date')),
                     'datetime' => date(pg_sw_default_date_format('date and time')),
                     'statement' => pg_a11y_statement_date_text(date('Y-m-d')),
+                    'event'    => pg_sw_event_date_samples(),
                 ), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP)
                 : 'null') . ';
             window.PgCodeModalLabels = ' . encode_json(array(

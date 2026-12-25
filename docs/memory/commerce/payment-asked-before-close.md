@@ -14,6 +14,8 @@ module: payment_earlier, payments
 - Deleting an open order: View Order, All Orders, My Account (`pg_payment_earlier_before_delete()`).
 - Nobody can cancel an open order or set it complete (`pg_order_status_move()`), in the panel, the API or the Workspace. Cancelling a placed order voids or flags its own payment (`order-cancel-overview.md`). A counter sale has no online payment.
 
+- On the order preview the shipping is checked again once the answer is "unpaid" (`order-preview-shipping-asked-again.md`).
+
 ## What do staff see when they delete an open order?
 - Its payment was taken: the order is completed and not deleted, "it is now order …".
 - The service does not say, or the money could not be given back: the order is deleted, a warning on All Orders names the payment and where to check it, and one alert is raised. A service that did not answer is not asked again for the other selected orders.

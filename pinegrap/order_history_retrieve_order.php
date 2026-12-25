@@ -45,8 +45,8 @@ $order_user_id = $row['user_id'];
 $status = $row['status'];
 
 // get user id for user
-$query = "SELECT user_id FROM user WHERE user_username = ?";
-$result = db_q($query, array((string) ($_SESSION['sessionusername'] ?? ''))) or output_error(lang('Query failed.'));
+$query = "SELECT user_id FROM user WHERE " . pg_email_address_sql('user_username', $_SESSION['sessionusername'] ?? '');
+$result = db_q($query, array()) or output_error(lang('Query failed.'));
 $row = mysqli_fetch_assoc($result);
 $user_id = $row['user_id'] ?? null;
 

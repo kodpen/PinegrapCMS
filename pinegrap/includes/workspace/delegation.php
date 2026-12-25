@@ -1008,7 +1008,7 @@ function ws_task_delegation_stop($viewer, $task, $undelegate)
         // stopped on the server too (mcp_agent.php).
         if (((string) ($run['agent'] ?? '') === 'mcp') && function_exists('ws_mcp_agent_task_stop')) {
             if (function_exists('set_time_limit')) {
-                @set_time_limit(WS_MCP_AGENT_POLL_TIMEOUT * 2 + 30);
+                pg_time_limit(WS_MCP_AGENT_POLL_TIMEOUT * 2 + 30);
             }
 
             ws_mcp_agent_task_stop($run, $reason, 'cancelled');

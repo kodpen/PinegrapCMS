@@ -89,7 +89,7 @@ function pg_email_keep_opt_out($contact_id, $email, $site = false, $own_counts =
     unset($audit_before[(int) $contact_id]);
 
     db("UPDATE contacts SET opt_in = '0'" . pg_contact_answered_sql() . " WHERE (" . pg_email_address_sql('email_address', $email) . ") AND (opt_in = '1')");
-    pg_contact_answered('email_address = ?', array($email));
+    pg_contact_answered(pg_email_address_sql('email_address', $email));
 
     if ($site) {
         pg_audit_site_record_many('update', 'contacts', $audit_before);
@@ -228,7 +228,7 @@ function pg_email_last_given_addresses(array $ids)
 
     $addresses = array();
 
-    foreach ((array) db_items("SELECT DISTINCT email_address FROM contacts WHERE email_address IN ('" . implode("', '", array_map('e', $last)) . "')") as $row) {
+    foreach ((array) db_items("SELECT DISTINCT email_address FROM contacts WHERE " . pg_email_addresses_sql('email_address', $last)) as $row) {
         $addresses[] = (string) $row['email_address'];
     }
 
@@ -470,7 +470,7 @@ function pg_email_move_bookings($user_id, $old, $new, $now = null)
         SET email = '" . e($new) . "'
         WHERE
             (user_id = '" . (int) $user_id . "')
-            AND (email = '" . e($old) . "')
+            AND (" . pg_email_address_sql('email', $old) . ")
             AND (end_at > '" . (($now === null) ? time() : (int) $now) . "')
             AND (status IN ('held', 'requested', 'confirmed'))");
 }
@@ -511,12 +511,12 @@ function pg_email_move_waiting_mail($old, $new)
         INNER JOIN contact_groups_email_campaigns_xref AS lists
             ON (lists.email_campaign_id = email_recipients.email_campaign_id) AND (lists.type = 'included')
         INNER JOIN contacts_contact_groups_xref AS members ON members.contact_group_id = lists.contact_group_id
-        INNER JOIN contacts AS others ON (others.id = members.contact_id) AND (others.email_address = '" . e($old) . "')
+        INNER JOIN contacts AS others ON (others.id = members.contact_id) AND (" . pg_email_address_sql('others.email_address', $old) . ")
         LEFT JOIN email_recipients AS twin
-            ON (twin.email_campaign_id = email_recipients.email_campaign_id) AND (twin.email_address = '" . e($new) . "')
+            ON (twin.email_campaign_id = email_recipients.email_campaign_id) AND (" . pg_email_address_sql('twin.email_address', $new) . ")
         WHERE
-            (email_recipients.email_address = '" . e($old) . "')
-            AND (contacts.email_address = '" . e($new) . "')
+            (" . pg_email_address_sql('email_recipients.email_address', $old) . ")
+            AND (" . pg_email_address_sql('contacts.email_address', $new) . ")
             AND (email_recipients.complete = '0')
             AND (email_recipients.claimed_at = 0)
             AND (twin.id IS NULL)
@@ -526,11 +526,11 @@ function pg_email_move_waiting_mail($old, $new)
     db("UPDATE email_recipients
         INNER JOIN contacts ON contacts.id = email_recipients.contact_id
         LEFT JOIN email_recipients AS twin
-            ON (twin.email_campaign_id = email_recipients.email_campaign_id) AND (twin.email_address = '" . e($new) . "')
+            ON (twin.email_campaign_id = email_recipients.email_campaign_id) AND (" . pg_email_address_sql('twin.email_address', $new) . ")
         SET email_recipients.email_address = '" . e($new) . "'
         WHERE
-            (email_recipients.email_address = '" . e($old) . "')
-            AND (contacts.email_address = '" . e($new) . "')
+            (" . pg_email_address_sql('email_recipients.email_address', $old) . ")
+            AND (" . pg_email_address_sql('contacts.email_address', $new) . ")
             AND (email_recipients.complete = '0')
             AND (email_recipients.claimed_at = 0)
             AND (twin.id IS NULL)");

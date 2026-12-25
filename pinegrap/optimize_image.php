@@ -106,7 +106,7 @@ function optimize_image($file_id, $mode = 'optimize', $limits = array()) {
 
     // A large image takes seconds to resample and the caller may be working
     // through a selection of them.
-    @set_time_limit(300);
+    pg_time_limit(300);
 
     $max_dimension = isset($limits['max_dimension']) ? (int) $limits['max_dimension'] : (int) $settings['file_max_dimension'];
     $resize_trigger = isset($limits['resize_trigger']) ? (int) $limits['resize_trigger'] : (int) $settings['file_resize_trigger'];

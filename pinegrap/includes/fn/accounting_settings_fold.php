@@ -369,7 +369,7 @@ function pg_accounting_fold_currency($on, $base, $codes, $listed = null)
 function pg_accounting_fold_notices($days, $frequency, $hour, $notices)
 {
     $days = (int) $days;
-    $at = sprintf('%02d:00', min(23, max(0, (int) $hour)));
+    $at = pg_form_output_time(sprintf('%02d:00', min(23, max(0, (int) $hour))));
 
     if ($days > 0) {
         $line = ($frequency === 'weekly')

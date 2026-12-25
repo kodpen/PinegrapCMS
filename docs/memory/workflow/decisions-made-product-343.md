@@ -18,7 +18,8 @@ description: Decisions made, product part 343 (2026-12-25, architect), rules onl
 - Only who may open it. One function answers "may this user open this file" for every door that hands a file's bytes or words on. A copy is refused, never made and hidden. The texts of attachments are not indexed by the site search.
 
 ## Which records does a form's reference field offer a visitor? (architect, 2026-12-25)
-- Where the other form has a public record view, only records a view the visitor may open lets through; a form with no public record view keeps all its choices; the panel offers everything.
+- A form that has any record view, wherever it stands (public, behind a sign-in, in Drafts, in the bin), offers a visitor only the records a view they may open lets through; only a form with no record view at all keeps all its choices; the panel offers everything.
+- A required field stays required when nothing is left to choose; a hint to sign in stands beside it only where a sign-in could give a choice. System Status names each form whose required reference field offers nothing to a visitor who is not signed in.
 - A field's stored upload folder stays when somebody without the folder's right saves the form; a newly chosen one is checked.
 
 ## When is an address or number marked as once shared? (architect, 2026-12-25)

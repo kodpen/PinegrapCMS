@@ -37,6 +37,7 @@ function ws_change_moves()
         'note_keep'    => array('group_id', 'channel_id', 'share_channel_id', 'can_edit'),
         'note_group'   => array('position'),
         'message_file' => array('cells', 'paragraphs', 'content', 'copy'),
+        'variant_set'  => array('variants', 'axes', 'remove'),
         'group_members' => array('add', 'remove'),
         'task_restore'  => array('restore'),
         'task_item'     => array('item'),
@@ -96,6 +97,8 @@ function ws_change_waits_for($type, $names)
             'cells'      => array(array('version')),
             'paragraphs' => array(array('version')),
         ),
+        // The weight and the sizes are those of the variants added.
+        'variant_set' => array_fill_keys(array('weight', 'length', 'width', 'height'), array(array('variants'))),
         // A kept term has no translation, a translated one needs it.
         'glossary_term' => array(
             'keep' => array(array('translation')),

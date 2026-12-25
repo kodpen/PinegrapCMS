@@ -543,7 +543,7 @@ function _eo_compute_static_tokens($state)
 
     return array(
         '^^__cart_subtotal^^'           => $fmt($sub),
-        '^^__cart_tax^^'                => $fmt($tax),
+        '^^__cart_tax^^'                => (string)($state['tax_html'] ?? $fmt($tax)),
         '^^__cart_shipping^^'           => $shipping_label,
         '^^__cart_discount^^'           => '-' . $fmt($disc),
         '^^__cart_gift_card_discount^^' => '-' . $fmt($gdsc),
@@ -606,7 +606,7 @@ function _eo_installment_sync_js()
         .   'var totalCents=Math.round(parseFloat(plan.total||"0")*100);'
         .   'var sym=data.currency_symbol||"";'
         .   'var mf=window.software_money_format||null;'
-        .   'var rate=(mf&&mf.rate>0)?mf.rate:1;'
+        .   'var rate=' . (pg_order_display() !== null ? '1' : '(mf&&mf.rate>0)?mf.rate:1') . ';'
         .   'var vsym=mf?mf.symbol:sym,vsuf=mf?(mf.suffix||""):"";'
         .   'var money=function(a,s,x){return window.software_format_money?software_format_money(a,s,x):(s||"")+(+a).toFixed(2)+(x||"");};'
         .   'if(totSpan&&totalCents>0){'
@@ -4429,8 +4429,9 @@ function _eo_render_payment_methods($lf, $cfg, $hosted_card_html = '')
 //
 // $live names the rows that may come with such a change: 'tax' (the site
 // takes tax: its row shows at zero too, as on a designed page), 'gift_card'
-// and 'surcharge' (drawn hidden while they are zero).
-function _eo_render_order_totals($sub, $disc, $tax, $ship, $gc_disc, $total, $surcharge, $total_with_surcharge, $fmt, $needs_shipping, $live = array())
+// and 'surcharge' (drawn hidden while they are zero). $tax_html is the tax as
+// the cart says it where its prices hold it (pg_order_tax_amount_html()).
+function _eo_render_order_totals($sub, $disc, $tax, $ship, $gc_disc, $total, $surcharge, $total_with_surcharge, $fmt, $needs_shipping, $live = array(), $tax_html = null)
 {
     $hidden = ' style="' . _eo_hidden_row_style() . '"';
     $row = function ($label, $value_html, $emphasis = false, $extra_attrs = '') {
@@ -4444,7 +4445,7 @@ function _eo_render_order_totals($sub, $disc, $tax, $ship, $gc_disc, $total, $su
     $html = '<table class="table table-sm mb-3"><tbody>';
     $html .= $row(lang('Subtotal'), '<span class="pg-eo-subtotal-formatted">' . $fmt($sub) . '</span>');
     if ($disc > 0)    $html .= $row(lang('Discount'), '<span class="pg-eo-discount-formatted">-' . $fmt($disc) . '</span>');
-    if ($tax > 0 || !empty($live['tax'])) $html .= $row(lang('Tax'), '<span class="pg-eo-tax-formatted">' . $fmt($tax) . '</span>');
+    if ($tax > 0 || !empty($live['tax'])) $html .= $row(lang('Tax'), '<span class="pg-eo-tax-formatted">' . ($tax_html ?? $fmt($tax)) . '</span>');
     if ($needs_shipping) {
         // Empty when no method picked yet — the shipping JS injects the
         // value once the visitor's address resolves a method.
@@ -5323,6 +5324,10 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     // in whole units of a currency without decimals, as submit_order() takes it.
     $_eo_money_step = function_exists('pg_market_cart_step') ? max(1, (int) pg_market_cart_step()) : 1;
 
+    // A market's cart is kept in the currency it is printed in, so the script
+    // writes its amounts as they are; the page's rate is for base amounts.
+    $_eo_as_kept = (pg_order_display() !== null) ? 'true' : 'false';
+
     // Inline script. Idempotent — multiple express_order widgets on the
     // same page register only one global init via window.__pgEoInit.
     return pg_ship_to_district_script() . <<<HTML
@@ -5341,6 +5346,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     var GIFT_DRAWN = {$_eo_gift_drawn}, GIFT_CREDIT = {$_eo_gift_credit}, GIFT_CARDS = {$_eo_gift_cards}, GIFT_LINES = {$_eo_gift_lines};
     var SURCHARGE_UNITS = {$_eo_surcharge_units};
     var MONEY_STEP = {$_eo_money_step};
+    var AS_KEPT = {$_eo_as_kept};
     // The discount and the tax of the drawn total.
     var OTHER_LINES = {$_eo_other_lines};
     // The recipients no shipping method serves at the address on the page.
@@ -5607,7 +5613,16 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     function applyTaxTotals(json) {
         drawFigure('subtotal', visitorMoney(json.subtotal));
         drawFigure('discount', '-' + visitorMoney(json.discount));
-        drawFigure('tax', visitorMoney(json.tax));
+        drawFigure('tax', json.tax_included || visitorMoney(json.tax));
+        if (json.tax_taken_out) {
+            document.querySelectorAll('.pg-eo-tax-formatted').forEach(function (el) {
+                var note = document.createElement('small');
+                note.className = 'pg-tax-taken-out';
+                note.style.cssText = 'display: block; text-align: end; opacity: .75';
+                note.textContent = json.tax_taken_out;
+                el.appendChild(note);
+            });
+        }
         // The server's figures are taken on the shipping stored on the order;
         // they become the baselines the shipping picker moves the total from.
         TOTAL_SHOWN  = json.total_with_surcharge;
@@ -6049,7 +6064,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     }
     function moneyRate() {
         var f = moneyFormat();
-        return (f && f.rate > 0) ? f.rate : 1;
+        return (!AS_KEPT && f && f.rate > 0) ? f.rate : 1;
     }
     function formatCost(amount) {
         var f = moneyFormat();

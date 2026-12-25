@@ -302,8 +302,8 @@ function pg_notification_visible($notification, $rights)
 		return pg_calendar_event_waits_visible($notification, $rights);
 	}
 
-	// A bulk campaign held because it was over a day late
-	// (includes/fn/campaign_hold.php): the shared line for whoever manages
+	// A bulk campaign held because it was over a day late, or for its
+	// scheduler's right (includes/fn/campaign_hold.php): the shared line for whoever manages
 	// every campaign, manager and above; its maker's own line for them.
 	if ($action == 'campaign_held') {
 		return (($target > 0) || ($rights['role'] < 3));

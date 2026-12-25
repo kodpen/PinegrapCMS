@@ -28,10 +28,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/share_card.php');
 
 // A drawing that has started finishes for the next request even when this
 // one leaves.
-ignore_user_abort(true);
+pg_ignore_user_abort(true);
 
 if (function_exists('set_time_limit')) {
-    @set_time_limit(60);
+    pg_time_limit(60);
 }
 
 $share_card = pg_share_card_answer(pg_share_card_request($_GET));

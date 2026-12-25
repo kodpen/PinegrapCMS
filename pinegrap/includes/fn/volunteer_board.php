@@ -477,8 +477,8 @@ function _pg_volunteer_mail($to, callable $build, $reader = 'volunteer')
 }
 
 /**
- * A shift's start and end clock, "HH:MM–HH:MM", read from its stored
- * wall-clock times: a round trip through a timestamp would move a time a
+ * A shift's start and end on the site's clock, "16:05–18:00" or
+ * "4:05 PM–6:00 PM", read from its stored wall-clock times: a round trip through a timestamp would move a time a
  * clock change skips (01:30 on a spring-forward night read as 02:30). Pure.
  *
  * @param array $shift start, end 'YYYY-MM-DD HH:MM:SS'
@@ -486,7 +486,7 @@ function _pg_volunteer_mail($to, callable $build, $reader = 'volunteer')
  */
 function pg_volunteer_shift_clock(array $shift)
 {
-    return substr((string) $shift['start'], 11, 5) . '–' . substr((string) $shift['end'], 11, 5);
+    return pg_form_output_time(substr((string) $shift['start'], 11, 5)) . '–' . pg_form_output_time(substr((string) $shift['end'], 11, 5));
 }
 
 /**

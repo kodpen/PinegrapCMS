@@ -257,7 +257,8 @@ function pg_campaign_present_rows($condition, $limit)
  * from the record as it is now. Null when the record is gone.
  *
  * @param array $row
- * @return array|null fields, data, person (a booking's: pg_booking_message_person())
+ * @return array|null fields, data, person and booking (a booking's:
+ *                    pg_booking_message_person(), pg_booking_message_context())
  */
 function pg_campaign_present_action_data(array $row)
 {
@@ -282,13 +283,15 @@ function pg_campaign_present_action_data(array $row)
             return null;
         }
 
-        $values = pg_booking_message_values($booking, pg_booking_message_context($booking));
+        $context = pg_booking_message_context($booking);
+        $values = pg_booking_message_values($booking, $context);
         $values['service'] = pg_tr_data_text($values['service']);
 
         return array(
             'fields' => pg_booking_mail_fields($values),
             'data'   => array('booking' => $booking),
             'person' => pg_booking_message_person($booking),
+            'booking' => $context,
         );
     }
 
@@ -401,7 +404,7 @@ function pg_campaign_present_text(array $row, array &$drawn)
         }
 
         $subject = isset($action['person']) ? pg_booking_mail_subject($row['profile_subject'], $action['person']) : (string) $row['profile_subject'];
-        $body = (string) $row['profile_body'];
+        $body = isset($action['booking']) ? pg_booking_mail_body($row['profile_body'], $action['booking']['closed'], $action['booking']['contact']) : (string) $row['profile_body'];
 
         if ($html) {
             $key = implode(' ', array('body', (int) $row['email_campaign_profile_id'], $language, ($row['profile_purpose'] === 'commercial') ? (int) $row['created_timestamp'] : 0));

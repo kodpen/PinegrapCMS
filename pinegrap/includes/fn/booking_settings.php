@@ -7,8 +7,9 @@
  *
  * Services and staff are rows of booking_services and booking_staff; the
  * policies (lead time, horizon, cancellation window, reschedule, hold
- * minutes, reminder hours, confirmation, slot step) and the booking widget's
- * texts are two JSON rows of config_text, booking_policy and booking_texts,
+ * minutes, reminder hours, confirmation, slot step), the booking widget's
+ * texts and the contact given to customers (booking_contact.php) are JSON
+ * rows of config_text, booking_policy, booking_texts and booking_contact,
  * since the config row takes no new column. Every reader goes through
  * pg_booking_policy() and pg_booking_texts(), which clean what is stored, so
  * a hand-edited row or one written by an older build still reads as bounded
@@ -249,6 +250,45 @@ function pg_booking_settings_reminders_bad($text)
     }
 
     return count($hours) > 3;
+}
+
+/**
+ * The reminders that reach the customer when the booking can no longer be
+ * changed online (pure): those sent at or inside the cancellation window.
+ *
+ * @param int[] $reminder_hours
+ * @param int   $cancel_hours
+ * @return int[] in the order given
+ */
+function pg_booking_settings_reminders_late($reminder_hours, $cancel_hours)
+{
+    return array_values(array_filter(array_map('intval', (array) $reminder_hours), function ($hours) use ($cancel_hours) {
+        return $hours <= (int) $cancel_hours;
+    }));
+}
+
+/**
+ * The rules a site starts with where they differ from what a missing value
+ * reads as (pure): a site that runs without stored rules keeps its reminders
+ * at 24 and 2 hours. With the first one at 48 a customer hears of the booking
+ * while the 24-hour cancellation window is still open.
+ *
+ * @return array as pg_booking_settings_policy_clean()
+ */
+function pg_booking_settings_start_policy()
+{
+    return pg_booking_settings_policy_clean(array('reminder_hours' => array(48, 2)));
+}
+
+/**
+ * Writes the start values, for a new installation and for a design template
+ * that brings the first services. Rules already stored stay as they are.
+ *
+ * @return bool whether they were written
+ */
+function pg_booking_settings_start()
+{
+    return pg_config_text_claim('booking_policy', '', json_encode(pg_booking_settings_start_policy()));
 }
 
 /**

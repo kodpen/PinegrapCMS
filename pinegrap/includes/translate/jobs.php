@@ -478,7 +478,7 @@ function pg_tr_job_run_server($job_id, $budget = 20)
     // A model call may take most of a minute on its own; the budget is
     // checked between batches, not inside one.
     if (function_exists('set_time_limit')) {
-        @set_time_limit(max(60, (int) $budget) + 90);
+        pg_time_limit(max(60, (int) $budget) + 90);
     }
 
     $started = microtime(true);
@@ -740,7 +740,7 @@ function pg_tr_update($language, $scope, $user_id = 0, $engine = '', $from = -1)
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(120);
+        pg_time_limit(120);
     }
 
     $extracted = ($from >= 0) ? pg_tr_scope_extract($scope, microtime(true) + 20, $from) : pg_tr_scope_extract($scope);

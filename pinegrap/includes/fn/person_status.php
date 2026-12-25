@@ -342,7 +342,7 @@ function pg_person_status_save_check($viewer, $request, $now, $zone, $quiet_end 
 }
 
 /**
- * The words of an end in the person's own zone: "until 18:00 today", "until
+ * The words of an end in the person's own zone, on the site's clock: "until 18:00 today", "until
  * tomorrow 08:00", "until Friday 18:00" within the week, "until 2026-12-24
  * 18:00" further on; '' for no end. Pure.
  *
@@ -368,10 +368,10 @@ function pg_person_status_until_words($until, $now, $zone)
     $day = clone $end;
     $day->setTime(0, 0);
     $days = (int) round(($day->getTimestamp() - $today->getTimestamp()) / 86400);
-    $clock = $end->format('H:i');
+    $clock = $end->format(pg_time_format_code());
 
     // The coming midnight reads as the end of today.
-    if (($clock === '00:00') && ($days === 1)) {
+    if (($end->format('H:i') === '00:00') && ($days === 1)) {
         return lang('until the end of today');
     }
 

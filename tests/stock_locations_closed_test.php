@@ -280,6 +280,8 @@ function test_stock_closed_source_pin_of_every_row_reader()
 		'includes/fn/stock_locations.php'        => true,
 		// What is at one location: the products to count again and to announce.
 		'includes/fn/stock_locations_closed.php' => true,
+		// The closed locations alone, for what the stock is worth.
+		'includes/fn/stock_closed_report.php'    => true,
 		// What is still at a location; the Transfer dialog's products.
 		'includes/fn/stock_moves.php'            => true,
 		// The export, one column a location.

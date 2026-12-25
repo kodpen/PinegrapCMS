@@ -16,10 +16,10 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-// set memory limit to unlimited
-ini_set('memory_limit', '-1');
-
 include('init.php');
+
+// set memory limit to unlimited
+pg_ini_set('memory_limit', '-1');
 
 $user = validate_user();
 validate_visitors_access($user);

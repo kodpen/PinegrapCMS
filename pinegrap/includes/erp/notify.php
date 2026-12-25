@@ -673,9 +673,10 @@ function erp_overdue_notify_table_html($rows, $with_account, $with_link)
  * @param int   $customers  How many customers were written to by this digest
  * @param int   $texted     How many customers' text messages were queued
  * @param array $covered    Rows the money on their account covers
+ * @param string $addresses pg_erp_account_addresses_digest_html()
  * @return string
  */
-function erp_overdue_notify_digest_html($new, $second, $known, $customers = 0, $texted = 0, $covered = array())
+function erp_overdue_notify_digest_html($new, $second, $known, $customers = 0, $texted = 0, $covered = array(), $addresses = '')
 {
     $paragraph = 'font-size: 14px;';
     $heading = 'font-size: 15px; margin: 22px 0 8px 0;';
@@ -748,7 +749,7 @@ function erp_overdue_notify_digest_html($new, $second, $known, $customers = 0, $
     <div style="max-width: 760px; margin: 0 auto;">
         <h2 style="font-size: 18px; margin: 0 0 12px 0;">' . h(ORGANIZATION_NAME) . ' &middot; ' . h(lang('Overdue receivables')) . '</h2>
         <p style="' . $paragraph . '">' . h(erp_overdue_notify_headline(count($new), count($second), $total)) . '</p>'
-        . $output_new . $output_second . $output_known . $output_money . $output_customers . '
+        . $output_new . $output_second . $output_known . $output_money . $output_customers . $addresses . '
         <p style="' . $paragraph . ' margin-top: 18px;"><a href="' . h(erp_overdue_notify_url()) . '">' . h(lang('Open the overdue list')) . '</a></p>
         <p style="font-size: 12px; color: #888888;">' . h(lang('This reminder is sent by the ERP module. The threshold and the recipients are set in Site Settings › Accounting › Reminders and notices.')) . '</p>
     </div>
@@ -1641,13 +1642,15 @@ function erp_overdue_send($result, $now)
         $result['recipients'] = $recipients;
 
         if ($recipients) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_account_address.php');
+            $addresses = pg_erp_account_addresses_untold(array_merge($candidates['new'], $candidates['second']));
             $result['email'] = (bool) email(array(
                 'to'                 => $recipients,
                 'from_name'          => ORGANIZATION_NAME,
                 'from_email_address' => EMAIL_ADDRESS,
                 'subject'            => lang(array('string' => '{var:1}: {var:2} overdue receivable(s)', 'vars' => array(ORGANIZATION_NAME, $count + $count_second))),
                 'format'             => 'html',
-                'body'               => erp_overdue_notify_digest_html($candidates['new'], $candidates['second'], $candidates['known'], $result['customers']['sent'], $result['customers']['texted'], $candidates['covered']),
+                'body'               => erp_overdue_notify_digest_html($candidates['new'], $candidates['second'], $candidates['known'], $result['customers']['sent'], $result['customers']['texted'], $candidates['covered'], pg_erp_account_addresses_digest_html($addresses)),
                 'type'               => 'system',
                 'queue'              => true,
                 // The next attempt lists the documents again when the mail
@@ -1659,6 +1662,10 @@ function erp_overdue_send($result, $now)
             // database, or the next run sends the digest again.
             if (function_exists('pg_db_guard_wait_back')) {
                 pg_db_guard_wait_back((PHP_SAPI === 'cli') ? 120 : 20);
+            }
+
+            if ($result['email']) {
+                pg_erp_account_addresses_told($addresses);
             }
         } else {
             $result['email'] = false;

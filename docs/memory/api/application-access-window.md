@@ -4,7 +4,7 @@ description: An application of Application Access opens in a window (a dialog of
 ---
 
 ## What opens when an application is pressed?
-- A window of the look, 980 px wide with a body that scrolls (`ui/dialog-tall-content.md`); a full sheet on a phone. New application stays a sheet of its own (`application-access-new-sheet.md`).
+- A window of the look, 980 px wide with a body that scrolls (`ui/dialog-tall-content.md`); a full sheet on a phone. New application is a window of its own, 760 px (`application-access-new-sheet.md`).
 - `openApp(id, back)` in `api_settings.php` is the one door: a row, New application's "already has a sign-in application" card, a Save that was refused, an act on the Events tab and the AI agent tab (`window.pgApiOpenApp`) all go through it. `back.tab` names the tab; without one it is General, or Events when `back` is given.
 - No link of another screen opens an application: they lead to the list, or to `#events`, the card of the site's own webhooks.
 

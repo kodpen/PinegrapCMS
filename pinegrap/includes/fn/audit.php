@@ -935,6 +935,10 @@ function pg_audit_fetch_by($table, $column, $value)
 
     $key = pg_audit_tables()[$table]['id'];
 
+    if ($column === 'email_address') {
+        return _pg_audit_fetch_sql($table, $key, "SELECT * FROM `" . $table . "` WHERE " . pg_email_address_sql($column, $value));
+    }
+
     return _pg_audit_fetch_sql($table, $key, "SELECT * FROM `" . $table . "` WHERE `" . $column . "` = ?", array((string) $value));
 }
 

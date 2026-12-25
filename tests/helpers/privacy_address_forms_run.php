@@ -38,6 +38,8 @@ function pg_coll_reference_holds_sql($column, $code) { return "((',' || " . $col
 
 // The table's addresses are plain ones, which have one spelling.
 function pg_email_one_spelling($address) { return (string) $address; }
+function pg_email_spellings(array $addresses) { return array_map('mb_strtolower', $addresses); }
+function pg_email_addresses_sql($column, array $addresses) { return $column . " IN ('" . implode("', '", array_map(__NAMESPACE__ . '\\e', $addresses)) . "')"; }
 
 // --- the product's functions -------------------------------------------------
 

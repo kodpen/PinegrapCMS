@@ -1400,7 +1400,7 @@ function test_ws_api_files_routes()
 	pg_assert_same('POST', $routes['workspace.files.create']['method']);
 	pg_assert_same('/workspace/channels/{id}/files', $routes['workspace.files.create']['path']);
 	pg_assert_same('workspace:write', $routes['workspace.files.create']['scope']);
-	pg_assert_same('WorkspaceMessage', $routes['workspace.files.create']['returns']);
+	pg_assert_same('WorkspaceMessageSaved', $routes['workspace.files.create']['returns']);
 	pg_assert_true(pg_mcp_route_is_offered($routes['workspace.files.create']), 'posting a small file is an MCP tool');
 
 	pg_assert_true(isset($routes['workspace.files.get']), 'workspace.files.get is declared');

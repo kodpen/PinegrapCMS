@@ -482,6 +482,11 @@ function ws_change_write_campaign($viewer, $action, $record, $values)
         return array('ok' => false, 'error' => lang('The campaign was changed meanwhile. Check it and save again.'), 'id' => $id);
     }
 
+    if (isset($set['status']) && ($set['status'] !== 'paused')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_right.php');
+        pg_email_campaign_held_clear($id);
+    }
+
     ws_change_log(lang(array('string' => 'Campaign (subject: {var:1}) was modified in the Workspace.', 'vars' => array((string) ($set['subject'] ?? $record['subject'])))));
 
     return array('ok' => true, 'error' => '', 'id' => $id);

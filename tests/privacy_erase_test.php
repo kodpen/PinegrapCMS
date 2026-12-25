@@ -17,6 +17,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(__DIR__ . '/helpers/email_sql.php');
+
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // escape() asks the connection class; without a database it falls back to
@@ -355,15 +357,15 @@ function test_privacy_erase_where_joins_the_find_columns()
 
 	pg_assert_same('(`id` IN (30, 31))', pg_privacy_erase_where(array('id' => 'order_ids'), $scope), 'ids');
 	pg_assert_same(
-		"(`user_id` IN (7) OR `email_address` IN ('ali@example.com'))",
-		pg_privacy_erase_where(array('user_id' => 'user_ids', 'email_address' => 'emails'), $scope),
+		"(`user_id` IN (7) OR `email_address` = 'ali@example.com')",
+		pg_test_email_sql_plain(pg_privacy_erase_where(array('user_id' => 'user_ids', 'email_address' => 'emails'), $scope)),
 		'id or address'
 	);
 
 	$scope['user_ids'] = array();
 	pg_assert_same(
-		"(`email_address` IN ('ali@example.com'))",
-		pg_privacy_erase_where(array('user_id' => 'user_ids', 'email_address' => 'emails'), $scope),
+		"(`email_address` = 'ali@example.com')",
+		pg_test_email_sql_plain(pg_privacy_erase_where(array('user_id' => 'user_ids', 'email_address' => 'emails'), $scope)),
 		'an empty list is left out'
 	);
 

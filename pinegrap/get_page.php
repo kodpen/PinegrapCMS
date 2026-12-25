@@ -619,7 +619,7 @@ if (isset($_GET['pdf']) && $_GET['pdf'] == 'true')
 	{
 		$path = '"C:\program files\wkhtmltopdf\wkhtmltopdf.exe"';
 		// if wkhtmltopdf does not exist, then output error
-		if (file_exists(str_replace('"', '', $path)) == false)
+		if (!function_exists('proc_open') || !file_exists(str_replace('"', '', $path)))
 		{
 			output_error(lang('The page cannot be viewed as a PDF, because the PDF feature is not enabled for this website.'));
 		}
@@ -630,12 +630,12 @@ if (isset($_GET['pdf']) && $_GET['pdf'] == 'true')
 		// try to find wkhtmltopdf at /usr/bin/
 		$path = '/usr/bin/wkhtmltopdf';
 		// check to see if wkhtmltopdf exists there
-		$data = shell_exec($path . ' --version');
+		$data = (function_exists('shell_exec') && function_exists('proc_open')) ? shell_exec($path . ' --version') : '';
 		// if wkhtmltopdf was not found there, then check /usr/local/bin/
 		if ($data == '')
 		{
 			$path = '/usr/local/bin/wkhtmltopdf';
-			$data = shell_exec($path . ' --version');
+			$data = (function_exists('shell_exec') && function_exists('proc_open')) ? shell_exec($path . ' --version') : '';
 			// if it was not found there either, then output error
 			if ($data == '')
 			{
@@ -672,7 +672,7 @@ if (isset($_GET['pdf']) && $_GET['pdf'] == 'true')
 	stream_set_blocking($pipes[2], 0);
 	$error = stream_get_contents($pipes[2]);
 	fclose($pipes[2]);
-	proc_terminate($process);
+	function_exists('proc_terminate') && proc_terminate($process);
 	// remove white space from the beginning and the end in order to do checks on the error
 	$error = trim($error);
 	// if there is an error, then output error

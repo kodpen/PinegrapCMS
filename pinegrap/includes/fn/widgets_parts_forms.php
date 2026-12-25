@@ -376,6 +376,32 @@ function pg_sw_part_order_return_moves($cfg = array())
     );
 }
 
+// The ticks of a delivery line's pieces (__return_item_pieces_html,
+// pg_return_pieces_form_html()). They are the system's, as the form's hidden
+// fields are, so a design saved before has them too.
+function pg_sw_part_order_return_pieces()
+{
+    return pg_sw_part_el('div', '', 'Pieces', array('_bindings' => array('text' => '__return_item_pieces_html')));
+}
+
+// Puts them under the line's name, in the first element bound to it. False
+// when a design binds the name nowhere.
+function pg_sw_order_return_pieces_wire(&$node)
+{
+    if (isset($node['props']['_bindings']['text']) && $node['props']['_bindings']['text'] === '__return_item_name') {
+        unset($node['props']['_bindings']['text'], $node['props']['text']);
+        $node['children'] = array(pg_sw_part_el('span', '', 'Name', array('_bindings' => array('text' => '__return_item_name'))), pg_sw_part_order_return_pieces());
+        return true;
+    }
+    if (isset($node['children']) && is_array($node['children'])) {
+        foreach ($node['children'] as &$child) {
+            if (is_array($child) && pg_sw_order_return_pieces_wire($child)) return true;
+        }
+        unset($child);
+    }
+    return false;
+}
+
 // Wires the return request forms under $node: a form bound to
 // order_return_form posts a request to order_return.php with the CSRF
 // token, the order, its delivery (the order.return_deliveries row) and the
@@ -418,6 +444,16 @@ function pg_sw_order_return_form_wire(&$node, $ctx)
             array('type' => 'text', 'name' => 'tracking_number', 'maxlength' => '100', 'autocomplete' => 'off'));
         $node['props']['id'] = 'pg-ov-return-tracking-^^__return_id^^';
     } elseif (pg_sw_list_is_sourced($node) && $node['props']['source'] === 'order.return_delivery_lines') {
+        if (!pg_sw_form_has_binding($node, 'text', '__return_item_pieces_html') && !pg_sw_order_return_pieces_wire($node) && isset($node['children'][0]['type']) && $node['children'][0]['type'] === 'semantic') {
+            // No name to stand under: the row's last cell, or a row that is
+            // no table's.
+            $row = &$node['children'][0];
+            if (!isset($row['children']) || !is_array($row['children'])) $row['children'] = array();
+            $last = count($row['children']) - 1;
+            if ($last >= 0 && isset($row['children'][$last]['props']['tag']) && $row['children'][$last]['props']['tag'] === 'td') $row = &$row['children'][$last];
+            $row['children'][] = pg_sw_part_order_return_pieces();
+            unset($row);
+        }
         if (!pg_sw_form_has_binding($node, 'value', 'return_qty') && isset($node['children'][0]['type']) && $node['children'][0]['type'] === 'semantic') {
             if (!isset($node['children'][0]['children']) || !is_array($node['children'][0]['children'])) $node['children'][0]['children'] = array();
             // Only the box deleted: it goes back into its cell, so the row
@@ -514,6 +550,14 @@ function pg_sw_cart_form_control(&$node, $form_id)
             $add['type'] = 'file';
             // The types the field takes, unless the design names its own.
             if (pg_sw_form_attr($node, 'accept') === null) $add['accept'] = '{{__field_accept}}';
+            // The check in the browser and the line the box is described by
+            // (pg_sw_cart_form_takes()).
+            $add['data-pg-file-box'] = '{{__field_file_box}}';
+            $described = trim((string)pg_sw_form_attr($node, 'aria-describedby'));
+            if (strpos($described, '^^__field_id^^-takes') === false) $described = trim($described . ' ^^__field_id^^-takes');
+            $add['aria-describedby'] = $described;
+            $managed['data-pg-file-box'] = 1;
+            $managed['aria-describedby'] = 1;
         } elseif ($tag === 'input') {
             $add = array('type' => '^^__field_type^^', 'value' => '^^__field_value^^', 'maxlength' => '{{__field_maxlength}}');
         } elseif ($tag === 'textarea') {
@@ -552,6 +596,54 @@ function pg_sw_cart_form_restore(&$loop)
             $loop['children'][] = pg_sw_part_cart_form_control($kind);
         }
     }
+    if (!pg_sw_cart_form_takes($loop)) pg_sw_cart_form_add_takes($loop);
+}
+
+// Gives the line of an upload's types and size under $node the id its box
+// names in aria-describedby; false when the design has none. The line is
+// the design's: its look, its place, and whether it shows.
+function pg_sw_cart_form_takes(&$node)
+{
+    if (!is_array($node)) return false;
+    if (isset($node['props']['_bindings']['text']) && $node['props']['_bindings']['text'] === '__field_file_takes') {
+        $node['props']['id'] = '^^__field_id^^-takes';
+        return true;
+    }
+    if (empty($node['children']) || !is_array($node['children'])) return false;
+    foreach ($node['children'] as &$child) {
+        if (pg_sw_cart_form_takes($child)) return true;
+    }
+    unset($child);
+    return false;
+}
+
+// Puts the line after the upload box of a design drawn before the line was,
+// after the input group or floating label the box stands in. Returns '' for
+// a part without the box, 'done', or 'after' while the line is still to
+// come after $node.
+function pg_sw_cart_form_add_takes(&$node)
+{
+    if (!is_array($node)) return '';
+    if (isset($node['props']['_bindings']['value']) && $node['props']['_bindings']['value'] === 'form_field_file') return 'after';
+    if (empty($node['children']) || !is_array($node['children'])) return '';
+    foreach (array_keys($node['children']) as $at => $key) {
+        $found = pg_sw_cart_form_add_takes($node['children'][$key]);
+        if ($found === '') continue;
+        if ($found === 'after' && !preg_match('/(^|\s)(input-group|form-floating)(\s|$)/', (string)($node['props']['cssClass'] ?? ''))) {
+            $line = pg_sw_part_cart_form_takes();
+            $line['props']['id'] = '^^__field_id^^-takes';
+            array_splice($node['children'], $at + 1, 0, array($line));
+            return 'done';
+        }
+        return $found;
+    }
+    return '';
+}
+
+// The line under an upload's box: the types and the largest size it takes.
+function pg_sw_part_cart_form_takes()
+{
+    return pg_sw_part_el('div', 'form-text pg-file-box-line', 'Accepted files', pg_sw_part_value('__field_file_takes', 'PDF, JPG or PNG, up to 10 MB', 'not_empty'));
 }
 
 // Whether a node under $node is the control of the field kind $kind: a
@@ -623,6 +715,7 @@ function pg_sw_part_cart_item_form($cfg = array())
             pg_sw_part_el('span', 'text-danger', 'Required mark', array_merge(array('text' => '*'), pg_sw_part_when('__field_required', 'not_empty'))),
         )),
     ), $controls, array(
+        pg_sw_part_cart_form_takes(),
         pg_sw_part_el('div', 'invalid-feedback d-block', 'Message', $error),
         pg_sw_part_el('div', 'form-text small pg-cart-item-file', 'Current file', $file, array(
             pg_sw_part_el('img', 'pg-cart-item-file-preview d-block rounded border mb-1', 'Preview', $preview),

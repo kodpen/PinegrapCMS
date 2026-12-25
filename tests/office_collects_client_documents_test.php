@@ -109,14 +109,14 @@ function test_client_documents_finished_draft_is_told_as_a_sent_form()
 	$actions = substr($list, (int) strpos($list, 'function pg_submitted_form_completed_actions('));
 	$actions = substr($actions, 0, (int) strpos($actions, "\n}\n"));
 
-	pg_assert_true(preg_match('/if \(pg_send_custom_form_notifications\([^;]*?\)\) \{\s*pg_announce\(\'form\.submitted\'/', $actions) === 1, 'announced where its e-mails are sent, and only there');
+	pg_assert_true(preg_match('/\$sent = [^;]*pg_send_custom_form_notifications\([^;]*;\s*if \(\$sent\) \{\s*pg_announce\(\'form\.submitted\'/', $actions) === 1, 'announced where its e-mails are sent, and only there');
 
 	foreach (array("'id'", "'form_id'", "'form_name'", "'reference_code'", "'contact_id'") as $key) {
 		pg_assert_contains($key, $actions, 'the payload of a sent form');
 	}
 
 	$save = file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
-	$done = substr($save, (int) strpos($save, 'if ($completed_now) {'), 1200);
+	$done = substr($save, (int) strpos($save, 'if ($completed_now) {'), 1400);
 	pg_assert_true(preg_match('/if \(!\$submitted_forms_manager\) \{\s*create_notification\(array\(\'action\' => \'form_submited\'/', $done) === 1, 'a bell row when the sender finishes it, none for staff');
 }
 

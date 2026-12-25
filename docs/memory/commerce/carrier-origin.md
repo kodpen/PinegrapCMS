@@ -19,8 +19,8 @@ module: carrier_api
 - Owner: a warning with a link to the address on the Shipping card of Site Settings > Ecommerce and on the carrier's page of Connections, while the carrier is connected (`pg_carrier_origin_notice()`).
 - Site Log: one line a carrier, not one a checkout. `data/temp/carrier_origin.json` keeps what was told; the line comes again after the address was given in between, or when another part is missing.
 
-## What was left?
-- UPS for a shop outside the United States: the request, the service codes and the currency of the answer would all have to follow the country.
+## What of a shop outside the United States?
+- UPS's and USPS's built-in rates stay for parcels sent from the United States; what such a shop reads and uses, and a rate in another currency: [[carrier-rates-united-states]].
 
 Tests: `tests/carrier_origin_test.php`.
 

@@ -330,6 +330,23 @@ function test_privacy_export_conditions()
 	pg_assert_same(array(2, 5), _pg_privacy_export_column(array(array('id' => '5'), array('id' => '2'), array('id' => '0'), array()), 'id'), 'column ids');
 }
 
+// A line that waits for its order's payment has no day of access yet; the mark
+// the software keeps in its place is not the person's data. Any other line is
+// written as it is stored.
+function test_privacy_export_order_lines_say_no_mark()
+{
+	$db = new PDO('sqlite::memory:');
+	$db->exec('CREATE TABLE order_items (id INT, order_id INT, access_from TEXT, quantity INT)');
+	$db->exec("INSERT INTO order_items VALUES (1, 7, '" . PG_ACCESS_WAITS_PAYMENT . "', 1), (2, 7, '" . PG_ACCESS_WAITS_PAYMENT_CARDS_SENT . "', 1),
+		(3, 7, '2026-11-03', 2), (4, 7, NULL, 1), (5, 8, '2026-11-04', 1)");
+
+	$rows = $db->query(_pg_privacy_export_order_items_sql('order_id IN (7)', true))->fetchAll(PDO::FETCH_ASSOC);
+
+	pg_assert_same(array(null, null, '2026-11-03', null), array_column($rows, 'access_from'));
+	pg_assert_same(array('id', 'order_id', 'access_from', 'quantity'), array_keys($rows[0]), 'the same columns');
+	pg_assert_false(strpos(_pg_privacy_export_order_items_sql('order_id IN (7)', false), 'access_from') !== false, 'before the upgrade');
+}
+
 // The summary escapes what the records hold and lists every section.
 function test_privacy_export_summary_html()
 {

@@ -1008,11 +1008,7 @@ function pg_stock_move_list_source($user, $params)
 
     $state = pg_list_state('view_stock_moves', pg_list_table_sort_columns(pg_list_table_columns($columns)), array('sort' => 'created', 'order' => 'desc'));
     $labels = pg_stock_move_reason_labels();
-    $names = array();
-
-    foreach ($locations as $location) {
-        $names[(int) $location['id']] = (string) $location['name'];
-    }
+    $names = pg_stock_move_location_names($locations);
 
     return pg_list_table_source(array(
         'list' => 'view_stock_moves',
@@ -1142,12 +1138,30 @@ function pg_stock_move_ref_cell($ref, array $refs)
 }
 
 /**
+ * The locations' names as the history writes them: one closed to sale says
+ * so, as its units are in no total. Pure but for the word.
+ *
+ * @param array $locations pg_stock_locations()
+ * @return array location id => plain text
+ */
+function pg_stock_move_location_names(array $locations)
+{
+    $names = array();
+
+    foreach ($locations as $location) {
+        $names[(int) $location['id']] = (string) $location['name'] . (pg_stock_location_is_closed($location) ? ' (' . lang('Closed to sale') . ')' : '');
+    }
+
+    return $names;
+}
+
+/**
  * One line of the history. The date, the change and the quantity after
  * carry their values for "Export this view to Excel".
  *
  * @param array $record a record of pg_stock_move_list_source()'s read
  * @param array $labels pg_stock_move_reason_labels()
- * @param array $names  location id => name
+ * @param array $names  pg_stock_move_location_names()
  * @param array $refs   pg_stock_move_refs()
  * @return array array('id', 'class', 'cells')
  */
@@ -1204,20 +1218,14 @@ function pg_stock_product_moves_card($product_id)
         return '';
     }
 
-    $names = array();
-    $labels_of = array();
-
-    foreach (pg_stock_locations() as $location) {
-        $names[(int) $location['id']] = (string) $location['name'];
-        $labels_of[(int) $location['id']] = (string) $location['name'] . (pg_stock_location_is_closed($location) ? ' (' . lang('Closed to sale') . ')' : '');
-    }
+    $names = pg_stock_move_location_names(pg_stock_locations());
 
     $labels = pg_stock_move_reason_labels();
     $rows = '';
     $stock = '';
 
     foreach (pg_stock_rows($product_id) as $location_id => $quantity) {
-        $stock .= '<li class="d-flex justify-content-between gap-3"><span class="text-break">' . h(isset($labels_of[$location_id]) ? $labels_of[$location_id] : '#' . $location_id) . '</span><span>' . (int) $quantity . '</span></li>';
+        $stock .= '<li class="d-flex justify-content-between gap-3"><span class="text-break">' . h(isset($names[$location_id]) ? $names[$location_id] : '#' . $location_id) . '</span><span>' . (int) $quantity . '</span></li>';
     }
 
     $moves = db_items(

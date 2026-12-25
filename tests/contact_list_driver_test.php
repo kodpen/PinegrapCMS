@@ -72,7 +72,7 @@ function test_contact_list_duplicates_columns()
 {
 	$columns = pg_contact_list_columns('all_duplicate_contacts', false);
 
-	pg_assert_same(array('picture', 'email', 'first_name', 'last_name', 'company', 'address', 'business_phone', 'home_phone', 'mobile_phone', 'user', 'groups', 'last_modified', 'actions'), array_keys($columns), 'the duplicates view always shows the groups');
+	pg_assert_same(array('picture', 'email', 'same', 'first_name', 'last_name', 'company', 'address', 'business_phone', 'home_phone', 'mobile_phone', 'user', 'groups', 'last_modified', 'actions'), array_keys($columns), 'the duplicates view always shows the groups');
 }
 
 function test_contact_list_sort_columns_match_the_old_codes()

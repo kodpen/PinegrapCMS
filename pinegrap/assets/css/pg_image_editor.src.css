@@ -7950,6 +7950,12 @@ button.pgie-sndfile:hover {
   background: color-mix(in srgb, var(--pgie-ink) 8%, transparent);
 }
 
+/* Where a sent note's mark stood: looked at, not taken hold of. */
+.pgie .pgie-notefade {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
 /* The bar at the stage's bottom middle, placed by the script. */
 .pgie-notewrap {
   position: absolute;
@@ -8156,6 +8162,31 @@ button.pgie-sndfile:hover {
   gap: 8px;
 }
 
+/* A sent note is a press too: its row, a little past the words. */
+.pgie .pgie-notewent {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+  margin: -3px -6px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.pgie .pgie-notewent:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+
+.pgie .pgie-notewent[aria-pressed="true"] {
+  background: color-mix(in srgb, currentColor 18%, transparent);
+}
+
 .pgie-notesent .pgie-noten {
   background: color-mix(in srgb, currentColor 18%, transparent);
   color: inherit;
@@ -8174,6 +8205,7 @@ button.pgie-sndfile:hover {
   }
 
   .pgie .pgie-noteshow,
+  .pgie .pgie-notewent,
   .pgie .pgie-notebox .pgie-btn {
     min-width: 56px;
     min-height: 44px;

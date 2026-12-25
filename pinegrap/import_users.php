@@ -17,8 +17,9 @@
  */
 
 
-ini_set('max_execution_time', '9999');
 include('init.php');
+
+pg_ini_set('max_execution_time', '9999');
 
 // A file over post_max_size empties the whole request; say so instead of
 // drawing the form again as if nothing had been sent.

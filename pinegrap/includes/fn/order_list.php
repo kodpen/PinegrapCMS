@@ -32,6 +32,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // Which card orders wait for the store to charge them; every reader of the
 // payment state asks it.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/card_charge.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale.php');
 
 /**
  * The columns a contact's orders list reads (view_orders_for_contact.php):
@@ -1035,6 +1036,8 @@ function pg_order_list_row_states(array $rows, $paid_known, $today)
 
     $addresses = pg_order_addresses_refunded($addresses);
     $parts = $paid_known ? pg_order_part_payments($rows) : array();
+    // A counter sale has no payment method: its receipts say what was paid.
+    $received = pg_counter_sale_received($ids);
     $states = array();
 
     foreach ($rows as $row) {
@@ -1048,8 +1051,11 @@ function pg_order_list_row_states(array $rows, $paid_known, $today)
 
         $row['part_payment'] = $parts[$id] ?? null;
         $pills = pg_order_view_states($row, $addresses[$id] ?? array(), $today);
+        $owed = (isset($received[$id]) && ((string) $row['status'] !== 'incomplete'))
+            ? pg_counter_sale_payment_pill($received[$id], (int) $row['total'], (string) $row['status'])
+            : null;
         $states[$id] = array(
-            'payment' => $pills['payment'],
+            'payment' => ($owed !== null) ? $owed : $pills['payment'],
             'shipping' => $pills['shipping'],
             'items' => $first_lines[$id] ?? null,
         );

@@ -1724,8 +1724,8 @@ function pg_privacy_erase_scope(array $found)
     if ($scope['emails'] && pg_schema_has('record_revisions', 'source')) {
         $likes = array();
 
-        foreach (pg_record_revision_value_patterns($scope['emails']) as $pattern) {
-            $likes[] = "values_json LIKE '" . e($pattern) . "'";
+        foreach (pg_record_revision_value_patterns(pg_email_spellings($scope['emails'])) as $pattern) {
+            $likes[] = "CAST(LOWER(values_json) AS BINARY) LIKE CAST('" . e($pattern) . "' AS BINARY)";
         }
 
         if ($likes) {
@@ -2009,7 +2009,7 @@ function _pg_privacy_erase_document_mail_rows(array $scope)
     $own = $own ? '(' . implode(' OR ', $own) . ')' : '(1 = 0)';
     $where = array($own);
 
-    foreach ($scope['plain_emails'] as $email) {
+    foreach (pg_email_spellings($scope['plain_emails']) as $email) {
         $where[] = "(LOCATE('" . e($email) . "', to_address) > 0)";
     }
 
@@ -3878,7 +3878,7 @@ function _pg_privacy_erase_shared_emails(array $emails, array $scope)
         $own = _pg_privacy_export_in($source[2], $scope[$source[3]]);
         $holds = array();
 
-        foreach ($emails as $email) {
+        foreach (pg_email_spellings($emails) as $email) {
             $holds[] = "(LOCATE('" . e($email) . "', " . $source[1] . ") > 0)";
         }
 

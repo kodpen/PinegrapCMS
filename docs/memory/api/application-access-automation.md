@@ -9,7 +9,7 @@ description: Application Access for automation platforms: the "Automation platfo
 - Nothing about the choice is stored: the application is an integration like any other. The posted `start`, checked against the cards, sets the kind and adds the note to step 3 that follows (`api_new_credentials['automation']`).
 
 ## What does step 3 show for it?
-- Step 3 (made or rotated) shows the site address (the API found from it through `/.well-known/pinegrap.json`), the key, the secret and the one token, each with Copy; the note "An automation platform asks for these three values…" only after the automation starting point.
+- Step 3 shows the one token, then the fold with the site address (`/.well-known/pinegrap.json`), the key and the secret, each with Copy; the fold is open and has the note "An automation platform asks for these three values…" only after the automation starting point.
 
 ## How does "New subscription" make a subscription?
 - Events tab › New subscription: the address (textarea, 500 characters), the events as a searchable list, each with its area pill (`api_app_event_area()`: the name's first segment, order.* Orders; a module's event its module) and catalogue line (`lang()`), chosen ones as chips posting `hook_events[]`, at most 20; the count "n / 50" beside the tab's line. Posts `api_action=webhook_create` through the window's form.

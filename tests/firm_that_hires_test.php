@@ -77,7 +77,7 @@ function test_firm_hires_moved_booking_promises_only_a_mail_that_was_made()
 	pg_assert_contains('is on its way', $mailed);
 	pg_assert_contains('Your booking has been moved.', $alone);
 	pg_assert_false(strpos($alone, 'e-mail'), 'no mail is named');
-	pg_assert_contains('Keep the address of this page', $alone);
+	pg_assert_contains('The link you have opens it as before', $alone);
 
 	$page = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/booking_manage.php');
 	pg_assert_contains("pg_booking_manage_moved_text(pg_booking_message_mailed(\$bm_id, 'rescheduled', (int) \$bm_row['updated_at']))", $page);

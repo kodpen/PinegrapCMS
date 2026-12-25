@@ -4,7 +4,7 @@ description: Who writes consent_log rows: own e-mail and SMS marketing answers (
 ---
 
 ## What is recorded?
-- A person's own answer to a marketing question they were shown (PR #1581). Staff, API, import, Workspace, job, marketplace writers add none; a spam complaint does (`mail-bounces.md`), and so does the switch of Import Contacts and Import Users (`contact-import-opt-in.md`, `import-users-opt-in.md`) and a shop import whose file has the consent column (`platform/import-shopify.md`).
+- A person's own answer to a marketing question they were shown (PR #1581). Staff, API, import, Workspace, job, marketplace writers add none; a spam complaint does (`mail-bounces.md`), and so does the switch of Import Contacts and Import Users (`contact-import-opt-in.md`, `import-users-opt-in.md`) and a shop import whose file has the consent column (`platform/import-shopify.md`; SMS `platform/import-sms-consent.md`).
 - Channel `email`: purpose `marketing` for `contacts.opt_in`, `group:<id>` for a list's `opt_in` row. Channel `sms`, `marketing`: the SMS box, the log being its only record (`sms-consent-box.md`).
 
 ## When is a row written?

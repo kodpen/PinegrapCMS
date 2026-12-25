@@ -623,5 +623,12 @@ function pg_privacy_transfers_live($site_country)
 
     $transfers['photo_route'] = pg_photo_route_transfer();
 
+    // The 3D drawings, while the site offers them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d.php');
+
+    if (pg_drawing_3d_offered()) {
+        $transfers['drawing_3d'] = pg_drawing_3d_transfer();
+    }
+
     return $transfers;
 }

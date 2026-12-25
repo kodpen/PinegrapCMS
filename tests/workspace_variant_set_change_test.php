@@ -60,7 +60,7 @@ function test_workspace_variant_set_kind_in_the_catalogue()
 	$types = pg_test_ws_change_types();
 
 	pg_assert_true(isset($types['variant_set']), 'variant_set is a kind of change');
-	pg_assert_same(array('create'), $types['variant_set']['actions'], 'only added');
+	pg_assert_same(array('create', 'update'), $types['variant_set']['actions'], 'added, and its variants changed');
 	pg_assert_same('ecommerce', $types['variant_set']['right'], 'with the shop right');
 	pg_assert_same('product_group', $types['variant_set']['tag'], 'tagged as the group it makes');
 	pg_assert_same('product_groups', $types['variant_set']['table'], 'in the groups table');
@@ -280,7 +280,7 @@ function test_workspace_variant_set_is_checked_and_written_by_the_set_writer()
 	pg_assert_contains('pg_audit_record(', $writer, 'a line per product in the audit trail');
 	pg_assert_false(stripos($writer, 'INSERT') !== false, 'no row written by hand');
 
-	pg_assert_contains("case 'variant_set':\n            return ws_change_variant_set_refusal(\$viewer, \$values);",
+	pg_assert_contains(": ws_change_variant_set_refusal(\$viewer, \$values);",
 		workspace_variant_set_change_test_source('ws_change_check'), 'asked at proposal and at apply');
 }
 
@@ -300,9 +300,12 @@ function test_workspace_variant_set_card_draws_the_matrix()
 {
 	$map = workspace_variant_set_change_test_source('ws_changes_map');
 
-	pg_assert_contains('ws_change_variant_set_labels($plan)', $map, 'the matrix of the proposed values');
-	pg_assert_contains("'price' => ws_money_out(\$variant['price'])", $map, 'prices shown from minor units');
-	pg_assert_contains('pg_variant_whole_new_lines($plan)', $map, 'what is made with the set is told');
+	$rows = workspace_variant_set_change_test_source('ws_change_vs_card_rows', 'change_variant_set.php');
+
+	pg_assert_contains('ws_change_vs_card_rows($action, ', $map, 'the rows of a new set and of a change of one');
+	pg_assert_contains('ws_change_variant_set_labels($plan)', $rows, 'the matrix of the proposed values');
+	pg_assert_contains('pg_variant_whole_new_lines($plan)', $rows, 'what is made with the set is told');
+	pg_assert_contains("ws_money_out(\$variant['price'])", workspace_variant_set_change_test_source('ws_change_vs_matrix_item', 'change_variant_set.php'), 'prices shown from minor units');
 	pg_assert_contains("if (\$field[0] === 'price_rules') {\n                continue;", $map, 'the rules shown in the prices');
 
 	$script = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
