@@ -138,7 +138,7 @@ foreach (array('ws_ai_task_present', 'ws_ai_author_words', 'ws_ai_text', 'ws_ai_
 	eval($code[0]);
 }
 
-foreach (array('pg_design_ai_is_design_request', 'pg_design_ai_is_site_request') as $function) {
+foreach (array('pg_design_ai_user_may', 'pg_design_ai_is_design_request', 'pg_design_ai_is_site_request') as $function) {
 	preg_match('/^function ' . $function . '\(.*?^}$/ms', file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_ai.php'), $code);
 	eval($code[0]);
 }

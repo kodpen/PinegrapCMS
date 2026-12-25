@@ -86,6 +86,18 @@ function test_workspace_answers_record_names_choices()
 	pg_assert_contains('ws_change_reader_scopes()', pg_test_function_source('ws_api_flow_choices_get'), 'the route asks who reads');
 }
 
+// A choice left out of the list stays in a flow that holds it: a save reads
+// the graph alone.
+function test_workspace_answers_record_names_flow_keeps_its_choice()
+{
+	foreach (array(array('event' => 'form.submitted', 'page_id' => 4), array('event' => 'contact_group.joined', 'status' => '5')) as $config) {
+		$graph = array('nodes' => array(array('id' => 'start', 'kind' => 'event', 'config' => $config), array('id' => 'end', 'kind' => 'end')), 'edges' => array(array('from' => 'start', 'to' => 'end', 'on' => 'next')));
+		$kept = ws_flow_graph_normalize(ws_flow_graph_normalize($graph))['nodes'][0]['config'];
+
+		pg_assert_same($config, array_intersect_key($kept, $config), $config['event']);
+	}
+}
+
 // A start's filter offers fixed words, or a kind of record of the list.
 function test_workspace_answers_record_names_every_filter()
 {
