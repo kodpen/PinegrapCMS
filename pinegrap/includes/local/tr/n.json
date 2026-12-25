@@ -4241,6 +4241,7 @@
     "Nothing was changed: the Filter of a Data widget on the site does not fit the new type.": "Hiçbir şey değişmedi: sitedeki bir Veri bileşeninin Filtresi yeni türe uymuyor.",
     "Nothing was changed: the campaign is no longer paused.": "Hiçbir şey değişmedi: kampanya artık duraklatılmış değil.",
     "Nothing was changed: the element is no longer as it was checked.": "Hiçbir şey değişmedi: öğe denetlendiği gibi değil artık.",
+    "Nothing was changed: the invoice is no longer waiting for a counter payment to be recorded.": "Hiçbir şey değişmedi: bu fatura artık kaydedilecek bir kasa ödemesi beklemiyor.",
     "Nothing was changed: what some flows typed for the column does not fit the new type.": "Hiçbir şey değişmedi: bazı akışlarda sütun için yazılanlar yeni türe uymuyor.",
     "Nothing was changed: {var:1} is no longer in use here, so this link has nothing left to move to {var:2}.": "Hiçbir şey değiştirilmedi: {var:1} artık burada kullanılmıyor, bu yüzden bu bağlantının {var:2} adresine taşıyacağı bir şey kalmadı.",
     "Nothing was charged when the order was placed. Your card ending in {var:1} was saved.": "Sipariş verilirken ödeme alınmadı. Sonu {var:1} olan kartınız kaydedildi.",

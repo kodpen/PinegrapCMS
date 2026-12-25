@@ -1999,6 +1999,7 @@
     "Its box changed and it was not edited.": "Kutusu değişti ve kendisi düzenlenmedi.",
     "Its box was deleted in the sketch; what was written in it goes with it.": "Kutusu çizimden silindi; içine yazılanlar da onunla gider.",
     "Its busiest hour made {var:1} campaigns; a flow starts at most {var:2} runs an hour.": "En yoğun saatinde {var:1} kampanya oluşturdu; bir akış saatte en çok {var:2} çalıştırma başlatır.",
+    "Its buyer can be sent overdue reminders again.": "Alıcısına yeniden gecikme hatırlatması gönderilebilir.",
     "Its carrier label service is not switched on or cannot cancel a label. Cancel it at the service.": "Kargo etiketi servisi açık değil ya da etiket iptal edemiyor. Etiketi servisin kendisinde iptal edin.",
     "Its chat API address is missing.": "Sohbet API adresi eksik.",
     "Its classic style is gone or is a design now.": "Klasik stili silinmiş ya da artık bir tasarım.",

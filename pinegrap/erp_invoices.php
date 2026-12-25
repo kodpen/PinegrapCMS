@@ -191,6 +191,24 @@ if ($_POST && $edoc_bulk && in_array((string) ($_POST['erp_action'] ?? ''), arra
     go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $self_url);
 }
 
+// "The money was not taken" on a row of "Counter payments to record": the
+// right that records the payment also takes the cashier's word back.
+$can_record_counter = erp_can_record_receipt();
+
+if ($_POST && ((string) ($_POST['erp_action'] ?? '') === 'counter_not_taken')) {
+    validate_token_field();
+
+    if (!$can_record_counter) {
+        $liveform->mark_error('_error', lang('Access denied.'));
+    } elseif (erp_counter_payment_not_taken(is_scalar($_POST['counter_invoice_id'] ?? null) ? (int) $_POST['counter_invoice_id'] : 0)) {
+        $liveform->add_notice(lang('The invoice is owed again: the money was not taken at the counter.'));
+    } else {
+        $liveform->mark_error('_error', lang('Nothing was changed: the invoice is no longer waiting for a counter payment to be recorded.'));
+    }
+
+    go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $self_url);
+}
+
 // A due-date view narrows the register to the documents the aging helpers
 // pick out, so the list, the aging report and the dashboard agree to the
 // document. Everything in the address is checked against the values the
@@ -483,6 +501,16 @@ foreach ($invoices as $invoice) {
         }
     }
 
+    $output_counter_actions = '';
+
+    if (($filter === 'counter_paid') && $can_record_counter) {
+        $output_counter_actions = '<a class="btn btn-sm btn-text theme-secondary" href="add_erp_receipt.php?direction=collection&amp;invoice_id=' . $id . '" title="' . h(erp_record_receipt_label('sales')) . '" aria-label="' . h(erp_record_receipt_label('sales')) . '"><i class="bi bi-cash-coin" aria-hidden="true"></i></a>'
+            . (((int) $invoice['paid_total'] === 0)
+                ? '<button type="submit" form="erp_counter_not_taken" name="counter_invoice_id" value="' . $id . '" class="btn btn-sm btn-text theme-warning" title="' . h(lang('The money was not taken')) . '" aria-label="' . h(lang('The money was not taken')) . '" data-confirm-content="'
+                    . h(lang(array('string' => 'Was no money taken at the counter for invoice {var:1}? The amount is owed again, and overdue reminders can go out for it. Access the sale opened stays open.', 'vars' => array((string) $invoice['full_number'])))) . '"><i class="bi bi-x-circle" aria-hidden="true"></i></button>'
+                : '');
+    }
+
     $list_rows[] = array(
         'id' => $id,
         'cells' => erp_list_export_invoice(array(
@@ -501,7 +529,7 @@ foreach ($invoices as $invoice) {
                 . ($is_foreign ? '<div class="fg-secondary small fw-normal">' . h(erp_money_out((int) $invoice['grand_total_base'])) . '</div>' : ''),
                 'align-middle fw-bold', array('data-pg-sort-value' => (int) $invoice['grand_total_base'])),
             'outstanding' => pg_list_cell(h(erp_money_out_currency($open, $currency)), 'align-middle ' . (($open > 0) ? 'fg-danger' : 'fg-secondary'), array('data-pg-sort-value' => $open)),
-            'actions' => pg_list_cell(erp_drawer_button($id)),
+            'actions' => pg_list_cell($output_counter_actions . erp_drawer_button($id)),
         ), $invoice, $open, $money_typed),
     );
 }
@@ -674,7 +702,8 @@ pg_page_shell([
             <div class="card my-7">
                 ' . pg_list_table_html($list['source'], $list['page'], lang('Invoices'), $output_bulk_menu) . $output_cap_note . $output_on_road . '
             </div>
-            ' . ($edoc_bulk ? '</form>' : '') . '
+            ' . ($edoc_bulk ? '</form>' : '') . ((($filter === 'counter_paid') && $can_record_counter) ? '
+            <form id="erp_counter_not_taken" method="post" action="' . h($self_url) . '">' . get_token_field() . '<input type="hidden" name="erp_action" value="counter_not_taken"></form>' : '') . '
         </div>
     </div>
 </main>

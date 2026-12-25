@@ -1065,6 +1065,7 @@
     "Payment term": "Vade",
     "Payment term (days)": "Vade (gün)",
     "Payment term must be a whole number of days, 0 to 3650.": "Vade 0 ile 3650 arasında tam gün olmalıdır.",
+    "Payment to record": "Kaydedilecek ödeme",
     "Payment was found to be risky and rejected.": "Ödeme riskli bulundu ve reddedildi.",
     "Payment {var:1} already belongs to another order or renewal. Nothing was written.": "{var:1} numaralı ödeme zaten başka bir siparişe ya da yenilemeye ait. Hiçbir şey kaydedilmedi.",
     "Payment {var:1} was given back, so it does not pay this renewal. Nothing was written.": "{var:1} numaralı ödeme iade edilmiş, bu yenilemeyi karşılamıyor. Hiçbir şey kaydedilmedi.",

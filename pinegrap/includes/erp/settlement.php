@@ -414,14 +414,15 @@ function erp_invoice_refresh_paid($invoice_id)
  * applies, so a confirmation can name them before anything is written.
  *
  * @param int $account_txn_id
- * @return array settlement id => array('id' => order id, 'order_number' => string)
+ * @return array settlement id => array('id' => order id, 'order_number' => string,
+ *               and 'counter_sale' => true for one)
  */
 function erp_txn_orders_to_wait($account_txn_id)
 {
     $orders = array();
 
     foreach ((array) db_items("SELECT s.id, s.amount, i.id AS invoice_id, i.status, i.grand_total, i.paid_total,
-            o.id AS order_id, o.order_number
+            o.id AS order_id, o.order_number, o.type AS order_type
         FROM erp_settlements s
         INNER JOIN erp_invoices i ON s.invoice_id = i.id
         INNER JOIN orders o ON i.order_id = o.id
@@ -435,7 +436,8 @@ function erp_txn_orders_to_wait($account_txn_id)
         $status = erp_invoice_paid_status((int) $row['paid_total'] - (int) $row['amount'], $due);
 
         if (erp_invoice_stops_being_paid((string) $row['status'], $status, $due)) {
-            $orders[(int) $row['id']] = array('id' => (int) $row['order_id'], 'order_number' => (string) $row['order_number']);
+            $orders[(int) $row['id']] = array('id' => (int) $row['order_id'], 'order_number' => (string) $row['order_number'])
+                + (((string) $row['order_type'] === 'local') ? array('counter_sale' => true) : array());
         }
     }
 
@@ -493,9 +495,58 @@ function erp_orders_waiting_text(array $orders, $done, $can_open = null)
             : lang(array('string' => 'Orders {var:1} wait for their payment again.', 'vars' => $vars));
     }
 
-    return (count($numbers) === 1)
+    // No reminder went out for a sale paid at the till.
+    $reminded = array_filter(array_column($orders, 'counter_sale')) ? ' ' . lang('Its buyer can be sent overdue reminders again.') : '';
+
+    return ((count($numbers) === 1)
         ? lang(array('string' => 'Order {var:1} is marked paid and will wait for its payment again.', 'vars' => $vars))
-        : lang(array('string' => 'Orders {var:1} are marked paid and will wait for their payment again.', 'vars' => $vars));
+        : lang(array('string' => 'Orders {var:1} are marked paid and will wait for their payment again.', 'vars' => $vars))) . $reminded;
+}
+
+/**
+ * "The money was not taken": a counter sale whose cashier pressed "Paid now"
+ * by mistake is owed again. It has no receipt to cancel, so orders.paid_at
+ * goes back to 0 here, only while the invoice is open and no money stands on
+ * it. The invoice is locked first, so a receipt being recorded at the same
+ * moment either stands already or finds the sale owed.
+ *
+ * @param int $invoice_id
+ * @return bool whether this call put it back; a second one changes nothing
+ */
+function erp_counter_payment_not_taken($invoice_id)
+{
+    $invoice_id = (int) $invoice_id;
+    $sale = db_item("SELECT o.id, o.order_number FROM erp_invoices i INNER JOIN orders o ON o.erp_invoice_id = i.id
+        WHERE i.id = '" . $invoice_id . "' AND o.type = 'local' LIMIT 1");
+
+    if (!is_array($sale) || !erp_tx_begin()) {
+        return false;
+    }
+
+    $order_id = (int) $sale['id'];
+    $before = pg_audit_fetch('orders', $order_id);
+    $done = erp_lock_rows('erp_invoices', array($invoice_id))
+        && (erp_query("UPDATE orders SET paid_at = 0, " . pg_order_touch_sql() . "
+            WHERE id = '" . $order_id . "' AND type = 'local' AND paid_at > 0
+                AND EXISTS (SELECT 1 FROM erp_invoices i WHERE i.id = '" . $invoice_id . "' AND i.status = 'issued')
+                AND NOT EXISTS (SELECT 1 FROM erp_settlements s WHERE s.invoice_id = '" . $invoice_id . "')") !== false)
+        && (mysqli_affected_rows(db::$con) === 1)
+        // The payment date the sale gave its invoice goes with it.
+        && erp_invoice_refresh_paid($invoice_id);
+
+    if (!$done || !erp_tx_commit()) {
+        erp_tx_rollback();
+
+        return false;
+    }
+
+    log_activity(pg_log_lang(array(
+        'string' => 'Order (#{var:1}) waits for its payment: the money was not taken at the counter.',
+        'vars' => array((string) $sale['order_number']),
+    )), $_SESSION['sessionusername'] ?? '');
+    pg_audit_record('update', 'orders', $order_id, $before);
+
+    return true;
 }
 
 /**

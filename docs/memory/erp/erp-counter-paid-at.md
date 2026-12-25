@@ -19,14 +19,16 @@ module: local_order
 
 ## Where does the manager find them?
 - Invoices, the due date filter, "Counter payments to record" (`filter=counter_paid`, `erp_counter_payments_to_record()`): counter sale, stamped, invoice still open.
+- "The money was not taken" on its row (the right that records a receipt, a question first) puts a cashier's wrong press right: `erp_counter_payment_not_taken()` sets `paid_at` to 0 while the invoice is open and no money stands on it, asked again under the invoice's lock, with a Site Log line and an audit line. Access the sale opened stays.
 - Recording the money sends the buyer no "payment received" mail (`pg_order_paid_mail_send()`).
 
 ## What when the receipt is cancelled or a cheque bounces?
-- The invoice stops being paid and `paid_at` goes back to 0, as for a bank transfer (`pg_order_unmark_paid_sql()`): the amount is owed again and reminded. The window that asks first names the order (`erp_txn_orders_to_wait()`).
+- The invoice stops being paid and `paid_at` goes back to 0, as for a bank transfer (`pg_order_unmark_paid_sql()`): the amount is owed again and reminded. The window that asks first names the order and says reminders can go out again (`erp_txn_orders_to_wait()`, `erp_orders_waiting_text()`).
 
 ## What else reads it?
 - The limit for cancelling unpaid bank transfers leaves counter sales out (`pg_transfer_cancel_first_payment_sql()`).
-- The API's order gives `payment.paid_at`; the invoice gets its payment date.
+- View Order says "Paid at the counter" with the pill "Payment to record"; the printed order never says "Unpaid"; a cancelled one says the money goes back by hand (`pg_order_view_counter_payment()`).
+- The API's order gives `payment.paid_at` and `payment.to_record` (`pg_counter_sale_to_record_sql()`); the invoice gets its payment date; the buyer's order page shows its "Payment Received" step.
 - Awaiting payment, cancel and refund, exports, bulk payments and reviews ask `payment_method`, which is empty on a counter sale: unchanged.
 
 Tests: `tests/local_sale_payment_test.php`, `tests/erp_order_paid_or_on_road_test.php`, `tests/order_unmark_paid_test.php`.

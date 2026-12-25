@@ -268,6 +268,7 @@
     "Warp": "Bükme",
     "Warp styles": "Bükme stilleri",
     "Warranty": "Garanti",
+    "Was no money taken at the counter for invoice {var:1}? The amount is owed again, and overdue reminders can go out for it. Access the sale opened stays open.": "{var:1} numaralı fatura için kasada para alınmadı mı? Tutar yeniden borç olur ve gecikme hatırlatması gönderilebilir. Satışın açtığı erişim açık kalır.",
     "Was receipt #{var:1} of {var:2}, dated {var:3}, this order's payment? It is tied to the order, and the store credit is taken off the customer's account.": "{var:3} tarihli, {var:2} tutarındaki #{var:1} numaralı tahsilat bu siparişin ödemesi miydi? Tahsilat siparişe bağlanır ve mağaza kredisi müşterinin carisinden düşülür.",
     "Was this answer right?": "Bu yanıt doğru muydu?",
     "Was this guide helpful? Rate it and say what could be clearer. A moderator reads all feedback before it appears.": "Bu rehber işinize yaradı mı? Puan verin ve neyin daha açık olabileceğini yazın. Her geri bildirimi, görünmeden önce bir moderatör okur.",

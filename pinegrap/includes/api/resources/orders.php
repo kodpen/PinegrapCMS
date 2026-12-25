@@ -102,7 +102,11 @@ function api_order_present($row, $items = null, $shipments = null) {
 			// unpaid, as View Order's payment pill tells it.
 			// Both null on a site without the column (2026.4.4).
 			'paid_at'          => array_key_exists('paid_at', $row) ? api_time($row['paid_at']) : null,
-			'awaiting_payment' => array_key_exists('paid_at', $row) ? pg_order_awaiting_payment($row) : null
+			'awaiting_payment' => array_key_exists('paid_at', $row) ? pg_order_awaiting_payment($row) : null,
+			// A counter sale the buyer paid at the till whose money the store
+			// has yet to record on its ERP invoice ("Payment to record" on
+			// View Order); null on a site without the columns.
+			'to_record'        => isset($row['payment_to_record']) ? ((int)$row['payment_to_record'] === 1) : null
 		),
 		'offer_code' => $row['special_offer_code'],
 		// The number of instalments the card was charged in: 1 (or 0 on an
@@ -386,6 +390,16 @@ function api_order_select($present = null, $more = '') {
 	// The charged currency arrives with 2026.11.0; without it every order
 	// is in the base currency.
 	$charged = ($present === null) ? pg_order_charged_ready() : in_array('charged_currency', $present, true);
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale.php');
+
+	$to_record = ($present === null) ? pg_counter_sale_to_record_sql() : '';
+
+	if ($to_record !== '') {
+
+		$state .= $to_record . ' AS payment_to_record, ';
+
+	}
 
 	return "SELECT orders.id, orders.order_number, orders.order_date, orders.last_modified_timestamp, orders.status,
 			" . $state . ($charged ? 'orders.charged_currency, ' : '') . "orders.contact_id,
@@ -2607,7 +2621,8 @@ function api_order_schema() {
 			'paid_with'      => 'string',
 			'provider'       => 'string',
 			'paid_at'          => 'datetime?',
-			'awaiting_payment' => 'boolean?'
+			'awaiting_payment' => 'boolean?',
+			'to_record'        => 'boolean?'
 		),
 		'offer_code' => 'string',
 		'payment_installment' => 'integer',

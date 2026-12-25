@@ -1857,7 +1857,8 @@ function pg_order_view_counter_receipts($invoice_id)
 /**
  * The payment lines of a printed counter sale, the paper its customer takes
  * home: paid, partly paid or unpaid, each payment by its method and what is
- * still to be paid. The till's name is the staff's and stays off the paper.
+ * still to be paid. One paid at the till reads paid, whatever the store has
+ * yet to record. The till's name is the staff's and stays off the paper.
  * Pure but for lang().
  *
  * @param array    $payment  pg_order_view_counter_payment()
@@ -1868,13 +1869,14 @@ function pg_order_view_counter_receipts($invoice_id)
  */
 function pg_order_print_counter_payment(array $payment, array $receipts, $left, callable $money)
 {
-    $output = '<div><strong>' . h(lang(is_array($payment['pill']) ? $payment['pill'][0] : $payment['title'])) . '</strong></div>';
+    $owed = is_array($payment['pill']) && empty($payment['to_record']);
+    $output = '<div><strong>' . h(lang($owed ? $payment['pill'][0] : $payment['title'])) . '</strong></div>';
 
     foreach ($receipts as $receipt) {
         $output .= '<div>' . h(lang(pg_order_view_counter_method($receipt['method']))) . ': ' . $money((int) $receipt['amount']) . '</div>';
     }
 
-    if (((int) $left > 0) && is_array($payment['pill'])) {
+    if (((int) $left > 0) && $owed) {
         $output .= '<div>' . h(lang('Still to be paid')) . ': ' . $money((int) $left) . '</div>';
     }
 
@@ -1896,9 +1898,12 @@ function pg_order_print_counter_payment(array $payment, array $receipts, $left, 
  *   'rounding'  what the receipts stand for less the cash they took
  *   'total'     the order's total, minor units
  *   'cancelled' the order is cancelled
+ *   'paid_now'  the buyer paid in full at the till (orders.paid_at), whether
+ *               its receipt was written or not
  * @return array 'title' lang() argument, 'paid' minor units recorded (null
  *               when nothing records it), 'pill' null or [lang() argument,
- *               tone] for the head, 'note' null or lang() argument
+ *               tone] for the head, 'note' null or lang() argument,
+ *               'to_record' the buyer paid and the store has yet to record it
  */
 function pg_order_view_counter_payment(array $sale)
 {
@@ -1907,12 +1912,15 @@ function pg_order_view_counter_payment(array $sale)
     $total = (int) ($sale['total'] ?? 0);
     $cancelled = !empty($sale['cancelled']);
 
+    $by_hand = array('string' => 'Paid at the counter: give the money back by hand.');
+
     if (!$erp) {
         return array(
             'title' => array('string' => 'Paid at the counter'),
             'paid' => null,
             'pill' => null,
-            'note' => ($cancelled && ($total > 0)) ? array('string' => 'Paid at the counter: give the money back by hand.') : null,
+            'to_record' => false,
+            'note' => ($cancelled && ($total > 0)) ? $by_hand : null,
         );
     }
 
@@ -1923,11 +1931,26 @@ function pg_order_view_counter_payment(array $sale)
         $numbers[] = '#' . (int) ($receipt['id'] ?? 0);
     }
 
+    // The buyer owes nothing: the pill asks the store to record the money.
+    $to_record = !empty($sale['paid_now']) && !$cancelled && ($paid < $total);
+    $record_pill = array(array('string' => 'Payment to record'), 'amber');
+
+    if (($numbers === array()) && !empty($sale['paid_now'])) {
+        return array(
+            'title' => array('string' => 'Paid at the counter'),
+            'paid' => 0,
+            'pill' => $to_record ? $record_pill : null,
+            'to_record' => $to_record,
+            'note' => ($cancelled && ($total > 0)) ? $by_hand : null,
+        );
+    }
+
     if ($numbers === array()) {
         return array(
             'title' => array('string' => 'No payment recorded'),
             'paid' => 0,
             'pill' => (!$cancelled && ($total > 0)) ? array(array('string' => 'Unpaid'), 'amber') : null,
+            'to_record' => false,
             'note' => null,
         );
     }
@@ -1935,7 +1958,8 @@ function pg_order_view_counter_payment(array $sale)
     return array(
         'title' => array('string' => 'Paid at the counter'),
         'paid' => $paid,
-        'pill' => pg_order_view_part_paid_pill($paid, $total, $cancelled),
+        'pill' => $to_record ? $record_pill : pg_order_view_part_paid_pill($paid, $total, $cancelled),
+        'to_record' => $to_record,
         'note' => $cancelled
             ? array(
                 'string' => (count($numbers) === 1)

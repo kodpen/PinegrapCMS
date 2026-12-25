@@ -2639,6 +2639,7 @@
     "Order (#{var:1}) could not be invoiced automatically: {var:2}": "Sipariş (#{var:1}) kendiliğinden faturalanamadı: {var:2}",
     "Order (#{var:1}) waits for its payment again: Payment Received was taken back.": "Sipariş (#{var:1}) yeniden ödemesini bekliyor: Ödeme Alındı işareti geri alındı.",
     "Order (#{var:1}) waits for its payment again: its invoice is no longer paid.": "Sipariş (#{var:1}) yeniden ödemesini bekliyor: faturası artık ödenmiş değil.",
+    "Order (#{var:1}) waits for its payment: the money was not taken at the counter.": "Sipariş (#{var:1}) ödemesini bekliyor: kasada para alınmadı.",
     "Order (#{var:1}) was invoiced automatically once it was paid: {var:2}.": "Sipariş (#{var:1}) ödenince kendiliğinden faturalandı: {var:2}.",
     "Order (#{var:1}) was invoiced automatically once it was shipped: {var:2}.": "Sipariş (#{var:1}) kargoya verilince kendiliğinden faturalandı: {var:2}.",
     "Order (#{var:1}) was marked paid automatically.": "Sipariş (#{var:1}) kendiliğinden ödendi olarak işaretlendi.",
