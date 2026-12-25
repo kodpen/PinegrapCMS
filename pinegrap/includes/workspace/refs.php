@@ -1857,7 +1857,7 @@ function ws_order_ref_customer($row)
         return $company;
     }
 
-    return trim(trim((string) ($row['billing_first_name'] ?? '')) . ' ' . trim((string) ($row['billing_last_name'] ?? '')));
+    return pg_person_name($row['billing_first_name'] ?? '', $row['billing_last_name'] ?? '', $row['billing_country'] ?? '');
 }
 
 /**
@@ -2842,7 +2842,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
                 $where = "1 = 1";
             } else {
                 $where = '(' . ws_ref_search_like_sql($query, array('c.first_name', 'c.last_name', "CONCAT(c.first_name, ' ', c.last_name)", 'c.company'), array('c.email_address'))
-                    . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $query) . ')';
+                    . pg_email_search_or_sql(array('c.email_address'), $query) . pg_phone_search_or_sql(array('c.mobile_phone', 'c.business_phone', 'c.home_phone'), $query) . ')';
             }
 
             $found = pg_cart_quotes_ready()
@@ -2854,7 +2854,7 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
 
         case 'erp_account':
             $found = db_values("SELECT id FROM erp_accounts
-                WHERE (" . ws_ref_search_like_sql($query, array('title'), array('email')) . " OR tax_number LIKE '" . $like . "%'" . pg_phone_search_or_sql(array('phone'), $query) . ")
+                WHERE (" . ws_ref_search_like_sql($query, array('title'), array('email')) . " OR tax_number LIKE '" . $like . "%'" . pg_email_search_or_sql(array('email'), $query) . pg_phone_search_or_sql(array('phone'), $query) . ")
                 ORDER BY (status = 'active') DESC, title LIMIT " . $limit);
             break;
 

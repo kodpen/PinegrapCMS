@@ -145,9 +145,11 @@ $line_contents = function ($item) use ($bundle_contents) {
     return ($contents !== '') ? '<div class="to">' . h($contents) . '</div>' : '';
 };
 
-// Site name from the boot-time config constants (init.php), hostname as a last resort.
-$site_name = '';
-if (defined('ORGANIZATION_NAME')) $site_name = trim((string)ORGANIZATION_NAME);
+// The company as it was on the day of the order; without a name, the site's
+// title, hostname as a last resort.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
+$company = pg_company_at((int)$order['order_date']);
+$site_name = $company['name'];
 if ($site_name === '' && defined('TITLE')) $site_name = trim((string)TITLE);
 if ($site_name === '' && defined('HOSTNAME')) $site_name = (string)HOSTNAME;
 
@@ -168,33 +170,20 @@ $fmt = function ($cents) use ($currency_symbol, $order_charged, $order_own_curre
 
 // Order date — int unix timestamp, same as widget.
 $order_date_ts = (int)$order['order_date'];
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_note.php');
 $order_date_str = $order_date_ts > 0 ? pg_short_time_text($order_date_ts) : '';
 
 // Billing one-liner blocks
-$billing_name = trim((string)$order['billing_first_name'] . ' ' . (string)$order['billing_last_name']);
-$billing_lines = array_filter(array(
-    $billing_name,
-    (string)$order['billing_company'],
-    (string)$order['billing_address_1'],
-    (string)$order['billing_address_2'],
-    implode(' ', pg_legal_document_city_line($order['billing_zip_code'], '', $order['billing_city'], $order['billing_state'])),
-    pg_order_view_country($order['billing_country']),
-    (string)$order['billing_phone_number'],
-    (string)$order['billing_email_address'],
-));
+$billing_lines = array_merge(
+    pg_address_lines(array('salutation' => '', 'country_label' => pg_order_view_country($order['billing_country'])) + pg_address_of($order, 'billing_')),
+    array_filter(array((string)$order['billing_phone_number'], (string)$order['billing_email_address']), 'strlen')
+);
 
 // The state the order page shows: an unpaid order awaits its payment.
 $order_state = pg_order_customer_state_of($order);
 
 // The seller's address, under its name.
-$seller_lines = pg_order_summary_seller_lines(array(
-    'address_1' => defined('ORGANIZATION_ADDRESS_1') ? ORGANIZATION_ADDRESS_1 : '',
-    'address_2' => defined('ORGANIZATION_ADDRESS_2') ? ORGANIZATION_ADDRESS_2 : '',
-    'zip_code'  => defined('ORGANIZATION_ZIP_CODE') ? ORGANIZATION_ZIP_CODE : '',
-    'city'      => defined('ORGANIZATION_CITY') ? ORGANIZATION_CITY : '',
-    'state'     => defined('ORGANIZATION_STATE') ? ORGANIZATION_STATE : '',
-    'country'   => defined('ORGANIZATION_COUNTRY') ? ORGANIZATION_COUNTRY : '',
-));
+$seller_lines = pg_order_summary_seller_lines($company);
 
 // The captions of the totals rows (pg_order_print_totals()).
 $total_labels = array(
@@ -236,6 +225,7 @@ header('Content-Type: text/html; charset=utf-8');
     .totals{margin-inline-start:auto;width:50%;max-width:320px;font-size:.95rem}
     .totals .row{display:flex;justify-content:space-between;padding:.4rem 0}
     .totals .grand{border-top:2px solid #212529;margin-top:.25rem;padding-top:.6rem;font-weight:700;font-size:1.1rem}
+    .note{margin-bottom:1.5rem;font-size:.95rem;overflow-wrap:anywhere}
     h3.later{font-size:.85rem;text-transform:uppercase;color:#6c757d;letter-spacing:.05em;margin:1.5rem 0 .5rem}
     .meta-row{font-size:.85rem;color:#6c757d;margin-top:1.5rem;border-top:1px solid #dee2e6;padding-top:1rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:.5rem 1.5rem}
     .actions{max-width:820px;margin:0 auto 1rem;text-align:end}
@@ -315,6 +305,8 @@ header('Content-Type: text/html; charset=utf-8');
             <?php endif; ?>
         <?php endforeach; ?>
     </div>
+
+    <?= pg_order_note_print_html(pg_order_note($order_id), '<h3 class="later">' . h(lang('Your note')) . '</h3>', 'note') ?>
 
     <table>
         <thead>

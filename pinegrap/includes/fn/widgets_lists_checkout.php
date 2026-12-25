@@ -326,7 +326,7 @@ function pg_sw_list_checkout_rows($data)
             return isset($r[$k]) ? (string)$r[$k] : '';
         };
         $name = isset($r['ship_to_name']) ? (string)$r['ship_to_name'] : '';
-        if ($name === '') $name = trim($v('first_name') . ' ' . $v('last_name'));
+        if ($name === '') $name = pg_person_name($v('first_name'), $v('last_name'), $v('country'));
         if ($name === '') $name = lang('Recipient') . ' ' . ($i + 1);
         $out['checkout.recipients'][0][] = array(
             '__ship_to_key'                    => (string)$rid,

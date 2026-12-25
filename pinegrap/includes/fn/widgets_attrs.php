@@ -207,11 +207,12 @@ function pg_sw_attr_resolve($html, $nonce)
 
 // The attributes left out when their whole value is one {{token}} that is
 // empty: the switches (any value turns them on) and the limits (an empty
-// one is invalid), so a row's value decides whether a control has them.
+// one is invalid, of an upload's types it says nothing), so a row's value
+// decides whether a control has them.
 function pg_sw_attr_dropped_when_empty()
 {
     return array('required', 'multiple', 'checked', 'selected', 'disabled', 'readonly',
-                 'maxlength', 'minlength', 'min', 'max', 'step', 'size', 'rows', 'cols');
+                 'maxlength', 'minlength', 'min', 'max', 'step', 'size', 'rows', 'cols', 'accept');
 }
 
 // ── The name of a quantity box ──────────────────────────────────────────

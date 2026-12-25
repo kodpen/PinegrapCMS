@@ -34,7 +34,7 @@ function ws_flow_mail_sender_normalize($config)
     $line = function ($key, $max) use ($config) {
         $value = $config[$key] ?? '';
 
-        return is_scalar($value) ? mb_substr(trim((string) preg_replace('/[\r\n\t]+/', ' ', (string) $value)), 0, $max) : '';
+        return is_scalar($value) ? mb_substr(pg_email_one_spelling(trim((string) preg_replace('/[\r\n\t]+/', ' ', (string) $value))), 0, $max) : '';
     };
 
     return array(
@@ -109,18 +109,39 @@ function ws_flow_mail_fields($start, $contact)
 }
 
 /**
+ * A campaign's names for start values that go by another key, so a text
+ * written for a campaign fills in a flow too: a shipment's event keeps
+ * tracking_numbers for its list and gives the numbers as one text beside
+ * it. Pure.
+ *
+ * @return array ^^field^^ => start value key
+ */
+function ws_flow_mail_field_aliases()
+{
+    return array('tracking_numbers' => 'tracking_numbers_text');
+}
+
+/**
  * The ^^fields^^ the run's start values fill: each scalar value under a name
- * of letters, digits and underscores; a list or a missing value is left
- * out. Pure.
+ * of letters, digits and underscores, then the campaign's names for them
+ * (ws_flow_mail_field_aliases()); a list or a missing value is left out.
+ * Pure.
  *
  * @param array $start the run's start values (WS_STEP_TRIGGER)
  * @return array replace_variables() fields
  */
 function ws_flow_mail_start_fields($start)
 {
+    $start = (array) $start;
     $fields = array();
 
-    foreach ((array) $start as $name => $value) {
+    foreach (ws_flow_mail_field_aliases() as $name => $key) {
+        if (isset($start[$key]) && !is_scalar($start[$name] ?? null)) {
+            $start[$name] = $start[$key];
+        }
+    }
+
+    foreach ($start as $name => $value) {
         if (is_string($name) && preg_match('/^[a-z0-9_]{1,64}$/i', $name) && (is_scalar($value))) {
             $fields[] = array('name' => $name, 'data' => is_bool($value) ? ($value ? '1' : '0') : (string) $value, 'type' => '');
         }

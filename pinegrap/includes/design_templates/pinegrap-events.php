@@ -179,7 +179,7 @@ $events_css = implode("\n", array(
 
 return array(
     'name'        => lang('Events and Conferences'),
-    'version'     => '2.2.8',
+    'version'     => '2.2.9',
     'framework'   => 'bootstrap5',
     'order'       => 65,
     'icon'        => 'bi-calendar2-event',

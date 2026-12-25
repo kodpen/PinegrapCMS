@@ -156,6 +156,8 @@ if (!defined('PG_INIT_LOADED')) {
 					<?php endif ?>
 					<?php endif ?>
 					<?php endif ?>
+					<?php // What the product is, such as the models it fits; the attribute system shows the chosen product's. ?>
+					<?=$qualities ?>
 					<?php
 						// If there are products that are allowed to be added to the cart,
 						

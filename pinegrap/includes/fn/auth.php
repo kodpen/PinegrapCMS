@@ -171,8 +171,8 @@ function pg_password_insert_fragments($password)
 //   new user_id.
 function create_member_user($data)
 {
-    $email    = isset($data['email'])    ? (string) $data['email']    : '';
-    $username = isset($data['username']) ? (string) $data['username'] : '';
+    $email    = isset($data['email'])    ? pg_email_one_spelling($data['email']) : '';
+    $username = isset($data['username']) ? pg_email_one_spelling($data['username']) : '';
     $role     = (isset($data['role']) && ($data['role'] !== '')) ? (string) $data['role'] : '3';
 
     // A supplied password is stored as a modern hash (algo 2). No password means
@@ -376,7 +376,7 @@ function pg_member_email_repeat_ok($email, $repeat)
         return false;
     }
 
-    return ((string) $repeat === (string) $email);
+    return (pg_email_one_spelling($repeat) === pg_email_one_spelling($email));
 }
 
 // Whether a member widget's tree (the decoded shared_components.tree_json)
@@ -547,6 +547,7 @@ function pg_member_register($form, $opts = array())
     // with a warning, and stored that as the member's name or password.
     pg_liveform_single_values($form, array('first_name', 'last_name', 'username', 'email', 'email_verify',
         'password', 'password_verify', 'password_hint', 'opt_in', 'opt_in_sms', 'register_remember_me', 'remember_me'));
+    pg_liveform_email_spelling($form, array('email', 'username'));
 
     $has_username = $form->field_in_session('username');
 
@@ -569,7 +570,7 @@ function pg_member_register($form, $opts = array())
         $username = (string) $form->get_field_value('username');
         if (db_value(
             "SELECT COUNT(*) FROM user
-            WHERE (user_username = '" . escape($username) . "') OR (user_email = '" . escape($username) . "')") > 0) {
+            WHERE (" . pg_email_address_sql('user_username', $username) . ") OR (" . pg_email_address_sql('user_email', $username) . ")") > 0) {
             $form->mark_error('username', lang('The username you entered is already in use. Please enter a different username.'));
             $out['taken'] = 'username';
         }
@@ -592,7 +593,7 @@ function pg_member_register($form, $opts = array())
     if ($form->check_field_error('email') == false) {
         if (db_value(
             "SELECT COUNT(*) FROM user
-            WHERE (user_email = '" . escape($email) . "') OR (user_username = '" . escape($email) . "')") > 0) {
+            WHERE (" . pg_email_address_sql('user_email', $email) . ") OR (" . pg_email_address_sql('user_username', $email) . ")") > 0) {
             $form->mark_error('email', lang('The email address you entered is already in use. Please enter a different email address.'));
             $form->mark_error('email_verify');
             $out['taken'] = 'email';
@@ -683,7 +684,7 @@ function pg_member_register($form, $opts = array())
     if ($same_address_opt_in !== '') {
         $audit_same_address = pg_audit_fetch_by('contacts', 'email_address', $email);
         unset($audit_same_address[$contact_id]);
-        db("UPDATE contacts SET " . $same_address_opt_in . " WHERE email_address = '" . e($email) . "' AND id <> '" . (int) $contact_id . "'");
+        db("UPDATE contacts SET " . $same_address_opt_in . " WHERE " . pg_email_address_sql('email_address', $email) . " AND id <> '" . (int) $contact_id . "'");
         pg_audit_site_record_many('update', 'contacts', $audit_same_address);
     }
 
@@ -858,6 +859,7 @@ function pg_member_activate($form, $opts = array())
         $form->validate_required_field('username', lang('Username is required.'));
     }
     $form->validate_required_field($email_field, lang('Email is required.'));
+    pg_liveform_email_spelling($form, array($email_field, 'username'));
 
     pg_member_text_lengths($form, array('first_name' => 'first_name', 'last_name' => 'last_name',
         'username' => 'username', 'email' => $email_field));
@@ -868,7 +870,7 @@ function pg_member_activate($form, $opts = array())
         $username = (string) $form->get_field_value('username');
         if (db_value(
             "SELECT COUNT(*) FROM user
-            WHERE (user_username = '" . escape($username) . "') OR (user_email = '" . escape($username) . "')") > 0) {
+            WHERE (" . pg_email_address_sql('user_username', $username) . ") OR (" . pg_email_address_sql('user_email', $username) . ")") > 0) {
             $form->mark_error('username', lang('The username you entered is already in use. Please enter a different username.'));
         }
     }
@@ -889,7 +891,7 @@ function pg_member_activate($form, $opts = array())
     if ($form->check_field_error($email_field) == false) {
         if (db_value(
             "SELECT COUNT(*) FROM user
-            WHERE (user_email = '" . escape($email) . "') OR (user_username = '" . escape($email) . "')") > 0) {
+            WHERE (" . pg_email_address_sql('user_email', $email) . ") OR (" . pg_email_address_sql('user_username', $email) . ")") > 0) {
             $form->mark_error($email_field, lang('The email address you entered is already in use. Please enter a different email address.'));
             $form->mark_error($verify_field);
         }
@@ -975,7 +977,7 @@ function pg_member_activate_write($form, array $opts, $contact_id, $email)
     if ($contact_opt_in !== '') {
         $audit_same_address = pg_audit_fetch_by('contacts', 'email_address', $email);
         unset($audit_same_address[$contact_id]);
-        db("UPDATE contacts SET " . $contact_opt_in . " WHERE email_address = '" . e($email) . "' AND id <> '" . (int) $contact_id . "'");
+        db("UPDATE contacts SET " . $contact_opt_in . " WHERE " . pg_email_address_sql('email_address', $email) . " AND id <> '" . (int) $contact_id . "'");
         pg_audit_site_record_many('update', 'contacts', $audit_same_address);
     }
 
@@ -1890,7 +1892,13 @@ function pg_device_session_ttl()
 // then it gets a session cookie (dies on browser close) and a short-lived token
 // so it, too, counts as one device. With the limit off this is a no-op for
 // non-remembered logins, so default behaviour is unchanged.
-function pg_login_set_device_cookie($user_id, $remember)
+//
+// $send_cookie false binds the session to its row and gives the browser no
+// cookie: a form's own sign-in (pg_form_account_opened_session()) lasts as
+// long as its session. An earlier sign-in's cookie is cleared then, as the
+// new one would have replaced it: it names another row, and the binding check
+// would end the session on its next request.
+function pg_login_set_device_cookie($user_id, $remember, $send_cookie = true)
 {
     // Upgrade bridge: no auth_tokens table yet means no token to mint. The
     // sign-in still completes as a plain session; the caller that reads the
@@ -1926,7 +1934,11 @@ function pg_login_set_device_cookie($user_id, $remember)
         }
     }
 
-    pg_sign_in_cookie_set($auth_cookie, $cookie_expiry);
+    if ($send_cookie) {
+        pg_sign_in_cookie_set($auth_cookie, $cookie_expiry);
+    } elseif (pg_sign_in_cookie() !== '') {
+        pg_sign_in_cookie_clear();
+    }
 
     // The session is bound to the row just minted (pg_session_bind_token()),
     // so revoking the row ends the session whether or not the browser keeps
@@ -2266,7 +2278,7 @@ function pg_password_changed_sql()
 // whether that column is there; null asks the schema. Pure when it is given.
 function pg_user_reset_link_clear_sql($new_email, $verified_column = null)
 {
-    $same = "BINARY user_email = BINARY '" . escape((string) $new_email) . "'";
+    $same = "BINARY user_email = BINARY '" . escape(pg_email_one_spelling($new_email)) . "'";
 
     if ($verified_column === null) {
         $verified_column = pg_user_email_verified_at_column();
@@ -2694,8 +2706,8 @@ function validate_login($username, $password)
         FROM user
         WHERE
             (
-                (user_username = '" . escape($username) . "')
-                OR (user_email = '" . escape($username) . "')
+                (" . pg_email_address_sql('user_username', $username) . ")
+                OR (" . pg_email_address_sql('user_email', $username) . ")
             )" . pg_user_enabled_sql() . "
         LIMIT 1");
 
@@ -2926,11 +2938,26 @@ function pg_logout_token_plan($cookie_selector, $cookie_owner, $bound_selector, 
     );
 }
 
+// Writes the e-mail addresses among a form's named fields in their one
+// spelling (pg_email_one_spelling()), a user name that is one included: it
+// signs in as an address does. liveform does it for a posted form; a form a
+// caller filled itself (the storefront API) comes here as it was given.
+function pg_liveform_email_spelling($form, array $fields)
+{
+    foreach ($fields as $field) {
+        $value = $form->get_field_value($field);
+
+        if (is_string($value) && (($address = pg_email_one_spelling($value)) !== $value)) {
+            $form->assign_field_value($field, $address);
+        }
+    }
+}
+
 // The username can either be a username or email address for a user.
 function validate_username($username)
 {
-    $query = "SELECT user_id FROM user WHERE (user_username = ?) OR (user_email = ?)";
-    $result = db_q($query, array((string) $username, (string) $username)) or output_error(lang('Query failed'));
+    $query = "SELECT user_id FROM user WHERE (" . pg_email_address_sql('user_username', $username) . ") OR (" . pg_email_address_sql('user_email', $username) . ")";
+    $result = db_q($query) or output_error(lang('Query failed'));
     if (mysqli_num_rows($result) > 0) {
         return true;
     } else {
@@ -5151,7 +5178,9 @@ function initialize_user()
     // the account over) is revoked here - the oldest excess device signs
     // itself out on its own next request. A token merely close to expiring
     // while its session is active is slid forward, so an active visitor is
-    // never swept out from under themselves.
+    // never swept out from under themselves. A session a form opened has no
+    // cookie by design; its row is the one it is bound to, and the same rules
+    // apply to it.
     //
     // Upgrade bridge: none of this while the auth_tokens table is not there.
     // That is not only the moment right after a file update - a database
@@ -5175,8 +5204,9 @@ function initialize_user()
 
         if ($auth_bind_reason !== '') {
             $auth_bind_kick = true;
-        } elseif (pg_sign_in_cookie() !== '') {
-            $auth_bind_selector = pg_sign_in_cookie_selector();
+        } elseif ((pg_sign_in_cookie() !== '')
+            || (pg_form_account_opened_session($_SESSION) && !empty($_SESSION['software']['auth_selector']))) {
+            $auth_bind_selector = pg_account_current_selector(pg_sign_in_cookie_selector());
 
             if (($auth_bind_selector !== '') && preg_match('/^[a-f0-9]{24}$/', $auth_bind_selector)) {
                 $auth_bind_row = db_item(
@@ -5261,8 +5291,9 @@ function initialize_user()
             // check above passed) is not minted another. Nor is a "log in
             // as" session: the token would be the account's, written into the
             // operator's cookie, and logout() keeps that cookie.
+            // A session a form opened is bound without a cookie here too.
             $_SESSION['software']['auth_bind_attempted'] = time();
-            pg_login_set_device_cookie((int) $_SESSION['sessionuserid'], false);
+            pg_login_set_device_cookie((int) $_SESSION['sessionuserid'], false, !pg_form_account_opened_session($_SESSION));
         }
 
         if ($auth_bind_kick) {
@@ -5401,7 +5432,7 @@ function initialize_user()
             // A disabled account is no match: it costs and answers what an
             // unknown name does.
             $cred = db_item("SELECT " . pg_password_select_columns() . ", user_email, user_role FROM user
-                WHERE ((user_username = '" . e(API_USERNAME) . "') OR (user_email = '" . e(API_USERNAME) . "'))" . pg_user_enabled_sql() . " LIMIT 1");
+                WHERE ((" . pg_email_address_sql('user_username', API_USERNAME) . ") OR (" . pg_email_address_sql('user_email', API_USERNAME) . "))" . pg_user_enabled_sql() . " LIMIT 1");
 
             $api_password_ok = false;
 
@@ -5717,7 +5748,8 @@ function pg_login_throttle_account_subject($identifier)
 {
     static $keys = array();
 
-    $identifier = is_scalar($identifier) ? trim((string) $identifier) : '';
+    // Both spellings of an address's domain are one account, so one counter.
+    $identifier = is_scalar($identifier) ? pg_email_one_spelling(trim((string) $identifier)) : '';
 
     if ($identifier === '') {
         return '';
@@ -6440,6 +6472,7 @@ function pg_registration_entrance_default_cards(array $args)
         '<form action="' . $action . '" method="post" id="register-form">
             ' . get_token_field() . '
             <input type="hidden" name="register" value="true">
+            <input type="hidden" name="opt_in_displayed" value="true">
             <input type="hidden" name="send_to" value="' . $send_to . '">
             <input type="hidden" name="require_cookies" value="true">
             ' . $guest_field;
@@ -6549,6 +6582,7 @@ function pg_membership_entrance_default_cards(array $args)
         '<form action="' . $action . '" method="post" id="register-form">
             ' . get_token_field() . '
             <input type="hidden" name="register" value="true">
+            <input type="hidden" name="opt_in_displayed" value="true">
             ' . $hidden;
 
     foreach (array(
@@ -7142,10 +7176,28 @@ function pg_order_new_account_entry()
     $entry = pg_order_receipt_new_account();
 
     if ($entry === null) {
-        $entry = $_SESSION['software']['auto_registration'] ?? null;
+        $entry = pg_form_account_note('auto_registration', 0);
     }
 
     return is_array($entry) ? $entry : null;
+}
+
+/**
+ * Whether the receipt page drawn now says that the account's set password
+ * link went by e-mail (kiosk mode, where the page never draws the link). The
+ * page tells it once: this takes the note out of the session.
+ *
+ * @return bool
+ */
+function pg_order_new_account_link_mailed()
+{
+    if ((pg_order_receipt_audience() !== 'screen') || (pg_order_receipt_new_account() !== null)) {
+        return false;
+    }
+
+    $entry = pg_form_account_note('auto_registration', 0, true);
+
+    return is_array($entry) && !empty($entry['link_mailed']);
 }
 
 /**
@@ -7175,7 +7227,8 @@ function pg_order_new_account_drawn_for_customer()
 
 /**
  * The set password link of that account for the customer, or '' (someone
- * else's copy, no account, or the link was used or expired).
+ * else's copy, no account, a page in kiosk mode, or the link was used or
+ * expired).
  *
  * @return string
  */
@@ -7184,6 +7237,10 @@ function pg_order_new_account_link()
     $entry = pg_order_new_account_entry();
 
     if (!is_array($entry) || empty($entry['user_id']) || !pg_order_new_account_drawn_for_customer()) {
+        return '';
+    }
+
+    if ((pg_order_receipt_audience() === 'screen') && (!empty($entry['kiosk']) || pg_form_account_in_kiosk($_SESSION))) {
         return '';
     }
 
@@ -7200,9 +7257,10 @@ function pg_order_new_account_link()
  * @param string $set_password_url '' when there is no live link
  * @param bool   $for_customer
  * @param bool   $html
+ * @param bool   $link_mailed pg_order_new_account_link_mailed()
  * @return string '' without an account
  */
-function pg_order_new_account_block($email_address, $set_password_url, $for_customer, $html)
+function pg_order_new_account_block($email_address, $set_password_url, $for_customer, $html, $link_mailed = false)
 {
     $email_address = (string) $email_address;
     $set_password_url = (string) $set_password_url;
@@ -7230,7 +7288,7 @@ function pg_order_new_account_block($email_address, $set_password_url, $for_cust
 
         $out .= ($set_password_url !== '')
             ? '<p><a href="' . h($set_password_url) . '">' . lang('Set your password') . '</a></p>' . "\n"
-            : '<p>' . h(lang('You can set a password with "Forgot password" on the sign-in page.')) . '</p>' . "\n";
+            : '<p>' . h(pg_form_account_no_link_text($link_mailed)) . '</p>' . "\n";
 
         return $out . '</div>';
     }
@@ -7243,7 +7301,7 @@ function pg_order_new_account_block($email_address, $set_password_url, $for_cust
 
     return $out . (($set_password_url !== '')
         ? lang(array('string' => 'Set your password: {var:1}', 'vars' => array($set_password_url)))
-        : lang('You can set a password with "Forgot password" on the sign-in page.'));
+        : pg_form_account_no_link_text($link_mailed));
 }
 
 /**

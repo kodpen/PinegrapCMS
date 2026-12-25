@@ -24,6 +24,9 @@ description: The order print view and packing slip force the light theme, carry 
 - The recipient's district (`ship_tos.district`, read behind `pg_ship_to_district_ready()`) before the city, as the order screen does; the country through `pg_order_view_country()` (name, not the stored `TR`) for the recipient and the shop.
 - ", state" only when the state is not empty, for both addresses: it printed "City,  Zip". Pinned by `tests/packing_slip_address_test.php`.
 
+## Which day does the packing slip name?
+- The buyer's Requested Arrival Date, and the Delivery Date beside it when it is another day, as after staff moved it (`pg_pick_slip_days()`, #20255). Without a day asked for, none: the delivery date is then the checkout's estimate. Before, whoever packed or drove read no day.
+
 ## How does Print Order fit a phone?
 - The billing, shipping and customer columns stand under each other up to 600 px, and the items scroll in a box of their own (`.print-order-items`), both only on screen: paper keeps its columns (PR #18934). An order with a recipient was 77 px wider than a 390 px phone.
 

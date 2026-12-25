@@ -906,7 +906,7 @@ function erp_edoc_account_search($provider, $query)
     return (array) db_items("SELECT a.*, COALESCE(x.id, 0) AS card_id
         FROM erp_accounts a
         LEFT JOIN erp_edoc_accounts x ON x.account_id = a.id AND x.status = 'linked' AND x.provider = '" . escape((string) $provider) . "'
-        WHERE a.title LIKE '%" . $like . "%' OR a.tax_number LIKE '%" . $like . "%' OR a.email LIKE '%" . $like . "%'" . pg_phone_search_or_sql(array('a.phone'), $query) . "
+        WHERE a.title LIKE '%" . $like . "%' OR a.tax_number LIKE '%" . $like . "%' OR a.email LIKE '%" . $like . "%'" . pg_email_search_or_sql(array('a.email'), $query) . pg_phone_search_or_sql(array('a.phone'), $query) . "
         ORDER BY (a.status = 'active') DESC, a.title ASC, a.id ASC
         LIMIT 20");
 }

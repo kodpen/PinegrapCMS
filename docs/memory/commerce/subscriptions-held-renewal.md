@@ -22,6 +22,9 @@ module: subscription_renewal
 ## What about a payment that comes later?
 - A payment Stripe reports as succeeded after the row was put on the ladder or ended writes nothing: `pg_subscription_renewal_confirmed()` answers `unrecorded`, logged with a `payment_notice` alert (`subscriptions-completion-paths.md`); staff settle it on Stripe's screen.
 
+## Can staff settle one before the 7 days?
+- Yes, on its page in Subscriptions: `subscriptions-held-settled-in-panel.md`.
+
 ## Who decided?
 - Owner (2026-11-24): options 1 + 3 of #11427 — payment_failed puts a held row on the ladder at once; no outcome in 7 days ends it as the ladder's last step does. No schema change.
 

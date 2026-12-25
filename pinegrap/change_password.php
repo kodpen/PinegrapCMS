@@ -184,8 +184,9 @@ $pg_keep_session = (isset($_SESSION['sessionuserid']) && ((int) $_SESSION['sessi
 // routine password change is not the member's way to overturn it. Only this
 // account's own session can carry its pin over.
 $pinned_before = false;
-if ($pg_keep_session && (pg_sign_in_cookie_selector() !== '')) {
-    $pinned_before = pg_auth_token_pinned(pg_sign_in_cookie_selector());
+$pinned_selector = pg_account_current_selector(pg_sign_in_cookie_selector());
+if ($pg_keep_session && ($pinned_selector !== '')) {
+    $pinned_before = pg_auth_token_pinned($pinned_selector);
 }
 
 pg_auth_token_revoke_user($change_user_id);
@@ -227,8 +228,16 @@ if (!$pg_keep_session) {
 $pg_logged_in_as_other = !empty($_SESSION['software']['logged_in_as_different_user']);
 $pg_login_as_operators = $_SESSION['software']['login_as_operators'] ?? array();
 
+// A first password asked for none, so it proves nothing: a session a form
+// opened stays one (pg_form_account_opened_session()).
+$pg_opened_by_form = $pg_set_password_mode && pg_form_account_opened_session($_SESSION);
+
 // keep this browser signed in under the same user id (with a fresh session id)
 pg_session_sign_in($change_user_id, $username);
+
+if ($pg_opened_by_form) {
+    pg_form_account_mark($change_user_id);
+}
 
 if ($pg_logged_in_as_other) {
     $_SESSION['software']['logged_in_as_different_user'] = true;
@@ -241,10 +250,11 @@ if ($pg_logged_in_as_other) {
 // token when the browser was remembered, otherwise a session token (which it
 // creates on every sign-in now, so the session stays listed and revocable).
 // A "log in as" session carries the operator's own cookie and no binding:
-// a member token minted here would replace that cookie.
+// a member token minted here would replace that cookie. A session a form
+// opened stays without a cookie and ends with itself.
 if (!$pg_logged_in_as_other) {
-    $keep_remembered = ((REMEMBER_ME == true) && (pg_sign_in_cookie() !== ''));
-    $new_selector = pg_login_set_device_cookie($change_user_id, $keep_remembered);
+    $keep_remembered = ((REMEMBER_ME == true) && !$pg_opened_by_form && (pg_sign_in_cookie() !== ''));
+    $new_selector = pg_login_set_device_cookie($change_user_id, $keep_remembered, !$pg_opened_by_form);
 
     if ($pinned_before && $new_selector && pg_auth_tokens_have_pin()) {
         db("UPDATE auth_tokens SET pinned = 1 WHERE selector = '" . escape($new_selector) . "'");

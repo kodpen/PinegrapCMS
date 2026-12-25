@@ -440,6 +440,20 @@ function pg_booking_manage_move($row, $service, $start, $now)
 }
 
 /**
+ * What the page says after a move (pure). The link changes with the time, so
+ * a guest no e-mail goes to is told to keep the address they are at.
+ *
+ * @param bool $mailed pg_booking_message_mailed()
+ * @return string plain text
+ */
+function pg_booking_manage_moved_text($mailed)
+{
+    return $mailed
+        ? lang('Your booking has been moved. An e-mail with the new time is on its way.')
+        : lang('Your booking has been moved. Keep the address of this page: an earlier link no longer opens the booking.');
+}
+
+/**
  * A signed-in member's bookings with the service's and staff member's
  * names, the latest 50.
  *

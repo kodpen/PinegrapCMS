@@ -55,7 +55,32 @@ function erp_template_render($template, $data)
     // the enclosing passes, which read a value typed as {{{account.title}}}
     // (an address from a checkout, say) as a placeholder and printed that
     // field unescaped.
-    return str_replace(ERP_TEMPLATE_BRACE_MASK, '{', erp_template_render_pass($template, $data));
+    $html = str_replace(ERP_TEMPLATE_BRACE_MASK, '{', erp_template_render_pass($template, $data));
+    $mirror = pg_pdf_rtl_mirror_attr($data['language'] ?? '');
+
+    // A template the shop wrote itself keeps the places its author gave.
+    if (($mirror !== '') && erp_template_is_built_in($template)) {
+        $html = preg_replace('/<html\b/i', '$0' . $mirror, $html, 1);
+    }
+
+    return $html;
+}
+
+/**
+ * Whether a template is one of those shipped with the software, word for word.
+ *
+ * @param string $template
+ * @return bool
+ */
+function erp_template_is_built_in($template)
+{
+    foreach ((array) glob(PG_FUNCTIONS_DIR . '/includes/erp/templates/*.html') as $file) {
+        if (trim((string) $template) === trim((string) file_get_contents($file))) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -276,35 +301,23 @@ function erp_document_logo($setting = null)
  */
 function erp_document_seller_kept($issued)
 {
-    $history = pg_config_text('company_history');
-
-    if ($history === '') {
+    if (pg_config_text('company_history') === '') {
         return null;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
 
-    $company = pg_company_history_at($history, $issued);
+    $company = pg_company_kept_at($issued);
 
     if ($company === null) {
         return null;
     }
 
-    $logo = erp_document_logo($company['organization_logo']);
+    $logo = erp_document_logo($company['logo']);
+    $seller = array('title' => $company['name'], 'vkn' => $company['tax_number'], 'logo_url' => trim($logo['url']), 'logo_data_uri' => trim($logo['data_uri'])) + $company;
+    unset($seller['name'], $seller['tax_number'], $seller['logo']);
 
-    return array_map('trim', array(
-        'title' => $company['organization_name'],
-        'address_1' => $company['organization_address_1'],
-        'address_2' => $company['organization_address_2'],
-        'city' => $company['organization_city'],
-        'state' => $company['organization_state'],
-        'zip_code' => $company['organization_zip_code'],
-        'country' => $company['organization_country'],
-        'vkn' => $company['erp_seller_vkn'],
-        'tax_office' => $company['erp_seller_tax_office'],
-        'logo_url' => $logo['url'],
-        'logo_data_uri' => $logo['data_uri'],
-    ));
+    return $seller;
 }
 
 /**
@@ -968,7 +981,8 @@ function erp_invoice_pdf($html)
  * character of the whole document into two wrong ones. Comments never reach the
  * page, so they are dropped, and the one charset declaration is put first in
  * <head>, ahead of anything an edited template may carry there.
- * An emoji is left out: the PDF would show empty boxes in its place.
+ * An emoji is left out: the PDF would show empty boxes in its place. So would
+ * it for a currency sign its font lacks: the currency's code is written there.
  *
  * @param string $html
  * @return string
@@ -976,6 +990,11 @@ function erp_invoice_pdf($html)
 function erp_invoice_pdf_prepare_html($html)
 {
     $html = preg_replace('/<!--.*?-->/s', '', pg_pdf_drawable_text($html));
+
+    if (class_exists('db', false) && isset(db::$con) && db::$con) {
+        $html = pg_pdf_currency_signs($html, (array) db_items("SELECT code, symbol FROM currencies"));
+    }
+
     $html = preg_replace('/<meta\s[^>]*charset[^>]*>/i', '', $html);
 
     if (preg_match('/<head\b[^>]*>/i', $html, $match, PREG_OFFSET_CAPTURE)) {

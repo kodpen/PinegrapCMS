@@ -16,7 +16,8 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-// this script processes a submitted custom form
+// this script processes a submitted custom form; init.php asks whose entry it is
+define('PG_CUSTOM_FORM_ENTRY', true);
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 
@@ -358,7 +359,8 @@ if (
 
 $pretty_urls = check_if_pretty_urls_are_enabled($_POST['page_id']);
 
-$collection_kinds = pg_coll_field_kinds(is_string($_POST['page_id'] ?? null) ? (int) $_POST['page_id'] : 0);
+// A reference takes the records the form offered this visitor.
+$collection_kinds = pg_reference_visitor_kinds(pg_coll_field_kinds(is_string($_POST['page_id'] ?? null) ? (int) $_POST['page_id'] : 0));
 
 // The query of the address the form was drawn on: ?show_<field id>=false
 // there draws the field hidden, and it still posts its default
@@ -1006,7 +1008,8 @@ if ($liveform->check_form_errors() == false) {
                 (string) $form_data_type)) or output_error('Query failed.');
             
             // if this field is connected to a contact field, and if connect to contact is on, prepare SQL for updating contact
-            if (($field['contact_field']) && ($connect_to_contact != 'false') && !isset($shown_when_hidden[$field['id']])) {
+            // An e-mail question the form did not draw is no answer: the contact keeps its own.
+            if (($field['contact_field']) && ($connect_to_contact != 'false') && !isset($shown_when_hidden[$field['id']]) && !pg_form_opt_in_undrawn($field, $_POST)) {
                 // Only a choice the visitor saw holds the visitor's answer.
                 // An office-use-only field is filled by staff in edit mode
                 // or carries its default, a designed hidden input is
@@ -1307,7 +1310,7 @@ if ($liveform->check_form_errors() == false) {
         && (pg_email_blocked($submitter_email_address) == false)
     ) {
         // Check if a user already exists for the email address.
-        $existing_user_id = db_value("SELECT user_id FROM user WHERE user_email = '" . escape($submitter_email_address) . "'");
+        $existing_user_id = db_value("SELECT user_id FROM user WHERE " . pg_email_address_sql('user_email', $submitter_email_address));
 
         // If a user does not exist, then create user.
         if (!$existing_user_id) {
@@ -1333,6 +1336,7 @@ if ($liveform->check_form_errors() == false) {
             $_SESSION['software']['custom_form_auto_registration'][$form_id] = array(
                 'email_address' => $submitter_email_address,
                 'user_id'       => (int) $user_id,
+                'kiosk'         => pg_form_account_in_kiosk($_SESSION),
             );
 
             // If there is a registration contact group, then add the user to it.
@@ -1342,13 +1346,17 @@ if ($liveform->check_form_errors() == false) {
 
             // If the user is not already logged in, then auto-login user.
             // The user might already be logged in if connect-to-contact was disabled.
-            if (!USER_LOGGED_IN) {
+            // A kiosk's browser is the next visitor's too and stays signed out:
+            // the set password link goes by e-mail (pg_form_account_kiosk_mail()).
+            if (!USER_LOGGED_IN && !pg_form_account_in_kiosk($_SESSION)) {
                 pg_session_sign_in($user_id, $username);
+                pg_form_account_mark($user_id);
 
-                // Bind this fresh session to a device token while the device
-                // limit is on, so it counts toward the limit and can be signed
-                // out from another device. No-op when the limit is off.
-                pg_login_set_device_cookie((int) $_SESSION['sessionuserid'], false);
+                // Bind this fresh session to a device token, so it is in the
+                // session lists, counts toward the device limit and can be signed
+                // out from another device. The browser gets no cookie: this
+                // sign-in ends with its session.
+                pg_login_set_device_cookie((int) $_SESSION['sessionuserid'], false, false);
 
                 require_once(dirname(__FILE__) . '/connect_user_to_order.php');
                 connect_user_to_order();
@@ -1781,8 +1789,8 @@ if ($liveform->check_form_errors() == false) {
                 user_email AS email_address
             FROM user
             WHERE
-                (user_username = '" . escape($liveform->get_field_value('add_watcher')) . "')
-                OR (user_email = '" . escape($liveform->get_field_value('add_watcher')) . "')");
+                (" . pg_email_address_sql('user_username', $liveform->get_field_value('add_watcher')) . ")
+                OR (" . pg_email_address_sql('user_email', $liveform->get_field_value('add_watcher')) . ")");
         if (
             (!$add_watcher_user)
             || (($add_watcher_user['id'] != USER_ID) && (check_edit_access($folder_id) == false))
@@ -1818,6 +1826,11 @@ if ($liveform->check_form_errors() == false) {
         'fee_owed'                      => ($form_fee !== null),
         'address_held'                  => ($form_address_outcome === 'hold'),
     ));
+
+    // An account opened in kiosk mode is handed over by e-mail alone.
+    if (!empty($_SESSION['software']['custom_form_auto_registration'][$form_id]['kiosk'])) {
+        $_SESSION['software']['custom_form_auto_registration'][$form_id] = pg_form_account_kiosk_mail($_SESSION['software']['custom_form_auto_registration'][$form_id]);
+    }
     
     // If the user is allowed to select to be a watcher
     // and there is a user for this submitted form
@@ -2022,7 +2035,10 @@ if ($liveform->check_form_errors() == false) {
     // If the confirmation type is message, or the next page was never chosen
     // or no longer exists, then forward visitor to send to with confirmation
     // parameter in query string, so that message can be outputted.
-    if (pg_cf_confirmation_shows_message($confirmation_type, $confirmation_page_id)) {
+    // So does a form sent in kiosk mode whose next page is only for those who
+    // signed in: nobody is.
+    if (pg_cf_confirmation_shows_message($confirmation_type, $confirmation_page_id)
+        || pg_form_account_page_shut((int) $confirmation_page_id)) {
         $url = build_url(array(
             'url' => $send_to,
             'scheme' => URL_SCHEME,

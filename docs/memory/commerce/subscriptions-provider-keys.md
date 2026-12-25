@@ -22,13 +22,13 @@ module: subscription_renewal, subscriptions, subscriptions_operator
 
 ## Who is told?
 - The alert `renewals_waiting`, one a reason and service (its subject), so keys that go missing in the week after another alert are still told. The sentence keeps the language of the run.
-- "Update card" (My Account, mail link): "cannot be changed online at the moment. Please contact us.", without a button to try again, also for a card that does not open (result `shop`).
+- "Update card" (My Account, mail link): "cannot be changed online at the moment. Please contact us.", without a button to try again, also for a card that does not open (result `shop`); not when it can move to the service of now.
 - A waiting due row gets no price change mail.
 
 ## Where is the old provider shown?
 - Under Payment Gateway (Site Settings › Ecommerce): one line a service that charges running subscriptions and is not the chosen gateway (`pg_subscription_left_drivers_html()`, count `pg_subscription_driver_running()`); `backend.src.js` follows the choice before Save.
 - Subscriptions: a "Payment service" column (Excel too) and filter (`driver` in the address), and on the subscription's page, by `pg_subscription_driver_name()`; an add-on that is gone reads "<key> (not installed)".
-- Moving a subscription to the new provider is not built (second step of #19410).
+- "Update card" brings a subscription over to the new service: `subscriptions-card-moves-service.md`.
 
 Tests: `tests/subscription_provider_keys_test.php`.
 Related: docs/memory/commerce/subscriptions-renewal.md, docs/memory/commerce/payment-provider-changed-hunt.md, docs/memory/commerce/subscriptions-operator-screen.md

@@ -46,6 +46,8 @@
                 <div class="full_description"><?=$full_description?></div>
 
                 <div class="mb32 mb-xs-24 number price"><?=$price_info?></div>
+                <?php // Always printed: the attribute system writes the chosen product's pre-order note into it. ?>
+                <div class="preorder_label" style="font-weight: bold"><?=h($preorder_label)?></div>
                     
                 <hr class="mb24">
                  
@@ -140,6 +142,9 @@
                     <?php endif ?>
 
                 <?php endif ?>
+
+                <?php // What the product is, such as the models it fits (do not remove). ?>
+                <?=$qualities ?>
 
                 <?php
                     // If there are products that are allowed to be added to the cart,

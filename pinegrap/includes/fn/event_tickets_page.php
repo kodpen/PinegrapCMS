@@ -118,26 +118,64 @@ function pg_event_tickets_page_rows($order_id)
 }
 
 /**
- * The variable names of a product form field that holds the guest's name,
- * when the form maps no field to the contact's first and last name: a
- * regular expression that PHP (preg_match()) and MySQL (REGEXP) both read,
- * on the name in lower case.
+ * The variable names of a product form's fields that hold the guest's first
+ * name, last name, or whole name, as regular expressions that PHP
+ * (preg_match()) and MySQL (REGEXP) both read, on the name in lower case.
+ * The words of the panel's languages, whole words only.
  */
-define('PG_EVENT_TICKET_GUEST_FIELD_PATTERN', '(^|_)(full_?name|name|guest|attendee|participant|ad_?soyad|isim)($|_)');
+define('PG_EVENT_TICKET_FIRST_NAME_PATTERN', '(^|[^a-z0-9])(first[^a-z0-9]?name|given[^a-z0-9]?name|forename|vorname|prenom|nombre|nome|ad|adi)($|[^a-z0-9])');
+define('PG_EVENT_TICKET_LAST_NAME_PATTERN', '(^|[^a-z0-9])(last[^a-z0-9]?name|family[^a-z0-9]?name|surname|nachname|nom|apellidos?|cognome|sobrenome|soyad|soyadi)($|[^a-z0-9])');
+define('PG_EVENT_TICKET_WHOLE_NAME_PATTERN', '((^|[^a-z0-9])(full[^a-z0-9]?name|name|isim)($|[^a-z0-9]))|((^|[^a-z0-9])(guest|attendee|participant)([^a-z0-9]?[0-9]+)?$)');
+
+/** The names that are another's: a firm, an event, the person to call. */
+define('PG_EVENT_TICKET_OTHER_NAME_PATTERN', '(^|[^a-z0-9])(company|firm|firma|organi[sz]ation|employer|business|school|university|team|event|product|emergency)($|[^a-z0-9])');
+
+/** Every field pg_event_ticket_guest_name() may read, for a search in SQL. */
+define('PG_EVENT_TICKET_GUEST_FIELD_PATTERN', '(' . PG_EVENT_TICKET_FIRST_NAME_PATTERN . ')|(' . PG_EVENT_TICKET_LAST_NAME_PATTERN . ')|(' . PG_EVENT_TICKET_WHOLE_NAME_PATTERN . ')');
+
+/**
+ * Which part of the guest's name a product form field asks for, by its
+ * variable name. Pure.
+ *
+ * @param string $name
+ * @return string 'first', 'last', 'whole' or '' for another question
+ */
+function pg_event_ticket_name_part($name)
+{
+    $name = strtolower(strtr((string) $name, array('é' => 'e', 'ı' => 'i', 'İ' => 'i')));
+
+    if (preg_match('/' . PG_EVENT_TICKET_OTHER_NAME_PATTERN . '/', $name)) {
+        return '';
+    }
+
+    $first = (preg_match('/' . PG_EVENT_TICKET_FIRST_NAME_PATTERN . '/', $name) === 1);
+    $last = (preg_match('/' . PG_EVENT_TICKET_LAST_NAME_PATTERN . '/', $name) === 1);
+
+    // One field for both ("ad_soyad", "name_surname") holds the whole name.
+    if (($first && $last) || preg_match('/(^|[^a-z0-9])name[^a-z0-9]+(and[^a-z0-9]+)?surname($|[^a-z0-9])/', $name)) {
+        return 'whole';
+    }
+
+    if ($first || $last) {
+        return $first ? 'first' : 'last';
+    }
+
+    return preg_match('/' . PG_EVENT_TICKET_WHOLE_NAME_PATTERN . '/', $name) ? 'whole' : '';
+}
 
 /**
  * The guest's name a product form answer gives: the first and last name
- * fields mapped to the contact, else a field whose variable name says it
- * holds a name. Pure.
+ * fields mapped to the contact, else those whose variable names say so (the
+ * panel maps no product form field to a contact), else a field that holds
+ * the whole name. Pure.
  *
  * @param array $fields rows of name (the variable name), data, contact_field
  * @return string '' when the form asked for no name
  */
 function pg_event_ticket_guest_name(array $fields)
 {
-    $first = '';
-    $last = '';
-    $named = '';
+    $mapped = array('first' => '', 'last' => '');
+    $named = array('first' => '', 'last' => '', 'whole' => '');
 
     foreach ($fields as $field) {
         $data = trim((string) ($field['data'] ?? ''));
@@ -147,20 +185,33 @@ function pg_event_ticket_guest_name(array $fields)
         }
 
         $contact = (string) ($field['contact_field'] ?? '');
-        $name = strtolower((string) ($field['name'] ?? ''));
 
-        if (($contact === 'first_name') && ($first === '')) {
-            $first = $data;
-        } elseif (($contact === 'last_name') && ($last === '')) {
-            $last = $data;
-        } elseif (($named === '') && preg_match('/' . PG_EVENT_TICKET_GUEST_FIELD_PATTERN . '/', $name)) {
-            $named = $data;
+        if (($contact === 'first_name') || ($contact === 'last_name')) {
+            $part = substr($contact, 0, -5);
+            $mapped[$part] = ($mapped[$part] === '') ? $data : $mapped[$part];
+
+            continue;
+        }
+
+        $part = pg_event_ticket_name_part((string) ($field['name'] ?? ''));
+
+        if (($part !== '') && ($named[$part] === '')) {
+            $named[$part] = $data;
         }
     }
 
-    $contact_name = trim($first . ' ' . $last);
+    $contact_name = trim($mapped['first'] . ' ' . $mapped['last']);
 
-    return ($contact_name !== '') ? $contact_name : $named;
+    if ($contact_name !== '') {
+        return $contact_name;
+    }
+
+    // A whole name beside only one of the two parts says more than the part.
+    if (($named['whole'] !== '') && (($named['first'] === '') || ($named['last'] === ''))) {
+        return $named['whole'];
+    }
+
+    return trim($named['first'] . ' ' . $named['last']);
 }
 
 /**
@@ -455,7 +506,7 @@ function pg_event_tickets_page_views(array $order, $base_url)
     $rows = pg_event_tickets_page_rows((int) $order['id']);
     $key = pg_event_tickets_key();
     $guests = pg_event_tickets_page_guests(array_column($rows, 'order_item_id'));
-    $buyer = trim((string) $order['billing_first_name'] . ' ' . (string) $order['billing_last_name']);
+    $buyer = pg_person_name($order['billing_first_name'], $order['billing_last_name'], $order['billing_country'] ?? '');
     $date_format = pg_sw_default_date_format('date and time');
     $events = array();
     $gone = array();

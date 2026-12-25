@@ -165,7 +165,7 @@ function test_workspace_canvas_follow()
 	$doc['layers'][1]['anim'] = array('keys' => array(array('t' => 0, 'x' => 0, 'y' => 0, 'scale' => 2), array('t' => 5000, 'x' => 50, 'y' => 0, 'scale' => 2)));
 	$kept = ws_canvas_edit_apply($doc, array(array('op' => 'follow', 'layer' => 'a', 'video' => 'v', 'points' => array(array('t' => 1000, 'x' => 0, 'y' => 0), array('t' => 2000, 'x' => 100, 'y' => 0)))));
 	pg_assert_same(array(0, 1000, 2000, 5000), array_column($kept['doc']['layers'][1]['anim']['keys'], 't'), 'keys outside the span kept');
-	pg_assert_same(array(1.6, 51.6, 2), array(round($kept['doc']['layers'][1]['anim']['keys'][1]['x'], 6), $kept['doc']['layers'][1]['anim']['keys'][2]['x'], $kept['doc']['layers'][1]['anim']['keys'][2]['scale']), 'from the place there (an in-out key: 1.6 at a fifth), the size kept');
+	pg_assert_same(array(10.0, 60, 2), array(round($kept['doc']['layers'][1]['anim']['keys'][1]['x'], 6), $kept['doc']['layers'][1]['anim']['keys'][2]['x'], $kept['doc']['layers'][1]['anim']['keys'][2]['scale']), 'from the place there (an even key: 10 at a fifth), the size kept');
 
 	$doc = workspace_canvas_attach_doc();
 	$doc['layers'][0]['mirror'] = true;

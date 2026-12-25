@@ -4,8 +4,8 @@
  *
  * An order whose bank transfer came only in part: receipts recorded on its
  * ERP invoice (pg_order_erp_received()) that do not reach what the order
- * costs. View Order's pill, Payment card and Payment Received question and
- * My Account's order page all read it here. orders.paid_at stays 0 until the
+ * costs. View Order's pill, Payment card and Payment Received question, the
+ * orders list, Print Order and the customer's order page all read it here. orders.paid_at stays 0 until the
  * whole payment is recorded, so it does not tell this.
  *
  * @author      Erdal Güral (Kodpen)
@@ -81,6 +81,74 @@ function pg_order_part_payment_of(array $order)
     }
 
     return pg_order_part_payment(array('returned' => pg_order_erp_returned((int) ($order['id'] ?? 0))) + $order, $received);
+}
+
+/**
+ * The receipts and returns of many orders in one query. Pure.
+ *
+ * @param int[] $ids      orders.id
+ * @param bool  $returned erp_invoices.parent_invoice_id exists
+ * @return string SQL: id, received, returned
+ */
+function pg_order_part_payments_sql(array $ids, $returned = true)
+{
+    return "SELECT orders.id, " . pg_order_erp_received_amount_sql() . " AS received, "
+        . ($returned ? pg_order_erp_returned_amount_sql() : '0') . " AS returned
+        FROM orders WHERE orders.id IN (" . implode(', ', pg_order_list_ids($ids)) . ")";
+}
+
+/**
+ * pg_order_part_payment_of() for the rows of a list: one query for all of
+ * them, none when no row is an Offline Payment order.
+ *
+ * @param array $orders orders rows, each with its id
+ * @return array order id => pg_order_part_payment(), only the partly paid
+ */
+function pg_order_part_payments(array $orders)
+{
+    $offline = array();
+
+    foreach ($orders as $order) {
+        if ((string) ($order['payment_method'] ?? '') === 'Offline Payment') {
+            $offline[(int) ($order['id'] ?? 0)] = $order;
+        }
+    }
+
+    unset($offline[0]);
+
+    if (!$offline || !pg_order_erp_received_ready()) {
+        return array();
+    }
+
+    $parts = array();
+
+    foreach ((array) db_items(pg_order_part_payments_sql(array_keys($offline), pg_schema_has('erp_invoices', 'parent_invoice_id'))) as $row) {
+        $part = pg_order_part_payment(array('returned' => (int) $row['returned']) + $offline[(int) $row['id']], (int) $row['received']);
+
+        if ($part !== null) {
+            $parts[(int) $row['id']] = $part;
+        }
+    }
+
+    return $parts;
+}
+
+/**
+ * The condition that a part of an order's transfer came while its payment
+ * is not marked: pg_order_part_payment() with the state waiting or
+ * cancelled. For an order whose gift cards were not short, which every
+ * reader asks first. Pure.
+ *
+ * @param bool $returned erp_invoices.parent_invoice_id exists
+ * @return string SQL over orders
+ */
+function pg_order_part_payment_unmarked_sql($returned = true)
+{
+    $received = pg_order_erp_received_amount_sql();
+
+    return "(orders.payment_method = 'Offline Payment' AND orders.paid_at = 0 AND " . $received . " > 0"
+        . " AND (orders.status = 'cancelled' OR (orders.status IN ('complete', 'exported') AND orders.total > " . $received
+        . ($returned ? " + " . pg_order_erp_returned_amount_sql() : '') . ")))";
 }
 
 /**
