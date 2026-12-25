@@ -321,7 +321,7 @@ pg_page_shell([
                             <input class="check" type="checkbox" id="set" name="set" value="1" />
                             <label class="" for="set">' . lang('Set the count to this quantity') . '</label>
                         </div>
-                        <button type="submit" class="btn btn-solid theme-primary w-100">' . lang('Add to the count') . '</button>
+                        <button type="submit" class="btn btn-solid theme-primary w-100 text-wrap">' . lang('Add to the count') . '</button>
                     </div>
                     </div>
                     <p class="form-text mt-3 mb-0">' . lang('Count the pieces of orders waiting to be sent or for their payment too: they stay reserved for those orders.') . '</p>

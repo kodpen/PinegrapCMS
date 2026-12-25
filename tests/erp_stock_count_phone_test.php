@@ -37,3 +37,9 @@ function test_erp_stock_count_phone_layout()
 	pg_assert_same(1, preg_match('/\.erp-list-table\.erp-count-table > :is\(thead, tbody\) > tr > :first-child \{[^}]*grid-column: 1 \/ -1;/', $css), 'the name takes the whole width');
 	pg_assert_false((bool) preg_match('/\.erp-count-table > thead \{[^}]*(display: none|clip)/', $css), 'the headings stay and sort');
 }
+
+// "Zur Zählung hinzufügen" ran out of both sides of its button.
+function test_erp_stock_count_phone_add_button_wraps()
+{
+	pg_assert_contains("w-100 text-wrap\">' . lang('Add to the count')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/erp_stock_count.php'), 'a long label takes a second line');
+}

@@ -7561,9 +7561,9 @@ body.pg-code-field-open {
 @media (max-width: 575.98px) {
   .erp-list-table.erp-count-table > :is(thead, tbody) > tr:not([data-pg-sort-fixed]) {
     display: grid;
-    grid-template-columns: 3fr 4fr 3fr 5fr;
+    grid-template-columns: 8fr 8fr 7fr 10fr;
     align-items: center;
-    column-gap: 8px;
+    column-gap: 4px;
     padding: 8px;
     border-bottom: 1px solid var(--pg-border-color-translucent);
   }
@@ -7577,6 +7577,9 @@ body.pg-code-field-open {
     padding: 4px 0;
     border-bottom: 0;
     box-shadow: none;
+    /* A long heading or amount takes a second line, not its neighbour's room. */
+    white-space: normal !important;
+    overflow-wrap: anywhere;
   }
   .erp-list-table.erp-count-table > :is(thead, tbody) > tr > :first-child {
     grid-column: 1 / -1;

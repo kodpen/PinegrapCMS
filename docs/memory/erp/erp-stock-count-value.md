@@ -9,6 +9,7 @@ description: The Value column of a stock count and its missing, more and net tot
 - Open count: the difference the apply would make. Applied count: the difference it made, as the Difference column shows it.
 
 ## How does a line look on a phone?
+- "Add to the count" wraps (`text-wrap`): the German label ran out of its box (#21079).
 - The product, its code and the sentences about it take the whole width; Stock, Counted, Difference and Value stand on one row under them, below headings that still sort (`.erp-count-table` in `backend.src.css`). The sentences stood in the Stock cell before and broke to one to three words a line at 390 px (#21067).
 
 ## At which day's cost?
