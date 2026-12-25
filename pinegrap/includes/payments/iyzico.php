@@ -460,41 +460,9 @@ function pg_payment_iyzico_buyer($order, $payment)
 function pg_payment_iyzico_basket($lines, $amount, $today = '')
 {
     $items = array();
-    $kept = array();
-    $totals = array();
-    $amount = (int) $amount;
-    $today = ($today !== '') ? (string) $today : date('Y-m-d');
 
-    foreach ((is_array($lines) ? $lines : array()) as $line) {
-        $price_cents = (isset($line['price']) && is_numeric($line['price'])) ? (int) $line['price'] : 0;
-        $quantity = isset($line['quantity']) ? (int) $line['quantity'] : 1;
-
-        // The same rule as submit_order.php's charged-today lines.
-        if (!empty($line['recurring']) && isset($line['recurring_start_date']) && ((string) $line['recurring_start_date'] > $today)) {
-            continue;
-        }
-
-        if (($price_cents <= 0) || ($quantity <= 0)) {
-            continue;
-        }
-
-        $kept[] = array($line, $quantity);
-        $totals[] = $price_cents * $quantity;
-    }
-
-    if (($amount <= 0) || empty($totals)) {
-        return array();
-    }
-
-    $totals = pg_tax_spread($amount, $totals);
-
-    foreach ($kept as $index => $pair) {
-        list($line, $quantity) = $pair;
-        $line_cents = $totals[$index];
-
-        if ($line_cents <= 0) {
-            continue;
-        }
+    foreach (pg_payment_basket_shares($lines, $amount, $today) as $share) {
+        list($line, $quantity, $line_cents) = $share;
 
         // iyzico refuses an item without an id, a name or a category. A short
         // description may be empty and a deleted product's line has neither
@@ -844,7 +812,8 @@ function pg_payment_iyzico_authorize_with($order, $amount, $payment, $settings, 
                                 $discount,
                                 isset($payment['charges']) ? $payment['charges'] : array(),
                                 $installment_charge,
-                                pg_currency_minor_step($settings['currency']));
+                                pg_currency_minor_step($settings['currency']),
+                                isset($payment['prices_include_tax']) ? $payment['prices_include_tax'] : 0);
                         }
 
                         $total = $total + $installment_charge;

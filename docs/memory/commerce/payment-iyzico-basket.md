@@ -12,6 +12,7 @@ description: How pg_payment_iyzico_basket() makes the iyzico basket add up to th
 
 ## How are the item prices worked out?
 - `pg_payment_iyzico_basket($lines, $amount, $today = '')`: `$amount` is the request's price in minor units in the payment's currency (card: `$charged_subtotal`, PWI: `$subtotal`). It is shared over the kept lines by their base totals with `pg_tax_spread()` (largest remainder first), so a line below zero lowers the others: 50.00 and -15.00 give one item of 35.00. A line whose share comes to 0 is dropped; the sum still equals the price.
+- The sharing is `pg_payment_basket_shares()` in `payments/driver.php`, PayTR's too.
 - Protected currency: `$amount` is the subtotal converted as a whole, so the lines share it instead of each unit being converted and rounded (2 x 39.95 + 15.00 at 0.0297 once came to 2.83 against 2.82, #11389).
 
 ## What does an item without a short description get?
