@@ -133,57 +133,69 @@ function erp_stock_cost($product_id)
 }
 
 /**
- * The query for the products among these whose stock count a supplier feed
- * writes: the feed item the product follows sets the count at every pull, so
- * the units are what the supplier has, not what the shop bought. Pure.
+ * The units of a product that were bought and are not sold yet, by the
+ * documents: its purchase moves, less what orders and typed invoices sold.
+ * An invoice raised from an order says what the order says, so only the order
+ * is read. A unit that came back, or was refunded before it left, is not
+ * sold. Never below 0: a shop that only passes orders on has none.
  *
- * @param int[] $product_ids
- * @return string  '' for none
- */
-function erp_stock_supplier_held_sql($product_ids)
-{
-    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $product_ids), function ($id) {
-        return $id > 0;
-    })));
-
-    return empty($ids) ? '' : "SELECT DISTINCT product_id FROM supplier_feed_items
-        WHERE product_id IN (" . implode(',', $ids) . ") AND active = 1 AND dismissed = 0";
-}
-
-/**
- * The products among these whose count is a supplier's
- * (erp_stock_supplier_held_sql()).
- *
- * @param int[] $product_ids
- * @return array product id => true
- */
-function erp_stock_supplier_held($product_ids)
-{
-    $sql = erp_stock_supplier_held_sql($product_ids);
-
-    if (($sql === '') || !pg_schema_has('supplier_feed_items')) {
-        return array();
-    }
-
-    return array_fill_keys(array_map('intval', (array) db_values($sql)), true);
-}
-
-/**
- * The units a product's purchase moves brought in and did not take back,
- * never below 0. Pure.
- *
- * @param array $moves  direction (in|out), quantity
+ * @param int $product_id
  * @return float
  */
-function erp_stock_bought_units($moves)
+function erp_stock_unsold_units($product_id)
 {
-    $units = 0.0;
+    $id = (int) $product_id;
+    $signed = "COALESCE(SUM(CASE WHEN m.direction = 'in' THEN m.quantity ELSE -m.quantity END), 0)";
+    $bought = (float) db_value("SELECT " . $signed . " FROM erp_stock_moves m
+        LEFT JOIN erp_stock_moves undone ON undone.id = m.reverses_id
+        WHERE m.product_id = '" . $id . "'
+          AND (m.kind IN ('purchase', 'purchase_return')
+            OR (m.kind = 'cancel' AND undone.kind IN ('purchase', 'purchase_return')))");
 
-    foreach ((array) $moves as $move) {
-        $units += (((string) $move['direction'] === 'in') ? 1 : -1) * (float) $move['quantity'];
+    if ($bought <= 0) {
+        return 0.0;
     }
 
-    return max(0.0, $units);
+    $left = $bought + (float) db_value("SELECT " . $signed . " FROM erp_stock_moves m
+        INNER JOIN erp_invoices i ON i.id = m.invoice_id AND i.order_id = 0
+        LEFT JOIN erp_stock_moves undone ON undone.id = m.reverses_id
+        WHERE m.product_id = '" . $id . "'
+          AND (m.kind IN ('sale', 'sales_return')
+            OR (m.kind = 'cancel' AND undone.kind IN ('sale', 'sales_return')))");
+
+    // The order lines of the product, and of the bundles it was sold in.
+    $placed = "INNER JOIN orders o ON o.id = l.order_id AND o.status IN ('complete', 'exported')";
+    $active = pg_order_item_active_sql('l');
+    $sources = array(array('per_line' => '1', 'from' => "order_items l " . $placed . " WHERE l.product_id = '" . $id . "'" . $active));
+
+    if (erp_stock_bundles_ready()) {
+        $sources[] = array('per_line' => 'c.quantity', 'from' => "order_item_components c INNER JOIN order_items l ON l.id = c.order_item_id " . $placed . " WHERE c.product_id = '" . $id . "'" . $active);
+    }
+
+    // Money went back on these orders alone; the others sold what they say.
+    $given_back = array_merge(
+        pg_schema_has('order_refunds') ? array("l.order_id IN (SELECT order_id FROM order_refunds)") : array(),
+        pg_returns_ready() ? array("l.order_id IN (SELECT order_id FROM order_returns)") : array()
+    );
+
+    foreach ($sources as $source) {
+        $left -= (float) db_value("SELECT COALESCE(SUM(l.quantity * " . $source['per_line'] . "), 0) FROM " . $source['from']);
+
+        $lines = empty($given_back) ? array() : (array) db_items("SELECT l.id, l.order_id, " . $source['per_line'] . " AS per_line FROM " . $source['from'] . " AND (" . implode(' OR ', $given_back) . ")");
+
+        foreach (array_chunk($lines, 200) as $chunk) {
+            $order_ids = array_values(array_unique(array_map('intval', array_column($chunk, 'order_id'))));
+            $back = pg_orders_units_refunded($order_ids);
+            $units = pg_orders_units_to_send($order_ids);
+
+            foreach ($chunk as $line) {
+                $left += (int) $line['per_line'] * ((int) ($back[(int) $line['order_id']][(int) $line['id']]['returned'] ?? 0)
+                    + (int) ($units[(int) $line['order_id']][(int) $line['id']]['refunded'] ?? 0));
+            }
+        }
+    }
+
+    return max(0.0, $left);
 }
 
 /**
@@ -192,7 +204,7 @@ function erp_stock_bought_units($moves)
  * locations closed to sale, which are worth the same average, and the moves
  * written but not yet applied), everything costed for one that does not.
  * A product whose count a supplier feed writes is averaged over what was
- * bought of it: the supplier's own units were never paid for.
+ * bought and is not sold yet: the supplier's own units were never paid for.
  *
  * @param array $product  products row: id, inventory, inventory_quantity
  * @param array $cost     erp_product_costs row
@@ -204,12 +216,10 @@ function erp_stock_basis($product, $cost)
         return max(0.0, (float) $cost['costed_quantity']);
     }
 
-    if (erp_stock_supplier_held(array((int) $product['id']))) {
-        return erp_stock_bought_units(db_items("SELECT m.direction, m.quantity FROM erp_stock_moves m
-            LEFT JOIN erp_stock_moves undone ON undone.id = m.reverses_id
-            WHERE m.product_id = '" . (int) $product['id'] . "'
-              AND (m.kind IN ('purchase', 'purchase_return')
-                OR (m.kind = 'cancel' AND undone.kind IN ('purchase', 'purchase_return')))"));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_supplier_held.php');
+
+    if (pg_stock_supplier_held(array((int) $product['id']))) {
+        return erp_stock_unsold_units((int) $product['id']);
     }
 
     $pending = (float) db_value("SELECT COALESCE(SUM(IF(direction = 'in', quantity, -quantity)), 0)
@@ -1507,7 +1517,7 @@ function erp_stock_effect_text($move)
  * worked out from its parts, which are listed themselves.
  *
  * @return array rows; closed_quantity: the units at locations closed to sale;
- *               supplier_held: the count is a supplier's (erp_stock_supplier_held())
+ *               supplier_held: the count is a supplier's (pg_stock_supplier_held())
  */
 function erp_stock_costed_products()
 {
@@ -1516,6 +1526,7 @@ function erp_stock_costed_products()
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_supplier_held.php');
 
     $rows = pg_stock_closed_attach((array) db_items("SELECT c.product_id, c.avg_cost, c.costed_quantity, c.last_cost, c.last_cost_date,
             p.name AS product_sku, p.short_description AS product_name, p.inventory, p.inventory_quantity, p.enabled
@@ -1523,13 +1534,26 @@ function erp_stock_costed_products()
         INNER JOIN products p ON p.id = c.product_id"
         . (pg_bundles_ready() ? ' WHERE p.bundle = 0' : '') . "
         ORDER BY COALESCE(NULLIF(p.short_description, ''), p.name) ASC, p.id ASC"));
-    $held = erp_stock_supplier_held(array_column($rows, 'product_id'));
+    $held = pg_stock_supplier_held(array_column($rows, 'product_id'));
 
     foreach ($rows as $index => $row) {
         $rows[$index]['supplier_held'] = isset($held[(int) $row['product_id']]);
     }
 
     return $rows;
+}
+
+/**
+ * The line that says how many products the stock value leaves out because
+ * their count is a supplier's, on the stock screen and in the accountant's
+ * pack. Pure but for the language.
+ *
+ * @param int $count
+ * @return string
+ */
+function erp_stock_supplier_note($count)
+{
+    return lang(array('string' => 'Left out of the stock value: {var:1} product(s) whose count is the supplier\'s', 'vars' => (int) $count));
 }
 
 /**

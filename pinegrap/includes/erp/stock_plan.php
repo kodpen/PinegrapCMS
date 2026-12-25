@@ -2214,9 +2214,12 @@ function erp_stock_plan_screen_rows($today, $history_from, $dead_days, $began = 
     }
 
     $records = erp_stock_plan_dead_records($in_stock, $began);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_supplier_held.php');
+    $held = pg_stock_supplier_held($in_stock);
 
     foreach ($rows as $i => $row) {
-        $dead = erp_stock_plan_dead((int) $row['inventory_quantity'], $row['last_sale'], $history_from, $today, $dead_days, (int) $row['avg_cost'],
+        // A supplier's units lie on no shelf of the shop.
+        $dead = erp_stock_plan_dead(isset($held[(int) $row['product_id']]) ? 0 : (int) $row['inventory_quantity'], $row['last_sale'], $history_from, $today, $dead_days, (int) $row['avg_cost'],
             $records[(int) $row['product_id']] ?? array());
         $rows[$i]['dead'] = $dead['dead'];
         $rows[$i]['dead_value'] = $dead['value'];

@@ -599,13 +599,15 @@ function pg_dashboard_ops_stock_counts()
  * value at the current price and the products out of stock. One aggregate,
  * read by dashboard widget 3 and the new dashboard's Stock part, so both
  * show the same figures. The value counts the pieces at locations closed to
- * sale too; the pieces are the ones for sale.
+ * sale too; the pieces are the ones for sale. A supplier's units are no
+ * goods of the shop: they are in the pieces, not in the value.
  *
  * @return array pg_dashboard_stock_summary_from_row()
  */
 function pg_dashboard_stock_summary()
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_supplier_held.php');
 
     // The out of stock count is not filtered on inventory, so it agrees with
     // the lane above and the products list's own filter. Products in the
@@ -619,7 +621,7 @@ function pg_dashboard_stock_summary()
         "SELECT
             COALESCE(SUM(CASE WHEN " . $counted . " THEN 1 ELSE 0 END), 0) AS product_count,
             COALESCE(SUM(CASE WHEN " . $counted . " THEN products.inventory_quantity ELSE 0 END), 0) AS quantity_total,
-            COALESCE(SUM(CASE WHEN " . $counted . " THEN products.price * products.inventory_quantity ELSE 0 END), 0) AS stock_value,
+            COALESCE(SUM(CASE WHEN " . $counted . " THEN CASE WHEN " . pg_stock_supplier_held_where() . " THEN 0 ELSE products.price * products.inventory_quantity END ELSE 0 END), 0) AS stock_value,
             COALESCE(SUM(CASE WHEN products.out_of_stock = '1' THEN 1 ELSE 0 END), 0) AS out_of_stock_count
         FROM products
         WHERE (1 = 1)" . pg_catalog_bin_live_sql('products')

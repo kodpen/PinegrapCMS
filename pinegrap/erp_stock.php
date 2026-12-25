@@ -49,6 +49,10 @@ erp_stock_apply_pending();
 // first product's moves.
 $product_id = max(0, is_scalar($_GET['product_id'] ?? null) ? (int) $_GET['product_id'] : 0);
 $products = erp_stock_costed_products();
+// The products whose count is a supplier's are worth nothing here; ?show=supplier
+// lists them alone.
+$supplier_count = count(array_filter(array_column($products, 'supplier_held')));
+$only_supplier = (($_GET['show'] ?? '') === 'supplier') && ($product_id === 0);
 $moves = erp_stock_recent_moves($product_id, 200);
 $kinds = erp_stock_kinds();
 
@@ -71,6 +75,10 @@ foreach ($products as $row) {
 
     if ((int) $row['product_id'] === $product_id) {
         $product_title = $name;
+    }
+
+    if ($only_supplier && empty($row['supplier_held'])) {
+        continue;
     }
 
     $list_rows[] = array(
@@ -205,11 +213,14 @@ pg_page_shell(array(
         'heading' => lang('Stock and cost'),
         'heading_description' => lang('What each product has cost and what the stock on hand is worth at that cost, in the base currency; with the movements the documents made.'),
         // One product's movements go back to the whole stock.
-        'cancel' => ($product_id > 0) ? array('enable' => 'true', 'url' => 'erp_stock.php', 'title' => lang('Stock and cost')) : false,
+        'cancel' => (($product_id > 0) || $only_supplier) ? array('enable' => 'true', 'url' => 'erp_stock.php', 'title' => lang('Stock and cost')) : false,
         'breadcrumb' => ($product_id > 0) ? array(
             array('label' => lang('Stock and cost'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/erp_stock.php'),
             array('label' => $product_title),
-        ) : array(),
+        ) : ($only_supplier ? array(
+            array('label' => lang('Stock and cost'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/erp_stock.php'),
+            array('label' => lang('At the supplier')),
+        ) : array()),
     )) . '
 <main id="content" class="container-fluid">
     <div class="row">
@@ -223,9 +234,10 @@ pg_page_shell(array(
                 ' . ((!$readonly && erp_stock_ready()) ? '<a class="pg-button pg-button-quiet" href="erp_stock.php?view=costs"><i class="bi bi-tag" aria-hidden="true"></i>' . lang('Opening costs') . '</a>' : '') . '
                 ' . ((function_exists('erp_stock_minimums_ready') && erp_stock_minimums_ready()) ? '<a class="pg-button pg-button-quiet" href="erp_stock_minimums.php"><i class="bi bi-sliders" aria-hidden="true"></i>' . lang('Minimum stock') . '</a>' : '') . '
                 ' . ((function_exists('erp_stock_counts_ready') && erp_stock_counts_ready()) ? '<a class="pg-button pg-button-quiet" href="erp_stock_counts.php"><i class="bi bi-upc-scan" aria-hidden="true"></i>' . lang('Stock counts') . '</a>' : '') . '
-                <div class="pg-toolbar-grow pg-text-meta' . (($closed_units > 0) ? '' : ' text-truncate') . '">
+                <div class="pg-toolbar-grow pg-text-meta' . ((($closed_units > 0) || ($supplier_count > 0)) ? '' : ' text-truncate') . '">
                     ' . h(lang(array('string' => '{var:1} product(s) with a cost; stock on hand worth {var:2}', 'vars' => array(count($products), erp_money_out($total_value))))) . '
                     ' . (($closed_units > 0) ? '<div>' . h(pg_stock_closed_split_text(erp_money_out($total_value - $total_closed), erp_money_out($total_closed), $closed_units)) . '</div>' : '') . '
+                    ' . (($supplier_count > 0) ? '<div><a class="pg-link-body-emphasis" href="erp_stock.php?show=supplier">' . h(erp_stock_supplier_note($supplier_count)) . '</a></div>' : '') . '
                 </div>
             </nav>
             ' . $output_low . '
