@@ -641,7 +641,8 @@ function pg_sw_entity_order_tax_exempt($tax_exempt, $vat_columns, $exempt_offere
 
 // $row (an order_items row) with the name and the date range of the event
 // the line reserved, as the classic receipt prints them ('' each when it
-// reserved none or calendars are off), and its order's charged_currency
+// reserved none or calendars are off; a date no longer on the calendar says
+// so), and its order's charged_currency
 // and market_id (pg_order_kept_in()) for the line's amounts.
 function pg_sw_entity_order_line_event($row)
 {
@@ -654,10 +655,11 @@ function pg_sw_entity_order_line_event($row)
     $row['event_date'] = '';
     if (empty($row['calendar_event_id']) || !(defined('CALENDARS') && CALENDARS) || !function_exists('get_calendar_event')) return $row;
 
-    $event = pg_calendar_event_reserved((int)$row['calendar_event_id'], (int)(isset($row['recurrence_number']) ? $row['recurrence_number'] : 0));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
+    $event = pg_calendar_event_order_line((int)$row['calendar_event_id'], (int)(isset($row['recurrence_number']) ? $row['recurrence_number'] : 0));
     if (is_array($event)) {
         $row['event_name'] = isset($event['name']) ? (string)$event['name'] : '';
-        $row['event_date'] = isset($event['date_and_time_range']) ? trim(strip_tags((string)$event['date_and_time_range'])) : '';
+        $row['event_date'] = isset($event['date_and_time_range']) ? trim(html_entity_decode(strip_tags((string)$event['date_and_time_range']), ENT_QUOTES, 'UTF-8')) : '';
     }
 
     return $row;
