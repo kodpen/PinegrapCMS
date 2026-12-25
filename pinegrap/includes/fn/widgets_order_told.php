@@ -105,7 +105,7 @@ function pg_order_view_told_events($order_id)
         FROM order_items
         WHERE (order_id = '" . (int) $order_id . "') AND (calendar_event_id > 0)" . pg_order_item_active_sql() . "
         ORDER BY id") as $line) {
-        $words = pg_order_view_told_event_words(get_calendar_event((int) $line['calendar_event_id'], (int) $line['recurrence_number']));
+        $words = pg_order_view_told_event_words(pg_calendar_event_reserved((int) $line['calendar_event_id'], (int) $line['recurrence_number']));
 
         if ($words !== '') {
             $events[(int) $line['id']] = $words;

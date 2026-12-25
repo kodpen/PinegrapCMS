@@ -2180,15 +2180,15 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
 
             // ── Calendar event reservation ─────────────────────────────
             // Same gate as legacy: the CALENDARS module must be on AND the
-            // row must actually reference an event. get_calendar_event()
-            // resolves the recurrence, so a weekly class shows the specific
-            // occurrence the visitor booked rather than the series.
+            // row must actually reference an event. A weekly class with
+            // places of its own per date shows the date the visitor booked;
+            // one whose dates share their places shows the whole series.
             $_cal_name  = '';
             $_cal_range = '';
             if (defined('CALENDARS') && CALENDARS == true
                 && !empty($item['calendar_event_id'])
                 && function_exists('get_calendar_event')) {
-                $_cal = get_calendar_event((int)$item['calendar_event_id'], (int)$item['recurrence_number']);
+                $_cal = pg_calendar_event_reserved((int)$item['calendar_event_id'], (int)$item['recurrence_number']);
                 if (is_array($_cal)) {
                     $_cal_name  = (string)($_cal['name'] ?? '');
                     // date_and_time_range is pre-formatted markup from the
@@ -3699,7 +3699,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         $items[$_i]['image'] = (string)($_it['image_name'] ?? '');
         $items[$_i]['line_cents'] = (int)$_it['price'] * (int)$_it['quantity'];
         $_cal = (defined('CALENDARS') && CALENDARS == true && !empty($_it['calendar_event_id']) && function_exists('get_calendar_event'))
-            ? get_calendar_event((int)$_it['calendar_event_id'], (int)$_it['recurrence_number']) : null;
+            ? pg_calendar_event_reserved((int)$_it['calendar_event_id'], (int)$_it['recurrence_number']) : null;
         $items[$_i]['calendar_event'] = is_array($_cal) ? $_cal : array();
     }
 

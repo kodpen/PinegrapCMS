@@ -317,3 +317,30 @@ function test_event_ticket_series_table_step()
 	$install = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 	pg_assert_contains("\t\t'event_ticket_checkins',\n", $install, 'listed in get_tables()');
 }
+
+// A place in a series is a place on every date of it: the cart, the checkout
+// and the order name the first and the last date, not the first alone, which
+// lies in the past for whoever joins in the third week.
+function test_event_ticket_series_order_line_names_the_whole_series()
+{
+	$first = event_ticket_series_test_event(array('all_day' => '0', 'start_date' => '2026-12-07', 'end_date' => '2026-12-07', 'start_date_and_time' => '2026-12-07 18:00:00', 'date_and_time_range' => 'FIRST', 'time_range' => '18:00 - 19:30'));
+	$last = array('start_date_and_time' => '2027-02-24 18:00:00') + $first;
+	$range = pg_event_ticket_series_range($first, $last);
+	$day = function ($date) {
+		return get_absolute_time(array('timestamp' => strtotime($date), 'format' => 'plain_text', 'type' => 'date', 'size' => 'long'));
+	};
+
+	pg_assert_same($day('2026-12-07') . ' - ' . $day('2027-02-24') . ', 18:00 - 19:30', $range, 'both dates and the hours');
+	pg_assert_same($day('2026-12-07') . ' - ' . $day('2027-02-24'), pg_event_ticket_series_range(array('time_range' => '') + $first, $last), 'no hours shown');
+	pg_assert_same('FIRST', pg_event_ticket_series_range($first, $first), 'one date left');
+	pg_assert_same('FIRST', pg_event_ticket_series_range($first, false), 'no last date');
+}
+
+function test_event_ticket_series_every_order_line_asks_for_the_reserved_event()
+{
+	foreach (array('get_shopping_cart.php' => 2, 'get_order_preview.php' => 2, 'get_express_order.php' => 2, 'get_shipping_method.php' => 2, 'view_order.php' => 2,
+		'includes/fn/widgets_cart.php' => 2, 'includes/fn/widgets_entity_fields.php' => 1, 'includes/fn/widgets_order_told.php' => 1) as $file => $count) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_same($count, substr_count($source, 'pg_calendar_event_reserved('), $file);
+	}
+}

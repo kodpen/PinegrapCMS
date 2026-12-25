@@ -1516,7 +1516,7 @@ if (!$_POST) {
 
                 if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
                     $output_line_meta[] = pg_order_view_line_event(
-                        get_calendar_event($calendar_event_id, $recurrence_number),
+                        pg_calendar_event_reserved($calendar_event_id, $recurrence_number),
                         pg_calendar_event_date_gone_now($calendar_event_id, $recurrence_number)
                     );
                 }
@@ -1850,7 +1850,7 @@ if (!$_POST) {
 
             if ((CALENDARS == TRUE) && ($calendar_event_id != 0)) {
                 $output_line_meta[] = pg_order_view_line_event(
-                    get_calendar_event($calendar_event_id, $recurrence_number),
+                    pg_calendar_event_reserved($calendar_event_id, $recurrence_number),
                     pg_calendar_event_date_gone_now($calendar_event_id, $recurrence_number)
                 );
             }

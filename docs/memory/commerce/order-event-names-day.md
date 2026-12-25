@@ -18,7 +18,8 @@ module: widgets_starters
 
 ## In which words is the date written?
 - As the event's page writes it (`pg_calendar_event_date_range()`): the page's or mail's language, the site's date order and its 12 or 24 hour clock. Event times are the site's own local times and are not moved to another zone.
-- An all-day event has no hour; an event whose end is not shown has only its start; a date of a series is that occurrence's.
+- An all-day event has no hour; an event whose end is not shown has only its start; a date of a series with places of its own is that occurrence's.
+- A series whose dates share their places names its first and last date and the hours, in the cart and at the checkout too (`pg_calendar_event_reserved()`, #20416).
 
 ## Why?
 - Two dates of one class read the same on the order page and in the mail; without event tickets nothing the customer keeps said which one was bought (#19348).
