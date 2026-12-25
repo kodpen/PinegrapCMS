@@ -3045,8 +3045,10 @@ if (!$_POST) {
     // pill; how it was paid on the left, the totals on the right (stacked
     // when the card is narrow).
     $order_tax_text = pg_order_tax_words($head_order['prices_include_tax'] ?? 0, $head_order['tax'], $order_amount($tax));
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_offer_code.php');
+    $output_discount_code = pg_order_discount_code($head_order);
     $output_payment_totals = pg_order_view_kv(lang('Subtotal'), '<span class="pg-tabular">' . $order_amount($subtotal) . '</span>')
-        . (($discount > 0) ? '<div><dt>' . h(lang('Discount')) . (((string) $special_offer_code !== '') ? ' <span class="pg-text-meta">' . h($special_offer_code) . '</span>' : '') . '</dt><dd>-' . $order_amount($discount) . '</dd></div>' : '')
+        . (($discount > 0) ? '<div><dt>' . h(lang('Discount')) . (($output_discount_code !== '') ? ' <span class="pg-text-meta">' . h($output_discount_code) . '</span>' : '') . '</dt><dd>-' . $order_amount($discount) . '</dd></div>' : '')
         . pg_order_view_kv(lang('Tax'), $order_tax_text)
         . pg_order_view_kv(lang('Shipping'), $order_amount($shipping))
         . $output_gift_card_discount_row
@@ -3352,18 +3354,15 @@ if (!$_POST) {
         pg_order_group_left_tell($liveform, (int) $order_id);
 
         // Surface the refund outcome so a failed void is never silent. The
-        // provider wording applies only to payment money not refunded before
-        // the cancellation; what gift cards paid is told apart, as it never
+        // provider wording applies only where the cancellation left payment
+        // money to staff; what gift cards paid is told apart, as it never
         // goes back by itself.
         $cancelled_order_row = (array) db_item("SELECT * FROM orders WHERE id = '" . e($order_id) . "'");
-        $cancelled_owed = pg_order_cancel_refund_owed($cancelled_order_row);
-        $cancelled_total_cents     = $cancelled_owed['payment'];
-        $cancelled_gift_card_cents = $cancelled_owed['gift_card'];
+        $cancelled_gift_card_cents = pg_order_cancel_refund_owed($cancelled_order_row)['gift_card'];
 
         if ($response['refund_status'] == 'refunded') {
             $liveform->add_notice(lang('The payment has been refunded.'));
-        } elseif (($response['refund_status'] == 'manual_required' || $response['refund_status'] == 'failed')
-            && ($cancelled_total_cents > 0 || $cancelled_gift_card_cents <= 0)) {
+        } elseif (!empty($response['payment_by_hand'])) {
             $liveform->add_notice(pg_order_refund_instruction($cancelled_order_row['payment_method'] ?? '', pg_payment_provider_name($cancelled_order_row)));
 
             $cancelled_refusal = pg_order_refund_refusal_text(pg_payment_provider_name($cancelled_order_row), $response['refund_refusal'] ?? '');
@@ -3778,7 +3777,11 @@ if (!$_POST) {
         // elsewhere since.
         $ship_mark = pg_order_ship_mark_read($order_id, $ship_to_id);
 
-        if (!is_array($ship_mark) || !$ship_mark['offered']) {
+        // The rest of a pack closed short is marked only from a screen that
+        // showed its box as sent: a second press for the same box, or another
+        // person's, would mail the customer again.
+        if (!is_array($ship_mark) || !$ship_mark['offered']
+            || ($ship_mark['rest'] && !pg_order_ship_mark_seen($ship_mark['items'], $_POST))) {
             $liveform->mark_error('_error', h(lang('This shipment can no longer be marked shipped.')));
             go($back);
         }

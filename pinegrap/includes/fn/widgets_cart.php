@@ -2827,7 +2827,7 @@ function pg_cart_tax_lines_today($lines, $order_id, $addresses = array())
         if (trim((string) $country) === '') return null;
         $list_country = '';
         $zone_rate = pg_tax_rate_for_buyer_address((string) $country, (string) $state, $date, $list_country);
-        return array('country' => (string) $country, 'zone_rate' => $zone_rate, 'list_country' => $list_country);
+        return array('country' => (string) $country, 'state' => (string) $state, 'zone_rate' => $zone_rate, 'list_country' => $list_country);
     };
     $billing = $read($row['billing_country'], $row['billing_state']);
     $recipients = array();
@@ -2851,10 +2851,13 @@ function pg_cart_tax_lines_today($lines, $order_id, $addresses = array())
         'date'         => $date,
         'rates'        => array_filter($rates),
     );
+    $mode = $order['mode'];
+    $exempt_places = pg_checkout_exempt_places($mode, $order_id);
 
     foreach ($lines as $key => $line) {
         $ship_to_id = (int) ($line['ship_to_id'] ?? 0);
         $own = ($ship_to_id > 0) ? ($recipients[$ship_to_id] ?? null) : $billing;
+        $order['mode'] = pg_tax_mode_at($mode, $exempt_places, $own['country'] ?? '', $own['state'] ?? '');
         $lines[$key] = pg_cart_line_today_rates($line, ($own !== null) ? $own : $billing, $own !== null, $order) + $line;
     }
 
@@ -3648,6 +3651,11 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
             $_eo_same = (string)$_eo_lf->get_field_value('billing_same_as_shipping');
         }
     }
+    // The tax-exempt box is opened on the same addresses, before the tax:
+    // ticked by a certificate, or taken off with it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_exemption_box.php');
+    $_eo_exempt = pg_checkout_exempt_open($order_id, pg_express_order_tax_addresses($_eo_ship_tos, $_eo_tax_fields, $_eo_same), $_eo_write);
+    if ($_eo_lf && !empty($_eo_exempt['changed'])) $_eo_lf->assign_field_value('tax_exempt', $_eo_exempt['ticked']);
     if ($_eo_write) pg_express_order_tax_pass($order_id, $_eo_ship_tos, $_eo_tax_fields, $_eo_same);
 
     // ── Load cart items + per-recipient totals ───────────────────────────────
@@ -4157,6 +4165,7 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
             $_eo_ship_rid = (int)$recipients[0]['id'];
         }
         $_eo_sms_box = _eo_sms_box_shown(!empty($_SESSION['software']['ghost']));
+        $_eo_exempt_lines = pg_tax_exempt_box_html(pg_tax_exempt_box_lines($_eo_exempt));
         $_eo_vis_ctx = array(
             // The SMS marketing box: while SMS is on and the buyer has not
             // said yes already.
@@ -4191,12 +4200,11 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
             'has_legal_kvkk'         => ($_eo_kvkk['url'] !== '') || ($_eo_kvkk['consent'] !== ''),
             'has_legal_kvkk_notice'  => $_eo_kvkk['url'] !== '',
             'has_legal_kvkk_consent' => $_eo_kvkk['consent'] !== '',
-            // Site-level tax-exempt switch. Both flags must be ON: tax
-            // calculation must be enabled AND the operator must have
-            // explicitly opened the exemption option. When false, the
-            // tax_exempt checkbox is dropped from the tree before render.
-            'tax_exempt_allowed' => (defined('ECOMMERCE_TAX') && ECOMMERCE_TAX === true
-                                  && defined('ECOMMERCE_TAX_EXEMPT') && ECOMMERCE_TAX_EXEMPT === true),
+            // The tax-exempt box (pg_checkout_exempt_open()): offered with
+            // Tax and Allow tax-exempt on. When false, the tax_exempt
+            // checkbox is dropped from the tree before render; its part
+            // stays while a line takes the box's place.
+            'tax_exempt_allowed' => !empty($_eo_exempt['shown']) || ($_eo_exempt_lines !== ''),
             // ── Granular totals-table row visibility ──────────────────────
             // Each flag corresponds to one row in the order summary table.
             // When false, the entire <tr> (label + value) drops from the
@@ -4256,6 +4264,10 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         $_eo_adds_credit = pg_eo_store_credit_wanted($tree_decoded_for_eo, $sections_html['store_credit']);
         $_eo_adds_gift_box = pg_eo_gift_card_box_wanted($tree_decoded_for_eo, $_eo_vis_ctx['has_gift_card_code']);
         _eo_apply_visibility_bindings($tree_decoded_for_eo, $_eo_vis_ctx, array_fill_keys($_eo_row_flag_names, true));
+        if ($_eo_exempt !== null) {
+            $_eo_exempt_drawn = pg_tax_exempt_box_tree($tree_decoded_for_eo, $_eo_exempt['shown'], $_eo_exempt_lines);
+            if ($_eo_exempt['shown']) pg_checkout_exempt_drawn($order_id, $_eo_exempt_drawn);
+        }
         if ($_eo_adds_gift_box) pg_eo_add_gift_card_box($tree_decoded_for_eo);
         if ($_eo_adds_credit) pg_eo_add_store_credit($tree_decoded_for_eo);
         // The boxes the widget adds by itself where the design shows none are

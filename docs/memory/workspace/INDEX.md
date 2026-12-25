@@ -161,6 +161,7 @@
 - assistant-job-leave-kept.md: Where the leave of an assistant's job is kept (the request's work file, its keys), who writes it, how a change applied under it is marked and undone
 - assistant-job-leave.md: A talk's leave for one job: what a job is ("Go on"), the card that asks, each choice, what always asks, where it is kept, applied_by_kind assist with no job [decision: here]
 - assistant-new-records.md: Several new records in one answer (AA1): the name each has (new), a change that names one before it exists (new:a), what a refused, dismissed or later record does to it, replaces
+- assistant-note-made-cards.md: What an assistant draws when asked in a note (picture, canvas, video, document, live page): kept in the asker's own talk, whose right it needs, what ends it, the note's link line
 - assistant-note-writes.md: Pinegrap AI proposes a note kept in a group, moved, shared to change, deleted or copied; a channel note; a Word file in a channel; note groups (PP5g notes part); the lock; permissions; Claude's routes
 - assistant-own-plan-writes.md: Pinegrap AI drafts a person's own plan (kind own_plan: days, times, repeat, roadmap steps) only in their own talk with "Read my plans" on; its gate, card and Undo [decision: here]
 - assistant-own-plans.md: "Read my plans": Pinegrap AI reads a person's own plans only in their own talk while their switch is on; the switch, the request's mark, read_my_plans, what keeps a plan's words out of channels [decision: here]
@@ -612,7 +613,7 @@
 - notice-places-hunt.md: Bug hunt of where Workspace notifications count in the main menu's Workspace list (2026-12-19): a concluded discussion's line stuck on its parent's row; what read clean, what was left
 - notifications-hunt.md: Bug hunt of Workspace notifications (2026-12-17): an edited direct message kept the other person's line, an agent's edit rang as its owner; what read clean, what was left
 - office-inner-site-hunt.md: Bug hunt of an office of forty that uses the site and the Workspace as its inner site for a quarter (2026-12-24): rules to read, requests with a yes, polls, notes, tables, a leaver
-- order-search-own-address.md: Ctrl+K and the Workspace's search find an order by the e-mail address, phone, parcel and payment number it carries itself: which columns, when each is asked, what it costs on 200,000 orders
+- order-search-own-address.md: Ctrl+K and the Workspace's search find an order by its own e-mail address, phone, parcel, payment number, reference code or its invoice's number: when each is asked, what it costs
 - page-bridge-hunt.md: Bug hunt of a live page's data bridge, site end (page_bridge.php, 2026-12-19): what was fixed, what read clean, what was left
 - panel-write-sent-again.md: A Workspace write whose answer was lost is sent again as the same write (send_key, includes/panel/sent_once.php): one message, task, note or file; which actions, where the answer is kept, how long
 - person-card-facts.md: A person's card facts in a channel (person_card.php, PF6a): the ws_person_card action, who may read it, role, title, status, departments and leads, working day, away days, local time, last seen [decision: here]

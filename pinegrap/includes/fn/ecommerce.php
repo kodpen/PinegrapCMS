@@ -1199,6 +1199,15 @@ function apply_offer_gift_to_cart($offer_id, $offer_action_id, $ship_to_id = 0, 
         return true;
     }
 
+    // Neither is one the stock does not cover: the cart's check would take it
+    // out again on every page, and the order could never be placed. Of a gift
+    // of several pieces the shopper gets those that are left.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/offer_gift_stock.php');
+    $action['add_product_quantity'] = pg_offer_gift_units($order_id, $action['add_product_product_id'], $action['add_product_quantity']);
+    if ($action['add_product_quantity'] <= 0) {
+        return true;
+    }
+
     // With one recipient a shippable gift goes to the buyer's recipient, the
     // one add_order_item() gives every shippable product, so it is weighed,
     // charged shipping and checked against the destination with the rest.
@@ -6445,6 +6454,8 @@ function update_order_item_taxes($ship_to_addresses = array())
     $tax_mode = function_exists('pg_vat_order_tax_mode')
         ? pg_vat_order_tax_mode($tax_exempt, (string) ($row['vat_id'] ?? ''))
         : ($tax_exempt ? 'exempt' : 'taxed');
+    // A certificate exempts the lines taxed in its place, not the order.
+    $exempt_places = pg_checkout_exempt_places($tax_mode, (int) ($_SESSION['ecommerce']['order_id'] ?? 0));
 
     // The rate each line is charged at goes with its tax (order_items.tax_rate,
     // 11.0.59): the order's invoice prints it and takes the line's tax at it
@@ -6463,7 +6474,7 @@ function update_order_item_taxes($ship_to_addresses = array())
     };
 
     // if order is tax-exempt by the box, clear tax from all order items
-    if ($tax_mode === 'exempt') {
+    if (($tax_mode === 'exempt') && ($exempt_places === null)) {
         $query = "UPDATE order_items
 
                  SET tax_total = 0, tax = 0" . $rate_sql(0) . $country_sql('') . "
@@ -6516,6 +6527,7 @@ function update_order_item_taxes($ship_to_addresses = array())
             $shipping_address_tax_rate = false;
             $shipping_list_country = '';
             $line_country = $billing_country;
+            $line_state = $billing_state;
             // if this ship to is a real recipient, get tax rate for shipping address
             if ($ship_to['ship_to_id'] > 0) {
                 $ship_to_address = isset($ship_to_addresses[(int) $ship_to['ship_to_id']])
@@ -6523,7 +6535,9 @@ function update_order_item_taxes($ship_to_addresses = array())
                     : array('country' => $ship_to['country'], 'state' => $ship_to['state']);
                 $shipping_address_tax_rate = pg_tax_rate_for_buyer_address((string) ($ship_to_address['country'] ?? ''), (string) ($ship_to_address['state'] ?? ''), $today, $shipping_list_country);
                 $line_country = (string) ($ship_to_address['country'] ?? '');
+                $line_state = (string) ($ship_to_address['state'] ?? '');
             }
+            $line_mode = pg_tax_mode_at($tax_mode, $exempt_places, $line_country, $line_state);
             // get all order items for this ship to
             $query = "SELECT
 
@@ -6572,9 +6586,9 @@ function update_order_item_taxes($ship_to_addresses = array())
                 $line_quantity = max(1, (int) $order_item['quantity']);
                 $lines[(int) $order_item['id']] = array(
                     'amount' => (int) $order_item['price'] * $line_quantity,
-                    'country' => $line_country,
+                    'country' => ($line_mode === 'exempt') ? '' : $line_country,
                     'ship_to_id' => (int) $ship_to['ship_to_id'],
-                    'rate' => pg_buyer_line_tax_rate($order_item, $tax_mode, (int) $ship_to['ship_to_id'], $line_country, $site_country, $zone_rate, $list_country, $today, pg_tax_switched_on()),
+                    'rate' => pg_buyer_line_tax_rate($order_item, $line_mode, (int) $ship_to['ship_to_id'], $line_country, $site_country, $zone_rate, $list_country, $today, pg_tax_switched_on()),
                     // A line saved for later is no part of the sale.
                     'alone' => !empty($order_item['saved_for_later'])
                         || !pg_order_line_charged_today($order_item['recurring'], $order_item['recurring_start_date'], $order_item['start'], $today, $clearcommerce),
@@ -9150,6 +9164,13 @@ function apply_offers_to_cart()
             if (($order_item['offer_action_add_product_discount_amount'] != 0) || ($order_item['offer_action_add_product_discount_percentage'] != 0)) {
                 $discounted_by_offer = 1;
             }
+            // The pieces the stock leaves. With none left the line stays as it
+            // is: the cart's check takes it out and tells the shopper, once.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/offer_gift_stock.php');
+            $gift_units = pg_offer_gift_units($_SESSION['ecommerce']['order_id'] ?? 0, $order_item['product_id'], $order_item['offer_action_add_product_quantity'], $order_item['id']);
+            if ($gift_units <= 0) {
+                $gift_units = $order_item['offer_action_add_product_quantity'];
+            }
             // update order item quantity and price and mark order item as having been affected by an offer
             $query = "UPDATE order_items
 
@@ -9162,7 +9183,7 @@ function apply_offers_to_cart()
                     discounted_by_offer = ?
 
                 WHERE id = ?";
-            $result = db_q($query, array((string) $order_item['offer_action_add_product_quantity'], (string) $discounted_price, (string) $discounted_by_offer, (string) $order_item['id'])) or output_error(lang('Query failed.'));
+            $result = db_q($query, array((string) $gift_units, (string) $discounted_price, (string) $discounted_by_offer, (string) $order_item['id'])) or output_error(lang('Query failed.'));
             // if it has not already been remembered that this offer and action have added a product, then remember that
             if (in_array($order_item['offer_id'] . '_' . $order_item['offer_action_id'], $offers_and_offer_actions) == false) {
                 $offers_and_offer_actions[] = $order_item['offer_id'] . '_' . $order_item['offer_action_id'];
@@ -15139,6 +15160,11 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         }
     }
 
+    // Whether the payment is staff's to give back, for the e-mail and the
+    // staff notices. Kept before the card money below, which sets the same
+    // refund status: afterwards the status cannot tell the two apart.
+    $payment_by_hand = ($refund_status_outcome === 'manual_required');
+
     // What gift cards paid of the order does not go back to them by itself,
     // and orders.total has it taken off already: an order paid by gift card
     // alone raised no flag above. The operator is told what to return to
@@ -15181,7 +15207,7 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         || ECOMMERCE_CANCEL_EMAIL_NOTIFICATION !== false) && (($ask['mail'] ?? null) !== false);
     if ($email_enabled && pg_order_cancellation_mails_customer($order)) {
         try {
-            _send_order_cancellation_email($order, $mail_reason, $refund_status_outcome);
+            _send_order_cancellation_email($order, $mail_reason, $refund_status_outcome, $payment_by_hand);
         } catch (\Throwable $e) {
             log_activity(pg_log_lang(array('string' => 'Cancellation email failed for order #{var:1}: {var:2}', 'vars' => array($order_log_number, $e->getMessage()))));
         } catch (\Exception $e) {
@@ -15204,6 +15230,9 @@ function process_order_cancellation_locked($order_id, $reason = '', $is_admin = 
         'status'        => 'success',
         'message'       => lang('Order cancelled.'),
         'refund_status' => $refund_status_outcome,
+        // Whether staff have payment money to give back; refund_status also
+        // stands for gift card money alone.
+        'payment_by_hand' => $payment_by_hand,
         // The payment service's own words for a void it refused.
         'refund_refusal' => $refund_refusal,
         'order_id'      => $order_id,
@@ -15372,8 +15401,8 @@ function pg_order_refund_taken_back_text($payment_method)
 // What a bulk cancel on the Orders list tells the operator about money, as
 // the per-row Cancel button tells it for one order (cancel_order.php): each
 // entry of $cancelled is array('order' => the re-read orders row,
-// 'refund_status' => process_order_cancellation()'s). Returns the order
-// numbers (pg_order_log_number()) whose payment was refunded ('refunded'),
+// 'refund_status' and 'payment_by_hand' => process_order_cancellation()'s).
+// Returns the order numbers (pg_order_log_number()) whose payment was refunded ('refunded'),
 // whose payment must go back by bank transfer ('transfer') or in the payment
 // provider's dashboard ('provider'), and that gift cards paid part of
 // ('gift_card'), with that part's sum in base minor units ('gift_card_amount',
@@ -15391,8 +15420,7 @@ function pg_order_bulk_cancel_refunds(array $cancelled)
 
         if ($status === 'refunded') {
             $groups['refunded'][] = $number;
-        } elseif ((($status === 'manual_required') || ($status === 'failed'))
-            && (($owed['payment'] > 0) || ($owed['gift_card'] <= 0))) {
+        } elseif (!empty($entry['payment_by_hand'])) {
             $groups[((string) ($order['payment_method'] ?? '') === 'Offline Payment') ? 'transfer' : 'provider'][] = $number;
         }
 
@@ -16342,9 +16370,10 @@ function pg_order_cancellation_mail_on()
  * Hand a cancellation email to the mail queue, for pg_order_mail_address().
  * Skips silently when there is no address or required globals
  * (EMAIL_ADDRESS / ORGANIZATION_NAME) aren't configured. $reason is
- * process_order_cancellation()'s, a text or a closure.
+ * process_order_cancellation()'s, a text or a closure. $payment_by_hand is
+ * what the cancellation found: staff have payment money to give back.
  */
-function _send_order_cancellation_email($order, $reason, $refund_status)
+function _send_order_cancellation_email($order, $reason, $refund_status, $payment_by_hand)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
     $to = pg_order_mail_address((int) ($order['id'] ?? 0));
@@ -16367,8 +16396,8 @@ function _send_order_cancellation_email($order, $reason, $refund_status)
     $customer     = pg_person_name($order['billing_first_name'] ?? '', $order['billing_last_name'] ?? '', $order['billing_country'] ?? '');
 
     // What was given back before and what gift cards and store credit paid,
-    // from the function the cancel box reads. The manual sentence is about
-    // payment money: an order that owes card money alone has its own.
+    // from the function the cancel box reads. The card money has a sentence
+    // of its own among them.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_parts.php');
     $parts = pg_order_cancel_parts_of($order);
 
@@ -16379,7 +16408,7 @@ function _send_order_cancellation_email($order, $reason, $refund_status)
 
     // Staff cancel from the panel: the mail speaks the customer's language,
     // not theirs.
-    $mail = pg_order_mail_lang($language, function () use ($order, $order_number, $total_amount, $customer, $from_name, $reason, $refund_status, $parts) {
+    $mail = pg_order_mail_lang($language, function () use ($order, $order_number, $total_amount, $customer, $from_name, $reason, $refund_status, $payment_by_hand, $parts) {
         // In the currency the order was charged in, as its receipt named it.
         $amount_str = $total_amount > 0 ? pg_order_money($order, $total_amount) : '';
 
@@ -16397,8 +16426,7 @@ function _send_order_cancellation_email($order, $reason, $refund_status)
             $refund_paragraph = '<p style="margin:0 0 12px;">'
                 . h(lang('Your payment has been refunded to the original payment method. Bank settlement may take a few business days.'))
                 . '</p>';
-        } elseif (($refund_status === 'manual_required' || $refund_status === 'failed' || $refund_status === 'pending')
-            && (($parts['payment'] > 0) || ($parts['cards'] <= 0))) {
+        } elseif ($payment_by_hand) {
             $refund_paragraph = '<p style="margin:0 0 12px;">'
                 . h(lang('Payment refunds are processed manually. Please contact us for refund status.'))
                 . '</p>';

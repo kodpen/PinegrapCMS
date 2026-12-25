@@ -110,6 +110,11 @@ function get_order_preview_content($properties) {
         // A VAT id confirmed on an earlier day is asked about again first.
         $vat_notice = pg_vat_order_recheck($order_id);
 
+        // And a certificate that ran out, or holds nowhere the order goes.
+        if ($vat_notice === '') {
+            $vat_notice = pg_checkout_exempt_settle($order_id);
+        }
+
         if ($vat_notice !== '') {
             $vat_form = new liveform('order_preview');
             pg_vat_checkout_notices_take($vat_form);

@@ -81,6 +81,13 @@ function test_counter_tax_exempt_follows_the_customer()
 		pg_assert_same('', local_sale_drop_tax_exempt($shop), 'nothing was on: nothing said');
 	});
 
+	counter_tax_exempt_test_till(array('local_sale_tax_exempt' => array('on' => false) + $on, 'local_sale_customer' => $school), function () use ($school) {
+		pg_assert_same('', local_sale_drop_tax_exempt($school));
+		pg_assert_same(false, local_sale_tax_exempt_switched(), 'switched off for this customer: stays off');
+		pg_assert_same('', local_sale_drop_tax_exempt(null));
+		pg_assert_same(null, local_sale_tax_exempt_switched(), 'switched off before any customer: the first one\'s certificate answers');
+	});
+
 	counter_tax_exempt_test_till(array('local_sale_tax_exempt' => $on, 'local_sale_customer' => $school), function () {
 		$cleared = local_sale_clear_customer();
 		pg_assert_contains('Tax-exempt was switched off', $cleared['message'], 'the customer removed');
@@ -129,6 +136,11 @@ function test_counter_tax_exempt_api_refuses_by_name()
 	pg_assert_true(($refused !== false) && ($refused < $checked), 'before any figure is worked out');
 	pg_assert_contains('if ($tax_exempt && !pg_tax_exempt_offered())', $code);
 	pg_assert_contains("'tax_exempt'       => \$tax_exempt", $code, 'handed to the completion');
+
+	// Kept to customers with a certificate, and this one has none.
+	$kept = strpos($code, "if (\$tax_exempt && !\$exempt) {");
+	pg_assert_true(($kept !== false) && ($kept < $checked));
+	pg_assert_same(2, substr_count($code, "'tax_exempt');"));
 }
 
 function test_counter_tax_exempt_prices_do_not_say_tax_included()

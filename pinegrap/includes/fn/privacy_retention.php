@@ -114,7 +114,9 @@ function pg_privacy_rule_record_cutoff($now)
  * The DELETE of one batch of audit lines past the cutoff, the destruction
  * records (an erasure: action erase on a person; a rule run: privacy_rule)
  * and the marks of a shared address or number (action leave on a person) only
- * once they are past their own keep as well. Pure.
+ * once they are past their own keep as well. What staff did about a ticked
+ * consent box (ticked_consent) is half of a consent's proof: it stays, however
+ * old, while its submission or the consent line read back from it stands. Pure.
  *
  * @param int $cutoff  from the Security screen's years
  * @param int $keep    pg_privacy_rule_record_cutoff()
@@ -125,6 +127,10 @@ function pg_audit_retention_delete_query($cutoff, $keep, $batch)
 {
     return "DELETE FROM audit_log
         WHERE (created_at < '" . (int) $cutoff . "')
+        AND NOT ((entity_type = 'ticked_consent') AND (
+            EXISTS (SELECT 1 FROM forms WHERE forms.id = audit_log.entity_id)
+            OR EXISTS (SELECT 1 FROM consent_log WHERE consent_log.source = CONCAT('form:', audit_log.entity_id))
+        ))
         AND (
             (created_at < '" . (int) $keep . "')
             OR NOT ((entity_type = 'privacy_rule') OR ((entity_type = 'person') AND (action IN ('erase', 'leave'))))

@@ -401,6 +401,12 @@ function pg_user_quick_update($user, $user_id, $field, $value, $filter = 'defaul
 
         $was_in_panel = pg_panel_entry_open($user_id);
 
+        // Read before the write, which takes the proof away.
+        if ($field === 'email') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_address_changed.php');
+            $address_proven = pg_email_account_proven($user_id);
+        }
+
         // The column comes from pg_user_quick_change(), never from the request.
         // A new address ends a pending reset link that went to the old one.
         $updated = db_q(
@@ -414,8 +420,8 @@ function pg_user_quick_update($user, $user_id, $field, $value, $filter = 'defaul
 
         // The account's coming bookings are mailed at its new address.
         if ($field === 'email') {
-            require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
             pg_email_move_bookings($user_id, $stored['email'], $change['value']);
+            pg_account_address_changed($user_id, $stored['email'], $change['value'], $address_proven);
         }
 
         if ($was_in_team && !pg_user_ws_in_team($user_id)) {

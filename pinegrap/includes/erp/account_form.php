@@ -157,7 +157,7 @@ function erp_account_form_cards($liveform, $with_opening = false, $currency_lock
                         'type' => 'text', 'id' => 'invoice_email', 'name' => 'invoice_email',
                         'class' => 'form-control', 'maxlength' => '255', 'autocomplete' => 'off',
                         'inputmode' => 'email', 'spellcheck' => 'false', 'autocapitalize' => 'off')) . '
-                    <div class="form-text">' . lang('Where invoices are e-mailed when that is not the account\'s e-mail address, such as the customer\'s accounts department. Empty uses the address under Contact Information.') . '</div>
+                    <div class="form-text">' . lang('Where invoices are e-mailed when that is not the account\'s e-mail address, such as the customer\'s accounts department. Empty uses the address under Contact Information.') . ' ' . lang('Quotes, purchase orders and reconciliation letters go here only when the account has no other address.') . '</div>
                 </div>
                 <div class="col-12 md:col-6 my-3">
                     <div class="form-label">' . lang('Invoices by e-mail') . '</div>

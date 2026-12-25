@@ -13,7 +13,7 @@ description: A design the assistant draws in a talk (AC9): the canvas tools in a
 
 ## What is the card?
 - `ws_talk_design_cards()` (one files query, the newest version of each) gives each answer `designs`; `design()` in `pg_assistant_cards.js` draws them first among the results, in the panel, the Workspace and the Artifact Canvas's tab.
-- The first scene's picture (its address carries `?v=<version>`, so an edit shows), the name, "1920 × 1080 · 4 pages" with two scenes or more, "Drawing the picture…" while pending.
+- The first scene's picture (its address carries `?v=<version>`, and `p` while it waits, so an edit and the drawn picture show), the name, "1920 × 1080 · 4 pages" with two scenes or more, "Drawing the picture…" while pending.
 - Foot: "Open" (filled, `view_folders.php?file=N&canvas=1`), "Download" (quiet, a menu), "Send to channel" (ghost, `?send=1`). A later edit draws the same card again; it makes no second one.
 
 ## What does Download give?

@@ -15,7 +15,7 @@ module: signin, auth
 - `set_password.php`, once the password is saved, when the link came from the Forgot password mail: the pure `pg_set_password_link_proves_email($token, $user_id, $issued_at, $key)` says yes for its random 16 character token. What that first proof removes from a member account: [[account-email-proven-reset-link]].
 - "Confirm my address": [[confirm-my-address]].
 - Not proof: a link `pg_set_password_link_issue()` stored (Create User, an import, Reset Password & Send Link, the order receipt) is the signed 64 hex token and proves nothing. The set password screens post there.
-- Back to 0 with every change of address: `pg_user_reset_link_clear_sql()` sets it in the same SET as the reset link ([[reset-link-revoked-on-change]]).
+- Back to 0 with every change of address but letter case: `pg_user_reset_link_clear_sql()`, in the reset link's SET ([[reset-link-revoked-on-change]], [[old-address-told]]).
 
 ## What does a provider sign-in tied by address do?
 - `pg_signin_match_user()` ties the identity, then `pg_signin_address_tie_apply()` follows the pure `pg_signin_address_tie_plan($verified_at, $role)` (`tests/signin_test.php`):

@@ -23,6 +23,7 @@ description: Census of what an assistant answer carries (each change card, a tas
 | `video` | act | act | — | dead #17247 | act | link |
 | `document` | act | act | — | dead #17247 | act | link |
 | `design` | act | act | link | dead #17247 | act | link |
+| `live_page` | act | act | act | dead #17247 | act | link |
 | `links` | link | link | link | dead #17247 | link | link |
 | `feedback` | act | act | — | dead #17247 | act | link |
 | `permission` | act | act | act | act | act | link |
