@@ -20,6 +20,7 @@ module: shipping_method_choice
 - A pickup is a method with a stock location (`pg_stock_pickup_method_locations()`); there is no other sign. A method only named "Shop pickup" counts as one that sends the goods.
 
 ## What does the submit do?
+- The buyer is told once, in one voice: when a single sending method is left, the error at the top of the Express Order (designed and classic) ends with "The only one left has been selected.", as the list below it does, and the order still waits for another press. Before, the top asked to choose another method while the list had ticked the last one.
 - `check_shipping_method()` refuses a method that is not offered for the day with the same sentence, on the classic and the designed checkout, and the refused recipient keeps no shipping cost. The checkout of the storefront API is not written yet; it has to go through the same function.
 
 Before #20715 the page ticked the cheapest method in place of the chosen one, a free pickup included, without a word; the classic page kept the old shipping in the total.
