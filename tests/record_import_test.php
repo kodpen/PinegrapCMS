@@ -31,6 +31,21 @@ function record_import_test_cell($cell, $field, $stored, $empty = false)
 	return ($read['state'] === 'new') ? $read['values'] : $read['state'];
 }
 
+// A code in another letter case is the stored one, or is written as its
+// record has it.
+function test_record_import_reads_a_code_as_its_record_has_it()
+{
+	$field = record_import_test_field('text box', array('kind' => 'reference'));
+	$code_of = function ($code) {
+		return in_array(strtoupper($code), array('AB12', 'CD34'), true) ? strtoupper($code) : $code;
+	};
+
+	pg_assert_same('same', pg_record_import_cell('ab12', $field, array('AB12'), false, $code_of)['state'], 'the stored one');
+	pg_assert_same(array('CD34'), pg_record_import_cell('cd34', $field, array('AB12'), false, $code_of)['values'], 'another one');
+	pg_assert_same(array('AB12'), pg_record_import_cell('AB12', $field, array('ab12'), false, $code_of)['values'], 'one stored in the wrong case is put right');
+	pg_assert_same(array('zz'), pg_record_import_cell('zz', $field, array('AB12'), false, $code_of)['values'], 'one that names nothing goes on to the check');
+}
+
 // The body of one function of the module.
 function record_import_test_source($name)
 {

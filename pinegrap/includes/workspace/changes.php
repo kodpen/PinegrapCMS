@@ -3146,8 +3146,9 @@ function ws_change_check($viewer, $type, $action, $record, $values)
                 $rows_kinds = function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds((int) ($record['page_id'] ?? 0)) : array();
 
                 // An answer nobody changed may be older than its field's kind.
-                $refusal = ((string) ($record['__answers'][$name] ?? '') === (string) $answer) ? ''
-                    : pg_duration_answer_refusal($rows_kinds, $field_id, $answer, (string) $name);
+                $kept = ((string) ($record['__answers'][$name] ?? '') === (string) $answer);
+                $refusal = $kept ? '' : pg_duration_answer_refusal($rows_kinds, $field_id, $answer, (string) $name);
+                $refusal = ($kept || ($refusal !== '')) ? $refusal : pg_coll_choice_answer_refusal($rows_kinds, $field_id, $answer, (string) $name);
 
                 if ($refusal !== '') {
                     return $refusal;

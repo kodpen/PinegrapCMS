@@ -6129,10 +6129,7 @@ function ws_handle_action($action, $request)
                 'title'            => (string) ($fields['title'] ?? ''),
             );
 
-            $check = ws_assignment_check($viewer, $task, $fields['assignees'] ?? array());
-            $check['may_override'] = ws_may_override($viewer, $task['department_id']);
-
-            return ws_action_ok(array('check' => $check));
+            return ws_action_ok(array('check' => ws_task_handover($viewer, $task, $fields['assignees'] ?? array())));
 
         case 'ws_task_save':
             $fields = ws_action_task_fields($request);
@@ -6197,24 +6194,17 @@ function ws_handle_action($action, $request)
                 'estimate_minutes' => array_key_exists('estimate_minutes', $fields) ? (int) $fields['estimate_minutes'] : (int) ($current['estimate_minutes'] ?? 0),
                 'department_id'    => array_key_exists('department_id', $fields) ? (int) $fields['department_id'] : (int) ($current['department_id'] ?? 0),
                 'title'            => (string) ($fields['title'] ?? ($current['title'] ?? '')),
+                'status'           => (string) ($fields['status'] ?? ($current['status'] ?? 'todo')),
             );
             $people = array_key_exists('assignees', $fields) ? $fields['assignees'] : ($current ? ws_task_assignee_ids($task_id) : array());
-            $status = (string) ($fields['status'] ?? ($current['status'] ?? 'todo'));
+            $check = ws_task_handover($viewer, $after, $people);
 
-            if (ws_task_is_open($status) && empty($request['force'])) {
-                $check = ws_assignment_check($viewer, $after, $people);
+            if (empty($request['force']) && !empty($check['items'])) {
+                return ws_action_ok(array('needs_confirm' => true, 'check' => $check));
+            }
 
-                if (!empty($check['items'])) {
-                    $check['may_override'] = ws_may_override($viewer, $after['department_id']);
-
-                    return ws_action_ok(array('needs_confirm' => true, 'check' => $check));
-                }
-            } elseif (ws_task_is_open($status)) {
-                $check = ws_assignment_check($viewer, $after, $people);
-
-                if ($check['hard'] && !ws_may_override($viewer, $after['department_id'])) {
-                    return ws_action_error(lang('Somebody on this task is away then. Only a lead or somebody with the team board can hand it over anyway.'));
-                }
+            if ($check['refusal'] !== '') {
+                return ws_action_error($check['refusal']);
             }
 
             if ($current) {
@@ -6637,16 +6627,14 @@ function ws_handle_action($action, $request)
                 $fields['assignees'] = $people;
             }
 
-            $after = array_merge($task, $fields);
+            $check = ws_task_handover($viewer, array_merge($task, $fields), $people);
 
-            if (empty($request['force'])) {
-                $check = ws_assignment_check($viewer, $after, $people);
+            if (empty($request['force']) && !empty($check['items'])) {
+                return ws_action_ok(array('needs_confirm' => true, 'check' => $check));
+            }
 
-                if (!empty($check['items'])) {
-                    $check['may_override'] = ws_may_override($viewer, $task['department_id']);
-
-                    return ws_action_ok(array('needs_confirm' => true, 'check' => $check));
-                }
+            if ($check['refusal'] !== '') {
+                return ws_action_error($check['refusal']);
             }
 
             $result = ws_task_update($viewer, $task, $fields);

@@ -6461,13 +6461,9 @@ function ws_api_task_input($params)
  */
 function ws_api_task_check($viewer, $after, $people, $force)
 {
-    if (!ws_task_is_open($after['status'] ?? 'todo')) {
-        return array();
-    }
+    $check = ws_task_handover($viewer, $after, $people);
 
-    $check = ws_assignment_check($viewer, $after, $people);
-
-    if ($check['hard'] && (!$force || !ws_may_override($viewer, (int) ($after['department_id'] ?? 0)))) {
+    if ($check['hard'] && (!$force || ($check['refusal'] !== ''))) {
         $messages = array();
 
         foreach ($check['items'] as $item) {
