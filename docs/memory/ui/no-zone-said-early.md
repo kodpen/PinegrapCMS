@@ -14,14 +14,14 @@ module: product_list
 - The view lists products off sale too, so it can hold more than the sentence counts.
 
 ## What does the set-up step say, and in which order?
-- No zone (`no_zone`, opens Create Zone), zones without any country (`zones_empty`, opens All Shipping Zones), no shipping method reaches a country (`none`, `no_shipping_method`), products on sale without a zone that has a country (`products_no_zone`, opens the view), no tax zone (`no_tax_zone`). What stops an order comes before a tax not charged.
+- No zone (`no_zone`, opens Create Zone), zones without any country (`zones_empty`, opens All Shipping Zones), no shipping method reaches a country (`none`, `no_shipping_method`), a zone with goods on sale that no method serves (`zones_no_method`, opens All Shipping Methods), products on sale without a zone that has a country (`products_no_zone`, opens the view), no tax zone (`no_tax_zone`). What stops an order comes before a tax not charged.
 - The first zone is given to every shippable product, so `products_no_zone` is met after a zone was emptied or deleted, or when a product's zones were taken out.
 
 ## What does `without_zone` answer?
 - true: the goods above, on sale or not, whatever the Shipping switch says; false: every other product, downloads included. `products_list` takes the same parameter.
 
 ## What is not said here?
-- A zone that no shipping method serves: a product in it alone is refused at checkout too, and is not counted. The set-up step speaks only when no method reaches any country.
+- A zone that no shipping method serves: a product in it alone is refused at checkout too, and is not counted here. Such a zone is said by its own name (`ui/zone-without-method.md`).
 
 Tests: `tests/no_zone_said_early_test.php`.
 
