@@ -1,0 +1,22 @@
+---
+name: erased-public-addresses
+description: After an erasure no address opens the person's papers without a sign-in: invoice, quote, cart quote, approval, tickets, proofs; how each is taken out of use, what a new link does, how they are counted
+module: privacy_public_addresses
+---
+
+## What is the rule? (architect, 2026-12-25)
+- An erasure takes out of use every address that opens a paper of the person without a sign-in. The old address answers as any wrong one and says nothing more. The paper stays for the staff; a new address they make later for it works.
+- The dry run and the result count them ("Addresses that open their papers without signing in"), and so does the audit line (`deleted.public_addresses`); no address stands in either.
+
+## Which are they (`includes/fn/privacy_public_addresses.php`)?
+- An invoice's public address: `erp_invoice_public_link_revoke()`, the button "Take the address back". A return has none.
+- A quote's guest links, used ones too: `erp_quote_link_drop()`.
+- A cart quote's link and an approval guest's link: a new hash nobody holds.
+- An order's tickets page and the proofs of its lines: worked out from the order, nothing is stored. `pg_privacy_order_erased()` is part of the signature, so the order of an erased person signs differently and an older link opens nothing.
+- Closed by the entries of their own tables: booking, survey answer, queue number, juror, download of a privacy request.
+- No such address: waybill, reconciliation letter, order print. The accountant's link to a pack is the accountant's.
+
+## What does a new address of this kind need?
+- A stored hash: a row in `pg_privacy_public_addresses()` and in its close function. A signature worked out from an order: `pg_privacy_order_erased()` in what is signed. Test: `tests/privacy_public_addresses_test.php`.
+
+Related: docs/memory/core/erased-person-shown.md, docs/memory/core/personal-data-erasure.md, docs/memory/erp/erp-quote-guest-link.md

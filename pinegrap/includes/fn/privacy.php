@@ -1602,7 +1602,7 @@ function pg_privacy_erase_labels()
         'subscriptions'                => lang('Subscriptions'),
         'site_log'                     => lang('Site log'),
         'product_audit'                => lang('Audit trail of products'),
-        'public_addresses'             => lang('Addresses that open their papers without signing in, taken out of use'),
+        'public_addresses'             => lang('Addresses that open their papers without signing in'),
         'import_reports'               => lang('Reports of imports'),
         'webhook_queue'                => lang('Events waiting to be sent to applications'),
         'erp_audit_log'                => lang('ERP audit trail'),
