@@ -4015,6 +4015,13 @@
             return null;
         }
 
+        // Words on a thing of a 3D drawing keep to their place on it.
+        var laid = (layers[at].on && api.drawing3dRoom) ? api.drawing3dRoom(layers, layers[at]) : null;
+
+        if (laid) {
+            return laid;
+        }
+
         var a = s.rot * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a), cx = s.x + s.w / 2, cy = s.y + s.h / 2;
         var gap = Math.max(0, Number(layers[at].size) || 0) / 2, mine = roomCorners(s), picture = [[0, 0], [W, 0], [W, H], [0, H]];
         var planes = [], blocks = [];
@@ -4224,6 +4231,11 @@
             }
 
             var fit = languageFit(before.w, before.h, wide.w, wide.h, src.size, side, roomW, roomH);
+
+            // On a thing: under its floor rather than past its place.
+            if (fit.mark && room && room.tight) {
+                fit.scale = Math.floor(Math.min(roomW / wide.w, roomH / wide.h) * 10000) / 10000;
+            }
 
             l.size = Math.round((Number(src.size) || 1) * fit.scale * 100) / 100;
 
@@ -4909,7 +4921,7 @@
 
     var ARTBOARD = {
         LANGUAGE_FLOOR: LANGUAGE_FLOOR, languageAnimSet: languageAnimSet, languageAnimStep: languageAnimStep, languageAnimWork: languageAnimWork, languageFloor: languageFloor, languageFit: languageFit, languageRoom: languageRoom, languagePlace: languagePlace,
-        languageWrap: languageWrap, languageWraps: languageWraps, languageFitted: languageFitted, languageDoc: languageDoc,
+        languageWrap: languageWrap, languageWraps: languageWraps, languageWrapped: languageWrapped, languageFitted: languageFitted, languageDoc: languageDoc,
         languageScenes: languageScenes, languageNodeId: languageNodeId, languageKeyScale: languageKeyScale, sha1Hex: sha1Hex,
         languageCorrection: languageCorrection, languageCorrect: languageCorrect, languageCorrected: languageCorrected, languageDrawable: languageDrawable, languagesToDraw: languagesToDraw,
         languageCorrectedPut: languageCorrectedPut, languagePast: languagePast, languageCorrectionAt: languageCorrectionAt, languageView: languageView,
