@@ -10280,16 +10280,16 @@
         return first.concat(rest);
     }
 
-    // The team and, behind it, whom the record names though they are no longer
+    // The team and, before it, whom the record names though they are no longer
     // on the team: left out of the list, nobody could see or take them off.
     function peopleWithLeft(people, selected, left) {
         var team = people || [];
 
-        return team.concat((left || []).filter(function (member) {
+        return (left || []).filter(function (member) {
             return ((selected || []).indexOf(member.id) !== -1) && !team.some(function (other) { return other.id === member.id; });
         }).map(function (member) {
             return Object.assign({}, member, { left: true });
-        }));
+        }).concat(team);
     }
 
     // The name of the first department that holds a person; '' for none.
@@ -10851,6 +10851,8 @@
             pressKeys: pressKeys, pictureLine: pictureLine,
             mcpConnect: mcpConnect, dateField: pgDateField,
             boot: function () { return BOOT; },
+            // The team with whom the task names though they left it.
+            peopleWithLeft: peopleWithLeft,
             openTask: function (taskId, onSaved) { taskDrawer.open(taskId, null, onSaved || taskDrawer.onSaved); }
         };
     }

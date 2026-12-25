@@ -45,6 +45,7 @@ function test_employee_leaves_forms_draw_whom_they_name()
 
 	pg_assert_contains('allowed, task && task.assignees);', $script, 'the task form');
 	pg_assert_contains('event.people : undefined, event && event.left);', $script, 'the plan form');
+	pg_assert_contains('h.peopleWithLeft(h.boot().people, field.value(), ctx.task && ctx.task.assignees)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_task_read.js'), 'the task read page');
 	pg_assert_contains("'left'] = ws_people_left(", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php'));
 
 	if (!function_exists('exec')) {
@@ -70,5 +71,5 @@ function test_employee_leaves_forms_draw_whom_they_name()
 	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out);
 	@unlink($file);
 
-	pg_assert_same('[[{"id":8,"name":"Bo"},{"id":7,"name":"Ada","left":true}],[{"id":8,"name":"Bo"}],[{"id":8,"name":"Bo"}]]', implode('', $out), 'the one who left stands after the team, marked');
+	pg_assert_same('[[{"id":7,"name":"Ada","left":true},{"id":8,"name":"Bo"}],[{"id":8,"name":"Bo"}],[{"id":8,"name":"Bo"}]]', implode('', $out), 'the one who left stands before the team, marked');
 }
