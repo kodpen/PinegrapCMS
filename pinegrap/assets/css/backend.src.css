@@ -7600,6 +7600,13 @@ body.pg-code-field-open {
   .erp-paper-head {
     display: block !important;
   }
+  /* The reason staff typed is the screen's; the sheet names the document. */
+  .erp-paper .erp-paper-off {
+    display: none !important;
+  }
+  .erp-paper .erp-paper-words {
+    display: inline !important;
+  }
   .erp-paper-line {
     display: flex;
     justify-content: space-between;
