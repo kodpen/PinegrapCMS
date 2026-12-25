@@ -7237,6 +7237,7 @@
     "Already on file": "Zaten kayıtlı",
     "Already on the order": "Siparişte zaten var",
     "Already queued.": "Zaten kuyrukta.",
+    "Already refunded": "Ücreti iade edildi",
     "Already registered": "Zaten kayıtlı",
     "Already sent: {var:1}. Recipients waiting: {var:2}.": "Gönderilen: {var:1}. Bekleyen alıcı: {var:2}.",
     "Already settled": "Zaten çözüldü",
