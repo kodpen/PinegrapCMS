@@ -70,6 +70,12 @@ function test_my_account_phone_subscription_name_breaks()
 	pg_assert_contains('"fw-semibold text-break"', json_encode(pg_acct_part('subscriptions')));
 }
 
+// An event's name did the same on the page of an order's tickets.
+function test_my_account_phone_ticket_title_breaks()
+{
+	pg_assert_contains('<div class="flex-grow-1 text-break">', _test_maph_source('includes/fn/event_tickets_page.php'));
+}
+
 // The order view's Totals card: a sum of five digits beside "Gesamtsumme"
 // ran into the word and out of the card on a tablet.
 function test_my_account_phone_order_totals_wrap()
