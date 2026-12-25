@@ -975,7 +975,7 @@ $explorer_lang = array(
     'erp_order' => lang('Order'),
     'erp_invoice' => lang('Invoice'),
     'erp_carrier' => lang('Carrier'),
-    'erp_plate' => lang('Plate'),
+    'erp_plate' => (lang(array('string' => 'Plate (of a vehicle)', 'if_known' => true)) ?? lang('Plate')),
     'erp_sent_to' => lang('Sent to'),
     'erp_source' => lang('Source'),
     'erp_source_kept' => lang('Kept copy'),
@@ -4040,9 +4040,17 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         return '<span class="stock-dot" role="img" aria-label="' + esc(title) + '" title="' + esc(title) + '"></span>';
     }
 
+    // A whole amount of a shop whose currency has no decimals prints without
+    // them (pg_money_decimals()).
+    var MONEY_DECIMALS = <?php echo (int) pg_currency_decimals(pg_shop_currency_code()); ?>;
+
+    function moneyDecimals(cents) {
+        return ((MONEY_DECIMALS === 0) && (Number(cents) % 100 === 0)) ? 0 : 2;
+    }
+
     function moneyLabel(cents) {
         if ((cents === null) || (cents === undefined)) { return ''; }
-        return numberLabel(cents / 100, 2);
+        return numberLabel(cents / 100, moneyDecimals(cents));
     }
 
     function priceRangeLabel(item) {
@@ -9914,6 +9922,14 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         if (isNaN(moved)) { moved = selectedCount; }
 
+        // A product in the bin that subscriptions go on renewing: the server's
+        // own markup with the link, which says what stayed too, kept until
+        // it is closed.
+        if (catalog && response.message_html) {
+            toast(response.message_html, true, { label: L.undo, run: function () { undoEntry(entry); } }, { html: true, tone: 'warning', sticky: true, stacked: true });
+            return;
+        }
+
         if (stayed && catalog && response.message) {
             undoToast(response.message, entry);
             return;
@@ -12191,7 +12207,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         // Grouping off: the operator is editing the number, and a thousands
         // separator in the box is a character the parser would choke on.
         if (field === 'price') {
-            return numberLabel(item.price / 100, 2, false);
+            return numberLabel(item.price / 100, moneyDecimals(item.price), false);
         }
 
         if (field === 'quantity') { return String(item.quantity || 0); }

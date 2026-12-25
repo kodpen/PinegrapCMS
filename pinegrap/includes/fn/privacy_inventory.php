@@ -109,6 +109,7 @@ function pg_privacy_inventory_retentions()
         'tiktok_shop_orders' => 'Rule: TikTok Shop orders',
         'queue_keep'       => 'The queue place\'s keep period',
         'ad_conversions'   => 'Ad conversion events: 30 days',
+        'record_imports'   => 'Import files: 7 days after the import, 1 day for a preview',
         'lead_journey'     => 'The journey\'s keep period (13 months)',
     );
 }
@@ -140,6 +141,8 @@ function pg_privacy_inventory_rule_retentions()
  *
  * categories: keys of pg_privacy_inventory_categories().
  * subjects:   keys of pg_privacy_inventory_subjects().
+ * files:      optional: the data stands in files, not in a table; the
+ *             function that counts them.
  * purpose:    why it is kept (English, a few words).
  * ground:     a key of pg_privacy_inventory_grounds().
  * retention:  a key of pg_privacy_inventory_retentions(), or a list of them.
@@ -147,6 +150,7 @@ function pg_privacy_inventory_rule_retentions()
  *             text), for the count of people; a column the erasure finds or
  *             replaces in that table. Without it only records are counted.
  *             An int column also counts only the rows linked to somebody.
+ * note:       optional: a sentence said after the purpose (English).
  *
  * @return array table => line
  */
@@ -283,6 +287,10 @@ function pg_privacy_inventory()
             'where' => '`id` IN (SELECT `file_id` FROM `form_data` WHERE `file_id` > 0)'),
         'record_revisions' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer', 'applicant'),
             'purpose' => 'Earlier copies of edited records', 'ground' => 'legitimate_interest', 'retention' => 'form_submissions'),
+        // Files in data/record_imports, not a table: 'files' counts them.
+        'record_imports' => array('categories' => array('identity', 'contact', 'address', 'messages'), 'subjects' => array('customer', 'visitor', 'applicant'),
+            'purpose' => 'Files that undo an import of corrected form records; read by whoever may edit the form\'s records, and an erasure reaches them', 'ground' => 'legitimate_interest', 'retention' => array('record_imports', 'form_submissions'),
+            'files' => 'pg_record_import_files_kept'),
         'watchers' => array('categories' => array('contact'), 'subjects' => array('customer', 'staff'),
             'purpose' => 'People told of a record\'s changes', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => array('email_address', 'text')),
 
@@ -352,7 +360,8 @@ function pg_privacy_inventory()
         'consent_log' => array('categories' => array('ip_cookie'), 'subjects' => array('customer', 'visitor'),
             'purpose' => 'Proof of cookie and marketing consents', 'ground' => 'legal_obligation', 'retention' => 'consent_history', 'person' => array('person_token', 'text')),
         'audit_log' => array('categories' => array('identity', 'ip_cookie', 'security'), 'subjects' => array('staff', 'customer'),
-            'purpose' => 'The audit trail of changes', 'ground' => 'legal_obligation', 'retention' => 'log_retention'),
+            'purpose' => 'The audit trail of changes', 'ground' => 'legal_obligation', 'retention' => 'log_retention',
+            'note' => 'When an erasure leaves records of a shared address out, the audit trail keeps a mark made from the address, not the address itself, so that later requests about it ask again who is meant.'),
 
         // Visitor records and request logs: an IP address with no person
         // the erasure finds, removed by their own periods.
@@ -476,6 +485,12 @@ function pg_privacy_inventory_counts()
 
     foreach (pg_privacy_inventory() as $table => $line) {
         $counts[$table] = array('records' => null, 'people' => null);
+
+        if (isset($line['files'])) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_import_erase.php');
+            $counts[$table]['records'] = (int) $line['files']();
+            continue;
+        }
 
         if (!pg_schema_has($table) || (!empty($line['person']) && !pg_schema_has($table, $line['person'][0]))) {
             continue;

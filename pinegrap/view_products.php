@@ -176,6 +176,10 @@ if (($_GET['submit_data'] ?? '') == 'Export Products') {
             }
         }
 
+        if (!pg_product_list_filter_offered($option_view, $count, $option == $filter)) {
+            continue;
+        }
+
         $output_filter_options .= '<option value="' . h($option) . '"' . (($option == $filter) ? ' selected="selected"' : '') . '>' . h($option_view['label']) . ' (' . pg_format_number($count, 0) . ')</option>';
     }
 
@@ -212,6 +216,19 @@ if (($_GET['submit_data'] ?? '') == 'Export Products') {
     // asks for the changes in its dialog, whose Save submits the form.
     $output_bulk_buttons = '<button type="button" value="Modify Selected" class="no-submit btn btn-sm btn-solid theme-primary" data-pg-modify-open><i class="bi bi-pencil me-1" aria-hidden="true"></i>' . lang('Modify Selected') . '</button>'
         . '<button type="button" value="Delete Selected" class="btn btn-sm btn-solid theme-danger" data-confirm-content="' . h($catalog_bin ? lang(array('string' => 'Selected {var:1} will be moved to the Recycle Bin. They can be restored from the Recycle Bin in the Catalog Manager.', 'vars' => array(lang('products')))) : lang(array('string'=>'WARNING: Selected {var:1} will be permanently deleted.','vars'=>array(lang('products'))))) . '"><i class="bi bi-trash me-1" aria-hidden="true"></i>' . lang('Delete Selected') . '</button>';
+
+    // Pictures on another site are copied by a press of their own, which
+    // asks nothing: the products show what they show until a file is here.
+    $copy_refusal = '';
+
+    if ($filter === 'outside_picture_products') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_picture_copy.php');
+        $copy_refusal = pg_product_pictures_copy_refusal();
+
+        if ($copy_refusal === '') {
+            $output_bulk_buttons = '<button type="submit" formaction="copy_product_pictures.php" class="pg-button pg-button-sm"><i class="bi bi-cloud-download" aria-hidden="true"></i>' . lang('Copy into Files') . '</button>' . $output_bulk_buttons;
+        }
+    }
 
     $output = '
     <div class="row">
@@ -285,6 +302,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Products') {
                 ' . $liveform->output_errors() . '
                 ' . $liveform->get_warnings() . '
                 ' . pg_product_pictures_fetch_notice() . '
+                ' . (($copy_refusal !== '') ? liveform::alert_box('software_warning', 'warning', '<p class="mb-0">' . h($copy_refusal) . '</p>', true) : '') . '
                 ' . $liveform->output_notices() . '
                 ' . pg_product_list_store_no_zone_notice() . '
             </div>

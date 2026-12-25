@@ -219,6 +219,10 @@ function test_privacy_inventory_labels_translated()
 
 	foreach (pg_privacy_inventory() as $line) {
 		$texts[] = $line['purpose'];
+
+		if (isset($line['note'])) {
+			$texts[] = $line['note'];
+		}
 	}
 
 	foreach (array_unique($texts) as $text) {

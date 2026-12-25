@@ -12,6 +12,7 @@ module: tax_shop_rate
 ## Who reads it?
 - The marketplace price and its declared VAT (`mp_shop_tax_state()`, `mp_product_tax_rate()`), the tax-off branch of n11 and Trendyol, the repricer. Their product queries must select `tax_class`.
 - The cart's tax preview while the order has no address (`cart-tax-estimate.md`).
+- The shipping of a buyer who pays no tax (`charges-of-an-untaxed-buyer.md`).
 - The rate the product screen shows in an empty Tax Rate, and the API's `default_tax_rate` (`null` without a rate).
 
 ## Who stays on the tax zone?

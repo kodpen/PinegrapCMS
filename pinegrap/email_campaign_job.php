@@ -32,6 +32,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/automatic_mail_wait.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_present_text.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_pick.php');
 
 // The scheduler (CLI or the job.php dispatcher) has no session. A web request
 // must come from a signed-in manager, the same gate the scheduled jobs
@@ -108,6 +109,10 @@ pg_email_campaigns_close_begun(time(), $email_campaign_job_log_user);
 // The automatic campaigns this run is about to send say what their profile
 // says now, not what it said when the person signed up or ordered.
 pg_campaign_present_refresh_due((int) $number_of_emails);
+
+// Who meets the rules of a campaign's groups now gets it, not who met them
+// when it was made. One whose pick failed is not claimed below.
+pg_email_campaigns_pick_due((int) $number_of_emails, $email_campaign_job_log_user);
 
 // Mail merge and footer for one recipient: everything that happens between
 // reading the recipient and handing the message to email(). Returns the
@@ -389,6 +394,7 @@ if (!pg_email_retry_ready()) {
             AND (email_campaigns.status = 'ready')
             AND (email_campaigns.start_time <= NOW())
             AND (email_recipients.claimed_at = 0)
+            AND (email_recipients.claim_token = '')
             AND (email_recipients.next_attempt_at <= UNIX_TIMESTAMP())
         ORDER BY email_campaigns.start_time, email_recipients.email_campaign_id, email_recipients.id
         LIMIT " . (int) $number_of_emails);

@@ -419,15 +419,17 @@ function pg_page_copy_form_onto($draft_page_id, $live_page_id, $user_id, $beside
         $ids[mb_strtolower((string) $field['name'], 'UTF-8')] = (int) $field['id'];
     }
 
-    // The writer drops an upload folder the signed-in person may not edit;
-    // in the general job nobody is signed in. The draft's own field has the
-    // folder its designer was allowed to choose.
+    // The writer refuses a new upload folder the signed-in person may not
+    // edit; in the general job nobody is signed in. The draft's own field has
+    // the folder its designer was allowed to choose.
+    pg_form_upload_folder_refused();
+
     if (pg_cf_form_fields_has_column('upload_folder_id')) {
         db("UPDATE form_fields own_field, form_fields draft_field
             SET own_field.upload_folder_id = draft_field.upload_folder_id
             WHERE own_field.page_id = '$live' AND draft_field.page_id = '$draft'
                 AND own_field.form_type = 'custom' AND draft_field.form_type = 'custom'
-                AND own_field.name = draft_field.name AND own_field.upload_folder_id = 0");
+                AND own_field.name = draft_field.name AND own_field.upload_folder_id != draft_field.upload_folder_id");
     }
 
     foreach ($widgets as $widget) {

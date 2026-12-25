@@ -112,12 +112,15 @@ function erp_openings_read($posted, array $accounts, $date, $base, $rate_for)
             continue;
         }
 
-        if (!erp_amount_text_valid($amount_text) || (erp_kurus($amount_text) < 0)) {
+        $currency = (string) ($accounts[$account_id]['currency'] ?? '');
+        $currency = ($currency !== '') ? $currency : $base;
+
+        if (!erp_amount_text_valid($amount_text) || (erp_kurus($amount_text, $currency) < 0)) {
             $errors[$account_id] = array('field' => 'amount', 'message' => lang('Please enter a valid amount.'));
             continue;
         }
 
-        $amount = erp_kurus($amount_text);
+        $amount = erp_kurus($amount_text, $currency);
 
         if ($amount === 0) {
             continue;
@@ -128,8 +131,7 @@ function erp_openings_read($posted, array $accounts, $date, $base, $rate_for)
             continue;
         }
 
-        $currency = (string) $accounts[$account_id]['currency'];
-        $refusal = pg_money_fraction_refusal(lang('Amount'), $amount, ($currency !== '') ? $currency : $base);
+        $refusal = pg_money_fraction_refusal(lang('Amount'), $amount, $currency, null, $amount_text);
 
         if ($refusal !== '') {
             $errors[$account_id] = array('field' => 'amount', 'message' => $refusal);
@@ -595,6 +597,11 @@ function erp_openings_costs_read($posted, array $products)
             }
 
             if (($refusal = erp_account_opening_refusal($cost)) !== '') {
+                $errors[$product_id] = $refusal;
+                continue;
+            }
+
+            if (($refusal = pg_money_thousandth_refusal(lang('Unit cost'), $typed, erp_base_currency())) !== '') {
                 $errors[$product_id] = $refusal;
                 continue;
             }

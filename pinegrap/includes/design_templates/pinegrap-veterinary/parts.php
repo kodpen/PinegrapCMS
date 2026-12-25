@@ -964,7 +964,7 @@ $vt_passport = function ($id, $topics, $class = 'py-5') use ($el, $heading, $par
         array('bi-shield-check', lang('Vaccinations recorded, with the next date')),
         array('bi-cpu', lang('Microchip checked and its number kept')),
     ) as $t) {
-        $ticks[] = $el('li', 'd-flex align-items-start gap-2', lang('Item'), array(
+        $ticks[] = $el('li', 'd-flex align-items-start gap-2', lang('List Item'), array(
             $icon($t[0], 'text-primary'),
             $span($t[1], '', lang('Text')),
         ));

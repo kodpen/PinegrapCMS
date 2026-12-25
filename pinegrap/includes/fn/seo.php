@@ -2455,7 +2455,7 @@ function pg_record_schema_sections($form_page_id, $submitted_form_id)
     $spec = isset($kinds[$field_id]) ? $kinds[$field_id] : array();
 
     return pg_sw_feed_categories(array_column((array) $values, 'data'), $spec['kind'] ?? '', function ($code) use ($spec) {
-        return pg_sw_feed_reference_label($spec, $code);
+        return pg_reference_told_label($spec, $code);
     });
 }
 
@@ -3787,6 +3787,29 @@ function pg_product_jsonld_availability($inventory, $inventory_quantity, $backor
 }
 
 /**
+ * What a Product offer says of the stock: a running pre-order is PreOrder
+ * with its day as availabilityStarts, as the shopping feed gives it
+ * (pg_product_feed_google_row()), so a merchant's page and feed agree. Without
+ * one, pg_product_jsonld_availability(): a product with stock in hand, or one
+ * whose day has come, is no longer on pre-order.
+ *
+ * @param array  $product inventory, inventory_quantity, backorder and the
+ *                        columns of pg_preorder_select_sql()
+ * @param string $today   Y-m-d
+ * @return array availability and, on pre-order, availabilityStarts
+ */
+function pg_product_jsonld_stock($product, $today)
+{
+    $date = pg_preorder_active_date($product, $today);
+
+    if ($date !== '') {
+        return array('availability' => 'https://schema.org/PreOrder', 'availabilityStarts' => pg_preorder_moment($date));
+    }
+
+    return array('availability' => pg_product_jsonld_availability($product['inventory'] ?? 0, $product['inventory_quantity'] ?? 0, $product['backorder'] ?? 0));
+}
+
+/**
  * The description of a Product block: its meta description, else its full
  * description as text (_pg_product_rss_description(), entities decoded),
  * without tags; '' when the product has neither, and the block then leaves
@@ -3845,9 +3868,9 @@ function pg_product_jsonld_image_value($file_names, $public_names, $base_url)
 
 /**
  * The image of a product's Product block (pg_product_jsonld_image_value()):
- * the picture, then the gallery in file name order, as the product page and
- * the product feeds read it, only files in a public folder that are no form
- * upload.
+ * the picture, then the gallery in the order the shop saved
+ * (pg_product_more_images()), as the product page and the product feeds give
+ * it, only files in a public folder that are no form upload.
  *
  * @param int    $product_id
  * @param string $image_name products.image_name
@@ -3857,12 +3880,8 @@ function pg_product_jsonld_images($product_id, $image_name)
 {
     $names = array((string) $image_name);
 
-    if ((int) $product_id > 0) {
-        foreach ((array) db_items("SELECT file_name FROM products_images_xref
-            WHERE (product = '" . (int) $product_id . "') AND (file_name != '')
-            ORDER BY file_name ASC") as $row) {
-            $names[] = (string) $row['file_name'];
-        }
+    foreach (pg_product_more_images(array($product_id)) as $gallery) {
+        $names = array_merge($names, $gallery);
     }
 
     $names = array_values(array_unique(array_filter(array_map('trim', $names), 'strlen')));

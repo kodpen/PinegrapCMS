@@ -163,7 +163,7 @@ function ws_flow_loop_outputs($config)
     $out = array(
         array('key' => 'count', 'type' => 'number', 'label' => lang('Item count')),
         array('key' => 'index', 'type' => 'number', 'label' => lang('Item number')),
-        array('key' => 'item', 'type' => 'text', 'label' => lang('Item')),
+        array('key' => 'item', 'type' => 'text', 'label' => (lang(array('string' => 'Item (of a list)', 'if_known' => true)) ?? lang('Item'))),
     );
 
     foreach ((array) ($config['fields'] ?? array()) as $field) {
