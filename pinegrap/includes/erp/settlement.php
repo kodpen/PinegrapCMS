@@ -888,7 +888,8 @@ function erp_store_credit_refunded($order_id)
  * @param array $invoice   id, currency, exchange_rate
  * @param int   $order_id
  * @return array receipts, refunds: rows with doc_date, amount, amount_base,
- *               currency (erp_order_flow_money_currency()), exchange_rate
+ *               currency (erp_order_flow_money_currency()), exchange_rate; a
+ *               receipt's payment_method too, '' or null for no till row
  */
 function erp_order_money_rows($invoice, $order_id)
 {
@@ -898,7 +899,8 @@ function erp_order_money_rows($invoice, $order_id)
 
     $receipts = (array) db_items("SELECT s.doc_date, s.amount, s.amount_base,
             COALESCE(t.currency, '" . escape((string) $invoice['currency']) . "') AS currency,
-            COALESCE(t.exchange_rate, '" . escape((string) $invoice['exchange_rate']) . "') AS exchange_rate
+            COALESCE(t.exchange_rate, '" . escape((string) $invoice['exchange_rate']) . "') AS exchange_rate,
+            (SELECT m.payment_method FROM erp_cash_transactions m WHERE m.id = t.doc_id AND t.doc_type = 'collection') AS payment_method
         FROM " . pg_erp_settlements_sql("e.invoice_id = '" . $invoice_id . "'") . " s
         LEFT JOIN erp_account_transactions t ON s.account_txn_id = t.id
         WHERE (t.id IS NULL OR t.doc_type <> 'gift_card')");
@@ -908,7 +910,7 @@ function erp_order_money_rows($invoice, $order_id)
     if (erp_overdue_column_exists('erp_cash_transactions', 'order_id')) {
         // Less what of them has gone to other invoices: money a return left
         // here and somebody put on a later invoice is not owed back again.
-        $receipts = array_merge($receipts, erp_cash_rounding_exact_rows((array) db_items("SELECT c.id, c.doc_date, c.currency, c.exchange_rate,
+        $receipts = array_merge($receipts, erp_cash_rounding_exact_rows((array) db_items("SELECT c.id, c.doc_date, c.currency, c.exchange_rate, c.payment_method,
                 c.amount - " . pg_erp_settled_sql(pg_erp_settled_receipt_sql('c.id')) . " AS amount,
                 c.amount_base - " . pg_erp_settled_sql(pg_erp_settled_receipt_sql('c.id'), '', 'amount_base') . " AS amount_base
             FROM erp_cash_transactions c

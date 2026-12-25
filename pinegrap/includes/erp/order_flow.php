@@ -760,13 +760,12 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
         $step['state'] = 'blocked';
         $step['reason'] = lang(array('string' => '{var:1} came in for this order and the store owes it back.', 'vars' => erp_money_out_currency($money['owed'], $money['currency']))) . ' ' . erp_order_flow_refund_refusal(false);
     } elseif ($money['owed'] > 0) {
-        $card = ((string) ($order['transaction_id'] ?? '') !== '') || (stripos((string) ($order['payment_method'] ?? ''), 'card') !== false);
         $step['state'] = 'ready';
         $step['goto'] = array(
             'label' => lang('Record the refund'),
             'icon' => 'bi-box-arrow-up',
             'url' => 'add_erp_receipt.php?direction=payment&account_id=' . (int) $invoice['account_id'] . '&amount=' . $money['owed'] . '&currency=' . rawurlencode($money['currency'])
-                . '&method=' . ($card ? 'card' : 'cash') . '&back_order=' . $order_id
+                . '&method=' . rawurlencode(erp_order_flow_refund_method($money['receipts'], $order)) . '&back_order=' . $order_id
                 . '&description=' . rawurlencode(lang(array('string' => 'Refund for order {var:1}', 'vars' => (string) $order['order_number'])))
         );
         $step['reason'] = lang(array('string' => '{var:1} came in for this order and the store owes it back. Once the money has gone, record which till or bank it left.', 'vars' => erp_money_out_currency($money['owed'], $money['currency'])));
@@ -807,6 +806,40 @@ function erp_order_flow_refund_cover_reason($refunded, $returned, $currency)
 }
 
 /**
+ * The method the payment form opens with for an order's refund: the one its
+ * money came in with. The form takes one, so of several receipts it is the
+ * method most of the money came in with, of two alike the later receipt's.
+ * Only an order no receipt is tied to goes by its own payment method. Pure.
+ *
+ * @param array $receipts erp_order_flow_money()'s
+ * @param array $order    transaction_id, payment_method
+ * @return string one of erp_cash_payment_methods()
+ */
+function erp_order_flow_refund_method(array $receipts, $order)
+{
+    $methods = array();
+
+    foreach ($receipts as $receipt) {
+        $method = (string) ($receipt['payment_method'] ?? '');
+
+        if (($method !== '') && ((int) $receipt['amount_base'] > 0)) {
+            $sum = $methods[$method] ?? array(0, '');
+            $methods[$method] = array($sum[0] + (int) $receipt['amount_base'], max($sum[1], (string) $receipt['doc_date']));
+        }
+    }
+
+    if ($methods) {
+        arsort($methods);
+
+        return (string) key($methods);
+    }
+
+    $card = ((string) ($order['transaction_id'] ?? '') !== '') || (stripos((string) ($order['payment_method'] ?? ''), 'card') !== false);
+
+    return $card ? 'card' : 'cash';
+}
+
+/**
  * The money of one order, for the refund step.
  *
  * receipts: allocated to the invoice, plus recorded from the order's card
@@ -828,7 +861,7 @@ function erp_order_flow_refund_cover_reason($refunded, $returned, $currency)
  *
  * @param array $order
  * @param array $invoice
- * @return array ['currency' => string, 'in' => int, 'worth' => int, 'refunds' => array, 'owed' => int, 'guessed' => bool]
+ * @return array ['currency' => string, 'in' => int, 'worth' => int, 'receipts' => array, 'refunds' => array, 'owed' => int, 'guessed' => bool]
  *               in, worth and owed in minor units of currency; each refund in its own currency
  */
 function erp_order_flow_money($order, $invoice)
@@ -855,7 +888,7 @@ function erp_order_flow_money($order, $invoice)
     $money = erp_order_flow_money_count($receipts, $refunds, $worth, $store_credit['amount'], $currency, function ($code, $date) use ($currency, $rate) {
         return erp_fx_day_rate($code, $date, $currency, $rate);
     });
-    $money += array('refunds' => $refunds, 'guessed' => false);
+    $money += array('receipts' => $receipts, 'refunds' => $refunds, 'guessed' => false);
 
     // A cancelled invoice has no allocations left to count. If nothing tied
     // to the order says what came in, the account's credit stands in for it

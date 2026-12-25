@@ -84,7 +84,7 @@ function pg_refund_elsewhere_part($paid, $given, $elsewhere, $amount)
  *               what stands there), takes (the allocations the amount comes
  *               off: settlement, id, full_number, amount, currency, in the
  *               receipt's currency; pg_refund_elsewhere_read() adds doc_date,
- *               exchange_rate and amount_base)
+ *               exchange_rate, payment_method and amount_base)
  */
 function pg_refund_elsewhere_count(array $receipts, array $order, array $payouts, array $refund)
 {
@@ -318,7 +318,7 @@ function pg_refund_elsewhere_read($order_id, $amount, array $payout, $gone = '')
     $receipts = array();
 
     foreach ($ties as $tie) {
-        foreach ((array) db_items("SELECT t.id AS txn_id, c.amount, c.amount_base, c.currency, c.exchange_rate, " . ($linked ? 'c.order_id' : '0 AS order_id') . "
+        foreach ((array) db_items("SELECT t.id AS txn_id, c.amount, c.amount_base, c.currency, c.exchange_rate, c.payment_method, " . ($linked ? 'c.order_id' : '0 AS order_id') . "
             FROM erp_cash_transactions c
             INNER JOIN erp_account_transactions t ON t.doc_type = 'collection' AND t.doc_id = c.id
             WHERE c.direction = 'in' AND c.doc_type = 'collection' AND " . $not_reversed . " AND " . $tie) as $row) {
@@ -327,6 +327,7 @@ function pg_refund_elsewhere_read($order_id, $amount, array $payout, $gone = '')
                 'amount' => (int) $row['amount'],
                 'amount_base' => (int) $row['amount_base'],
                 'exchange_rate' => (float) $row['exchange_rate'],
+                'payment_method' => (string) $row['payment_method'],
                 'own' => 0,
                 'foreign' => !in_array((int) $row['order_id'], array(0, $order_id), true),
                 'others' => array(),
@@ -384,6 +385,7 @@ function pg_refund_elsewhere_read($order_id, $amount, array $payout, $gone = '')
         $found['takes'][$key] += array(
             'doc_date' => $date,
             'exchange_rate' => $receipt['exchange_rate'],
+            'payment_method' => $receipt['payment_method'],
             'amount_base' => ($receipt['amount'] > 0) ? (int) round($receipt['amount_base'] * $take['amount'] / $receipt['amount']) : 0,
         );
     }
