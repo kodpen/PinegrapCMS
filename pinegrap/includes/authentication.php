@@ -1063,7 +1063,9 @@ function pg_folder_in_bin_chain($rows, $folder_id, $bin_id)
         return false;
     }
 
-    $current = $folder_id;
+    // A folder may have no parent stored (null); null is no array key from
+    // PHP 8.6 on, and '' is what it stood for.
+    $current = $folder_id ?? '';
     $visited = array(); // guard against malformed loops in folder_parent
 
     while (isset($rows[$current]) && !isset($visited[$current])) {
@@ -1071,7 +1073,7 @@ function pg_folder_in_bin_chain($rows, $folder_id, $bin_id)
             return true;
         }
         $visited[$current] = true;
-        $current = $rows[$current]['folder_parent'];
+        $current = $rows[$current]['folder_parent'] ?? '';
     }
 
     return false;
@@ -1088,7 +1090,7 @@ function pg_folder_access_resolve($rows, $folder_id, $bin_id)
         return 'private';
     }
 
-    $current = $folder_id;
+    $current = $folder_id ?? '';
     $visited = array();
 
     while (isset($rows[$current]) && !isset($visited[$current])) {
@@ -1112,6 +1114,8 @@ function get_access_control_type($folder_id)
     // Per-request memoization. A file list asks once for every file row,
     // so the answer is kept per folder.
     static $resolved = array();
+
+    $folder_id = $folder_id ?? '';
 
     if (isset($resolved[$folder_id])) {
         return $resolved[$folder_id];
