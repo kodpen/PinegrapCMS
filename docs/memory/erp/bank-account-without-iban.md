@@ -21,7 +21,7 @@ module: bank_number, transfer_buyer_account
 - The transfer buyer's box: [[transfer-buyer-bank-account]].
 - Cash and Bank: the column's heading is "IBAN or account number" once a till holds one. The printed Cash Book names it by what it is.
 - "is also written in" after a changed account (`pg_company_iban_written()`): looked for in one piece and as entered, from seven letters or digits on.
-- `GET /erp/cash-accounts` (API, MCP): `iban` or `account_number`, the other one empty, with `routing_code` and `swift_code`. There is no route that opens or changes a till.
+- `GET /erp/cash-accounts` (API, MCP): `iban` or `account_number`, the other one empty, with `routing_code`, `routing_code_label` (the name the store's country gives it) and `swift_code`. There is no route that opens or changes a till.
 - Not read by the bank statement import (the person picks the account), the invoice, the quote and the payment reminder: none of them prints a till's number.
 
 Tests: `tests/bank_number_test.php`.

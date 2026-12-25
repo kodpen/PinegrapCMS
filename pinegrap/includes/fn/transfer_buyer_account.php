@@ -226,7 +226,8 @@ function pg_transfer_copy_number(array $account)
 
 /**
  * The script behind a box on a page: its Copy button and, on a checkout form,
- * showing it only while Offline Payment is chosen. The system part of a
+ * showing it only while Offline Payment is chosen; a method the form disabled,
+ * as it does where nothing is due, is not chosen. The system part of a
  * layout ('move') stands at the end of the form, so its box goes under the
  * method's radio, or above the last purchase button when the method is the
  * only one. A form drawn with two payment sections keeps the first box.
@@ -250,7 +251,7 @@ function pg_transfer_script()
         .   'var radio=form.querySelector("input[type=radio][name=payment_method][value=\'Offline Payment\']"),row=radio&&(radio.closest(".radio,.form-check")||radio.closest("label"));' /* @pg-site-output */
         .   'if(row){row.insertAdjacentElement("afterend",box);return;}'
         .   'var buy=form.querySelectorAll("[name=submit_purchase_now]"),last=buy[buy.length-1];if(last)last.parentNode.insertBefore(box,last);}'
-        . 'function sync(){var p=form.querySelector("input[name=payment_method]:checked")||form.querySelector("input[type=hidden][name=payment_method]");box.hidden=!(p&&p.value==="Offline Payment");}'
+        . 'function sync(){var p=form.querySelector("input[name=payment_method]:checked")||form.querySelector("input[type=hidden][name=payment_method]");box.hidden=!(p&&!p.disabled&&p.value==="Offline Payment");}'
         // A theme that checks the radio itself and clicks it with jQuery fires
         // no change, and jQuery keeps that click from bubbling: it is captured.
         . '["change","click"].forEach(function(on){form.addEventListener(on,function(e){if(e.target&&e.target.name==="payment_method")sync();},true);});'

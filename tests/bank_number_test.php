@@ -130,11 +130,12 @@ function test_bank_number_in_the_api_stands_under_its_own_name()
 	require_once(PG_FUNCTIONS_DIR . '/includes/erp/api_resources.php');
 
 	$row = array('id' => 1, 'name' => 'Main', 'kind' => 'bank', 'currency' => 'CAD', 'bank_name' => 'Maple', 'iban' => '003 01234 1234567', 'balance' => 0, 'is_active' => 1);
-	$said = erp_api_cash_account_present($row + array('routing_code' => '01234-003', 'swift_code' => 'ABCDCA2T'));
+	$said = erp_api_cash_account_present($row + array('routing_code' => '01234-003', 'swift_code' => 'ABCDCA2T'), 'CA');
 
 	pg_assert_same(array('', '003 01234 1234567', '01234-003', 'ABCDCA2T'), array($said['iban'], $said['account_number'], $said['routing_code'], $said['swift_code']));
+	pg_assert_same(lang('Transit and institution number'), $said['routing_code_label'], 'the name the store\'s country gives the code');
 	pg_assert_same(array_keys(erp_api_cash_account_schema()), array_keys($said), 'the contract names every field');
 
-	$said = erp_api_cash_account_present(array('iban' => 'TR330006100519786457841326') + $row);
+	$said = erp_api_cash_account_present(array('iban' => 'TR330006100519786457841326') + $row, 'TR');
 	pg_assert_same(array('TR330006100519786457841326', '', '', ''), array($said['iban'], $said['account_number'], $said['routing_code'], $said['swift_code']), 'an IBAN reads as before, also without the two columns');
 }

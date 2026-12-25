@@ -1733,7 +1733,8 @@ function erp_api_receipts_cancel($params)
    Tills
    --------------------------------------------------------------------------- */
 
-function erp_api_cash_account_present($row)
+// $country is the store's: it names the bank's local code.
+function erp_api_cash_account_present($row, $country)
 {
     return array(
         'id' => (int) $row['id'],
@@ -1745,6 +1746,7 @@ function erp_api_cash_account_present($row)
         'iban' => (pg_bank_number_kind($row['iban']) === 'account') ? '' : (string) $row['iban'],
         'account_number' => (pg_bank_number_kind($row['iban']) === 'account') ? (string) $row['iban'] : '',
         'routing_code' => (string) ($row['routing_code'] ?? ''),
+        'routing_code_label' => pg_bank_country_rules($country)['code'],
         'swift_code' => (string) ($row['swift_code'] ?? ''),
         'balance' => api_money($row['balance']),
         'is_active' => ((int) $row['is_active'] === 1),
@@ -1763,6 +1765,7 @@ function erp_api_cash_account_schema()
         'iban' => 'string',
         'account_number' => 'string',
         'routing_code' => 'string',
+        'routing_code_label' => 'string',
         'swift_code' => 'string',
         'balance' => 'integer',
         'is_active' => 'boolean',
@@ -1784,7 +1787,7 @@ function erp_api_cash_accounts_list($params)
     $out = array();
 
     foreach ($rows as $row) {
-        $out[] = erp_api_cash_account_present($row);
+        $out[] = erp_api_cash_account_present($row, erp_default_country_code());
     }
 
     // A store has a handful of tills, never a page of them.

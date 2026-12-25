@@ -6,13 +6,13 @@ module: transfer_buyer_account
 
 ## Which bank account does a buyer who pays by transfer read?
 - Owner (2026-12-23, poll 407): with the ERP on, the buyer is told where to pay. No setting and no schema step: the account is the first active one of kind Bank, in the order of the Cash and Bank screen, that carries an IBAN in the order's currency (`pg_transfer_account_pick()`, pure; `pg_transfer_account()`).
-- Where no such account has an IBAN, the first with an account number is taken ([[bank-account-without-iban]]). The IBAN goes first so that an entry that is no IBAN never takes the place of an account buyers read today.
+- Where no such account has an IBAN, the first with an account number is taken ([[bank-account-without-iban]]). The IBAN goes first, so no shop's buyers read another account than before.
 - A blank stored currency is the store's. An account in another currency is never offered, and an entry without a digit is passed over.
 - Only the bank's name, the number, the bank's local code and the SWIFT code go out: never the account's own name, which is the shop's internal one, nor its balance. The record has no account holder, so none is said.
 
 ## What does the buyer read, and where?
 - Bank, IBAN in groups of four (the Copy button copies it without spaces) or the account number as written (copied as written), the bank's code and the SWIFT code where filled in, the order number as "Payment reference", "Amount to pay" in the order's own currency, and "Please pay within N day(s) of your order." while the setting that cancels unpaid transfer orders is on and those days are not over.
-- Payment step (Order Preview, and classic Express Order since #20607): the box shows while the method is chosen. There is no order number yet, so it says the order number will be the reference, and no amount.
+- Payment step (Order Preview, and classic Express Order since #20607): the box shows while the method is chosen. There is no order number yet, so it says the order number will be the reference, and no amount. Where the form disables the method (the designed checkout at a total of 0) the box goes.
 - Order page (My Account's and the receipt page, classic and designed) and order e-mail (HTML and plain text): above the order. The page draws it and not the layout, so a custom layout saved earlier has it.
 
 ## What on a page read from right to left?

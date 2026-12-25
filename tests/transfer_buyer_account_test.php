@@ -166,6 +166,12 @@ function test_transfer_words_on_the_payment_step_name_no_number()
 	pg_assert_contains('data-pg-transfer="here"', $step);
 }
 
+function test_transfer_box_goes_where_nothing_is_due()
+{
+	// The designed checkout disables its methods at a total of 0.
+	pg_assert_contains('box.hidden=!(p&&!p.disabled&&p.value==="Offline Payment")', pg_transfer_script());
+}
+
 function test_transfer_words_of_an_order_in_the_mail()
 {
 	$words = pg_transfer_words(array('bank' => '', 'iban' => 'DE89370400440532013000'), '1042', '€150.00', 0);
