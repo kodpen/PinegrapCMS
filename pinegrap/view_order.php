@@ -3339,7 +3339,7 @@ if (!$_POST) {
             pg_refund_elsewhere_posted($_POST) ?? false,
             // "Also cancel the booking", null when no switch was drawn.
             pg_order_cancel_stock_asked($liveform->get_field_value('cancel_booking_shown'), $liveform->get_field_value('cancel_booking')),
-            // "Put the sent units back too".
+            // "Put the sent units back".
             array('sent_stock_back' => ($cancel_put_sent_stock_back === true))
         );
 

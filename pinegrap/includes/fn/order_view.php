@@ -1994,7 +1994,7 @@ function pg_order_cancel_stock_switches(array $offer, $local)
     if ($sent > 0) {
         $switches[] = array(
             'name'  => 'put_sent_stock_back',
-            'label' => array('string' => 'Put the sent units back too'),
+            'label' => array('string' => 'Put the sent units back'),
             'on'    => false,
             'units' => $sent,
             'lines' => array(($sent === 1)

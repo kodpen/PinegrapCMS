@@ -18,7 +18,7 @@ module: order_cancel_stock, stock_sales, order_view
 - API and MCP: `POST /orders/{id}` with `status: cancelled` takes `put_stock_back` (units not sent) and `put_sent_stock_back` (the sent ones).
 
 ## What does the order screen's cancel box show?
-- `pg_order_cancel_stock_switches($offer, $local)` (`includes/fn/order_view.php`, pure): up to two rows. "Put the stock back", on, with the units that have not left; "Put the sent units back too", off, with their number. A row with no units is not drawn, so an order sent in full has the second alone.
+- `pg_order_cancel_stock_switches($offer, $local)` (`includes/fn/order_view.php`, pure): up to two rows. "Put the stock back", on, with the units that have not left; "Put the sent units back", off, with their number. A row with no units is not drawn, so an order sent in full has the second alone.
 - The box posts `put_stock_back_shown=1` and `put_sent_stock_back_shown=1` beside the checkboxes; `pg_order_cancel_stock_asked()` reads each.
 
 ## What do the other screens say?
