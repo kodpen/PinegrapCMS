@@ -4243,10 +4243,11 @@ function pg_catalog_variant_set_product($data, $variant, $group_id, $ai_posted)
         $product['compare_at_price'] = $variant['compare_at_price'];
     }
 
-    // So do a weight and sizes of its own (an import's variation).
-    foreach (array('weight', 'length', 'width', 'height') as $measure) {
-        if (isset($variant[$measure])) {
-            $product[$measure] = $variant[$measure];
+    // So does what an import's variation says of its own: weight, sizes, tax,
+    // shipping and back order.
+    foreach (array('weight', 'length', 'width', 'height', 'taxable', 'tax_class', 'shippable', 'backorder') as $own) {
+        if (isset($variant[$own])) {
+            $product[$own] = $variant[$own];
         }
     }
 

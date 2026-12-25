@@ -143,10 +143,11 @@ function pg_import_detect_kind($head)
         return true;
     };
 
-    // Shopify products: Handle with Body (HTML); customers: the name columns
+    // Shopify products: Handle with Body (HTML), URL handle with Option1
+    // name since the columns were renamed; customers: the name columns
     // with the marketing consent column (named "Accepts Marketing" before
     // 2023, "Accepts Email Marketing" after).
-    if ($has(array('handle', 'body (html)'))) {
+    if ($has(array('handle', 'body (html)')) || $has(array('url handle', 'option1 name'))) {
         return 'shopify';
     }
 
