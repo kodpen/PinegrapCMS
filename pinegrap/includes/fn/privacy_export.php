@@ -46,6 +46,7 @@ function pg_privacy_export_sections()
         'site_push'          => lang('Site notifications'),
         'contact'            => lang('Contact'),
         'contact_groups'     => lang('Contact groups'),
+        'tax_exemptions'     => lang('Tax exemption certificates'),
         'address_book'       => lang('Address book'),
         'orders'             => lang('Orders'),
         'order_items'        => lang('Order items'),
@@ -973,6 +974,10 @@ function pg_privacy_export_collect(array $found)
         ORDER BY x.contact_id, x.contact_group_id",
         $contact_ids
     );
+
+    if (pg_schema_has('contact_tax_exemptions', 'contact_id')) {
+        $sections['tax_exemptions'] = _pg_privacy_export_select("SELECT id, contact_id, country, state, certificate_number, valid_until, note, created_at FROM contact_tax_exemptions WHERE " . _pg_privacy_export_in('contact_id', $contact_ids) . " ORDER BY contact_id, id", $contact_ids);
+    }
 
     $sections['address_book'] = _pg_privacy_export_select("SELECT * FROM address_book WHERE " . _pg_privacy_export_in('user', $user_ids) . " ORDER BY id", $user_ids);
 

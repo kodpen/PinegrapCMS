@@ -1209,6 +1209,8 @@ function pg_privacy_erase_tables()
         'user_mfa_recovery'            => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         'user_mfa'                     => array('find' => $user, 'action' => 'delete', 'fields' => array()),
         'auth_tokens'                  => array('find' => $user, 'action' => 'delete', 'fields' => array()),
+        // The tax exemption certificates kept on the contact.
+        'contact_tax_exemptions'       => array('find' => array('contact_id' => 'contact_ids'), 'action' => 'delete', 'fields' => array()),
         'opt_in'                       => array('find' => array('contact_id' => 'contact_ids'), 'action' => 'delete', 'fields' => array()),
         'contacts_contact_groups_xref' => array('find' => array('contact_id' => 'contact_ids'), 'action' => 'delete', 'fields' => array()),
         // A workflow table row keeps its place in its owner's table; only the
@@ -1462,6 +1464,7 @@ function pg_privacy_erase_labels()
         'user_mfa_recovery'            => lang('Recovery codes'),
         'user_mfa'                     => lang('Two-step verification'),
         'auth_tokens'                  => lang('Sign-in sessions'),
+        'contact_tax_exemptions'       => lang('Tax exemption certificates'),
         'opt_in'                       => lang('Opt-in answers'),
         'contacts_contact_groups_xref' => lang('Contact groups'),
         'ws_wtable_cells'              => lang('Data table cells naming the person'),

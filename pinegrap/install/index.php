@@ -8954,6 +8954,7 @@ function get_tables() {
 		'contact_groups_sms_campaigns_xref',
 		'contact_journey',
 		'contact_scores',
+		'contact_tax_exemptions',
 		'contacts',
 		'contacts_contact_groups_xref',
 		'containers',

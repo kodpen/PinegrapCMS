@@ -102,6 +102,7 @@ function pg_contact_holders()
         // A volunteer profile follows its contact; two profiles in one
         // programme after a merge are both kept for the coordinator.
         'volunteers'                   => array('column' => 'contact_id', 'merge' => 'move', 'erase' => 'find'),
+        'contact_tax_exemptions'       => array('column' => 'contact_id', 'merge' => 'move', 'erase' => 'find'),
     );
 }
 

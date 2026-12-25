@@ -177,6 +177,8 @@ function pg_privacy_inventory()
             'purpose' => 'Contact group memberships', 'ground' => 'legitimate_interest', 'retention' => 'passive_contact', 'person' => $contact),
         'opt_in' => array('categories' => array('contact'), 'subjects' => array('customer', 'visitor'),
             'purpose' => 'Mailing list subscriptions', 'ground' => 'consent', 'retention' => 'passive_contact', 'person' => $contact),
+        'contact_tax_exemptions' => array('categories' => array('identity', 'order_payment'), 'subjects' => array('customer'),
+            'purpose' => 'Tax exemption certificates', 'ground' => 'legal_obligation', 'retention' => 'passive_contact', 'person' => $contact),
         'address_book' => array('categories' => array('identity', 'contact', 'address'), 'subjects' => array('customer'),
             'purpose' => 'Saved addresses of an account', 'ground' => 'contract', 'retention' => 'until_erased', 'person' => array('user', 'int')),
         'user_passkeys' => $sign_in + array('purpose' => 'Passkeys'),

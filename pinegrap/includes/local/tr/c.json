@@ -4492,6 +4492,7 @@
     "Contacts whose membership runs again, so they are back in the contact group {var:1}: {var:2}": "Üyeliği yeniden başladığı için {var:1} rehber grubuna geri dönen kişi: {var:2}",
     "Contacts with different first names will become one contact. They may be different people, and a merge cannot be undone:": "Adları farklı olan kişiler tek kişi olacak. Farklı kişiler olabilirler ve birleştirme geri alınamaz:",
     "Contacts with the same phone number will become one contact. A family or an office can share a number, and a merge cannot be undone. The contact that stays keeps its own e-mail address and details; only its empty fields are filled from the others:": "Telefon numarası aynı olan kişiler tek kişi olacak. Bir aile veya bir iş yeri aynı numarayı kullanabilir ve birleştirme geri alınamaz. Kalan kişi kendi e-posta adresini ve bilgilerini korur; yalnızca boş alanları diğerlerinden doldurulur:",
+    "Contacts: a tax exemption certificate has a place of its own, with the country and state it holds for and its last day. Nobody becomes exempt by the update.": "Kişiler: vergi muafiyeti belgesinin kendi yeri var; geçerli olduğu ülke, eyalet ve son günüyle birlikte tutulur. Güncellemeyle kimse vergiden muaf olmaz.",
     "Contain": "Sığdır",
     "Contain (whole image)": "Tamamını sığdır",
     "Container": "Konteyner",
