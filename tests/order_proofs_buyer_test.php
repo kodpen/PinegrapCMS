@@ -121,7 +121,9 @@ function test_order_proofs_buyer_mails()
 	pg_assert_same(array(true, 'ada@example.test', 'Your proof was approved for you: order #1010'), array($run['approved for them'][0], $run['approved for them'][1][0][0], $run['approved for them'][1][0][1]));
 	pg_assert_contains('By phone', $run['approved for them'][1][0][2]);
 
-	pg_assert_same(array(false, array()), $run['no address']);
+	pg_assert_same(array(false, array(), 'No e-mail went to the buyer, as the order has no e-mail address: tell them yourself.'), $run['no address']);
+	pg_assert_same(array('', 'A new version of your proof: order #1010', '', 'Your proof was approved for you: order #1010', 'No e-mail went to the buyer: tell them yourself.'), $run['told'],
+		'the panel mails what was sent and what was approved, and says when nothing went');
 	pg_assert_same(array('cancelled', false, 'cancelled'), $run['cancelled'], 'the link, the mail and the answer end with the order');
 }
 

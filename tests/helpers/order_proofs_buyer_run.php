@@ -44,6 +44,7 @@ class db
 	public static $mails = array();
 	public static $mail_fails = false;
 	public static $gone = array();
+	public static $account = true;
 }
 
 function lang($value)
@@ -70,7 +71,7 @@ function pg_order_rights_user_id($order) { return (int) $order['user_id']; }
 function pg_file_reader_path($name) { return in_array($name, db::$gone, true) ? '' : '/files/' . $name; }
 function pg_person_name($first, $last) { return trim($first . ' ' . $last); }
 function pg_order_mail_address($id) { return (string) db_value('SELECT billing_email_address FROM orders WHERE id = ' . (int) $id); }
-function pg_order_mail_button_drawn($id) { return true; }
+function pg_order_mail_button_drawn($id) { return db::$account; }
 function pg_order_receipt_bcc_list($store, array $products) { return array_values(array_unique(array_filter(array_merge(array($store), $products)))); }
 function pg_staff_lang(callable $build) { return in_language('staff', $build); }
 function pg_order_mail_lang(array $order, callable $build) { return in_language($order['legal_acceptance'] ?: 'site', $build); }
@@ -118,6 +119,10 @@ foreach (array('order_proofs', 'order_proofs_buyer', 'order_proofs_mail') as $mo
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php'));
 	eval('namespace PgOrderProofsBuyer; ' . preg_replace(array('/^<\?php/', '/^\s*require_once\(.*$/m'), '', $source));
 }
+
+// Of the panel's module the one function that mails.
+preg_match('/^function pg_order_proof_tell_buyer\(.*?^}/ms', str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_panel.php')), $tell);
+eval('namespace PgOrderProofsBuyer; ' . preg_replace('/^\s*require_once\(.*$/m', '', $tell[0]));
 
 db::$con = new \PDO('sqlite::memory:');
 db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
@@ -195,13 +200,21 @@ $result['not approved for them'] = pg_order_proof_mail_approved($third);
 pg_order_proof_answer($third, 'approved', 'Shop', 'By phone', 7, $now);
 $result['approved for them'] = array(pg_order_proof_mail_approved($third), $mails());
 
+// What View Order says after "Send a proof" and "Approve for the buyer".
+$row_of = function ($id) { return db_item("SELECT * FROM order_item_proofs WHERE id = " . (int) $id); };
+$result['told'] = array(pg_order_proof_tell_buyer(array('status' => 'sent') + $row_of($third)), $mails()[0][1], pg_order_proof_tell_buyer($row_of($third)), $mails()[0][1]);
+db::$mail_fails = true;
+$result['told'][] = pg_order_proof_tell_buyer($row_of($third));
+db::$mail_fails = false;
+$mails();
+
 $rows = pg_order_proof_buyer_rows(10, true);
 $result['rows'] = array_map(function ($row) { return array($row['line_id'], $row['version'], $row['newest'], $row['state'], $row['page_url'] !== '', strpos($row['page_url'], 'token') !== false); }, $rows);
 $result['classic'] = array(pg_order_proofs_classic_block($rows), pg_order_proofs_classic_block(pg_order_proof_buyer_rows(11, true)));
 
 // No address, a mail that is not taken, a cancelled order.
 $guest = pg_order_proof_send(111, 1, '', 7, $now)['proof']['id'];
-$result['no address'] = array(pg_order_proof_mail_sent($guest), $mails());
+$result['no address'] = array(pg_order_proof_mail_sent($guest), $mails(), pg_order_proof_tell_buyer($row_of($guest)));
 db::$mail_fails = true;
 $result['mail fails'] = array($answer(111, $guest, 'approved', 'Ada'), (string) db_value("SELECT status FROM order_item_proofs WHERE id = " . (int) $guest));
 db::$mail_fails = false;

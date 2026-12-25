@@ -1917,6 +1917,8 @@
     "No e-mail tells the customers of a changed price: no campaign profile with the action Subscription Price Changed is on.": "Müşterilere fiyat değişikliğini bildiren bir e-posta gitmiyor: \"Abonelik Fiyatı Değişti\" eylemli açık bir kampanya profili yok.",
     "No e-mail waiting": "Bekleyen e-posta yok",
     "No e-mail was sent: switch on an e-mail campaign profile for confirmed bookings first.": "E-posta gönderilmedi: önce onaylanan randevular için bir e-posta kampanya profilini açın.",
+    "No e-mail went to the buyer, as the order has no e-mail address: tell them yourself.": "Siparişin e-posta adresi olmadığı için alıcıya e-posta gitmedi: ona siz haber verin.",
+    "No e-mail went to the buyer, as they have no way to the proof's page: the site has no encryption key of its own and the order no account. Tell them yourself.": "Alıcının prova sayfasına ulaşacağı bir yol olmadığı için e-posta gitmedi: sitenin kendi şifreleme anahtarı, siparişin de hesabı yok. Alıcıya siz haber verin.",
     "No e-mail went to the buyer: tell them yourself.": "Alıcıya e-posta gitmedi: ona siz haber verin.",
     "No e-mail yet": "Henüz e-posta yok",
     "No earlier figure": "Önceki rakam yok",

@@ -83,6 +83,30 @@ function pg_order_proof_mail_url(array $context)
 }
 
 /**
+ * What keeps the buyer from being mailed about a version.
+ *
+ * @param int $proof_id
+ * @return string 'address' (the order has none), 'page' (no link can be signed
+ *                and the order has no account), 'closed' (the version is gone,
+ *                the order cancelled, or the site has no sender), '' for
+ *                nothing
+ */
+function pg_order_proof_mail_problem($proof_id)
+{
+    $context = pg_order_proof_mail_context($proof_id);
+
+    if ($context === null) {
+        return 'closed';
+    }
+
+    if ($context['to'] === '') {
+        return 'address';
+    }
+
+    return (pg_order_proof_mail_url($context) === '') ? 'page' : '';
+}
+
+/**
  * The product's name as the reader of the mail knows it, in the language held.
  *
  * @param array $context pg_order_proof_mail_context()
