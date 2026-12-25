@@ -4744,6 +4744,7 @@
     "The e-mail address is invalid.": "La dirección de correo electrónico no es válida.",
     "The e-mail address is invalid. <a href=\"javascript:history.go(-1);\">Go back</a>.": "La dirección de correo electrónico no es válida. <a href=\"javascript:history.go(-1);\">Volver</a>.",
     "The e-mail address is not valid.": "La dirección de correo electrónico no es válida.",
+    "The e-mail address of that customer is not the one in {var:1}.": "La dirección de correo electrónico de ese cliente no es la de {var:1}.",
     "The e-mail address of user ({var:1}) was changed in the Workspace, on Claude's proposal.": "La dirección de correo electrónico del usuario ({var:1}) se cambió en el Espacio de trabajo, a propuesta de Claude.",
     "The e-mail address of {var:1} was changed, and the account keeps its other ways in: {var:2}.": "Se cambió el correo electrónico de {var:1}, y la cuenta conserva sus otros accesos: {var:2}.",
     "The e-mail address or its contacts changed since the customer was chosen. Choose the customer again, then save.": "El correo electrónico o sus contactos cambiaron después de elegir al cliente. Elija de nuevo al cliente y guarde.",

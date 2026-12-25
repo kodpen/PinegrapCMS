@@ -4152,6 +4152,8 @@
     "A stylesheet from the file manager, loaded after everything else so it wins over the look and the palette. Shown in the Styles list and the Themes panel.": "Dosya yöneticisinden bir stil dosyası; her şeyden sonra yüklendiği için görünümün ve paletin üzerine yazar. Stiller listesinde ve Temalar panelinde görünür.",
     "A stylist finishing a client's blow-dry by the window": "Pencere kenarında bir müşterinin fönünü bitiren kuaför",
     "A subject is at most {var:1} characters.": "Konu en fazla {var:1} karakterdir.",
+    "A submission names a customer by their e-mail address: answer {var:1} too.": "Gönderim müşteriye e-posta adresiyle bağlanır: {var:1} alanını da yanıtlayın.",
+    "A submission of this form cannot name a customer: no e-mail address field of the form says whose it is.": "Bu formun gönderimi bir müşteriye bağlanamaz: formda gönderimin kimin olduğunu söyleyen bir e-posta adresi alanı yok.",
     "A subscription charged by hand from such a card number needs another card afterwards.": "Böyle bir kart numarasından elle tahsil edilen bir abonelik için sonrasında başka bir kart gerekir.",
     "A subscription could not be created for an order line.": "Bir sipariş satırı için abonelik oluşturulamadı.",
     "A subscription has room for a delivery address of its own. The subscriptions already there keep the first order's address.": "Aboneliklerde kendi teslimat adresi için yer açıldı. Mevcut abonelikler ilk siparişin adresini kullanmaya devam eder.",

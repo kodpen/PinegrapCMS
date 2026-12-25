@@ -680,6 +680,7 @@ function ws_change_types()
             ),
             'create'  => array(
                 'form_id' => array('int', array(1, 2147483647), lang('Form'), ''),
+                'contact_id' => array('int', array(1, 2147483647), lang('For the customer'), ''),
             ),
             // With a new e-mail address of the record: the account that sent
             // it stops seeing it (includes/fn/record_sender.php). It has no
@@ -689,7 +690,7 @@ function ws_change_types()
                 'answers'       => array('answers', array(50, 10000), lang('Answers'), '__answers'),
                 'remove_sender' => array('bool', 0, lang('The account that sent it no longer sees the record'), ''),
             ),
-            'guide'   => 'A submitted form (a record of a form). A new one names form_id (the form\'s page) and answers (text field name => text); complete false saves it for later, else every required field needs an answer. Fields other than text are filled on its screen. When the answer that is the sender\'s e-mail address changes, ask the person whether the account that sent the record goes on seeing it: an update takes remove_sender (true or false) beside answers, true when it no longer does; left out, it does. delete removes it with its files and comments',
+            'guide'   => 'A submitted form (a record of a form). A new one names form_id (the form\'s page) and answers (text field name => text); complete false saves it for later, else every required field needs an answer; contact_id (optional) is the customer it is typed in for, a contact with the e-mail address in answers: it ties the submission to that contact and never makes one. Fields other than text are filled on its screen. When the answer that is the sender\'s e-mail address changes, ask the person whether the account that sent the record goes on seeing it: an update takes remove_sender (true or false) beside answers, true when it no longer does; left out, it does. delete removes it with its files and comments',
         ),
         // An event of the site's calendars; repeats and reservations stay on
         // the event screen.

@@ -4131,6 +4131,8 @@
     "A stylesheet from the file manager, loaded after everything else so it wins over the look and the palette. Shown in the Styles list and the Themes panel.": "Une feuille de style du gestionnaire de fichiers, chargée après tout le reste pour l’emporter sur l’aspect et la palette. Affichée dans la liste Styles et le panneau Thèmes.",
     "A stylist finishing a client's blow-dry by the window": "Un styliste finissant le brushing d’une cliente près de la fenêtre",
     "A subject is at most {var:1} characters.": "Un objet compte au plus {var:1} caractères.",
+    "A submission names a customer by their e-mail address: answer {var:1} too.": "Un envoi désigne un client par son adresse e-mail : répondez aussi à {var:1}.",
+    "A submission of this form cannot name a customer: no e-mail address field of the form says whose it is.": "Un envoi de ce formulaire ne peut pas désigner un client : aucun champ d’adresse e-mail du formulaire ne dit à qui il appartient.",
     "A subscription charged by hand from such a card number needs another card afterwards.": "Un abonnement débité à la main depuis un tel numéro de carte a ensuite besoin d’une autre carte.",
     "A subscription could not be created for an order line.": "Un abonnement n’a pas pu être créé pour une ligne de commande.",
     "A subscription has room for a delivery address of its own. The subscriptions already there keep the first order's address.": "Un abonnement peut avoir sa propre adresse de livraison. Les abonnements déjà présents gardent l’adresse de la première commande.",

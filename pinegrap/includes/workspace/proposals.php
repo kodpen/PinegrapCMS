@@ -177,6 +177,11 @@ function ws_proposal_scopes($changes, $types)
             // A kind with no tag names the scope it is read with.
             $out[] = isset($types[$type]['scope']) ? (string) $types[$type]['scope'] : ws_ai_type_scope((string) $types[$type]['tag']);
         }
+
+        // The card's answer names the customer of a new submission.
+        if (($type === 'form') && is_array($change['fields'] ?? null) && isset($change['fields']['contact_id'])) {
+            $out[] = ws_ai_type_scope('contact');
+        }
     }
 
     return array_values(array_unique($out));

@@ -783,6 +783,7 @@ function ws_change_points_to($type, $name)
         'board_field'  => array('channel_id' => 'channel'),
         'board_import' => array('file_id' => 'file'),
         'plan_item'    => array('contact_id' => 'contact'),
+        'form'         => array('contact_id' => 'contact'),
     );
 
     return $points[(string) $type][(string) $name] ?? '';

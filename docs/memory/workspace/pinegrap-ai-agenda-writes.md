@@ -5,7 +5,7 @@ description: PP4c writes: a comment deleted, a form submission made or deleted, 
 
 ## What do they add?
 - `comment` (assist_upkeep.php) takes delete: the row, its uploaded file when no other comment holds it, its likes, its bell rows and a question's staff answers, as `DELETE /comments/{id}` does.
-- `form` (changes.php, a submitted form) takes create and delete, checked and written by `ws_ai_agenda_form_check()` / `ws_ai_agenda_form_write()` in ai_agenda_kinds.php. A new one names `form_id` (the form's page), `answers` (text field name => text) and `complete`; a required field of another kind stops a completed one, and a Record rows field takes no row another record keeps.
+- `form` (changes.php, a submitted form) takes create and delete, checked and written by `ws_ai_agenda_form_check()` / `ws_ai_agenda_form_write()` in ai_agenda_kinds.php. A new one names `form_id` (the form's page), `answers` (text field name => text), `complete` and `contact_id` (`api/api-submission-for-the-customer.md`); a required field of another kind stops a completed one, and a Record rows field takes no row another record keeps.
 - Its card shows the form by its name (`ws_ai_agenda_form_name()`).
 - A new submission is written by the screen's `pg_submitted_form_create()` (no notification mail) and announced as `form.submitted`. A delete goes through `pg_submitted_form_delete()` with its files and comment thread.
 - `calendar` (create, update, delete), in `includes/workspace/ai_agenda_kinds.php`: a name, unique across calendars; a delete only of an empty one (`pg_calendar_event_count()`), as `DELETE /calendars/{id}` refuses. Events stay the kind `calendar_event`.

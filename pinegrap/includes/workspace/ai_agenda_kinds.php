@@ -685,7 +685,37 @@ function ws_change_write_booking($viewer, $action, $record, $values)
 function ws_ai_agenda_form_load()
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/submission_customer.php');
     include_once(PG_FUNCTIONS_DIR . '/liveform.class.php');
+}
+
+/**
+ * The customer a proposed submission names, under the rule of the API and the
+ * box "For the customer", with the rights of the person asked. A contact
+ * merged since goes on as the one that stayed, which the card shows.
+ *
+ * @param array $viewer
+ * @param array $values
+ * @param array $fields every field of the form
+ * @return array customer, error: pg_submission_customer_named(); no customer
+ *               and no error when none is named
+ */
+function ws_ai_agenda_form_customer($viewer, $values, $fields)
+{
+    if (!array_key_exists('contact_id', (array) $values)) {
+        return array('customer' => null, 'error' => '');
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_into.php');
+    $answers = array();
+
+    foreach ((array) $fields as $field) {
+        $answers[$field['id']] = ((array) ($values['answers'] ?? array()))[(string) $field['name']] ?? '';
+    }
+
+    return pg_submission_customer_named(
+        array('id' => (int) $viewer['id'], 'role' => (int) $viewer['role'], 'manage_contacts' => !empty($viewer['contacts'])),
+        pg_contact_merged_into((int) $values['contact_id']), $fields, $answers);
 }
 
 /**
@@ -748,12 +778,15 @@ function ws_ai_agenda_form_check($viewer, $action, $record, $values)
         return lang('Access denied.');
     }
 
-    $fields = array_filter((array) pg_submitted_form_fields((int) $form['page_id']), function ($field) {
+    $all = (array) pg_submitted_form_fields((int) $form['page_id']);
+    $fields = array_filter($all, function ($field) {
         return pg_submitted_form_field_writable($field, true);
     });
 
     $answers = (array) ($values['answers'] ?? array());
     $refusal = ws_ai_agenda_form_answers_refusal($fields, $answers, !array_key_exists('complete', $values) || !empty($values['complete']));
+
+    $refusal = ($refusal !== '') ? $refusal : ws_ai_agenda_form_customer($viewer, $values, $all)['error'];
 
     if ($refusal !== '') {
         return $refusal;
@@ -816,6 +849,12 @@ function ws_ai_agenda_form_write($viewer, $action, $record, $values)
     $form_id = (int) $form['page_id'];
     $fields = pg_submitted_form_fields($form_id);
     $complete = !array_key_exists('complete', $values) || !empty($values['complete']);
+    $named = ws_ai_agenda_form_customer($viewer, $values, $fields);
+
+    if ($named['error'] !== '') {
+        return array('ok' => false, 'error' => $named['error'], 'id' => 0);
+    }
+
     $pretty_urls = check_if_pretty_urls_are_enabled($form_id);
     $liveform = new liveform('ws_form_submission', $form_id);
     $liveform->remove_form();
@@ -840,7 +879,7 @@ function ws_ai_agenda_form_write($viewer, $action, $record, $values)
         return array('ok' => false, 'error' => strip_tags((string) current($errors)), 'id' => 0);
     }
 
-    $created = pg_submitted_form_create($liveform, $fields, $form_id, $complete, (int) $viewer['id'], true, $pretty_urls, array(), false);
+    $created = pg_submitted_form_create($liveform, $fields, $form_id, $complete, (int) $viewer['id'], true, $pretty_urls, array(), false, $named['customer']);
     $liveform->remove_form();
 
     if ($created === false) {
@@ -855,9 +894,9 @@ function ws_ai_agenda_form_write($viewer, $action, $record, $values)
             'form_id'        => $form_id,
             'form_name'      => ws_ai_agenda_form_name($form_id),
             'reference_code' => $created['reference_code'],
-            'contact_id'     => null,
+            'contact_id'     => ($created['contact_id'] > 0) ? $created['contact_id'] : null,
             'source'         => 'workspace',
-        ));
+        ), pg_submission_customer_announce_options($created['contact_id']));
 
         if (function_exists('pg_tr_records_saved')) {
             pg_tr_records_saved($form_id, (int) $viewer['id']);
