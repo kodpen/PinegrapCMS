@@ -31,4 +31,4 @@ module: subscription_renewal, store_credit_points, order_currency, returns
 ## Tests?
 - `tests/currency_step_test.php`: USD, EUR, KWD and JPY for each place; the preview runs there under Node beside the server's figures.
 
-Related: docs/memory/commerce/order-part-whole-units.md, docs/memory/commerce/whole-units-gift-card-credit-invoice.md, docs/memory/erp/erp-home-figures-whole-units.md
+Related: docs/memory/commerce/order-part-whole-units.md, docs/memory/commerce/whole-units-gift-card-credit-invoice.md
