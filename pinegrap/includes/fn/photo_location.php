@@ -147,7 +147,7 @@ function pg_photo_location_memory($size)
     $limit = pg_ini_bytes(@ini_get('memory_limit'));
 
     if (($limit !== 0) && ($limit < $needed) && ($needed <= 1024 * 1024 * 1024)) {
-        @ini_set('memory_limit', ((int) ceil($needed / (1024 * 1024))) . 'M');
+        @pg_ini_set('memory_limit', ((int) ceil($needed / (1024 * 1024))) . 'M');
     }
 }
 

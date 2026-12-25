@@ -99,7 +99,7 @@ if ($import_ajax) {
     session_write_close();
 
     if (function_exists('ignore_user_abort')) {
-        @ignore_user_abort(true);
+        pg_ignore_user_abort(true);
     }
 
     $import_step = (string) ($_POST['step'] ?? '');
@@ -268,7 +268,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if (function_exists('set_time_limit')) {
-            @set_time_limit(60);
+            pg_time_limit(60);
         }
 
         pg_import_dry_run($new_id, 20);

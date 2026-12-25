@@ -1114,7 +1114,7 @@ function ws_mcp_call_run($viewer, $change, $channel)
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(WS_MCP_ASK_TIMEOUT_JOB + 30);
+        pg_time_limit(WS_MCP_ASK_TIMEOUT_JOB + 30);
     }
 
     $conn = ws_mcp_connection($server, WS_MCP_ASK_TIMEOUT_JOB, (int) $viewer['id'], true);

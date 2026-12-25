@@ -1714,7 +1714,7 @@ function pg_supplier_feed_pull_now($feed, $budget = 20)
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(300);
+        pg_time_limit(300);
     }
 
     $result = pg_supplier_feed_pull((int) $feed['id'], microtime(true) + max(1, (int) $budget), 1, $drop_ok);

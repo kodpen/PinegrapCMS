@@ -17,9 +17,10 @@
  */
 
 
-// set memory limit to unlimited
-ini_set('memory_limit', '-1');
 include('init.php');
+
+// set memory limit to unlimited
+pg_ini_set('memory_limit', '-1');
 $user = validate_user();
 
 validate_ecommerce_report_access();

@@ -134,7 +134,7 @@ if ($step === 'upload') {
     session_write_close();
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(120);
+        pg_time_limit(120);
     }
 
     $staged = ws_board_import_stage($viewer, ws_board_import_files($_FILES['files'] ?? null), $stage_token);
@@ -169,7 +169,7 @@ if ($step === 'preview') {
 
 if ($step === 'import') {
     if (function_exists('set_time_limit')) {
-        @set_time_limit(60);
+        pg_time_limit(60);
     }
 
     // The first call makes the channel; a later one goes on where the

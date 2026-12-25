@@ -1483,7 +1483,7 @@ function erp_accountant_document_file($entry, $render, $user_id)
 function erp_accountant_more_time()
 {
     if (function_exists('set_time_limit')) {
-        @set_time_limit(300);
+        pg_time_limit(300);
     }
 }
 

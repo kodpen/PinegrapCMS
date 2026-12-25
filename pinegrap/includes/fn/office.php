@@ -3558,7 +3558,7 @@ function pg_office_xls_memory()
     $bytes *= ($unit === 'g') ? 1073741824 : (($unit === 'm') ? 1048576 : (($unit === 'k') ? 1024 : 1));
 
     if ($bytes < 512 * 1048576) {
-        @ini_set('memory_limit', '512M');
+        @pg_ini_set('memory_limit', '512M');
     }
 }
 

@@ -796,7 +796,7 @@ function pg_label_geliver_create($shipment, $account)
             // read gets its own share of it, so a bulk run of several
             // labels is not cut off while it waits.
             if (function_exists('set_time_limit')) {
-                @set_time_limit(60);
+                pg_time_limit(60);
             }
 
             sleep(2);

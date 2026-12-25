@@ -1221,7 +1221,7 @@ function ws_bulk_step($change_id)
     }
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(120);
+        pg_time_limit(120);
     }
 
     // Read again under the lock: another worker may have finished or failed
