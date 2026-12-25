@@ -8192,6 +8192,9 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
     if ($action === 'delete') {
         $id = (int) $record['id'];
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_orders.php');
+        $reserved_orders = pg_calendar_event_orders_reserved($id);
+
         db("DELETE FROM calendar_events WHERE id = '" . $id . "'");
         db("DELETE FROM calendar_event_exceptions WHERE calendar_event_id = '" . $id . "'");
         db("DELETE FROM calendar_events_calendars_xref WHERE calendar_event_id = '" . $id . "'");
@@ -8204,6 +8207,7 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
         pg_calendar_event_waits_saved($id, ws_change_event_saver($viewer));
 
         ws_change_log(lang(array('string' => 'Calendar event ({var:1}) was deleted in the Workspace, on Claude\'s proposal.', 'vars' => (string) $record['name'])));
+        pg_calendar_event_orders_kept((string) $record['name'], $reserved_orders, (string) ($_SESSION['sessionusername'] ?? ''));
 
         return array('ok' => true, 'error' => '', 'id' => $id);
     }

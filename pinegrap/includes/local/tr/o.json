@@ -2920,6 +2920,7 @@
     "Orders read up to {var:1}": "Siparişler {var:1} tarihine kadar okundu",
     "Orders retrieved successfully.": "Siparişler başarıyla getirildi.",
     "Orders stopped coming in": "Siparişler gelmez oldu",
+    "Orders that held places on the deleted event: {var:1}. The Site Log keeps this list.": "Silinen etkinlikte yeri olan siparişler: {var:1}. Bu liste Site Günlüğünde de durur.",
     "Orders that spent the card": "Kartı harcayan siparişler",
     "Orders to invoice": "Faturalanacak siparişler",
     "Orders today": "Bugünkü siparişler",
