@@ -268,7 +268,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                     fx(kit.tag('ul', 'list-unstyled d-grid gap-4 mb-0', _sdT('Points'), [
                         point('bi-basket', _sdT('One cart for every shop'), _sdT('Buy from several makers and pay once; we send it all.')),
                         point('bi-truck', _sdT('Tracked delivery'), _sdT('Every order is packed with care and tracked to your door.')),
-                        point('bi-arrow-counterclockwise', _sdT('30 days to return'), _sdT('Not right? Send it back within 30 days, whichever shop it came from.'))
+                        point('bi-arrow-counterclockwise', _sdT('Easy returns'), _sdT('Not right? Send it back, whichever shop it came from.'))
                     ]), { effect: 'slide-up', trigger: 'view', stagger: 100 })
                 ], '6'),
                 kit.col(_sdT('Basket'), [

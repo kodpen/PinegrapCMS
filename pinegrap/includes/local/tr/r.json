@@ -2349,7 +2349,6 @@
     "Returns to the version it had before the bundle, published again.": "Paketten önceki sürümüne döner, yeniden yayınlanır.",
     "Returns when we are closed": "Kapalıyken iade",
     "Returns within 14 days of delivery.": "Teslimattan sonraki 14 gün içinde iade.",
-    "Returns within 30 days": "30 gün içinde iade",
     "Returns within 30 days of delivery.": "Teslimattan sonra 30 gün içinde iade.",
     "Returns, delivery notes, quotes, purchase orders": "İadeler, irsaliyeler, teklifler, satın alma siparişleri",
     "Returns: whether customers can ask for a return or cancel an order is now set on Site Settings, E-Commerce, as it was until now. A return can name which personalised pieces come back.": "İadeler: müşterilerin iade talep edip edemeyeceği ve sipariş iptal edip edemeyeceği artık Site Ayarları, E-Ticaret'ten ayarlanır; bugüne kadarki durum korunur. Bir iade, kişiye özel parçalardan hangilerinin geldiğini belirtebilir.",
