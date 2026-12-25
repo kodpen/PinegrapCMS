@@ -353,6 +353,7 @@ function api_openapi_example_said()
         'workspace.messages.file.office.replace' => array('cells' => array(array('sheet' => 'Sheet1', 'cell' => 'B2', 'value' => '12')), 'paragraphs' => null),
         'workspace.channels.canvases.create' => array('template' => null, 'layout' => null, 'theme' => null, 'text' => null, 'design' => null, 'pages' => null, 'parent_id' => null),
         'workspace.claude.requests.canvas'  => array('action' => 'draw', 'message_id' => null, 'version' => null, 'operations' => null, 'text' => null),
+        'workspace.claude.requests.page'    => array('action' => 'make', 'message_id' => null, 'version' => null, 'replacements' => null, 'from' => null, 'text' => null, 'libraries' => null),
         'workspace.claude.requests.canvas_steps' => array('operations' => array(array('op' => 'add', 'type' => 'text', 'text' => 'Opening day', 'x' => 40, 'y' => 40))),
         'workspace.claude.requests.picture' => array('layers' => array(array('type' => 'text', 'text' => 'Opening day', 'preset' => 'heading'))),
         'workspace.claude.requests.work'    => array('steps' => array(array('kind' => 'read', 'ok' => true, 'report' => 'Read the page'))),

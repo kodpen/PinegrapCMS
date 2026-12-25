@@ -29,16 +29,26 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 /**
  * Where a request may draw a picture, make a video or write a document: a
- * person's talk, or a channel, a discussion or a direct message. A task, a
+ * person's talk, a channel, a discussion or a direct message, or a task. A
  * note, a flow's job, a page's request and an MCP server's answer have no
  * place for the cards. Pure but for ws_channel().
  *
  * @param array      $row     ws_ai_requests row
  * @param array|null $channel its channel, when it is at hand
- * @return string talk, channel or ''
+ * @return string talk, channel, task or ''
  */
 function ws_ai_made_window($row, $channel = null)
 {
+    if ((int) ($row['task_id'] ?? 0) > 0) {
+        foreach (array('note_id', 'page_id', 'assist_job_id', 'mcp_server_id') as $other) {
+            if ((int) ($row[$other] ?? 0) > 0) {
+                return '';
+            }
+        }
+
+        return 'task';
+    }
+
     $channel = is_array($channel) ? $channel : (((int) ($row['channel_id'] ?? 0) > 0) ? ws_channel((int) $row['channel_id']) : null);
 
     if (!is_array($channel)) {
@@ -49,7 +59,7 @@ function ws_ai_made_window($row, $channel = null)
         return 'talk';
     }
 
-    foreach (array('note_id', 'task_id', 'page_id', 'assist_job_id', 'mcp_server_id') as $other) {
+    foreach (array('note_id', 'page_id', 'assist_job_id', 'mcp_server_id') as $other) {
         if ((int) ($row[$other] ?? 0) > 0) {
             return '';
         }
@@ -59,17 +69,18 @@ function ws_ai_made_window($row, $channel = null)
 }
 
 /**
- * The tools a channel's request makes things with. Unlike a pin or a post
+ * The tools a channel's or a task's request makes things with. Unlike a pin or a post
  * they need no word of the asking message: what they make stands under the
  * answer.
  *
- * @param callable $tool ws_ai_tools()'s maker
+ * @param callable $tool   ws_ai_tools()'s maker
+ * @param string   $window channel | task
  * @return array[]
  */
-function ws_ai_made_tools($tool)
+function ws_ai_made_tools($tool, $window = 'channel')
 {
     $tools = array();
-    $picture = ws_talk_picture_tool($tool, 'channel');
+    $picture = ws_talk_picture_tool($tool, $window);
 
     if ($picture) {
         $tools[] = $picture;
@@ -130,9 +141,10 @@ function ws_ai_made_refused($error)
  * @param array  $piece way (server | tab), kind, done, count
  * @param bool   $mine  the reader asked for it
  * @param string $name  the asker's name; '' for a reader outside the team
+ * @param bool   $task  asked on a task, not in a channel
  * @return string
  */
-function ws_ai_made_waiting_text($piece, $mine, $name)
+function ws_ai_made_waiting_text($piece, $mine, $name, $task = false)
 {
     if ($name === '' && !$mine) {
         return lang('It is being drawn and appears here when it is done.');
@@ -140,6 +152,11 @@ function ws_ai_made_waiting_text($piece, $mine, $name)
 
     if ((string) ($piece['way'] ?? '') === 'server') {
         return lang('The server is drawing the video; it appears here when it is done.');
+    }
+
+    if ($task) {
+        return $mine ? lang('Your open tab draws it. Keep this page open: it appears here when it is done.')
+            : lang(array('string' => 'It is drawn on {var:1}\'s screen and appears here when it is done. If {var:1} closed it, the drawing goes on when they open this task again, within a day.', 'vars' => array($name)));
     }
 
     if ($mine) {
@@ -242,11 +259,13 @@ function ws_ai_made_map($viewer, $message_ids)
 }
 
 /**
- * One answer's cards as a reader sees them.
+ * One answer's cards as a reader sees them; on a task, a run's
+ * (ws_task_delegation_detail()), for whoever may see the task.
  *
  * @param array $viewer
  * @param array $row    ws_ai_requests row with its answer
- * @return array|null null when nothing was made, or not in a channel
+ * @return array|null null when nothing was made, or neither in a channel nor
+ *                    on a task
  */
 function ws_ai_made_of($viewer, $row)
 {
@@ -255,34 +274,47 @@ function ws_ai_made_of($viewer, $row)
         return ((int) ($piece['request'] ?? 0) === (int) $row['id']) && ((string) ($piece['state'] ?? '') === 'waiting') && !ws_talk_piece_expired($piece, time());
     }));
 
-    if (empty($file['pictures']) && empty($file['videos']) && empty($file['documents']) && !$pieces) {
-        // A video that was given up leaves its line.
-        if (!array_filter((array) ($file['lines'] ?? array()), 'ws_ai_made_given_up')) {
-            return null;
-        }
+    $on_task = ((int) ($row['task_id'] ?? 0) > 0);
+    // A video that was given up leaves its line; on a task a picture too,
+    // which had no file yet.
+    $given_up = array_filter((array) ($file['lines'] ?? array()), function ($line) use ($on_task) {
+        return ws_ai_made_given_up($line, $on_task);
+    });
+
+    if (empty($file['pictures']) && empty($file['videos']) && empty($file['documents']) && empty($file['designs']) && empty($file['pages']) && empty($file['refused']) && !$pieces && !$given_up) {
+        return null;
     }
 
     $channel = ws_channel((int) $row['channel_id']);
 
-    if (ws_ai_made_window($row, $channel) !== 'channel') {
+    if (!in_array(ws_ai_made_window($row, $channel), array('channel', 'task'), true)) {
+        return null;
+    }
+
+    $task = $on_task ? ws_task((int) $row['task_id']) : null;
+
+    if ($on_task && !$task) {
         return null;
     }
 
     $member = !empty($viewer['member']);
     $mine = $member && ((int) $row['requested_by'] === (int) $viewer['id']);
-    $folder = ws_ai_made_folder($channel);
+    $folder = $on_task ? array('id' => 0, 'name' => '') : ws_ai_made_folder($channel);
     $place = ($member && ($folder['name'] !== '')) ? ' · ' . lang(array('string' => 'Saved in the folder {var:1}', 'vars' => array($folder['name']))) : '';
     $people = ($mine || !$member) ? array() : ws_people(array((int) $row['requested_by']));
     $name = (string) ($people[(int) $row['requested_by']]['name'] ?? '');
-    $files = ws_ai_made_files($viewer, $file, $folder['id']);
+    $files = $on_task ? ws_ai_task_made_files($viewer, $task, ws_ai_made_file_ids($file)) : ws_ai_made_files($viewer, $file, $folder['id']);
+    $lies = function ($id) use ($files, $place) {
+        return !empty($files[$id]['attached']) ? ' · ' . lang('Attached to the task') : $place;
+    };
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
     $said = array();
     $lines = array();
 
     foreach ($pieces as $piece) {
-        $text = ws_ai_made_waiting_text($piece, $mine, $name);
+        $text = ws_ai_made_waiting_text($piece, $mine, $name, $on_task);
 
-        if ($piece['kind'] === 'picture') {
+        if (($piece['kind'] === 'picture') && ((int) $piece['file_id'] > 0)) {
             $said[(int) $piece['file_id']] = $text;
         } else {
             $lines[] = $text;
@@ -297,7 +329,7 @@ function ws_ai_made_of($viewer, $row)
 
         if ($card) {
             $card['size'] = !empty($picture['failed']) ? ws_talk_work_label((string) $picture['failed'])
-                : $card['width'] . ' × ' . $card['height'] . $place;
+                : $card['width'] . ' × ' . $card['height'] . $lies($id);
             $card['said'] = $said[$id] ?? '';
             $pictures[] = ws_ai_made_card_for($card, $files[$id]['edits'], $member);
         }
@@ -311,19 +343,68 @@ function ws_ai_made_of($viewer, $row)
         $card = isset($files[$id]) ? ws_talk_video_card($video, $files[$id]['name'], (bool) $source, $base, PATH) : null;
 
         if ($card) {
-            $card['meta'] .= $place;
+            $card['meta'] .= $lies($id);
             $videos[] = ws_ai_made_card_for($card, $source && $source['edits'], $member);
         }
     }
 
-    foreach (array_filter((array) ($file['lines'] ?? array()), 'ws_ai_made_given_up') as $line) {
+    foreach ($given_up as $line) {
         $lines[] = ws_talk_work_label((string) $line['tool']);
+    }
+
+    // What a task holds of the channel: its canvases, its live pages, and
+    // the sentence of what could not be attached.
+    $designs = array();
+    $pages = array();
+
+    if ($on_task) {
+        $lines = array_merge($lines, array_values((array) ($file['refused'] ?? array())));
+
+        foreach (ws_talk_design_cards(array(1 => $file))[1] ?? array() as $card) {
+            $id = (int) $card['file_id'];
+
+            if (isset($files[$id])) {
+                $card['size'] .= $lies($id);
+                $card['said'] = $said[$id] ?? '';
+                $card['rows'] = ws_talk_design_reach($viewer, $id) ? $card['rows'] : array();
+                $designs[] = ws_ai_made_card_for($card, $files[$id]['edits'], $member);
+            }
+        }
+
+        $pages = ws_ai_task_made_pages($viewer, $file['pages'] ?? array());
+
+        if (ws_ai_task_made_hidden($file, $files, count($pages))) {
+            $lines[] = lang('Something made here stands in the task\'s channel, which you cannot read.');
+        }
     }
 
     $documents = ws_talk_result_cards(array(1 => array('documents' => (array) ($file['documents'] ?? array()))))[1]['documents'];
 
-    if (!$pictures && !$videos && !$documents && !$lines) {
+    if (!$pictures && !$videos && !$documents && !$designs && !$pages && !$lines) {
         return null;
+    }
+
+    $again = $mine && ($pictures || $videos);
+
+    if ($on_task) {
+        return array(
+            'id'        => 0,
+            'request'   => (int) $row['id'],
+            'task'      => (int) $row['task_id'],
+            'channel'   => 0,
+            'pictures'  => $pictures,
+            'videos'    => $videos,
+            'designs'   => $designs,
+            'documents' => $documents,
+            'pages'     => $pages,
+            // Two pieces under way are told of once.
+            'lines'     => array_values(array_unique($lines)),
+            'again'     => $again && ws_ai_task_made_again_open($viewer, $row, $task),
+            'watch'     => $mine && (count($pieces) > 0),
+            'waiting'   => count($pieces) > 0,
+            'member'    => $member,
+            'words'     => ws_ai_made_words(),
+        );
     }
 
     return array(
@@ -333,7 +414,7 @@ function ws_ai_made_of($viewer, $row)
         'videos'    => $videos,
         'documents' => $documents,
         'lines'     => $lines,
-        'again'     => $mine && ($pictures || $videos) && ws_can_post_channel($viewer, $channel),
+        'again'     => $again && ws_can_post_channel($viewer, $channel),
         // The asker's screen draws what waits for it.
         'watch'     => $mine && (count($pieces) > 0),
         'member'    => $member,
@@ -345,11 +426,32 @@ function ws_ai_made_of($viewer, $row)
  * Whether a work list's line is a video that was given up. Pure.
  *
  * @param array $line
+ * @param bool  $picture a picture too
  * @return bool
  */
-function ws_ai_made_given_up($line)
+function ws_ai_made_given_up($line, $picture = false)
 {
-    return in_array((string) ($line['tool'] ?? ''), array('piece_ended_video', 'piece_failed_video'), true);
+    return in_array((string) ($line['tool'] ?? ''), array_merge(array('piece_ended_video', 'piece_failed_video'), $picture ? array('piece_ended_picture', 'piece_failed_picture') : array()), true);
+}
+
+/**
+ * The ids of the files a request made, a video's canvas among them. Pure.
+ *
+ * @param array $file ws_talk_work_file()
+ * @return int[]
+ */
+function ws_ai_made_file_ids($file)
+{
+    $ids = array();
+
+    foreach (array('pictures', 'videos', 'designs') as $kind) {
+        foreach ((array) ($file[$kind] ?? array()) as $one) {
+            $ids[] = (int) ($one['file_id'] ?? 0);
+            $ids[] = (int) ($one['source'] ?? 0);
+        }
+    }
+
+    return array_values(array_filter(array_unique($ids)));
 }
 
 /**
@@ -364,16 +466,7 @@ function ws_ai_made_given_up($line)
  */
 function ws_ai_made_files($viewer, $file, $folder_id)
 {
-    $ids = array();
-
-    foreach (array('pictures', 'videos') as $kind) {
-        foreach ((array) ($file[$kind] ?? array()) as $one) {
-            $ids[] = (int) ($one['file_id'] ?? 0);
-            $ids[] = (int) ($one['source'] ?? 0);
-        }
-    }
-
-    $ids = array_filter(array_unique($ids));
+    $ids = ws_ai_made_file_ids($file);
     $person = array('signed_in' => true, 'id' => (int) $viewer['id'], 'role' => (int) $viewer['role'], 'member' => false, 'guest' => false);
     $member = !empty($viewer['member']);
     $out = array();
@@ -508,13 +601,25 @@ function ws_ai_made_touch($piece)
  * talk's sync brings them: the server draws a little of its own, and a
  * tab's are offered.
  *
+ * On a task (task_id) the same, for its asker's pieces there.
+ *
  * @param array $user
- * @param array $request channel_id, drawing
+ * @param array $request channel_id or task_id, drawing
  * @return array status, data (waiting, rows, offered)
  */
 function ws_ai_made_sync($user, $request)
 {
     $viewer = ws_viewer($user);
+    $task_id = (int) ($request['task_id'] ?? 0);
+
+    // The pieces are the caller's own, on a task they may no longer see too:
+    // the keep refuses those, and they end.
+    if ($task_id > 0) {
+        ws_talk_pieces_poll_run((int) $viewer['id']);
+
+        return array('status' => 'success', 'data' => ws_talk_pieces_sync((int) $viewer['id'], 0, $request['drawing'] ?? null, $task_id));
+    }
+
     $channel = ws_channel((int) ($request['channel_id'] ?? 0));
 
     if (!is_array($channel) || !ws_can_read_channel($viewer, $channel)) {
@@ -524,6 +629,57 @@ function ws_ai_made_sync($user, $request)
     ws_talk_pieces_poll_run((int) $viewer['id']);
 
     return array('status' => 'success', 'data' => ws_talk_pieces_sync((int) $viewer['id'], (int) $channel['id'], $request['drawing'] ?? null));
+}
+
+/**
+ * "Draw again" under a run on a task: the same instruction handed over
+ * again, by a run's own checks (ws_ai_permission_ask_again()).
+ *
+ * @param array $user
+ * @param int   $request_id
+ * @return array ok, error
+ */
+function ws_ai_made_again_task($user, $request_id)
+{
+    $fail = function ($error) {
+        return array('ok' => false, 'error' => $error);
+    };
+
+    $viewer = ws_viewer($user);
+    $row = ws_claude_schema_ready() ? db_item("SELECT * FROM ws_ai_requests WHERE id = '" . (int) $request_id . "'") : null;
+    $task = is_array($row) ? ws_task((int) $row['task_id']) : null;
+
+    if (!$task || (ws_ai_made_window($row) !== 'task') || !ws_can_see_task($viewer, $task)) {
+        return $fail(lang('The answer could not be found.'));
+    }
+
+    if ((int) $row['requested_by'] !== (int) $viewer['id']) {
+        return $fail(lang('Only the person who asked can have it drawn again.'));
+    }
+
+    if (!ws_task_is_open($task['status'])) {
+        return $fail(lang('The task is closed, so nothing is drawn for it again.'));
+    }
+
+    // One run at a time on a task, so two presses start one: the second is
+    // told that an assistant is at work.
+    $lock = 'pg_assistant_again_task_' . (int) $task['id'];
+
+    if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 5)") !== 1) {
+        return $fail(lang('That could not be sent. Please try again.'));
+    }
+
+    try {
+        $check = ws_task_delegation_run_check($viewer, $task, (string) ($row['agent'] ?? 'claude'));
+
+        if (!$check['ok']) {
+            return $fail($check['error']);
+        }
+
+        return (ws_ai_permission_ask_again($row) > 0) ? array('ok' => true, 'error' => '') : $fail(lang('That could not be sent. Please try again.'));
+    } finally {
+        db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+    }
 }
 
 /**

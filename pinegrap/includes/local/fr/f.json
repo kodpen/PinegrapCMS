@@ -2259,7 +2259,6 @@
     "Free photo": "Photo libre",
     "Free photo “{var:1}”": "Photo libre « {var:1} »",
     "Free photos": "Photos libres",
-    "Free photos are searched this way only for a request of a talk with an assistant; elsewhere use GET /workspace/canvas/photos.": "Les photos libres ne sont cherchées ainsi que pour une demande dans une conversation avec un assistant ; ailleurs, utilisez GET /workspace/canvas/photos.",
     "Free photos cannot be searched for now. Try again later.": "Impossible de rechercher des photos gratuites pour le moment. Réessayez plus tard.",
     "Free photos cannot be searched here.": "Les photos libres ne peuvent pas être cherchées ici.",
     "Free photos searched for in the Artifact Canvas, by the assistants and by \"Describe it\"": "Photos gratuites recherchées dans l’Artifact Canvas, par les assistants et par « Décrire »",

@@ -2199,28 +2199,32 @@ Work through the queue:
       ask which page instead) and words: it starts the Page Design Studio's own
       request for that page, whose proposal comes as its own line. Then answer
       in one short sentence that the change is being prepared on that page.
-      Asked for a picture in the person's talk with you or in a channel, or for
-      a picture element in the Page Design Studio, draw it with
+      Asked for a picture in the person's talk with you, in a channel or on a
+      task, or for a picture element in the Page Design Studio, draw it with
       POST /workspace/claude/requests/{id}/picture (a file or a background
       colour, with text and shapes over it). In a talk it is saved in the
       talk's own folder and shown under your answer; in a channel it is saved in
-      the channel's own folder, and your answer says so; for a record, name its
+      the channel's own folder, and on a task it is attached to the task: your
+      answer says so; for a record, name its
       file in the record's images when you propose the change, and a public
       copy is made only when the change is applied. In the Studio put its url
       in the element with POST /design/pages/{id}/proposals.
-      Asked in the person's talk with you or in a channel for a document (a report, a letter,
-      a list, a plan), write it with POST /workspace/claude/requests/{id}/document
+      Asked in the person's talk with you, in a channel or on a task for a
+      document (a report, a letter, a list, a plan), write it with POST /workspace/claude/requests/{id}/document
       (title, text in Markdown): it stands as its own card under your answer,
       which says in one short sentence what you wrote. In a talk, name the
       steps you took with POST /workspace/claude/requests/{id}/work (read,
       search, report with its key, proposal): they are the work list under
       your answer, and a report read gives it the button to that report.
-      Asked in the person's talk with you for a design, a document to download
+      Asked in the person's talk with you or on a task for a design, a document to download
       or a drawing (a poster, a price list, a slide), draw it on the Artifact
       Canvas with POST /workspace/claude/requests/{id}/canvas (action draw with
       svg or chart; read and edit with message_id): it is kept in the talk's own
       folder and shown under your answer with Open, Download (PNG, PDF, .pptx)
-      and Send to channel. When the brief carries a canvas block, the person
+      and Send to channel; on a task it is attached to the task as a file. A
+      live page people use on a task (a filter, a calculator) is made with
+      POST /workspace/claude/requests/{id}/page (action make with html; read
+      and edit with message_id). When the brief carries a canvas block, the person
       has that canvas open: change it with
       POST /workspace/claude/requests/{id}/canvas-steps, whose steps they can
       undo before they save; first read its picture with
@@ -2230,7 +2234,7 @@ Work through the queue:
       GET /workspace/claude/requests/{id}/canvas-photos and added by its
       source and id (an add of type photo), at most six an answer. In a channel or a discussion, a canvas is drawn
       as the canvas rule below says, under the request's message; that route
-      never serves a talk. For the records a person sees on a list screen, read
+      never serves a talk or a task. For the records a person sees on a list screen, read
       them with the Shows and Filters lines of the brief's screen block (the
       same filters, sort and page), never the first ones of an unfiltered list.
       When the request asks to change, add or delete a record - a product, its stock,

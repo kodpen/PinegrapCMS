@@ -315,25 +315,42 @@ function ws_page_ai_error_text($error)
 }
 
 /**
- * Runs a live page tool.
+ * Runs a live page tool: for Pinegrap AI and the model assistants in
+ * ws_ai_step(), and for Claude on a task through
+ * POST /workspace/claude/requests/{id}/page, which names its own application
+ * and maker.
  *
- * @param array  $row
- * @param array  $state
- * @param string $name
- * @param array  $args
- * @param array  $asker
+ * @param array      $row
+ * @param array      $state
+ * @param string     $name
+ * @param array      $args
+ * @param array      $asker
+ * @param array|null $app the application that writes; Pinegrap AI's when null
+ * @param array|null $by  the page's maker (ws_canvas_ai_by())
  * @return array what the model is told
  */
-function ws_page_ai_tool_run($row, &$state, $name, $args, $asker)
+function ws_page_ai_tool_run($row, &$state, $name, $args, $asker, $app = null, $by = null)
 {
-    if (!ws_page_ai_offered($row, $asker)) {
+    $app = is_array($app) ? $app : ws_ai_app();
+
+    if (!ws_canvas_ai_offered($row, $asker, $app)) {
         return array('error' => 'A live page cannot be made or changed for this request.');
     }
 
-    $channel = ws_ai_request_channel($row, $asker);
-    $app = ws_ai_app();
-    $writer = ws_assistant_writer(ws_ai_owner(), $asker, $channel);
-    $by = ws_canvas_ai_by(ws_model_running());
+    $task = ((int) ($row['task_id'] ?? 0) > 0);
+
+    if ($task) {
+        $place = ws_ai_task_drawing_place($row, $asker, $name === 'make_live_page');
+
+        if ($place['error'] !== '') {
+            return array('error' => $place['error']);
+        }
+    }
+
+    // On a task the person who asked writes, by their own right there.
+    $channel = $task ? $place['channel'] : ws_ai_request_channel($row, $asker);
+    $writer = $task ? $asker : ws_assistant_writer(ws_canvas_ai_owner($app), $asker, $channel);
+    $by = ws_canvas_ai_by(ws_model_running(), $by);
     $known = implode(', ', array_keys(ws_page_libraries()));
 
     if ($name === 'make_live_page') {
@@ -372,7 +389,15 @@ function ws_page_ai_tool_run($row, &$state, $name, $args, $asker)
             return array('error' => 'The page could not be saved.');
         }
 
-        $sent = ws_message_send($writer, $channel, $text, $options + array('file_id' => $stored['file_id'], 'file_name' => $stored['name']));
+        $sent = $task
+            ? ws_ai_task_file_add($asker, $row, array('name' => $stored['name'], 'kept' => (int) $stored['file_id']), $text)
+            : ws_message_send($writer, $channel, $text, $options + array('file_id' => $stored['file_id'], 'file_name' => $stored['name']));
+
+        // Posted, but the task could not take its tag: the page stays where
+        // it stands, as a person's file does.
+        if ($task && empty($sent['ok']) && ((int) $sent['message_id'] > 0)) {
+            return array('error' => (string) $sent['error']);
+        }
 
         if (empty($sent['ok'])) {
             pg_file_versions_delete_file($stored['file_id']);
@@ -382,9 +407,10 @@ function ws_page_ai_tool_run($row, &$state, $name, $args, $asker)
         }
 
         $state['live_page_done'] = 1;
+        ws_ai_task_made_kept($row, array('id' => (int) $sent['message_id'], 'file_id' => (int) $stored['file_id']), 'pages');
 
         return array('ok' => true, 'message_id' => (int) $sent['message_id'], 'version' => 1,
-            'note' => 'The live page is posted under the request; people open it there. Do not post it again.');
+            'note' => ($task ? 'The live page is attached to this task and shown under your answer: say so.' : 'The live page is posted under the request; people open it there.') . ' Do not post it again.');
     }
 
     $target = ws_page_ai_target($channel, (int) ($args['message_id'] ?? 0));
@@ -449,6 +475,7 @@ function ws_page_ai_tool_run($row, &$state, $name, $args, $asker)
     }
 
     $state['live_page_done'] = 1;
+    ws_ai_task_made_kept($row, $target['message'], 'pages');
 
     return array('ok' => true, 'message_id' => (int) $target['message']['id'], 'version' => $newest + 1);
 }

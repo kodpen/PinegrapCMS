@@ -37219,7 +37219,8 @@ a.ws-tag-card-head:focus-visible span {
     color: var(--pg-warning-fg-emphasis);
     font-size: .8rem;
 }
-.ws-task-delegate-changes {
+.ws-task-delegate-changes,
+.ws-task-delegate-made:not(:empty) {
     margin-top: .45rem;
 }
 .ws-change-link {
