@@ -3000,6 +3000,7 @@
     "Clear the path (Esc)": "Yolu temizle (Esc)",
     "Clear the recently used list": "Son kullanılanlar listesini temizle",
     "Clear the search": "Aramayı temizle",
+    "Clear the search “{var:1}”": "“{var:1}” aramasını temizleyin",
     "Clear the selection (canvas)": "Seçimi kaldır (canvas)",
     "Clear the shelf address": "Raf adresini sil",
     "Clear the sort and filter to change cells.": "Hücreleri değiştirmek için sıralamayı ve süzmeyi temizleyin.",
