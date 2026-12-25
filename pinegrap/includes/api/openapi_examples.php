@@ -227,7 +227,9 @@ function api_openapi_example_text($name, $max_length = 0)
         '/_at$/'                                                => '2026-11-07T10:00:00Z',
         '/^emoji$/'                                             => "\u{1F44D}",
         '/^password$/'                                          => 'Example-Password-1',
-        '/^hs_code$/'                                           => '6109.10'
+        '/^hs_code$/'                                           => '6109.10',
+        // Ten digits: a store in any country takes it.
+        '/^carrier_tax_number$/'                                => '1234567890'
     );
 
     foreach ($texts as $pattern => $text) {
