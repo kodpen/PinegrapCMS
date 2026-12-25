@@ -336,6 +336,14 @@ function list_view_export_rows_erp_orders_to_invoice()
 	return array('columns' => pg_erp_order_invoice_list_columns(), 'cells' => pg_erp_order_invoice_list_rows(array($order), '/erp_orders_to_invoice.php')[0]['cells']);
 }
 
+function list_view_export_rows_not_found()
+{
+	$record = array('id' => '7', 'path' => 'eski/adres', 'referrer' => 'https://example.com/a', 'hit_count' => '1204', 'crawler_hits' => '0',
+		'first_seen' => (string) list_view_export_rows_time(), 'last_seen' => (string) list_view_export_rows_time());
+
+	return array('columns' => pg_not_found_log_list_columns(), 'cells' => pg_not_found_log_list_rows(array($record), array(), '/view_not_found_log.php')[0]['cells']);
+}
+
 // The builder of each server list, by its name in pg_list_table_definitions().
 function list_view_export_rows_builders()
 {
@@ -351,6 +359,7 @@ function list_view_export_rows_builders()
 		'view_short_links' => 'list_view_export_rows_short_links',
 		'view_log' => 'list_view_export_rows_site_log',
 		'view_audit_log' => 'list_view_export_rows_audit',
+		'view_not_found_log' => 'list_view_export_rows_not_found',
 		'view_waf_log' => 'list_view_export_rows_waf',
 		'view_stock_moves' => 'list_view_export_rows_stock_moves',
 		'view_commissions' => 'list_view_export_rows_commissions',
