@@ -27,4 +27,4 @@ description: The back-in-stock form of the catalog item view: stock_notify_email
 - Empty, so the page stays as drawn: a `?pid=` address, a product in no set, a widget whose group filter leaves out a variant (its own address would be a 404).
 
 ## How is it tested?
-- `tests/stock_notify_item_view_test.php`: the binding pass on fake trees (attributes, the account's address, flags, drops), the stock switch, the renderer's pins (flag, form, token, placement), the variant script and the designer's offer and starter.
+- `tests/stock_notify_item_view_test.php`: the binding pass on fake trees, the stock switch, the renderer's pins, the variant script, the designer's offer.
