@@ -129,6 +129,7 @@ description: Generated from the module field of the memory files: each includes/
 - `calendar_event_changed`: [[event-changed-after-sale-hunt]], [[event-refunded-places-read]], [[museum-hunt]], [[online-talk-hunt]], [[order-screen-deleted-event]], [[rental-shop-hunt]], [[travel-agency-tours-hunt]]
 - `calendar_event_notice`: [[customer-mails-every-pack]], [[event-changed-notice]]
 - `calendar_event_orders`: [[order-screen-deleted-event]], [[travel-agency-tours-hunt]]
+- `calendar_event_text`: [[event-changed-notice-sms]]
 - `calendar_event_waits`: [[bell-event-waits]], [[workspace-shared-rules-on-write]]
 - `calendar_grid`: [[calendar-grid]]
 - `calendar_month`: [[calendar-classic-card-days]], [[calendar-month-screen]], [[calendar-phone-and-card]]
