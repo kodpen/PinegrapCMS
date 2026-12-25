@@ -561,6 +561,7 @@ if (!$_POST) {
     $order_outside_note = pg_vat_outside_note(pg_vat_order_outside_countries($id));
 
     $order_tax_exempt_shown = pg_vat_order_tax_exempt_shown($order_vat_row);
+    $order_vat_id = pg_vat_id_shown($order_vat_id);
 
     if ($order_tax_exempt_shown) {
         $tax_exempt = lang('Yes');

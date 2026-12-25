@@ -5401,6 +5401,7 @@
     "The file must be a CSV file.": "Dosya bir CSV dosyası olmalıdır.",
     "The file names a unit that is not known here: {var:1}. Choose the unit its figures are in.": "Dosyada burada bilinmeyen bir birim yazıyor: {var:1}. Değerlerin hangi birimde olduğunu seçin.",
     "The file names another currency; the order is in {var:1}.": "Dosyada başka bir para birimi yazıyor; siparişin para birimi {var:1}.",
+    "The file of an import is deleted 30 days after the import ends: on {var:1} if it ends today.": "Bir içe aktarmanın dosyası, içe aktarma bittikten 30 gün sonra silinir: bugün biterse {var:1} tarihinde.",
     "The file of the product image was deleted": "Ürün görselinin dosyası silinmiş",
     "The file of this proof is no longer there. Ask the shop to send it again.": "Bu provanın dosyası artık yok. Mağazadan yeniden göndermesini isteyin.",
     "The file says no to marketing SMS, so the contact gets no more of them.": "Dosyada pazarlama SMS'lerine hayır denmiş, bu yüzden kişiye artık pazarlama SMS'i gönderilmez.",
