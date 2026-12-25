@@ -64,11 +64,11 @@
  * CONTRACT - the functions in this file may only call each other, escape()
  * (both includers define it), check_view_access(), get_access_control_type()
  * and pg_auth_column_exists() of includes/authentication.php, get_file.php's
- * initialize_timezone() behind function_exists(), pg_site_datetime_sql() of
- * includes/fn/site_time_sql.php (which needs nothing else and is loaded where
- * it is used), the pure functions of includes/fn/duration_field.php (the
- * same), pg_form_payment_ended_sql() of includes/fn/form_payments.php (the
- * same), and PHP itself. Queries go
+ * initialize_timezone() behind function_exists(), pg_site_datetime_sql() and
+ * pg_site_session_zone_set() of includes/fn/site_time_sql.php (which needs
+ * nothing else and is loaded where it is used), the pure functions of
+ * includes/fn/duration_field.php (the same), pg_form_payment_ended_sql() of
+ * includes/fn/form_payments.php (the same), and PHP itself. Queries go
  * through pg_record_file_rows(), which answers a failed query with no rows,
  * so a database without the visual editor's tables keeps the file closed
  * instead of ending the request.
@@ -1133,6 +1133,19 @@ function pg_record_file_page_view_form($cfg)
 }
 
 /**
+ * The filters' dates are the site's: PHP's zone, and the database session's
+ * as init.php sets it.
+ */
+function pg_record_file_site_zone()
+{
+    if (!function_exists('pg_site_session_zone_set')) {
+        require_once(dirname(__FILE__) . '/fn/site_time_sql.php');
+    }
+    if (function_exists('initialize_timezone')) initialize_timezone();
+    pg_site_session_zone_set();
+}
+
+/**
  * Whether a record view's filters, and its rule on records that are not
  * complete, let one record of its form through for one reader. Its access
  * setting is the caller's to ask.
@@ -1154,10 +1167,7 @@ function pg_record_file_page_view_passes($cfg, $page_id, $form_id, $viewer)
         if (!$complete_only) return true;
         $clause = array('where' => '');
     } else {
-        // The filters' dates are the site's: PHP's zone, and the database
-        // session's as init.php sets it.
-        if (function_exists('initialize_timezone')) initialize_timezone();
-        pg_record_file_rows("SET time_zone = '" . date('P') . "'");
+        pg_record_file_site_zone();
         $clause = pg_record_file_filter_sql($filters, pg_record_file_form_fields($form_page_id), true, array(
             'viewer'       => $viewer,
             'form_page_id' => $form_page_id,
@@ -1718,12 +1728,7 @@ function pg_record_file_classic_list_shows($list, $form_page_id, $form_id, $view
     $form_page_id = (int)$form_page_id;
     if ($list_page_id <= 0 || $form_page_id <= 0 || (int)$form_id <= 0) return false;
 
-    // The filters' dates are the site's: PHP's zone, and the database
-    // session's as init.php sets it.
-    if (function_exists('initialize_timezone')) {
-        initialize_timezone();
-        pg_record_file_rows("SET time_zone = '" . date('P') . "'");
-    }
+    if (function_exists('initialize_timezone')) pg_record_file_site_zone();
 
     // The count tells no filters from a query that failed.
     $count = pg_record_file_rows("SELECT COUNT(*) AS filters FROM form_list_view_filters WHERE page_id = '" . $list_page_id . "'");
