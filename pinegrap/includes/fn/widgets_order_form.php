@@ -40,6 +40,20 @@ function pg_of_product_available($product)
 }
 
 /**
+ * A refusal of one row of the list layout with the product it means before
+ * it: the message stands above the whole form, away from the row's box. Pure.
+ *
+ * @param array  $product products columns
+ * @param string $refusal the sentence, HTML
+ * @return string HTML
+ */
+function pg_of_refusal_named($product, $refusal)
+{
+    $name = trim((string)pg_product_store_name($product['short_description'] ?? '', $product['name'] ?? ''));
+    return ($name === '') ? (string)$refusal : h($name) . ': ' . $refusal;
+}
+
+/**
  * The number of payments a recurring product's schedule posts to the order
  * form, the cart and the express order: blank is no limit (0), else a whole
  * number as pg_cart_posted_quantity() reads it ("1,5" is refused), within the

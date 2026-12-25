@@ -1875,6 +1875,29 @@ function _pg_catalog_visitor_price_rate()
 }
 
 /**
+ * The prices of several groups' products as the products' own cards and pages
+ * print them outside a market: whole units where the shop's currency has no
+ * decimals (a bundle's worked-out price may be stored with a fraction), else
+ * as they are stored.
+ *
+ * @param array $by_group group id => (product id => products.price)
+ * @param array $offers   product id => the visitor's offer price
+ * @return array prices, offers: the same two, rounded
+ */
+function pg_catalog_own_prices($by_group, $offers)
+{
+    if (pg_market_cart_step_for(null) <= 1) {
+        return array('prices' => $by_group, 'offers' => $offers);
+    }
+
+    foreach ($by_group as $group_id => $prices) {
+        $by_group[$group_id] = array_map('pg_market_own_minor', $prices);
+    }
+
+    return array('prices' => $by_group, 'offers' => array_map('pg_market_own_minor', $offers));
+}
+
+/**
  * What a group's card says of its products' prices: the lowest and highest
  * they sell at, whether an offer reduces any, and the price before the
  * discount, given only when all of them cost the same before and cost the
@@ -3524,6 +3547,10 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
                     foreach ($_pg_prod_by_group as $_i => $_pg_grp_products) {
                         foreach ($_pg_grp_products as $_pid => $_price) $_pg_prod_by_group[$_i][$_pid] = $_pg_grp_shown[$_pid]['list'];
                     }
+                } else {
+                    $_pg_own_prices    = pg_catalog_own_prices($_pg_prod_by_group, $_pg_disc_prices);
+                    $_pg_prod_by_group = $_pg_own_prices['prices'];
+                    $_pg_grp_now       = $_pg_own_prices['offers'];
                 }
                 foreach ($_pg_subtree as $_root => $_ids) {
                     $_seen = array();
@@ -8301,6 +8328,14 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         ? '<style>[data-pg-variant-flag][hidden]{display:none!important}</style>'
         : '';
 
+    // A set drawn at an address of its own or of one variant: stock_notify.php
+    // sends the visitor back to the variant asked for. Not where the widget's
+    // group filter leaves a variant without a page of its own.
+    $_civ_drawn_address = ($_civ_variants_scripted && ($product_address_name !== '')
+            && (($product_group_id <= 0) || !array_diff(array_keys($vproducts), array_map('intval', db_values(
+                "SELECT product FROM products_groups_xref WHERE product_group = '" . $product_group_id . "'")))))
+        ? $product_address_name : '';
+
     // The back-in-stock form, when a field or a button of it is drawn: the
     // controls sit in the add-to-cart form and name this one (form=""). On a
     // select group's page the variant script moves its product_id with the
@@ -8310,6 +8345,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             . get_token_field()
             . '<input type="hidden" name="product_id" value="' . $_civ_pid_for_form . '">'
             . '<input type="hidden" name="send_to" value="' . h($_civ_current_url) . '">'
+            . '<input type="hidden" name="drawn_address" value="' . h($_civ_drawn_address) . '">'
             . '</form>'
         : '';
 

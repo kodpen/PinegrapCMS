@@ -233,6 +233,22 @@ function pg_money_sign_pattern()
 }
 
 /**
+ * A currency symbol without the blank it is stored with: the installer keeps
+ * "AED" with a no-break space after it, which trim() leaves on. The blank may
+ * be an entity. Pure.
+ *
+ * @param string|null $symbol  as stored or decoded
+ * @return string
+ */
+function pg_money_symbol_bare($symbol)
+{
+    $blank = '(?:[\s\x{00A0}\x{202F}]|&nbsp;|&#160;|&#x0*a0;)+';
+    $bare = preg_replace('/^' . $blank . '|' . $blank . '$/iu', '', (string) $symbol);
+
+    return ($bare === null) ? trim((string) $symbol) : $bare;
+}
+
+/**
  * A figure with its currency sign where the language writes it: the one place
  * that puts the two together (software_place_money() and pgMoneyPlaced() are
  * its twins in the scripts). A currency code stays after the figure in every
@@ -257,7 +273,7 @@ function pg_money_placed($figure, $symbol, $suffix = '', $sign = '', $pattern = 
     // A symbol stored with a blank of its own ("CHF ") brings it only where
     // the language writes the sign right before the figure.
     if ($pattern !== '-¤1') {
-        $symbol = trim((string) $symbol);
+        $symbol = pg_money_symbol_bare($symbol);
     }
 
     return strtr($pattern, array('-' => $sign, '¤' => (string) $symbol, '1' => (string) $figure)) . $suffix;
@@ -288,7 +304,7 @@ function pg_money_code_of($symbol, $suffix = '')
     }
 
     $plain = function ($value) {
-        return trim(html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        return pg_money_symbol_bare(html_entity_decode((string) $value, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
     };
     $symbol = $plain($symbol);
 
