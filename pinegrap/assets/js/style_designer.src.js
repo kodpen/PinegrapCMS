@@ -59148,7 +59148,7 @@ const StyleDesigner = (function () {
             ['withdrawal_deadline_estimated', _sdT('The withdrawal deadline is an estimate')],
             ['withdrawal_ended',        _sdT('The right of withdrawal has ended')],
             ['can_cancel',              _sdT('The order can be cancelled')],
-            ['cancel_needs_refund',     _sdT('The order was paid through a payment provider (refund by hand)')],
+            ['cancel_needs_refund',     _sdT('Cancelling the order leaves staff a payment to refund by hand')],
             ['is_cancelled',            _sdT('The order is cancelled')],
             ['cancel_flash_success',    _sdT('Just cancelled (notice after the redirect)')],
             ['cancel_flash_already',    _sdT('Already cancelled (notice after the redirect)')],

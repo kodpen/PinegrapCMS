@@ -4,7 +4,8 @@
  *
  * The account a form's or the checkout's auto-registration opens on a device
  * several people use: the session a form opened, whose entry the next form
- * is, and how kiosk mode hands the new account over by e-mail alone.
+ * is, and how kiosk mode hands the new account over by e-mail alone. The e-mails
+ * only a form's send and its payment need are in form_account_mails.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -197,24 +198,36 @@ function pg_form_account_kiosk_mail(array $entry)
     $entry['link_mailed'] = pg_form_account_link_mailed($url);
 
     if (!$entry['link_mailed'] && ($url !== '')) {
-        // Whoever sent the request reads it: their page's language, else the site's.
-        list($subject, $body) = pg_site_lang(function () use ($entry, $url) {
-            return array(lang('New Account'), ltrim(pg_cf_new_account_plain_text($entry['email_address'], $url, true)));
-        }, true);
-
-        $entry['link_mailed'] = (bool) email(array(
-            'to' => $entry['email_address'],
-            'from_name' => ORGANIZATION_NAME,
-            'from_email_address' => EMAIL_ADDRESS,
-            'subject' => $subject,
-            'format' => 'plain_text',
-            'body' => $body,
-            // Kept out of the failure log and the delivery-failed notice.
-            'secret' => true,
-            'queue' => true));
+        $entry['link_mailed'] = pg_form_account_link_mail($entry['email_address'], $url);
     }
 
     return $entry;
+}
+
+/**
+ * The short "New Account" e-mail: the address and its set password link.
+ *
+ * @param string $email_address
+ * @param string $set_password_url pg_set_password_link()
+ * @return bool sent or queued
+ */
+function pg_form_account_link_mail($email_address, $set_password_url)
+{
+    // Whoever sent the request reads it: their page's language, else the site's.
+    list($subject, $body) = pg_site_lang(function () use ($email_address, $set_password_url) {
+        return array(lang('New Account'), ltrim(pg_cf_new_account_plain_text($email_address, $set_password_url, true)));
+    }, true);
+
+    return (bool) email(array(
+        'to' => $email_address,
+        'from_name' => ORGANIZATION_NAME,
+        'from_email_address' => EMAIL_ADDRESS,
+        'subject' => $subject,
+        'format' => 'plain_text',
+        'body' => $body,
+        // Kept out of the failure log and the delivery-failed notice.
+        'secret' => true,
+        'queue' => true));
 }
 
 /**

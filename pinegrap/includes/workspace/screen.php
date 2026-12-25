@@ -1478,6 +1478,7 @@ function ws_screen_assets($viewer, $mode, $extra = array())
     // script builds. A record's screen fetches it with the script, unless the
     // screen has its own.
     if ($mode === 'record') {
+        ws_ai_cards_load();
         $output .= ws_ai_made_script();
 
         // "Convert to text" under a voice message (pg_voice_text.js), small
@@ -1505,6 +1506,7 @@ function ws_screen_assets($viewer, $mode, $extra = array())
 
     // The cards under an assistant's answer, for every reader: in a channel
     // and on a task, whose drawer opens on every screen.
+    ws_ai_cards_load();
     $output .= ws_ai_made_script();
 
     // "Convert to text" under a voice message (pg_voice_text.js), which the
