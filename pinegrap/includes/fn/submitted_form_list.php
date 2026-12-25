@@ -695,7 +695,8 @@ function pg_submitted_form_list_field_filters($boxes, $state)
 
         foreach ($box['fields'] as $page_id => $field_id) {
             $condition = pg_submitted_form_list_field_condition($field_id, $value, !empty($box['reference']),
-                pg_submitted_form_list_named_option($box['choices'][$page_id] ?? array(), $value));
+                pg_submitted_form_list_named_option($box['choices'][$page_id] ?? array(), $value),
+                pg_submitted_form_list_stored_moment((string) ($box['choices'][$page_id]['type'] ?? ''), $value));
 
             if (!isset($filters[(string) $page_id])) {
                 $filters[(string) $page_id] = array('sql' => array(), 'params' => array());
@@ -1428,9 +1429,10 @@ function pg_submitted_form_list_named_option($choice, $value)
  * @param bool   $reference the field points at a collection's records: the
  *                          text may be in the title of the chosen one
  * @param array|null $named pg_submitted_form_list_named_option()'s answer
+ * @param string $moment    pg_submitted_form_list_stored_moment()'s answer
  * @return array array('sql' => condition, 'params' => its values)
  */
-function pg_submitted_form_list_field_condition($field_id, $value, $reference = false, $named = null)
+function pg_submitted_form_list_field_condition($field_id, $value, $reference = false, $named = null, $moment = '')
 {
     $field_id = (string) (int) $field_id;
 
@@ -1451,8 +1453,13 @@ function pg_submitted_form_list_field_condition($field_id, $value, $reference = 
     }
 
     $pattern = pg_list_like_pattern((string) $value);
-    $sql = 'EXISTS (SELECT 1 FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = ?) AND (' . pg_submitted_form_answer_text_sql() . ' LIKE ?))';
+    $sql = 'EXISTS (SELECT 1 FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = ?) AND (' . pg_submitted_form_answer_text_sql() . ' LIKE ?'
+        . (($moment !== '') ? ' OR form_data.data LIKE ?' : '') . '))';
     $params = array($field_id, $pattern);
+
+    if ($moment !== '') {
+        $params[] = pg_list_like_pattern($moment);
+    }
 
     if ($reference) {
         $sql .= ' OR (' . pg_submitted_form_list_reference_titles_sql('reference_field.id = ?') . ' LIKE ?)';
@@ -1461,6 +1468,33 @@ function pg_submitted_form_list_field_condition($field_id, $value, $reference = 
     }
 
     return array('sql' => '(' . $sql . ')', 'params' => $params);
+}
+
+/**
+ * A date or a time typed into a question's box the way the list shows it, as
+ * the answers store it: 26/12/2026 is 2026-12-26, 2:30 PM is 14:30. A date
+ * alone finds the whole day of a date and time field. Pure.
+ *
+ * @param string $type  the question's form_fields.type
+ * @param string $value the text in the box
+ * @return string '' for another type, for a text that is no whole date or
+ *                time, and for one typed as it is stored
+ */
+function pg_submitted_form_list_stored_moment($type, $value)
+{
+    $value = trim((string) $value);
+
+    if (($type === 'time') && validate_time($value)) {
+        $moment = prepare_form_data_for_input($value, 'time');
+    } elseif (($type === 'date and time') && validate_date_and_time($value)) {
+        $moment = prepare_form_data_for_input($value, 'date and time');
+    } elseif ((($type === 'date') || ($type === 'date and time')) && validate_date($value)) {
+        $moment = prepare_form_data_for_input($value, 'date');
+    } else {
+        return '';
+    }
+
+    return ($moment === $value) ? '' : (string) $moment;
 }
 
 /**
