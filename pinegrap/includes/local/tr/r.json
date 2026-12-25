@@ -831,6 +831,8 @@
     "Records read": "Okunan kayıtlar",
     "Records skipped as unchanged": "Değişmediği için atlanan kayıtlar",
     "Records that point at the record": "Kayda bağlanan kayıtlar",
+    "Records were erased on this site since the preview was made, so it can no longer be confirmed. Upload the file again.": "Önizleme hazırlandıktan sonra bu sitede kayıtlar silindi, bu yüzden önizleme artık onaylanamaz. Dosyayı yeniden yükleyin.",
+    "Records were erased on this site since the preview was made, so this line was not added. Import it again.": "Önizleme hazırlandıktan sonra bu sitede kayıtlar silindi, bu yüzden bu satır eklenmedi. Satırı yeniden içe aktarın.",
     "Records, designs and mixes the sound, and writes original music when a film needs it.": "Sesi kaydediyor, tasarlıyor ve miksliyor; bir film gerektirdiğinde özgün müzik besteliyor.",
     "Record…": "Kaydet…",
     "Recovered": "Kurtarıldı",
