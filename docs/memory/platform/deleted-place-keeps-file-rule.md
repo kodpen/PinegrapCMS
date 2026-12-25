@@ -27,4 +27,4 @@ module: file_open
 
 Tests: `tests/file_open_left_test.php`.
 
-Related: platform/binned-file-keeps-its-rule.md, workspace/workspace-file-address-gate.md, workspace/workspace-folders-kept-from-bin.md
+Related: platform/left-folder-rights.md, platform/binned-file-keeps-its-rule.md, workspace/workspace-file-address-gate.md, workspace/workspace-folders-kept-from-bin.md

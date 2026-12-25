@@ -2611,6 +2611,19 @@ function pg_order_extended_until($end, $days, $quantity, $today)
 }
 
 /**
+ * Whether a folder's rights are not an order's to give or take: a deleted
+ * note or conversation left it behind, and only who may open its files
+ * changes them (pg_folders_right_refused_ids()).
+ *
+ * @param int $folder
+ * @return bool
+ */
+function pg_order_folder_access_closed($folder)
+{
+    return pg_folders_right_refused_ids(array((int) $folder), array('id' => 0)) !== array();
+}
+
+/**
  * Whether a folder access purchase writes the user's access row: not over
  * edit rights (2), nor over a private access that never ends. Pure.
  *
@@ -2887,7 +2900,7 @@ function pg_order_complete_line_folder_access(array $line, $user_id)
 
     // A product that only sets the start page names no folder: a row for
     // folder 0 opened nothing and listed the buyer under My Private Users.
-    if (($private_folder > 0) && pg_order_folder_access_extends($rights, $expiration_date)) {
+    if (($private_folder > 0) && pg_order_folder_access_extends($rights, $expiration_date) && !pg_order_folder_access_closed($private_folder)) {
         // The row is replaced, not updated: there may be none.
         db(
             "DELETE FROM aclfolder
@@ -3170,7 +3183,7 @@ function pg_order_folder_access_take_back(array $lines, $user_id, $except_order_
     foreach ($lines as $line) {
         $folder = (int) $line['private_folder'];
 
-        if (empty($line['grant_private_access']) || ($folder <= 0)) {
+        if (empty($line['grant_private_access']) || ($folder <= 0) || pg_order_folder_access_closed($folder)) {
             continue;
         }
 
@@ -3221,7 +3234,7 @@ function pg_order_folder_access_profile_ended($user_id, $folder, $order_id)
     $where = "(aclfolder_user = '$user_id') AND (aclfolder_folder = '$folder') AND (aclfolder_rights = '1')";
     $row = db_item("SELECT expiration_date FROM aclfolder WHERE $where");
 
-    if (!is_array($row)) {
+    if (!is_array($row) || pg_order_folder_access_closed($folder)) {
         return false;
     }
 
@@ -5186,7 +5199,7 @@ function pg_order_complete_private_access($user_id)
     $rights = isset($row['rights']) ? $row['rights'] : '';
     $expiration_date = isset($row['expiration_date']) ? $row['expiration_date'] : '';
 
-    if (!pg_order_folder_access_extends($rights, $expiration_date)) {
+    if (!pg_order_folder_access_extends($rights, $expiration_date) || pg_order_folder_access_closed(ECOMMERCE_PRIVATE_FOLDER_ID)) {
         return;
     }
 

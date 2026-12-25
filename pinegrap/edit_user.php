@@ -1515,6 +1515,7 @@ if (!$_POST) {
         // A checked private folder whose date is not one stops here, before
         // anything is written; a date already gone is named after the save.
         $past_expiry_folders = pg_user_form_check_expiry_dates($_POST);
+        $rights_left_out = pg_user_form_rights_left_out($audit_user_id, $_POST['role'] ?? db_value("SELECT user_role FROM user WHERE user_id = '" . $audit_user_id . "'"), $_POST, $user);
 
         $username = $_POST['username'];
 
@@ -1567,6 +1568,10 @@ if (!$_POST) {
 
             if ($past_expiry_folders) {
                 $screen->add_warning(pg_user_form_past_expiry_warning($past_expiry_folders));
+            }
+
+            if ($rights_left_out) {
+                $screen->add_warning(pg_user_form_rights_left_out_warning());
             }
 
             // A right with nothing chosen for it, or a start page the user cannot
