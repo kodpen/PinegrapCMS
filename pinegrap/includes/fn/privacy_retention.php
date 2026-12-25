@@ -1399,8 +1399,9 @@ function _pg_privacy_rule_active(array $found, array $scope, $cutoff)
             _pg_privacy_export_in('contact_id', $scope['contact_ids']),
         ));
 
-        // The refusal an erasure left for the address is nothing they did since.
-        $checks[] = array('consent_log', 'created_at', ($answered === '') ? '' : "(" . $answered . ") AND (source <> 'erasure')");
+        // The refusal an erasure left for the address is nothing they did
+        // since, nor is the line of the upgrade.
+        $checks[] = array('consent_log', 'created_at', ($answered === '') ? '' : "(" . $answered . ") AND (source NOT IN ('erasure', 'upgrade'))");
     }
 
     foreach ($checks as $check) {
