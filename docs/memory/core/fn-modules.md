@@ -492,6 +492,7 @@ description: Generated from the module field of the memory files: each includes/
 - `library_functions`: [[disable-functions-rule]]
 - `link_resolve`: [[designer-prototype-viewer]], [[link-resolve-letter-case]], [[link-resolve-router-forms]], [[seo-link-graph-self-links]], [[seo-link-router-parity]], [[seo-links-hunt]], [[site-in-subfolder-hunt]], [[small-firm-help-centre-hunt]]
 - `list_excel`: [[caterer-feeds-firms-hunt]], [[disk-full-hunt]], [[list-excel-export]], [[list-excel-export-limits]]
+- `list_link_search`: [[submitted-forms-link-search]]
 - `list_paging`: [[city-run-hunt]], [[list-label-sort]], [[list-page-number]], [[list-search-paging-hunt]], [[list-search-phone-number]], [[phone-search-places]], [[product-code-spelling-search]], [[server-paged-lists]]
 - `list_period`: [[channel-list-week-end]], [[list-period-navigator-and-clock]], [[list-period-order]], [[list-period-week]]
 - `list_tab`: [[contact-list-two-tabs]], [[one-person-two-tabs-hunt]], [[two-tabs-orders-export]]
