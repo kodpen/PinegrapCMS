@@ -116,6 +116,8 @@ if (!$_POST) {
                 '" . escape($option['label']) . "',
                 '" . escape($option['no_value']) . "',
                 '$sort_order')");
+
+        pg_product_attribute_option_fields_write(mysqli_insert_id(db::$con), $option, pg_product_attribute_setting($id)['kind']);
     }
     
     log_activity(lang(array('string'=>'product attribute ({var:1}) was created','vars'=>array($liveform->get_field_value('name')) )), $_SESSION['sessionusername']);

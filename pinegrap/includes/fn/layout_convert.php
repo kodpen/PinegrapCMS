@@ -1214,7 +1214,7 @@ function _pg_lc_catalog_detail_map($none)
             // The lines of attributes a product can have several of: printed
             // only where the shop has one, and then said to be left out (the
             // widget's attribute list shows them).
-            '$qualities' => pg_product_attribute_several_ids() ? 'drop:value' : 'none',
+            '$qualities' => pg_product_attribute_role_ids(PG_ATTRIBUTE_ROLE_QUALITY) ? 'drop:value' : 'none',
         ),
         'if' => array(
             '$available_products' => array('becomes' => 'flag', 'flag' => 'has_products'),

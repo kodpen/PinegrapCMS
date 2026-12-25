@@ -1231,9 +1231,8 @@ function api_products_create_variant_set_hold($attributes, $group_ids, $attribut
 // one attribute, and a product carrying option "Red" under attribute "Size"
 // would list correctly in the panel and mean nothing on a marketplace. One
 // value per attribute, because two answers to "what size is it" is not a thing
-// the shop can act on; an attribute marked "A product can have several of
-// these" (the models a part fits) takes a row for each of its options, as the
-// product is read.
+// the shop can act on; an attribute a product may hold several of (the models
+// a part fits) takes a row for each of its options, as the product is read.
 function api_products_create_attributes($params) {
 
 	if (!array_key_exists('attributes', $params)) {
@@ -1243,7 +1242,7 @@ function api_products_create_attributes($params) {
 	}
 
 	$pairs  = array();
-	$marked = pg_product_attribute_several_ids();
+	$marked = pg_product_attribute_hold_ids();
 	$seen   = array();
 	$sent   = array();
 

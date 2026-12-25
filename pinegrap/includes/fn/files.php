@@ -3224,7 +3224,8 @@ function pg_file_rename_setting_changes($values, $old, $new)
 
 /**
  * The statements that give a renamed file's new name to the products and
- * product groups showing it, as the cover or as a gallery photo:
+ * product groups showing it, as the cover or as a gallery photo, to the
+ * swatch of an attribute's option and to a product's picture of one:
  * table => array(sql, params). The name is compared byte for byte, since
  * the tables' collation finds "kase.jpg" for "kaşe.jpg". Pure.
  *
@@ -3247,6 +3248,8 @@ function pg_file_rename_catalog_statements($old, $new)
         'product_groups' => 'image_name',
         'products_images_xref' => 'file_name',
         'product_groups_images_xref' => 'file_name',
+        'product_attribute_options' => 'image_name',
+        'products_attributes_xref' => 'image_name',
     );
 
     foreach ($columns as $table => $column) {
@@ -3297,7 +3300,8 @@ function pg_file_rename_follow_settings($old, $new)
     }
 
     foreach (pg_file_rename_catalog_statements($old, $new) as $table => $statement) {
-        if (pg_schema_has($table)) {
+        // The two of the attributes had no picture before the upgrade.
+        if (pg_schema_has($table) && ((strpos($table, 'attribute') === false) || pg_schema_has($table, 'image_name'))) {
             db_q($statement[0], $statement[1]);
         }
     }

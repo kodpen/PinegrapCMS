@@ -66,8 +66,8 @@ if (!$_POST) {
 
     // The mark as stored and, while it is off, the variant sets that would
     // lose the attribute's selector with it.
-    $several_on = in_array($id, pg_product_attribute_several_ids(), true);
-    $several_losing = (pg_product_attribute_several_ready() && !$several_on) ? pg_product_attribute_several_sets($id, 'db_items', false) : array();
+    $several_on = in_array($id, pg_product_attribute_marked_ids(), true);
+    $several_losing = (pg_product_attribute_several_ready() && (pg_product_attribute_setting($id)['role'] === PG_ATTRIBUTE_ROLE_CHOICE)) ? pg_product_attribute_several_sets($id, 'db_items', false) : array();
 
     echo
     pg_page_shell([
@@ -143,14 +143,24 @@ if (!$_POST) {
         }
 
         // The mark first: refused here (another person saved meanwhile),
-        // nothing else is written.
+        // nothing else is written. The lock is held until the options are.
         $several = pg_product_attribute_form_several_posted($liveform);
-        $several_refusal = ($several === null) ? '' : pg_product_attribute_several_save($id, $several);
+        $options = pg_product_attribute_form_final_options($options, $stored_options);
+        $attribute_locked = pg_product_attribute_several_ready() && pg_product_attribute_several_lock();
+        $attribute_problem = (!$attribute_locked && pg_product_attribute_several_ready())
+            ? lang('Another change to the attributes of the shop is being saved. Please try again in a moment.')
+            : (pg_product_attribute_settings_write($id, ($several === null) ? array() : array('several' => $several), $options)['text'] ?? '');
 
-        if ($several_refusal !== '') {
-            $liveform->mark_error('several', h($several_refusal));
+        if ($attribute_problem !== '') {
+            if ($attribute_locked) {
+                pg_product_attribute_several_unlock();
+            }
+
+            $liveform->mark_error(($several === null) ? '' : 'several', h($attribute_problem));
             go($_SERVER['PHP_SELF'] . '?id=' . $id);
         }
+
+        $attribute_kind = pg_product_attribute_setting($id)['kind'];
         
         db(
             "UPDATE product_attributes
@@ -201,6 +211,8 @@ if (!$_POST) {
 
                 $kept_ids[] = (int) mysqli_insert_id(db::$con);
             }
+
+            pg_product_attribute_option_fields_write(end($kept_ids), $option, $attribute_kind);
         }
 
         // Remove the options that were taken off: their product links go, and
@@ -220,6 +232,10 @@ if (!$_POST) {
             db_q("DELETE FROM product_attribute_options WHERE (id IN (" . $in . ")) AND (product_attribute_id = ?)", array($attribute_id));
             db("DELETE FROM products_attributes_xref WHERE option_id IN (" . $in . ")");
             db_q("UPDATE product_groups_attributes_xref SET default_option_id = 0 WHERE (attribute_id = ?) AND (default_option_id IN (" . $in . "))", array($attribute_id));
+        }
+
+        if ($attribute_locked) {
+            pg_product_attribute_several_unlock();
         }
 
         // The log names the attribute by its new name, with the old one when

@@ -1494,7 +1494,7 @@ if (!$_POST) {
     
                 option_id,
     
-                sort_order
+                sort_order" . (pg_product_attribute_kinds_ready() ? ", image_name" : "") . "
     
             FROM products_attributes_xref
     
@@ -1536,6 +1536,11 @@ if (!$_POST) {
                     '" . (int) $attribute_option_id . "',
     
                     '" . (int) $attribute['sort_order'] . "')");
+
+            // The picture is of the original's option, not of the chosen one.
+            if ((int) $attribute_option_id === (int) $attribute['option_id']) {
+                pg_product_option_picture_copy($new_product_id, $attribute);
+            }
         }
     
         // Get product groups in order to duplicate them.

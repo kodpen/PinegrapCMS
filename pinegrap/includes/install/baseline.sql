@@ -5007,6 +5007,10 @@ CREATE TABLE `product_attribute_options` (
   `label` varchar(255) NOT NULL DEFAULT '',
   `no_value` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `sort_order` smallint(5) unsigned NOT NULL DEFAULT 0,
+  `color` char(6) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT '',
+  `color2` char(6) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL DEFAULT '',
+  `image_name` varchar(255) NOT NULL DEFAULT '',
+  `amount` decimal(15,4) NOT NULL DEFAULT 0.0000,
   PRIMARY KEY (`id`),
   KEY `product_attribute_id` (`product_attribute_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -5019,6 +5023,12 @@ CREATE TABLE `product_attributes` (
   `last_modified_user_id` int(10) unsigned NOT NULL DEFAULT 0,
   `last_modified_timestamp` int(10) unsigned NOT NULL DEFAULT 0,
   `several` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `kind` varchar(16) NOT NULL DEFAULT 'text',
+  `role` varchar(16) NOT NULL DEFAULT 'choice',
+  `meaning` varchar(24) NOT NULL DEFAULT '',
+  `unit` varchar(16) NOT NULL DEFAULT '',
+  `view_list` varchar(8) NOT NULL DEFAULT 'switch',
+  `view_product` tinyint(3) unsigned NOT NULL DEFAULT 1,
   PRIMARY KEY (`id`),
   KEY `name` (`name`),
   KEY `created_timestamp` (`created_timestamp`),
@@ -5293,6 +5303,7 @@ CREATE TABLE `products_attributes_xref` (
   `attribute_id` int(10) unsigned NOT NULL DEFAULT 0,
   `option_id` int(10) unsigned NOT NULL DEFAULT 0,
   `sort_order` smallint(5) unsigned NOT NULL DEFAULT 0,
+  `image_name` varchar(255) NOT NULL DEFAULT '',
   KEY `product_id` (`product_id`),
   KEY `attribute_id` (`attribute_id`),
   KEY `option_id` (`option_id`)

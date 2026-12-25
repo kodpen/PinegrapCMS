@@ -229,23 +229,40 @@ function pg_explorer_file_usage_screen_open($screen, $role, $allowed)
 
 // Products and product groups keep every photo but the cover by file name
 // in their gallery tables (Edit Product, Edit Product Group). Each source
-// names the table, the column holding the owner's id, the owner's table and
-// the screen that edits it.
+// names the table, its column of the file's name, the one holding the owner's
+// id, the owner's table and the screen that edits it. The swatch of an
+// attribute's option and a product's picture of an option are kept so too.
 function pg_explorer_file_usage_gallery_sources()
 {
     return array(
         array(
             'xref' => 'products_images_xref',
+            'column' => 'file_name',
             'owner_column' => 'product',
             'owner_table' => 'products',
             'url' => 'edit_product.php?id=',
             'label' => lang('Product Gallery Photos')),
         array(
             'xref' => 'product_groups_images_xref',
+            'column' => 'file_name',
             'owner_column' => 'product_group',
             'owner_table' => 'product_groups',
             'url' => 'edit_product_group.php?id=',
-            'label' => lang('Product Group Gallery Photos')));
+            'label' => lang('Product Group Gallery Photos')),
+        array(
+            'xref' => 'product_attribute_options',
+            'column' => 'image_name',
+            'owner_column' => 'product_attribute_id',
+            'owner_table' => 'product_attributes',
+            'url' => 'edit_product_attribute.php?id=',
+            'label' => lang('Product Attribute Option Pictures')),
+        array(
+            'xref' => 'products_attributes_xref',
+            'column' => 'image_name',
+            'owner_column' => 'product_id',
+            'owner_table' => 'products',
+            'url' => 'edit_product.php?id=',
+            'label' => lang('Product Pictures by Attribute')));
 }
 
 // A column that holds one file name is matched whole: a LIKE would also
@@ -802,7 +819,7 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
         // renaming or converting one drops it from the gallery.
         foreach (pg_explorer_file_usage_gallery_sources() as $usage_gallery) {
 
-            if (count($usage_columns($usage_gallery['xref'], array('file_name', $usage_gallery['owner_column']))) < 2) {
+            if (count($usage_columns($usage_gallery['xref'], array($usage_gallery['column'], $usage_gallery['owner_column']))) < 2) {
                 continue;
             }
 
@@ -810,7 +827,7 @@ function pg_explorer_handle_file_usage($type, $request, $user, $folders_that_use
                 "SELECT DISTINCT " . $usage_gallery['owner_table'] . ".id, " . $usage_gallery['owner_table'] . ".name
                 FROM " . $usage_gallery['xref'] . "
                 INNER JOIN " . $usage_gallery['owner_table'] . " ON " . $usage_gallery['owner_table'] . ".id = " . $usage_gallery['xref'] . "." . $usage_gallery['owner_column'] . "
-                WHERE " . pg_explorer_file_usage_exact_where($usage_gallery['xref'], 'file_name', e($usage_name)) . "
+                WHERE " . pg_explorer_file_usage_exact_where($usage_gallery['xref'], $usage_gallery['column'], e($usage_name)) . "
                 ORDER BY " . $usage_gallery['owner_table'] . ".name
                 LIMIT " . ($usage_cap + 1));
 

@@ -51,13 +51,15 @@ function pg_product_attribute_label_seen($label, &$seen)
 }
 
 /**
- * The options a request sent, checked and tidied. Each is {label, no_value}
- * and, when $with_ids, may carry the id of an option it changes. Pure.
+ * The options a request sent, checked and tidied. Each is {label, no_value,
+ * color, color2, image, amount}, all but the label left out where they stay,
+ * and, when $with_ids, may carry the id of an option it changes. The image
+ * is taken as it was sent, as image_name: the caller looks for the file. Pure.
  *
  * @param mixed $raw
  * @param bool  $with_ids
  * @return array options => list, problem => null, or the first problem:
- *               kind (shape, label, long, twice), index, label
+ *               kind (shape, label, long, twice, color), index, label
  */
 function pg_product_attribute_options_from($raw, $with_ids)
 {
@@ -66,7 +68,7 @@ function pg_product_attribute_options_from($raw, $with_ids)
 
     foreach (array_values(is_array($raw) ? $raw : array()) as $index => $entry) {
         if (!is_array($entry) || (!$with_ids && array_key_exists('id', $entry))
-            || array_diff(array_keys($entry), array('id', 'label', 'no_value'))) {
+            || array_diff(array_keys($entry), array('id', 'label', 'no_value', 'color', 'color2', 'image', 'amount'))) {
             return array('options' => array(), 'problem' => array('kind' => 'shape', 'index' => $index, 'label' => ''));
         }
 
@@ -102,6 +104,28 @@ function pg_product_attribute_options_from($raw, $with_ids)
             $option['no_value'] = ($entry['no_value'] === true) || in_array(strtolower(trim((string) $entry['no_value'])), array('1', 'true', 'yes', 'on'), true);
         }
 
+        foreach (array('color', 'color2') as $field) {
+            if (array_key_exists($field, $entry)) {
+                $option[$field] = pg_product_attribute_color($entry[$field]);
+
+                if ($option[$field] === null) {
+                    return array('options' => array(), 'problem' => array('kind' => 'color', 'index' => $index, 'label' => $label));
+                }
+            }
+        }
+
+        if ((isset($entry['image']) && !is_string($entry['image'])) || (isset($entry['amount']) && !is_numeric($entry['amount']))) {
+            return array('options' => array(), 'problem' => array('kind' => 'shape', 'index' => $index, 'label' => ''));
+        }
+
+        if (array_key_exists('image', $entry)) {
+            $option['image_name'] = trim((string) $entry['image']);
+        }
+
+        if (isset($entry['amount'])) {
+            $option['amount'] = $entry['amount'];
+        }
+
         $options[] = $option;
     }
 
@@ -128,11 +152,14 @@ function pg_product_attribute_options_problem_text($problem, $with_ids)
 
         case 'twice':
             return lang(array('string' => 'The option {var:1} is given more than once.', 'vars' => array($problem['label'])));
+
+        case 'color':
+            return lang(array('string' => 'A color of the option {var:1} is not six hex digits, such as D32F2F.', 'vars' => array($problem['label'])));
     }
 
     return $with_ids
-        ? lang('Each option must be an object of {id, label, no_value}; id only for an option the attribute already has.')
-        : lang('Each option must be an object of {label, no_value}.');
+        ? lang('Each option must be an object of {id, label, no_value, color, color2, image, amount}; id only for an option the attribute already has.')
+        : lang('Each option must be an object of {label, no_value, color, color2, image, amount}.');
 }
 
 /**
@@ -148,6 +175,8 @@ function pg_product_attribute_options_problem_text($problem, $with_ids)
  */
 function pg_product_attribute_option_plan($current, $sent, $remove)
 {
+    // What is not sent is not named, so its column stays.
+    $extras = array('color' => true, 'color2' => true, 'image_name' => true, 'amount' => true);
     $plan = array('update' => array(), 'insert' => array(), 'remove' => array(), 'problem' => null);
     $by_id = array();
 
@@ -208,14 +237,14 @@ function pg_product_attribute_option_plan($current, $sent, $remove)
                 'id'       => $id,
                 'label'    => $option['label'],
                 'no_value' => array_key_exists('no_value', $option) ? (bool) $option['no_value'] : ((int) $by_id[$id]['no_value'] === 1),
-            );
+            ) + array_intersect_key($option, $extras);
         } else {
             $labels['n' . count($plan['insert'])] = array('id' => 0, 'label' => $option['label'], 'touched' => true);
 
             $plan['insert'][] = array(
                 'label'    => $option['label'],
                 'no_value' => !empty($option['no_value']),
-            );
+            ) + array_intersect_key($option, $extras);
         }
     }
 
@@ -312,6 +341,35 @@ function pg_product_attribute_name_taken_text($name, $taken_id)
 }
 
 /**
+ * Every option an attribute ends up with once a plan is written, as
+ * pg_product_attribute_options_refusal() takes them. Pure.
+ *
+ * @param array $current the attribute's options (id, label)
+ * @param array $plan    pg_product_attribute_option_plan(), without a problem
+ * @return array each label, touched, and what the plan sets
+ */
+function pg_product_attribute_plan_options($current, $plan)
+{
+    $changed = array_column($plan['update'], null, 'id');
+    $options = array();
+
+    foreach ($current as $option) {
+        $id = (int) $option['id'];
+
+        if (!in_array($id, $plan['remove'], true)) {
+            $new = $changed[$id] ?? array('label' => $option['label']);
+            $options[] = $new + array('touched' => trim((string) $option['label']) !== trim((string) $new['label']));
+        }
+    }
+
+    foreach ($plan['insert'] as $option) {
+        $options[] = $option + array('touched' => true);
+    }
+
+    return $options;
+}
+
+/**
  * An attribute's options in their order.
  *
  * @param int $id
@@ -330,11 +388,11 @@ function pg_product_attribute_options_of($id)
  * @param string $label
  * @param array  $options checked options (label, no_value)
  * @param int    $user_id who made it
- * @param bool   $several a product can have several of its options
- *                        (product_attribute_several.php)
+ * @param array  $settings its kind, use and the rest where given, checked
+ *                         (pg_product_attribute_settings_plan())
  * @return int its id, 0 when it was not written
  */
-function pg_product_attribute_create($name, $label, $options, $user_id, $several = false)
+function pg_product_attribute_create($name, $label, $options, $user_id, $settings = array())
 {
     db("INSERT INTO product_attributes (name, label, created_user_id, created_timestamp, last_modified_user_id, last_modified_timestamp)
         VALUES ('" . e(trim((string) $name)) . "', '" . e((string) $label) . "', '" . (int) $user_id . "', UNIX_TIMESTAMP(), '" . (int) $user_id . "', UNIX_TIMESTAMP())");
@@ -344,9 +402,9 @@ function pg_product_attribute_create($name, $label, $options, $user_id, $several
         return 0;
     }
 
-    // Nothing uses a new attribute yet, so its mark meets no refusal.
-    if ($several) {
-        pg_product_attribute_several_save($id, true);
+    // Nothing uses a new attribute yet, so its settings meet no refusal.
+    if ($settings) {
+        pg_product_attribute_settings_save($id, $settings, array());
     }
 
     $sort_order = 0;
@@ -362,29 +420,59 @@ function pg_product_attribute_create($name, $label, $options, $user_id, $several
  * One option added to an attribute.
  *
  * @param int   $attribute_id
- * @param array $option label, no_value
+ * @param array $option label, no_value, and the fields of
+ *                      pg_product_attribute_option_fields() where given
  * @param int   $sort_order
  */
 function pg_product_attribute_insert_option($attribute_id, $option, $sort_order)
 {
     db("INSERT INTO product_attribute_options (product_attribute_id, label, no_value, sort_order)
         VALUES ('" . (int) $attribute_id . "', '" . e((string) $option['label']) . "', '" . (!empty($option['no_value']) ? '1' : '0') . "', '" . (int) $sort_order . "')");
+
+    pg_product_attribute_option_fields_write(mysqli_insert_id(db::$con), $option, pg_product_attribute_setting($attribute_id)['kind']);
 }
 
 /**
- * An attribute's name and label set and its options changed as the plan of
- * pg_product_attribute_option_plan() says. The products that came in a
+ * An attribute's settings, name and label set and its options changed as the
+ * plan of pg_product_attribute_option_plan() says, all under the lock of a
+ * change of the settings, which are checked again there: refused, nothing is
+ * written.
+ *
+ * @param int   $id
+ * @param array $set      column (name, label) => value, checked
+ * @param array $plan     without a problem
+ * @param int   $user_id  who changed it
+ * @param array $settings its kind, use and the rest where given
+ * @return array|null pg_product_attribute_settings_plan()'s problem, null when written
+ */
+function pg_product_attribute_update($id, $set, $plan, $user_id, $settings = array())
+{
+    $options = array();
+
+    // Read under the lock: an option another person added meanwhile counts.
+    return pg_product_attribute_settings_save($id, $settings, function () use ($id, $plan, &$options) {
+        return $options = pg_product_attribute_plan_options(pg_product_attribute_options_of($id), $plan);
+    }, function () use ($id, $set, $plan, $user_id, &$options) {
+        pg_product_attribute_update_write($id, $set, $plan, $user_id, $options);
+    });
+}
+
+/**
+ * The write of pg_product_attribute_update(). The products that came in a
  * removed option lose that link, as on the attribute screen, and a product
  * group whose preselected option it was preselects none.
  *
  * @param int   $id
- * @param array $set     column (name, label) => value, checked
- * @param array $plan    without a problem
- * @param int   $user_id who changed it
+ * @param array $set
+ * @param array $plan
+ * @param int   $user_id
+ * @param array $options pg_product_attribute_plan_options()
  */
-function pg_product_attribute_update($id, $set, $plan, $user_id)
+function pg_product_attribute_update_write($id, $set, $plan, $user_id, $options)
 {
     $id = (int) $id;
+    $kind = pg_product_attribute_setting($id)['kind'];
+    $touched = array_column($options, 'touched', 'id');
     $columns = array();
 
     foreach (array_intersect_key((array) $set, array('name' => true, 'label' => true)) as $column => $value) {
@@ -400,6 +488,7 @@ function pg_product_attribute_update($id, $set, $plan, $user_id)
         db("UPDATE product_attribute_options
             SET label = '" . e((string) $option['label']) . "', no_value = '" . ($option['no_value'] ? '1' : '0') . "'
             WHERE id = '" . (int) $option['id'] . "' AND product_attribute_id = '" . $id . "'");
+        pg_product_attribute_option_fields_write($option['id'], $option + array('touched' => $touched[$option['id']] ?? true), $kind);
     }
 
     if (!empty($plan['insert'])) {

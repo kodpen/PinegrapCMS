@@ -4541,6 +4541,7 @@
     "Number taken": "Numara alındı",
     "Number the variables in turn from {{1}}, with none left out.": "Değişkenleri {{1}}'den başlayarak, hiçbirini atlamadan sırayla numaralayın.",
     "Number them in order": "Sırayla numaralandır",
+    "Number with a unit": "Birimli sayı",
     "Number {var:1} is called again.": "{var:1} numara yeniden çağrıldı.",
     "Number {var:1} is called to {var:2}.": "{var:1} numara çağrıldı: {var:2}.",
     "Number {var:1} now waits as {var:2}, at the time it joined.": "{var:1} numara artık {var:2} olarak, sıraya girdiği saatle bekliyor.",

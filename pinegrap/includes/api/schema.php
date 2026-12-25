@@ -1039,7 +1039,8 @@ function api_schema() {
 			'handler' => 'api_product_attributes_list',
 			'returns' => array('list' => 'ProductAttribute'),
 			'summary' => 'Product attributes',
-			'description' => 'What variants are told apart by (Size, Colour), each with its options in the order the shop shows them, by id, cursor paged. name is the attribute\'s unique code, label what the shop shows. An option with no_value is the "no thanks" choice. several marks a quality a product can have several of, which no variant is told apart by. products and product_groups count where it is used. These are the attribute_id and option_id values POST /products takes in attributes.',
+			'description' => 'Each attribute with its options in the order the shop shows them, by id, cursor paged. name is its unique code, label what the shop shows. role says what it is for: choice (variants are told apart by it, as by Size), quality (what a product is made of or fits) or view (a way to look at it, lit or unlit); several marks a quality a product can have several of. products and product_groups count where it is used. These are the attribute_id and option_id values POST /products takes in attributes.',
+			'details' => 'kind is how the options are drawn, unit the unit of the kind number, meaning what the options are to search engines and marketplaces, view_list and view_product where the shop offers a view. An option with no_value is the "no thanks" choice. color and color2 are six hex digits, image the address of a file, and amount is the number the label says, of the kind number only.',
 			'params'  => array(
 				array('name' => 'q',      'in' => 'query', 'type' => 'string', 'max_length' => 100, 'description' => 'Matches the name or the label.'),
 				array('name' => 'limit',  'in' => 'query', 'type' => 'int', 'min' => 1, 'max' => 250, 'default' => 50),
@@ -1076,8 +1077,14 @@ function api_schema() {
 			'params'  => array(
 				array('name' => 'name',    'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true, 'description' => 'The attribute\'s unique code, such as size.'),
 				array('name' => 'label',   'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'What the shop shows above the options, such as Choose a size.'),
-				array('name' => 'several', 'in' => 'body', 'type' => 'bool', 'description' => 'true for a quality a product can have several of (fits these models), never a shopper\'s choice.'),
-				array('name' => 'options', 'in' => 'body', 'type' => 'list', 'of' => array('label' => 'string', 'no_value' => 'boolean'), 'max_items' => 100, 'required' => true, 'description' => 'Objects of {label, no_value}, in the order the shop shows them. Labels are distinct, case ignored the English and the Turkish way (KIRMIZI is Kırmızı); no_value marks the "no thanks" choice.')
+				array('name' => 'role',    'in' => 'body', 'type' => 'enum', 'values' => pg_product_attribute_roles(), 'description' => 'What it is for: choice (the default) for what shoppers pick a variant by, quality for what a product is or has, view for a way to look at it.'),
+				array('name' => 'several', 'in' => 'body', 'type' => 'bool', 'description' => 'true for a quality a product can have several of (fits these models), never a shopper\'s choice: sent without role, it makes role quality. With another role it is 422.'),
+				array('name' => 'kind',    'in' => 'body', 'type' => 'enum', 'values' => pg_product_attribute_kinds(), 'description' => 'How the options are drawn; text is the default. number takes labels that are numbers, yesno one option.'),
+				array('name' => 'unit',    'in' => 'body', 'type' => 'string', 'max_length' => 16, 'description' => 'The unit of the kind number, such as cm.'),
+				array('name' => 'meaning', 'in' => 'body', 'type' => 'enum', 'values' => array_values(array_filter(pg_product_attribute_meanings())), 'nullable' => true, 'description' => 'What the options are; null for none of these.'),
+				array('name' => 'view_list', 'in' => 'body', 'type' => 'enum', 'values' => pg_product_attribute_view_lists(), 'description' => 'How a product list offers a view: a switch (the default), on hover or not at all.'),
+				array('name' => 'view_product', 'in' => 'body', 'type' => 'bool', 'description' => 'Whether the product page offers a view; true is the default.'),
+				array('name' => 'options', 'in' => 'body', 'type' => 'list', 'of' => array('label' => 'string', 'no_value' => 'boolean', 'color' => 'string?', 'color2' => 'string?', 'image' => 'string?', 'amount' => 'number?'), 'max_items' => 100, 'required' => true, 'description' => 'Objects of {label, no_value, color, color2, image, amount}, only label required, in the order the shop shows them. Labels are distinct, case ignored the English and the Turkish way (KIRMIZI is Kırmızı); no_value marks the "no thanks" choice. color and color2 (a dot in two halves) are six hex digits, with or without #. image is a file of the Files library, by name or by the address this API gives. amount is read from the label; send it only for a label with two readings (1.500).')
 			)
 		),
 
@@ -1097,8 +1104,14 @@ function api_schema() {
 				array('name' => 'id',                'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'name',              'in' => 'body', 'type' => 'string', 'max_length' => 100),
 				array('name' => 'label',             'in' => 'body', 'type' => 'string', 'max_length' => 255),
-				array('name' => 'several',           'in' => 'body', 'type' => 'bool', 'description' => 'As on create. 409 attribute_in_use names the variant sets it tells apart, or, taken off, the products with two options of it.'),
-				array('name' => 'options',           'in' => 'body', 'type' => 'list', 'of' => array('id' => 'integer?', 'label' => 'string', 'no_value' => 'boolean'), 'max_items' => 100, 'description' => 'Objects of {id, label, no_value}, each with its label: with the id of one of its options to rename it or change no_value, without one to add an option.'),
+				array('name' => 'role',              'in' => 'body', 'type' => 'enum', 'values' => pg_product_attribute_roles(), 'description' => 'As on create. 409 attribute_in_use names the variant sets a choice tells apart, or says how many products have pictures by a view: send those products without it in attributes (POST /products/{id}) first.'),
+				array('name' => 'several',           'in' => 'body', 'type' => 'bool', 'description' => 'As on create. false sent without role makes such a quality a choice again; with role=quality it stays a quality of one option. 409 attribute_in_use names the variant sets it tells apart, or, taken off, the products with two options of it.'),
+				array('name' => 'kind',              'in' => 'body', 'type' => 'enum', 'values' => pg_product_attribute_kinds(), 'description' => 'As on create. 422 names an option that is in the way.'),
+				array('name' => 'unit',              'in' => 'body', 'type' => 'string', 'max_length' => 16),
+				array('name' => 'meaning',           'in' => 'body', 'type' => 'enum', 'values' => array_values(array_filter(pg_product_attribute_meanings())), 'nullable' => true),
+				array('name' => 'view_list',         'in' => 'body', 'type' => 'enum', 'values' => pg_product_attribute_view_lists()),
+				array('name' => 'view_product',      'in' => 'body', 'type' => 'bool'),
+				array('name' => 'options',           'in' => 'body', 'type' => 'list', 'of' => array('id' => 'integer?', 'label' => 'string', 'no_value' => 'boolean', 'color' => 'string?', 'color2' => 'string?', 'image' => 'string?', 'amount' => 'number?'), 'max_items' => 100, 'description' => 'Objects of {id, label, no_value, color, color2, image, amount} as on create, each with its label: with the id of one of its options to change it, without one to add an option. What is left out stays; null takes a color or the image off.'),
 				array('name' => 'remove_option_ids', 'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 100, 'description' => 'Ids of its options to remove, together with every product\'s link to them.')
 			)
 		),
