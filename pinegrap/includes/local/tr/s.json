@@ -6376,6 +6376,7 @@
     "Status checks": "Durum kontrolleri",
     "Status code": "Durum kodu",
     "Status code (requested, approved, rejected, shipped, received, refunded, closed)": "Durum kodu (requested, approved, rejected, shipped, received, refunded, closed)",
+    "Status code (to_send, sent, changes, approved, replaced)": "Durum kodu (to_send, sent, changes, approved, replaced)",
     "Status colour (warning, success or secondary)": "Durum rengi (warning, success ya da secondary)",
     "Status column title": "Durum sütunu başlığı",
     "Status it moves to": "Geçtiği durum",

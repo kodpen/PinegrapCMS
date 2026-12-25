@@ -265,6 +265,7 @@
     "Days and Tracks": "Günler ve Oturum Dizileri",
     "Days are counted in calendar days from the day the template is applied; 0 is that day.": "Günler, şablonun uygulandığı günden itibaren takvim günü olarak sayılır; 0 o gündür.",
     "Days before": "Kaç gün önce",
+    "Days before a reminder": "Hatırlatmadan önceki gün sayısı",
     "Days before it expires": "Süre dolmadan kaç gün önce",
     "Days before the due day": "Zamanı gelen günden önceki günler",
     "Days between orders": "Siparişler arası gün",

@@ -1517,6 +1517,8 @@
     "Your proof": "Provanız",
     "Your proof is ready": "Provanız hazır",
     "Your proof is ready: order #{var:1}": "Provanız hazır: sipariş #{var:1}",
+    "Your proof waits for your answer": "Provanız yanıtınızı bekliyor",
+    "Your proof waits for your answer: order #{var:1}": "Provanız yanıtınızı bekliyor: sipariş #{var:1}",
     "Your proof was approved for you": "Provanız sizin adınıza onaylandı",
     "Your proof was approved for you: order #{var:1}": "Provanız sizin adınıza onaylandı: sipariş #{var:1}",
     "Your proofs and photos sit in a gallery only you can open after signing in.": "Prova fotoğraflarınız ve fotoğraflarınız, yalnızca oturum açtıktan sonra sizin açabileceğiniz bir galeride durur.",
