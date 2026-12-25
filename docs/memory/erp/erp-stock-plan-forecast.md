@@ -14,7 +14,7 @@ description: Stock plan forecast (erp_stock_plan, 11.0.251, #10654): units a day
 
 ## How is the season read? (`erp_stock_plan_season()`)
 - Last year = 364 days back (52 weeks, weekdays line up). Units of last year's coming 56 days over the 56 before them, capped 0.5 to 2, rounded to 2 places.
-- 1 when either window sold under 10 units or the earlier window starts before the record; 0.5 at a season's end (`erp-stock-plan-season-end.md`). Hence the fill of 420 days, rows kept 430.
+- 1 when either window sold under 10 units or the earlier window starts before the record; 0.5 at a season's end (`erp-stock-plan-season-end.md`). Hence 420 days filled, 430 kept.
 
 ## Supplier and lead time?
 - Supplier: account of the latest issued purchase invoice with the product (not draft, not cancelled), else of the latest non-cancelled purchase order whose `line_data` has it (the newest 5000 orders are read), else its supplier feed's ERP account (`commerce/supplier-feed-cost-api.md`).
