@@ -6,7 +6,8 @@
  * the same orders' Order Report, API sales report and Profit and loss lines,
  * for the shop given as JSON in the first argument, on an in-memory SQLite
  * copy of the tables they read, in a PHP of its own so its stubs meet no other
- * test's functions. Prints one JSON object for tests/gift_card_sales_test.php.
+ * test's functions. Prints one JSON object for tests/gift_card_sales_test.php
+ * and tests/erp_profit_workbook_test.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -103,6 +104,28 @@ $out = array('queries' => count($queries), 'products' => pg_gift_card_sale_produ
 $out['sold'] = array_map(function ($sale) { return $sale['sold']; }, $sales);
 $out['carts'] = array_map(function ($sale) { return $sale['sold']; }, $carts);
 $out['between'] = pg_gift_card_sales_between($shop['from'], $shop['to']);
+
+// The labels and amounts of the Profit and loss workbook's first sheet, for a
+// report of the same days with nothing else in it.
+if (class_exists('ZipArchive')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/xlsx_write.php');
+    $path = tempnam(sys_get_temp_dir(), 'pgt');
+    erp_profit_workbook(array(
+        'from' => $shop['from'], 'to' => $shop['to'], 'totals' => erp_profit_finish(erp_profit_blank()), 'months' => array(), 'products' => array(), 'accounts' => array(),
+        'orders' => array('included' => false), 'expenses' => array('categories' => array()), 'exchange_rows' => 0, 'rounding_rows' => 0, 'uncosted_lines' => 0, 'zero_cost_lines' => 0,
+        'goods_lost' => array('returns' => array('rows' => 0), 'counts' => array('rows' => 0), 'picks' => array('rows' => 0)),
+    ), $path);
+    $zip = new ZipArchive();
+    $zip->open($path);
+    preg_match_all('/<row [^>]*>(.*?)<\/row>/s', (string) $zip->getFromName('xl/worksheets/sheet1.xml'), $rows);
+    $zip->close();
+    unlink($path);
+
+    foreach ($rows[1] as $row) {
+        preg_match_all('/<(?:v|t xml:space="preserve")>([^<]*)</', $row, $cells);
+        $out['workbook'][] = $cells[1];
+    }
+}
 
 // The Order Report's grand total and the API's days, over the placed orders.
 $grand = pg_order_report_bucket('');
