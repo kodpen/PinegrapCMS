@@ -378,6 +378,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_address_columns_exact();  // 11.0.389
 	upgrade_2026_11_0_form_gives_waiting();     // 11.0.390
 	upgrade_2026_11_0_attribute_kinds();        // 11.0.391
+	upgrade_2026_11_0_ws_agent_hourly_max();    // 11.0.392
 
 }
 
@@ -6066,7 +6067,8 @@ function upgrade_2026_11_0_ws_agents() {
 	// token_limit: a model assistant's monthly tokens, 0 no limit; seen_at: its
 	// last call with its own key; role: a key of ws_agent_roles(); duty: what it
 	// is there for; report_model, report_usage (JSON) and report_at: its last
-	// report; context_size: its context window in tokens, 0 not entered.
+	// report; context_size: its context window in tokens, 0 not entered;
+	// hourly_max: how many times it may be woken in an hour, 1 to 999.
 	install_create_table('ws_agents', "CREATE TABLE ws_agents (
 		id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
 		kind               VARCHAR(16) NOT NULL DEFAULT '',
@@ -6098,6 +6100,7 @@ function upgrade_2026_11_0_ws_agents() {
 		report_at          INT UNSIGNED NOT NULL DEFAULT 0,
 		duty               TEXT NULL,
 		context_size       INT UNSIGNED NOT NULL DEFAULT 0,
+		hourly_max         SMALLINT UNSIGNED NOT NULL DEFAULT 30,
 		PRIMARY KEY (id),
 		UNIQUE KEY uniq_handle (handle),
 		KEY idx_app (app_id),
@@ -13598,5 +13601,24 @@ function upgrade_2026_11_0_attribute_kinds() {
 	db("UPDATE product_attributes SET role = 'quality' WHERE several = 1 AND role = 'choice'");
 
 	install_note(lang('A product attribute has room for a kind, a use and a meaning, and its options for a color, a picture and a number. The attributes already there work as before.'));
+
+}
+
+// 11.0.392 - How many times an agent may be woken in an hour
+// (includes/workspace/agents.php, ws_agent_hourly_max()): typed on the
+// agent's form, 1 to 999. Every agent there keeps the 30 that held for all.
+function upgrade_2026_11_0_ws_agent_hourly_max() {
+
+	if (!install_table_exists('ws_agents')) {
+
+		install_skipped('ws_agents does not exist, skipped');
+
+		return;
+
+	}
+
+	install_add_column('ws_agents', 'hourly_max', "SMALLINT UNSIGNED NOT NULL DEFAULT 30");
+
+	install_note(lang('Workspace: how often an agent may be woken in an hour is typed on its form. The agents already there keep 30.'));
 
 }

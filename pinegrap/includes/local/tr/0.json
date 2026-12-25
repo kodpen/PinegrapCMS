@@ -254,6 +254,7 @@
     "1 to 50, the most a For each box goes through. The count and the totals take every row that meets the conditions.": "1 ile 50 arası: bir Her biri için kutusunun en fazla dolaştığı kadar. Satır sayısı ve toplamlar koşullara uyan her satırı kapsar.",
     "1 to 720 hours. Pinegrap AI is asked again every hour until it answers; with no answer by then the box leaves on failed.": "1 ile 720 saat arası. Pinegrap AI yanıt verene kadar her saat yeniden sorulur; o zamana kadar yanıt gelmezse kutu başarısız yolundan çıkar.",
     "1 to 720 hours. With no answer by then the box leaves on failed.": "1 ile 720 saat. O zamana kadar cevap gelmezse kutu başarısız yolundan çıkar.",
+    "1 to {var:1}. A person's message always wakes it and is not counted.": "1 ile {var:1} arası. Bir insanın mesajı onu her zaman uyandırır ve sayılmaz.",
     "1 unit": "1 adet",
     "1 unit goes back to the stock.": "1 adet stoğa geri konur.",
     "1 unit is taken from the stock again, as far as it holds.": "1 adet, stok yettiği kadar yeniden stoktan düşülür.",

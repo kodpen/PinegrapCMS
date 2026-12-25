@@ -198,9 +198,9 @@ function test_workspace_agent_brakes()
 {
 	pg_assert_same(0, ws_agent_chain_depth(array()));
 	pg_assert_same(2, ws_agent_chain_depth(array(array('by_agent' => true), array('by_agent' => true), array('by_agent' => false), array('by_agent' => true))), 'a person ends the count');
-	pg_assert_same('', ws_agent_brake(WS_AGENT_DEPTH_MAX - 1, WS_AGENT_HOURLY_MAX - 1));
+	pg_assert_same('', ws_agent_brake(WS_AGENT_DEPTH_MAX - 1, WS_AGENT_HOURLY_DEFAULT - 1));
 	pg_assert_same('depth', ws_agent_brake(WS_AGENT_DEPTH_MAX, 0));
-	pg_assert_same('hourly', ws_agent_brake(0, WS_AGENT_HOURLY_MAX));
+	pg_assert_same('hourly', ws_agent_brake(0, WS_AGENT_HOURLY_DEFAULT));
 }
 
 function test_workspace_agent_routes()

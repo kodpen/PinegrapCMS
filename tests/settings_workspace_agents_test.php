@@ -70,7 +70,7 @@ function test_settings_workspace_agents_names_read_alike()
 		'kind' => 'model', 'handle' => 'koordinator', 'name' => 'Koordinatör', 'role' => 'coordinator', 'duty' => "Keep the board.\nAnswer in Turkish.", 'app_id' => '4', 'provider' => 'azure', 'model' => 'gpt-x',
 		'status' => 'paused', 'door_kind' => 'poll', 'door_url' => '', 'base' => 'https://x.openai.azure.com/openai/v1', 'wake_every' => '30',
 		'wake_note' => 'Look at the board', 'key' => 'sk-1', 'key_clear' => '', 'door_secret' => '', 'door_secret_clear' => '1', 'token_limit' => '5000',
-		'context_size' => '250000',
+		'context_size' => '250000', 'hourly_max' => '45',
 	);
 	pg_assert_same($fields, ws_agents_settings_input($fields), 'the dialog\'s fields');
 

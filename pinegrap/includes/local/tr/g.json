@@ -377,6 +377,7 @@
     "GitHub repositories": "GitHub depoları",
     "GitHub, the documentation, …": "GitHub, dokümantasyon, …",
     "Give": "Bağış yap",
+    "Give \"Wakes in an hour at most\" as a whole number from 1 to {var:1}.": "\"Bir saatte en çok uyandırma\" alanına 1 ile {var:1} arasında bir tam sayı yazın.",
     "Give \"{var:1}\" a letter from A to Z.": "\"{var:1}\" için A ile Z arasında bir harf verin.",
     "Give \"{var:1}\" as many choices in every language as in the first, in the same order.": "\"{var:1}\" için her dilde ilk dildeki kadar seçenek yazın, aynı sırayla.",
     "Give \"{var:1}\" at least two choices, split by commas.": "\"{var:1}\" için virgülle ayrılmış en az iki seçenek yazın.",

@@ -553,7 +553,7 @@ function ws_agent_after_send($viewer, $channel, $message_id, $body, $followed = 
         }
 
         // The hour holds only the wakes no person caused (agent_wait.php).
-        $brake = ws_agent_brake($answer ? 0 : ws_agent_chain_depth($chain), $person ? 0 : ws_agent_hour_count($value));
+        $brake = ws_agent_brake($answer ? 0 : ws_agent_chain_depth($chain), $person ? 0 : ws_agent_hour_count($value), ws_agent_hourly_max($row));
         $plan = ws_agent_wake_plan($person, $flow, $brake, !$person && !$flow && (ws_agent_wait_count($value, (int) $channel['id']) > 0));
 
         if (($plan === 'wait') || ($plan === 'join')) {

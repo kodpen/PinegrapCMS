@@ -235,6 +235,7 @@
     "1 to 50, the most a For each box goes through. The count and the totals take every row that meets the conditions.": "1 bis 50, die Höchstzahl, die ein „Für jedes“-Baustein durchläuft. Die Anzahl und die Summen erfassen jede Zeile, die die Bedingungen erfüllt.",
     "1 to 720 hours. Pinegrap AI is asked again every hour until it answers; with no answer by then the box leaves on failed.": "1 bis 720 Stunden. Pinegrap AI wird jede Stunde erneut gefragt, bis es antwortet; ohne Antwort bis dahin verlässt der Lauf den Baustein über „fehlgeschlagen“.",
     "1 to 720 hours. With no answer by then the box leaves on failed.": "1 bis 720 Stunden. Ohne Antwort bis dahin verlässt der Lauf den Baustein über „fehlgeschlagen“.",
+    "1 to {var:1}. A person's message always wakes it and is not counted.": "1 bis {var:1}. Die Nachricht einer Person weckt ihn immer und wird nicht gezählt.",
     "1 unit": "1 Stück",
     "1 unit goes back to the stock.": "1 Stück geht zurück in den Lagerbestand.",
     "1 unit is taken from the stock again, as far as it holds.": "1 Stück wird wieder dem Lagerbestand entnommen, soweit er reicht.",

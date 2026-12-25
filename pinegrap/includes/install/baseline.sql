@@ -7163,6 +7163,7 @@ CREATE TABLE `ws_agents` (
   `report_at` int(10) unsigned NOT NULL DEFAULT 0,
   `duty` text DEFAULT NULL,
   `context_size` int(10) unsigned NOT NULL DEFAULT 0,
+  `hourly_max` smallint(5) unsigned NOT NULL DEFAULT 30,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uniq_handle` (`handle`),
   KEY `idx_app` (`app_id`),

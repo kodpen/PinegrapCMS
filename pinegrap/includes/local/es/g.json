@@ -375,6 +375,7 @@
     "GitHub repositories": "Repositorios de GitHub",
     "GitHub, the documentation, …": "GitHub, la documentación, …",
     "Give": "Donar",
+    "Give \"Wakes in an hour at most\" as a whole number from 1 to {var:1}.": "Indique \"Activaciones por hora como máximo\" con un número entero de 1 a {var:1}.",
     "Give \"{var:1}\" a letter from A to Z.": "Dé a \"{var:1}\" una letra de la A a la Z.",
     "Give \"{var:1}\" as many choices in every language as in the first, in the same order.": "Dé a \"{var:1}\" tantas opciones en cada idioma como en el primero, en el mismo orden.",
     "Give \"{var:1}\" at least two choices, split by commas.": "Dé a \"{var:1}\" al menos dos opciones, separadas por comas.",
