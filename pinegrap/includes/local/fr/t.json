@@ -4258,7 +4258,7 @@
     "The customer gets no e-mail.": "Le client ne reçoit aucun e-mail.",
     "The customer gets the box's automatic answer with a link to follow the request.": "Le client reçoit la réponse automatique du formulaire avec un lien pour suivre la demande.",
     "The customer gets the shipping e-mail.": "Le client reçoit l’e-mail d’expédition.",
-    "The customer gets these e-mails about a booking: change their words, or switch one off, in Communication, Automatic sends.": "Le client reçoit ces e-mails au sujet d’une réservation : changez leur texte, ou désactivez-en un, dans Communication, Envois automatiques.",
+    "The customer gets these e-mails about a booking: change their words, or switch one off, in Communication, Automatic sends.": "Le client reçoit ces e-mails au sujet d’une réservation : changez leur texte, ou désactivez-en un, dans Communication, Envois automatiques.",
     "The customer has been signed out for too long. Sign in again.": "Le client est déconnecté depuis trop longtemps. Reconnectez-vous.",
     "The customer has no account yet and one could not be opened: the address is longer than {var:1} characters. Open the account from the customer's contact, with a shorter address.": "Le client n’a pas encore de compte et aucun n’a pu être ouvert : l’adresse dépasse {var:1} caractères. Ouvrez le compte depuis le contact du client, avec une adresse plus courte.",
     "The customer has not confirmed this payment at their bank yet.": "Le client n’a pas encore confirmé ce paiement auprès de sa banque.",

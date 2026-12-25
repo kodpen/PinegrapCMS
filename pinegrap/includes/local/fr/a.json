@@ -3468,7 +3468,7 @@
     "A reminder is set": "Un rappel est défini",
     "A reminder is set for a time in the time zone of the app. When reminders come early or late by whole hours, the time zone is usually the cause.": "Un rappel est défini pour une heure dans le fuseau horaire de l’application. Quand les rappels arrivent en avance ou en retard d’heures entières, le fuseau horaire en est en général la cause.",
     "A reminder needs a due date.": "Un rappel a besoin d’une échéance.",
-    "A reminder of your appointment: {var:1}": "Rappel de votre rendez-vous : {var:1}",
+    "A reminder of your appointment: {var:1}": "Rappel de votre rendez-vous : {var:1}",
     "A reminder of your booking tomorrow": "Un rappel de votre réservation de demain",
     "A reminder of your own plan": "Un rappel de votre propre plan",
     "A reminder text message to the customer was queued on {var:1}.": "Un SMS de rappel au client a été mis en file le {var:1}.",
