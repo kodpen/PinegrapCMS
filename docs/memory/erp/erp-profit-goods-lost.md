@@ -13,7 +13,7 @@ description: Goods lost in Profit and loss (includes/erp/profit_goods_lost.php):
 
 ## When is a returned unit not counted?
 - While the cost of goods still holds it: the sale is in the report (its invoice stands, or "Count orders without an invoice" is on) and no return invoice took the unit back. Counted as well, its cost came off the profit twice.
-- `erp_profit_goods_lost_held()`: units taken back by return invoices cover the oldest return first, a set by its parts. The row's part names both figures; the API gives `returns_in_cogs`.
+- `erp_profit_goods_lost_held()`: units taken back by return invoices cover the oldest return first, a set by its parts. Returns received before the period are read too, for the orders something was taken back of: without them February's report gave January's unit to February's return. The row's part names both figures; the API gives `returns_in_cogs`.
 
 ## Which stock moves stay out?
 - `checkout`, `local_sale`, `marketplace`: sales. `cancel`: units back in stock. `transfer`: the units are still the shop's. `return`: read from the return itself. `erp`: documents, in the cost of goods or the purchases already, and the ERP's counts, read from the count.

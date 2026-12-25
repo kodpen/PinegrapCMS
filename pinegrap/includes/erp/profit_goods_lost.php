@@ -61,7 +61,18 @@ function erp_profit_goods_lost($from, $to, $orders)
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_goods_report.php');
 
         $lines = pg_return_goods_figures($start, true, '', $end)['lines'];
-        $lines = erp_profit_goods_lost_held($lines, erp_profit_goods_lost_sales(array_column($lines, 'order_id'), $orders));
+        $sales = erp_profit_goods_lost_sales(array_column($lines, 'order_id'), $orders);
+
+        // Return invoices take units back at any time: the returns received
+        // before the period use up their share first.
+        $taken_of = array_keys(array_intersect($sales['sales'], array_keys($sales['taken'])));
+        $earlier = array();
+
+        foreach (array_chunk($taken_of, 500) as $chunk) {
+            $earlier = array_merge($earlier, pg_return_goods_figures(0, true, 'orders.id IN (' . implode(',', $chunk) . ')', $start - 1)['lines']);
+        }
+
+        $lines = array_slice(erp_profit_goods_lost_held(array_merge($earlier, $lines), $sales), count($earlier));
 
         if (function_exists('erp_stock_counts_ready') && erp_stock_counts_ready()) {
             foreach ((array) db_items("SELECT id, applied_at FROM erp_stock_counts
@@ -143,17 +154,20 @@ function erp_profit_goods_lost_sales(array $order_ids, $orders)
  * The lost lines of the returns with the units whose cost still stands in the
  * cost of goods sold (held): the sale is in the report and its return
  * invoices took fewer units of the product back. The oldest return is covered
- * first. Pure.
+ * first, so the lines of returns before the period come with them. Pure.
  *
- * @param array $lines pg_return_goods_fold()'s lines, oldest first
+ * @param array $lines pg_return_goods_fold()'s lines, a list
  * @param array $sales erp_profit_goods_lost_sales()
  * @return array the lines, held on each
  */
 function erp_profit_goods_lost_held(array $lines, array $sales)
 {
     $left = $sales['taken'];
+    $order = array_column($lines, 'received_at');
+    asort($order);
 
-    foreach ($lines as $key => $line) {
+    foreach (array_keys($order) as $key) {
+        $line = $lines[$key];
         $sale = $sales['sales'][$line['order_id']] ?? null;
         $free = ($sale === null) ? $line['units'] : min($line['units'], max(0, $left[$sale][$line['product_id']] ?? 0));
 

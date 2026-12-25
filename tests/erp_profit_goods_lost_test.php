@@ -183,4 +183,46 @@ function test_erp_profit_goods_lost_covers_the_oldest_first()
 		array('sales' => array(9 => 4), 'taken' => array(4 => array(1 => 3))));
 
 	pg_assert_same(array(0, 1, 0), array_column($held, 'held'), 'a sale outside the report holds nothing');
+
+	$held = erp_profit_goods_lost_held(array(array('received_at' => 20) + $line, array('received_at' => 10) + $line), array('sales' => array(9 => 4), 'taken' => array(4 => array(1 => 2))));
+	pg_assert_same(array(2, 0), array_column($held, 'held'), 'older by the day received, wherever the line stands');
+}
+
+// Two returns of one sale: the return invoice took the older one's unit back.
+// A period that starts after it reads the later unit as a longer one does.
+function test_erp_profit_goods_lost_knows_the_returns_before_the_period()
+{
+	$shop = array(
+		'orders' => array(array('id' => 1, 'order_number' => 101, 'order_date' => erp_profit_goods_lost_test_time('2026-01-02'), 'total' => 30000, 'erp_invoice_id' => 21)),
+		'order_items' => array(array('id' => 11, 'order_id' => 1, 'product_id' => 1, 'quantity' => 3, 'price' => 10000)),
+		'order_returns' => array(
+			array('id' => 5, 'order_id' => 1, 'received_at' => erp_profit_goods_lost_test_time('2026-01-10')),
+			array('id' => 6, 'order_id' => 1, 'received_at' => erp_profit_goods_lost_test_time('2026-02-10')),
+		),
+		'order_return_items' => array(
+			array('id' => 7, 'return_id' => 5, 'order_item_id' => 11, 'quantity' => 1, 'fit_quantity' => 0),
+			array('id' => 8, 'return_id' => 6, 'order_item_id' => 11, 'quantity' => 1, 'fit_quantity' => 0),
+		),
+		'erp_invoices' => array(
+			array('id' => 21, 'issue_date' => '2026-01-03', 'currency' => 'EUR', 'grand_total' => 30000, 'grand_total_base' => 30000),
+			array('id' => 22, 'doc_type' => 'return', 'parent_invoice_id' => 21, 'issue_date' => '2026-01-12', 'currency' => 'EUR', 'grand_total' => 10000, 'grand_total_base' => 10000),
+		),
+		'erp_invoice_items' => array(
+			array('id' => 31, 'invoice_id' => 21, 'product_id' => 1, 'quantity' => 3, 'line_total' => 30000),
+			array('id' => 32, 'invoice_id' => 22, 'product_id' => 1, 'quantity' => 1, 'line_total' => 10000, 'parent_line_id' => 31),
+		),
+	);
+
+	foreach (array('2026-01-01' => 6000, '2026-02-01' => 0) as $from => $lost) {
+		$figures = erp_profit_goods_lost_test_shop(array('lost' => array($from, '2026-02-28')) + $shop);
+
+		if ($figures === null) {
+			return;
+		}
+
+		$report = $figures['lost']['invoices'];
+		pg_assert_same(array($lost, 0), array($report['totals']['goods_lost'], $report['months']['2026-02']['goods_lost']), 'from ' . $from);
+		pg_assert_same(6000, $report['parts']['returns']['held'], 'the later unit stays in the cost of goods, from ' . $from);
+		pg_assert_same($figures['returns_screen'], $report['parts']['returns']['unfit'], 'Returns of the same days, from ' . $from);
+	}
 }
