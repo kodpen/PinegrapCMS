@@ -1796,8 +1796,8 @@ function pg_sw_filter_form_fields($custom_form_page_id)
 //
 // "Is (not) equal to" an option of a choice field takes the values the
 // option had before it was renamed too (pg_cf_option_answers()). An address
-// value written as one of them stands in `params` and `labels` as the option
-// is called today; on a field for office use only it stays as asked, so the
+// value written as one of them stands in `params` as the option is called
+// today; on a field for office use only it stays as asked, so the
 // address tells no name it was not given.
 //
 // Returns the SQL to add to the listing's WHERE, the standard fields it
@@ -2383,15 +2383,13 @@ function pg_sw_form_list_field_order($alias, $field_id, $type, $multiple, $colle
 }
 
 // The earlier values of a field's renamed options, for the order by it
-// (pg_cf_option_earlier()); empty for a field without one.
-function pg_sw_list_sort_earlier($custom_form_page_id, $field_id)
+// (pg_cf_option_earlier()); empty for a field without one. $field: a
+// form_fields row (type, rules). Pure.
+function pg_sw_list_sort_earlier($field)
 {
-    foreach (pg_sw_filter_form_fields($custom_form_page_id) as $field) {
-        if ((int)$field['id'] !== (int)$field_id || empty($field['rules'])) continue;
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_option_answers.php');
-        return pg_cf_option_earlier($field);
-    }
-    return array();
+    if (strpos((string)($field['rules'] ?? ''), '"earlier"') === false) return array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_option_answers.php');
+    return pg_cf_option_earlier($field);
 }
 
 // The value conditions of a record widget's tree on a renamed option, each
@@ -2541,7 +2539,8 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
         );
         if ($counter !== null) return $counter ? $counter : null;
         $row = db_item(
-            "SELECT id, type, multiple" . (pg_coll_ready() ? ", collection_kind" : ", '' AS collection_kind") . "
+            "SELECT id, type, multiple" . (pg_coll_ready() ? ", collection_kind" : ", '' AS collection_kind")
+             . (pg_schema_has('form_fields', 'rules') ? ", rules" : "") . "
              FROM form_fields
              WHERE page_id = '" . e($custom_form_page_id) . "'
                AND name = '" . e($field) . "'
@@ -2550,7 +2549,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
         $fid = $row ? (int)$row['id'] : 0;
         if ($fid <= 0) return null;
         return pg_sw_form_list_field_order($alias, $fid, (string)$row['type'], $row['multiple'], (string)$row['collection_kind'], $direction,
-            pg_sw_list_sort_reference($custom_form_page_id, $fid, $row['collection_kind']), pg_sw_list_sort_earlier($custom_form_page_id, $fid));
+            pg_sw_list_sort_reference($custom_form_page_id, $fid, $row['collection_kind']), pg_sw_list_sort_earlier($row));
     };
 
     $order_join   = '';
@@ -6968,7 +6967,10 @@ function pg_sw_feed_record_pictures($form_id, $field_ids, $site)
 // the option is called today.
 function pg_sw_category_values_today($form_page_id, $field_id, $values)
 {
-    $earlier = pg_sw_list_sort_earlier($form_page_id, $field_id);
+    $earlier = array();
+    foreach (pg_sw_filter_form_fields($form_page_id) as $field) {
+        if ((int)$field['id'] === (int)$field_id) $earlier = pg_cf_option_earlier($field);
+    }
     return $earlier ? array_map(function ($value) use ($earlier) {
         return $earlier[(string)$value] ?? $value;
     }, (array)$values) : $values;

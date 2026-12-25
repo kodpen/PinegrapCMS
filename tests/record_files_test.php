@@ -671,7 +671,7 @@ function test_record_files_calls_only_its_contract()
 		}
 	}
 	$allowed = array('escape', 'check_view_access', 'get_access_control_type', 'pg_auth_column_exists', 'initialize_timezone', 'pg_site_datetime_sql', 'pg_form_payment_ended_sql',
-		'pg_duration_unit', 'pg_duration_filter_sql');
+		'pg_duration_unit', 'pg_duration_filter_sql', 'pg_cf_option_answers', 'pg_cf_option_answers_sql');
 	$foreign = array();
 	foreach (array_keys($calls) as $name) {
 		if (isset($own[$name]) || in_array($name, $allowed, true)) {

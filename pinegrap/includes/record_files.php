@@ -68,7 +68,8 @@
  * includes/fn/site_time_sql.php (which needs nothing else and is loaded where
  * it is used), the pure functions of includes/fn/duration_field.php (the
  * same), pg_form_payment_ended_sql() of includes/fn/form_payments.php (the
- * same), and PHP itself. Queries go
+ * same), pg_cf_option_answers() and pg_cf_option_answers_sql() of
+ * includes/fn/form_option_answers.php (the same), and PHP itself. Queries go
  * through pg_record_file_rows(), which answers a failed query with no rows,
  * so a database without the visual editor's tables keeps the file closed
  * instead of ending the request.
