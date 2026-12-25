@@ -26,8 +26,9 @@
  * what a closed screen left. At the end one locked decision says what was
  * done; what is still running shows its progress on the card.
  *
- * A bulk change may also make new records (action create: products, and
- * tasks and plan items, whose cards are in bulk_work.php):
+ * A bulk change may also make new records (action create: products, variant
+ * products, whose rows are in bulk_variant_sets.php, and tasks and plan
+ * items, whose cards are in bulk_work.php):
  * its rows are the fields of each, checked as a single create is, and each
  * row's place is saved before it is written, so a slice that dies half way
  * never makes the same record twice when it is carried on.
@@ -47,6 +48,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_placeholder.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_pictures.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_variant_sets.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk_work.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_product_pictures.php');
 
@@ -161,7 +163,7 @@ function ws_bulk_operations()
  */
 function ws_bulk_create_types()
 {
-    return array('product', 'task', 'plan_item');
+    return array('product', 'variant_set', 'task', 'plan_item');
 }
 
 /**
@@ -189,6 +191,10 @@ function ws_bulk_create_rows($type, $rows, $definition = null)
 
     if (!is_array($rows) || empty($rows) || (array_values($rows) !== $rows)) {
         return $fail(lang('rows is a list of objects of field => value, one for each new record.'));
+    }
+
+    if (((string) $type === 'variant_set') && (count($rows) > WS_BULK_SETS_MAX)) {
+        return $fail(lang(array('string' => 'One card takes at most {var:1} rows. Propose them in parts.', 'vars' => WS_BULK_SETS_MAX)));
     }
 
     if (count($rows) > WS_BULK_CREATE_MAX) {
@@ -318,6 +324,10 @@ function ws_bulk_create_fields($values)
  */
 function ws_bulk_match($spec, $viewer = null)
 {
+    if (ws_bulk_sets_is($spec)) {
+        return array('ids' => ws_bulk_sets_order((array) $spec['rows']), 'total' => count((array) $spec['rows']));
+    }
+
     // New records: the rows' places.
     if (($spec['action'] ?? '') === 'create') {
         $count = count((array) ($spec['rows'] ?? array()));
@@ -428,7 +438,14 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
     $types = ws_change_types();
     $type = (string) ($bulk['type'] ?? '');
 
-    if (!in_array($type, ws_bulk_types(), true) || !isset($types[$type])) {
+    $create = ((string) ($bulk['action'] ?? '') === 'create');
+
+    // Variant sets are made in bulk and not changed in bulk.
+    if (($type === 'variant_set') && !$create) {
+        return $fail(lang('Many variant sets are only made at once (action create); change a set that is there with a change of its own.'));
+    }
+
+    if (!isset($types[$type]) || (!in_array($type, ws_bulk_types(), true) && !($create && in_array($type, ws_bulk_create_types(), true)))) {
         return $fail(lang(array('string' => 'A bulk change reaches one of: {var:1}.', 'vars' => implode(', ', ws_bulk_types()))));
     }
 
@@ -451,7 +468,7 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
         return ws_bulk_work_input($asker, array('type' => $type, 'action' => (string) ($bulk['action'] ?? 'update')) + $bulk, $for_proposal);
     }
 
-    // New records (products only): the rows are checked as a single create.
+    // New products and variant products: the rows are checked as a single create.
     if ($action === 'create') {
         return ws_bulk_create_input($asker, $type, $bulk['rows'] ?? null);
     }
@@ -782,7 +799,7 @@ function ws_bulk_create_input($asker, $type, $rows)
         }
     }
 
-    $clash = ws_bulk_create_variants($checked['rows']);
+    $clash = ($type === 'variant_set') ? ws_bulk_sets_clash($checked['rows']) : ws_bulk_create_variants($checked['rows']);
 
     if ($clash !== '') {
         return array('ok' => false, 'error' => $clash, 'spec' => null, 'matched' => 0, 'sample' => array());
@@ -949,6 +966,10 @@ function ws_bulk_sample($asker, $spec, $ids)
     $field = ($spec['action'] === 'update') ? ws_change_field($types[$spec['type']], $spec['field']) : null;
     $out = array();
 
+    if (ws_bulk_sets_is($spec)) {
+        return ws_bulk_sets_sample((array) ($spec['rows'] ?? array()));
+    }
+
     // New products: the first rows, each of the two names under its label.
     if ($spec['action'] === 'create') {
         foreach (array_slice((array) ($spec['rows'] ?? array()), 0, WS_BULK_ROWS) as $values) {
@@ -1041,7 +1062,7 @@ function ws_bulk_summary($spec, $count, $values = false)
 
     if ($spec['action'] === 'create') {
         $on_sale = count(array_filter((array) ($spec['rows'] ?? array()), function ($row) use ($spec) {
-            return ws_pr_goes_on_sale($spec['type'], 'create', (array) $row);
+            return ws_bulk_sets_is($spec) ? !empty($row['enabled']) : ws_pr_goes_on_sale($spec['type'], 'create', (array) $row);
         }));
 
         return ($on_sale > 0)
@@ -1128,8 +1149,9 @@ function ws_bulk_present($row)
     return array(
         'summary'  => isset($spec['type']) ? ws_bulk_summary($spec + array('fields' => array(), 'only_empty' => '', 'scope' => 'all'), (int) ($state['matched'] ?? $total), true) : '',
         'total'    => $total,
-        // A card of pictures holds every row, the ones past the first folded.
-        'sample'   => ws_bulk_pictures_is($spec) ? $rows : array_slice($rows, 0, WS_BULK_SAMPLE),
+        // A card of pictures or of variant sets holds every row, the ones
+        // past the first folded.
+        'sample'   => (ws_bulk_pictures_is($spec) || ws_bulk_sets_is($spec)) ? $rows : array_slice($rows, 0, WS_BULK_SAMPLE),
         'rows'     => $rows,
         'progress' => isset($state['ids']) ? array(
             'done'    => (int) ($state['done'] ?? 0),
@@ -1252,6 +1274,7 @@ function ws_bulk_step($change_id)
 
     $type = $spec['type'];
     $step = (($spec['action'] === 'create') || ws_bulk_work_is($spec)) ? WS_BULK_CREATE_STEP : (($spec['operation'] === 'generate') ? WS_BULK_AI_STEP : WS_BULK_STEP);
+    $step = ws_bulk_sets_is($spec) ? WS_BULK_SETS_STEP : $step;
     $slice = array_slice($state['ids'], (int) $state['pos'], $step);
     $generated = array();
 
@@ -1477,7 +1500,8 @@ function ws_bulk_create_row($viewer, $change_id, $spec, &$state, $index)
     $row = (array) ($spec['rows'][$index] ?? array());
     $values = ws_bulk_create_fields($row);
     $placeholder = null;
-    $where = lang(array('string' => 'row {var:1}', 'vars' => $index + 1)) . ': ';
+    // A set's row on the card is headed by its name.
+    $where = (ws_bulk_sets_is($spec) ? pg_catalog_variant_set_name($values) : lang(array('string' => 'row {var:1}', 'vars' => $index + 1))) . ': ';
 
     if (empty($values) || !ws_change_allowed($viewer, $type, 0)) {
         $state['skipped']++;
@@ -1783,7 +1807,8 @@ function ws_bulk_guide($asker)
         . (in_array('mail_state', $kinds, true) ? 'E-mail conversations (mail_state) take only scope ids with the ids list_mail gave, at most ' . WS_AI_MAIL_BULK_MAX . ', operation set and field status (open, waiting, closed; closed is also "needs no answer") or holder (me, none or a user id). ' : '')
         . 'only_empty names a text field the records must have empty ("fill in the missing ones"). round whole rounds money to whole units. '
         . (ws_bulk_delete_allowed() ? 'action delete deletes the records reached (they go to the Recycle Bin where there is one). ' : 'Deleting in bulk is switched off on this site: do not propose it, say an administrator can allow it under Site Settings › Assistants and agents › Bulk changes. ')
-        . (in_array('product', $kinds, true) ? 'To make many new products at once (a list in the request, or products written from a description), call propose_bulk_change once with type product, action create and rows: a JSON list of at most ' . WS_BULK_CREATE_MAX . ' objects of the fields a new product takes, each with a name (its Product ID / SKU, unique) and usually short_description (its Product Name, which customers see) and price in minor units; a row takes images as one new product does, or placeholder: true in place of images, a plain tile with the product\'s name drawn by the site as the row is made; when no picture is named, offer the choice in your answer (no pictures, files already on the site, or placeholders) and add none on your own; a row filed into a variant set with group_ids takes options, one of each attribute the set varies on, as no other row and no product of the set has; they are made off sale unless a row sets enabled. More than that goes through the product import, so say so. ' : '')
+        . (in_array('product', $kinds, true) ? 'To make many new products at once (a list in the request, or products written from a description), call propose_bulk_change once with type product, action create and rows: a JSON list of at most ' . WS_BULK_CREATE_MAX . ' objects of the fields a new product takes, each with a name (its Product ID / SKU, unique) and usually short_description (its Product Name, which customers see) and price in minor units; a row takes images as one new product does, or placeholder: true in place of images, a plain tile with the product\'s name drawn by the site as the row is made; when no picture is named, offer the choice in your answer (no pictures, files already on the site, or placeholders) and add none on your own; a row filed into a variant set with group_ids takes options, one of each attribute the set varies on, as no other row and no product of the set has; they are made off sale unless a row sets enabled. More than that goes through the product import, so say so. '
+            . 'To make several variant products at once, call it once with type variant_set, action create and rows: a JSON list of at most ' . WS_BULK_SETS_MAX . ' objects of the fields a new variant_set takes (name, axes, variants, price, price_rules, parent_name and the shared fields), one per variant product; no name, SKU or barcode twice on the card. One of them alone is a propose_change. ' : '')
         . 'The person who asked sees how many records it reaches and applies it with one click.';
 }
 
