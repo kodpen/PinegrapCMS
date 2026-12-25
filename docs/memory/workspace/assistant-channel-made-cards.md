@@ -14,5 +14,16 @@ description: A picture, video or document an assistant makes in a channel: the f
 
 ## What does a video the server cannot make say?
 - The asker's open tab draws it. Everybody else reads that it is being drawn by the asker's screen and appears here when that is done; the asker reads to keep a panel tab open.
+- A request whose only thing so far is a waiting video has no work file: `ws_ai_made_map()` reads the asker's list of pieces too. A deleted answer, a lost right or a closed channel ends the piece at the keep (`ws_ai_made_may_keep()`), and nothing is saved.
+
+## Where is it in the code?
+- `includes/workspace/assistant_channel_cards.php`; the message carries `made`, `messageNode()` draws it with `pgAssistantCards.made()`. `ws_ai_made_script()` prints the script for readers who may not use the assistants: the panel's header does not.
+- The asker's tab asks `assistant_channel_sync` while something waits, and `assistant_channel_again` starts "Draw again" (one request on a double press).
+
+## Who else reads it?
+- A guest of the channel, on the guest page: the files through the page's own address (`?file=<message>&made=<file>`), a document as a box that unfolds, no button.
+- The Site API's workspace message: `made` (kind, file_id, name, url, text, pending).
+- Not the channel's Files tab, which lists messages with an attached file: the files are in the channel's folder in Files. A notice and an e-mail carry the answer's words alone.
+- "Send to channel" is left out for a picture and a video; a document keeps it. Claude makes no video anywhere (`../api/api-makes-media.md`).
 
 Related: assistant-windows-list.md, assistant-picture-card.md, assistant-background-pieces.md, ../plans/assistant-windows-same-tools.md

@@ -437,6 +437,7 @@ function ws_openapi_objects()
         'WorkspaceMessageSender'    => 'ws_api_message_sender_schema',
         'WorkspaceMessageFeedback'  => 'ws_api_message_feedback_schema',
         'WorkspaceMessageHighlight' => 'ws_api_message_highlight_schema',
+        'WorkspaceMessageMade' => 'ws_api_message_made_schema',
         'WorkspaceMessageVia'       => 'ws_api_message_via_schema',
         'WorkspaceMessageLinkPreview' => 'ws_api_message_link_preview_schema',
         'WorkspaceMessageFile'      => 'ws_api_message_file_schema',

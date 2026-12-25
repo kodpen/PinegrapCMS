@@ -1474,7 +1474,7 @@ function ws_screen_assets($viewer, $mode, $extra = array())
     if ($mode === 'record') {
         // "Convert to text" under a voice message (pg_voice_text.js), small
         // enough to come with the page rather than with the loader.
-        return $output . pg_js_bundle_tags('assets/js/pg_voice_text.min.js')
+        return $output . pg_js_bundle_tags('assets/js/pg_voice_text.min.js') . ws_ai_made_script()
             . ws_record_loader(pg_js_bundle_urls('assets/js/workspace.min.js'), get_date_picker_format() . pg_fields_script_tags());
     }
 
@@ -1498,6 +1498,11 @@ function ws_screen_assets($viewer, $mode, $extra = array())
     // "Convert to text" under a voice message (pg_voice_text.js), which the
     // player in workspace.min.js asks for.
     $output .= pg_js_bundle_tags('assets/js/pg_voice_text.min.js');
+
+    // The cards of what an assistant's answer made, for every reader.
+    if ($mode === 'channels') {
+        $output .= ws_ai_made_script();
+    }
 
     $output .= pg_js_bundle_tags('assets/js/workspace.min.js');
 

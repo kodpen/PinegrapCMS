@@ -395,7 +395,9 @@ function test_assistant_windows_claude()
 		// ws_api_claude_talk_request() refuses the Studio, a note and a task.
 		if (strpos($sources[$id], 'ws_api_claude_talk_request(') !== false) {
 			$open_canvas = strpos($sources[$id], "'not_canvas'") !== false;
-			pg_assert_same($open_canvas ? array('canvas') : array('talk', 'canvas'), $route['kinds'], $id . ' is served in these windows');
+			// Its last argument lets a channel's request through.
+			$in_talk = (preg_match("/ws_api_claude_talk_request\\([^;]*, true\\);/", $sources[$id]) === 1) ? array('talk', 'canvas', 'channel') : array('talk', 'canvas');
+			pg_assert_same($open_canvas ? array('canvas') : $in_talk, $route['kinds'], $id . ' is served in these windows');
 		}
 	}
 }

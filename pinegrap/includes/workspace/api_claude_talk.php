@@ -155,7 +155,7 @@ function ws_claude_talk_tools_told($request_id)
 function ws_api_claude_document($params)
 {
     $viewer = ws_api_claude_guard('workspace.claude.requests.document');
-    $talk = ws_api_claude_talk_request($viewer, $params['id'], lang('A document is written this way only for a request of a talk with an assistant.'));
+    $talk = ws_api_claude_talk_request($viewer, $params['id'], lang('A document is written this way only for a request of a channel or of a talk with an assistant.'), true);
     $row = $talk['row'];
     $args = array('title' => (string) ($params['title'] ?? ''), 'text' => (string) ($params['text'] ?? ''));
     $document = ws_talk_document_clean($args);

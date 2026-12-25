@@ -414,7 +414,7 @@ function ws_talk_download($viewer, $request)
         $message = ws_message((int) ($request['message_id'] ?? 0));
         $channel = $message ? ws_channel((int) $message['channel_id']) : null;
 
-        if (!$channel || ((int) $message['deleted_at'] > 0) || !ws_channel_is_assistant_talk($channel) || !ws_can_read_channel($viewer, $channel)) {
+        if (!$channel || ((int) $message['deleted_at'] > 0) || !ws_can_read_channel($viewer, $channel)) {
             return $refused;
         }
 

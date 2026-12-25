@@ -6157,22 +6157,23 @@ function ws_ai_tool_run($row, &$state, $name, $args)
         return $found;
     }
 
-    // make_video in a talk starts a video drawn in the background
-    // (assistant_talk_pieces.php).
-    if (($name === 'make_video') && ((int) ($row['channel_id'] ?? 0) > 0) && ws_channel_is_assistant_talk(ws_channel((int) $row['channel_id']))) {
+    // make_video in a talk or a channel starts a video drawn in the
+    // background (assistant_talk_pieces.php).
+    if (($name === 'make_video') && ((int) ($row['channel_id'] ?? 0) > 0)) {
         return ws_talk_video_make($asker, $row, (array) $args);
     }
 
-    // write_document in a talk keeps the document for the answer's card
+    // write_document in a talk or a channel keeps the document for the
+    // answer's card
     // (assistant_talk_results.php).
     if (($name === 'write_document') && ((int) ($row['channel_id'] ?? 0) > 0)) {
         return ws_talk_document_write($row, (array) $args);
     }
 
-    // draw_picture asked in a talk, not for a Studio page, draws into the
-    // talk's own folder (assistant_talk_picture.php).
+    // draw_picture asked in a talk or a channel, not for a Studio page,
+    // draws into its own folder (assistant_talk_picture.php).
     if (($name === 'draw_picture') && !(((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row))
-        && ((int) ($row['channel_id'] ?? 0) > 0) && ws_channel_is_assistant_talk(ws_channel((int) $row['channel_id']))) {
+        && ((int) ($row['channel_id'] ?? 0) > 0)) {
         return ws_talk_picture_draw($asker, $row, (array) $args);
     }
 

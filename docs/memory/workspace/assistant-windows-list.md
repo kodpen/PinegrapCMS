@@ -16,7 +16,7 @@ description: The one list of the windows a person asks an assistant in and the t
 ## How is a missing ability written?
 - `ws_assistant_abilities()` sorts every tool into an ability. A kind lists only what it lacks: `left_out: <reason>` where the window has nothing for it, `owed: <reason>` where a person misses it.
 - Left out: the look at the screen and the open canvas where none is behind the window; the person's own plans, a message to Kodpen and the talk's earlier lines outside their own talk, because others read the answer there.
-- Owed: in the Studio, the reading tools, find_screen and every proposal; in a channel, a picture, a video and a document; in a task and a note, the proposals, the page and canvas tools (a note also propose_change).
+- Owed: in the Studio, the reading tools, find_screen and every proposal; in a task and a note, the proposals, the page and canvas tools (a note also propose_change).
 
 ## What does the test find?
 - A new place of `ws_talk_place_origins()`, a new function that writes into `ws_ai_requests`, a new tool, and a window that is given more or less than its lines say.

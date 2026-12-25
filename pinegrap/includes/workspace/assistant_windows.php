@@ -166,7 +166,7 @@ function ws_assistant_window_kinds()
             'video'        => 'owed: a video of a canvas cannot be made from here',
             'document'     => 'owed: a document cannot be written as a card from here',
         ),
-        'channel' => $others + $making + array(
+        'channel' => $others + array(
             'page_start'   => 'left_out: the page tools themselves are here',
         ),
         'task'    => $one,
@@ -225,13 +225,13 @@ function ws_assistant_claude_routes()
         'workspace.claude.requests.talk.card'     => array('ability' => 'talk_read', 'kinds' => array('talk', 'canvas', 'studio')),
         'workspace.claude.requests.screen'        => array('ability' => 'screen_look', 'kinds' => array('talk', 'canvas', 'studio')),
         'workspace.claude.requests.page_design'   => array('ability' => 'page_start', 'kinds' => $talk),
-        'workspace.claude.requests.picture'       => array('ability' => 'picture', 'kinds' => array('talk', 'canvas', 'studio')),
+        'workspace.claude.requests.picture'       => array('ability' => 'picture', 'kinds' => array('talk', 'canvas', 'studio', 'channel')),
         'workspace.claude.requests.canvas'        => array('ability' => 'canvas', 'kinds' => $talk),
         'workspace.claude.requests.canvas_steps'  => array('ability' => 'open_canvas', 'kinds' => array('canvas')),
         'workspace.claude.requests.canvas_picture' => array('ability' => 'open_canvas', 'kinds' => array('canvas')),
         'workspace.claude.requests.canvas_photos' => array('ability' => 'photos', 'kinds' => $talk),
         'workspace.claude.requests.work'          => array('ability' => '', 'kinds' => $talk),
-        'workspace.claude.requests.document'      => array('ability' => 'document', 'kinds' => $talk),
+        'workspace.claude.requests.document'      => array('ability' => 'document', 'kinds' => array('talk', 'canvas', 'channel')),
         'workspace.claude.requests.feedback'      => array('ability' => 'feedback', 'kinds' => $talk),
     );
 }

@@ -5,7 +5,7 @@ description: A talk's pieces drawn in the background (AC6): make_video, the serv
 
 ## Who draws a piece?
 - Owner (2026-12-14, `workflow/decisions-made-product-234.md`): the server where the host can, else an open panel tab in the background, pictures and videos alike.
-- `includes/workspace/assistant_talk_pieces.php`. A piece is a talk's picture the server left pending (`assistant-picture-card.md`) or a video from `make_video`. `ws_talk_piece_way()`: a video goes to the server only when Imagick draws its every part (`pg_image_draw_film()`), ffmpeg makes its format, its frames fit and its sounds are read on disk; anything else, and every pending picture, is a tab's.
+- `includes/workspace/assistant_talk_pieces.php`. A piece is a picture the server left pending (`assistant-picture-card.md`) or a video from `make_video`. `ws_talk_piece_way()`: a video goes to the server only when Imagick draws its every part (`pg_image_draw_film()`), ffmpeg makes its format, its frames fit and its sounds are read on disk; anything else, and every pending picture, is a tab's.
 - As a translated video (`core/picture-text-animation-video.md`): the server paints PNG frames and joins them with `pg_ffmpeg_video()`; a tab, the Save animation's renderer.
 
 ## What is make_video?

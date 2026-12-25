@@ -524,6 +524,26 @@
             bubble.appendChild(drawPage(message));
         }
 
+        // What an agent's answer made: its pictures and videos as files, a
+        // document to unfold, what is still being drawn.
+        if (message.made) {
+            message.made.files.forEach(function (file) {
+                bubble.appendChild(drawFile(file));
+            });
+            message.made.documents.forEach(function (one) {
+                var fold = el('details', 'pg-guest-doc');
+                var words = el('div', 'pg-guest-body');
+
+                fold.appendChild(el('summary', '', one.title));
+                words.innerHTML = one.html;
+                fold.appendChild(words);
+                bubble.appendChild(fold);
+            });
+            message.made.lines.forEach(function (line) {
+                bubble.appendChild(el('div', 'pg-guest-made-line', line));
+            });
+        }
+
         var actions = el('div', 'pg-guest-actions');
 
         // Reading only: the emoji are shown, nothing is offered.
