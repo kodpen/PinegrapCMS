@@ -5,8 +5,8 @@ module: drawing_3d
 ---
 
 ## What is it?
-- The one place that calls `/3d`: `includes/fn/drawing_3d.php`. A recipe goes out, a picture comes back, as `photo-route.md` does for photos. Nothing draws with it by itself.
-- Not `pg_vendor_api_request()`, which names the site: a call carries the licence key (`Authorization: Bearer`), `User-Agent: Pinegrap/<version>` and an order's recipe.
+- The one place that calls `/3d`: `includes/fn/drawing_3d.php`. Nothing draws with it by itself.
+- Not `pg_vendor_api_request()`, which names the site: a call carries the licence key (`Authorization: Bearer`), the site mark (`X-Pinegrap-Install`), `User-Agent: Pinegrap/<version>` and an order's recipe.
 
 ## When is 3D offered?
 - `pg_drawing_3d_offered()`: a licence key, no demo site, the kept status says `enabled`, and the `connect_apps` row `drawing_3d` is not `enabled` 0 (no row: on). It asks nobody. While it says no, every function answers `off` and asks nothing.
@@ -22,15 +22,15 @@ module: drawing_3d
 
 ## What does it settle by itself?
 - A call cut off after it went out is sent once more with the same id. A busy wait of 10 seconds or less is waited out once, never for a turn or a loop.
-- `failed` or `stopped`: taken away and sent once more, then told. `missing` with the order still kept: sent again. After `_stop()` nothing is kept, so a question does not draw it anew.
+- `failed` or `stopped`: taken away and sent once more, then told; any 200 or 202 to `/delete` is a yes. `missing` (404 `drawing_not_found` or `not_found`) with the order still kept: sent again. After `_stop()` nothing is kept, so a question does not draw it anew.
 - Waits: `away_until` (no answer, a 404 of the address) holds every call; `draw_until` (503 `drawing_away`) holds orders and reads, not the catalogue; `used_until` holds only the number that is used up (draft, final or long); `busy_until` holds orders.
 
 ## What is kept?
 - `data/cache/drawing_3d/`: `state.json`, `catalogue.json` (a day, then its ETag), `things/`, `examples/` (30 days), `{id}.json` and `{id}.jpg` (two days).
-- The site mark: 32 random hex in the `config_text` row `drawing_3d` (JSON, field `site`; other settings of the feature go beside it). It is made at the first call and not sent: `pg_drawing_3d_options()` is given it and is the one place to add its field.
+- The site mark: 32 random hex in the `config_text` row `drawing_3d` (JSON, field `site`; other settings of the feature go beside it). Made at the first call, sent with every one (`pg_drawing_3d_options()`); a site that cannot keep one calls nothing. The Privacy centre names it as a random installation id.
 
 ## How is it tried without the address?
-- `php tools/drawing_3d_stand_in.php` on 127.0.0.1 prints the two `data/config.php` lines; `--slow=<seconds>`, `--away`, `--off`, `--used`, `--refuse`. It takes any well-formed licence key. A loop's MP4 is a stub that does not play. One call at a time: a waiting one holds the next.
-- `tests/drawing_3d_test.php` uses its answers without a socket; recorded answers: `tests/fixtures/drawing_3d/answers.json`.
+- `php tools/drawing_3d_stand_in.php` on 127.0.0.1 prints the two `data/config.php` lines; `--slow=<seconds>`, `--away`, `--off`, `--used`, `--site-used`, `--refuse`. It takes any well-formed licence key and mark, and answers 422 without the mark. A loop's MP4 is a stub that does not play. One call at a time: a waiting one holds the next.
+- `tests/drawing_3d_test.php` uses its answers without a socket; recorded answers: `tests/fixtures/drawing_3d/answers.json` (its `about` names those not recorded; the 422's code is a stand-in).
 
-Related: docs/memory/platform/photo-route.md, docs/memory/platform/vendor-api-client.md, docs/memory/plans/canvas-3d-drawings.md
+Related: docs/memory/platform/drawing-3d-refusals.md, docs/memory/platform/photo-route.md, docs/memory/platform/vendor-api-client.md, docs/memory/plans/canvas-3d-drawings.md

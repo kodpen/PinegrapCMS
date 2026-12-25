@@ -91,6 +91,9 @@ function get_order_form($properties) {
     // preorder_label: "Pre-order, ships from <date>", '' when none runs.
     $products = pg_preorder_label_rows($products);
 
+    // No picture whose file was deleted, asked once for the form.
+    $products = pg_shop_rows_pictures($products);
+
     if ($layout_type == 'system') {
         
         // set $shippable_products to false until we determine that there is at least one shippable product

@@ -226,6 +226,12 @@ if (!$already_complete && (mysqli_num_rows($result) > 0)) {
     
     foreach ($email_recipients as $email_recipient) {
 
+        // Taken by a job run meanwhile, or the campaign was stopped: this
+        // recipient is no longer this window's to send.
+        if (($claim_token !== null) && !pg_email_campaign_claim_renew($email_recipient['id'], $claim_token)) {
+            continue;
+        }
+
         // A commercial recipient who opted out since the campaign was created
         // (globally, or from the campaign's own lists) is dropped, as in the
         // job (pg_email_campaign_recipient_opted_out()).

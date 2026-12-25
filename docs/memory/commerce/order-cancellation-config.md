@@ -26,7 +26,7 @@ description: The customer's cancel switch on Site Settings, the other cancel def
 - Never for a marketplace order (`orders.type` `marketplace`, `pg_order_cancellation_mails_customer()`), whichever path cancels it (panel, bulk, API, Workspace, marketplace sync): the marketplace tells its own buyer and the address is its relay (PR #1459, `marketplace-order-status-sync.md`).
 
 ## When is the money given back automatically? (opt-in)
-- When `ECOMMERCE_ORDER_CANCEL_AUTO_REFUND` is true (or the caller forces it): the payment method's driver voids the payment (`pg_payment_call(…, 'cancel', …)`) and the result is written to `orders.refund_status` (`commerce/payment-refunds.md`).
+- When `ECOMMERCE_ORDER_CANCEL_AUTO_REFUND` is true (or the caller forces it): the payment method's driver voids the payment (`pg_payment_call(…, 'cancel', …)`) and the result is written to `orders.refund_status` (`commerce/payment-refunds.md`). Not for a customer's own cancel that rests on something gone (docs/memory/commerce/customer-cancel-nothing-given.md).
 - A failed cancel does NOT roll back the cancellation: it is logged and the operator refunds manually.
 - Tried only when the order's driver can cancel (`pg_payment_cancel_driver()`: the driver that took the payment, `payment-provider-of-order.md`; `Pay With Iyzico` → its own) AND `transaction_id` is set AND `total > 0`.
 

@@ -31,8 +31,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_recipients.php');
 define('PG_CAMPAIGN_PICK_CHUNK', 500);
 define('PG_CAMPAIGN_PICK_LEFT_OUT', 5900);
 
-// Seconds a run may spend on starting picks, and how old a group named in
-// another group's rules may be before it is worked out again first.
+// Seconds a run may spend on starting picks, and how old a campaign's group,
+// or one named in its rules, may be before it is worked out again first.
 define('PG_CAMPAIGN_PICK_SECONDS', 20);
 define('PG_CAMPAIGN_PICK_NAMED_AGE', 900);
 
@@ -545,7 +545,8 @@ function pg_email_campaign_pick_plan_read($campaign_id, $purpose, $now = null, $
 }
 
 /**
- * The groups filled by rules that the campaign's rules name, each after the
+ * The groups whose stored members the pick and the send read: the included
+ * groups filled by rules and those the campaign's rules name, each after the
  * groups its own rules name. Pure.
  *
  * @param array $groups         pg_email_campaign_pick_groups()
@@ -571,6 +572,14 @@ function pg_email_campaign_pick_named($groups, $rules_by_group)
     foreach ($groups as $group) {
         if ($group['kind'] === 'dynamic') {
             $walk((string) $group['rules']);
+            $id = (int) $group['id'];
+
+            // The check right before each e-mail reads the stored members of
+            // an included group.
+            if (($group['type'] === 'included') && !isset($met[$id]) && isset($rules_by_group[$id])) {
+                $met[$id] = true;
+                $order[] = $id;
+            }
         }
     }
 
@@ -578,9 +587,9 @@ function pg_email_campaign_pick_named($groups, $rules_by_group)
 }
 
 /**
- * Works out the groups the campaign's rules name, whose stored members the
- * rules read, unless that was done in the last quarter of an hour. One that
- * does not finish in time goes on at the next run.
+ * Works out the groups of pg_email_campaign_pick_named(), unless that was
+ * done in the last quarter of an hour. One that does not finish in time goes
+ * on at the next run.
  *
  * @param array $groups
  * @param int   $now

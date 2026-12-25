@@ -6,8 +6,9 @@
  * the panel's search box and the Workspace's (the order entry of
  * ws_record_kinds(), includes/workspace/refs.php): the e-mail address it was
  * placed with, which its contact may have changed since or which has no
- * contact, the phone numbers it carries, billing and shipping, and the
- * tracking numbers of its parcels.
+ * contact, the phone numbers it carries, billing and shipping, the tracking
+ * numbers of its parcels, and the payment service's own number of its payment,
+ * which the service's messages and a bank's notice name the order by.
  *
  * Loaded by includes/workspace/refs.php, not by functions.php.
  *
@@ -44,8 +45,22 @@ function pg_order_search_parcel_number($text)
 }
 
 /**
- * The orders found by the e-mail address, a phone number or a parcel's
- * tracking number they carry, for ws_record_search_where(). Each is asked
+ * Whether the text can be the number a payment service gave a payment
+ * (orders.transaction_id: "pi_3Qx7Lk2eZvKYlo2C", "5O190127TN364715T",
+ * "24517893"): one word of eight characters or more with a digit in it. Pure.
+ *
+ * @param mixed $text
+ * @return bool
+ */
+function pg_order_search_is_payment_number($text)
+{
+    return is_scalar($text) && (preg_match('/^(?=.*[0-9])[A-Za-z0-9_-]{8,50}$/D', trim((string) $text)) === 1);
+}
+
+/**
+ * The orders found by the e-mail address, a phone number, a parcel's
+ * tracking number or the payment number they carry, for
+ * ws_record_search_where(). Each is asked
  * only when what is typed can be one, as every column costs a read of the
  * whole table: an address holds no space, so a full name asks none of them
  * ('').
@@ -64,6 +79,10 @@ function pg_order_search_own_sql($query)
 
     $parcel = pg_order_search_parcel_number($text);
     $billing = pg_phone_search_or_sql(array('orders.billing_phone_number'), $text);
+
+    if (pg_order_search_is_payment_number($text)) {
+        $parts[] = "orders.transaction_id LIKE '" . escape(pg_list_like_pattern($text)) . "'";
+    }
 
     // Each condition comes with its " OR " before it.
     if ($billing !== '') {

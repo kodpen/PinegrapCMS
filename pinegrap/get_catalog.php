@@ -109,7 +109,8 @@ function get_catalog($properties) {
                 "SELECT
                     enabled,
                     full_description,
-                    code
+                    code,
+                    image_name
                 FROM product_groups
                 WHERE id = ?";
             $result = db_q($query, array((string) $current_product_group_id)) or output_error('Query failed.');
@@ -143,21 +144,15 @@ function get_catalog($properties) {
                 && (strpos($code, '^^image_loop_start^^') !== false)
                 && (strpos($code, '^^image_loop_end^^') !== false)
             ) {
-                $image_results = db_q("SELECT file_name FROM product_groups_images_xref WHERE product_group = ?", array((string) $current_product_group_id)) or output_error('Query failed.');
+                $pictures = pg_shop_item_pictures($row['image_name'], pg_shop_gallery($current_product_group_id, false), false);
+                $addresses = array();
 
-                // Without attached images the code is output as it is.
-                if (mysqli_num_rows($image_results) != 0) {
-                    $code_header = substr($code, 0, strpos($code, '^^image_loop_start^^'));
-                    $code_content_raw = substr($code, (strpos($code, '^^image_loop_start^^') + 20), (strpos($code, '^^image_loop_end^^') - strpos($code, '^^image_loop_start^^') - 20));
-                    $code_footer = substr($code, strpos($code, '^^image_loop_end^^') + 18);
-                    $code_content = '';
-
-                    while ($image = mysqli_fetch_assoc($image_results)) {
-                        $code_content .= str_replace('^^image_url^^', h(pg_product_picture_url($image['file_name'], PATH)), $code_content_raw);
-                    }
-
-                    $code = $code_header . $code_content . $code_footer;
+                // Without attached images the group's own image stands in the loop.
+                foreach ($pictures['gallery'] ?: array($pictures['image_name']) as $image) {
+                    $addresses[] = h(pg_product_picture_url($image, PATH));
                 }
+
+                $code = pg_shop_code_with_pictures($code, $addresses, '');
             }
             
         // else search is enabled and there is a search query, so set mode
@@ -360,6 +355,11 @@ function get_catalog($properties) {
                 // The pre-order note of every product shown.
                 $featured_items = pg_preorder_label_rows($featured_items);
                 $new_items = pg_preorder_label_rows($new_items);
+
+                // No picture whose file was deleted, asked once for both lists.
+                $featured_and_new_items = pg_shop_rows_pictures(array_merge(array_values($featured_items), array_values($new_items)));
+                $featured_items = array_slice($featured_and_new_items, 0, count($featured_items));
+                $new_items = array_slice($featured_and_new_items, count($featured_items));
 
                 // if there is at least one featured item, then prepare top item and prepare to output top item heading for a featured item
                 if (count($featured_items) > 0) {
@@ -956,6 +956,9 @@ function get_catalog($properties) {
             // preorder_label: "Pre-order, ships from <date>", '' when none runs.
             $items = pg_preorder_label_rows($items);
 
+            // No picture whose file was deleted, asked once for the page.
+            $items = pg_shop_rows_pictures($items);
+
             // initialize variable that will store output for item rows
             $output_item_rows = '';
             
@@ -1424,24 +1427,16 @@ function get_catalog($properties) {
                 && (strpos($code, '^^image_loop_start^^') !== false)
                 && (strpos($code, '^^image_loop_end^^') !== false)
             ) {
-                $code_header = substr($code, 0, strpos($code, '^^image_loop_start^^'));
-                $code_content_raw = substr($code, (strpos($code, '^^image_loop_start^^') + 20), (strpos($code, '^^image_loop_end^^') - strpos($code, '^^image_loop_start^^') - 20));
-                $code_footer = substr($code, strpos($code, '^^image_loop_end^^') + 18);
-                $code_content = '';
+                $pictures = pg_shop_item_pictures($row['image_name'], pg_shop_gallery($current_product_group_id, false), false);
+                $addresses = array();
 
-                $image_results = db_q("SELECT file_name FROM product_groups_images_xref WHERE product_group = ?", array((string) $current_product_group_id)) or output_error('Query failed.');
-
-                while ($image = mysqli_fetch_assoc($image_results)) {
-                    $code_content .= str_replace('^^image_url^^', pg_product_picture_url($image['file_name'], PATH), $code_content_raw);
+                // Without attached images the group's own image stands in the loop;
+                // a loop with nothing to show outputs no code at all.
+                foreach ($pictures['gallery'] ?: array($pictures['image_name']) as $image) {
+                    $addresses[] = pg_product_picture_url($image, PATH);
                 }
 
-                // Without attached images fall back to the group's own image.
-                if (($code_content == '') && ($row['image_name'] != '')) {
-                    $code_content = str_replace('^^image_url^^', pg_product_picture_url($row['image_name'], PATH), $code_content_raw);
-                }
-
-                // A loop with nothing to show outputs no code at all.
-                $code = ($code_content != '') ? $code_header . $code_content . $code_footer : '';
+                $code = pg_shop_code_with_pictures($code, $addresses, '');
             }
             
             if ($full_description and $editable) {
@@ -1529,6 +1524,9 @@ function get_catalog($properties) {
 
             // preorder_label: "Pre-order, ships from <date>", '' when none runs.
             $items = pg_preorder_label_rows($items);
+
+            // No picture whose file was deleted, asked once for the page.
+            $items = pg_shop_rows_pictures($items);
 
             // Loop through the catalog items in order to prepare more info.
             foreach ($items as $key => $item) {

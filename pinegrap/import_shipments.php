@@ -65,7 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($upload['size'] > $shipping_import_max_bytes) {
         $output_error = lang('The file is larger than 1 MB. Please upload it in parts.');
     } else {
-        $output_result = pg_shipping_import_run($upload['tmp_name'], !empty($_POST['notify']), $shipping_import_max_rows);
+        $output_result = pg_shipping_import_run($upload['tmp_name'], !empty($_POST['notify']), $shipping_import_max_rows, pg_csv_set_posted());
     }
 }
 
@@ -101,6 +101,7 @@ print
                             <input name="file" id="file" type="file" accept=".csv,text/csv,text/plain,' . PG_SHEET_IMPORT_ACCEPT . '" class="form-control" required>
                             ' . pg_sheet_import_hint() . pg_upload_limit_hint($shipping_import_max_bytes) . '
                         </div>
+                        ' . pg_csv_set_field($_POST['encoding'] ?? '') . '
                         <div class="form-field my-5">
                             <div class="switch"><input type="checkbox" name="notify" id="notify" value="1"' . ($notify_checked ? ' checked' : '') . '></div>
                             <label for="notify">' . h(lang('Send customers the shipping e-mail')) . '</label>
