@@ -542,6 +542,7 @@ if (!empty($_POST['orders'])) {
                     $bulk_cancelled_refunds[] = array(
                         'order'         => ((array) db_item("SELECT * FROM orders WHERE id = '" . (int) $order_id . "'")) + array('id' => (int) $order_id),
                         'refund_status' => (string) ($res['refund_status'] ?? ''),
+                        'payment_by_hand' => !empty($res['payment_by_hand']),
                     );
                     if (is_array($res['booking'] ?? null)) {
                         $bulk_bookings[] = $res['booking'];
