@@ -26,7 +26,7 @@ Project overview, owner rules, decisions already made, git and branches, sandbox
 - `designer-use-*`: 8 files.
 - `held-file-*`: 6 files.
 - `merge-train-*`: 8 files; start at `merge-train.md`.
-- `unit-test-*`: 6 files.
+- `unit-test-*`: 7 files.
 - `user-docs-*`: 7 files.
 
 ## Files

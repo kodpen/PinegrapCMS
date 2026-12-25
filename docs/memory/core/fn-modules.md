@@ -488,7 +488,7 @@ description: Generated from the module field of the memory files: each includes/
 - `legal_documents`: [[checkout-terms-checkbox]], [[florist-week-hunt]], [[legal-documents-hunt]], [[order-documents-address]], [[own-currency-whole-units]], [[panel-language-switched-hunt]]
 - `library_functions`: [[disable-functions-rule]]
 - `link_resolve`: [[designer-prototype-viewer]], [[link-resolve-letter-case]], [[link-resolve-router-forms]], [[seo-link-graph-self-links]], [[seo-link-router-parity]], [[seo-links-hunt]], [[site-in-subfolder-hunt]], [[small-firm-help-centre-hunt]]
-- `list_excel`: [[disk-full-hunt]], [[list-excel-export]], [[list-excel-export-limits]]
+- `list_excel`: [[caterer-feeds-firms-hunt]], [[disk-full-hunt]], [[list-excel-export]], [[list-excel-export-limits]]
 - `list_paging`: [[city-run-hunt]], [[list-label-sort]], [[list-page-number]], [[list-search-paging-hunt]], [[list-search-phone-number]], [[phone-search-places]], [[product-code-spelling-search]], [[server-paged-lists]]
 - `list_period`: [[channel-list-week-end]], [[list-period-navigator-and-clock]], [[list-period-order]], [[list-period-week]]
 - `list_tab`: [[contact-list-two-tabs]], [[one-person-two-tabs-hunt]], [[two-tabs-orders-export]]
@@ -698,7 +698,7 @@ description: Generated from the module field of the memory files: each includes/
 - `post_vars`: [[order-hundred-lines-hunt]]
 - `preorder`: [[book-launch-hunt]], [[preorder-classic-pages]], [[preorder-limit]], [[preorder-said-everywhere]], [[product-bundle-parts-told]], [[product-preorder]]
 - `preorder_access`: [[preorder-file-opens-on-its-day]]
-- `price_history`: [[market-price-history]], [[widget-currency-symbol-once]]
+- `price_history`: [[bulk-price-change-points-to-offers]], [[market-price-history]], [[widget-currency-symbol-once]]
 - `privacy`: [[consent-log-and-audit-trail]], [[erased-member-topic-stays]], [[erp-audit-erased-address-titles]], [[erp-audit-erased-own-address]], [[erp-audit-erased-person]], [[opt-in-not-asked]], [[personal-data-hunt]], [[privacy-engine-hunt]], [[privacy-erase-after-information-answer]], [[privacy-erase-store-credit]], [[privacy-erasure-as-deletion]], [[privacy-erasure-requests-answered-together]], [[privacy-request-holds-erasure]], [[sms-consent-box]], [[workflow-tables-flow-added-rows]]
 - `privacy_centre`: [[privacy-centre]], [[privacy-centre-screen]], [[privacy-rules-card]]
 - `privacy_export`: [[personal-data-export]], [[personal-data-export-document-mails]], [[personal-data-export-messages]], [[personal-data-export-privacy-requests]], [[personal-data-export-role]], [[personal-data-export-support-requests]]
@@ -906,7 +906,7 @@ description: Generated from the module field of the memory files: each includes/
 - `sub_fold`: [[sub-fold-row]]
 - `submitted_form_contacts`: [[submitted-form-delete-contacts]]
 - `submitted_form_import`: [[city-run-hunt]], [[collection-number-as-typed]], [[csv-import-full-temporary-folder]], [[custom-form-quiz-panel-import]], [[submitted-forms-import-date-order]], [[submitted-forms-import-hunt]]
-- `submitted_form_list`: [[filter-on-form-data-rows]], [[forms-counted-hunt]], [[forms-list-by-name]], [[forms-screen-create-menu]], [[list-card-balance-and-date]], [[list-table-driver-lists]], [[listing-until-sold-hunt]], [[submitted-form-filter-gone-pages]], [[submitted-form-import-export]], [[submitted-form-import-status-words]], [[submitted-forms-answer-columns]], [[submitted-forms-export-columns]], [[submitted-forms-option-filter]], [[visitor-enquiry-hunt]]
+- `submitted_form_list`: [[caterer-feeds-firms-hunt]], [[filter-on-form-data-rows]], [[forms-counted-hunt]], [[forms-list-by-name]], [[forms-screen-create-menu]], [[list-card-balance-and-date]], [[list-table-driver-lists]], [[listing-until-sold-hunt]], [[submitted-form-filter-gone-pages]], [[submitted-form-import-export]], [[submitted-form-import-status-words]], [[submitted-forms-answer-columns]], [[submitted-forms-export-columns]], [[submitted-forms-option-filter]], [[visitor-enquiry-hunt]]
 - `submitted_form_list_edit`: [[kindergarten-enrolment-hunt]], [[list-table-quick-edit-submitted-forms]], [[office-collects-client-documents-hunt]], [[submitted-forms-bulk-editor-status]], [[submitted-forms-quick-edit-hunt]]
 - `submitted_form_meanwhile`: [[submitted-form-replaced-change]]
 - `submitted_form_writes`: [[api-form-submission-writes]], [[api-form-upload-answers]], [[custom-form-quiz-panel-import]], [[form-submitted-source]], [[office-collects-client-documents-hunt]], [[submitted-form-writes-hunt]]
@@ -1088,6 +1088,7 @@ description: Generated from the module field of the memory files: each includes/
 - `xlsx_write`: [[workflow-tables-export]], [[xlsx-export-hunt]], [[xlsx-sheet-names]], [[xlsx-writer-cell-text]]
 - `zip_stream`: [[orders-export-portions]]
 - `zone_list_edit`: [[list-table-quick-edit-zones]], [[typed-whole-amounts]]
+- `zone_without_method`: [[zone-without-method]]
 
 ## How does a module get on this list?
 - The memory file that describes it names it in its frontmatter (`module: comments, widgets_comments`) and `php tools/memory_index.php` is run. The kinds of function the older modules hold are in [[fn-module-map]].
