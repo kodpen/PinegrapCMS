@@ -10617,12 +10617,18 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // asks: the page never offers what the post would refuse, and says why.
     $_ov_cancel_closed = '';
     $_ov_cancel_refund = false;
+    $_ov_cancel_cards = '';
     if ($_ov_can_cancel) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_order_cancel.php');
         $_ov_cancel_answer = pg_customer_order_cancel_answer($order_id);
         $_ov_can_cancel = $_ov_cancel_answer['can'];
         $_ov_cancel_closed = pg_customer_order_cancel_block($_ov_cancel_answer);
         $_ov_cancel_refund = $_ov_can_cancel && pg_order_cancel_leaves_refund($order_id, $_ov_cancel_answer['unread']);
+        // What gift cards and store credit paid, in the e-mail's words.
+        if ($_ov_can_cancel) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cancel_parts.php');
+            $_ov_cancel_cards = pg_order_cancel_cards_text(pg_order_cancel_parts_of($order));
+        }
     }
 
     // URL query flag set by cancel_order.php redirect — drives the
@@ -10780,6 +10786,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             && (int)db_value("SELECT COUNT(*) FROM order_items WHERE order_id = '" . (int)$order['id'] . "' AND show_shipped_quantity = '1'") > 0;
         $_ov_vis_ctx = array_merge($_ov_vis_ctx, pg_ov_layout_flags(array_merge($order, is_array($_ov_more) ? $_ov_more : array()), $_ov_shipped));
     }
+    // Before the conditions: the refund warning it follows may be dropped.
+    pg_sw_order_cancel_cards_say($tree_decoded, $_ov_cancel_cards);
     // The button says which document it opens: the order's ERP invoice where
     // the buyer can open one, else the summary.
     pg_order_summary_button_stamp($tree_decoded, $can_print_invoice ? pg_order_customer_invoice_url((int)$order['id']) : '');
@@ -10960,7 +10968,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         // inside a longer text that no can_cancel binding hides.
         '__cancel_form'           => $_ov_can_cancel ? _eo_render_cancel_order_form(
             (int)$order['id'],
-            $_ov_cancel_refund
+            $_ov_cancel_refund,
+            $_ov_cancel_cards
         ) : '',
         '__cancel_status'         => _eo_render_cancel_status_alert($_ov_cancel_flash, $_ov_cancel_closed),
 

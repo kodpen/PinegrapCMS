@@ -27,6 +27,9 @@ module: ecommerce, order_cancel_parts, widgets_parts_forms
 ## What can the page not know?
 - A void the payment service refuses becomes a refund by hand after the page was read; the cancellation e-mail then says so.
 
-Tests: `tests/customer_order_cancel_test.php`
+## What can the Refund Pending banner not know?
+- The order screen's banner reads the cancelled order's row, not the cancel's answer: of a pending payment whose void was refused, beside card money, it names the card money alone. The notice after the cancel, the site log and the e-mail say both.
+
+Tests: `tests/customer_order_cancel_test.php`, `tests/order_cancel_payment_by_hand_test.php`, `tests/widget_default_parts_order_forms_test.php`
 
 Related: docs/memory/commerce/customer-cancel-nothing-given.md, docs/memory/commerce/order-cancel-refunded-payment.md, docs/memory/designer/widget-default-parts-order-forms.md
