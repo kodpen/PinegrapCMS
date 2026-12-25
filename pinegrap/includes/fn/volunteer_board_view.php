@@ -230,7 +230,7 @@ function pg_volunteer_call_hint($to_call, $channels, $in_hours, $paused = false)
     }
 
     if ((int) $to_call <= 0) {
-        return lang('Nobody to ask: every role is full, the shift is not within the call days, or everyone who fits was asked.');
+        return lang('Nobody to ask: every role is full, the shift is not within the call days, everyone who fits was asked, or none of the channels reaches them.');
     }
 
     if (!$in_hours) {

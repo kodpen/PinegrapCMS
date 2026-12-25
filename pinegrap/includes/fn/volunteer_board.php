@@ -625,7 +625,8 @@ function pg_volunteer_call_people(array $programme, array $shift)
 /**
  * Whom "Call volunteers" asks for a shift: for each short role the
  * programme still has, the volunteers pg_volunteer_call_pick() gives, each
- * once; nobody while the programme is paused.
+ * once; nobody while the programme is paused, and nobody whom none of its
+ * call channels reaches.
  *
  * @param array  $programme
  * @param array  $shift pg_volunteer_shift_get()
@@ -641,6 +642,11 @@ function pg_volunteer_shift_call_ids(array $programme, array $shift, array $peop
         return array();
     }
 
+    // Someone no channel reaches would be counted as asked, hear nothing,
+    // and be left out once their address or number is filled in.
+    $people = array_filter($people, function ($person) use ($programme) {
+        return (bool) pg_volunteer_person_channels($person, $programme['call_channels']);
+    });
     $taken = array_column($shift['signups'], 'volunteer_id');
     $ids = array();
 
