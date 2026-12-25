@@ -168,10 +168,10 @@ function test_product_pictures_shop_order_no_sorted_read()
 // The product screen's printed label and the printed order.
 function test_product_pictures_shop_order_printed_ones_use_the_address()
 {
-	$screen = pg_test_read_source(PG_FUNCTIONS_DIR . '/product_builder.php');
+	$label = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/product_label.php');
 	$print = pg_test_read_source(PG_FUNCTIONS_DIR . '/print_order.php');
 
-	pg_assert_contains("productImageSrc:  ' . json_encode(pg_file_page_address(\$values['image_name']), JSON_HEX_TAG)", $screen, 'the label');
+	pg_assert_contains("'productImageSrc' => pg_file_page_address(", $label, 'the label');
 	pg_assert_same(3, substr_count($print, 'src="\' .  h(pg_file_page_address($image_name))') + substr_count($print, 'src="\' . h(pg_file_page_address($image_name))'), 'the lines of a parcel and the others');
 	pg_assert_same(0, substr_count($print, 'pg_product_picture_url('), 'no address without the file\'s change time');
 }
