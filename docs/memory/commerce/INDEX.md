@@ -311,6 +311,7 @@
 - course-tables.md: Courses' data (2026.11.0, step 11.0.234): the course, course_lesson and course_progress tables, the open-lesson rule, rows written once, the certificate code
 - courses-admin-hunt.md: Bug hunt of the courses' admin side (#16086): files read, a folder no longer private kept in the editor
 - coworking-year-hunt.md: Bug hunt of a coworking space's year (2026-12-25): day pass, membership, meeting rooms, members' pages, an office on invoices; how a guest reaches the membership they paid for; fixed, clean, left [decision: decisions-made-product-365.md]
+- craft-brewery-hunt.md: Bug hunt of a craft brewery's month (2026-12-25, #20582): bottles, a deposit, a small batch, the club, gift cards, bars on account, kegs brought back; fixed, read clean, left [decision: decisions-made-product-365.md]
 - cross-sell-hunt.md: The cross-sell items bug hunt (2026-12-06, PR #13980): six faults fixed in the cards of products bought together and the public action, what read clean
 - currencies-countries-hunt.md: Third bug hunt of the store's Currencies and Countries screens and their site use (2026-12-18): nothing fixed; what read clean and what was seen and left
 - currencies-hunt.md: Bug hunts of store currencies and exchange rates (2026-12-12 #15136, 2026-12-18): what each fixed, what read clean, what was left [decision: decisions-made-schema-76.md]
@@ -476,6 +477,7 @@
 - iyzipay-sdk-php71-patch.md: includes/iyzipay-php (iyzico SDK 2.0.59, asks for PHP 7.4) patched for 7.1: typed properties dropped, \stdClass in the refund mapper; why, what is left, what an SDK update re-applies
 - iyzipay-sdk-php85-patch.md: includes/iyzipay-php 2.0.59 kept quiet on PHP 8.4/8.5: nullable parameters marked, curl_close() guarded; why no update, what an update re-applies (#9485)
 - january-sale-hunt.md: Bug hunt of a shop's January sale (2026-12-24, #20279): prices lowered, a 30% offer at midnight, a second market, what stacks, a return in February, the day after, the figures [decision: decisions-made-product-347.md]
+- jeweller-year-hunt.md: Bug hunt of a goldsmith with a shop and a web shop (rings by metal and size, engravings, gold price rise, two tax rates, a plain ring sent back): what was fixed, what read clean, what was left
 - kargonomi-driver-hunt.md: Bug hunt of the Kargonomi label driver (2026-12-05, #13670): four faults fixed, what was read clean, what was left
 - key-code-form-checks.md: Key code create/edit form checks (includes/forms/key_code_form.php): 50-character codes, an offer's own code, expiration date read whole through pg_date_input_iso()
 - key-code-import.md: Key code CSV import and export (import_key_codes.php, view_key_codes.php): a code already there is updated, not re-added; BOM, separator, dates, yes/no cells, formula guard, offer's own code
@@ -572,6 +574,7 @@
 - monthly-box-year-hunt.md: Bug hunt of a box renewed every month for a year (2026-12-23): what a renewal order tells the people who pack it, and when a price change is told to a box with a number of payments
 - museum-hunt.md: Bug hunt of a month of a museum (#20209): tickets by the half hour, members, a school group, the door, the shop, an exhibition; which ways Pinegrap offers, what was fixed, read clean and left
 - music-school-hunt.md: Bug hunt of a music school's year (2026-12-25, #20569): a series whose first date is removed, a fixed number of monthly payments nobody was told of; what read clean, what was left
+- my-account-cancelled-orders.md: Every way My Account is drawn lists the cancelled orders with their link (#20633): built-in and generated layouts, the block under a site's own layout file, the widget, the converter [decision: decisions-made-product-367.md]
 - my-account-hunt.md: Bug hunt of My Account and the address book as a member sees them (2026-12-15): the two faults fixed, what read clean, what was left
 - my-account-phone-hunt.md: Bug hunt (2026-12-25) of the customer's own pages on a phone (My Account, View Order, receipt, returns, subscriptions, address book, bookings, tickets, quotes): what was fixed, what read clean
 - n11-api-facts.md: n11 REST API facts for the connector: headers, connection test, async price/stock task flow, REJECT vs IN_QUEUE, order endpoints and page cap, GMT+3 dates, discount fields, stockCode.
