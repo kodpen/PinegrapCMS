@@ -78,6 +78,8 @@ function test_left_folder_rights_user_form_tells()
 	pg_assert_same(array('administrator' => array(false, false, false), 'manager' => array(true, false, false), 'author' => array(true, false, false)), left_folder_rights_test_run()['form_told'],
 		'told only when another right was asked for than the one kept, never for a staff account');
 
+	pg_assert_true(preg_match('/use \([^)]*\$rights_left_out/', left_folder_rights_test_source('edit_user.php')) === 1, 'the notice of Edit User is given it');
+
 	foreach (array('add_user.php', 'edit_user.php', 'import_users.php') as $screen) {
 		pg_assert_contains('add_warning(pg_user_form_rights_left_out_warning())', left_folder_rights_test_source($screen), $screen);
 	}

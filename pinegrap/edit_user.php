@@ -1559,7 +1559,7 @@ if (!$_POST) {
 
         // What the save says, on the screen the person is sent to: the users
         // list, or the contact that Create Contact opens.
-        $say_saved = function ($screen) use ($disabled_text, $disabled_link, $past_expiry_folders, $audit_user_id, $ways_in_notice) {
+        $say_saved = function ($screen) use ($disabled_text, $disabled_link, $past_expiry_folders, $rights_left_out, $audit_user_id, $ways_in_notice) {
             $screen->add_notice(lang('The user has been saved.') . (($disabled_text !== '') ? ' ' . h($disabled_text) : '') . (($disabled_link !== '') ? ' ' . $disabled_link : ''));
 
             if ($ways_in_notice !== '') {
