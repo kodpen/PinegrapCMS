@@ -741,7 +741,8 @@ function ws_change_decision_kind_alone($type)
  * open   where every reader holds the kind's right and reaches the record
  * shared in the channel it is kept in, and anywhere among the team while
  *        that channel is open to the team
- * place  in the channel it is kept in alone (ws_change_places())
+ * place  in the channel it is kept in alone (ws_change_places()); like
+ *        shared, not where a guest reads along
  * own    in the person's own talk alone: some people only may open it
  *
  * @return array named, site, team, open, shared, place, own => string[]

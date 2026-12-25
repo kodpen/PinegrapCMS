@@ -204,7 +204,6 @@ namespace {
 			pg_assert_same(array(12, 15), _workspace_change_open_where($type, $values, $change), $type);
 			pg_assert_same(array(10), _workspace_change_open_where($type, array('channel_id' => 10) + $values, array('values' => array('channel_id' => 10) + $values) + $change), $type);
 			pg_assert_true(_workspace_change_open_named($type, $values, 19, $change), $type . ' in the own talk');
-			pg_assert_same(array(14), _workspace_change_open_where($type, array('channel_id' => 14), array('id' => 7, 'action' => 'create')), $type . ' of a guest\'s room');
 
 			$types = array($type => array('label' => 'Kept', 'tag' => '', 'names' => array('title'), 'fields' => array('title' => array('text', 200, 'Title', 'title'))));
 			$fields = array(array('name' => 'title', 'from' => null, 'to' => 'Plan'));
@@ -253,10 +252,38 @@ namespace {
 		foreach (array('channel', 'board_statuses', 'board_import') as $type) {
 			pg_assert_same(array(11), _workspace_change_open_where($type, array('id' => 11), array('id' => 11)), $type);
 			pg_assert_same(array(10, 11, 12, 15, 16, 17, 18), _workspace_change_open_where($type, array('id' => 12), array('id' => 12)), $type);
-			pg_assert_same(array(14), _workspace_change_open_where($type, array('id' => 14), array('id' => 14)), $type);
 		}
 
 		pg_assert_same(array(11), _workspace_change_open_where('board_column', array('id' => 1, 'channel_id' => 11)));
+	}
+
+	// Where a guest reads along, what lies in the channel is not told either:
+	// a guest opens the conversation, not its notes, memory, files or board.
+	function test_workspace_change_open_a_guest_reads_along()
+	{
+		if (!_workspace_change_open_site()) {
+			return;
+		}
+
+		\PgChangeOpen\Site::$db->exec('INSERT INTO ws_tasks VALUES (13,13), (14,14)');
+
+		foreach (array(13, 14) as $channel_id) {
+			$record = array('id' => $channel_id, 'channel_id' => $channel_id, 'task_id' => $channel_id);
+			$lists = ws_change_decision_kinds();
+
+			foreach (array_merge($lists['shared'], $lists['place'], $lists['team'], $lists['open'], $lists['own']) as $type) {
+				pg_assert_false(_workspace_change_open_named($type, $record, $channel_id, array('id' => $channel_id)), $type . ' in ' . $channel_id);
+			}
+		}
+
+		$types = array('board_column' => array('label' => 'Column', 'tag' => '', 'names' => array('name'), 'fields' => array('name' => array('text', 80, 'Name', 'name'))));
+		$fields = array(array('name' => 'name', 'from' => 'Waiting for Ada', 'to' => 'Paid by Ada'));
+		$body = ws_change_decision_text($types, 'board_column', 'update', $fields, array('name' => 'Paid by Ada'), array('id' => 4, 'name' => 'Waiting for Ada'), 4, array('ok' => true), '', false)['body'];
+		pg_assert_false(strpos($body, 'Ada') !== false, 'a column by its kind and number');
+
+		// The share ended: the channel is the team's again.
+		\PgChangeOpen\Site::$db->exec('UPDATE ws_guests SET ended_at = 99 WHERE channel_id = 13');
+		pg_assert_true(_workspace_change_open_named('memory', array('channel_id' => 13), 13));
 	}
 
 	// Pages, files and comments: whole where every visitor opens them, before

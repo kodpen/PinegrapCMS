@@ -476,6 +476,12 @@ function ws_change_readers_open($type, $record, $channel, $change = array())
         return ws_change_on_site($type, (($action === 'create') || isset($change['ids'])) ? null : $record, $ids, $action);
     }
 
+    // A guest opens the conversation of a channel and what is on the site, not
+    // the channel's notes, memory, files or board.
+    if (ws_change_channel_outsider($channel)) {
+        return false;
+    }
+
     if (in_array($told, array('place', 'shared'), true)) {
         $elsewhere = array_diff(ws_change_places($type, $record, $change), array((int) $channel['id']));
 
@@ -495,11 +501,7 @@ function ws_change_readers_open($type, $record, $channel, $change = array())
             }
         }
 
-        return !ws_change_channel_outsider($channel);
-    }
-
-    if (ws_change_channel_outsider($channel)) {
-        return false;
+        return true;
     }
 
     return ($told === 'team') || ws_change_people_open(ws_change_channel_people($channel), $type, $ids);

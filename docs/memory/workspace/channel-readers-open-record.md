@@ -16,12 +16,12 @@ description: Whether every reader of a channel could open the record a change is
 - `site`: a page and what belongs to it, a file, a comment, a translation of a page. Told where every visitor opens the record, before and after the change; published or approved by it, after; deleted by it, before.
 - `team`: a plan item, a person's own status. Any channel without a guest.
 - `open`: kinds of the shop, the ERP, contacts, calendars, forms, users and the design. Told where every reader holds the kind's right and, for the user role, reaches that record.
-- `shared`: a task and what is on it, a channel's settings, its board. In its own channel, and in any channel without a guest while its own is open to the team. A task without a channel: nowhere.
-- `place`: a channel's memory, note, Word file and file, a message, an e-mail conversation, an approval. In its own channel alone.
+- `shared`: a task and what is on it, a channel's settings, its board. In its own channel and, while that one is open to the team, in any other; never where a guest reads along. A task without a channel: nowhere.
+- `place`: a channel's memory, note, Word file and file, a message, an e-mail conversation, an approval. In its own channel alone, and not where a guest reads along.
 - `own`: a note, a table row, a flow, a copy of a note, quiet hours, a person's plan. In the person's own talk alone.
 
 ## Who are a channel's readers?
-- `ws_change_channel_people()`: the whole team for an open channel, else its members. A guest's room and a channel with a share that has not ended have a reader outside the team (`ws_change_channel_outsider()`): they are told what lies in that channel and what is on the site.
+- `ws_change_channel_people()`: the whole team for an open channel, else its members. A guest's room and a channel with a share that has not ended have a reader outside the team (`ws_change_channel_outsider()`): they are told what is on the site alone. A guest opens the conversation, not the channel's notes, memory, files or board, so these go unnamed there too (architect, 2026-12-25).
 - A discussion's decision is copied into its channel, so the channel's readers are asked (`ws_change_told_channel()`).
 
 ## What is told by its kind alone?
