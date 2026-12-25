@@ -60,7 +60,7 @@ function test_email_campaign_schedule_fields_are_named()
 {
 	$src = email_campaign_screens_source('includes/forms/email_campaign_profile_form.php');
 
-	foreach (array('schedule_length' => 'Send e-mail', 'schedule_unit' => 'Day(s)/Hour(s)', 'schedule_period' => 'Before/After', 'schedule_base' => 'From Action/From Calendar event start time') as $field => $name) {
+	foreach (array('schedule_length' => 'Send e-mail', 'schedule_unit' => 'Day(s)/Hour(s)', 'schedule_period' => 'Before/After', 'schedule_base' => 'Counted from') as $field => $name) {
 		pg_assert_true((bool) preg_match("/'name'=>'" . $field . "'[^\\n]*'aria-label'=>lang\\('" . preg_quote($name, '/') . "'\\)/", $src), $field . ' is named ' . $name);
 	}
 	pg_assert_false(strpos($src, '<label class="form-label">' . "' . lang('Send e-mail')") !== false, 'no unbound Send e-mail label');

@@ -3114,7 +3114,7 @@ function api_schema() {
 				array('name' => 'schedule_length', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 999999999, 'description' => 'How many days or hours after (or before) the base; for access_ending, before the last day of the access. Left out: 0 for a notice, else 1 day.'),
 				array('name' => 'schedule_unit',   'in' => 'body', 'type' => 'enum', 'values' => array('days', 'hours')),
 				array('name' => 'schedule_period', 'in' => 'body', 'type' => 'enum', 'values' => array('before', 'after'), 'description' => 'calendar_event_reserved only; every other action sends after the action, access_ending before the last day of the access whatever is sent here.'),
-				array('name' => 'schedule_base',   'in' => 'body', 'type' => 'enum', 'values' => array('action', 'calendar_event_start_time'), 'description' => 'calendar_event_reserved only: counted from the reservation or from the event\'s start. before with action is refused.'),
+				array('name' => 'schedule_base',   'in' => 'body', 'type' => 'enum', 'values' => array_keys(pg_email_campaign_profile_schedule_bases()), 'description' => 'calendar_event_reserved only: counted from the reservation, from the event\'s start or from its end (an all-day event ends with its last day, a date of a series at its own end, an event without an end as it starts). before goes only with the start.'),
 				array('name' => 'purpose',         'in' => 'body', 'type' => 'enum', 'values' => array('commercial', 'transactional'), 'description' => 'commercial goes only to contacts who opted in, transactional to every customer. Left out: by the action.')
 			)
 		),
@@ -3148,7 +3148,7 @@ function api_schema() {
 				array('name' => 'schedule_length', 'in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 999999999, 'description' => 'How many days or hours after (or before) the base; for access_ending, before the last day of the access.'),
 				array('name' => 'schedule_unit',   'in' => 'body', 'type' => 'enum', 'values' => array('days', 'hours')),
 				array('name' => 'schedule_period', 'in' => 'body', 'type' => 'enum', 'values' => array('before', 'after'), 'description' => 'calendar_event_reserved only; every other action sends after the action, access_ending before the last day of the access whatever is sent here.'),
-				array('name' => 'schedule_base',   'in' => 'body', 'type' => 'enum', 'values' => array('action', 'calendar_event_start_time'), 'description' => 'calendar_event_reserved only: counted from the reservation or from the event\'s start. before with action is refused.'),
+				array('name' => 'schedule_base',   'in' => 'body', 'type' => 'enum', 'values' => array_keys(pg_email_campaign_profile_schedule_bases()), 'description' => 'calendar_event_reserved only: counted from the reservation, from the event\'s start or from its end (an all-day event ends with its last day, a date of a series at its own end, an event without an end as it starts). before goes only with the start.'),
 				array('name' => 'purpose',         'in' => 'body', 'type' => 'enum', 'values' => array('commercial', 'transactional'), 'description' => 'commercial goes only to contacts who opted in, transactional to every customer.')
 			)
 		),

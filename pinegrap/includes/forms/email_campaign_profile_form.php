@@ -104,6 +104,8 @@ function pg_email_campaign_profile_group_actions()
     return array('contact_group_joined');
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_schedule.php');
+
 /**
  * Every action a campaign profile may have: the one list the form, the
  * import and the API check. The columns are plain text and store what they
@@ -518,12 +520,14 @@ function pg_email_campaign_profile_values_problem($values, $commerce)
             return $invalid('schedule_period');
         }
 
-        if (!in_array($value('schedule_base'), array('action', 'calendar_event_start_time'), true)) {
+        if (!isset(pg_email_campaign_profile_schedule_bases()[$value('schedule_base')])) {
             return $invalid('schedule_base');
         }
 
-        if (($value('schedule_period') === 'before') && ($value('schedule_base') === 'action')) {
-            return lang('Sorry, you may not select \'before action\'.  Try setting \'after action\'.');
+        $period_problem = pg_email_campaign_profile_period_problem($value('schedule_period'), $value('schedule_base'));
+
+        if ($period_problem !== '') {
+            return $period_problem;
         }
     }
 
@@ -1484,8 +1488,9 @@ function pg_email_campaign_profile_form_cards($liveform, $user, $product_id = 0,
                                 <div class="col-12 my-3">
                                     <div class="form-label">' . lang('Send e-mail') . '</div>
                                     <!-- The before/after and base pickers of a calendar event
-                                         reservation are a second group, so on a narrow screen
-                                         they wrap below the length instead of squeezing it.
+                                         reservation stand on their own, so on a narrow screen
+                                         they wrap below the length, each as wide as its
+                                         words: start and end differ only in the last ones.
                                          The length and the unit keep their width; the words
                                          after them take a second line instead. -->
                                     <div class="d-flex flex-wrap gap-3">
@@ -1495,11 +1500,10 @@ function pg_email_campaign_profile_form_cards($liveform, $user, $product_id = 0,
                                             <span class="collapse input-group-text text-wrap text-start ' . $rows['standard_schedule'] . '" id="standard_schedule_period_and_base">' . lang('after action') . '</span>
                                             <span class="collapse input-group-text text-wrap text-start ' . $rows['access_schedule'] . '" id="access_schedule_period_and_base">' . lang('before the last day') . '</span>
                                         </div>
-                                        <div class="input-group flex-nowrap w-auto">
-                                            ' . $liveform->output_field(array('type'=>'select', 'class'=>'form-control collapse ' . $rows['calendar_schedule'], 'name'=>'schedule_period', 'aria-label'=>lang('Before/After'), 'id'=>'schedule_period', 'options'=>array('-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Before/After')))) . '-' => '', lang('before') => 'before', lang('after') => 'after'))) . '
-                                            ' . $liveform->output_field(array('type'=>'select', 'class'=>'form-control collapse ' . $rows['calendar_schedule'], 'name'=>'schedule_base', 'aria-label'=>lang('From Action/From Calendar event start time'), 'id'=>'schedule_base', 'options'=>array('-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Start')))) . '-' => '', lang('from action') => 'action', lang('from calendar event start time') => 'calendar_event_start_time'))) . '
-                                        </div>
+                                        ' . $liveform->output_field(array('type'=>'select', 'style'=>'max-width: 100%', 'class'=>'form-control w-auto collapse ' . $rows['calendar_schedule'], 'name'=>'schedule_period', 'aria-label'=>lang('Before/After'), 'id'=>'schedule_period', 'options'=>array('-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Before/After')))) . '-' => '', lang('before') => 'before', lang('after') => 'after'))) . '
+                                        ' . $liveform->output_field(array('type'=>'select', 'style'=>'max-width: 100%', 'class'=>'form-control w-auto collapse ' . $rows['calendar_schedule'], 'name'=>'schedule_base', 'aria-label'=>lang('Counted from'), 'id'=>'schedule_base', 'options'=>array('-' . lang(array('string'=>'Select {var:1}','vars'=>array(lang('Start')))) . '-' => '') + array_flip(pg_email_campaign_profile_schedule_bases()))) . '
                                     </div>
+                                    <div class="form-text collapse ' . $rows['calendar_schedule'] . '" id="schedule_base_help">' . lang('Counted from the end, an all-day event ends with its last day, each date of a series ends at its own time, and an event without an end counts from its start. Only “after” goes with the end.') . '</div>
                                 </div>
                                 <div class="col-12 pg-field-span-3 my-3">
                                     <label class="form-label" for="schedule_time">' . lang('Send at a specific time') . '</label>
@@ -1783,19 +1787,23 @@ function pg_email_campaign_profile_form_validate($liveform, $profile_id = 0, $st
 
     // If calendar event reserved action was selected, then validate fields for that.
     if ($liveform->get_field_value('action') == 'calendar_event_reserved') {
-        $liveform->validate_required_field('schedule_period', lang(array('string'=>'{var:1} is required','vars'=>lang('Before/After'))));
-        $liveform->validate_required_field('schedule_base', lang(array('string'=>'{var:1} is required','vars'=>lang('From Action/From Calendar event start time'))));
+        // The column is plain text and would keep an unknown base.
+        if (!isset(pg_email_campaign_profile_schedule_bases()[(string) $liveform->get('schedule_base')])) {
+            $liveform->set('schedule_base', '');
+        }
 
-        // If there is not already an error for the period and base fields, and the user selected "before" and "action",
-        // then add error because that is not valid.  Eventually we should spend the time to solve this on the front-end
-        // instead of letting this error occur.
+        $liveform->validate_required_field('schedule_period', lang(array('string'=>'{var:1} is required','vars'=>lang('Before/After'))));
+        $liveform->validate_required_field('schedule_base', lang(array('string'=>'{var:1} is required','vars'=>lang('Counted from'))));
+
+        // "Before" goes only with the event's start.
+        $period_problem = pg_email_campaign_profile_period_problem($liveform->get_field_value('schedule_period'), $liveform->get_field_value('schedule_base'));
+
         if (
             ($liveform->check_field_error('schedule_period') == false)
             && ($liveform->check_field_error('schedule_base') == false)
-            && ($liveform->get_field_value('schedule_period') == 'before')
-            && ($liveform->get_field_value('schedule_base') == 'action')
+            && ($period_problem !== '')
         ) {
-            $liveform->mark_error('schedule_period', lang('Sorry, you may not select \'before action\'.  Try setting \'after action\'.'));
+            $liveform->mark_error('schedule_period', $period_problem);
             $liveform->mark_error('schedule_base', '');
         }
     }

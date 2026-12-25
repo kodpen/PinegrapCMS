@@ -160,6 +160,8 @@ function test_email_campaign_profile_values_problem()
 		'unknown unit' => array('schedule_unit' => 'gün'),
 		'unknown purpose' => array('purpose' => 'Ticari'),
 		'calendar without period' => array('action' => 'calendar_event_reserved', 'schedule_base' => 'action'),
+		'calendar before the end' => array('action' => 'calendar_event_reserved', 'schedule_period' => 'before', 'schedule_base' => 'calendar_event_end_time'),
+		'calendar unknown base' => array('action' => 'calendar_event_reserved', 'schedule_period' => 'after', 'schedule_base' => 'calendar_event_middle'),
 		'calendar before action' => array('action' => 'calendar_event_reserved', 'schedule_period' => 'before', 'schedule_base' => 'action'),
 	);
 

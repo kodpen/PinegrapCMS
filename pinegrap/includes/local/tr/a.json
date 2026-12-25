@@ -2108,6 +2108,7 @@
     "A message about your registration? Write under the registration itself, from My Registrations: it keeps everything in one place.": "Kaydınızla ilgili bir mesaj mı? Kayıtlarım'dan kaydın kendisinin altına yazın: her şey tek yerde kalır.",
     "A message can be at most {var:1} characters long.": "Bir mesaj en fazla {var:1} karakter olabilir.",
     "A message can be scheduled at most a year ahead.": "Bir mesaj en çok bir yıl sonrasına zamanlanabilir.",
+    "A message counted from the end of the event goes after it. Select “after”, or count from the start.": "Etkinliğin bitişinden sayılan bir ileti bitişten sonra gider. “Sonra”yı seçiniz ya da başlangıçtan sayınız.",
     "A message for the editors": "Editörlere bir mesaj",
     "A message from #{var:1}": "#{var:1} kanalından bir mesaj",
     "A message from the contact page opens a conversation that members follow and answer in their inbox.": "İletişim sayfasından gelen her mesaj bir görüşme başlatır; üyeler onu gelen kutularından izler ve yanıtlar.",

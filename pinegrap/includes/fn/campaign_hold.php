@@ -70,7 +70,8 @@ function pg_campaign_job_stood_still($runs, $now, $stale_after)
  * Whether a message about a calendar event comes too late to be sent: its
  * time was before the event's start and the event has begun. One set for the
  * start or after it is never too late, nor is one counted from the
- * reservation, which says nothing about the event being ahead. Pure.
+ * reservation, which says nothing about the event being ahead, or from the
+ * event's end. Pure.
  *
  * @param int    $start        the message's own time
  * @param int    $event_start  the start of the reserved occurrence, 0 unknown
@@ -80,7 +81,7 @@ function pg_campaign_job_stood_still($runs, $now, $stale_after)
  */
 function pg_campaign_event_begun($start, $event_start, $now, $base = '')
 {
-    if (((int) $start <= 0) || ((int) $event_start <= 0) || ((string) $base === 'action')) {
+    if (((int) $start <= 0) || ((int) $event_start <= 0) || in_array((string) $base, array('action', 'calendar_event_end_time'), true)) {
         return false;
     }
 

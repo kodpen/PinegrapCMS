@@ -24,6 +24,7 @@ require_once PG_FUNCTIONS_DIR . '/includes/phpmailer/src/PHPMailer.php';
 require_once PG_FUNCTIONS_DIR . '/includes/phpmailer/src/SMTP.php';
 // pg_smtp_tls_prepare(), pg_smtp_tls_repair(): the SMTP connection's TLS.
 require_once PG_FUNCTIONS_DIR . '/includes/fn/smtp_tls.php';
+require_once PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_schedule.php';
 // Which connected accounts may send the site's e-mail.
 require_once PG_FUNCTIONS_DIR . '/includes/fn/mail_accounts.php';
 
@@ -1845,11 +1846,10 @@ function pg_auto_campaigns_write($properties)
             case 'action':
                 $base_timestamp = $current_timestamp;
                 break;
-            // If the schedule base is calendar_event_start_time then set the base timestamp to that.
+            // The start or the end of the reserved date of the event.
             case 'calendar_event_start_time':
-                // Get calendar event info in order to get start date and time.
-                $calendar_event = get_calendar_event($action_item_id, $calendar_event_recurrence_number);
-                $base_timestamp = strtotime($calendar_event['start_date_and_time']);
+            case 'calendar_event_end_time':
+                $base_timestamp = pg_calendar_event_base_time(get_calendar_event($action_item_id, $calendar_event_recurrence_number), $email_campaign_profile['schedule_base']);
                 break;
         }
         // Set start timestamp differently based on the period.

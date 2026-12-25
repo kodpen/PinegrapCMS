@@ -8277,7 +8277,7 @@ function ws_change_write_calendar_event($viewer, $action, $record, $values)
     // The reminders that wait for the event go with it to its new time.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 
-    $waiting_messages = isset($set['start_time']) ? pg_calendar_event_messages_waiting($id) : array();
+    $waiting_messages = (isset($set['start_time']) || isset($set['end_time']) || isset($set['all_day'])) ? pg_calendar_event_messages_waiting($id) : array();
 
     // The new times and the cancelled dates they clear are written together.
     $clears = ws_change_calendar_event_clears_dates($record, $values);

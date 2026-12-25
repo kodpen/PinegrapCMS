@@ -79,7 +79,7 @@ function test_campaign_profile_action_rows_js_close_with_their_action()
 		'email_campaign_profile_id' => array('#email_campaign_profile_id_row'),
 		'product_id'                => array('#product_id_row'),
 		'contact_group_id'          => array('#contact_group_id_row'),
-		'calendar_schedule'         => array('#schedule_period', '#schedule_base'),
+		'calendar_schedule'         => array('#schedule_period', '#schedule_base', '#schedule_base_help'),
 		'standard_schedule'         => array('#standard_schedule_period_and_base'),
 		'subscription_fields'       => array('#subscription_fields_row'),
 		'shipment_fields'           => array('#shipment_fields_row'),

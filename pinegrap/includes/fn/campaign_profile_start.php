@@ -68,10 +68,12 @@ function pg_campaign_profile_kinds()
     );
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_schedule.php');
+
 /**
  * What a new profile of an action starts with. "At once" is said of the
  * action itself: a notice whose length is counted from another moment (the
- * last day of an access, the start of a calendar event) starts at one day,
+ * last day of an access, the start or end of a calendar event) starts at one day,
  * or it would arrive as that moment does. No action yet: a follow-up. Pure.
  *
  * @param string $action
@@ -85,7 +87,7 @@ function pg_campaign_profile_start($action, $period = '', $base = '')
     $notice = (($kinds[(string) $action] ?? '') === 'notice');
 
     $elsewhere = ($action === 'access_ending')
-        || (($action === 'calendar_event_reserved') && (($period === 'before') || ($base === 'calendar_event_start_time')));
+        || (($action === 'calendar_event_reserved') && (($period === 'before') || pg_email_campaign_profile_base_of_event($base)));
 
     return array(
         'schedule_length' => ($notice && !$elsewhere) ? '0' : '1',

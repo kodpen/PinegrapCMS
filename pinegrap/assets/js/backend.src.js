@@ -7435,6 +7435,7 @@ function change_email_campaign_profile_action() {
     $('#contact_group_id_row').removeClass('show');
     $('#schedule_period').removeClass('show');
     $('#schedule_base').removeClass('show');
+    $('#schedule_base_help').removeClass('show');
     $('#standard_schedule_period_and_base').removeClass('show');
     $('#subscription_fields_row').removeClass('show');
     $('#shipment_fields_row').removeClass('show');
@@ -7465,6 +7466,7 @@ function change_email_campaign_profile_action() {
             $('#calendar_event_id_row').addClass('show');
             $('#schedule_period').addClass('show');
             $('#schedule_base').addClass('show');
+            $('#schedule_base_help').addClass('show');
             break;
 
         case 'custom_form_submitted':
@@ -7569,7 +7571,7 @@ var pg_campaign_profile_starts = {
 
         var asked = function () {
             var from_event = (fields.action.value === 'calendar_event_reserved')
-                && ((fields.schedule_period.value === 'before') || (fields.schedule_base.value === 'calendar_event_start_time'));
+                && ((fields.schedule_period.value === 'before') || (fields.schedule_base.value.indexOf('calendar_event_') === 0));
 
             return self.of(starts, fields.action.value, from_event);
         };

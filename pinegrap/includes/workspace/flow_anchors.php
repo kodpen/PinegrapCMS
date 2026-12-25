@@ -464,7 +464,7 @@ function ws_flow_event_outputs()
         'prototype.changes_requested' => array_merge($prototype, array($value('note', 'text', lang('Note')))),
         'prototype.commented'    => array_merge($prototype, array($value('text', 'text', lang('Comment')), $value('parent_id', 'number', lang('Answers comment')))),
         'calendar_event.reserved' => array($value('recurrence_number', 'number', lang('Repeat')), $value('quantity', 'number', lang('Quantity')), $value('order_id', 'number', lang('Order')), $order, $value('contact_id', 'number', lang('Contact')),
-            $value('start_at', 'text', lang('The reserved start'))),
+            $value('start_at', 'text', lang('The reserved start')), $value('end_at', 'text', lang('The reserved end'))),
         'booking.created'        => $booking,
         'booking.confirmed'      => $booking,
         'booking.rescheduled'    => $booking,

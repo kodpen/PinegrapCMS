@@ -62,6 +62,7 @@ function test_campaign_profile_start_by_action()
 	$day_before = array('schedule_length' => '1', 'schedule_unit' => 'days', 'purpose' => 'transactional');
 	pg_assert_same($day_before, pg_campaign_profile_start('access_ending'), 'a day before the last day');
 	pg_assert_same($day_before, pg_campaign_profile_start('calendar_event_reserved', 'before', 'calendar_event_start_time'), 'a day before the event');
+	pg_assert_same($day_before, pg_campaign_profile_start('calendar_event_reserved', 'after', 'calendar_event_end_time'), 'a day after its end');
 	pg_assert_same($at_once, pg_campaign_profile_start('calendar_event_reserved', 'after', 'action'), 'the reservation itself');
 	pg_assert_same($at_once, pg_campaign_profile_start('booking_confirmed', 'before', 'calendar_event_start_time'), 'another action has no such moment');
 }
@@ -149,13 +150,13 @@ function test_campaign_profile_start_script()
 	$answer = campaign_profile_start_test_script($new, array(
 		array('action', 'booking_confirmed'), array('action', 'order_abandoned'), array('action', 'access_ending'),
 		array('action', 'calendar_event_reserved'), array('schedule_period', 'before'), array('schedule_period', 'after'),
-		array('schedule_base', 'calendar_event_start_time'), array('action', 'order_shipped')));
+		array('schedule_base', 'calendar_event_start_time'), array('schedule_base', 'action'), array('schedule_base', 'calendar_event_end_time'), array('action', 'order_shipped')));
 
 	if ($answer === null) {
 		return;
 	}
 
-	pg_assert_same(array('0 days transactional', '1 days commercial', '1 days transactional', '0 days transactional', '1 days transactional', '0 days transactional', '1 days transactional', '0 days transactional'), $answer, 'untouched');
+	pg_assert_same(array('0 days transactional', '1 days commercial', '1 days transactional', '0 days transactional', '1 days transactional', '0 days transactional', '1 days transactional', '0 days transactional', '1 days transactional', '0 days transactional'), $answer, 'untouched');
 
 	pg_assert_same(
 		array('0 days transactional', '2 days transactional', '2 days commercial', '2 days commercial', '2 days commercial'),

@@ -2763,7 +2763,8 @@ function pg_order_complete_line_reservation(array $line, $contact_id, array $ord
 
     $reserved = get_calendar_event($calendar_event_id, $recurrence_number);
 
-    pg_announce('calendar_event.reserved', pg_order_reservation_event($line, $contact_id, $order, is_array($reserved) ? (string) $reserved['start_date_and_time'] : ''));
+    pg_announce('calendar_event.reserved', pg_order_reservation_event($line, $contact_id, $order, is_array($reserved) ? (string) $reserved['start_date_and_time'] : '',
+        is_array($reserved) ? date('Y-m-d H:i:s', pg_calendar_event_base_time($reserved, 'calendar_event_end_time')) : ''));
 
     return $take;
 }
@@ -2771,8 +2772,8 @@ function pg_order_complete_line_reservation(array $line, $contact_id, array $ord
 /**
  * What calendar_event.reserved carries for an order line that reserved an
  * event: the event's id as id, the repeat, the spots taken, the order and
- * start_at, the reserved repeat's start (ISO UTC, null when unknown). Pure
- * but for the site's zone the start is written in.
+ * start_at and end_at, the reserved repeat's start and end (ISO UTC, null
+ * when unknown). Pure but for the site's zone the two are written in.
  *
  * @param array  $line       calendar_event_id, recurrence_number, quantity,
  *                           order_item_id
@@ -2780,11 +2781,13 @@ function pg_order_complete_line_reservation(array $line, $contact_id, array $ord
  * @param array  $order      order_id, order_number
  * @param string $start      the repeat's start, Y-m-d H:i:s in the site's
  *                           zone (get_calendar_event()), '' for none
+ * @param string $end        its end (pg_calendar_event_base_time()), the same way
  * @return array
  */
-function pg_order_reservation_event(array $line, $contact_id, array $order, $start = '')
+function pg_order_reservation_event(array $line, $contact_id, array $order, $start = '', $end = '')
 {
     $start_at = ((string) $start !== '') ? strtotime((string) $start) : false;
+    $end_at = ((string) $end !== '') ? strtotime((string) $end) : false;
 
     return array(
         'id'                => (int) $line['calendar_event_id'],
@@ -2795,6 +2798,7 @@ function pg_order_reservation_event(array $line, $contact_id, array $order, $sta
         'order_number'      => (int) ($order['order_number'] ?? 0),
         'contact_id'        => ((int) $contact_id > 0) ? (int) $contact_id : null,
         'start_at'          => ($start_at !== false) ? gmdate('Y-m-d\TH:i:s\Z', $start_at) : null,
+        'end_at'            => ($end_at !== false) ? gmdate('Y-m-d\TH:i:s\Z', $end_at) : null,
     );
 }
 

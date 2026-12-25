@@ -913,9 +913,10 @@ function api_webhook_event_payloads_site() {
 				'order_id'          => array('integer', 'The order.'),
 				'order_number'      => array('integer', 'The order\'s number.'),
 				'contact_id'        => array('integer?', 'The customer\'s contact, null for none.'),
-				'start_at'          => array('string?', 'The reserved repeat\'s start (UTC), null when not known.')
+				'start_at'          => array('string?', 'The reserved repeat\'s start (UTC), null when not known.'),
+				'end_at'            => array('string?', 'Its end (UTC): the last second of its last day for an all-day event, its start for one without an end; null when not known.')
 			),
-			'sample' => array('id' => 77, 'recurrence_number' => 0, 'quantity' => 2, 'order_item_id' => 5521, 'order_id' => 1042, 'order_number' => 100318, 'contact_id' => 884, 'start_at' => '2026-11-22T17:00:00Z')
+			'sample' => array('id' => 77, 'recurrence_number' => 0, 'quantity' => 2, 'order_item_id' => 5521, 'order_id' => 1042, 'order_number' => 100318, 'contact_id' => 884, 'start_at' => '2026-11-22T17:00:00Z', 'end_at' => '2026-11-22T19:00:00Z')
 		),
 
 		'ticket.checked_in' => array(
