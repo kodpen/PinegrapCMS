@@ -42,6 +42,14 @@
  * archive stops the restore while the site is still untouched. The working
  * folder goes with the restore's record.
  *
+ * The files/ and layouts/ of a backup are brought next to the site's before
+ * anything is loaded, on the file system of the folder they go to
+ * (pg_restore_stage_path()). A disk that runs full stops the restore there;
+ * once the tables are swapped the files are only moved, which takes no room.
+ * From the swap until they are in place the site answers 503
+ * (pg_restore_hold_site()), and its old tables and files go last. A database
+ * without a site has nothing to keep: its files are copied straight in place.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -178,8 +186,8 @@ function pg_restore_work_path($id)
 
 
 /**
- * The folder the restore reads sql.sql, files/ and layouts/ from: the backup
- * folder, or the folder an archive was extracted into.
+ * The folder the restore reads sql.sql from, and the files/ and layouts/ it
+ * copies: the backup folder, or the folder an archive was extracted into.
  *
  * @param array $state
  * @return string
@@ -221,71 +229,252 @@ function pg_restore_folder_bytes($path)
 
 
 /**
- * Puts a backup's files/ or layouts/ in place of the site's folder.
+ * Whether two folders are on one file system, where a file moves by its name
+ * alone. A server that cannot tell counts as one: rename() copies then.
  *
- * The site's files are deleted before the backup's are copied, so the disk
- * must hold the backup's files once the site's are gone, with 16 MB to spare.
- * When it cannot, nothing is touched: the site keeps its own files instead
- * of losing them to a copy that stops half-way. A copy that fails anyway
- * (pg_backup_copy_folder() checks every file's size) is named in 'failed',
- * so the restore does not report a folder it only partly wrote as copied.
- * Subfolders of either folder are left alone, as the restore takes only the
- * files directly in them.
- *
- * @param string     $source the backup's folder
- * @param string     $target the site's folder
- * @param float|null $free   free bytes on the target's disk; null measures
- * @return array ok, error (when nothing was touched), copied (files written),
- *               failed (names that could not be written)
+ * @param string $one
+ * @param string $other
+ * @return bool
  */
-function pg_restore_place_folder($source, $target, $free = null)
+function pg_restore_same_disk($one, $other)
 {
-    $answer = array('ok' => false, 'error' => '', 'copied' => 0, 'failed' => array());
+    $first = @stat($one);
+    $second = @stat($other);
 
-    $need = pg_restore_folder_bytes($source);
-    $have = pg_restore_folder_bytes($target);
+    return !$first || !$second || ($first['dev'] === $second['dev']);
+}
 
-    if (($need === null) || ($have === null)) {
-        $answer['error'] = lang(array('string' => 'The folder {var:1} could not be read, so the files of the site were kept.', 'vars' => array(pg_basename(($need === null) ? $source : $target))));
-        return $answer;
+
+/**
+ * Where a backup's files/ or layouts/ wait next to the site's: in the
+ * restore's working folder, or, when the site's folder is on another file
+ * system, in a dotted folder inside it. Beside it <path>.moving and
+ * <path>.old are used while they change places.
+ *
+ * @param string $id     the restore's id
+ * @param string $folder files or layouts
+ * @param string $target the site's folder
+ * @return string
+ */
+function pg_restore_stage_path($id, $folder, $target)
+{
+    if (pg_restore_same_disk(PG_FUNCTIONS_DIR . '/data/temp', $target)) {
+        return pg_restore_work_path($id) . '/' . $folder;
     }
 
-    if ($free === null) {
-        $free = function_exists('disk_free_space') ? @disk_free_space($target) : false;
+    return $target . '/.restore_' . $id;
+}
+
+
+/**
+ * Closes the site: init.php and router.php answer 503 while the note stands
+ * (pg_db_guard_check()).
+ *
+ * @param string $id the restore's id
+ * @return bool
+ */
+function pg_restore_hold_site($id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/db_guard.php');
+
+    $note = pg_db_guard_restore_note();
+
+    if (is_file($note) || (@file_put_contents($note, $id) === strlen($id))) {
+        return true;
     }
 
-    if (($free !== false) && (((float) $free + $have) < ($need + 16777216))) {
-        $answer['error'] = lang(array('string' => 'There is not enough free disk space to copy the files of the backup: {var:1} is needed, {var:2} is free. The files of the site were kept.', 'vars' => array(convert_bytes_to_string($need + 16777216, 1), convert_bytes_to_string((float) $free + $have, 1))));
-        return $answer;
+    @unlink($note);
+
+    return false;
+}
+
+
+/**
+ * Opens the site again.
+ */
+function pg_restore_release_site()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/db_guard.php');
+
+    @unlink(pg_db_guard_restore_note());
+}
+
+
+/**
+ * Whether a restore stopped between its tables and its files.
+ *
+ * @return bool
+ */
+function pg_restore_holds_site()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/db_guard.php');
+
+    clearstatcache(true, pg_db_guard_restore_note());
+
+    return is_file(pg_db_guard_restore_note());
+}
+
+
+/**
+ * @param float $need  bytes the backup's files take, with the margin
+ * @param float $free  bytes there are
+ * @param bool  $fresh there is no site to keep, so no other way to offer
+ * @return string
+ */
+function pg_restore_room_error($need, $free, $fresh = false)
+{
+    $error = lang(array('string' => 'There is not enough free disk space for the files of the backup: {var:1} is needed, {var:2} is free.', 'vars' => array(convert_bytes_to_string($need, 1), convert_bytes_to_string(max(0, $free), 1))));
+
+    return $fresh ? $error : $error . ' ' . lang('Make room, or restore the backup on an empty installation, which does not need the room of a second site.');
+}
+
+
+/**
+ * The names of the regular files directly in a folder.
+ *
+ * @param string $path
+ * @return array|null null when it cannot be read
+ */
+function pg_restore_folder_names($path)
+{
+    $entries = is_dir($path) ? @scandir($path) : false;
+
+    if ($entries === false) {
+        return null;
     }
 
-    foreach ((array) @scandir($target) as $entry) {
-        if (($entry !== '.') && ($entry !== '..') && is_file($target . '/' . $entry)) {
-            @unlink($target . '/' . $entry);
+    $names = array();
+
+    foreach ($entries as $entry) {
+        if (($entry !== '.') && ($entry !== '..') && is_file($path . '/' . $entry)) {
+            $names[] = $entry;
         }
     }
 
-    $answer['failed'] = pg_backup_copy_folder($source, $target);
+    return $names;
+}
 
-    foreach ((array) @scandir($source) as $entry) {
-        if (($entry !== '.') && ($entry !== '..') && is_file($source . '/' . $entry) && !in_array($entry, $answer['failed'], true)) {
-            $answer['copied']++;
+
+/**
+ * Puts a backup's files/ or layouts/ in place of the site's, after the tables
+ * are swapped.
+ *
+ * The site's files are moved to <stage>.old first. The stage is then renamed
+ * to <stage>.moving, which says that only the backup's files are still to
+ * be moved: a request the server killed goes on at the right half. All of it
+ * is renames on one file system. Subfolders are left alone. The old files
+ * are deleted by pg_restore_drop_old_files().
+ *
+ * Without a stage (a database that had no site) the backup's files are copied
+ * straight in place.
+ *
+ * @param string $source the folder in the backup
+ * @param string $stage  pg_restore_stage_path()
+ * @param string $target the site's folder
+ * @return array error (when nothing could be done), copied (files in place),
+ *               failed (names that could not be put in place)
+ */
+function pg_restore_place_folder($source, $stage, $target)
+{
+    $answer = array('error' => '', 'copied' => 0, 'failed' => array());
+
+    $moving = $stage . '.moving';
+    $old = $stage . '.old';
+    $staged = is_dir($stage) || is_dir($moving);
+
+    if (!is_dir($moving)) {
+
+        $names = pg_restore_folder_names($target);
+
+        if ($names === null) {
+            $answer['error'] = lang(array('string' => 'The folder {var:1} could not be read.', 'vars' => array(pg_basename($target))));
+            return $answer;
+        }
+
+        $moved = !$staged || is_dir($old) || @mkdir($old, 0755);
+
+        foreach ($names as $name) {
+            if (!$staged) {
+                @unlink($target . '/' . $name);
+            } elseif ($moved) {
+                $moved = @rename($target . '/' . $name, $old . '/' . $name);
+            }
+        }
+
+        // No file of the site is replaced before all of them are kept.
+        if (!$moved || ($staged && !@rename($stage, $moving))) {
+            $answer['error'] = lang('The file could not be written. Check that the disk is not full.');
+            return $answer;
         }
     }
 
-    $answer['ok'] = true;
+    if (!$staged) {
+
+        $answer['failed'] = pg_backup_copy_folder($source, $target);
+
+    } else {
+
+        foreach ((array) pg_restore_folder_names($moving) as $name) {
+            if (!@rename($moving . '/' . $name, $target . '/' . $name)) {
+                $answer['failed'][] = $name;
+            }
+        }
+
+        // One that went missing while it waited comes from the backup again.
+        foreach (($source !== $stage) ? (array) pg_restore_folder_names($source) : array() as $name) {
+            if (!in_array($name, $answer['failed'], true) && !file_exists($target . '/' . $name) && !pg_file_copy_new($source . '/' . $name, $target . '/' . $name)) {
+                $answer['failed'][] = $name;
+            }
+        }
+    }
+
+    $answer['copied'] = count((array) pg_restore_folder_names($target));
 
     return $answer;
 }
 
 
 /**
- * Deletes the working folders that archives were extracted into.
+ * Deletes the files of the site before the restore, once the backup's tables
+ * and files are both in place.
+ *
+ * @param string $id
+ * @param array  $targets folder => the site's folder
+ */
+function pg_restore_drop_old_files($id, array $targets)
+{
+    foreach ($targets as $folder => $target) {
+        foreach (array('.old', '.moving') as $end) {
+
+            $path = pg_restore_stage_path($id, $folder, $target) . $end;
+
+            if (is_dir($path)) {
+                pg_backup_delete_tree($path);
+            }
+        }
+    }
+}
+
+
+/**
+ * Deletes the working folders of restores.
  *
  * @param string $id only this restore's folder; '' for every one
  */
 function pg_restore_work_delete($id = '')
 {
+    // The stages on another file system (pg_restore_stage_path()).
+    foreach (array('FILE_DIRECTORY_PATH', 'LAYOUT_DIRECTORY_PATH') as $name) {
+
+        $entries = defined($name) ? @scandir(constant($name)) : false;
+
+        foreach (($entries === false) ? array() : $entries as $entry) {
+            if ((preg_match('/^\.restore_([a-f0-9]{16})(\.moving|\.old)?$/', $entry, $match) === 1) && (($id === '') || ($match[1] === $id)) && is_dir(constant($name) . '/' . $entry)) {
+                pg_backup_delete_tree(constant($name) . '/' . $entry);
+            }
+        }
+    }
+
     $temp = PG_FUNCTIONS_DIR . '/data/temp';
 
     $entries = is_dir($temp) ? @scandir($temp) : false;
@@ -774,10 +963,15 @@ function pg_restore_state_write(array $state)
     $state['updated'] = time();
 
     $temp = $path . '.' . substr(md5(uniqid('', true)), 0, 8);
+    $text = json_encode($state);
 
-    if (@file_put_contents($temp, json_encode($state), LOCK_EX) === false) {
+    if (@file_put_contents($temp, $text, LOCK_EX) === false) {
         @unlink($temp);
-        return false;
+
+        // Before the swap the restore stops here. Once the backup's tables are
+        // in place it has to go on, so a full disk gets the text into the room
+        // the record already has.
+        return in_array($state['phase'], array('swapped', 'upgrade'), true) && is_file($path) && pg_file_write_in_place($path, $text);
     }
 
     if (!@rename($temp, $path)) {
@@ -808,13 +1002,29 @@ function pg_restore_state_error()
 
 
 /**
- * Forgets the restore, and the folder its archive was extracted into.
+ * Whether the database server's error says that its disk is full. MySQL names
+ * the table ("The table 'x' is full") or the tablespace it could not write
+ * (SDI) in place of the disk.
+ *
+ * No database access.
+ *
+ * @param string $error
+ * @return bool
+ */
+function pg_restore_disk_error($error)
+{
+    return (preg_match('/No space left|Err(code|no): 28\b|disk (is |got )?full|^The table .+ is full|Failed to set SDI/i', (string) $error) === 1);
+}
+
+
+/**
+ * Forgets the restore, and its working folder.
  */
 function pg_restore_state_clear()
 {
     $state = pg_restore_state_read();
 
-    if (($state !== null) && !empty($state['archive'])) {
+    if ($state !== null) {
         pg_restore_work_delete($state['id']);
     }
 
@@ -831,7 +1041,12 @@ function pg_restore_unfinished()
 {
     $state = pg_restore_state_read();
 
-    if (($state === null) || !in_array($state['phase'], array('extract', 'load', 'loaded'), true)) {
+    if (($state === null) || !in_array($state['phase'], array('copy', 'extract', 'load', 'loaded', 'swapped'), true)) {
+        return null;
+    }
+
+    // In place, and only waiting for its files while the site is closed.
+    if (($state['phase'] === 'swapped') && !pg_restore_holds_site()) {
         return null;
     }
 
@@ -863,6 +1078,10 @@ function pg_restore_percent(array $state)
  */
 function pg_restore_progress_text(array $state)
 {
+    if ($state['phase'] === 'swapped') {
+        return lang('the database is in place, the files are not');
+    }
+
     return lang(array(
         'string' => '{var:1} % · {var:2} / {var:3}',
         'vars' => array(
@@ -983,24 +1202,56 @@ function pg_restore_tables($prefix)
 
 
 /**
- * Drops the tables of an unfinished restore (and the replaced tables a swap
- * did not get to drop).
+ * Drops the tables with one of the restore's prefixes.
  *
+ * It stops at the first table the server cannot drop because its disk is full
+ * (MariaDB writes a log entry before it drops) or because the table is held:
+ * the others would fail the same way, each after its own wait. What is left
+ * goes with the next call.
+ *
+ * @param array  $prefixes
+ * @param string $error set to the server's error when it stopped
  * @return int tables dropped
  */
-function pg_restore_drop_tables()
+function pg_restore_drop_prefixed(array $prefixes, &$error = '')
 {
     $dropped = 0;
+    $error = '';
 
-    foreach (array(pg_restore_prefix_new(), pg_restore_prefix_old()) as $prefix) {
+    @mysqli_query(db::$con, 'SET SESSION lock_wait_timeout = 10');
+
+    foreach ($prefixes as $prefix) {
         foreach (pg_restore_tables($prefix) as $table) {
+
             if (@mysqli_query(db::$con, 'DROP TABLE IF EXISTS `' . str_replace('`', '``', $prefix . $table) . '`')) {
                 $dropped++;
+                continue;
+            }
+
+            // 1205: the wait for the table's lock ran out.
+            if ((mysqli_errno(db::$con) === 1205) || pg_restore_disk_error(mysqli_error(db::$con))) {
+                $error = mysqli_error(db::$con);
+                break 2;
             }
         }
     }
 
+    @mysqli_query(db::$con, 'SET SESSION lock_wait_timeout = 60');
+
     return $dropped;
+}
+
+
+/**
+ * Drops the tables of an unfinished restore (and the replaced tables a swap
+ * did not get to drop).
+ *
+ * @param string $error as pg_restore_drop_prefixed() sets it
+ * @return int tables dropped
+ */
+function pg_restore_drop_tables(&$error = '')
+{
+    return pg_restore_drop_prefixed(array(pg_restore_prefix_new(), pg_restore_prefix_old()), $error);
 }
 
 
@@ -1023,19 +1274,21 @@ function pg_restore_discard()
 /**
  * Starts a restore of a backup folder or archive: drops what an earlier
  * restore left behind and records a new one. An archive starts with its
- * extraction; size and offset count the bytes extracted until the dump is
- * loaded.
+ * extraction, a folder with the copy of its files; size and offset count
+ * those bytes until the dump is loaded. The baseline has only its dump.
  *
  * @param string $folder
  * @param string $database
  * @param string $host
  * @param string $id       the id the installation fixed before it began (its
  *                         session holds it); a new one when not 16 hex digits
- * @return array the new state; 'dropped' says how many leftover tables went
+ * @param bool   $fresh    the database has no site that has to be kept
+ * @return array the new state; 'dropped' says how many leftover tables went,
+ *               'drop_error' why the rest could not: nothing can be loaded then
  */
-function pg_restore_begin($folder, $database, $host, $id = '')
+function pg_restore_begin($folder, $database, $host, $id = '', $fresh = false)
 {
-    $dropped = pg_restore_drop_tables();
+    $dropped = pg_restore_drop_tables($drop_error);
 
     pg_restore_work_delete();
 
@@ -1052,6 +1305,8 @@ function pg_restore_begin($folder, $database, $host, $id = '')
         $size = $contents['size'];
     }
 
+    $phase = $archive ? 'extract' : (pg_restore_is_baseline($folder) ? 'load' : 'copy');
+
     $state = array(
         'id' => (is_string($id) && (preg_match('/^[a-f0-9]{16}$/', $id) === 1)) ? $id : bin2hex(random_bytes(8)),
         'folder' => $folder,
@@ -1062,7 +1317,8 @@ function pg_restore_begin($folder, $database, $host, $id = '')
         'mtime' => (int) @filemtime($file),
         'database' => $database,
         'host' => $host,
-        'phase' => $archive ? 'extract' : 'load',
+        'phase' => $phase,
+        'fresh' => (bool) $fresh,
         'extract_index' => 0,
         'extract_written' => 0,
         'offset' => 0,
@@ -1079,6 +1335,7 @@ function pg_restore_begin($folder, $database, $host, $id = '')
         'started' => time(),
         'updated' => time(),
         'dropped' => $dropped,
+        'drop_error' => $drop_error,
     );
 
     pg_restore_state_write($state);
@@ -1313,8 +1570,7 @@ function pg_restore_recover(array &$state)
  * The site's tables are not touched here.
  *
  * @param array         $state     updated and written; once everything is
- *                                 extracted the phase is 'load', and size and
- *                                 offset count the dump
+ *                                 extracted the phase is 'copy'
  * @param callable|null $heartbeat called with the state about once a second
  * @return array status 'more', 'done' or 'error'; error and statement on
  *               error; recovered: true when the last step was killed
@@ -1397,7 +1653,7 @@ function pg_restore_extract_step(array &$state, $heartbeat = null)
                 fclose($stream);
             }
             $zip->close();
-            $answer['error'] = ($stream === false) ? $damaged : lang('The file could not be written.');
+            $answer['error'] = ($stream === false) ? $damaged : lang('The file could not be written. Check that the disk is not full.');
             return $answer;
         }
 
@@ -1438,11 +1694,11 @@ function pg_restore_extract_step(array &$state, $heartbeat = null)
                 break;
             }
 
-            if (fwrite($handle, $chunk) !== strlen($chunk)) {
+            if (@fwrite($handle, $chunk) !== strlen($chunk)) {
                 fclose($stream);
                 fclose($handle);
                 $zip->close();
-                $answer['error'] = lang('The file could not be written.');
+                $answer['error'] = lang('The file could not be written. Check that the disk is not full.');
                 return $answer;
             }
 
@@ -1494,14 +1750,11 @@ function pg_restore_extract_step(array &$state, $heartbeat = null)
     $zip->close();
 
     if ($finished) {
+        clearstatcache(true, $work . '/sql.sql');
 
-        $dump = $work . '/sql.sql';
-
-        clearstatcache(true, $dump);
-
-        $state['phase'] = 'load';
+        $state['phase'] = 'copy';
         $state['offset'] = 0;
-        $state['size'] = (float) @filesize($dump);
+        $state['size'] = (float) @filesize($work . '/sql.sql');
         $state['extracted'] = $count;
     }
 
@@ -1510,6 +1763,186 @@ function pg_restore_extract_step(array &$state, $heartbeat = null)
 
     $answer['status'] = $finished ? 'done' : 'more';
     $answer['statement'] = '';
+
+    return $answer;
+}
+
+
+/**
+ * Brings the backup's files/ and layouts/ next to the site's
+ * (pg_restore_stage_path()) for up to the state's step seconds, and counts
+ * them. An archive extracted on the same file system has them there. A file
+ * that is there in its full size is not copied again, so a step goes on from
+ * where the last one stopped or was killed. The site is not touched here.
+ *
+ * Over a database without a site nothing is copied yet, only the room is
+ * asked for: the files go straight in place later.
+ *
+ * @param array         $state     updated and written; once everything is
+ *                                 there the phase is 'load', size and offset
+ *                                 count the dump, and 'staged' says how many
+ *                                 files each folder has
+ * @param array         $targets   folder => the site's folder
+ * @param callable|null $heartbeat called with the state about once a second
+ * @param float|null    $free      free bytes on every disk; null measures
+ * @return array status 'more', 'done' or 'error'; error and statement on error
+ */
+function pg_restore_copy_step(array &$state, array $targets, $heartbeat = null, $free = null)
+{
+    $answer = array('status' => 'error', 'error' => '', 'statement' => '');
+
+    $content = pg_restore_content_path($state);
+    $fresh = !empty($state['fresh']);
+    $files = array();
+    $stages = array();
+    $staged = array();
+    $disks = array();
+    $size = 0.0;
+    $done = 0.0;
+
+    foreach ($targets as $folder => $target) {
+
+        $source = $content . '/' . $folder;
+
+        if (!is_dir($source)) {
+            continue;
+        }
+
+        $names = pg_restore_folder_names($source);
+        $have = pg_restore_folder_bytes($target);
+
+        if (($names === null) || ($have === null)) {
+            $answer['error'] = lang(array('string' => 'The folder {var:1} could not be read.', 'vars' => array($folder)));
+            return $answer;
+        }
+
+        $staged[$folder] = count($names);
+        $stage = pg_restore_stage_path($state['id'], $folder, $target);
+
+        // Where the site's files will wait: made now, while there is room.
+        if (!$fresh) {
+            $stages[] = $stage . '.old';
+        }
+
+        if ($stage === $source) {
+            continue;
+        }
+
+        $parent = $fresh ? $target : dirname($stage);
+        $need = 0.0;
+
+        foreach ($names as $name) {
+
+            $bytes = (float) @filesize($source . '/' . $name);
+            $size += $bytes;
+
+            if (!$fresh && is_file($stage . '/' . $name) && ((float) @filesize($stage . '/' . $name) === $bytes)) {
+                $done += $bytes;
+                continue;
+            }
+
+            $need += $bytes;
+
+            if (!$fresh) {
+                $files[] = array($source . '/' . $name, $stage . '/' . $name, $bytes, $folder . '/' . $name);
+            }
+        }
+
+        if (!$fresh) {
+            $stages[] = $stage;
+        }
+
+        // Folders on one disk share its room. Files left in the folders of a
+        // database without a site are replaced, so they count as room.
+        $stat = @stat(is_dir($parent) ? $parent : dirname($parent));
+        $disk = $stat ? (string) $stat['dev'] : '';
+
+        if (!isset($disks[$disk])) {
+            $disks[$disk] = array('path' => is_dir($parent) ? $parent : dirname($parent), 'need' => 0.0, 'have' => 0.0);
+        }
+
+        $disks[$disk]['need'] += $need;
+        $disks[$disk]['have'] += $fresh ? $have : 0.0;
+    }
+
+    // The room of everything that is left is asked for before the next byte.
+    foreach ($disks as $disk) {
+
+        $room = $free;
+
+        if ($room === null) {
+            $room = function_exists('disk_free_space') ? @disk_free_space($disk['path']) : false;
+        }
+
+        if (($room !== false) && (((float) $room + $disk['have']) < ($disk['need'] + 16777216))) {
+            $answer['error'] = pg_restore_room_error($disk['need'] + 16777216, (float) $room + $disk['have'], $fresh);
+            return $answer;
+        }
+    }
+
+    $state['size'] = $size;
+    $state['offset'] = $done;
+    $state['staged'] = $staged;
+    $state['steps']++;
+
+    if (!pg_restore_state_write($state)) {
+        $answer['error'] = pg_restore_state_error();
+        return $answer;
+    }
+
+    foreach ($stages as $stage) {
+        if (!is_dir($stage) && !@mkdir($stage, 0755, true)) {
+            $answer['statement'] = $stage;
+            $answer['error'] = lang('The folder could not be created.');
+            return $answer;
+        }
+    }
+
+    // The working folder is closed to the web like the backups folder is.
+    if (is_dir(pg_restore_work_path($state['id']))) {
+        @file_put_contents(pg_restore_work_path($state['id']) . '/.htaccess', 'deny from all');
+    }
+
+    $deadline = microtime(true) + (int) $state['step_seconds'];
+    $next_beat = microtime(true) + 1;
+
+    foreach ($files as $file) {
+
+        list($from, $to, $bytes, $name) = $file;
+
+        $now = microtime(true);
+
+        if ($now >= $deadline) {
+            pg_restore_state_write($state);
+            $answer['status'] = 'more';
+            return $answer;
+        }
+
+        if (($heartbeat !== null) && ($now >= $next_beat)) {
+            call_user_func($heartbeat, $state);
+            $next_beat = $now + 1;
+        }
+
+        if (!@copy($from, $to) || ((float) @filesize($to) !== $bytes)) {
+            @unlink($to);
+            $answer['statement'] = $state['folder'] . '/' . $name;
+            $answer['error'] = is_readable($from) ? lang('The file could not be written. Check that the disk is not full.') : lang('The file could not be opened.');
+            return $answer;
+        }
+
+        $state['offset'] += $bytes;
+    }
+
+    $dump = $content . '/sql.sql';
+
+    clearstatcache(true, $dump);
+
+    $state['phase'] = 'load';
+    $state['offset'] = 0;
+    $state['size'] = (float) @filesize($dump);
+    pg_restore_state_write($state);
+
+    $answer['status'] = 'done';
 
     return $answer;
 }
@@ -1681,18 +2114,21 @@ function pg_restore_lock($database, $wait = 0)
 
 
 /**
- * Puts the loaded tables in place of the site's in one RENAME TABLE, then
- * drops the replaced tables and the software's tables the backup does not
- * have (the upgrade that follows creates those again).
+ * Puts the loaded tables in place of the site's in one RENAME TABLE. The
+ * tables they replace, and the software's tables the backup does not have
+ * (the upgrade that follows creates those again), move aside to pgr_old_ in
+ * the same statement; pg_restore_drop_prefixed() drops them. The site is
+ * closed before it (pg_restore_hold_site()) and stays so until its files are
+ * in place too; a rename that fails opens it again.
  *
  * @param array $state         set to 'swapped' once the rename is through
  * @param array $system_tables every table the software creates
  * @return array ok, error, retry (the rename failed and can be tried again),
- *               tables (loaded), removed (old tables dropped)
+ *               tables (loaded)
  */
 function pg_restore_swap(array &$state, array $system_tables)
 {
-    $answer = array('ok' => false, 'error' => '', 'retry' => false, 'tables' => 0, 'removed' => 0);
+    $answer = array('ok' => false, 'error' => '', 'retry' => false, 'tables' => 0);
 
     $new = pg_restore_prefix_new();
     $old = pg_restore_prefix_old();
@@ -1734,11 +2170,15 @@ function pg_restore_swap(array &$state, array $system_tables)
                 return $answer;
             }
 
-            foreach (pg_restore_tables($old) as $table) {
-                @mysqli_query(db::$con, 'DROP TABLE IF EXISTS `' . str_replace('`', '``', $old . $table) . '`');
-            }
+            pg_restore_drop_prefixed(array($old));
 
             $renames = array();
+
+            foreach ($system_tables as $table) {
+                if (isset($live[$table]) && !in_array($table, $loaded, true)) {
+                    $renames[] = '`' . str_replace('`', '``', $table) . '` TO `' . str_replace('`', '``', $old . $table) . '`';
+                }
+            }
 
             foreach ($loaded as $table) {
                 $quoted = str_replace('`', '``', $table);
@@ -1757,9 +2197,22 @@ function pg_restore_swap(array &$state, array $system_tables)
 
             // RENAME TABLE renames all of them or none, so a failure leaves the
             // site as it was and the loaded tables ready for another try.
+            $held = pg_restore_holds_site();
+
+            if (empty($state['fresh']) && !pg_restore_hold_site($state['id'])) {
+                $answer['error'] = pg_restore_state_error();
+                $answer['retry'] = true;
+                return $answer;
+            }
+
             if (!mysqli_query(db::$con, 'RENAME TABLE ' . implode(', ', $renames))) {
                 $answer['error'] = mysqli_error(db::$con);
                 $answer['retry'] = true;
+
+                if (!$held) {
+                    pg_restore_release_site();
+                }
+
                 return $answer;
             }
         }
@@ -1768,20 +2221,6 @@ function pg_restore_swap(array &$state, array $system_tables)
         $state['swapped_tables'] = $loaded;
         unset($state['swap_tables']);
         pg_restore_state_write($state);
-
-        foreach ($system_tables as $table) {
-            if (isset($live[$table]) && !in_array($table, $loaded, true)) {
-                if (@mysqli_query(db::$con, 'DROP TABLE IF EXISTS `' . str_replace('`', '``', $table) . '`')) {
-                    $answer['removed']++;
-                }
-            }
-        }
-    }
-
-    foreach (pg_restore_tables($old) as $table) {
-        if (@mysqli_query(db::$con, 'DROP TABLE IF EXISTS `' . str_replace('`', '``', $old . $table) . '`')) {
-            $answer['removed']++;
-        }
     }
 
     $answer['ok'] = true;

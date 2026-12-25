@@ -1,16 +1,28 @@
 ---
 name: restore-files-placement
-description: The install-screen restore replaces data/files and data/layouts only when the disk holds the backup's files, and names files it could not write (pg_restore_place_folder())
+description: How a restore brings files/ and layouts/: copied beside the site's before the load, moved right after the swap while the site answers 503, counted, and only then the old side goes
 module: backup_restore
 ---
 
-## How does a restore put files/ and layouts/ in place?
-- After the tables are swapped, `install/index.php` calls `pg_restore_place_folder($source, $target)` (`includes/fn/backup_restore.php`) once for files/ and once for layouts/, from the backup folder or the archive's working folder (`pg_restore_content_path()`).
-- It adds up the regular files directly in both folders. Only when free space plus the site's own files covers the backup's files plus 16 MB does it delete the site's files and copy the backup's with `pg_backup_copy_folder()`, which checks each copy's size.
-- Without that room, or when either folder cannot be read, nothing is touched: the step is a warning and the site keeps its own files.
-- A file that could not be written is named in a warning step ("N files could not be copied: a, b, c, ..."); the count on a clean step is the files copied.
-- Subfolders of either folder are left alone, as before.
+## In which order does a restore replace a site?
+- `pg_restore_copy_step()` (phase `copy`, 20 s steps): the backup's files are brought next to the site's, each copy's size checked, and counted (`staged`). An archive was extracted there before. Then the dump is loaded.
+- `pg_restore_swap()`: the note `data/temp/restore_swap` closes the site, then one `RENAME TABLE` moves the site's tables to `pgr_old_` and the loaded ones into place. A rename that fails opens the site again.
+- `pg_restore_place_folder()`: the site's files move to `<stage>.old`, then the backup's into place. `<stage>.moving` says the second half has begun, so a killed request goes on at the right half. A staged file that went missing is copied from the backup folder again.
+- The files are counted against the backup. Only when both folders are whole the note goes, then the old files and tables.
+
+## Where do the files wait?
+- `pg_restore_stage_path()`: `data/temp/restore_<id>/<folder>`; when the site's folder is on another file system, `.restore_<id>` inside that folder. The move is a rename either way.
+- Subfolders of either folder are left alone.
+
+## What does a visitor see in between?
+- 503 from `pg_db_guard_check()` (`includes/db_guard.php`, called by `init.php` and `router.php`), pictures too. On a sandbox with 487 tables and 407 files: 3.1 s on MariaDB 10.11, 0.7 s on MySQL 8.0. (confirmed 1, 2026-12-25)
+- A restore that stops there leaves the site closed and says so. "Try again", or choosing the same backup, goes on. "Discard" drops the old side and the record; the site stays closed until a backup is restored.
+
+## How much room does it need?
+- All of the backup's files plus 16 MB beside the site's own, on each disk that takes them (an archive: its content plus 64 MB in `data/`). Too little stops before the load, with both figures and two ways out: make room, or restore on an empty installation.
+- Over a database without a site (`fresh`) nothing is copied twice and the site is not closed: the files go straight in place.
 
 ## Why?
-- The old loop deleted every site file and then ran `copy()` without checking it. On a disk that ran full part-way, the site was left with part of its files, or none, and the step still said "Copied the files of the site".
+- The files used to be placed after the swap from the backup folder: a full disk left the backup's database with the old files, or with about 340 of 407 files missing, and "The installation is complete" (`disk-full-restore-trial.md`).
+- Architect (2026-12-25): no mixed site is ever served, "complete" is said only after a count, and tight disks get no second way.
 - Tests: `tests/restore_place_folder_test.php`.
