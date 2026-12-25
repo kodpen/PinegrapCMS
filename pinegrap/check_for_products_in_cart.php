@@ -22,7 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 // Checks if at least one of many products is in cart and that there is a certain quantity.
 // Just one of the passed products need to be cart for this function to return true. All of the
-// passed products don't have to be in the cart.
+// passed products don't have to be in the cart. With 'items_only', a line that is money in another
+// form (pg_offer_line_is_money(): a donation, a gift card) is not counted.
 
 function check_for_products_in_cart($request) {
 
@@ -59,7 +60,10 @@ function check_for_products_in_cart($request) {
     // shopper took the paid items back out ("buy 2 from X or Y, get Y free"
     // stayed valid on one X and the free Y).
     $items = db_items("
-        SELECT product_id, SUM(quantity) AS quantity FROM order_items
+        SELECT product_id, SUM(quantity) AS quantity,
+            MAX(products.selection_type) AS product_selection_type, MAX(products.gift_card) AS product_gift_card
+        FROM order_items
+        LEFT JOIN products ON order_items.product_id = products.id
         WHERE
             order_id = '" . e(($_SESSION['ecommerce']['order_id'] ?? '')) . "'" . pg_order_item_active_sql() . "
             AND (added_by_offer = '0')
@@ -72,6 +76,10 @@ function check_for_products_in_cart($request) {
     // quantity are in the cart.
 
     foreach ($items as $item) {
+
+        if (!empty($request['items_only']) && pg_offer_line_is_money($item)) {
+            continue;
+        }
 
         // If this item is one of the required products, then increase the total quantity.
         if (array_finder($products, 'id', $item['product_id'])) {

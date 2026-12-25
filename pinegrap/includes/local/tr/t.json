@@ -15963,7 +15963,7 @@
     "the last order over 365 days ago": "son sipariş 365 günden önce",
     "the last try got no answer": "son denemede yanıt alınamadı",
     "the last try was refused: {var:1}": "son deneme reddedildi: {var:1}",
-    "the least expensive line the customer is paying for; a gift an offer added does not count": "müşterinin para ödediği en ucuz satır; teklifin eklediği hediye sayılmaz",
+    "the least expensive item the customer pays for; gifts from an offer, gift cards and donations do not count": "müşterinin para ödediği en ucuz ürün; teklifin eklediği hediyeler, hediye kartları ve bağışlar sayılmaz",
     "the limit of ten tests an hour was reached. Try again in the next hour.": "saatte on deneme sınırına ulaşıldı. Bir sonraki saatte yeniden deneyin.",
     "the lines": "satırlar",
     "the link of booking #{var:1} was sent again": "#{var:1} numaralı randevunun bağlantısı yeniden gönderildi",

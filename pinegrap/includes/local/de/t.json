@@ -15748,7 +15748,7 @@
     "the last day the card can be used, empty when it never ends": "der letzte Tag, an dem die Karte verwendet werden kann, leer, wenn sie nie abläuft",
     "the last order 181 to 365 days ago, or one order 91 to 180 days ago": "die letzte Bestellung vor 181 bis 365 Tagen, oder eine Bestellung vor 91 bis 180 Tagen",
     "the last order over 365 days ago": "die letzte Bestellung vor über 365 Tagen",
-    "the least expensive line the customer is paying for; a gift an offer added does not count": "die günstigste Zeile, die der Kunde bezahlt; ein von einer Aktion hinzugefügtes Geschenk zählt nicht",
+    "the least expensive item the customer pays for; gifts from an offer, gift cards and donations do not count": "der günstigste Artikel, den der Kunde bezahlt; Geschenke einer Aktion, Geschenkkarten und Spenden zählen nicht",
     "the limit of ten tests an hour was reached. Try again in the next hour.": "das Limit von zehn Tests pro Stunde wurde erreicht. Versuchen Sie es in der nächsten Stunde erneut.",
     "the lines": "die Zeilen",
     "the link of booking #{var:1} was sent again": "der Link der Buchung #{var:1} wurde erneut gesendet",
