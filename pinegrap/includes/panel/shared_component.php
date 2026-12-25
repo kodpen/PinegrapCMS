@@ -220,6 +220,10 @@ function pg_panel_shared_component($request, $action)
                     SET tree_json = '" . e($sc_tree) . "'" . $sc_cfg_clause . ", updated_at = " . time() . "
                     WHERE id = '$sc_id' LIMIT 1");
             pg_audit_record('update', 'shared_components', $sc_id, $sc_before);
+            if ($sc_src_cfg !== false) {
+                // Site health reads the widgets' settings.
+                pg_system_status_forget();
+            }
             if (function_exists('pg_tr_owner_saved')) {
                 pg_tr_owner_saved('shared', $sc_id);
             }
@@ -353,6 +357,8 @@ function pg_panel_shared_component($request, $action)
                     SET system_region_config = $sc_cfg_val, updated_at = " . time() . "
                     WHERE id = '$sc_id' LIMIT 1");
             pg_audit_record('update', 'shared_components', $sc_id, $sc_before);
+            // Site health reads the widgets' settings.
+            pg_system_status_forget();
             respond(array('status' => 'success'));
             break;
 

@@ -371,6 +371,8 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_market_price_history();   // 11.0.382
 	upgrade_2026_11_0_campaign_base_text();     // 11.0.383
 	upgrade_2026_11_0_contact_tax_exemptions(); // 11.0.384
+	upgrade_2026_11_0_erp_account_copy_fill();  // 11.0.385
+	upgrade_2026_11_0_detail_date_filter();     // 11.0.386
 
 }
 
@@ -13280,5 +13282,318 @@ function upgrade_2026_11_0_contact_tax_exemptions() {
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_note(lang('Contacts: a tax exemption certificate has a place of its own, with the country and state it holds for and its last day. Nobody becomes exempt by the update.'));
+
+}
+
+// 11.0.385 - The receipts, payments, cheques and notes written before their
+// tables kept a name take the name and tax number their account has now, once
+// (erp_cash_transactions, erp_cheques: account_title, account_tax_number; read
+// by includes/erp/account_copy.php). Only an empty copy is filled, both columns
+// at once; no other column is written. A bounce takes the copy of its cheque
+// and a cancellation that of the movement it takes back, so the two sides
+// carry one name even when the account was renamed between two passes. A row
+// without an account, or whose account is gone or has no name, stays empty.
+// The rows go in pieces of 5,000 ids with a pause between them; the rows still
+// empty say where the next pass goes on, and a rerun finds none.
+function upgrade_2026_11_0_erp_account_copy_fill() {
+
+	foreach (array('erp_cheques', 'erp_cash_transactions') as $table) {
+
+		foreach (array('account_title', 'account_tax_number') as $column) {
+
+			if (!install_table_exists($table) || !install_column_exists($table, $column)) {
+
+				install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table . '.' . $column)));
+
+				return;
+
+			}
+
+		}
+
+	}
+
+	// Each: the table walked, the rows still due, the statements of a piece.
+	$walks = array(
+		array(
+			'table'      => 'erp_cheques',
+			'due'        => "FROM erp_cheques AS w INNER JOIN erp_accounts AS a ON a.id = w.account_id
+				WHERE w.account_title = '' AND TRIM(a.title) <> ''",
+			'statements' => array(
+				"UPDATE erp_cheques AS w INNER JOIN erp_accounts AS a ON a.id = w.account_id
+				SET w.account_title = TRIM(a.title), w.account_tax_number = TRIM(a.tax_number)
+				WHERE w.account_title = '' AND TRIM(a.title) <> ''",
+			),
+		),
+		array(
+			'table'      => 'erp_cheques',
+			'due'        => "FROM erp_cheques AS w INNER JOIN erp_cash_transactions AS c ON c.id = w.close_cash_id
+				WHERE w.status = 'bounced' AND c.account_title = '' AND w.account_title <> ''",
+			'statements' => array(
+				"UPDATE erp_cash_transactions AS c INNER JOIN erp_cheques AS w ON w.close_cash_id = c.id
+				SET c.account_title = w.account_title, c.account_tax_number = w.account_tax_number
+				WHERE w.status = 'bounced' AND c.account_title = '' AND w.account_title <> ''",
+			),
+		),
+		array(
+			'table'      => 'erp_cash_transactions',
+			'due'        => "FROM erp_cash_transactions AS w INNER JOIN erp_accounts AS a ON a.id = w.account_id
+				WHERE w.account_title = '' AND TRIM(a.title) <> ''",
+			'statements' => array(
+				"UPDATE erp_cash_transactions AS w INNER JOIN erp_accounts AS a ON a.id = w.account_id
+				SET w.account_title = TRIM(a.title), w.account_tax_number = TRIM(a.tax_number)
+				WHERE w.doc_type <> 'cancel' AND w.account_title = '' AND TRIM(a.title) <> ''",
+				// A cancellation has a higher id than the movement it takes
+				// back, so that one was filled in this piece or before it.
+				"UPDATE erp_cash_transactions AS w INNER JOIN erp_cash_transactions AS o ON o.id = w.doc_id
+				SET w.account_title = o.account_title, w.account_tax_number = o.account_tax_number
+				WHERE w.doc_type = 'cancel' AND w.account_title = '' AND o.account_title <> ''",
+				// One whose movement is no longer there.
+				"UPDATE erp_cash_transactions AS w INNER JOIN erp_accounts AS a ON a.id = w.account_id
+				SET w.account_title = TRIM(a.title), w.account_tax_number = TRIM(a.tax_number)
+				WHERE w.doc_type = 'cancel' AND w.account_title = '' AND TRIM(a.title) <> ''",
+			),
+		),
+	);
+
+	$filled = 0;
+
+	foreach ($walks as $walk) {
+
+		$due = db_item("SELECT COUNT(*) AS due, MIN(w.id) AS first_id, MAX(w.id) AS last_id " . $walk['due']);
+
+		if (!is_array($due) || ((int) $due['due'] === 0)) {
+
+			continue;
+
+		}
+
+		$after = (int) $due['first_id'] - 1;
+		$last = (int) $due['last_id'];
+
+		while ($after < $last) {
+
+			if (($filled > 0) && (install_pass_seconds() >= install_pause_budget())) {
+
+				install_pause(lang(array('string' => 'The older receipts and cheques are taking the name of their account: {var:1}, up to number {var:2}', 'vars' => array($walk['table'], $after))));
+
+			}
+
+			$to = (int) db_value("SELECT id FROM " . $walk['table'] . " WHERE id > '" . $after . "' ORDER BY id LIMIT 4999, 1");
+
+			if (($to === 0) || ($to > $last)) {
+
+				$to = $last;
+
+			}
+
+			foreach ($walk['statements'] as $statement) {
+
+				db($statement . " AND w.id > '" . $after . "' AND w.id <= '" . $to . "'");
+
+			}
+
+			$filled++;
+			$after = $to;
+
+		}
+
+		install_ran($walk['table'] . ': ' . (int) $due['due'] . ' row(s) took the name and tax number of their account');
+
+	}
+
+	if ($filled === 0) {
+
+		install_skipped('erp_cash_transactions, erp_cheques: every row with an account already keeps its name');
+
+		return;
+
+	}
+
+	install_note(lang('Accounting: older receipts, payments, cheques and notes now keep the name and tax number their account had at the update. An account renamed later no longer changes them.'));
+
+}
+
+// The settings and layout of a widget as one fingerprint, without what an
+// installation fills in itself: the ids of the nodes and pages, the name a
+// linked page got ("/episodes-2" reads "episodes"), the sample date, and the
+// order of the keys.
+function upgrade_2026_11_0_widget_fingerprint($config, $tree) {
+
+	$plain = function ($node) use (&$plain) {
+
+		unset($node['_id']);
+
+		foreach ($node as $key => $value) {
+
+			if (is_array($value)) {
+
+				$node[$key] = $plain($value);
+
+			} elseif (in_array($key, array('page_id', 'custom_form_page_id'), true)) {
+
+				$node[$key] = 'page';
+
+			} elseif (($key === 'href') && is_string($value) && (strpos($value, '/') === 0)) {
+
+				$node[$key] = preg_replace('/-\d+$/', '', substr($value, strrpos($value, '/') + 1));
+
+			}
+
+		}
+
+		if (isset($node['text'], $node['_bindings']['text']) && ($node['_bindings']['text'] === 'aired') && (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $node['text']) === 1)) {
+
+			$node['text'] = 'day';
+
+		}
+
+		if (array_keys($node) !== range(0, count($node) - 1)) {
+
+			ksort($node, SORT_STRING);
+
+		}
+
+		return $node;
+
+	};
+
+	return sha1((string) json_encode(array($plain((array) $config), $plain((array) $tree))));
+
+}
+
+// 11.0.386 - A detail widget keeps back what its list keeps back. The date
+// filter is added where the stored widget is still exactly the template's,
+// every public list of its form has that filter and the form has the date. A
+// widget that was changed is named and left alone. Only the settings are
+// written. A rerun finds the filter there.
+function upgrade_2026_11_0_detail_date_filter() {
+
+	$origin = 'pinegrap-podcast/episode_detail';
+	$field = 'aired';
+	$nothing = 'shared_components: every detail widget of the template keeps back what its list keeps back';
+	$widgets = array();
+
+	foreach (install_table_exists('shared_components') ? (array) db_items("SELECT id, name, system_region_config FROM shared_components WHERE system_region_config LIKE '%pinegrap-podcast%episode_detail%' ORDER BY id") : array() as $row) {
+
+		$config = json_decode((string) $row['system_region_config'], true);
+
+		// A page that is not published yet is named by its tab.
+		if (is_array($config) && (($config['template_origin'] ?? '') === $origin) && (($config['regionType'] ?? '') === 'form_item_view') && is_numeric($config['custom_form_page_id'] ?? '')) {
+
+			$widgets[] = array('id' => (int) $row['id'], 'name' => (string) $row['name'], 'config' => $config);
+
+		}
+
+	}
+
+	// A new installation leaves here, before a file is loaded.
+	if (!$widgets) {
+
+		install_skipped($nothing);
+
+		return;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/detail_date_filter.php');
+
+	// The template's widget in each wording and language it was given out in.
+	$shipped = array(
+		'3792d201df443877dd0034ad0816be587d64cdf4',
+		'94581721b3798926e0670b42a0f17108bc751e34',
+		'f0f34b17bc37a010b61c1b4214316ab53a6c8565',
+		'3b102c032593f0930b545909d2ec8aab3a8786b6',
+		'0d2fe65cc9ab7d844e11cba73d3f788044e0c414',
+		'3dc9bc3d1fb191f1a2a52662547b11f8a6a83176',
+		'61b7539c8ebeebf768146dc043c55e80f62b6ffd',
+		'32fd8a127c068d4581b2a8b7b7bafad33ec1285b',
+	);
+
+	$types = pg_record_file_widget_types();
+	$added = 0;
+	$changed = array();
+
+	foreach ($widgets as $widget) {
+
+		$form = (int) $widget['config']['custom_form_page_id'];
+
+		if (!pg_record_file_widget_public($widget['config']) || isset(pg_detail_date_filter_fields($widget['config'])['until'][$field])) {
+
+			continue;
+
+		}
+
+		$lists = array();
+		$unheld = 0;
+
+		foreach ((array) db_items("SELECT system_region_config FROM shared_components WHERE system_region_config LIKE '%" . $form . "%'") as $row) {
+
+			$list = json_decode((string) $row['system_region_config'], true);
+
+			if (is_array($list) && (($types[(string) ($list['regionType'] ?? '')] ?? '') === 'form_list_view') && pg_record_file_widget_form_matches($list, $form, '') && pg_record_file_widget_public($list)) {
+
+				$lists[] = $list;
+				$unheld += isset(pg_detail_date_filter_fields($list)['until'][$field]) ? 0 : 1;
+
+			}
+
+		}
+
+		if (!in_array($field, pg_detail_date_filter_held($lists), true)) {
+
+			continue;
+
+		}
+
+		$tree = json_decode((string) db_value("SELECT tree_json FROM shared_components WHERE id = '" . $widget['id'] . "'"), true);
+
+		if (($unheld > 0)
+			|| !is_array($tree)
+			|| !in_array(upgrade_2026_11_0_widget_fingerprint($widget['config'], $tree), $shipped, true)
+			|| ((int) db_value("SELECT COUNT(*) FROM form_fields WHERE page_id = '" . $form . "' AND name = '" . $field . "' AND type = 'date'") === 0)) {
+
+			$changed[] = $widget['name'];
+
+			continue;
+
+		}
+
+		$config = $widget['config'];
+		unset($config['template_origin']);
+		$config['filters'] = array(array('field' => $field, 'operator' => 'is less than or equal to', 'value' => '', 'dynamic_value' => 'current date'));
+		$config['template_origin'] = $origin;
+
+		db("UPDATE shared_components SET system_region_config = '" . e(json_encode($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)) . "' WHERE id = '" . $widget['id'] . "'");
+
+		$added++;
+
+	}
+
+	if ($added > 0) {
+
+		// Pages kept before the filter are drawn again.
+		if (function_exists('pg_page_cache_bump')) {
+
+			pg_page_cache_bump();
+
+		}
+
+		install_ran('shared_components: ' . $added . ' detail widget(s) took the date filter of their list');
+		install_note(($added === 1) ? lang('Design: 1 detail widget now keeps back what its list keeps back.') : lang(array('string' => 'Design: {var:1} detail widgets now keep back what their list keeps back.', 'vars' => $added)));
+
+	} else {
+
+		install_skipped($nothing);
+
+	}
+
+	if ($changed) {
+
+		install_note((count($changed) === 1)
+			? lang(array('string' => 'Design: the detail widget "{var:1}" was changed on this site and is left as it is. A detail widget keeps back what its list keeps back: give it the date filter of the list.', 'vars' => $changed[0]))
+			: lang(array('string' => 'Design: these detail widgets were changed on this site and are left as they are: {var:1}. A detail widget keeps back what its list keeps back: give them the date filter of the list.', 'vars' => implode(', ', $changed))));
+
+	}
 
 }

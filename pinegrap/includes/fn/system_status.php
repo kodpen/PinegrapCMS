@@ -2459,6 +2459,7 @@ function get_system_status_checks()
         'Automatic E-mails'        => 'Auto E-mails',
         'Taxed Gift Cards'         => 'Gift cards',
         'Form Choices'             => 'Form choices',
+        'Detail Date Filters'      => 'Date filters',
     );
 
     // The three checks that answer "can someone get in": files that have been
@@ -2511,6 +2512,7 @@ function get_system_status_checks()
         'Automatic E-mails',
         'Taxed Gift Cards',
         'Form Choices',
+        'Detail Date Filters',
     );
 
     // Records one check. Named $makeIcon still, and still called as
@@ -5406,6 +5408,30 @@ function get_system_status_checks()
             pg_format_number($form_choices['count'], 0),
             '',
             $form_choices['rows']
+        );
+    }
+
+    // Detail widgets without the date filter of their list
+    // (includes/fn/detail_date_filter.php)
+    //
+    // A grey tile, not scored: a detail widget keeps back what its list keeps
+    // back, and only the site knows whether it was meant otherwise. Its rows
+    // lead to the pages; nothing here changes a widget.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/detail_date_filter.php');
+
+    $detail_dates = pg_detail_date_filter_status();
+
+    if ($detail_dates !== null) {
+        $output .= $makeIcon(
+            'bi-calendar-check',
+            'fg-secondary',
+            'Detail Date Filters',
+            ($detail_dates['count'] === 1)
+                ? 'A detail widget keeps back what its list keeps back. This detail widget has no date filter, but a list of the same form has one: open its page and give it the filter of the list.'
+                : 'A detail widget keeps back what its list keeps back. These detail widgets have no date filter, but a list of the same form has one: open their pages and give each the filter of its list.',
+            ($detail_dates['count'] === 1) ? lang('1 widget') : lang(array('string' => '{var:1} widgets', 'vars' => pg_format_number($detail_dates['count'], 0))),
+            '',
+            $detail_dates['rows']
         );
     }
 
