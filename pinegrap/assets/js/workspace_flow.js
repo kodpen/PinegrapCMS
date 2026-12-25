@@ -929,6 +929,12 @@
         return (info && info.untracked) ? (node.config.untracked ? info.untracked.on : info.untracked.off) : '';
     }
 
+    // "2027-01-05" in the site's date order: 05.01.2027 or 01/05/2027. Read at
+    // noon UTC and written in UTC, so no time zone moves the day.
+    function siteDay(day) {
+        return window.PGWsDates.text(Date.parse(day + 'T12:00:00Z') / 1000, 'date', 'UTC');
+    }
+
     function metaOf(node) {
         var config = node.config || {};
 
@@ -1057,7 +1063,7 @@
         }
 
         if (node.kind === 'schedule') {
-            return config.date ? K.dmy(config.date) + ' ' + window.PGWsDates.clock(config.time) + ' · ' + (stepLists().repeats[config.repeat] || '') : t('fl_when_none');
+            return config.date ? siteDay(config.date) + ' ' + window.PGWsDates.clock(config.time) + ' · ' + (stepLists().repeats[config.repeat] || '') : t('fl_when_none');
         }
 
         if (node.kind === 'event') {
