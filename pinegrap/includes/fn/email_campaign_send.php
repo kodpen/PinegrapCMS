@@ -300,10 +300,10 @@ function pg_email_campaign_recipient_opted_out($campaign_id, $campaign_type, $co
 
 /**
  * Whether an automatic campaign that asks the customer to come back (a review
- * request, an abandoned cart reminder) is for an address whose accounts are
- * all disabled, so it is dropped rather than sent: the campaign may have been
- * made before the account was disabled, and neither the review form nor the
- * account's cart opens for it. News of an order still goes. An address
+ * request, an abandoned cart reminder, store credit about to end) is for an
+ * address whose accounts are all disabled, so it is dropped rather than sent:
+ * the campaign may have been made before the account was disabled, and none
+ * of the review form, the account's cart and its credit opens for it. News of an order still goes. An address
  * without an account is not refused (pg_comment_address_disabled()).
  *
  * @param string|null $action        the campaign's action
@@ -313,7 +313,7 @@ function pg_email_campaign_recipient_opted_out($campaign_id, $campaign_type, $co
  */
 function pg_email_campaign_account_disabled($action, $email_address, $accounts = 'pg_comment_mail_accounts')
 {
-    if (!in_array((string) $action, array('order_abandoned', 'order_review_request'), true)) {
+    if (!in_array((string) $action, array('order_abandoned', 'order_review_request', 'credit_expiring'), true)) {
         return false;
     }
 
