@@ -243,7 +243,7 @@ $sportsclub_css = implode("\n", array(
 
 return array(
     'name'        => lang('Sports Club'),
-    'version'     => '2.2.9',
+    'version'     => '2.2.10',
     'framework'   => 'bootstrap5',
     'order'       => 113,
     'icon'        => 'bi-trophy',

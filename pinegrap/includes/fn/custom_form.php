@@ -3601,7 +3601,11 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
                 }
                 if (!$skip) $kept[] = $child;
             }
-            $tree['children'] = $kept;
+            // Its help text goes too; a rows editor drawn in the control's place
+            // keeps the one written for it.
+            $tree['children'] = pg_cf_drop_field_hints($kept, array_filter($drop_ids, function ($d) {
+                return $d['html'] === '';
+            }));
             if (empty($tree['children']) && isset($tree['type']) && $tree['type'] === 'semantic') {
                 $tree['props']['_pg_cf_empty'] = true;   // parent prunes it below
             }
@@ -3624,6 +3628,41 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
             return !(is_array($c) && !empty($c['props']['_pg_cf_empty']));
         }));
     }
+}
+
+/**
+ * The children of an element whose controls were taken out, without the
+ * help texts of those controls: an element the control names in
+ * aria-describedby or whose id is the control's with "-help", and every
+ * Bootstrap help text (class form-text) once nothing else is left there.
+ * Pure.
+ *
+ * @param array $children what is left of the element's children
+ * @param array $dropped  the controls taken out: rows with `node` and `id`
+ * @return array
+ */
+function pg_cf_drop_field_hints($children, $dropped)
+{
+    if (!$dropped) return $children;
+    $ids = array();
+    foreach ($dropped as $d) {
+        $attrs = _pg_cf_node_attrs($d['node']);
+        $named = isset($attrs['aria-describedby']) ? (string)$attrs['aria-describedby'] : '';
+        foreach (preg_split('/\s+/', $named, -1, PREG_SPLIT_NO_EMPTY) as $id) $ids[$id] = true;
+        if ($d['id'] !== '') $ids[$d['id'] . '-help'] = true;
+    }
+    $kept = array();
+    $only_help = true;
+    foreach ($children as $child) {
+        $props = (is_array($child) && isset($child['props']) && is_array($child['props'])) ? $child['props'] : array();
+        $attrs = $props ? _pg_cf_node_attrs($child) : array();
+        $id = (string)(isset($props['id']) && $props['id'] !== '' ? $props['id'] : (isset($attrs['id']) ? $attrs['id'] : ''));
+        if ($id !== '' && isset($ids[$id])) continue;
+        $kept[] = $child;
+        $class = isset($props['cssClass']) ? ' ' . $props['cssClass'] . ' ' : '';
+        if (strpos($class, ' form-text ') === false) $only_help = false;
+    }
+    return $only_help ? array() : $kept;
 }
 
 /**
