@@ -134,6 +134,7 @@
 - download-assistant-download-and-unpack.md: Root download_assistant.php: folder and entries checked before unpacking, streamed https-only download capped at 300 MB, package always removed, own headers, one-card screen (#12681)
 - download-assistant-session.md: Who starts the session in the root download_assistant.php: pinegrap/init.php on an installed site, the assistant itself (da_session_start()) only before an install (#10439)
 - download-assistant-signature.md: Root download_assistant.php checks manifest.json and its .sig before the package (#12682): unsigned only when both are 404, half an answer fails, OpenSSL required, size and SHA-256 of the entry [decision: decisions-made-product-130.md]
+- drawing-3d-client.md: The client of the Kodpen API's 3D drawing address (drawing_3d.php): what a call sends, its functions and results, what is kept in data/cache/drawing_3d, when 3D is offered, the stand-in for sandboxes
 - editor-image-upload-refusals.md: The rich text editor's Image > Upload (editor_add_file.php): a discarded body, a missing file, an upload error code or a failed copy() is refused in the dialog, never inserted as a picture.
 - email-campaign-report-hunt.md: Bug hunt of one campaign e-mail from its draft to its report (2026-12-23, #18817): blank body, stale design, tracking codes of a copy and a test, who is mailed when groups change, stuck "Scheduled"
 - email-campaigns-hunt.md: Bug hunt of e-mail campaigns from campaign to inbox (2026-12-12): ?t= codes skipped on ?cat= links, Edit Campaign's two ids, the web version's order code; what read clean, what was left
@@ -379,6 +380,7 @@
 - office-cell-edits.md: Excel cells changed in the file window (office_edit.php, PR #656): what may change, how a typed value is stored, the row splice
 - office-cell-locks.md: Which workbook cells the file window never changes (formulas that are not simple, merges, tables, signed or password-reserved files) and how the grid tells which cells of a protected sheet are open
 - office-collects-client-documents-hunt.md: Bug hunt (#20181) of an accounting office that collects its client firms' papers every month, in Turkish and German; what the walk covers, what was fixed, read clean and left [decision: decisions-made-product-340.md]
+- office-csv-character-sets.md: Which character sets the Character set choice above a .csv or .tsv preview offers: UTF-8 and the guessed page as buttons, every other page this server reads in the "Other" list, how each is named
 - office-csv-preview.md: .csv and .tsv as a sheet in Quick Look and a channel's Preview (PR #10484): separator and character set guessed, the choice above the sheet, limits, view only
 - office-direction.md: Where Office files stand in the product (owner 2026-11-28): the own types (note, table, canvas) are the centre, Office files the way in and out; in-place editing is not grown further [decision: decisions-made-product-120.md, decisions-made-workspace-56.md]
 - office-documents-hunt.md: Bug hunt of Office documents in the File Manager (2026-12-11, PR #15028): what was fixed, what read clean, what was left

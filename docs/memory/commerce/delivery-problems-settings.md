@@ -10,7 +10,7 @@ module: delivery_problems
 
 ## How is it laid out?
 - Head "Delivery problem settings" and one line. Body: one `.pg-card-inner` with a row per kind (Stuck, Not handed over, Delivery problem, Returned), each its name, one help line and a `.pg-switch` described by it.
-- "Advanced" is a folded `details.pg-start-advanced` (Design examples › Starting-point sheet) holding the two day counts as number fields: working days before a label counts as not handed over (1 to 10), days a parcel may take beyond the usual before it is stuck (0 to 30).
+- "Advanced" is a folded `details.pg-start-advanced` (Design examples › Starting-point window) holding the two day counts as number fields: working days before a label counts as not handed over (1 to 10), days a parcel may take beyond the usual before it is stuck (0 to 30).
 - Foot: Cancel quiet, Save fill; no danger button. The list's filters come back after a save.
 
 ## What does a save write?

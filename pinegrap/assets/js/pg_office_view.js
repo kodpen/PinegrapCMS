@@ -11029,18 +11029,89 @@
     // was last asked for. A change asks the window that drew the view to
     // read the file again (options.reread(choice, done)): done(office)
     // draws the answer in this one's place, done(null, message) says why
-    // not and leaves the sheet as it was. Only looked at: nothing comes
-    // back to save.
+    // not and leaves the sheet as it was. A choice made while one is being
+    // read (a list moved through by its arrow keys) is asked for next. Only
+    // looked at: nothing comes back to save.
     function renderCsv(container, office, strings, options) {
         var reread = (options && typeof options.reread === 'function') ? options.reread : null;
         var used = office.csv || {};
         var bar = el('div', 'office-choice');
         var problem = el('div', 'pg-field-help pg-field-error office-choice-problem');
-        var busy = false;
+        var wanted = null;
+        var focusOn = '';
+        var list = null;
+
+        function send() {
+            var asked = wanted;
+
+            bar.setAttribute('aria-busy', 'true');
+            problem.textContent = '';
+
+            reread(asked, function (answer, message) {
+                if (!container.isConnected) {
+                    return;
+                }
+
+                var back = wanted.delimiter === used.delimiter && wanted.encoding === used.encoding;
+
+                if (wanted !== asked && !back) {
+                    send();
+                    return;
+                }
+
+                bar.removeAttribute('aria-busy');
+                back = back && wanted !== asked;
+                wanted = null;
+
+                // The answer is not what is asked for any more: the sheet
+                // drawn is.
+                if (back) {
+                    return;
+                }
+
+                if (answer && answer.kind === 'csv') {
+                    window.pgOfficeView.render(container, answer, strings, options);
+
+                    // The control that made the change keeps its place.
+                    var again = container.querySelector('.office-choice ' + focusOn);
+
+                    if (again) {
+                        again.focus();
+                    }
+
+                    return;
+                }
+
+                if (list) {
+                    showSet();
+                }
+
+                problem.textContent = message || '';
+            });
+        }
+
+        // One part of the choice changed; `selector` finds the control that
+        // changed it in the view drawn next.
+        function ask(name, value, selector) {
+            var waiting = wanted !== null;
+            var from = wanted || used;
+
+            if (value === from[name]) {
+                return;
+            }
+
+            wanted = { delimiter: from.delimiter || '', encoding: from.encoding || '' };
+            wanted[name] = value;
+            focusOn = selector;
+
+            if (!waiting) {
+                send();
+            }
+        }
 
         function group(label, name, choices) {
             var wrap = el('div', 'office-choice-group');
-            var seg = el('div', 'pg-seg');
+            var seg = el('div', 'pg-seg pg-seg-wrap');
 
             seg.setAttribute('role', 'group');
             seg.setAttribute('aria-label', label);
@@ -11053,40 +11124,7 @@
                 item.setAttribute('aria-pressed', (choice[0] === used[name]) ? 'true' : 'false');
 
                 item.addEventListener('click', function () {
-                    if (busy || choice[0] === used[name]) {
-                        return;
-                    }
-
-                    var asked = { delimiter: used.delimiter || '', encoding: used.encoding || '' };
-
-                    asked[name] = choice[0];
-                    busy = true;
-                    bar.setAttribute('aria-busy', 'true');
-                    problem.textContent = '';
-
-                    reread(asked, function (answer, message) {
-                        busy = false;
-                        bar.removeAttribute('aria-busy');
-
-                        if (!container.isConnected) {
-                            return;
-                        }
-
-                        if (answer && answer.kind === 'csv') {
-                            window.pgOfficeView.render(container, answer, strings, options);
-
-                            // The key or click that made the change keeps its place.
-                            var again = container.querySelector('.office-choice [data-csv-' + name + '="' + choice[0] + '"]');
-
-                            if (again) {
-                                again.focus();
-                            }
-
-                            return;
-                        }
-
-                        problem.textContent = message || '';
-                    });
+                    ask(name, choice[0], '[data-csv-' + name + '="' + choice[0] + '"]');
                 });
 
                 seg.appendChild(item);
@@ -11098,16 +11136,66 @@
             return wrap;
         }
 
+        // The list shows the set the sheet is read in, or its resting word
+        // while one of the two buttons is pressed.
+        function showSet() {
+            list.value = used.encoding || '';
+
+            if (list.selectedIndex < 0) {
+                list.value = '';
+            }
+        }
+
+        // The sets that are not one of the two buttons.
+        function otherSets(sets) {
+            var field = el('span', 'pg-input pg-input-sm w-auto');
+            var rest = el('option', '', strings.csv_sets_rest || '');
+
+            list = el('select');
+            list.setAttribute('aria-label', strings.csv_sets || '');
+            list.setAttribute('data-csv-sets', '');
+            rest.value = '';
+            rest.disabled = true;
+            list.appendChild(rest);
+
+            sets.forEach(function (set) {
+                var option = el('option', '', set.label);
+
+                option.value = set.encoding;
+                list.appendChild(option);
+            });
+
+            list.addEventListener('change', function () {
+                ask('encoding', list.value, '[data-csv-sets]');
+            });
+
+            field.appendChild(list);
+            showSet();
+
+            return field;
+        }
+
         if (reread) {
             bar.appendChild(group(strings.csv_delimiter || '', 'delimiter', [
                 ['comma', strings.csv_comma || ''],
                 ['semicolon', strings.csv_semicolon || ''],
                 ['tab', strings.csv_tab || '']
             ]));
-            bar.appendChild(group(strings.csv_encoding || '', 'encoding', [
+
+            var other = office.csv_other || {};
+            var encodings = group(strings.csv_encoding || '', 'encoding', [
                 ['utf-8', strings.csv_utf8 || ''],
-                [(office.csv_other || {}).encoding || '', (office.csv_other || {}).label || '']
-            ]));
+                [other.encoding || '', other.label || '']
+            ]);
+            var sets = (office.csv_sets || []).filter(function (set) {
+                return set.encoding !== other.encoding;
+            });
+
+            if (sets.length) {
+                encodings.appendChild(otherSets(sets));
+            }
+
+            bar.appendChild(encodings);
             problem.setAttribute('role', 'status');
             bar.appendChild(problem);
             container.appendChild(bar);

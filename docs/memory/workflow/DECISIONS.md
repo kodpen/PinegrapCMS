@@ -795,6 +795,15 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-343.md: Which records does a form's reference field offer a visitor? (architect, 2026-12-25)
 - decisions-made-product-343.md: When is an address or number marked as once shared? (architect, 2026-12-25)
 - decisions-made-product-343.md: What holds for an application's doors? (architect, 2026-12-25)
+- decisions-made-product-344.md: Is a form's fee asked when its sender finishes it after Save for Later? (architect, 2026-12-25, #20327)
+- decisions-made-product-344.md: Does a form record that an order makes announce form.submitted? (architect, 2026-12-25)
+- decisions-made-product-344.md: What becomes of an attendee's record when the order is cancelled or the ticket given back? (architect, 2026-12-25)
+- decisions-made-product-344.md: What does a cashier without the ERP cash right choose at the counter? (architect, 2026-12-25, #20359)
+- decisions-made-product-345.md: Whose right does a scheduled campaign ask when it is sent? (architect, 2026-12-25)
+- decisions-made-product-345.md: When does an account speak for its e-mail address? (architect, 2026-12-25)
+- decisions-made-product-345.md: When is a mobile number shared? (architect, 2026-12-25)
+- decisions-made-product-345.md: Whose is a cart while it is being paid for? (architect, 2026-12-25)
+- decisions-made-product-345.md: Who reads a reply typed on a submission's card? (architect, 2026-12-25)
 - decisions-made-product-35.md: How are templates and designs pictured? (#7258, #7409, #7412, #7419)
 - decisions-made-product-35.md: What does the installer's design step show? (#7409)
 - decisions-made-product-35.md: How does an ACP platform authenticate? (#7455)
@@ -1846,6 +1855,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/account-email-changed-by-staff.md: Edit User gives somebody else's account another e-mail: the save's notice names its other sign-in methods and offers to remove them; nothing goes by itself; the API answers a warning
 - core/account-email-proven-reset-link.md: The Forgot password link's first proof of a member account's address (user_email_verified_at 0) removes its passkeys, second step and provider links, and says so once on the Set Password screen
 - core/account-email-proven.md: user.user_email_verified_at (11.0.324, #15457): when an account's e-mail address was proven (0 not, 1 counted at the upgrade, a time) and what a provider sign-in tie does with it
+- core/account-speaks-for-proven-address.md: An account speaks for an e-mail address only once the address is proven: which doors ask pg_proven_email_address() before they treat an account as the owner of its address
 - core/address-shared-once.md: An address an erasure has once found shared stays shared for the personal data requests after it - the mark on the erasure's audit line, who reads it, how long it lasts
 - core/admin-new-account-email-link.md: Account e-mails an administrator triggers (add, import, reset) carry a set password link, never a password; with Notify User off the Create User notice shows the link
 - core/application-closed-form-and-incomplete-record.md: Outside its application programme's period a form's page shows the "Text outside the period" in place of the form; a record turned back to Incomplete is no entry until it is completed again
@@ -1980,7 +1990,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/content-proposals.md: Content changes that wait for approval: the switch, which content-level saves are held, the operations kept in design_proposals, the assistant's readers skipping editor rows
 - designer/course-progress.md: Start file of courses: ordered and timed lessons on a private folder's pages, progress, quiz lessons, the learner's blocks, the certificate, the Courses screen; decisions, PRs, files, left out
 - designer/custom-form-awaits-reply.md: custom_form_pages.awaits_reply (11.0.312): 1 waits for a reply, 0 does not, 2 not chosen (a text area decides); carried by a copied or template form; the rule pg_form_awaits_reply()
+- designer/custom-form-finished-later.md: A site form saved for later and finished by its sender gives and charges what one sent in one go does, once; what "once" is read from, the fee, staff's finish, what is left out
 - designer/custom-form-overview.md: Start of the custom-form-* files: what a designed form is, the decisions that bind it, its parts by label, which file holds what, how a control or setting is added
+- designer/custom-form-payment-step.md: The payment step of a designed form on the site (FL5, #6368): choices, pg_payment_box(), submit, the fee order's completion, 3-D Secure return, the payment alone on retry
 - designer/custom-form-surveys.md: What binds the designed forms' survey parts (conditions, Try the form, Star rating, Scale, Table question, Ranking, Picture choice, "Other", the Summary tab) and what was left out
 - designer/custom-form-sync.md: custom_form field derivation on the server, per-page ids map and its PHP round-trip trap, name/group rules (_cfEnsureNames), RSS roles per widget.
 - designer/custom-form-translate-switch.md: Per-field "Include in translation" switch of custom forms (form_fields.translate_values, step 11.0.26): three-state _cf.translate, extraction and render skip, legacy screens, stale store and pages
