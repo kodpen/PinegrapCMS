@@ -2545,7 +2545,7 @@ function test_ws_api_rehearsal_stops_before_the_write()
 
 	// The answer in a channel is written through ws_assistant_writer(): the
 	// owner of the application, or the person who asked.
-	foreach (array('ws_assist_claude_answer(', 'pg_design_ai_request_answer(', "UPDATE ws_ai_requests", 'ws_task_delegation_answer(', 'ws_talk_answer_send($place[\'writer\']') as $write) {
+	foreach (array('ws_assist_claude_answer(', 'pg_design_ai_request_answer(', "UPDATE ws_ai_requests", 'ws_ai_task_answer(', 'ws_talk_answer_send($place[\'writer\']') as $write) {
 		$before = substr($answer, 0, (int) strpos($answer, $write));
 
 		pg_assert_true(strrpos($before, 'api_dry_run_stop(') > (int) strrpos($before, 'api_fail_validation('), $write . ' follows its own stop');

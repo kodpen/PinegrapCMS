@@ -131,39 +131,105 @@ function test_erp_typed_cost_stays_when_the_purchase_goes()
 	pg_assert_same(225, $out[2][1][0]);
 	pg_assert_same(150, $out[4][1][0], 'a typed cost under two purchases');
 
-	// Moves from before the units were kept, and most of the stock sold.
+	// Most of the stock sold since.
 	$out = erp_purchase_undone_steps(array(
 		erp_purchase_undone_opening(100),
 		array('buy', 1, array(10 => array(1, 10, 9000))),
-		array('sql', 'UPDATE erp_stock_moves SET stock_after = 0'),
 		erp_purchase_undone_sold(9),
 		array('give back', 2, array(10 => 10)),
 	), array('products' => array(1 => array('stock' => 10))));
-	pg_assert_true((int) $out[4][1][0] > 0, 'never taken away: ' . json_encode($out[4]));
+	pg_assert_same(100, $out[3][1][0], 'a typed cost under a much dearer purchase');
 }
 
-function test_erp_purchase_undone_where_documents_count_stock()
+// The same shop with documents that change the stock count, 10 pieces on hand.
+function erp_purchase_undone_counted($steps, $products = array(1 => array('stock' => 10)), $shop = array())
 {
-	$shop = array('documents_on' => 1, 'products' => array(1 => array('stock' => 0)));
-	$out = erp_purchase_undone_steps(array(
-		array('buy', 1, array(10 => array(1, 1, 180000))),
-		array('give back', 2, array(10 => 1)),
-	), $shop);
-	pg_assert_same(array(180000, 180000), $out[1][1], 'the count is at nothing, and so is the value');
+	return erp_purchase_undone_steps($steps, $shop + array('documents_on' => 1, 'products' => $products));
+}
 
-	$out = erp_purchase_undone_steps(array(
-		array('buy', 1, array(10 => array(1, 1, 180000))),
-		array('switch', 0),
-		array('give back', 2, array(10 => 1)),
-	), $shop);
-	pg_assert_same(array(180000, 180000), $out[2][1], 'the return takes the piece off the count the purchase raised');
+function test_erp_returned_purchase_gives_uncosted_stock_no_cost_where_documents_count()
+{
+	$buy = array('buy', 1, array(10 => array(1, 10, 5000)));
 
-	$out = erp_purchase_undone_steps(array(
-		array('buy', 1, array(10 => array(1, 1, 180000))),
-		array('switch', 1),
-		array('give back', 2, array(10 => 1)),
+	$out = erp_purchase_undone_counted(array($buy, array('give back', 2, array(10 => 10)), array('cancel', 2), array('cancel', 1)));
+	pg_assert_same(array(500, 500), $out[0][1]);
+	pg_assert_same(array(null, 500), $out[1][1], 'the other ten were never bought at 5.00; the next purchase still starts with it');
+	pg_assert_same(array(500, 500), $out[2][1], 'the return cancelled');
+	pg_assert_same(array(null, 0), $out[3][1], 'the purchase cancelled');
+
+	$out = erp_purchase_undone_counted(array($buy, array('give back', 2, array(10 => 4)), array('give back', 3, array(10 => 6))));
+	pg_assert_same(array(500, 500), $out[1][1], 'returned in two parts: six are still bought');
+	pg_assert_same(array(null, 500), $out[2][1], 'and none after the second');
+
+	foreach (array('sold' => 5, 'counted below what was bought' => 15, 'nothing left' => 20, 'found in a count' => -7) as $case => $units) {
+		$out = erp_purchase_undone_counted(array($buy, erp_purchase_undone_sold($units), array('give back', 2, array(10 => 10))));
+		pg_assert_same(array(null, 500), $out[2][1], $case);
+	}
+
+	$out = erp_purchase_undone_counted(array($buy, array('give back', 2, array(10 => 10))), array(1 => array('stock' => 0)));
+	pg_assert_same(array(null, 500), $out[1][1], 'no other stock');
+
+	$out = erp_purchase_undone_counted(array($buy, array('give back', 2, array(10 => 10))), array(1 => array('stock' => -4)));
+	pg_assert_same(array(null, 500), $out[1][1], 'a count below zero');
+}
+
+function test_erp_returned_purchase_leaves_costed_stock_its_own_average_where_documents_count()
+{
+	foreach (array('untouched' => 0, 'sold' => 5, 'most of it sold' => 14, 'found in a count' => -7) as $case => $units) {
+		$out = erp_purchase_undone_counted(array(
+			erp_purchase_undone_opening(300),
+			array('buy', 1, array(10 => array(1, 10, 5000))),
+			erp_purchase_undone_sold($units),
+			array('give back', 2, array(10 => 4)),
+			array('give back', 3, array(10 => 6)),
+			array('cancel', 3),
+			array('cancel', 2),
+			array('cancel', 1),
+		));
+		pg_assert_same(400, $out[1][1][0]);
+		pg_assert_same(300, $out[4][1][0], $case . ': 3.00 again');
+		pg_assert_same(400, $out[6][1][0], $case . ': both returns cancelled');
+		pg_assert_same(array(300, 0), $out[7][1], $case . ': the purchase cancelled');
+	}
+
+	$two = array(array('buy', 1, array(10 => array(1, 10, 1000))), array('buy', 2, array(20 => array(1, 10, 2000))));
+
+	foreach (array('untouched' => 0, 'sold' => 8, 'found in a count' => -7) as $case => $units) {
+		$out = erp_purchase_undone_counted(array_merge($two, array(erp_purchase_undone_sold($units), array('give back', 3, array(20 => 10)), array('give back', 4, array(10 => 10)))), array(1 => array('stock' => 0)));
+		pg_assert_same(array(150, 100, null), array($out[1][1][0], $out[3][1][0], $out[4][1][0]), $case . ': the later one, then the other');
+
+		$out = erp_purchase_undone_counted(array_merge($two, array(erp_purchase_undone_sold($units), array('give back', 3, array(10 => 10)), array('give back', 4, array(20 => 10)))));
+		pg_assert_same(array(133, 200, null), array($out[1][1][0], $out[3][1][0], $out[4][1][0]), $case . ': the older one beside uncosted stock');
+	}
+}
+
+function test_erp_returned_purchase_where_documents_count_foreign_bundle_and_switch()
+{
+	$out = erp_purchase_undone_counted(array(
+		array('buy', 1, array(10 => array(1, 3, 1000)), array('currency' => 'USD', 'rate' => 34.5678)),
+		array('give back', 2, array(10 => 3)),
 	));
-	pg_assert_same(array(null, 180000), $out[2][1], 'the purchase raised no count, so its return lowers none');
+	pg_assert_same(array(null, 11523), $out[1][1], 'bought in another currency');
+
+	$out = erp_purchase_undone_counted(array(array('buy', 1, array(10 => array(3, 2, 900))), array('give back', 2, array(10 => 1)), array('give back', 3, array(10 => 1))),
+		array(1 => array('stock' => 5), 2 => array('stock' => 5), 3 => array('bundle' => 1)), array('components' => array(array(1, 10, 1, 1), array(1, 10, 2, 2))));
+	pg_assert_same(array(array(150, 150), array(150, 150)), array($out[1][1], $out[1][2]));
+	pg_assert_same(array(array(null, 150), array(null, 150)), array($out[2][1], $out[2][2]), 'the parts of a bundle');
+
+	// The purchase's own move says whether its goods are in the count.
+	foreach (array(array(0, 1), array(1, 0)) as $switch) {
+		foreach (array(null, 300) as $typed) {
+			$out = erp_purchase_undone_counted(array(
+				array('switch', $switch[0]),
+				$typed ? erp_purchase_undone_opening($typed) : array('sql', 'DELETE FROM erp_product_costs'),
+				array('buy', 1, array(10 => array(1, 10, 5000))),
+				array('switch', $switch[1]),
+				erp_purchase_undone_sold(3),
+				array('give back', 2, array(10 => 10)),
+			));
+			pg_assert_same($typed, $out[5][1][0], 'the switch turned between: ' . json_encode(array($switch, $typed)));
+		}
+	}
 }
 
 function test_erp_sale_without_a_cost_says_so_among_the_movements()

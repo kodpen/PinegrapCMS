@@ -29,9 +29,9 @@
  * tracks stock the average is taken over the quantity on hand; for one that
  * does not, over everything bought and not returned. Stock that was on hand
  * before the product's first purchase invoice has no cost of its own and is
- * valued at that first purchase. A purchase cancelled, or given back whole
- * while its document changed no count, takes its part out of the average
- * again; when no other purchase stands and no cost was typed, no cost is known.
+ * valued at that first purchase. A purchase cancelled, or given back whole,
+ * takes its part out of the average again; when no other purchase stands and
+ * no cost was typed, no cost is known.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -314,7 +314,7 @@ function erp_stock_standing_purchases($product_id)
  *
  * @param array $move  as erp_stock_record() takes it
  * @param bool  $in
- * @return array|null  id, line_id, unit_cost, stock_after
+ * @return array|null  id, line_id, unit_cost
  */
 function erp_stock_purchase_of($move, $in)
 {
@@ -324,7 +324,7 @@ function erp_stock_purchase_of($move, $in)
         $line_id = (int) db_value("SELECT parent_line_id FROM erp_invoice_items WHERE id = '" . $line_id . "' LIMIT 1");
     }
 
-    $row = db_item("SELECT id, line_id, unit_cost, stock_after FROM erp_stock_moves
+    $row = db_item("SELECT id, line_id, unit_cost FROM erp_stock_moves
         WHERE kind = 'purchase' AND line_id = '" . $line_id . "' AND product_id = '" . (int) $move['product_id'] . "' LIMIT 1");
 
     return is_array($row) ? $row : null;
@@ -368,10 +368,10 @@ function erp_stock_cost_was_the_purchase($average, $unit_cost, $standing)
 }
 
 /**
- * The average once goods of a purchase that changed no count go back, or come
- * in again. The arithmetic is only as good as the units it is given, and the
- * count is kept by hand here, so without a typed cost in it the average stays
- * between the prices of the purchases still standing. Pure.
+ * The average once goods of a purchase go back, or come in again. The
+ * arithmetic is only as good as the units it is given, and pieces are sold and
+ * counted in between, so without a typed cost in it the average stays between
+ * the prices of the purchases still standing. Pure.
  *
  * @param int   $average   the average now
  * @param float $units     the units it runs over, the goods that go back among them
@@ -470,10 +470,6 @@ function erp_stock_record($move)
     $doc_date = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($move['doc_date'] ?? '')) ? (string) $move['doc_date'] : date('Y-m-d');
     $tracked = ((int) $product['inventory'] === 1);
 
-    // A purchase that changes no count keeps the units it was averaged over:
-    // the count stays where it is, and undoing the purchase needs them.
-    $stock_after = (((string) $move['kind'] === 'purchase') && !$wanted && $tracked) ? (int) round($basis) : 0;
-
     $ok = erp_query("INSERT IGNORE INTO erp_stock_moves SET
             product_id = '" . $product_id . "',
             invoice_id = '" . (int) $move['invoice_id'] . "',
@@ -485,7 +481,6 @@ function erp_stock_record($move)
             unit_cost = '" . $unit_cost . "',
             stock_wanted = '" . $wanted . "',
             stock_applied = 0,
-            stock_after = '" . $stock_after . "',
             reverses_id = '" . (int) ($move['reverses_id'] ?? 0) . "',
             doc_date = '" . escape($doc_date) . "',
             created_by = '" . (int) ($move['created_by'] ?? 0) . "',
@@ -510,9 +505,8 @@ function erp_stock_record($move)
 
     // The last purchase of the product is cancelled, or given back whole: the
     // row goes, so the screens say that no cost is known and Opening costs
-    // takes one. Where the return takes the goods off the count, the value
-    // goes with them and the average stays.
-    if (($purchase !== null) && !$in && (((string) $move['kind'] === 'cancel') || !$wanted)
+    // takes one, whether or not the goods were in the count.
+    if (($purchase !== null) && !$in
         && erp_stock_cost_was_the_purchase((int) $cost['avg_cost'], (int) $purchase['unit_cost'], count($standing))) {
         return (erp_query("DELETE FROM erp_product_costs WHERE product_id = '" . $product_id . "'") !== false);
     }
@@ -522,18 +516,21 @@ function erp_stock_record($move)
     $average = (int) $cost['avg_cost'];
     $uncosted = ($average <= 0) && ((int) $cost['last_move_id'] === 0);
 
-    if (($purchase !== null) && !$wanted) {
+    if ($purchase !== null) {
         $signed = $in ? -$quantity : $quantity;
         $after = $basis - $signed;
 
         if ($uncosted) {
             $average = $in ? (int) $purchase['unit_cost'] : 0;
         } else {
-            // These goods never reached the count, so they are on top of it.
-            $exact = $tracked && ((int) $purchase['stock_after'] > 0) && !erp_stock_average_moved_since($purchase, $product_id);
-            $units = $tracked
-                ? ($exact ? (int) $purchase['stock_after'] : $basis) + ($standing[(int) $purchase['id']]['left'] ?? 0) + $signed
-                : $basis;
+            // The cost row keeps the units its average was worked out over.
+            // They hold while no other purchase came after this one, whatever
+            // was sold or counted since. Otherwise the count of now is taken,
+            // with the goods on top of it where they never reached it.
+            $exact = $tracked && ((float) $cost['costed_quantity'] > 0) && !erp_stock_average_moved_since($purchase, $product_id);
+            $units = $exact ? (float) $cost['costed_quantity']
+                : $basis + (($tracked && !$wanted) ? ($standing[(int) $purchase['id']]['left'] ?? 0) + $signed : 0);
+            $after = $units - $signed;
             $average = erp_stock_average_without($average, $units, $signed, $in ? -$cost_total : $cost_total,
                 (int) $purchase['unit_cost'], array_column($standing, 'unit_cost'), $exact);
         }

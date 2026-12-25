@@ -7544,6 +7544,12 @@ body.pg-code-field-open {
   .erp-list-table > tbody > tr > td {
     min-width: 6rem;
   }
+  /* The names are what Expense categories is about: wide enough for the ones
+     the ERP comes with, in the cell rule's own selector, which is stronger
+     than the column's class alone. */
+  .erp-list-table > tbody > tr > td.erp-category-cell-name {
+    min-width: 16rem;
+  }
 }
 /* The ERP audit trail on a phone: an entry's date, user and action one
    under the other, the heading row kept for a screen reader only. Scrolling
@@ -20719,6 +20725,32 @@ button.pg-pill:disabled {
   gap: .4rem;
   padding-left: 1.6rem;
 }
+/* The words of "Other" (wordsField()): a box as high as the row's other
+   fields that grows with its lines to four, then scrolls. Send stays at its
+   last line. */
+textarea.pg-input.ws-words {
+  --ws-words-h: 32px;
+  min-height: var(--ws-words-h);
+  max-height: calc(3lh + var(--ws-words-h));
+  padding-block: calc((var(--ws-words-h) - 1lh - 2px) / 2);
+  field-sizing: content;
+  overflow-y: auto;
+  resize: none;
+}
+/* The hint of an empty field takes no second line. */
+.ws-words:placeholder-shown {
+  overflow: hidden;
+  white-space: nowrap;
+}
+.ws-words + .pg-button {
+  align-self: flex-end;
+  margin-bottom: 2px;
+}
+/* What was written on "Other" keeps its lines where it is read whole. */
+.ws-poll-word,
+.ws-poll-answer .ws-poll-label {
+  white-space: pre-line;
+}
 .ws-poll:is(.ws-poll-shape-split, .ws-poll-shape-question) {
   max-width: 46rem;
 }
@@ -20790,9 +20822,10 @@ button.pg-pill:disabled {
 /* The stack of agent questions over the message box (drawQuestions()): the
    card in front and under its lower edge a thin layer for each further
    question, --ws-qs-n of them in all. --ws-qs-max, how high the card may
-   stand, comes from the script (questionStackRoom()). */
+   stand, comes from the script (questionStackRoom()). A little wider than a
+   poll in the conversation (--ws-flow-col). */
 .ws-qs-host {
-  max-width: var(--ws-flow-col);
+  max-width: 38rem;
   padding-bottom: .5rem;
 }
 .ws-qs-host:empty {
@@ -21204,9 +21237,12 @@ button.pg-pill:disabled {
   height: 44px;
 }
 /* 16px keeps iOS from zooming in on the field when it is tapped. */
-.ws-qs-sheet .ws-qs-send > .pg-input {
-  min-height: 44px;
+.ws-qs-sheet .ws-qs-send > .pg-input.ws-words {
+  --ws-words-h: 44px;
   font-size: 16px;
+}
+.ws-qs-sheet .ws-words + .pg-button {
+  margin-bottom: 0;
 }
 .ws-qs-sheet .pg-button {
   min-height: 44px;
@@ -34794,6 +34830,11 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
     border-bottom: 1px solid var(--pg-border-color-translucent);
     font-size: .8125rem;
     color: var(--pg-fg-2);
+}
+/* A channel's name may be one long word: it breaks inside the card. */
+.ws-nb-info-part {
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 .ws-nb-info-part > .bi {
     margin-right: .3rem;

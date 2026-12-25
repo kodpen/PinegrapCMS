@@ -54,6 +54,9 @@ foreach (pg_look_examples_not_done() as $group) {
     $not_done .= '</ul></div>';
 }
 
+// The words of the sample "Watching this screen" are the assistant's own.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen_outside.php');
+
 echo
 pg_page_shell(array(
         'title'               => lang('Design examples'),

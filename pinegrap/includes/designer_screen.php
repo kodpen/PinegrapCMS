@@ -4561,6 +4561,11 @@ function pg_designer_screen_post($ctx)
         }
     }
 
+    // Pages new to the site search: the editor asks for their index lines
+    // once it has this answer, so the save does not wait for them.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search_new_pages.php');
+    $search_new = pg_search_new_pages_note($written);
+
     $notice = lang('The style has been saved.');
     foreach ($warnings as $w) $liveform->add_notice($w);
     foreach ($notes as $note) $liveform->add_notice($note);
@@ -4612,6 +4617,9 @@ function pg_designer_screen_post($ctx)
             'form_collections' => (object)$coll_written,
             'warnings'   => $warnings,
             'notes'      => $notes,
+            // The run is open to managers and above; for a content editor's
+            // page the next scheduled run reads the note.
+            'search_new' => $search_new && (int)$user['role'] < 3,
         );
         // Add mode: the page must move to the edit URL so the next save is
         // an UPDATE and the toolbar gains Duplicate / Delete.

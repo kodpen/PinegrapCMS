@@ -12,7 +12,9 @@ module: returns, return_payment
 - The customer sees no date until a payment is recorded: `pg_return_customer_view()` leaves `refund_deadline` empty for the order page and the storefront API, with nothing in its place.
 
 ## When is a payment recorded?
-- As View Order's payment pill says: `pg_return_payment_state()` (`includes/fn/return_payment.php`, loaded where needed) gives '' recorded, `part` or `none`. An order marked paid, a card payment and an order on account are recorded. A counter sale with the ERP on and no receipt is not. A bank transfer that has not arrived is not, even beside a gift card part.
+- As View Order's payment pill says: `pg_return_payment_state()` (`includes/fn/return_payment.php`, loaded where needed) gives '' recorded, `part` or `none`. An order marked paid, a card payment and an order on account are recorded. A counter sale with the ERP on and no receipt is not.
+- A bank transfer that has not arrived is not recorded, even beside a gift card part.
+- A counter sale whose invoice was cancelled in the ERP counts the receipts tied to the order (`pg_counter_sale_received_sql(true)`); before, it read as not recorded with all its money in.
 
 ## And an order paid in part?
 - The figure is `credit_remaining` of `pg_return_refund_plan()` ([[return-refund-part-paid]]), never a second sum: above 0 the usual words and date stay, at 0 it reads as not recorded (`pg_return_payment_unrecorded()`).

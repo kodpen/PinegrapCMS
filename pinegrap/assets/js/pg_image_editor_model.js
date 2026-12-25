@@ -10376,6 +10376,29 @@
         return (c.presentation || ((Number(c.scenes) || 0) > 1)) ? 'pptx' : 'png';
     }
 
+    // What a save of a document nothing was changed in does (c: { mode,
+    // blank, reopened, doc }): over its file the canvas stays as it is
+    // (stay); one opened for another place (url) closes (close), but a new
+    // canvas is sent when it opened with something on it (save) and says
+    // that it is empty when not (empty).
+    function saveUnchanged(c) {
+        c = c || {};
+
+        if (c.mode === 'replace') {
+            return 'stay';
+        }
+
+        if (c.mode !== 'url') {
+            return 'save';
+        }
+
+        if (!c.blank || c.reopened) {
+            return 'close';
+        }
+
+        return (((c.doc || {}).layers || []).length || (sceneCount(c.doc) > 1)) ? 'save' : 'empty';
+    }
+
     // Whether a canvas kept as a .png that gained a second scene is told,
     // once an editor (c.said), it can be saved as a presentation.
     function pptxNoticeDue(c) {
@@ -10533,7 +10556,7 @@
 
     var SCENES = {
         sceneStripPlace: sceneStripPlace, sceneStripFolded: sceneStripFolded, sceneStripScroll: sceneStripScroll, scenesPdfOffered: scenesPdfOffered, sceneStillNote: sceneStillNote,
-        canvasSaveKind: canvasSaveKind, pptxNoticeDue: pptxNoticeDue, saveArrowRows: saveArrowRows, slideBoxes: slideBoxes,
+        canvasSaveKind: canvasSaveKind, saveUnchanged: saveUnchanged, pptxNoticeDue: pptxNoticeDue, saveArrowRows: saveArrowRows, slideBoxes: slideBoxes,
         SCENE_MAX: SCENE_MAX, SCENE_LAYERS_MAX: SCENE_LAYERS_MAX, SCENE_TRANSITIONS: SCENE_TRANSITIONS, SCENE_TRANSITION_MIN: SCENE_TRANSITION_MIN,
         SCENE_TRANSITION_MAX: SCENE_TRANSITION_MAX, sceneCount: sceneCount, sceneIndex: sceneIndex, sceneTransition: sceneTransition, sceneList: sceneList,
         sceneStart: sceneStart, sceneOpen: sceneOpen, sceneAdd: sceneAdd, sceneDelete: sceneDelete, sceneMove: sceneMove, sceneSet: sceneSet,

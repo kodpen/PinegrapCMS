@@ -15,7 +15,7 @@ module: order_proofs_buyer, order_proofs_mail
 ## Who opens a proof's file?
 - Whoever may open the order (staff who manage orders, its account, the visitor who has just placed it) and the holder of the line's link, whatever the folder allows: reason and door `order_proof` of `pg_file_open()`.
 - `proof.php` keeps the link's mark, not a yes, in the session (`software.order_proof_links`, the last 20 lines); each file checks it again, so it ends when the order is cancelled.
-- Only a file with `files.attachment = 1` is asked about: every sender of a proof must write that mark (`pg_pfu_copy_file()` and `pg_pfu_place()` do).
+- Only a file with `files.attachment = 1` is asked about: every sender of a proof must write that mark (`pg_pfu_copy_file()` and `pg_pfu_place()` do). (confirmed 1, 2026-12-25)
 
 ## Which mails are there, and who calls them?
 - `pg_order_proof_mail_sent($proof_id)`: whoever called `pg_order_proof_send()`. `pg_order_proof_mail_approved($proof_id)`: whoever called `pg_order_proof_answer()` as staff. Both false when no mail went; `pg_order_proof_mail_problem($proof_id)` says why (`address`, `page`, `closed`): tell the person.
