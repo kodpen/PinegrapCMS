@@ -120,6 +120,20 @@ function pg_mail_html_void_elements()
 }
 
 /**
+ * Whether an address is a path on this site (/shop?x=1), which the campaign
+ * gives its host name before it is stored
+ * (pg_email_campaign_prepare_html_body()). Two slashes, or a slash and a
+ * backslash, name another host. Pure.
+ *
+ * @param string $value
+ * @return bool
+ */
+function pg_mail_html_site_path($value)
+{
+    return preg_match('#^/(?![/\\\\])[^\s"\'<>\\\\]*$#D', (string) $value) === 1;
+}
+
+/**
  * A link's address when it is a web, mail or telephone address or a place
  * in the mail itself; '' otherwise (javascript:, data:, relative paths).
  *
@@ -143,6 +157,10 @@ function pg_mail_html_href($value, $outgoing = false)
     }
 
     if ($outgoing && preg_match('/^\^\^[a-z0-9_]{1,64}\^\^$/i', $value)) {
+        return $value;
+    }
+
+    if ($outgoing && pg_mail_html_site_path($value)) {
         return $value;
     }
 
@@ -353,6 +371,10 @@ function pg_mail_html_picture($name, $value, $outgoing = false)
 
     if (strpos($value, '//') === 0) {
         $value = 'https:' . $value;
+    }
+
+    if ($outgoing && pg_mail_html_site_path($value)) {
+        return array($name => $value);
     }
 
     if ($outgoing && !preg_match('#^data:#i', $value)) {
