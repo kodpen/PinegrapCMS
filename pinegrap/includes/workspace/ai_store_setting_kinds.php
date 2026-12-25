@@ -108,7 +108,7 @@ function ws_ai_setting_kinds()
                 'adjust_transit_for_country' => $bool(lang('Adjust Transit for Country'), 'adjust_transit'),
                 'end_of_day'                 => $text(lang('End of day'), '__end_of_day', 5),
                 'carrier_title'              => $text(lang('Carrier title'), 'carrier_title', 255),
-                'carrier_tax_number'         => $text(lang('Carrier tax number'), 'carrier_vkn', 11),
+                'carrier_tax_number'         => $text(lang('Carrier tax number'), 'carrier_vkn', 32),
                 'zone_ids'                   => $lines(lang('Shipping zones'), '__zone_ids', 500, 10),
                 'excluded_transit_dates'     => $lines(lang('Days with no transit'), '__excluded_transit_dates', 1000, 10),
             ),

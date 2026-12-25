@@ -306,6 +306,7 @@ function offer_required_product_deleted_cart($subtotal, $quantity, $product_ids,
 		. 'function pg_offer_cart_conditions_met($id, $ship_to_id) { return true; }' . "\n"
 		. 'function pg_offer_group_upsell_met($id, $trigger, $ship_to_id) { return true; }' . "\n"
 		. 'function pg_offer_cart_added_lines_amount() { return 0; }' . "\n"
+		. 'function pg_offer_frees_cheapest($id) { return false; }' . "\n"
 		. 'function get_order_subtotal() { return ' . ($cart_full ? 9000 : 0) . '; }' . "\n"
 		. 'function check_for_products_in_cart($r) { return ' . ($cart_full ? 'in_array(array("id" => 11), $r["products"]) && ($r["quantity"] <= 3)' : 'false') . '; }' . "\n"
 		. $code

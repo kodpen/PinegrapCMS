@@ -560,7 +560,7 @@ if (!$_POST) {
     $rows_cut = array();
     // The rows whose amounts were rounded, as the currency has no decimals.
     $rows_rounded = array();
-    // Rows left out for a third decimal in a currency counted in thousandths,
+    // Rows left out for a third decimal,
     // each with the sentences of its cells, as HTML.
     $rows_fractions = array();
     // The positions a cut cell is looked for in: every products column but

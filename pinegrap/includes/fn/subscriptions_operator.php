@@ -555,6 +555,7 @@ function pg_subscription_operator_event_label($kind)
         'renewal_sent'    => lang('Payment asked for, no result yet'),
         'renewal_unsent'  => lang('Payment not sent: the renewal waits'),
         'renewal_unclear' => lang('No answer from the payment service'),
+        'renewal_shop_off' => lang('Not charged: Commerce was switched off'),
         'staff_check'         => lang('Payment service asked by the staff'),
         'staff_check_unclear' => lang('Payment service asked by the staff: no clear answer'),
         'staff_paid'          => lang('Recorded by the staff: the money arrived'),

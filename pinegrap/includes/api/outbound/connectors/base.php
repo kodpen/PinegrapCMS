@@ -1256,7 +1256,10 @@ function mp_product_row($account, $map) {
 // The price a marketplace is told, in minor units: what the shop's checkout
 // charges for one unit of the product.
 //
-// The shop keeps prices without tax and adds it at the checkout; a
+// A shop whose prices hold their tax charges the stored price, and that is
+// what is sent; the rate beside it is the same.
+//
+// Any other shop keeps prices without tax and adds it at the checkout; a
 // marketplace's sale price is the amount the buyer pays, tax inside (Trendyol
 // and n11 both work back the VAT from it). Sending the stored price as it is
 // sold the product cheaper over there by the tax, on every price send. So
@@ -1278,6 +1281,13 @@ function mp_product_row($account, $map) {
 function mp_product_price($product) {
 
 	$tax = mp_shop_tax_state();
+	$step = defined('BASE_CURRENCY_CODE') ? pg_currency_minor_step(BASE_CURRENCY_CODE) : 1;
+
+	if ($tax['include']) {
+
+		return (int) pg_round_to_step((int)($product['price'] ?? 0), $step);
+
+	}
 
 	return get_tax_inclusive_price(
 		isset($product['price']) ? $product['price'] : 0,
@@ -1285,7 +1295,7 @@ function mp_product_price($product) {
 		mp_product_tax_rate($product, $tax),
 		$tax['zone_rate'],
 		$tax['enabled'],
-		defined('BASE_CURRENCY_CODE') ? pg_currency_minor_step(BASE_CURRENCY_CODE) : 1
+		$step
 	);
 
 }
@@ -1317,11 +1327,22 @@ function mp_product_tax_rate($product, $tax) {
 // Whether the shop charges tax and its own rate (pg_shop_own_tax_state();
 // zone_rate is false where the shop has none, or when tax is off): the
 // inputs both the price and the VAT rate a marketplace is told are built from.
+// include: the shop's prices hold their tax. Read once a request, so one run
+// sends all its prices by one rule; the job's next run sees a changed setting
+// (mp_pricing_requeue_tax_check()).
 function mp_shop_tax_state() {
+
+	static $include = null;
 
 	$enabled = defined('ECOMMERCE_TAX') && ECOMMERCE_TAX == true;
 
-	return array('enabled' => $enabled) + ($enabled
+	if ($include === null) {
+
+		$include = pg_prices_include_tax();
+
+	}
+
+	return array('enabled' => $enabled, 'include' => $include) + ($enabled
 		? pg_shop_own_tax_state()
 		: array('country' => '', 'zone_rate' => false, 'list_country' => '', 'date' => date('Y-m-d')));
 

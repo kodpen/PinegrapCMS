@@ -665,6 +665,7 @@
     "Goes on the site {var:1}": "Entra en el sitio el {var:1}",
     "Goes on the site {var:1}; comes off it again {var:2}.": "Entra en el sitio el {var:1}; se retira el {var:2}.",
     "Goes on the site {var}.": "Entra en el sitio el {var}.",
+    "Goes out as soon as the order is placed.": "Sale en cuanto se hace el pedido.",
     "Goes out {var:1}": "Sale el {var:1}",
     "Goes out {var:1}: its e-mail is made with the first one": "Se envía {var:1}: su correo se crea con la primera",
     "Goes past the end and comes back.": "Se pasa del final y vuelve.",

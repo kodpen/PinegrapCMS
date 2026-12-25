@@ -26,7 +26,7 @@ module: stock_pickup, privacy, volunteer_board, volunteer_messages, returns
 - No report in kilos, no message to one shift beyond the call and the day-before reminder, no yearly tax receipt per giver (the Order Report by Billing Email has the total).
 
 ## What was left?
-- Goods at no price sent by a delivery method are still refused without a paid line beside them: #20551, with the choices.
+- Goods at no price sent by a delivery method are refused without a paid line beside them unless the shop turned on "Free products can be ordered on their own" (`free-product-ordered-alone.md`).
 - Not walked: a real card, so a monthly gift whose card ends; a company's gift with its invoice (`company-gifts-hunt.md`); a partner's disabled sign-in (`core/rights-changed-while-signed-in-hunt.md`).
 
 Related: docs/memory/commerce/winter-appeal-hunt.md, docs/memory/commerce/supporter-gives-hunt.md, docs/memory/core/volunteer-overview.md

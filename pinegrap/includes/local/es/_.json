@@ -3395,6 +3395,7 @@
     "{var:1}, at {var:2}": "{var:1}, a las {var:2}",
     "{var:1}, before": "{var:1}, antes",
     "{var:1}, by {var:2}": "{var:1}, por {var:2}",
+    "{var:1}, delivered from {var:2}": "{var:1}, entrega a partir del {var:2}",
     "{var:1}, descending": "{var:1}, descendente",
     "{var:1}, else \"{var:2}\"": "{var:1}; si no, \"{var:2}\"",
     "{var:1}, ended on {var:2}": "{var:1}, terminó el {var:2}",

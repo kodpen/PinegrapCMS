@@ -989,6 +989,35 @@ function pg_preorder_labels($product_ids, $for_sale = true)
 }
 
 /**
+ * The day each product's pre-order ships from, as the site prints dates, for
+ * a text that names the day apart from pg_preorder_labels()' note: product id
+ * => day, only the products whose pre-order runs. Plain text.
+ *
+ * @param  array $product_ids
+ * @return array
+ */
+function pg_preorder_days_text($product_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $product_ids))));
+
+    if (!$ids || !pg_product_preorder_ready()) {
+        return array();
+    }
+
+    $days = array();
+
+    foreach ((array) db_items(pg_preorder_labels_sql($ids, pg_bundles_ready())) as $row) {
+        $day = pg_preorder_active_date($row, pg_preorder_today());
+
+        if ($day !== '') {
+            $days[(int) $row['id']] = pg_preorder_date_text($day);
+        }
+    }
+
+    return $days;
+}
+
+/**
  * The query of pg_preorder_labels(): the products that can be a pre-order.
  *
  * @param  array $ids     Whole numbers above 0.
