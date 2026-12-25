@@ -70,13 +70,19 @@ function pdf_options_fonts($pdf)
 	return $names;
 }
 
-function pdf_options_draw($html, $directory)
+// dompdf's classes, which the callers of pg_pdf_options() load before it.
+function pdf_options_dompdf()
 {
 	if (!defined('PG_API_ENTRY')) {
 		define('PG_API_ENTRY', true);
 	}
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/dompdf/autoload.inc.php');
+}
+
+function pdf_options_draw($html, $directory)
+{
+	pdf_options_dompdf();
 
 	$dompdf = new \Dompdf\Dompdf(pg_pdf_options($html, $hold, $directory));
 	$dompdf->loadHtml($html, 'UTF-8');
@@ -185,6 +191,8 @@ function test_pdf_template_font_does_not_replace_the_librarys_own()
 
 function test_pdf_fonts_of_an_earlier_version_are_still_found()
 {
+	pdf_options_dompdf();
+
 	$library = pdf_options_folder('library');
 	$directory = pdf_options_folder('kept');
 
@@ -207,6 +215,8 @@ function test_pdf_fonts_of_an_earlier_version_are_still_found()
 
 function test_pdfs_that_bring_a_font_take_turns()
 {
+	pdf_options_dompdf();
+
 	$directory = pdf_options_folder('turns');
 
 	pg_pdf_options(pdf_options_template('Turns'), $hold, $directory);
