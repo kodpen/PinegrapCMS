@@ -38,11 +38,11 @@ define("PG_FUNCTIONS_DIR", ' . var_export(dirname(__DIR__) . '/pinegrap', true) 
 }
 
 // Each load: its ceiling in MB, the limit it is read under and its code. A
-// ceiling is the higher figure of PHP 7.1 and the newest PHP plus 2, rounded, read
-// in a checkout with a path as long as CI's (/home/runner/work/PinegrapCMS/
-// PinegrapCMS): each file's compiled code holds its path, and 38 letters more
-// are 1 to 2 MB. The
-// first two have to leave a request its own 16 MB and 12 more under PHP's
+// ceiling is the higher figure of PHP 7.1 and the newest PHP plus 2, rounded,
+// read in a checkout whose path is as long as CI's
+// (/home/runner/work/PinegrapCMS/PinegrapCMS): each file's compiled code holds
+// its path, and 38 letters more are 1 to 2 MB.
+// The first two have to leave a request its own 16 MB and 12 more under PHP's
 // default; the others do not fit it, live by the raise
 // (pg_memory_limit_raise()) and may only not grow. The general job loads its
 // part of the Workspace; a tick with something due loads the whole module,

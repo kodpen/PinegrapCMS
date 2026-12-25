@@ -10,7 +10,7 @@ module: memory_limit, lang_files
 
 ## What keeps a request small now?
 - `init.php` calls `pg_memory_limit_raise()` before `functions.php`, on every request: to 256M when the limit is lower, never lower, "no limit" left alone. So do `install/index.php`, `router.php` (its database error page) and `get_file.php`, which come without it.
-- On every request, not only the heavy ones: a PHP worker (PHP-FPM, mod_php) keeps a heavy request's memory for the next one, which then failed under 128M (5 of 232 requests on PHP 8.3). Never move it back to the heavy places.
+- On every request, not only the heavy ones: a PHP worker keeps a heavy request's memory for the next one, which then failed under 128M (5 of 232 requests on PHP 8.3). Never move it back to the heavy places.
 - `lang()` reads a word from the language's index: `core/lang-compiled-cache.md`.
 - A screen outside the Workspace loads a part of it for one question: `workspace/workspace-parts.md`.
 - Older `ini_set('memory_limit', …)` lines (reports, zip, backups) call it once touched.
@@ -29,22 +29,20 @@ module: memory_limit, lang_files
 | Orders, products, contacts | 103 to 109 | 86 to 90 |
 | A visitor's page | 103 | 84 |
 
-- PHP 8.3: a Site API or MCP call 172 → 154, most jobs 98 → 79, the general job with nothing due 153 → 107.
+- PHP 8.3: a Site API or MCP call 172 → 154, most jobs 98 → 79, the idle general job 153 → 107.
 
 ## What does the host's owner read?
-- System Status, "PHP Memory" (grey, not scored; yellow when the server refuses the raise), and the installer's server checks: one text, `pg_memory_limit_advice()`: OPcache on (recommended), or `memory_limit` 256M. A command-line run says nothing: it has another PHP's settings.
+- System Status, "PHP Memory" (grey, not scored; yellow when the server refuses the raise), and the installer's server checks: `pg_memory_limit_advice()`: OPcache on (recommended), or `memory_limit` 256M. A command-line run says nothing (other settings).
 - Staff whose request runs out read one sentence (`pg_memory_limit_answer()`, JSON from `api.php`), called by `pg_error_shutdown()`, which first frees 512 KB kept for it. A PHP 7.1 build ran no shutdown function after a memory error: there the page stays blank.
 
 ## Which test warns early?
 - `tests/request_memory_limit_test.php`: the bare load of a visitor's page (87 MB) and a panel screen (92), under 128M, the general job with nothing due (93, `workspace/workspace-part-job.md`; a tick with work loads the whole Workspace, under the raise) and a Site API call (171).
-- It judges by `memory_get_peak_usage(false)`, the same in every run; the stepped figure of `(true)`, printed beside it, moves by 2 MB for a few lines of code. A ceiling is the higher of PHP 7.1's and the newest PHP's figure plus 2 (`tools/load_peaks.php`).
-- Measure under a path as long as CI's (`/home/runner/work/PinegrapCMS/PinegrapCMS`; 38 letters more are 1 to 2 MB), with a `data/temp` that takes a file (no word index: 20 MB more).
-- `php tools/measure_load.php [functions|workspace|api]` prints one line a file, then the test's figures.
-
-## Where is a new file loaded?
-- Where the one screen, driver or job that needs it is, never by `functions.php` or `bootstrap.php`; `test_request_memory_limit_files_loaded_where_used` lists such files (`form_account_mails.php`, #20628).
+- It judges by `memory_get_peak_usage(false)`, the same in every run; `(true)`, printed beside it, moves by 2 MB for a few lines of code. A ceiling is the higher of PHP 7.1's and the newest PHP's figure plus 2 (`tools/load_peaks.php`; `measure_load.php` ends with the same figures).
+- Measure under `/home/runner/work/PinegrapCMS/PinegrapCMS`, CI's path (38 letters less: 1 to 2 MB less), with a writable `data/temp` (no word index: 20 MB more).
+- A file one screen, driver or job needs is loaded there, never by `functions.php` or `bootstrap.php`; `test_request_memory_limit_files_loaded_where_used` lists such files (`form_account_mails.php`, #20628).
+- `php tools/measure_load.php [functions|workspace|api]` prints one line a file with its megabytes.
 
 ## What is left?
-- Loading by entry point: `plans/load-by-entry-point.md`. A call graph cannot find it: through `db()` nearly every function reaches nearly all.
+- Loading by entry point (what only the panel, the API, the job or a switched-off module needs leaves the visitor's load) is a plan of its own. A call graph cannot find it: through `db()` nearly every function reaches 120 of the 123 MB.
 
 Related: docs/memory/platform/install-memory-limit.md, docs/memory/core/functions-php-split-rules.md, docs/memory/core/lang-compiled-cache.md
