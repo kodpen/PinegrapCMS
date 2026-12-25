@@ -235,6 +235,23 @@ function test_brewery_shop_gift_cards_carry_a_code()
 		}
 	}
 	pg_assert_same(array('BREWERY-GIFT-25', 'BREWERY-GIFT-50'), $cards, 'the two gift cards');
-	$said = json_encode(array($d['catalog']['details'], $d['pages']['email_order']['tree']));
+	$said = json_encode(array($d['catalog']['details'], $d['widgets']['email_order']));
 	pg_assert_false(strpos($said, 'within one working day') !== false, 'the code comes with the order, not by hand');
+}
+
+// The days of a club term go to the account that bought it, or wait on the
+// order's contact for its member number: signing up later with the same
+// address opens nothing.
+function test_brewery_shop_club_says_how_the_members_area_opens()
+{
+	$d = _test_bws_load();
+	$said = array(
+		'details' => json_encode($d['catalog']['details']),
+		'club'    => json_encode($d['pages']['club']['tree']),
+		'receipt' => json_encode($d['widgets']['email_order']),
+	);
+	foreach ($said as $where => $text) {
+		pg_assert_contains('member number', $text, $where . ': the number opens it without an account');
+		pg_assert_same(0, preg_match('/sign in with (the|this) address/i', $text), $where . ': the address alone opens nothing');
+	}
 }
