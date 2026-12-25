@@ -19960,13 +19960,6 @@
                 pane.appendChild(older);
             }
 
-            if (!self.messages.length) {
-                var empty = el('div', 'ws-empty');
-                empty.appendChild(icon('bi-chat-dots'));
-                empty.appendChild(document.createTextNode((self.channel && self.channel.direct) ? t('dm_start', self.channel.direct.person.name) : t('no_messages')));
-                pane.appendChild(empty);
-            }
-
             var previous = null;
             var fresh = self.era ? null : newLineAt(self.messages, self.readMark, self.readMarkUpto, !self.hasMore, self.readNew);
 
@@ -19989,6 +19982,7 @@
                 previous = message;
             });
 
+            self.drawEmptyLine();
             self.foldAppLines();
             self.drawAppAnswers();
 
@@ -20000,6 +19994,53 @@
             }
 
             self.drawJump();
+        },
+
+        // Whether nobody has written in the conversation yet: no message is
+        // on the screen and none waits beyond it. In a discussion the
+        // system's own lines (who joined) are not writing.
+        nothingWritten: function () {
+            var self = this;
+
+            return !self.hasMore && !self.hasNewer && !self.messages.some(function (message) {
+                return (!message.deleted || message.trace) && !self.drawnInHead(message)
+                    && (!self.isThread || (message.kind !== 'system'));
+            });
+        },
+
+        // The line of a conversation nobody has written in, under whatever
+        // system lines it has. The one place that draws it and takes it
+        // away: called after a message is added to the pane or taken off it.
+        drawEmptyLine: function () {
+            var self = this;
+
+            // Another tab's list is in the pane: a message can be deleted
+            // from it, and the conversation is drawn anew when it is opened.
+            if (self.tab !== 'messages') {
+                return;
+            }
+
+            var line = self.pane.querySelector('[data-ws-nothing-written]');
+
+            if (line) {
+                line.remove();
+            }
+
+            if (!self.nothingWritten()) {
+                return;
+            }
+
+            line = el('div', self.isThread ? 'ws-empty small' : 'ws-empty');
+            line.setAttribute('data-ws-nothing-written', '');
+
+            if (self.isThread) {
+                line.textContent = t('th_empty');
+            } else {
+                line.appendChild(icon('bi-chat-dots'));
+                line.appendChild(document.createTextNode((self.channel && self.channel.direct) ? t('dm_start', self.channel.direct.person.name) : t('no_messages')));
+            }
+
+            self.pane.insertBefore(line, self.pane.querySelector('.ws-ephemeral'));
         },
 
         // ── Application lines (a run of an application's one-line messages) ──
@@ -20186,6 +20227,8 @@
             if (before && before.classList.contains('ws-day') && (!after || after.classList.contains('ws-day'))) {
                 before.remove();
             }
+
+            this.drawEmptyLine();
 
             for (i = 0; i < this.messages.length; i++) {
                 if (this.messages[i].id === messageId) {
@@ -34221,12 +34264,6 @@
                 var arrived = 0;
 
                 if (self.tab === 'messages' && data.messages.length) {
-                    var empty = self.pane.querySelector('.ws-empty');
-
-                    if (empty) {
-                        empty.remove();
-                    }
-
                     var heads = {};
                     var heard = [];
 
@@ -34281,6 +34318,8 @@
                     Object.keys(heads).forEach(function (id) {
                         self.redrawMessage(parseInt(id, 10));
                     });
+
+                    self.drawEmptyLine();
 
                     // A line that arrives joins its run on the screen.
                     if (grew) {
@@ -35070,10 +35109,6 @@
             self.watchEnd(pane);
 
             self.drawMessages();
-
-            if (!self.messages.filter(function (message) { return message.kind !== 'system'; }).length) {
-                pane.appendChild(el('div', 'ws-empty small', t('th_empty')));
-            }
 
             if (channel.can_post) {
                 center.appendChild(self.composer());
