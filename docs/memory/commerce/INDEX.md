@@ -425,6 +425,7 @@
 - firm-with-franchisees-hunt.md: Bug hunt of a firm and its franchisees (2026-12-24, #20212): application in two sittings, private pages, a page a shop, an order by invoice, a campaign, a shop sold on; fixed, clean, left [decision: decisions-made-product-340.md]
 - first-parcels-abroad-hunt.md: Bug hunt of a shop that sends its first parcels abroad (2026-12-23): customs value after an order discount, a long street on the classic shipping page; what read clean, what was left
 - florist-week-hunt.md: Bug hunt of a florist's busiest week in the Netherlands (2026-12-24, PR #20255): bouquets for several people on chosen days, card text, a moved day, the day's work, a part refund, a standing order
+- food-bank-winter-hunt.md: Bug hunt of a food bank's winter (2026-12-25): goods given and handed on at no price, partner orders, volunteer shifts, gifts of money and their papers; what was fixed, read clean and left
 - form-fields-zero-id-query-trap.md: Product-form reads must pin form_type = 'product' (template rows have page_id and product_id 0); the deleted-product receipt bug and the empty-id rule.
 - form-list-view-screen-hunt.md: Second bug hunt of the Edit Form List View screen (2026-12-06): the page id its save writes to, the Day(s) Ago count, the filter count; what read clean and what was left
 - four-tax-countries-hunt.md: Bug hunt (2026-12-24, PR #20023) of a small shop in Canada, India, Australia and Switzerland: words that follow the store's country, what read clean, what waits [decision: here]
@@ -583,6 +584,7 @@
 - offer-order-discount-ladder.md: Tiered order discount (ladder) and how the order discount is chosen: rungs, nothing below the first rung, every valid order discount weighed against the final subtotal
 - offer-percent-rounding.md: A coupon (offer code) percentage as a figure (order, product, gift, shipping): the exact product rounded half away from zero, pg_percent_of() / pg_percent_off(), any PHP version (PR #1367)
 - offer-prices-look.md: The general job looks every tick at what the open offers charge and tells the price history, Google, the product feeds and stored pages when it changed: a sale of an hour, a switch by hand
+- offer-repeating-hunt.md: Bug hunt (2026-12-25, #20528) of offers that repeat for every N pieces and free the cheapest of the group: a freed piece alone in its recipient, the group template, what read clean, what was left
 - offer-rule-gift-lines-not-counted.md: An offer's required products, required subtotal, group condition and up-sell count only lines the shopper added (added_by_offer = 0), so a gift cannot keep its own offer alive
 - offer-same-customer.md: Which earlier orders count as this customer's for an offer: the "at most N time(s) per customer" limit and the "new customer" condition, for a member and for a guest (#18651, #18652, #18696)
 - offer-screens-hunt.md: Bug hunts of the offer screens (2026-12-06, 2026-12-12, 2026-12-21): All Offers, the offer editor, duplicate; what each fixed, what read clean, what was left
@@ -857,6 +859,7 @@
 - prices-with-tax-cart.md: "Prices include tax" (plan shop-prices-with-tax) in the cart and the checkout: tax said, not added; the price of a buyer who pays none; the order's mark; who still reads it as before
 - prices-with-tax-papers.md: "Prices include tax" (plan shop-prices-with-tax) on a placed order's papers: receipt, mail, View Order, widgets, the panel's order, list, export and returns follow the order's mark
 - prices-with-tax-rule.md: "Prices include tax" (plan shop-prices-with-tax), the rule in code: which function works the tax out of a price, says what an order's tax adds to its total, gives a line without its tax
+- prices-with-tax-window.md: "Prices include tax" (plan shop-prices-with-tax) in the shop window: which places write "Tax included" beside a price, what feeds and structured data send, what the panel and the API say
 - print-order-header-facts.md: The printed order (print_order.php) carries the order screen's tax number, on-account, unpaid and cancelled state, order codes, installments and gift cards
 - print-order-id.md: print_order.php reads every order query with the one id it checked ($id from $_REQUEST, whole number), never $_GET['id'] again
 - print-order-shipping-card-phone.md: Print Order on a phone: the shipping card and a line's answers keep to the width of the items' scrolling box, on screen only; paper is not changed
