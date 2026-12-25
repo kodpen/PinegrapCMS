@@ -268,6 +268,31 @@ function pg_calendar_event_notice_dates(array $windows, array $side, $whole, $da
 }
 
 /**
+ * A name on one line. Pure.
+ *
+ * @param string $name
+ * @return string
+ */
+function pg_calendar_event_notice_line($name)
+{
+    return trim((string) preg_replace('/[\r\n]+/', ' ', (string) $name));
+}
+
+/**
+ * The name a change gave an event. Pure.
+ *
+ * @param array $before pg_calendar_event_notice_side() before the change
+ * @param array $after  the same after it
+ * @return string '' for the same name and for an event that is gone
+ */
+function pg_calendar_event_notice_new_name(array $before, array $after)
+{
+    $now = pg_calendar_event_notice_line($after['name']);
+
+    return ($now !== pg_calendar_event_notice_line($before['name'])) ? $now : '';
+}
+
+/**
  * The message to one person, in the language held while it is called: the
  * old and the new dates and place of what moved, the dates that will not take
  * place, the tickets, and where to write. It promises no refund. Pure but
@@ -285,7 +310,8 @@ function pg_calendar_event_notice_dates(array $windows, array $side, $whole, $da
  */
 function pg_calendar_event_notice_mail($name, array $changes, array $before, array $after, array $tickets, $site, $date_format, $time_format)
 {
-    $name = trim((string) preg_replace('/[\r\n]+/', ' ', (string) $name));
+    $name = pg_calendar_event_notice_line($name);
+    $new_name = pg_calendar_event_notice_new_name($before, $after);
     $with_place = function (array $lines, $place) {
         return h(implode("\n", $lines)) . (($place !== '') ? "\n" . h($place) : '');
     };
@@ -307,6 +333,13 @@ function pg_calendar_event_notice_mail($name, array $changes, array $before, arr
         if ($was === $now) {
             $was = $with_place(pg_calendar_event_notice_dates($change['was'], $before, $change['whole'], $date_format, $time_format, true), $before['place']);
             $now = $with_place(pg_calendar_event_notice_dates($change['now'], $after, $change['whole'], $date_format, $time_format, true), $new_place);
+        }
+
+        // The save that moved it may have given it another name too, the only
+        // one their tickets show from now on.
+        if ($new_name !== '') {
+            $was = h($name) . "\n" . $was;
+            $now = h($new_name) . "\n" . $now;
         }
 
         $moved .= '<p>' . h(lang('Before')) . ':<br>' . nl2br($was) . '</p>'
