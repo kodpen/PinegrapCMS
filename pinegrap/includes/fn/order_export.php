@@ -32,6 +32,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_rich_answer.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/export_hold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/zip_stream.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_exemption_order.php');
 
 /**
  * Ends the request with an export of the filtered orders.
@@ -275,7 +276,8 @@ function pg_order_export_ids(array $filter, $order)
  * @return array billing and shipping (names of the custom fields), ship_tos
  *               (whether there is a recipient), currency (whether the file
  *               names each order's currency), include_tax (whether an order's
- *               prices hold their tax, so the file says which), refunded
+ *               prices hold their tax, so the file says which), certificate
+ *               (whether an order was sold tax-exempt by the box), refunded
  *               (whether units were refunded before they were sent), portions
  */
 function pg_order_export_look(array $filter, array $ids)
@@ -285,6 +287,7 @@ function pg_order_export_look(array $filter, array $ids)
     $lines = array();
     $ship_tos = false;
     $include_tax = false;
+    $certificate = false;
     $refunded = false;
     $currency = pg_order_page_list_export_currency_on(array(), BASE_CURRENCY_CODE, ECOMMERCE_MULTICURRENCY === true);
 
@@ -320,6 +323,10 @@ function pg_order_export_look(array $filter, array $ids)
             $include_tax = (bool) array_filter(array_column(db_items("SELECT id, prices_include_tax FROM orders WHERE id" . $in), 'prices_include_tax'));
         }
 
+        if (!$certificate && pg_tax_exemptions_ready()) {
+            $certificate = (bool) db_items('SELECT orders.id FROM orders WHERE orders.id' . $in . ' AND ' . pg_order_exempt_by_box_sql() . ' LIMIT 1');
+        }
+
         $refunded = $refunded || (bool) pg_order_export_refunded($portion);
     }
 
@@ -329,6 +336,7 @@ function pg_order_export_look(array $filter, array $ids)
         'ship_tos' => $ship_tos,
         'currency' => $currency,
         'include_tax' => $include_tax,
+        'certificate' => $certificate,
         'refunded' => $refunded,
         'portions' => pg_order_export_portions($ids, $lines, $limits),
     );
@@ -451,7 +459,7 @@ function pg_order_export_orders(array $filter, array $ids)
     $orders = array_fill_keys($ids, null);
 
     foreach (db_items(pg_order_export_sql($filter, 'orders',
-        'orders.' . implode(', orders.', $columns) . pg_payment_provider_select() . ', INET_NTOA(orders.ip_address) AS ip_address, contacts.member_id', 'orders.id', $ids)) as $order) {
+        'orders.' . implode(', orders.', $columns) . pg_order_no_certificate_column() . pg_payment_provider_select() . ', INET_NTOA(orders.ip_address) AS ip_address, contacts.member_id', 'orders.id', $ids)) as $order) {
         $orders[$order['id']] = $order;
     }
 
@@ -710,7 +718,8 @@ function pg_order_export_order_headings(array $look)
         array('http_referer', 'ip_address', 'installment_charges'),
         array_map('csv_cell', $look['billing']),
         array('payment_provider', 'order_note'),
-        !empty($look['include_tax']) ? array('prices_include_tax') : array());
+        !empty($look['include_tax']) ? array('prices_include_tax') : array(),
+        !empty($look['certificate']) ? array('certificate_on_file') : array());
 }
 
 /**
@@ -790,7 +799,8 @@ function pg_order_export_order_cells(array $order, array $answers, array $look, 
         pg_order_export_amount($order['installment_charges']));
 
     return array_merge($cells, pg_order_export_custom_cells($look['billing'], $answers), array(csv_cell(pg_order_export_provider($order)), csv_cell($order['notes'])),
-        !empty($look['include_tax']) ? array($order['prices_include_tax'] ? 'yes' : 'no') : array());
+        !empty($look['include_tax']) ? array($order['prices_include_tax'] ? 'yes' : 'no') : array(),
+        !empty($look['certificate']) ? array(pg_order_certificate_word($order)) : array());
 }
 
 /**

@@ -1700,6 +1700,7 @@
     "No certificate authority in this site's chain uses a P-256 key.": "Bu sitenin zincirindeki hiçbir sertifika otoritesi P-256 anahtarı kullanmıyor.",
     "No certificate authority the server sends uses a P-256 key. The root certificate was not read: the server does not send it and the CA store outbound HTTPS uses is not a file this software can read, or does not hold it.": "Sunucunun gönderdiği hiçbir sertifika otoritesi P-256 anahtarı kullanmıyor. Kök sertifika okunmadı: sunucu onu göndermiyor ve giden HTTPS'in kullandığı CA deposu bu yazılımın okuyabildiği bir dosya değil ya da onu içermiyor.",
     "No certificate has this code.": "Bu koda sahip bir sertifika yok.",
+    "No certificate on file": "Kayıtlı muafiyet belgesi yok",
     "No certificate yet. This contact pays tax like everybody else.": "Henüz belge yok. Bu kişi herkes gibi vergi öder.",
     "No change": "Değişiklik yok",
     "No change detected.": "Değişiklik tespit edilmedi.",

@@ -26,6 +26,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 require_once(dirname(dirname(__FILE__)) . '/outbound/webhooks.php');
 require_once(dirname(__FILE__) . '/order_answers.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_exemption_order.php');
 
 // The store's own vocabulary, spelled the way the column spells it.
 //
@@ -128,6 +129,9 @@ function api_order_present($row, $items = null, $shipments = null) {
 		// Sold without tax: the checkout's tax-exempt box, or with vat_id set
 		// the reverse charge, which is decided line by line.
 		'tax_exempt'     => array_key_exists('tax_exempt', $row) ? !empty($row['tax_exempt']) : null,
+		// Whether the contact has a certificate for that sale; null for an
+		// order not sold exempt by the box.
+		'certificate_on_file' => pg_order_certificate_on_file($row),
 		// An EU VAT id VIES confirmed at checkout ('' for none), the time of
 		// the check and the VIES consultation number (2026.11.0).
 		'vat_id'         => array_key_exists('vat_id', $row) ? (string)$row['vat_id'] : null,
@@ -416,7 +420,7 @@ function api_order_select($present = null, $more = '') {
 			orders.subtotal, orders.discount, orders.tax, orders.tax_exempt, orders.shipping,
 			orders.surcharge, orders.gift_card_discount, orders.installment_charges, orders.total,
 			orders.payment_method, orders.card_type, orders.payment_installment, orders.transaction_id, orders.special_offer_code,
-			contacts.member_id" . (($more !== '') ? ', ' . $more : '') . "
+			contacts.member_id" . (($present === null) ? pg_order_no_certificate_column() : '') . (($more !== '') ? ', ' . $more : '') . "
 		FROM orders
 		LEFT JOIN contacts ON orders.contact_id = contacts.id";
 
@@ -2748,6 +2752,7 @@ function api_order_schema() {
 		'refund_status'       => 'string?',
 		'refunded_amount'     => 'integer?',
 		'tax_exempt'          => 'boolean?',
+		'certificate_on_file' => 'boolean?',
 		'vat_id'              => 'string?',
 		'vat_checked_at'      => 'datetime?',
 		'vat_request_id'      => 'string?',

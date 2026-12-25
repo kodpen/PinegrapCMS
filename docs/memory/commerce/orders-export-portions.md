@@ -17,6 +17,7 @@ module: order_export, zip_stream
 ## Where does the file name the payment provider?
 - `payment_provider`, before `order_note` (`order-buyer-note.md`) and, when an order of the file holds its tax, `prices_include_tax` (`prices-with-tax-papers.md`), at the end of an order's row in the single file, the Excel file and the zip's `orders.csv`: after the custom billing fields, so a program that reads the file by position finds every other column where it was.
 - `pg_order_export_provider()`: the provider's name (`payment-provider-of-order.md`), empty for a cart, an order with nothing to pay, one whose money has not arrived, and an order that does not say who took the payment.
+- After them `certificate_on_file`, only when an order of the file was sold exempt by the box (`order-no-certificate-on-file.md`).
 
 ## When is an order marked as exported?
 - After the last byte was sent and only if the visitor is still connected (`connection_aborted()`): a closed page or a cut download leaves every order complete, its card data in place. The marking goes on if the page is closed after that, 500 orders a transaction, so the list shows the last orders as exported some seconds after a very large file.

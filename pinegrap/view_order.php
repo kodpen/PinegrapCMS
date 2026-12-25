@@ -61,6 +61,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_line_answers.php');
 
 // The block "Proof" of each line.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_panel.php');
+// The certificates behind a tax-exempt order.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_exemption_order.php');
 
 // Handle Parasut API actions submitted from the order detail page.
 if (isset($_POST['parasut_action'])) {
@@ -561,6 +563,7 @@ if (!$_POST) {
     $order_outside_note = pg_vat_outside_note(pg_vat_order_outside_countries($id));
 
     $order_tax_exempt_shown = pg_vat_order_tax_exempt_shown($order_vat_row);
+    $order_certificates = $order_tax_exempt_shown ? pg_order_certificates($id) : null;
 
     if ($order_tax_exempt_shown) {
         $tax_exempt = lang('Yes');
@@ -3087,7 +3090,7 @@ if (!$_POST) {
     $output_billing_rows = pg_order_view_kv((pg_erp_store_country() === 'TR') ? lang('VKN / TCKN') : lang('Tax number'), h($contact_tax_number))
         . pg_order_view_kv(lang('Tax Office'), h($contact_tax_office))
         . pg_order_view_kv(lang('EU VAT ID'), (($order_vat_note !== '') ? h($order_vat_id) . '<span class="pg-kv-note">' . h($order_vat_note) . '</span>' : ''))
-        . ($order_tax_exempt_shown ? pg_order_view_kv(lang('Tax-Exempt'), $tax_exempt) : '')
+        . ($order_tax_exempt_shown ? pg_order_view_kv(lang('Tax-Exempt'), $tax_exempt . pg_order_certificates_html($order_certificates)) : '')
         . pg_order_view_kv(lang('Tax'), h($order_outside_note))
         . pg_order_view_kv(lang('PO Number'), h($po_number))
         . pg_order_view_kv(lang('Salutation'), h($billing_salutation))
@@ -3148,7 +3151,7 @@ if (!$_POST) {
         'title' => pg_order_view_head_title($order_number, $id),
         'copy' => (string) $order_number,
         'copy_label' => lang('Copy the order number'),
-        'pills' => array($head_states['order'], $head_states['payment'], $head_states['shipping'], pg_order_proof_head_pill($id)),
+        'pills' => array($head_states['order'], $head_states['payment'], $head_states['shipping'], pg_order_proof_head_pill($id), ($order_certificates === array()) ? array(lang('No certificate on file'), 'amber') : null),
         'meta' => array(
             $order_date,
             lang(h(ucwords($order_type))),
