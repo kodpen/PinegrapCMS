@@ -19,6 +19,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ics_text.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/event_ticket_kinds.php');
 
 /**
  * The name of a duplicated calendar event: the original's with the copy
@@ -58,6 +59,7 @@ function pg_calendar_event_copy_failed($new_calendar_event_id)
         db_q("DELETE FROM calendar_events_calendars_xref WHERE calendar_event_id = ?", array($id));
         db_q("DELETE FROM calendar_event_exceptions WHERE calendar_event_id = ?", array($id));
         db_q("DELETE FROM calendar_events_calendar_event_locations_xref WHERE calendar_event_id = ?", array($id));
+        pg_event_ticket_kinds_forget_event($id);
     }
 
     output_error(lang('Query failed.'));
@@ -577,7 +579,7 @@ function pg_calendar_event_panel_rights($event, $user)
 /**
  * The reservation dot before an occurrence's name: a published date that
  * takes reservations through an enabled product, open while it is not over,
- * has places left and its product can be bought; '' for any other date.
+ * its sale has not closed, it has places left and its product can be bought; '' for any other date.
  *
  * @param array       $event  get_calendar()'s row
  * @param array       $detail get_calendar_event()'s answer for the date
@@ -591,7 +593,7 @@ function pg_calendar_occurrence_availability($event, $detail, $user)
     }
 
     $open = (strtotime($detail['end_date_and_time']) >= time())
-        && (($detail['limit_reservations'] == 0) || ($detail['number_of_remaining_spots'] > 0))
+        && empty($detail['sale_closed']) && !pg_event_date_full($detail)
         && (($detail['inventory'] == 0) || ($detail['inventory_quantity'] > 0) || ($detail['backorder'] == 1));
 
     return pg_calendar_availability_icon($open && !pg_shop_off(), $user);
@@ -2453,6 +2455,8 @@ function get_calendar_event($event_id, $recurrence_number)
 
             calendar_events.next_page_id,
 
+            " . (pg_schema_has('calendar_events', 'reservations_close_minutes') ? 'calendar_events.reservations_close_minutes' : '0') . " AS reservations_close_minutes,
+
             products.id as product_id,
 
             products.enabled AS product_enabled,
@@ -2478,7 +2482,10 @@ function get_calendar_event($event_id, $recurrence_number)
     if (mysqli_num_rows($result) == 0) {
         return false;
     }
-    $row = mysqli_fetch_assoc($result);
+    // The product fields are those of the ticket kind the event's page offers.
+    $row = pg_event_ticket_offer_row(mysqli_fetch_assoc($result));
+    $kind = $row['kind'];
+    $close_minutes = (int) $row['reservations_close_minutes'];
     $id = $row['id'];
     $name = $row['name'];
     $published = $row['published'];
@@ -2562,6 +2569,8 @@ function get_calendar_event($event_id, $recurrence_number)
             $number_of_remaining_spots = $number_of_initial_spots;
         }
     }
+    // The kind's own limit on the date the places are counted on.
+    $kind_left = $kind ? pg_event_kind_left($kind, $event_id, (($recurrence == 1) && ($separate_reservations == 1)) ? (int) $recurrence_number : 0) : null;
     // Get the locations that this event will use in alphabetical order.
     $query = "SELECT
 
@@ -2628,6 +2637,10 @@ function get_calendar_event($event_id, $recurrence_number)
         'limit_reservations' => $limit_reservations,
         'number_of_initial_spots' => $number_of_initial_spots,
         'number_of_remaining_spots' => $number_of_remaining_spots,
+        'piece_places' => $kind ? $kind['places'] : 1,
+        'kind_left' => $kind_left,
+        'reservations_close_minutes' => $close_minutes,
+        'sale_closed' => pg_event_sale_closed($start_date_and_time, $close_minutes, time()),
         'no_remaining_spots_message' => $no_remaining_spots_message,
         'reserve_button_label' => $reserve_button_label,
         'next_page_id' => $next_page_id,

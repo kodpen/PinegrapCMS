@@ -1824,8 +1824,14 @@ function pg_order_complete_lines($order_id, array $lines, array $order)
     // A line that took fewer units than it asked while its product takes no
     // back orders (another order took the last ones while this one was
     // paid), or that reserved more places than its date had left: one bell
-    // line for the order.
-    pg_stock_oversold_warn($order_id, $actor, (string) ($order['order_number'] ?? ''), pg_reservation_spots_short($place_takes));
+    // line for the order. So does a ticket kind sold past its most per date.
+    $places_short = pg_reservation_spots_short($place_takes);
+
+    if ($place_takes && ($places_short['asked'] === 0)) {
+        $places_short = pg_event_kinds_short($order_id);
+    }
+
+    pg_stock_oversold_warn($order_id, $actor, (string) ($order['order_number'] ?? ''), $places_short);
 
     return array('reward_points' => $reward_points, 'contact_groups' => $contact_groups, 'tickets' => $tickets, 'access_waits' => $access_waits);
 }
@@ -2730,7 +2736,7 @@ function pg_order_complete_line_stock(array $line, $actor, $location_id = 0, $re
  *
  * @param array $line       calendar_event_id, recurrence_number, reservations,
  *                          limit_reservations, number_of_initial_spots,
- *                          quantity, order_item_id
+ *                          quantity, order_item_id, product_id
  * @param int   $contact_id
  * @param array $order      order_id, order_number
  * @return array|null for an event that limits its places: event id, date,
@@ -2751,12 +2757,14 @@ function pg_order_complete_line_reservation(array $line, $contact_id, array $ord
 
     // The places are taken under the date's lock, never below 0: the date
     // may have sold out while the order waited for its payment. The line
-    // keeps the places it got (pg_reservation_spots_write()).
+    // keeps the places it got (pg_reservation_spots_write()). A piece takes
+    // the places of its kind.
     if ($line['limit_reservations'] == 1) {
-        pg_reservation_spots_write($calendar_event_id, $recurrence_number, 'take', (int) $quantity, (int) $line['number_of_initial_spots'], $had, (int) ($line['order_item_id'] ?? 0));
+        $places = (int) $quantity * pg_event_ticket_piece_places($calendar_event_id, $line['product_id'] ?? 0);
+        pg_reservation_spots_write($calendar_event_id, $recurrence_number, 'take', $places, (int) $line['number_of_initial_spots'], $had, (int) ($line['order_item_id'] ?? 0));
 
         if ($had !== null) {
-            $take = array((int) $calendar_event_id, (int) $recurrence_number, (int) $quantity, $had);
+            $take = array((int) $calendar_event_id, (int) $recurrence_number, $places, $had);
         }
     }
 

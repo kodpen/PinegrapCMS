@@ -1469,6 +1469,7 @@
     "Remove this staff member from Bookings? Bookings already made stay in Bookings.": "Bu personel Randevular'dan kaldırılsın mı? Alınmış randevular Randevular'da kalır.",
     "Remove this step": "Bu adımı kaldır",
     "Remove this term from the glossary?": "Bu terim sözlükten kaldırılsın mı?",
+    "Remove this ticket kind": "Bu bilet türünü kaldır",
     "Remove webhook": "Webhook'u kaldır",
     "Remove {var:1}": "{var:1} satırını sil",
     "Remove {var:1} from the cart": "{var:1} ürününü sepetten kaldır",

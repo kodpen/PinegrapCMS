@@ -12131,14 +12131,15 @@ function _render_system_widget_calendar_view($tree_json, $widget_id, $cfg = arra
     return str_replace('<!--pg-loop-slot-->', $loop_rendered, $static_html);
 }
 
-// Why an event's reservations are closed, for the widget: the event's own "no
-// places left" message, its product's "out of stock" message or both. They
+// Why an event's reservations are closed, for the widget: the sale of the date
+// has closed, else the event's own "no places left" message, its product's "out of stock" message or both. They
 // are rich text (HTML); their paragraphs go (_pg_rich_text_to_inline()), as
 // a design prints them in a paragraph. Pure.
 function pg_sw_calendar_event_closed_message($event)
 {
+    if (!empty($event['sale_closed'])) return h(pg_event_sale_closed_text());
     $messages = array();
-    if ((int)$event['limit_reservations'] === 1 && (int)$event['number_of_remaining_spots'] === 0) $messages[] = _pg_rich_text_to_inline($event['no_remaining_spots_message']);
+    if (pg_event_date_full($event)) $messages[] = _pg_rich_text_to_inline($event['no_remaining_spots_message']);
     if ((int)$event['inventory'] === 1 && (int)$event['inventory_quantity'] === 0 && (int)$event['backorder'] === 0) $messages[] = _pg_rich_text_to_inline($event['out_of_stock_message']);
     return trim(implode(' ', array_filter($messages, 'strlen')));
 }
@@ -12225,7 +12226,7 @@ function _render_system_widget_calendar_event_view($tree_json, $widget_id, $cfg 
         // Reservation — the same gates the legacy page applies.
         if ((int)$event['reservations'] === 1 && (string)$event['product_id'] !== ''
             && (int)$event['product_enabled'] === 1 && $end_ts >= time()) {
-            $has_spots = ((int)$event['limit_reservations'] === 0 || (int)$event['number_of_remaining_spots'] > 0);
+            $has_spots = empty($event['sale_closed']) && !pg_event_date_full($event);
             $in_stock  = ((int)$event['inventory'] === 0 || (int)$event['inventory_quantity'] > 0 || (int)$event['backorder'] === 1);
             if ($has_spots && $in_stock) {
                 $label = ((string)$event['reserve_button_label'] !== '') ? (string)$event['reserve_button_label'] : lang('Reserve');

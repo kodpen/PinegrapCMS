@@ -779,7 +779,7 @@ function pg_calendar_event_places_reserved($event_id, $number = null)
     }
 
     $groups = (array) db_items(
-        "SELECT order_items.recurrence_number, SUM(GREATEST(CAST(order_items.quantity AS SIGNED) - " . pg_calendar_event_returned_sql("order_items.calendar_event_id = '" . $event_id . "'") . ", 0)) AS places
+        "SELECT order_items.recurrence_number, SUM(GREATEST(CAST(order_items.quantity AS SIGNED) - " . pg_calendar_event_returned_sql("order_items.calendar_event_id = '" . $event_id . "'") . ", 0) * " . pg_event_ticket_places_sql($event_id) . ") AS places
         FROM order_items
         JOIN orders ON orders.id = order_items.order_id
         WHERE (order_items.calendar_event_id = '" . $event_id . "')

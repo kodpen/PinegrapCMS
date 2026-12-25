@@ -375,6 +375,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_named_taxes();            // 11.0.386
 	upgrade_2026_11_0_order_item_proofs();      // 11.0.387
 	upgrade_2026_11_0_index_of_shown_fields();  // 11.0.388
+	upgrade_2026_11_0_event_ticket_kinds();     // 11.0.389
 
 }
 
@@ -13496,5 +13497,33 @@ function upgrade_2026_11_0_index_of_shown_fields() {
 	db_q("INSERT INTO config_text (name, value) VALUES ('index_of_shown_fields', 'done') ON DUPLICATE KEY UPDATE value = VALUES(value)", array());
 
 	install_ran(lang('Site search: the index is built again at the next scheduled run'));
+
+}
+
+// 11.0.389 - The ticket kinds of a calendar event
+// (includes/fn/event_ticket_kinds.php). calendar_event_products: the products
+// an event sells, in sort_order; places is how many places of the date one
+// piece takes (0 for a child in arms), max_per_date the most pieces of the
+// kind on one date, 0 for no limit. calendar_events.product_id stays the first
+// of them. calendar_events.reservations_close_minutes: how long before a
+// date's start its sale closes, 0 sells until the date ends. No row is
+// written: an event without one sells its own product, one place a piece.
+function upgrade_2026_11_0_event_ticket_kinds() {
+
+	install_create_table('calendar_event_products', "CREATE TABLE calendar_event_products (
+		id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		calendar_event_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		product_id         INT UNSIGNED NOT NULL DEFAULT 0,
+		places             SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+		sort_order         INT UNSIGNED NOT NULL DEFAULT 0,
+		max_per_date       INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		UNIQUE KEY uniq_event_product (calendar_event_id, product_id),
+		KEY idx_product (product_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_add_column('calendar_events', 'reservations_close_minutes', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+	install_note(lang('Calendar events: an event can sell several kinds of ticket that share its places, and its bookings can close before it starts. The events you already have stay as they are.'));
 
 }

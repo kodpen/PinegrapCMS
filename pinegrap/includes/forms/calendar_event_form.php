@@ -29,6 +29,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_text.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/forms/calendar_event_kinds_form.php');
 
 // The largest count the nine-digit spots fields take.
 if (!defined('PG_CALENDAR_EVENT_MAX_NUMBER')) {
@@ -477,10 +478,26 @@ function pg_calendar_event_form_product_searched($user, $shop_on = null)
  * @param array      $user    The signed-in user (validate_user())
  * @param string     $stored  the stored event's product, '' for none
  * @param int|string $product_id the product the select lists though it is binned, 0 for none
+ * @param array      $kind    name, id and value of the field of a further
+ *                            ticket kind; empty for the event's own product
  * @return string
  */
-function pg_calendar_event_form_product_field($liveform, $user, $stored, $product_id)
+function pg_calendar_event_form_product_field($liveform, $user, $stored, $product_id, array $kind = array())
 {
+    if ($kind) {
+        if (pg_calendar_event_form_product_searched($user)) {
+            return pg_picker_product_field($kind['name'], $kind['value'], $stored, array('id' => $kind['id']));
+        }
+
+        $options = '';
+
+        foreach (pg_calendar_event_form_product_options(get_product_options(true, $product_id), $stored) as $label => $value) {
+            $options .= '<option value="' . h((string) $value) . '"' . (((string) $value === (string) $kind['value']) ? ' selected' : '') . '>' . h((string) $label) . '</option>';
+        }
+
+        return '<select class="form-control" name="' . h($kind['name']) . '" id="' . h($kind['id']) . '">' . $options . '</select>';
+    }
+
     if (!pg_calendar_event_form_product_searched($user)) {
         return $liveform->output_field(array('type'=>'select', 'name'=>'product_id', 'id'=>'product_id', 'class'=>'form-control', 'options'=>pg_calendar_event_form_product_options(get_product_options(true, $product_id), $stored)));
     }
@@ -790,6 +807,9 @@ function pg_calendar_event_form_validate($liveform, $calendar_event_id = '0')
     if (pg_calendar_event_form_product_refused($liveform->get_field_value('product_id'), $stored_product_id)) {
         $liveform->mark_error('product_id', lang('E-commerce is not enabled on this site.'));
     }
+
+    // Stored with reservations off as well, as the product is.
+    pg_calendar_event_form_kinds_validate($liveform, $calendar_event_id);
 
     return array(
         'start_time' => $start_time,
@@ -1557,13 +1577,13 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
                                                                 </div> 
                                                             </div> 
                                                         </div> 
+                                                        ' . pg_calendar_event_form_close_html($liveform) . '
                                                         <div class="col-12 my-3">
                                                             <label for="reserve_button_label" class="form-label">' . lang('Reserve Button Label') . '</label>
                                                             ' . $liveform->output_field(array('type'=>'text', 'name'=>'reserve_button_label', 'id'=>'reserve_button_label', 'class'=>'form-control', 'maxlength'=>'50')) . '
                                                         </div>
-                                                        <div class="col-12 md:col-6 my-3">
-                                                            <label for="product_id" class="form-label">' . lang('Reservation Product') . '</label>
-                                                            ' . pg_calendar_event_form_product_field($liveform, $user, $stored_product_id, $product_id) . $output_product_shop_off . '
+                                                        <div class="col-12 my-3">
+                                                            ' . pg_calendar_event_form_kinds_html($liveform, $user, $stored_product_id, $product_id, $calendar_event_id) . $output_product_shop_off . '
                                                         </div>
                                                         <div class="col-12 md:col-6 my-3">
                                                             <label for="next_page_id" class="form-label">' . lang('Next Page') . '</label>

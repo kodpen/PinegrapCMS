@@ -188,6 +188,14 @@ if (check_view_access($folder_id) == false) {
     output_error(lang('You do not have access to reserve this calendar event.') . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
 }
 
+// The sale of the date closed before its start: neither a reservation nor a
+// waiting list request is taken.
+if (!empty($calendar_event['sale_closed'])) {
+    $liveform->mark_error('', h(pg_event_sale_closed_text()));
+    header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('send_to')));
+    exit();
+}
+
 // The waiting list of a full date ("Tell me when a place frees"): the
 // address is kept as a back-in-stock request is, and the visitor goes back
 // to the page with the answer. Nothing is added to the cart.
@@ -213,14 +221,11 @@ if ((string) $liveform->get_field_value('waiting_list') === '1') {
     exit();
 }
 
-// if reservations are limited and there are no remaining spots for this calendar event,
+// if no spot is left for a ticket of this calendar event (pg_event_date_full()),
 // or if inventory is enabled for product and the inventory quantity is 0 and this product is not allowed to be backordered
 // then add error and forward visitor back to previous screen
 if (
-    (
-        ($calendar_event['limit_reservations'] == 1)
-        && ($calendar_event['number_of_remaining_spots'] == 0)
-    )
+    pg_event_date_full($calendar_event)
     ||
     (
         ($calendar_event['inventory'] == 1)

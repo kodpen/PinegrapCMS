@@ -901,7 +901,7 @@ function pg_event_tickets_lines_refunded($order_id, array $quantities, $query = 
  * (pg_reservation_places_to_open()), never more than the line got. Pure.
  *
  * @param array $lines      rows as pg_order_event_places() reads them, with
- *                          order_item_id and places_taken
+ *                          order_item_id, places_taken and piece_places
  * @param array $quantities order item id => units returned
  * @param array $before     order item id => units refunded before this return
  * @return array the returned lines
@@ -918,7 +918,7 @@ function pg_event_tickets_return_place_lines(array $lines, array $quantities, ar
             continue;
         }
 
-        $line['quantity'] = pg_reservation_places_to_open($line['places_taken'] ?? null, $line['quantity'] ?? 0, $before[$id] ?? 0, $units);
+        $line['quantity'] = pg_reservation_places_to_open($line['places_taken'] ?? null, $line['quantity'] ?? 0, $before[$id] ?? 0, $units, $line['piece_places'] ?? 1);
         $returned[] = $line;
     }
 
@@ -1015,6 +1015,7 @@ function pg_event_tickets_return_places($order_id, array $quantities, array $bef
         "SELECT
             order_items.id AS order_item_id,
             order_items.calendar_event_id,
+            order_items.product_id,
             order_items.recurrence_number,
             order_items.quantity,
             " . pg_order_places_taken_column() . ",
@@ -1027,10 +1028,11 @@ function pg_event_tickets_return_places($order_id, array $quantities, array $bef
         WHERE (order_items.order_id = '" . $order_id . "') AND (order_items.calendar_event_id > 0)
             AND (order_items.id IN (" . implode(', ', $ids) . "))");
 
-    $freed = array();
+    $lines = pg_reservation_lines_with_places((array) $lines);
+    $freed = pg_event_kind_dates_freed($lines);
 
-    foreach (pg_order_event_places(pg_event_tickets_return_place_lines((array) $lines, $quantities, $before), true) as $place) {
-        if (pg_reservation_spots_write($place[0], $place[1], 'give', $place[2])) {
+    foreach (pg_order_event_places(pg_event_tickets_return_place_lines($lines, $quantities, $before), true) as $place) {
+        if (pg_reservation_spots_write($place[0], $place[1], 'give', $place[2]) && !in_array(array($place[0], $place[1]), $freed, true)) {
             $freed[] = array($place[0], $place[1]);
         }
     }

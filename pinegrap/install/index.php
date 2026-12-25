@@ -8928,6 +8928,7 @@ function get_tables() {
 		'billing_information_pages',
 		'calendar_event_exceptions',
 		'calendar_event_locations',
+		'calendar_event_products',
 		'calendar_event_view_pages',
 		'calendar_event_views_calendars_xref',
 		'calendar_events',

@@ -242,6 +242,11 @@ foreach ($calendar_event_location_ids as $calendar_event_location_id) {
     $result = db_q($query, array((string) $new_calendar_event_id, (string) $calendar_event_location_id)) or pg_calendar_event_copy_failed($new_calendar_event_id);
 }
 
+// Its ticket kinds and the time its bookings close.
+if (!pg_event_ticket_kinds_copy($id, $new_calendar_event_id)) {
+    pg_calendar_event_copy_failed($new_calendar_event_id);
+}
+
 // Those who may publish read in the bell that it waits.
 pg_calendar_event_waits_saved($new_calendar_event_id, $user);
 

@@ -607,6 +607,17 @@ CREATE TABLE `calendar_event_locations` (
   `created_timestamp` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `calendar_event_products` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `calendar_event_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `product_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `places` smallint(5) unsigned NOT NULL DEFAULT 1,
+  `sort_order` int(10) unsigned NOT NULL DEFAULT 0,
+  `max_per_date` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_event_product` (`calendar_event_id`,`product_id`),
+  KEY `idx_product` (`product_id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `calendar_event_view_pages` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `page_id` int(10) unsigned NOT NULL DEFAULT 0,
@@ -658,6 +669,7 @@ CREATE TABLE `calendar_events` (
   `recurrence_day_fri` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `recurrence_day_sat` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `unpublish_days` smallint(5) unsigned NOT NULL DEFAULT 0,
+  `reservations_close_minutes` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `product_id` (`product_id`),
   KEY `published` (`published`),
