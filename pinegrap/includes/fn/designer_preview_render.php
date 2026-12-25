@@ -239,7 +239,7 @@ function pg_preview_as_record_sql($source, $pick, $args)
             return $sql . " ORDER BY CHAR_LENGTH(COALESCE(products.name, '')) + CHAR_LENGTH(products.full_description) DESC, products.id ASC LIMIT 1";
         }
         if ($pick === 'sold_out') {
-            return $sql . " AND products.inventory = '1' AND products.inventory_quantity <= 0 AND products.backorder = '0' ORDER BY products.id ASC LIMIT 1";
+            return $sql . " AND products.inventory = '1' AND " . pg_stock_web_sql('products') . " <= 0 AND products.backorder = '0' ORDER BY products.id ASC LIMIT 1";
         }
         if ($pick === 'search') {
             return $sql . ' AND ' . pg_product_search_sql((string) ($args['query'] ?? ''))

@@ -121,7 +121,7 @@ function test_erp_address_country_callers()
 		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/' . $path);
 	};
 
-	pg_assert_contains("erp_address_locality(\$account, (string) \$account['country_code'])", $read('drawer.php'), 'the account drawer');
+	pg_assert_contains("erp_address_lines(\$account, (string) \$account['country_code'])", $read('drawer.php'), 'the account drawer');
 	pg_assert_contains("\$account['locality'] = erp_address_locality(\$account, \$account['country']);", $read('document.php'), 'invoice, quote and purchase order');
 	pg_assert_contains("\$account['locality'] = erp_address_locality(\$account, \$account['country']);", $read('reconciliation.php'), 'the reconciliation letter');
 	pg_assert_contains('return erp_country_name($code);', $read('edoc/parasut.php'), 'Paraşüt');

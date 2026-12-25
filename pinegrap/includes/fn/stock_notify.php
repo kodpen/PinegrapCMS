@@ -383,7 +383,7 @@ function pg_stock_notify_request($product_id, $email, $user_id, $phone = '', $pu
     $number = $typed ? array('reachable' => ($phone !== ''), 'already' => false, 'waiting' => 0) : null;
 
     if (($email !== '') && ($product_id > 0)) {
-        $product = db_item("SELECT enabled, inventory, inventory_quantity, backorder FROM products WHERE id = '" . $product_id . "' LIMIT 1");
+        $product = db_item("SELECT enabled, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder FROM products WHERE id = '" . $product_id . "' LIMIT 1");
 
         // The address typed, or the account's own requests whatever address
         // it typed then.
@@ -759,7 +759,7 @@ function pg_stock_notify_send($product_id, $plan = null)
  */
 function pg_stock_notify_send_product($product_id)
 {
-    return db_item("SELECT name, short_description, address_name, enabled, inventory, inventory_quantity FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1");
+    return db_item("SELECT name, short_description, address_name, enabled, inventory, " . pg_stock_web_sql('products', 'public') . " AS inventory_quantity FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1");
 }
 
 /**
@@ -937,7 +937,7 @@ function pg_stock_notify_pass_products_sql($limit)
         INNER JOIN products ON products.id = stock_notify.product_id
         WHERE (stock_notify.product_id > 0) AND (stock_notify.sent_at = 0)
             AND (products.enabled = '1')
-            AND ((products.inventory <> '1') OR (products.inventory_quantity > 0))
+            AND ((products.inventory <> '1') OR (" . pg_stock_web_sql('products', 'public') . " > 0))
         GROUP BY stock_notify.product_id
         ORDER BY MIN(stock_notify.id)
         LIMIT " . max(1, (int) $limit);

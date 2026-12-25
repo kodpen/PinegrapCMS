@@ -740,6 +740,8 @@ function pg_sw_default_date_format($type, $time_format = null)
 // an empty element holding such a value, or that box, stays, marked hidden
 // and data-pg-empty-wait, for the picker to show when it fills it; an
 // element already so marked is left as it is.
+// A value element that carries the mark itself leaves a note where it stood,
+// so the row around it is judged by its value and not by its label.
 function pg_sw_hide_empty_fields($html, $mark = null, $wait = false)
 {
     if (!is_string($html) || strpos($html, 'pg-hide-if-empty') === false) return $html;
@@ -762,7 +764,7 @@ function pg_sw_hide_empty_fields($html, $mark = null, $wait = false)
             if ($mark !== '' || pg_sw_has_content($open)) continue;
             $html = ($wait && strpos($open, 'data-pg-bind=') !== false)
                 ? substr($html, 0, $start) . pg_sw_empty_wait_tag($open) . substr($html, $start + strlen($open))
-                : substr($html, 0, $start) . substr($html, $start + strlen($open));
+                : substr($html, 0, $start) . pg_sw_empty_value_note($open) . substr($html, $start + strlen($open));
             continue;
         }
 
@@ -777,10 +779,17 @@ function pg_sw_hide_empty_fields($html, $mark = null, $wait = false)
             $html = substr($html, 0, $start) . pg_sw_empty_wait_tag($open) . substr($html, $start + strlen($open));
             continue;
         }
-        $html = substr($html, 0, $start) . $mark . substr($html, $close[1]);
+        $html = substr($html, 0, $start) . pg_sw_empty_value_note($open) . $mark . substr($html, $close[1]);
     }
 
-    return $html;
+    return str_replace('<!--pg-empty-value-->', '', $html);
+}
+
+// The note pg_sw_hide_empty_fields() leaves in place of an empty element
+// that was the value of the row around it; '' for any other element.
+function pg_sw_empty_value_note($open)
+{
+    return preg_match('/\bclass="[^"]*\bpg-field-value\b/i', $open) ? '<!--pg-empty-value-->' : '';
 }
 
 // An opening tag marked as an empty element waiting for a variant to fill
@@ -825,11 +834,12 @@ function pg_sw_closing_tag($html, $tag, $from)
 
 // What a marked element's value is: the inside of its pg-field-value
 // element (the element itself when it has no closing tag, a picture, or is
-// a player), or the whole of $inner when it has none.
+// a player), or the whole of $inner when it has none; '' when that element
+// was dropped as empty (pg_sw_empty_value_note()).
 function pg_sw_field_value($inner)
 {
     if (!preg_match('#<([a-z][a-z0-9]*)\b[^>]*\bclass="[^"]*\bpg-field-value\b[^"]*"[^>]*>#i', $inner, $m, PREG_OFFSET_CAPTURE)) {
-        return $inner;
+        return (strpos($inner, '<!--pg-empty-value-->') !== false) ? '' : $inner;
     }
     if (pg_sw_is_void_tag($m[1][0])) return $m[0][0];
     $from  = $m[0][1] + strlen($m[0][0]);
@@ -1012,6 +1022,7 @@ function pg_sw_raw_token_keys()
         '__product_line',
         '__product_lines_html',
         '__product_choice_options',
+        '__recipient_options_inner_html',
         '__keywords_html',
         // Renderer-built blocks.
         '__variant_picker',
@@ -2582,12 +2593,15 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
     // ── Build the optional EXISTS clause for search filtering ─────────────
     $search_where = '';
     if ($search_active) {
-        $search_found = pg_sw_list_search_conditions($search_query, function ($text) use ($search_field_ids, $search_columns, $custom_form_page_id, $cfg) {
+        $search_day_format = pg_sw_default_date_format('date');
+        $search_found = pg_sw_list_search_conditions($search_query, function ($text) use ($search_field_ids, $search_columns, $custom_form_page_id, $cfg, $search_day_format) {
             $search_or = array();
             if ($search_field_ids) {
                 $sf_in  = implode(',', $search_field_ids);
                 // A typed backslash, % or _ is a plain character, not a LIKE escape.
                 $q_found = pg_list_search_text_sql('fd_q.data', $text);
+                // Dates are stored as 2027-03-04 and typed as the page prints them.
+                $q_found = pg_sw_list_search_found($q_found, 'fd_q.data', $text, $search_day_format);
                 $search_or[] = "EXISTS (SELECT 1 FROM form_data fd_q
                           WHERE fd_q.form_id = forms.id
                             AND fd_q.form_field_id IN ($sf_in)
@@ -2619,7 +2633,7 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
                 $search_or = $record_or;
             }
             return $search_or;
-        });
+        }, $search_day_format);
         $search_where = ' AND ' . $search_found['where'];
         // What only the words find comes after what holds the text as typed.
         if ($search_found['whole'] !== '') $order_by_sql = $search_found['whole'] . ' DESC, ' . $order_by_sql;
@@ -10085,7 +10099,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 p.short_description, p.full_description,
                 p.form AS product_has_form, p.form_name, p.form_quantity_type,
                 p.gift_card AS product_is_gift_card,
-                p.inventory, p.inventory_quantity" . pg_preorder_select_sql('p', pg_product_preorder_ready()) . pg_preorder_line_select_sql('oi', $_ov_line_preorder) . $_ov_entity_sql . ",
+                p.inventory, " . pg_stock_web_sql('p', 'public') . " AS inventory_quantity" . pg_preorder_select_sql('p', pg_product_preorder_ready()) . pg_preorder_line_select_sql('oi', $_ov_line_preorder) . $_ov_entity_sql . ",
                 st.first_name AS st_first_name, st.last_name AS st_last_name,
                 st.address_1 AS st_address_1, st.city AS st_city,
                 st.state AS st_state, st.zip_code AS st_zip, st.country AS st_country" . (pg_ship_to_district_ready() ? ", st.district AS st_district" : "") . "
@@ -11260,6 +11274,7 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
                 $cf_field_map[$cf_sms_key]['_pg_cf_sms_dropped'] = 1;
             }
         }
+        $cf_field_map = pg_cf_reference_ask($cf_field_map, $cf_liveform, $cf_url_values);
         pg_cf_apply_field_bindings($tree_decoded, $cf_field_map, $cf_liveform, $cf_folder, $cf_staff, $cf_url_values);
         // The types and the size beside every file box.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_box.php');

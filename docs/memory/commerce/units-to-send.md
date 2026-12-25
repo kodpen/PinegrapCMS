@@ -10,6 +10,8 @@ module: units_to_send
 - Callers: `includes/fn/pack_units.php` hands its answer to the pick waves, Pack, the packing slip, labels, "Mark as shipped", the tracking number file, the Site API's shipment and ShipWorks (`pick-pack-refunded.md`).
 - "Has this parcel left?" has one rule too: `pg_shipment_left_shop()`, in SQL `pg_shipment_left_shop_sql()`. The Shipped pill, the quick filters, the search in the Shipping column, the Shipping Report's units, the waiting list and the stock packed boxes hold (`pg_pack_held_rows()`) read it.
 
+- Part sent, the rest to come: `pg_units_part_sent()`, for an address `pg_ship_to_part_sent()` (`order-sent-in-parts.md`).
+
 ## What counts as sent?
 - Where a shipped quantity was typed (`show_shipped_quantity`), that many, a typed 0 too. Where none was: all of the line once its address has a tracking number that left (below), else none.
 - A counter sale (`orders.type` `local`): all, handed over as it was paid.

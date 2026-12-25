@@ -51,6 +51,7 @@ function test_list_excel_cells_are_typed_by_their_column()
 	pg_assert_same(42, pg_list_excel_cell('42', 'number', ',', 'month_day'), 'a whole number');
 	pg_assert_same(2.5, pg_list_excel_cell('2.5', 'number', ',', 'month_day'), 'a decimal number');
 	pg_assert_same('n/a', pg_list_excel_cell('n/a', 'number', ',', 'month_day'), 'not a number stays text');
+	pg_assert_same('12345678901234567', pg_list_excel_cell('12345678901234567', 'number', ',', 'month_day'), 'more digits than Excel holds stay as they are written');
 	pg_assert_same(array('date' => '2026-11-19'), pg_list_excel_cell('2026-11-19', 'date', ',', 'month_day'), 'a date');
 	pg_assert_same('Immediate', pg_list_excel_cell('Immediate', 'date', ',', 'month_day'), 'not a date stays text');
 	pg_assert_same('00123', pg_list_excel_cell('00123', 'text', ',', 'month_day'), 'a postal code keeps its zeros');

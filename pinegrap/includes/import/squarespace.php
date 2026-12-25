@@ -167,7 +167,7 @@ function pg_import_squarespace_open($file)
     }
 
     $cursor['separator'] = pg_csv_read_separator($handle);
-    $cursor['header'] = array_map('pg_import_squarespace_column', (array) fgetcsv($handle, 0, $cursor['separator'], '"', '\\'));
+    $cursor['header'] = array_map('pg_import_squarespace_column', (array) pg_import_csv_cells($handle, $cursor['separator']));
     $cursor['kind'] = pg_import_squarespace_file_kind($cursor['header']);
     $cursor['offset'] = ($cursor['kind'] !== '') ? (int) ftell($handle) : -1;
 
@@ -211,7 +211,7 @@ function pg_import_squarespace_next(&$cursor)
 
     while (true) {
         $at = (int) ftell($handle);
-        $cells = fgetcsv($handle, 0, $cursor['separator'], '"', '\\');
+        $cells = pg_import_csv_cells($handle, $cursor['separator']);
 
         if ($cells === false) {
             $cursor['offset'] = -1;

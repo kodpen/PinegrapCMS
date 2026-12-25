@@ -16,6 +16,8 @@ module: calendar
 - The order and the day headings stay by start, so it stands first, under the day it began. One that began on an earlier day also prints its whole date range (`date_and_time_range`), the words the panel's week list gives an event of several days.
 - It takes one of the places of the "number of upcoming events"; the feed keeps its first 50.
 
+- A day of another year is headed with its year ("Thursday, June 10, 2027"), one of this year without: `pg_calendar_upcoming_day()` (#20278). Before, a tour sold a year ahead read like one of this June.
+
 ## What does the API count that the list does not?
 - Every repeating event, also one whose last repeat is over: the API lists events, the list occurrences.
 

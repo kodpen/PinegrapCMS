@@ -18,7 +18,7 @@ module: order_mail_address, order_paid_mail
 - The tickets of a counter sale are made without a mail (`event-tickets-model.md`); a flow's e-mail to the person of an order reads the order's own address, so running flows do not start to write to till customers.
 
 ## How does the buyer of a counter sale hear that a later payment arrived?
-- The receipt that closes the sale's own ERP invoice asks for the mail (`erp_invoice_refresh_paid()`). `orders.payment_method` is empty and `orders.paid_at` stays 0 on a counter sale, so `pg_order_mark_paid()` never runs for it (#20001).
+- The receipt that closes the sale's own ERP invoice asks for the mail (`erp_invoice_refresh_paid()`). `orders.payment_method` is empty on a counter sale, so `pg_order_mark_paid()` never runs for it (#20001). One paid at the till has its `paid_at` and gets no such mail (`erp/erp-counter-paid-at.md`).
 - Money taken while the sale is completed sends none: nobody waited for it (`pg_order_paid_mail_at_till()`, held only inside `pg_local_order_complete()`).
 - Once a sale: a receipt undone and recorded again sends nothing. The undo keeps a `config_text` row `order_payment_undone_<order id>`; an online order is told again (`order-paid-mail.md`).
 - Nor does money recorded more than a day ago and allocated now, or an invoice closed by a return (`pg_order_paid_mail_counter_told()`).

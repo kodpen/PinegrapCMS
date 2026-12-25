@@ -86,6 +86,11 @@ function pg_explorer_handle_zip_create($type, $request, $user)
     // stays one too (files.attachment), as a pasted copy does, so
     // get_file.php keeps it to whoever may edit its folder.
     $holds_attachment = false;
+    // Only files the person may open are packed (pg_file_open()); the others
+    // are counted and told in one sentence.
+    $refused = pg_explorer_refused_files($items, $user);
+    $left_out = array();
+    $left_out_inside = 0;
 
     foreach ($items as $item) {
 
@@ -108,9 +113,13 @@ function pg_explorer_handle_zip_create($type, $request, $user)
                 (check_edit_access($file['folder']) == false)
                 || (($file['design'] == 1) && ($user['role'] > 1))
                 || pg_file_withheld($file['name'])
-                || pg_chat_attachment_refused($file['id'], $user)
             ) {
                 $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => $file['name']));
+                continue;
+            }
+
+            if (in_array((int) $file['id'], $refused, true)) {
+                $left_out[] = $file['name'];
                 continue;
             }
 
@@ -141,11 +150,17 @@ function pg_explorer_handle_zip_create($type, $request, $user)
                 continue;
             }
 
-            $added += pg_explorer_zip_add_folder($zip, $item_id, pg_ascii_file_name($folder['folder_name']) . '/', $user, $skipped_pages, 0, $holds_attachment, $errors);
+            $added += pg_explorer_zip_add_folder($zip, $item_id, pg_ascii_file_name($folder['folder_name']) . '/', $user, $skipped_pages, 0, $holds_attachment, $errors, $left_out_inside);
 
         } elseif ($item_kind == 'page') {
             $skipped_pages++;
         }
+    }
+
+    $left_out_count = count($left_out) + $left_out_inside;
+
+    if ($left_out_count > 0) {
+        $errors[] = pg_files_left_out_message($left_out_count, $left_out ? $left_out[0] : '');
     }
 
     // The archive is written here, not when the files are added: a full disk
@@ -189,7 +204,7 @@ function pg_explorer_handle_zip_create($type, $request, $user)
     $message = (($added == 1) ? lang(array('string' => '{var:1} file was compressed', 'vars' => 1)) : lang(array('string' => '{var:1} files were compressed', 'vars' => $added)));
 
     if ($skipped_pages > 0) {
-        $message .= ' ' . lang(array('string' => '{var:1} page(s) were left out: a page is a record, not a file.', 'vars' => $skipped_pages));
+        $message .= '. ' . lang(array('string' => '{var:1} page(s) were left out: a page is a record, not a file.', 'vars' => $skipped_pages));
     }
 
     respond(array(
@@ -198,7 +213,7 @@ function pg_explorer_handle_zip_create($type, $request, $user)
         'created' => array(array('kind' => 'file', 'id' => $new_file_id)),
         'name' => $zip_name,
         'errors' => $errors,
-        'message' => (count($errors) > 0) ? (implode(' ', $errors) . ' ' . $message) : $message));
+        'message' => (count($errors) > 0) ? (rtrim($message, '.') . '. ' . implode(' ', $errors)) : $message));
 }
 
 // ── Extract a zip file into this folder ─────────────────────────
@@ -214,6 +229,10 @@ function pg_explorer_handle_zip_extract($type, $request, $user)
 
     if (!$file) {
         respond(array('status' => 'error', 'message' => lang('Sorry, we could not find that file.')));
+    }
+
+    if (pg_file_refused($file['id'], $user)) {
+        respond(array('status' => 'error', 'message' => pg_files_left_out_message(1, $file['name'])));
     }
 
     if (mb_strtolower($file['type']) != 'zip') {

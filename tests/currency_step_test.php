@@ -182,7 +182,7 @@ function test_currency_step_wiring()
 	pg_assert_contains('pg_order_line_taxes($lines, pg_order_money_step(', $ecommerce);
 	pg_assert_same(6, substr_count($ecommerce, "_discount_percentage'], pg_market_cart_step())"), 'every gift price of the cart');
 	pg_assert_same(2, substr_count($ecommerce, 'pg_market_cart_round(pg_percent_off('), 'percentage offers on shipping');
-	pg_assert_same(2, substr_count($ecommerce, "['discount_product_percentage'], pg_market_cart_step())"), 'offers on lines');
+	pg_assert_same(3, substr_count($ecommerce, "['discount_product_percentage'], pg_market_cart_step())"), 'offers on lines, and a gift on such a line');
 
 	foreach (array('shipping.php' => 2, 'shipping_method.php' => 1, 'get_shipping_method.php' => 2) as $file => $count) {
 		pg_assert_same($count, substr_count(file_get_contents($root . $file), 'pg_market_cart_round(pg_percent_off('), $file);
