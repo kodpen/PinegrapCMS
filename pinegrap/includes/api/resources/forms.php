@@ -461,6 +461,10 @@ function api_form_field_present($row, $options = array()) {
 	// not held to it.
 	$field['not_before']  = isset($row['not_before']) ? $row['not_before'] : null;
 
+	// false for a question taken off the page while its answers were kept: no
+	// visitor is asked it any more, earlier submissions still answer it.
+	$field['asked']       = empty($row['retired']);
+
 	return $field;
 
 }
@@ -1090,6 +1094,10 @@ function api_form_fields_present($id) {
 		FROM form_fields
 		WHERE page_id = '" . $id . "'
 		ORDER BY sort_order ASC, id ASC");
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers.php');
+
+	$field_rows = pg_form_answers_flagged($field_rows, $id);
 
 	// The values a choice had before its present one: a submission keeps the
 	// value of its day.
@@ -3894,7 +3902,8 @@ function api_form_field_schema() {
 			'create' => 'boolean',
 			'update' => 'boolean'
 		),
-		'not_before'      => 'FormFieldNotBefore?'
+		'not_before'      => 'FormFieldNotBefore?',
+		'asked'           => 'boolean'
 	);
 
 }

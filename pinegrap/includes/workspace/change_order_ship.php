@@ -322,7 +322,9 @@ function ws_order_ship_check($record, $values)
         return lang('This shipment can no longer be marked shipped.');
     }
 
-    return '';
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_ship.php');
+
+    return pg_order_proof_ship_check((int) $record['id'], array(ws_order_ship_request($mark, $values, date('Y-m-d'))))['refusal'];
 }
 
 /**

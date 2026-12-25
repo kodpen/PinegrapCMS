@@ -369,7 +369,7 @@ CREATE TABLE `application_reviewers` (
   `program_id` int(10) unsigned NOT NULL DEFAULT 0,
   `user_id` int(10) unsigned NOT NULL DEFAULT 0,
   `name` varchar(150) NOT NULL DEFAULT '',
-  `email` varchar(190) NOT NULL DEFAULT '',
+  `email` varchar(190) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
   `token_hash` char(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
   `categories` text DEFAULT NULL,
   `revoked_at` int(10) unsigned NOT NULL DEFAULT 0,
@@ -3854,7 +3854,7 @@ CREATE TABLE `login_regions` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `mail_bounces` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
-  `address` varchar(191) NOT NULL DEFAULT '',
+  `address` varchar(191) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
   `kind` enum('hard','soft','complaint','manual') NOT NULL DEFAULT 'hard',
   `source` varchar(40) NOT NULL DEFAULT '',
   `soft_count` smallint(5) unsigned NOT NULL DEFAULT 0,
@@ -8025,7 +8025,7 @@ CREATE TABLE `ws_mail_blocks` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `box_id` int(10) unsigned NOT NULL DEFAULT 0,
   `kind` enum('address','domain') NOT NULL DEFAULT 'address',
-  `value` varchar(255) NOT NULL DEFAULT '',
+  `value` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL DEFAULT '',
   `created_by` int(10) unsigned NOT NULL DEFAULT 0,
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),

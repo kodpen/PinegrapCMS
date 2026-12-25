@@ -1168,7 +1168,7 @@ function erp_edoc_invoice_party($invoice)
             'is_person' => ((int) ($account['is_person'] ?? 1) === 1),
             'tax_number' => (string) ($invoice['account_tax_number'] ?? ''),
             'tax_office' => (string) ($invoice['account_tax_office'] ?? ''),
-            'email' => (string) ($invoice['account_email'] ?? ''),
+            'email' => pg_privacy_shown_address($invoice['account_email'] ?? ''),
             'phone' => (string) ($account['phone'] ?? ''),
             'address' => (string) ($invoice['account_address'] ?? ''),
             // Out of the copy since 4.64. A document issued before that has
@@ -1188,7 +1188,7 @@ function erp_edoc_invoice_party($invoice)
         'is_person' => ((int) ($account['is_person'] ?? 1) === 1),
         'tax_number' => (string) ($account['tax_number'] ?? ''),
         'tax_office' => (string) ($account['tax_office'] ?? ''),
-        'email' => (string) ($account['email'] ?? ''),
+        'email' => pg_privacy_shown_address($account['email'] ?? ''),
         'phone' => (string) ($account['phone'] ?? ''),
         'address' => (string) ($account['address'] ?? ''),
         'district' => (string) ($account['district'] ?? ''),

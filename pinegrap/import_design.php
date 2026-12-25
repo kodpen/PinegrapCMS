@@ -994,7 +994,7 @@ function import_design_after_failed_save()
         // A new connection starts on the server's time zone; init.php set
         // the site's on the first one.
         if (isset(db::$con) && db::$con) {
-            @mysqli_query(db::$con, "SET time_zone='" . date('P') . "'");
+            pg_site_session_zone_set();
         }
     }
 

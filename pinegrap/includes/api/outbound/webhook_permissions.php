@@ -174,7 +174,7 @@ function api_webhook_app_lost_cause($app, $scope) {
 
 	$owner = api_webhook_app_owner($app['owner_user_id']);
 
-	$module_off = api_scope_module_off($scope, defined('ECOMMERCE') && (ECOMMERCE === true), !defined('CALENDARS') || (CALENDARS === true)) !== '';
+	$module_off = api_scope_module_off($scope, api_scope_shop_open($scope), !defined('CALENDARS') || (CALENDARS === true)) !== '';
 
 	return api_webhook_lost_cause($scope, isset($app['kind']) ? $app['kind'] : '', is_array($owner) ? api_owner_scopes($owner) : array(), $module_off);
 

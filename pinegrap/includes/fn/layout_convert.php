@@ -1910,7 +1910,7 @@ function _pg_lc_view_order_map($none)
             '$tax_info' => $flag('has_tax'),
             '$shipping_info' => $flag('has_shipping_cost'),
             '$gift_card_discount_info' => $flag('has_gift_card_discount'),
-            // The widget draws nothing while the shop is off.
+            // The widget leaves the reorder link empty while the shop is off.
             '!pg_shop_off()' => $keep,
             '$number_of_applied_gift_cards > 1' => $keep,
             '$applied_offers' => $flag('has_applied_offers'),
@@ -2215,6 +2215,8 @@ function _pg_lc_my_account_map($none)
             '$complete_orders or $incomplete_orders' => $flag('has_orders'),
             '$complete_orders' => $flag('has_orders'),
             "\$order['view_url']" => $when('order_url'),
+            // Around the reorder button alone, which goes anyway.
+            '!pg_shop_off()' => $keep,
             // The store credit block: the widget's two sections.
             "!empty(\$store_credit['shown'])" => array('becomes' => 'section', 'section' => 'store_credit', 'flag' => array('has_store_credit'),
                 'inner' => '<h2>Store credit</h2>%s<pg-section data-section="store_credit_convert"></pg-section>'),

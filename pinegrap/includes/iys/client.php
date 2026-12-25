@@ -900,6 +900,14 @@ function pg_iys_push($app, $limit = 500, $sms = false)
             } else {
                 $result['rejected']++;
 
+                // Staff recorded this one from a submission and were told that
+                // İYS may turn it down: its answer is said for each.
+                if (pg_consent_log_submission($row['source']) > 0) {
+                    log_activity(pg_log_lang(array(
+                        'string' => 'İYS turned down the consent of form submission {var:1}: {var:2}',
+                        'vars'   => array((string) pg_consent_log_submission($row['source']), (string) $answer['error']))));
+                }
+
                 if ($result['error'] === '') {
                     $result['error'] = $answer['error'];
                 }

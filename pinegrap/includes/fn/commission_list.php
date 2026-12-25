@@ -791,6 +791,50 @@ function pg_commission_status_event($row, $status)
 }
 
 /**
+ * What Edit Commission does with the posted status, given the one its form
+ * was drawn with: a status nobody chose there is never written, as the
+ * order's cancellation may have moved it meanwhile, and one chosen over a
+ * status that is no longer stored is asked again. Pure.
+ *
+ * @param string $status the posted status
+ * @param mixed  $was    the posted status_was, null from a form without it
+ * @param string $stored the status now
+ * @return string 'save', 'keep' or 'moved'
+ */
+function pg_commission_opened_step($status, $was, $stored)
+{
+    if (!is_string($was)) {
+        return 'save';
+    }
+
+    if ($status === $was) {
+        return 'keep';
+    }
+
+    return ($was === $stored) ? 'save' : 'moved';
+}
+
+/**
+ * The part of a recurring commission profile's save that writes its switch:
+ * '' when it stands as the form was drawn. Pure.
+ *
+ * @param mixed $enabled the posted switch
+ * @param mixed $was     the posted enabled_was, null from a form without it
+ * @param bool  $marked  the table has disabled_by_cancel
+ * @return string SQL, each assignment with its comma
+ */
+function pg_recurring_commission_enabled_sql($enabled, $was, $marked)
+{
+    $enabled = ((string) $enabled === '1') ? '1' : '0';
+
+    if (is_string($was) && ($was === $enabled)) {
+        return '';
+    }
+
+    return 'enabled = ' . $enabled . ',' . ($marked ? ' disabled_by_cancel = 0,' : '');
+}
+
+/**
  * Sets a commission's status, as edit_commission.php and the external API
  * (POST /commissions/{id}) do: only a stored status is written
  * (pg_commission_posted_status()), and the mark the order's cancellation

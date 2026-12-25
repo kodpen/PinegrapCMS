@@ -173,7 +173,7 @@ StyleDesigner.registerBlockFamily(function (kit) {
                 parcelItem('bi-pencil', _sdT('A handwritten card with your message')),
                 parcelItem('bi-receipt', _sdT('A gift receipt without the prices')),
                 parcelItem('bi-droplet', _sdT('A care card for the piece inside')),
-                parcelItem('bi-arrow-repeat', _sdT('30 days for them to change it'))
+                parcelItem('bi-arrow-repeat', _sdT('An easy exchange if it does not suit them'))
             ]),
             kit.link(_sdT('Send as a gift'), '#', 'btn btn-primary w-100', _sdT('Gift Link')),
             kit.p(_sdT('Choose the wrap and write the card at checkout.'), 'small text-body-secondary text-center mt-2 mb-0')

@@ -704,6 +704,7 @@ function api_consent_present($row) {
 		'purpose'         => (string)$row['purpose'],
 		'status'          => (string)$row['status'],
 		'source'          => (string)$row['source'],
+		'submission_id'   => pg_consent_log_submission($row['source']) ?: null,
 		'created_at'      => api_time($row['created_at']),
 		'created_at_unix' => (int)$row['created_at']
 	);
@@ -718,6 +719,7 @@ function api_consent_schema() {
 		'purpose'         => 'string',
 		'status'          => 'string',
 		'source'          => 'string',
+		'submission_id'   => 'integer?',
 		'created_at'      => 'datetime?',
 		'created_at_unix' => 'integer'
 	);

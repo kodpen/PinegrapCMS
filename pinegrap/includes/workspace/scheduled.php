@@ -5817,7 +5817,7 @@ function ws_scheduled_start_text($name, $delay, $due)
 function ws_scheduled_change_said($types, $type, $action, $fields, $values, $record, $record_id, $done, $action_name, $label, $named, $own = false)
 {
     $kind = $types[$type];
-    $numbered = $kind['label'] . ' #' . (int) $record_id;
+    $numbered = ws_change_decision_unnamed($kind, $type, $record_id);
 
     // A name the change gives is a value too.
     $name = ws_change_said_name($kind, $type, $action, $named ? $values : array(), $record, $record_id, $label, $named, $own);
@@ -5937,6 +5937,7 @@ function ws_scheduled_change($viewer, $row, $action)
     $log = $text;
     $decision_id = 0;
     $channel = ((int) $row['channel_id'] > 0) ? ws_channel($row['channel_id']) : null;
+    $named = true;
 
     // Written in a channel, the run's sentence is read there as well
     // (ws_scheduled_report(), {{result}} in a follow-up): it keeps the
@@ -5944,11 +5945,11 @@ function ws_scheduled_change($viewer, $row, $action)
     // flow's box, which has no channel (ws_step_result_shown()).
     if ((int) $row['channel_id'] > 0) {
         $label = (($types[$type]['tag'] === '') && ($change['action'] !== 'delete') && function_exists('ws_assist_up_record_label')) ? ws_assist_up_record_label($type, (int) $action['id']) : '';
-        $said = ws_scheduled_change_said($types, $type, $change['action'], $change['fields'], $values, $record, (int) $action['id'], $done, (string) $row['name'], $label, ws_change_decision_named($viewer, $type, $record, $channel),
+        $named = ws_change_decision_named($viewer, $type, $record, $channel, array('action' => $change['action'], 'id' => (int) $action['id'], 'values' => $values));
+        $said = ws_scheduled_change_said($types, $type, $change['action'], $change['fields'], $values, $record, (int) $action['id'], $done, (string) $row['name'], $label, $named,
             ws_ai_pk_own_talk($channel, (int) $viewer['id']));
-        $said['body'] = implode("\n", array_merge(array($said['body']), $notice));
-        $text = $said['text'];
-        $text .= $beside;
+        $said['body'] = implode("\n", array_merge(array($said['body']), $named ? $notice : array()));
+        $text = $said['text'] . ($named ? $beside : '');
     }
 
     // A product taken off sale that goes on being sold: nobody is at the
@@ -5961,7 +5962,9 @@ function ws_scheduled_change($viewer, $row, $action)
     if ($goes_on !== '') {
         $plain = pg_product_off_sale_sentence($off_sale, false);
         $log .= '. ' . $plain;
-        $text .= '. ' . (((int) $row['channel_id'] > 0) ? preg_replace('/<#[a-z_]+:([0-9]+)>/', '#$1', $goes_on) : $plain);
+        // Beside a record the channel's readers could not open, neither.
+        $goes_on = $named ? $goes_on : '';
+        $text .= ($goes_on === '') ? '' : '. ' . (((int) $row['channel_id'] > 0) ? preg_replace('/<#[a-z_]+:([0-9]+)>/', '#$1', $goes_on) : $plain);
     }
 
     // The other ways in of an account given another e-mail address: the log
