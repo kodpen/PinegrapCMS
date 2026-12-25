@@ -1684,9 +1684,11 @@ function pg_file_open_to_everyone($file_id)
     require_once(PG_FUNCTIONS_DIR . '/includes/record_files.php');
 
     // A folder a deleted note or conversation left behind opens to nobody by
-    // its own access.
+    // its own access, and a file a chat message carries to its two sides
+    // alone.
     return pg_record_file_anonymous_access($file_id)
-        && !pg_folders_left_ids(array((int) db_value("SELECT folder FROM files WHERE id = '" . $file_id . "'")));
+        && !pg_folders_left_ids(array((int) db_value("SELECT folder FROM files WHERE id = '" . $file_id . "'")))
+        && ((int) db_value("SELECT id FROM files WHERE id = '" . $file_id . "'" . pg_files_not_chat_sql('files.id')) === $file_id);
 }
 
 /**

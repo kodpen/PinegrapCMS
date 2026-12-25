@@ -1705,7 +1705,75 @@ function pg_privacy_export_collect(array $found)
         $sections['privacy_requests'] = _pg_privacy_export_select($request_sql, ($request_sql !== '') ? array(1) : array());
     }
 
-    return $sections;
+    $files = array();
+
+    foreach (array_chunk(pg_privacy_export_file_ids($sections), 500) as $chunk) {
+        $files += (array) db_items("SELECT id, name, description, size, attachment FROM files WHERE " . _pg_privacy_export_in('id', $chunk), 'id');
+    }
+
+    return pg_privacy_export_name_files($sections, $files);
+}
+
+/**
+ * The columns by which a row of the pack names a file (files.id).
+ *
+ * @return string[]
+ */
+function _pg_privacy_export_file_columns()
+{
+    return array('file_id', 'attachment_file_id');
+}
+
+/**
+ * The files the rows of a pack name, at any depth (an order's answers, a
+ * submission's fields, a chat's messages), each once. Pure.
+ *
+ * @param array $rows
+ * @return int[] ascending
+ */
+function pg_privacy_export_file_ids(array $rows)
+{
+    $ids = array();
+
+    foreach ($rows as $key => $value) {
+        if (is_array($value)) {
+            $ids = array_merge($ids, pg_privacy_export_file_ids($value));
+        } elseif (in_array($key, _pg_privacy_export_file_columns(), true)) {
+            $ids[] = $value;
+        }
+    }
+
+    return _pg_privacy_export_ids($ids);
+}
+
+/**
+ * The rows of a pack with each file they name as "file": its name on the
+ * site, the text kept with an upload (a product form's keeps the name the
+ * customer gave it) and its size. The number alone tells neither the person
+ * nor the staff who send the files along which file is meant. A file that is
+ * gone gets nothing; a library file's text is the staff's and is left out.
+ * Pure.
+ *
+ * @param array   $rows
+ * @param array[] $files files.id => name, description, size, attachment
+ * @return array
+ */
+function pg_privacy_export_name_files(array $rows, array $files)
+{
+    foreach ($rows as $key => $value) {
+        if (is_array($value)) {
+            $rows[$key] = pg_privacy_export_name_files($value, $files);
+        } elseif (in_array($key, _pg_privacy_export_file_columns(), true) && isset($files[(int) $value])) {
+            $file = $files[(int) $value];
+            $rows['file'] = array(
+                'name'        => (string) $file['name'],
+                'description' => ((int) $file['attachment'] === 1) ? (string) $file['description'] : '',
+                'size'        => (int) $file['size'],
+            );
+        }
+    }
+
+    return $rows;
 }
 
 /**
@@ -1957,8 +2025,18 @@ function _pg_privacy_export_support_requests(array $user_ids, array $contact_ids
     if ($ids && pg_schema_has('ws_mail_items', 'conversation_id')) {
         $drafts = pg_schema_has('ws_mail_items', 'send_state') ? " AND send_state <> 'draft'" : '';
 
-        foreach ((array) db_items("SELECT id, conversation_id, direction, from_email, from_name, to_list, cc_list, subject, body_text, sent_at, created_at
-            FROM ws_mail_items WHERE " . _pg_privacy_export_in('conversation_id', $ids) . $drafts . " ORDER BY conversation_id, id LIMIT " . ((int) $limit * 20)) as $mail) {
+        $items = (array) db_items("SELECT id, conversation_id, direction, from_email, from_name, to_list, cc_list, subject, body_text, sent_at, created_at
+            FROM ws_mail_items WHERE " . _pg_privacy_export_in('conversation_id', $ids) . $drafts . " ORDER BY conversation_id, id LIMIT " . ((int) $limit * 20));
+        $files = array();
+
+        // A mail's attachments are messages of the conversation's card, one a
+        // file, written as sent by the mail.
+        foreach (array_chunk(_pg_privacy_export_column($items, 'id'), 1000) as $chunk) {
+            $files = array_merge($files, (array) db_items("SELECT sender_id, file_id, file_name FROM ws_messages
+                WHERE sender_kind = 'mail' AND file_id > 0 AND deleted_at = 0 AND " . _pg_privacy_export_in('sender_id', $chunk) . " ORDER BY id"));
+        }
+
+        foreach (pg_privacy_export_mail_files($items, $files) as $mail) {
             $mails[(int) $mail['conversation_id']][] = pg_privacy_export_clean($mail);
         }
     }
@@ -1968,6 +2046,29 @@ function _pg_privacy_export_support_requests(array $user_ids, array $contact_ids
     }
 
     return $read;
+}
+
+/**
+ * The mails of a support request with the files sent in each, under the name
+ * the sender gave them. Pure.
+ *
+ * @param array[] $mails ws_mail_items rows
+ * @param array[] $files sender_id (the mail), file_id, file_name
+ * @return array[] the mails, each with files
+ */
+function pg_privacy_export_mail_files(array $mails, array $files)
+{
+    $of_mail = array();
+
+    foreach ($files as $file) {
+        $of_mail[(int) $file['sender_id']][] = array('file_id' => (int) $file['file_id'], 'file_name' => (string) $file['file_name']);
+    }
+
+    foreach ($mails as $index => $mail) {
+        $mails[$index]['files'] = $of_mail[(int) $mail['id']] ?? array();
+    }
+
+    return $mails;
 }
 
 /**
