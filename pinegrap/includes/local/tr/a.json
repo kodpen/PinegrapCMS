@@ -8845,7 +8845,7 @@
     "Approval requested: {var:1}": "Onay isteği: {var:1}",
     "Approval requests waiting for your answer, at the time they close.": "Cevabınızı bekleyen onay istekleri, kapanacakları saatte.",
     "Approval sent": "Onay gönderildi",
-    "Approval waiting for them": "Onayını bekleyen istek",
+    "Approval waiting for them: its link closes": "Onayını bekleyen istek: bağlantısı kapanır",
     "Approval: {var:1}": "Onay: {var:1}",
     "Approvals": "Onaylar",
     "Approvals a proposal needs": "Bir önerinin gereken onayı",

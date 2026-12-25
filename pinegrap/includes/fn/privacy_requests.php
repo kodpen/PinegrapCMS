@@ -1178,7 +1178,7 @@ function _pg_privacy_request_gather_notes(array $gathered)
         $labels = pg_privacy_coming_labels();
 
         foreach ($gathered['coming'] as $row) {
-            $lines[] = lang(array('string' => 'Still to come, its link will stop opening: {var:1}', 'vars' => array($labels[$row['kind']] . ' · ' . $row['text'] . ' · ' . pg_format_number((int) $row['count'], 0))));
+            $lines[] = lang(array('string' => 'Still to come: {var:1}', 'vars' => array($row['text'] . ' · ' . pg_format_number((int) $row['count'], 0) . ' · ' . $labels[$row['kind']])));
         }
 
         $lines[] = pg_privacy_coming_words();

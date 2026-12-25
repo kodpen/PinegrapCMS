@@ -105,16 +105,18 @@ function pg_privacy_public_addresses_close(array $open, $apply)
 }
 
 /**
- * What the person still has before them behind those addresses, for whoever
- * runs the erasure to read before it: the tickets of events not over yet, a
- * cart quote still open, an approval still waiting for them, a proof not yet
- * answered. Read before the erasure writes.
+ * What the person still has before them, for whoever runs the erasure to
+ * read before it: the tickets of events not over yet, a cart quote still
+ * open, an approval still waiting for them, a proof not yet answered, and a
+ * subscription still running. Coming bookings have a card of their own
+ * (pg_privacy_erase_bookings_card()). Read before the erasure writes.
  *
- * @param array $open  pg_privacy_public_addresses()
+ * @param array $open   pg_privacy_public_addresses()
+ * @param array $scope  see pg_privacy_erase_scope()
  * @param int   $now
  * @return array[]  kind, text, count, url ('' for no screen)
  */
-function pg_privacy_coming(array $open, $now)
+function pg_privacy_coming(array $open, array $scope, $now)
 {
     $coming = array();
 
@@ -156,21 +158,30 @@ function pg_privacy_coming(array $open, $now)
         $coming[] = array('kind' => 'proofs', 'text' => '#' . (int) $row['order_number'], 'count' => (int) $row['proofs'], 'url' => 'view_order.php?id=' . (int) $row['order_id']);
     }
 
+    $where = pg_schema_has('subscriptions', 'user_id') ? pg_privacy_erase_where(pg_privacy_erase_tables()['subscriptions']['find'], $scope, 'subscriptions') : '';
+
+    foreach (($where !== '') ? db_items("SELECT id, product_id FROM subscriptions WHERE status <> 'ended' AND (" . $where . ") ORDER BY id") : array() as $row) {
+        $product = db_item("SELECT name, short_description FROM products WHERE id = '" . (int) $row['product_id'] . "'");
+        $name = is_array($product) ? trim((string) (((string) $product['short_description'] !== '') ? $product['short_description'] : $product['name'])) : '';
+        $coming[] = array('kind' => 'subscriptions', 'text' => ($name !== '') ? $name : '#' . (int) $row['id'], 'count' => 1, 'url' => 'view_subscriptions.php?id=' . (int) $row['id']);
+    }
+
     return $coming;
 }
 
 /**
- * The names of the kinds.
+ * The names of the kinds, each with what the erasure does to it.
  *
  * @return array
  */
 function pg_privacy_coming_labels()
 {
     return array(
-        'tickets'     => lang('Tickets'),
-        'cart_quotes' => lang('Cart quote'),
-        'approvals'   => lang('Approval waiting for them'),
-        'proofs'      => lang('Proof waiting for their answer'),
+        'tickets'       => lang('Tickets: they still admit, their link closes'),
+        'cart_quotes'   => lang('Cart quote: its link closes'),
+        'approvals'     => lang('Approval waiting for them: its link closes'),
+        'proofs'        => lang('Proof waiting for their answer: its link closes'),
+        'subscriptions' => lang('Subscription: it ends'),
     );
 }
 
@@ -208,7 +219,7 @@ function pg_privacy_coming_card(array $coming, $done)
     return ($rows === '') ? '' : '
             <div class="card overflow-hidden mb-12">
                 <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center">
-                    <span>' . h($done ? lang('Still to come, their links no longer open') : lang('Still to come, their links will stop opening')) . '</span>
+                    <span>' . h($done ? lang('Was still to come for the person') : lang('Still to come for the person')) . '</span>
                 </div>
                 <div class="card-body p-0 table-responsive">
                     <table class="table table-hover mb-0 pg-card-table pg-card-table-fit">

@@ -3017,8 +3017,8 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
  *                wtables (the Data table rows linked to the submissions, see
  *                pg_privacy_wtable_form_tables()), threads (see
  *                pg_privacy_kept_threads()), bookings (those still to come,
- *                pg_privacy_erase_coming_bookings()), coming (what is still
- *                to come behind their links, pg_privacy_coming()), unsure_forms (the
+ *                pg_privacy_erase_coming_bookings()), coming (what else is
+ *                still to come for them, pg_privacy_coming()), unsure_forms (the
  *                submissions of an account that is or was staff, left as
  *                they are, pg_privacy_unsure_forms()),
  *                requests (the open ones that hold the erasure), links (see
@@ -3097,7 +3097,7 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     $scope = pg_privacy_webhook_scope($scope);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_public_addresses.php');
     $scope['public_addresses'] = pg_privacy_public_addresses($scope);
-    $result['coming'] = pg_privacy_coming($scope['public_addresses'], time());
+    $result['coming'] = pg_privacy_coming($scope['public_addresses'], $scope, time());
     $result['erp_audit_left'] = $trail['left'];
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_names_left.php');
     $result['names_left'] = pg_privacy_names_left($scope);

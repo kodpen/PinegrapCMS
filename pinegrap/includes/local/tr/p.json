@@ -3713,7 +3713,7 @@
     "Proof that an order's legal documents were accepted": "Siparişin yasal belgelerinin kabul edildiğinin kanıtı",
     "Proof to send #{var:1}": "Gönderilecek prova #{var:1}",
     "Proof version ID": "Prova sürümü ID",
-    "Proof waiting for their answer": "Yanıtını bekleyen prova",
+    "Proof waiting for their answer: its link closes": "Yanıtını bekleyen prova: bağlantısı kapanır",
     "Proofing": "Prova",
     "Proofing Body": "Prova Gövdesi",
     "Proofing Row": "Prova Satırı",

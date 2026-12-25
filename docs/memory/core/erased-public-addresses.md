@@ -17,7 +17,7 @@ module: privacy_public_addresses
 - No such address: waybill, reconciliation letter, order print. The accountant's link to a pack is the accountant's.
 
 - Architect (2026-12-25): what was paid for stays. A ticket's code still admits at the door, once, and the door shows no name of the person; the code hangs on the line and the ticket's salt, never on the link.
-- Before "Erase", on the result and on the Answer tab the card "Still to come, their links will stop opening" names each coming event with its date and tickets, an open cart quote, an approval waiting, a proof not answered (`pg_privacy_coming()`). Nothing is mailed; the staff decide.
+- Before "Erase", on the result and on the Answer tab the card "Still to come for the person" names each coming event with its date and tickets, an open cart quote, an approval waiting, a proof not answered and a running subscription, each with what happens to it (`pg_privacy_coming()`): tickets still admit, subscriptions end. Bookings, which are cancelled, have the card beside it. Nothing is mailed; the staff decide.
 - New links for tickets and proofs: rows with a copy button on View Order, only on an erased person's order (`pg_privacy_order_new_links()`). A cart quote gets one on its own screen.
 
 ## What does a new address of this kind need?

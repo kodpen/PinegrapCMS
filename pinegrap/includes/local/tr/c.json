@@ -1018,6 +1018,7 @@
     "Cart quote {var:1} was created in the Workspace.": "Sepet teklifi {var:1} Çalışma Alanında oluşturuldu.",
     "Cart quote {var:1} was created through the API by the application {var:2} (key {var:3}).": "Sepet teklifi {var:1}, {var:2} uygulaması tarafından (anahtar {var:3}) API üzerinden oluşturuldu.",
     "Cart quote {var:1} was given a new link through the API by the application {var:2} (key {var:3}).": "Sepet teklifi {var:1}, {var:2} uygulaması tarafından (anahtar {var:3}) API üzerinden yeni bir bağlantı aldı.",
+    "Cart quote: its link closes": "Sepet teklifi: bağlantısı kapanır",
     "Cart quotes": "Sepet teklifleri",
     "Cart quotes are not installed yet: the database has to be updated first.": "Sepet teklifleri henüz kurulmadı: önce veritabanının güncellenmesi gerekir.",
     "Cart regions": "Sepet bölgeleri",

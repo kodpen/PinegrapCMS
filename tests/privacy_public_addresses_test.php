@@ -139,6 +139,15 @@ function test_privacy_coming_card()
 	pg_assert_contains('edit_calendar_event.php?id=3', $html);
 	pg_assert_contains(h(pg_privacy_coming_words()), $html, 'the right to enter stays, nothing is mailed');
 	pg_assert_same('', pg_privacy_coming_card(array(), false), 'nothing to come, no card');
+
+	// Each says what happens to it: tickets admit, subscriptions end; the
+	// bookings that are cancelled have a card of their own.
+	$html = pg_privacy_coming_card(array(array('text' => 'Coffee club', 'count' => 1, 'url' => 'view_subscriptions.php?id=4', 'kind' => 'subscriptions'), $rows[0]), false);
+	pg_assert_contains(h(lang('Subscription: it ends')), $html);
+	pg_assert_contains(h(lang('Tickets: they still admit, their link closes')), $html);
+	pg_assert_contains("status <> 'ended'", pg_test_function_source('pg_privacy_coming'), 'one that ended already is not to come');
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_kept_threads.php');
+	pg_assert_contains('Coming bookings that will be cancelled', pg_test_function_source('pg_privacy_erase_bookings_card'));
 	pg_assert_contains("\$result['coming'] = pg_privacy_coming(", pg_test_function_source('pg_privacy_erase'), 'read with the dry run');
 	pg_assert_contains('pg_privacy_coming_card(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/privacy_erase.php'), 'the erasure screen');
 	pg_assert_contains("\$gathered['coming']", pg_test_function_source('_pg_privacy_request_gather_notes'), 'and before "Erase and send"');
