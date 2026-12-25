@@ -146,6 +146,7 @@ $shop_card = function ($p) use ($el, $link, $span, $col, $bind, $icon_tile, $sho
                             $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
                             $span($shop_money($p['price']), '', lang('Price'), $bind('__reference_price')),
                         )),
+                        pg_sw_stock_note(),
                     )),
                     $shop_button(lang('Add to cart'), 'position-relative z-2 text-nowrap'),
                 )),

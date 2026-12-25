@@ -213,6 +213,7 @@ $shop_price = function ($sample, $class, $align = '') use ($el, $span, $bind, $m
             $span(lang('Regular price'), 'me-1', lang('Label'), $bind('__reference_label')),
             $span($money($sample), 'pg-field-value', lang('Value'), $bind('__reference_price')),
         )),
+        pg_sw_stock_note(),
     ));
 };
 

@@ -24,6 +24,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/commerce_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/advanced_filters.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_tab.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_cart.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_card_data.php');
 
 /**
  * Who may read the list: the same right the screen asks for
@@ -42,7 +43,7 @@ function pg_order_page_list_allowed($user)
 function pg_order_page_list_state($state)
 {
     $state = is_array($state) ? $state : array();
-    $names = array('start_month', 'start_day', 'start_year', 'stop_month', 'stop_day', 'stop_year', 'status', 'type', 'profit', 'quick', 'product_id', 'product_bundles');
+    $names = array('start_month', 'start_day', 'start_year', 'stop_month', 'stop_day', 'stop_year', 'status', 'type', 'profit', 'quick', 'product_id', 'product_bundles', 'card_data');
 
     if (!empty($state['advanced_filters'])) {
         $names = array_merge($names, array('advanced_filters', 'billing_country_code'), array_keys(pg_order_advanced_filters_empty(true, true, true)));
@@ -437,6 +438,14 @@ function pg_order_page_list_filter(array $state, $user)
     $filter['product_bundles'] = (($state['product_bundles'] ?? '') === '1') && pg_schema_has('order_item_components');
     $filter['where'] = $filter['where_period'] . pg_order_list_product_sql($filter['product_id'], pg_order_item_active_sql('order_items'), $filter['product_bundles']);
 
+    // The orders that need only their card's last four digits, as System
+    // Status links to them; read for whoever may see card data.
+    $filter['card_data'] = pg_order_card_data_filter_on($state, $user);
+
+    if ($filter['card_data']) {
+        $filter['where'] .= ' AND ' . pg_order_card_data_kept_where();
+    }
+
     // An open order nobody put a line in is no cart: on no status, and in no
     // count of what the filters hide.
     $filter['where'] .= ' AND ' . pg_order_cart_lines_sql();
@@ -568,13 +577,16 @@ function pg_order_page_list_amount_term($term, array $separators, $symbol)
  * @param string $short      the condition of a part the gift cards left unpaid
  * @param string $awaiting   the condition that the payment is awaited
  * @param string $cod        pg_order_is_cod_sql(), '' while no order is one
+ * @param string $part       pg_order_part_payment_unmarked_sql(), '' where
+ *                           no receipt is known
  * @return string a CASE; '' for no pill
  */
-function pg_order_page_list_payment_word_sql($paid_known, $on_account, $refunded, $short, $awaiting, $cod = '')
+function pg_order_page_list_payment_word_sql($paid_known, $on_account, $refunded, $short, $awaiting, $cod = '', $part = '')
 {
     $unknown = $paid_known ? pg_transfer_payment_unknown_sql() : '';
 
     return 'CASE WHEN ' . $short . " THEN 'short'"
+        . (($part !== '') ? ' WHEN ' . $on_account . ' = 0 AND ' . $part . " THEN CASE WHEN orders.status = 'cancelled' THEN '' ELSE 'part' END" : '')
         . " WHEN orders.status = 'incomplete' OR orders.total <= 0 THEN ''"
         . ' WHEN ' . $awaiting . ' THEN CASE WHEN ' . $on_account . " <> 0 THEN 'account_waits' WHEN " . pg_order_card_uncharged_sql() . " THEN 'card' WHEN orders.payment_method = 'Credit/Debit Card' THEN 'stripe'"
         . (($cod !== '') ? ' WHEN ' . $cod . " THEN 'cod'" : '')
@@ -600,7 +612,8 @@ function pg_order_page_list_pill_search(array $filter)
     };
 
     $payment = pg_order_page_list_payment_word_sql($filter['paid_known'], $on_account, $refunded, $short, $quick('awaiting_payment'),
-        pg_cod_event_on() ? pg_order_is_cod_sql(true, pg_schema_has('orders', 'erp_on_account')) : '');
+        pg_cod_event_on() ? pg_order_is_cod_sql(true, pg_schema_has('orders', 'erp_on_account')) : '',
+        ($filter['paid_known'] && pg_order_erp_received_ready()) ? pg_order_part_payment_unmarked_sql(pg_schema_has('erp_invoices', 'parent_invoice_id')) : '');
 
     // An address counts as begun with a parcel that left the shop or a counted
     // line partly sent.
@@ -616,6 +629,7 @@ function pg_order_page_list_pill_search(array $filter)
     $labels = array(
         array('expr' => $payment, 'labels' => array(
             'short' => lang(array('string' => 'Awaiting {var:1} (gift cards)', 'vars' => array(''))),
+            'part' => lang('Partially paid'),
             'account_waits' => lang('On account'),
             'card' => pg_order_card_uncharged_label(),
             'stripe' => lang('Payment pending on Stripe'),

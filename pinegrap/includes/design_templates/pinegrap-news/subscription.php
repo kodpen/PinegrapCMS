@@ -213,6 +213,7 @@ $sub_card = function ($key) use ($el, $link, $span, $col, $para, $bind, $icon, $
                         $span(lang('Lowest price of the last 30 days'), 'me-1', lang('Label'), $bind('__reference_label')),
                         $span($sub_price($key), '', lang('Price'), $bind('__reference_price')),
                     )),
+                    pg_sw_stock_note(),
                 )),
                 array('type' => 'component', 'props' => array('componentType' => 'btn', 'btnElement' => 'button', 'btnType' => 'submit',
                     'variant' => 'primary', 'text' => lang('Subscribe'), 'cssClass' => 'position-relative z-2 text-nowrap px-4',

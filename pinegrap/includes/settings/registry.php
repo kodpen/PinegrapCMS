@@ -1519,6 +1519,7 @@ function pg_settings_legacy_anchors()
         'erp_shipping_tax' => array('accounting', 'pgset-erp-orders'),
         'erp_auto_receipts' => array('accounting', 'pgset-auto-receipts'),
         'erp_credit_limit_mode' => array('accounting', 'pgset-erp-accounts'),
+        'erp_credit_counter_mode' => array('accounting', 'pgset-erp-accounts'),
         'erp_storefront_account_prices' => array('accounting', 'pgset-erp-accounts'),
         'erp_open_account_payment' => array('accounting', 'pgset-erp-accounts'),
         'erp_fx_enabled' => array('accounting', 'pgset-erp-currency'),

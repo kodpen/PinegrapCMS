@@ -1813,7 +1813,7 @@ function erp_waybill_document_labels()
         'no_lines' => lang('No lines'),
         'carrier' => lang('Carrier'),
         'carrier_tax_id' => (erp_account_country('') === 'TR') ? lang('Carrier VKN') : lang('Carrier tax number'),
-        'plate' => lang('Plate'),
+        'plate' => (lang(array('string' => 'Plate (of a vehicle)', 'if_known' => true)) ?? lang('Plate')),
         'driver' => lang('Driver'),
         'driver_id' => lang('Driver ID No'),
         'note' => lang('Note'),

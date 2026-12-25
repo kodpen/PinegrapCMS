@@ -260,6 +260,7 @@ $shop_card = function ($icon_name, $title, $text, $price, $lg) use ($el, $link, 
                     $el('div', '', lang('Price'), array(
                         $span($price, 'ppm-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
                         $shop_reference($price),
+                        pg_sw_stock_note(),
                     )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),

@@ -114,7 +114,7 @@ function test_organization_address_html_of_the_print_views()
 	pg_assert_same('Avon BA1', pg_organization_address_html(array('state' => 'Avon', 'zip_code' => 'BA1'), ''), 'no comma before a state without a town');
 
 	foreach (array('print_packing_slip', 'print_order') as $view) {
-		pg_assert_contains('pg_organization_address_html(pg_organization_address(), pg_order_view_country(ORGANIZATION_COUNTRY))', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $view . '.php'), $view);
+		pg_assert_contains("pg_organization_address_html(\$company, pg_order_view_country(\$company['country']))", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $view . '.php'), $view);
 	}
 }
 

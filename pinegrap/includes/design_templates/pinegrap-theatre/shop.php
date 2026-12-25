@@ -365,6 +365,7 @@ $shop_card = function ($icon_name, $p, $lg) use ($el, $span, $col, $bind, $money
                     $el('div', 'col', lang('Price'), array(
                         $span($money($p['price']), 'pth-price fw-semibold fs-5', lang('Price'), $bind('__price_formatted')),
                         $shop_reference($money($p['price'])),
+                        pg_sw_stock_note(),
                     )),
                     $shop_button(lang('Add to cart'), 'primary', 'position-relative z-2 text-nowrap',
                         array('size' => 'sm', '_bindings' => array('action' => 'catalog_add_to_cart'))),
@@ -386,6 +387,7 @@ $price_card = function ($label, $p, $unit, $lg) use ($el, $span, $col, $bind, $m
                 $span($unit, '', lang('Text')),
             )),
             $shop_reference($money($p['price'])),
+            pg_sw_stock_note(),
             $shop_words($p['description']),
         )),
     ), '6', $lg);
@@ -404,6 +406,7 @@ $seat_line = function ($p) use ($el, $span, $bind, $money, $th_bands, $th_swatch
             $shop_name($p['title'], 'h5 mb-1 position-static'),
             $shop_words($p['description']),
             $shop_reference($money($p['price'])),
+            pg_sw_stock_note(),
         )),
         $el('p', 'text-nowrap text-end mb-0', lang('Price'), array(
             $span($money($p['price']), 'pth-price fs-4 fw-semibold text-body-emphasis', lang('Amount'), $bind('__price_formatted')),

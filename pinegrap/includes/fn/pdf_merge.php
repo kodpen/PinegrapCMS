@@ -58,6 +58,12 @@ function pg_pdf_drawable_text($html)
 function pg_pdf_font_draws($character)
 {
     static $list = null;
+    static $known = array();
+
+    // A document in one of the large scripts asks for the same letters often.
+    if (isset($known[$character])) {
+        return $known[$character];
+    }
 
     if ($list === null) {
         $list = (string) @file_get_contents(PG_FUNCTIONS_DIR . '/includes/dompdf/vendor/dompdf/dompdf/lib/fonts/DejaVuSans.ufm');
@@ -66,7 +72,7 @@ function pg_pdf_font_draws($character)
     // mb_ord() is PHP 7.2's.
     $code = unpack('N', (string) mb_convert_encoding((string) $character, 'UCS-4BE', 'UTF-8'));
 
-    return ($list === '') || !is_array($code) || (strpos($list, "\nU " . $code[1] . ' ;') !== false);
+    return $known[$character] = ($list === '') || !is_array($code) || (strpos($list, "\nU " . $code[1] . ' ;') !== false);
 }
 
 /**

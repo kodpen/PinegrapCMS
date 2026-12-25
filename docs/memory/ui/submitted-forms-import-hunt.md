@@ -20,7 +20,7 @@ module: submitted_form_import
 - Token check, `validate_forms_access()`, the folder edit check on the form, the custom-form check of the posted page, the upload refusals and the workbook temp file removed at shutdown (`pg_sheet_import_made()`), unique reference codes and address names, rows fields left out, repeated headings, blank rows, the export's fixed columns and status, dates read as on the add screen, warnings escaped, file cells only from folders the user may edit.
 
 ## What is left?
-- Re-importing an export makes new records: the reference code column is not used to update. The screen says so under File Format; the same file sent again after Back is imported once (`form_saved_once.php`). An import that updates belongs to the plan of `workflow/decisions-made-product-186.md`.
+- "Add new records" makes new records of a re-imported export too: the reference code column names a record only under "Correct existing records" (`ui/record-import-engine.md`). The same file sent again after Back is imported once (`form_saved_once.php`).
 - A pick list or radio value outside the field's options is stored as given; the add screen refuses it.
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/core/csv-import-headings.md, docs/memory/ui/form-names-distinct.md

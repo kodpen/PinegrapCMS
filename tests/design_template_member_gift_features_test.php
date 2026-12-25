@@ -41,7 +41,7 @@ function test_design_template_member_gift_cards_show_the_reference_price()
 			foreach (_tpl_threads_nodes($w['tree']) as $box) {
 				if (_tpl_threads_binding($box, 'text') === '__price_formatted') $prices++;
 				$kids = isset($box['children']) && is_array($box['children']) ? $box['children'] : array();
-				if (count($kids) !== 2 || _tpl_threads_binding($kids[0], 'text') !== '__price_formatted') continue;
+				if (count($kids) !== 3 || _tpl_threads_binding($kids[0], 'text') !== '__price_formatted') continue;
 				if (empty($kids[1]['children']) || count($kids[1]['children']) !== 2) continue;
 				$cards++;
 				pg_assert_contains('pg-hide-if-empty', $kids[1]['props']['cssClass'], "$id $key: the line goes when empty");
