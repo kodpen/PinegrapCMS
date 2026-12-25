@@ -1652,6 +1652,7 @@
 - sketch-read-picture.md: "Read the picture" of the Sketch tool (SK7b): the reference picture read into proposed boxes by the browser's model, nothing sent; row, first use, busy, Keep, Discard [decision: here]
 - sketch-reader.md: The Prototype view's sketch reader (assets/js/pg_sketch_reader.js, window.PGSketchReader): boxes drawn in a frame in, sections with kinds and unsure marks out; its input, rules, output and test
 - sketch-texts-brief.md: The brief a "Describe it" run sends with each section's "Write the texts" request: what it carries, how the server checks it, what the prompt does with it, and why (#17153)
+- small-ads-site-hunt.md: Bug hunt of a town's small ads site where visitors write, pay for, change and end the ads themselves (2026-12-25): what was fixed, what read clean, what was left
 - small-firm-help-centre-hunt.md: Bug hunt of a small firm's help centre (2026-12-24): an article's old address, links to a withdrawn article, votes, a support request, two languages; what read clean and what is left
 - staff-answer-site-name.md: Staff's answer in a customer's form conversation, name left empty: signed with the site's name what a conversation is, the field's hint, the reply e-mail's opening, no mail to the writer [decision: here]
 - start-abandoned-cleanup.md: What an abandoned Figma or Canva start deletes (#11705): the stop step, the window's close, a failed finish, the Cleanup tool's work files, the Canva drop by session ids [decision: here]
@@ -1776,7 +1777,7 @@
 - widget-lists-product.md: Product lists in the catalog detail and listing widgets (W9): images, attributes, products bought together and bundle contents; where rows are read, group cards, the cross-sell block, what is left
 - widget-lists.md: Lists inside a widget record (#1680): loop_area + props.source, sources and tokens, span and published rows, pass stage 2, empty lists, escaping, nesting, edit pencil, get_file
 - widget-loop-position.md: Row position tokens of widget lists (#1597; __loop_index, __loop_count, first/last/odd/even): row marks only when used, filled by the finish pass per printed page, what counts as a row.
-- widget-own-boxes-once.md: Offers and checkout messages the cart and Express Order widgets add by themselves stand once, where the design shows none; a cart box bound to a section keeps its classes and conditions
+- widget-own-boxes-once.md: Offers and messages the cart and Express Order widgets add by themselves stand once, where the design shows none; a bound box or list of the cart and product page keeps its classes and conditions
 - widget-parts-anywhere-editor.md: W17b (#3111): the designer copies or moves a read-only element of a detail widget out as a part (partOf), refuses what the server would not draw, previews it
 - widget-parts-anywhere.md: W17 parts anywhere (#3074, #3085, #3111): a read-only part of the page's record placed outside its detail widget, drawn by that widget's renderer in the same request
 - widget-parts-hunt.md: Bug hunt of where a system widget's blocks come from (2026-12-17, #16164): default parts, parts anywhere, their editor twins; three faults fixed, what read clean, what was left

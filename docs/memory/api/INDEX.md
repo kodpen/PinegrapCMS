@@ -297,6 +297,7 @@
 - figma-api-terms.md: Figma Developer Terms as far as readable (2026-11-24): licence to build an integration, no credential sharing, privacy policy, delete on termination
 - figma-canva-census.md: Figma and Canva API census for the designer's Figma and Canva starts (read 2026-11-24): what each gives, where it differed from the start plan, which file holds each topic [decision: decisions-made-product-107.md]
 - form-record-view-hunt.md: Bug hunt of GET /forms/{id}/record-view (2026-12-05): the frame's page, design, parts, live_when and lists; what was fixed and what read clean
+- form-submitted-source.md: The form.submitted event says where the record came from (source) and, for a record an order made, the order and its line; which doors announce it, which stay quiet, what an order-made record gives [decision: here]
 - forms-api-mcp-hunt.md: Bug hunt of the forms API and the MCP form tools (2026-12-02): five faults fixed (kind choices, update checks, removed, consent line), what read clean, the screens opened, what was left
 - forms-api-request-checks.md: get_forms / get_form panel actions refuse a malformed limit, offset, fields, filter or sort value with a JSON error before any query
 - ga4-mp-facts.md: GA4 Measurement Protocol as Google's own documents say it (read 2026-11-20): addresses, secret, body, client id, consent, 72-hour limit, user data hashing, validation endpoint, answers
