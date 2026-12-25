@@ -4038,20 +4038,24 @@ function _eo_render_terms_section($lf)
 // outer div carries `eo_visible_if='can_cancel'` so the visibility walker
 // removes it from the tree when site policy / order state disallows cancel.
 // $needs_refund is pg_order_cancel_leaves_refund(): staff will have to give
-// the payment back, and the form says so.
-function _eo_render_cancel_order_form($order_id, $needs_refund)
+// the payment back, and the form says so. $cards_text is
+// pg_order_cancel_cards_text(): what it says of gift card and store credit
+// money, '' for nothing.
+function _eo_render_cancel_order_form($order_id, $needs_refund, $cards_text = '')
 {
     $base_path = defined('PATH') ? PATH : '/';
     $sw_dir    = defined('SOFTWARE_DIRECTORY') ? SOFTWARE_DIRECTORY : 'software';
     $action    = $base_path . $sw_dir . '/cancel_order.php';
     $send_to   = isset($_SERVER['REQUEST_URI']) ? (string)$_SERVER['REQUEST_URI'] : $base_path;
     $token_field = function_exists('get_token_field') ? get_token_field() : '';
-    $warning_html = $needs_refund
-        ? '<div class="alert alert-warning small mb-3" role="alert">'
-        .   '<i class="bi bi-exclamation-triangle me-1"></i>'
-        .   h(lang('Payment refunds are processed manually. Please contact us for refund status.'))
-        . '</div>'
-        : '';
+    $warning_html = '';
+    foreach (array($needs_refund ? lang('Payment refunds are processed manually. Please contact us for refund status.') : '', (string)$cards_text) as $warning) {
+        if ($warning === '') continue;
+        $warning_html .= '<div class="alert alert-warning small mb-3" role="alert">'
+            . '<i class="bi bi-exclamation-triangle me-1"></i>'
+            . h($warning)
+            . '</div>';
+    }
     // The form sits inside a card with a destructive accent border (Bootstrap
     // border-danger). On submit it confirms via inline JS (window.confirm)
     // before the POST goes through — visitor double-opt-in for a destructive

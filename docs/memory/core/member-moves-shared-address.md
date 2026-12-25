@@ -19,7 +19,7 @@ module: contact_of_person, email_address_moved, email_preference_lists
 ## Which waiting e-mail goes along?
 - `pg_email_move_waiting_mail()` moves a campaign's recipient row when the contact it names has moved. A campaign has one row per address, naming one contact: when that one leaves, somebody of its groups still at the old address (opted in, unless transactional) gets a row there. Before, the relatives lost the campaign.
 - Not the other way: when the row names a relative who stays, the member gets no row at the new address for that campaign.
-- Rows without a contact stay at the old address: an address typed into Create Campaign, a gift card's recipient, back-in-stock notices, the mail queue. Coming bookings go by account (`pg_email_move_bookings()`), one the member made for a relative too.
+- Rows without a contact stay at the old address: an address typed into Create Campaign, a gift card's recipient, a guest's back-in-stock notice, the mail queue. Coming bookings and a member's waiting back-in-stock notices go by account (`pg_email_move_bookings()`), one the member made for a relative too.
 
 ## Does contacts.user tie a contact to the account?
 - No: it is who changed the contact last (Contacts list, Approve Affiliate). The account's contact is `user.user_contact`. A save without a new address still writes it to every contact it answers for.

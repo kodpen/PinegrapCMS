@@ -16,7 +16,7 @@ module: outside_mail_language
 - The Answer box is drafted in that language and carries its `lang` and `dir`; a line under it names the language when it is not the panel's.
 - The link in the mail carries `pg_lang`, so its page opens in the same language.
 
-## Which email() calls to an outsider were read (2026-12-24)?
+## Which email() calls to an outsider were read?
 
 | Call | Reader | Language |
 |---|---|---|
@@ -28,18 +28,19 @@ module: outside_mail_language
 | password reset, passkey code | account | staff: request's; others: page's, else site's |
 | event tickets (`pg_event_tickets_order_mail()`) | buyer | the order's, else the site's (was the panel's) |
 | `pg_order_complete()`'s other mails, a form's copy to its sender | buyer, sender | none held for the source language: built-in words in the panel's (#20179) |
-| cancellation, returns, stock notice, programmes, prototypes, feedback | buyer, applicant | right already |
+| cancellation, returns, stock notice, programmes, prototypes | buyer | right already |
 | accountant's pack, operator's notices, note code, mail test | staff's side | the panel's |
 | ERP invoice, quote, purchase order, reconciliation, overdue | account | right already |
 | campaigns, form replies | contact | somebody's own words |
 | `pg_referral_mail_reward()` | customer | theirs (was the request's) |
 | designed welcome and reset pages (`widgets_account.php`) | account | staff: request's; others: page's, else site's (was the request's) |
 | `affiliate_sign_up_form.php` | affiliate | theirs, the page's first (was the request's) |
-| `import_users.php` "New Account" | account | staff: the panel's; others: site's; the file has no language column |
+| `import_users.php` "New Account" | account | staff: the panel's; others: site's |
+| `pg_account_address_tell_old()` | account | staff: the panel's; others: theirs |
 | `pg_fs_send_confirmation()` | subscriber | theirs, the page's first (was the request's) |
 
 ## Do the links of a mail in the site's own language get a language folder?
-- No. `pg_tr_active()` answers false while the source language is held, as on the site's own page. Before, its links began with `/de/`.
+- No. `pg_tr_active()` answers false while the source language is held, as on the site's own page.
 
 ## How is a new call caught?
 - `tests/outside_mail_language_test.php` lists every function that calls `email()` and `lang()` without a language holder. A new one fails until it has a holder or a line there.

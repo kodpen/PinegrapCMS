@@ -16,7 +16,7 @@ module: base_move
 
 ## What does the record hold?
 - `config_text` has to be InnoDB: in MyISAM a killed run left accounts unconverted, so the door refuses then.
-- `config_text` `base_currency_move`, JSON: `old`, `new`, `rate`, `at` (the moment), `places` (part => where it stands), `counts` of the part under way, `done` (part => its counts), `again`, `batch`, `turn`, `finished`. It stays after the end as the note of the last move; the next one replaces it. A part may keep a copy of amounts beside it (`base-currency-move-copy.md`).
+- `config_text` `base_currency_move`, JSON: `old`, `new`, `rate`, `at` (the moment), `places` (part => where it stands), `counts` of the part under way, `done` (part => its counts), `again`, `batch`, `turn`, `finished`. It stays after the end; the next one replaces it and keeps it in `earlier`; a move given up puts it back. A part may keep a copy of amounts beside it (`base-currency-move-copy.md`).
 - Read it with `pg_base_move_read()`, not `pg_config_text()`: that one keeps the request's first reading.
 
 ## How is every row written once?

@@ -78,6 +78,22 @@ function pg_list_run_row_of(array $cells, array $emails)
 }
 
 /**
+ * The texts of an entry of the log, however deep. Pure.
+ *
+ * @param array $entry
+ * @return array
+ */
+function pg_list_run_texts(array $entry)
+{
+    $texts = array();
+    array_walk_recursive($entry, function ($value) use (&$texts) {
+        $texts[] = (string) $value;
+    });
+
+    return $texts;
+}
+
+/**
  * One run of pg_list_run_erase(). A run that cannot be had in 45 seconds or
  * rewritten is removed: its files must not keep the person's data.
  *
@@ -116,6 +132,8 @@ function pg_list_run_erase_files($token, array $emails)
     $rows_path = pg_list_run_path($token, 'rows');
     $log_path = pg_list_run_path($token, 'log');
     $done = pg_list_run_read($log_path)['done'];
+    // A list of codes is about nobody: only a row that names the address goes.
+    $people = ((pg_list_run_head($token)['kind'] ?? '') !== 'key_codes');
     $rows = @fopen($rows_path . '.new', 'wb');
     $log = @fopen($log_path . '.new', 'wb');
     $written = $rows && $log;
@@ -125,7 +143,7 @@ function pg_list_run_erase_files($token, array $emails)
     foreach ($written ? pg_list_run_kept_rows($token) : array() as $line => $cells) {
         $place++;
 
-        if (($cells !== null) && (pg_list_run_row_of($cells, $emails) || (($place > $done) && (strpos(implode('', $cells), '@') === false)))) {
+        if (($cells !== null) && (pg_list_run_row_of($cells, $emails) || ($people && ($place > $done) && (strpos(implode('', $cells), '@') === false)))) {
             $cells = null;
         }
 
@@ -144,7 +162,7 @@ function pg_list_run_erase_files($token, array $emails)
         // What a row was about to change holds the contact as it was.
         if (!is_array($entry)
             || (($entry[0] === '>') && ($entry[1] === 'problems') && (isset($gone[$entry[2][0]]) || pg_list_run_row_of(array($entry[2][1]), $emails)))
-            || (($entry[0] === '=') && ($entry[1] === 'doing') && pg_list_run_row_of(array_map('strval', $entry[3]['contact']), $emails))) {
+            || (($entry[0] === '=') && ($entry[1] === 'doing') && pg_list_run_row_of(pg_list_run_texts($entry), $emails))) {
             continue;
         }
 
@@ -158,6 +176,9 @@ function pg_list_run_erase_files($token, array $emails)
     // The log keeps its own time: the run is as old as its last row.
     $time = (int) @filemtime($log_path);
     $written = $written && @rename($rows_path . '.new', $rows_path) && @rename($log_path . '.new', $log_path);
+
+    // Rows kept for Begin Again: the file is asked for once more.
+    @unlink(pg_list_run_path($token, 'again'));
 
     return $written && (@touch($log_path, $time) || true);
 }

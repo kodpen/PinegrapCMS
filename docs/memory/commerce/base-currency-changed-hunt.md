@@ -11,7 +11,7 @@ module: base_move_past
 - `includes/fn/base_move_past.php`. A past use of a card (`applied_gift_cards.old_balance`, `new_balance`) is told by `orders.order_date`, a commission paid out by its status and both of its times, each held against the move's second.
 - A card's balance after a use: in today's base on Edit Gift Card, View Order, Print Order and the API; in the order's own currency on the receipt, its mail and the customer's order page. Before, $70.00 read €70.00 in the panel, and a TRY market's order said ₺40.00 for $40.00 with or without a move.
 - A commission paid before the move prints in the currency it was paid in ($9.99, not €9.99); the Paid totals, the Excel file, the API and the assistant count it at the move's rate. Saving it as paid again writes nothing, as its time tells its base.
-- Only the last move is known: after a second one a figure older than the first is read as the second's old base.
+- A commission is read through every move since it was paid (`commission-set-back-after-move.md`). A card's past use knows the last move only: one older than the first of two is read as the second's old base.
 
 ## What else was fixed?
 - What the parts of a set cost when it was sold (`order_item_components.unit_cost`) is converted by the ERP's part; a set sold while that part is open keeps no cost and takes the average later. Before, an order worked out after the move took the old figure as the new base.
@@ -25,7 +25,6 @@ module: base_move_past
 - Stored amounts after a move to yen are whole; to dinars two decimals are kept.
 
 ## What is left?
-- A commission paid before the move and set back to Payable is due at its old figure: an issue that waits for a decision.
 - An option named "$10" and any other text the owner typed stays.
 - Not tried: a refund, a renewal or a send at a real service; MySQL.
 

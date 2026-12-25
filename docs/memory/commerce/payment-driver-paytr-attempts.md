@@ -12,6 +12,7 @@ description: PayTR payment made in an earlier attempt of the same order (two fra
 
 ## When does it complete?
 - `pg_payment_notify_attempt_of_order()`: the attempt's id is the order's, this shop started it and the order is still `incomplete`. `pg_payment_notify_outcome()` accepts it as the order's own payment only when `pg_payment_notify_matches_order()` also holds (amount = total, or the installment difference; currency the order's). Then `complete`, as for the last attempt.
+- Not an attempt from before the cart was opened by somebody else: its money goes back (`payment-current-reference.md`).
 - The completion records the paid oid as `transaction_id` (`pg_order_payment_completion_transaction()`), so a refund goes to the payment that was taken.
 - Owner (2026-12-15): find the order and complete it when the signature and the amount match; otherwise keep the safe answer; never complete an order twice.
 

@@ -2274,7 +2274,8 @@ function pg_password_changed_sql()
 // address that differs only so is still a different string. An unchanged
 // address leaves a link the owner just asked for alone. A new address is
 // not proven yet either: user_email_verified_at goes back to 0 with it
-// (pg_user_email_verified_at_column()). $verified_column true/false says
+// (pg_user_email_verified_at_column()); the same address in another letter
+// case is no new one and stays proven. $verified_column true/false says
 // whether that column is there; null asks the schema. Pure when it is given.
 function pg_user_reset_link_clear_sql($new_email, $verified_column = null)
 {
@@ -2285,7 +2286,7 @@ function pg_user_reset_link_clear_sql($new_email, $verified_column = null)
     }
 
     return "token = IF(" . $same . ", token, NULL), token_timestamp = IF(" . $same . ", token_timestamp, 0),"
-        . ($verified_column ? " user_email_verified_at = IF(" . $same . ", user_email_verified_at, 0)," : '');
+        . ($verified_column ? " user_email_verified_at = IF(" . pg_email_address_exact_sql('user_email') . " = " . pg_email_address_exact_sql("'" . escape(pg_email_one_spelling($new_email)) . "'") . ", user_email_verified_at, 0)," : '');
 }
 
 // Does the user table carry user_email_verified_at yet (11.0.324)? 0 means
@@ -2579,7 +2580,8 @@ function pg_auth_token_pinned($selector)
 // Revoke every token a user holds, of every kind - what a password change and
 // a "sign out everywhere" both call. Its single-selector sibling lives in
 // includes/authentication.php with the rest of the token primitives.
-function pg_auth_token_revoke_user($user_id, $respect_pin = false)
+// $keep_device is the external API's device that stays signed in, 0 for none.
+function pg_auth_token_revoke_user($user_id, $respect_pin = false, $keep_device = 0)
 {
     $where = "user_id = '" . (int) $user_id . "'";
 
@@ -2612,7 +2614,7 @@ function pg_auth_token_revoke_user($user_id, $respect_pin = false)
     // would not be what either of them says.
     require_once(PG_FUNCTIONS_DIR . '/includes/api/devices.php');
 
-    api_devices_revoke_user($user_id);
+    api_devices_revoke_user($user_id, $keep_device);
 }
 
 /**

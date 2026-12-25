@@ -346,6 +346,7 @@ function designer_paste_target_test_run($cases, $history = false)
 				. 'var document = { getElementById: function () { return null; } };'
 			: 'var saves = 0; function saveState() { saves++; }')
 		. 'var nodeIdCounter = 100; function gid() { return "sd_" + (++nodeIdCounter); }'
+		. 'function _sdTurnBox() { return null; }'
 		. 'function cloneTree(n) { return JSON.parse(JSON.stringify(n)); }'
 		. 'function expandAncestors() {} function render() {} function _parentIndexFor() { return null; }'
 		. 'var dragData = null, _lockedIndex = null; function createFromPalette() { return null; }'

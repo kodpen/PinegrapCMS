@@ -171,8 +171,9 @@ function test_assistant_answer_census_every_piece_has_a_row()
 		'canvas' => 'operations run on the open canvas by the answer itself',
 		'fill'   => 'values written into the open form by the answer itself, saved by the person',
 		'asked'  => 'the line the answer replies to',
+		'drawing' => 'whether a piece is still to be drawn, no thing drawn',
 	);
-	$rows = array('pictures' => 'picture', 'videos' => 'video', 'documents' => 'document', 'designs' => 'design', 'links' => 'links', 'feedback' => 'feedback', 'permission' => 'permission');
+	$rows = array('pictures' => 'picture', 'videos' => 'video', 'documents' => 'document', 'designs' => 'design', 'pages' => 'live_page', 'links' => 'links', 'feedback' => 'feedback', 'permission' => 'permission');
 
 	foreach (array_unique($keys[1]) as $key) {
 		if (isset($not_things[$key])) {

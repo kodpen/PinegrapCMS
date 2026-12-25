@@ -7,7 +7,7 @@ module: store_currencies
 ## Which kinds are there?
 - `includes/workspace/ai_store_setting_kinds.php`, joined to `ws_change_types()` through `ws_ai_store_kinds()`: shipping_method, shipping_zone, tax_zone, country, state, arrival_date, ship_date_adjustment, verified_address, referral_source, currency (create, update, delete) and exchange_rates (create with `refresh` true: the Update Exchange Rates run).
 - Fields are named and limited as the create route's; `tests/workspace_ai_store_setting_kinds_test.php` holds both against the route table, so a parameter added to a `store.*` route needs its field here.
-- A list is lines: a zone's states "TR:34", a cut-off "12: 2026-12-20T14:00", a base rate tier "0: 1500" (minor units), an offered day "mon 14:00". `ws_ai_setting_params()` makes them the route's objects. A card shows ids by name, one that is gone by its number (`ws_ai_setting_ids()` reads them as the write does).
+- A list is lines: a zone's states "TR:34", a zone's tax "GST: 5", a cut-off "12: 2026-12-20T14:00", a base rate tier "0: 1500" (minor units), an offered day "mon 14:00". `ws_ai_setting_params()` makes them the route's objects. A card shows ids by name, one that is gone by its number (`ws_ai_setting_ids()` reads them as the write does).
 
 ## How is a change checked and written?
 - `ws_ai_setting_prepare()` calls the route's own `api_store_*_prepare()`. Outside an API request its `api_fail()` is caught (`ws_ai_setting_call()`, `api_send_capture()`), so the change is refused in the route's words.
