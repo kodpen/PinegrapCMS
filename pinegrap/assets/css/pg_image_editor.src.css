@@ -3382,6 +3382,18 @@
   margin: 0;
 }
 
+/* Cancel and Create stay at the box's foot while its content scrolls: with
+   "Start from a design" open they stood below the first screen. */
+.pgie-newbox > .pgie-confirm-actions {
+  position: sticky;
+  z-index: 1;
+  bottom: -20px;
+  margin: 0 -20px -20px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--pgie-line);
+  background: var(--pgie-surface);
+}
+
 .pgie-presets {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -4669,13 +4681,17 @@ a.pgie-langthumb:focus-visible {
    takes two lines. */
 .pgie-ratios.pgie-kinds4 .pgie-ratio {
   height: 68px;
+  padding-inline: 0;
   grid-template-rows: 28px 1fr;
   line-height: 1.12;
 }
 
-/* A long name takes a second line instead of an ellipsis. */
+/* A long name takes a second line instead of an ellipsis; its size keeps
+   "Transparent" (and "Transparente") whole on one. */
 .pgie .pgie-kinds4 .pgie-ratio > span:last-child {
   white-space: normal;
+  font-size: 11px;
+  letter-spacing: -0.05em;
   text-align: center;
   overflow-wrap: anywhere;
 }

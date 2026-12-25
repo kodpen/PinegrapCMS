@@ -33031,9 +33031,32 @@ const StyleDesigner = (function () {
         if (!_sdOptSearchRefine()) _sdPropsSearchEmpty(shown.length ? '' : typed);
     }
 
+    // Marks a tab holder `sd-tabs-tight` while one of its words (`txt`, a
+    // selector) would be cut; the stylesheet then draws the tabs not open as
+    // icons. Measured with the words on, when the holder or a tab changes
+    // its size: a word's length is the language's, no fixed width fits all.
+    function _sdTabsFit(holder, txt) {
+        if (!holder || typeof ResizeObserver !== 'function') return;
+        var frame = 0;
+        var fit = function () {
+            frame = 0;
+            if (!holder.clientWidth) return;
+            holder.classList.remove('sd-tabs-tight');
+            var cut = Array.prototype.some.call(holder.querySelectorAll(txt), function (t) {
+                return t.clientWidth > 0 && t.scrollWidth > t.clientWidth;
+            });
+            holder.classList.toggle('sd-tabs-tight', cut);
+        };
+        // In a frame of its own: a class set inside the observer's call
+        // changes sizes it watches.
+        var seen = new ResizeObserver(function () { if (!frame) frame = requestAnimationFrame(fit); });
+        seen.observe(holder);
+        Array.prototype.forEach.call(holder.children, function (tab) { seen.observe(tab); });
+    }
+
     // One palette tab: its word, and the rail's icon for it, shown in place
-    // of the word when the column is under 230 px and the tab is not open
-    // (CSS); the word stays in the tip.
+    // of the word when the column is under 230 px or the words do not fit
+    // (_sdTabsFit()) and the tab is not open (CSS); the word stays in the tip.
     function _sdPalTabHTML(key, label, active) {
         return '<button type="button" class="sd-panel-tab' + (active ? ' active' : '') + '" data-tab="' + key + '" title="' + esc(label) + '">' +
             '<span class="bi ' + (_SD_RAIL_ICONS[key] || 'bi-grid') + ' sd-pal-tab-ic" aria-hidden="true"></span>' +
@@ -33397,6 +33420,7 @@ const StyleDesigner = (function () {
         // ── Panel tab switching: Components ↔ Shared ─────────────────────────
         var _panelTabs = document.getElementById('sd-panel-tabs');
         if (_panelTabs) {
+            _sdTabsFit(_panelTabs, '.sd-pal-tab-txt');
             _panelTabs.addEventListener('click', function(e) {
                 var btn = e.target.closest('.sd-panel-tab');
                 if (!btn) return;
@@ -41490,8 +41514,12 @@ const StyleDesigner = (function () {
     function _sdTreeRowHint(node, max) {
         function own(n) {
             var p = (n && n.props) || {};
-            var t = String(p.text || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
-            if (t) return t;
+            var t = String(p.text || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ');
+            // A sentence keeps the places of its child elements as {var:N}.
+            if (p._sentence) t = t.replace(/\{var(:\d+)?\}/g, ' ');
+            t = t.replace(/\s+/g, ' ').trim();
+            // "#{var:1}" alone leaves a sign, no hint.
+            if (t && !(p._sentence && /^[\s#.,:;·()*\/-]*$/.test(t))) return t;
             if (p.src) {
                 var f = String(p.src).split(/[?#]/)[0].split('/').pop();
                 if (f) return f;
@@ -90418,6 +90446,7 @@ const StyleDesigner = (function () {
             t.setAttribute('role', 'tab');
             t.setAttribute('data-side', name);
             t.setAttribute('aria-controls', 'sd-proto-' + name);
+            t.title = text;
             t.innerHTML = '<span class="bi ' + icon + '" aria-hidden="true"></span>';
             t.appendChild(_sdProtoEl('span', 'sd-rcol-tab-txt', text));
             ui.sideTabs.appendChild(t);
@@ -90431,6 +90460,7 @@ const StyleDesigner = (function () {
         ui.tabComments.hidden = true;
         ui.tabFlows = sideTab('flows', 'bi-signpost-2', _sdT('Flows'));
         ui.tabFlows.hidden = !_pgTabLayoutReady();
+        _sdTabsFit(ui.sideTabs, '.sd-rcol-tab-txt');
         // A tab's click shows it; Left and Right move between the shown tabs.
         ui.sideTabs.addEventListener('click', function (event) {
             var t = event.target.closest ? event.target.closest('[data-side]') : null;
@@ -98471,7 +98501,18 @@ const StyleDesigner = (function () {
                         if (_activeKey !== pageKey) return;
                         var shared = _sdSnapshotShared(snap);
                         var nameEl = document.querySelector('[name="name"]');
-                        if (!window.confirm(_sdSnapshotQuestion(snap, shared, nameEl ? nameEl.value.trim() : ''))) return;
+                        var question = _sdSnapshotQuestion(snap, shared, nameEl ? nameEl.value.trim() : '');
+                        if (typeof window.pgConfirm !== 'function') {
+                            if (window.confirm(question)) load(shared);
+                            return;
+                        }
+                        window.pgConfirm({
+                            title: id === '__autosave__' ? _sdT('Load the autosave?') : _sdT('Load the snapshot?'),
+                            message: question,
+                            confirmText: _sdT('Load'), cancelText: _sdT('Cancel'), variant: 'warning'
+                        }).then(function (ok) { if (ok && _activeKey === pageKey) load(shared); });
+                    };
+                    var load = function (shared) {
                         // saveState() captures the current state (tree + assets
                         // + shared) so the user can Ctrl+Z back to where they
                         // were before the snapshot replaced everything.
@@ -98502,8 +98543,19 @@ const StyleDesigner = (function () {
                 b.addEventListener('click', function() {
                     var id = this.dataset.id;
                     if (id === '__autosave__') {
-                        if (!window.confirm(_sdT('Delete the autosave?'))) return;
-                        try { localStorage.removeItem(_autosaveKey()); } catch(e) {}
+                        // The key now: another tab may open while it asks.
+                        var key = _autosaveKey();
+                        var drop = function () {
+                            try { localStorage.removeItem(key); } catch(e) {}
+                            renderList();
+                        };
+                        if (typeof window.pgConfirm !== 'function') {
+                            if (window.confirm(_sdT('Delete the autosave?'))) drop();
+                            return;
+                        }
+                        window.pgConfirm({ title: _sdT('Delete the autosave?'), message: _sdT('This cannot be undone.'), confirmText: _sdT('Delete'), cancelText: _sdT('Cancel'), variant: 'danger' })
+                            .then(function (ok) { if (ok) drop(); });
+                        return;
                     } else {
                         _saveSnapshots(_loadSnapshots().filter(function(s) { return s.id !== id; }));
                     }
@@ -98529,6 +98581,8 @@ const StyleDesigner = (function () {
         function onOutside(ev) {
             // A compare dialog opened from the panel is its own layer.
             if (document.getElementById('sd-rev-overlay')) return;
+            // So is a question the panel asks.
+            if (ev.target.closest && ev.target.closest('dialog')) return;
             if (!panel.contains(ev.target) && ev.target !== btn) closePanel();
         }
         setTimeout(function() { document.addEventListener('mousedown', onOutside); }, 0);
@@ -104311,6 +104365,9 @@ const StyleDesigner = (function () {
                     '<div class="alert theme-success d-none" data-ps-made role="status"></div>' +
                     '<div data-ps-list><div class="fg-secondary py-3">' + esc(_sdT('Loading…')) + '</div></div>' +
                     '<hr class="my-5">' +
+                    // In place of the form while the design has no draft.
+                    '<div class="d-none" data-ps-none role="status"><p class="fw-semibold mb-1">' + esc(_sdT('This design has no draft pages.')) + '</p>' +
+                        '<p class="fg-secondary mb-0">' + esc(_sdT('Save a page as a draft first; the link is made here after that.')) + '</p></div>' +
                     // With links listed, "New link" opens the form; with
                     // none it stands open.
                     '<button type="button" class="btn btn-sm btn-outline theme-secondary d-none" data-ps-new aria-expanded="false" aria-controls="ps-new-form"><span class="bi bi-plus-lg me-1" aria-hidden="true"></span>' + esc(_sdT('New link')) + '</button>' +
@@ -104404,9 +104461,13 @@ const StyleDesigner = (function () {
         // was not opened; open once, it stays open.
         var formOpen = false;
         var showForm = function (links) {
+            // Nothing to share: said before the form is filled in, as the
+            // server refuses a link of a design without a draft.
+            var none = !state.pages.length;
+            el.querySelector('[data-ps-none]').classList.toggle('d-none', !none);
             var fold = links > 0 && !formOpen;
-            newBtn.classList.toggle('d-none', !fold);
-            newForm.classList.toggle('d-none', fold);
+            newBtn.classList.toggle('d-none', none || !fold);
+            newForm.classList.toggle('d-none', none || fold);
         };
         newBtn.addEventListener('click', function () {
             formOpen = true;
@@ -104526,7 +104587,7 @@ const StyleDesigner = (function () {
         var render = function (links) {
             showForm(links.length);
             if (!links.length) {
-                listEl.innerHTML = '<div class="fg-secondary py-3">' + esc(_sdT('No links yet. Make one below.')) + '</div>';
+                listEl.innerHTML = '<div class="fg-secondary py-3">' + esc(state.pages.length ? _sdT('No links yet. Make one below.') : _sdT('No links yet.')) + '</div>';
                 return;
             }
             listEl.innerHTML = '<ul class="list-group">' + links.map(row).join('') + '</ul>';

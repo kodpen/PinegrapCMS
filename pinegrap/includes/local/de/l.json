@@ -1620,6 +1620,8 @@
     "Load revision {var:1}": "Revision {var:1} laden",
     "Load the \"{var}\" starter template for this widget?": "Die Startvorlage „{var}“ für dieses Widget laden?",
     "Load the Default Layout": "Standardlayout laden",
+    "Load the autosave?": "Automatische Sicherung laden?",
+    "Load the snapshot?": "Snapshot laden?",
     "Load the starter layout": "Startlayout laden",
     "Load their version": "Deren Version laden",
     "Load this revision": "Diese Revision laden",

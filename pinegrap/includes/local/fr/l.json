@@ -1619,6 +1619,8 @@
     "Load revision {var:1}": "Charger la révision {var:1}",
     "Load the \"{var}\" starter template for this widget?": "Charger le modèle de départ « {var} » pour ce widget ?",
     "Load the Default Layout": "Charger la disposition par défaut",
+    "Load the autosave?": "Charger l’enregistrement automatique ?",
+    "Load the snapshot?": "Charger l’instantané ?",
     "Load the starter layout": "Charger la disposition de départ",
     "Load their version": "Charger leur version",
     "Load this revision": "Charger cette révision",

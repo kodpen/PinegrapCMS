@@ -1632,6 +1632,8 @@
     "Load revision {var:1}": "Sürüm {var:1} yükle",
     "Load the \"{var}\" starter template for this widget?": "Bu widget için \"{var}\" başlangıç düzeni yüklensin mi?",
     "Load the Default Layout": "Varsayılan Düzeni Yükle",
+    "Load the autosave?": "Otomatik kayıt yüklensin mi?",
+    "Load the snapshot?": "Anlık görüntü yüklensin mi?",
     "Load the starter layout": "Başlangıç düzenini yükle",
     "Load their version": "Onun sürümünü yükle",
     "Load this revision": "Bu sürümü yükle",

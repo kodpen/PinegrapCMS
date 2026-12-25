@@ -445,6 +445,7 @@
     "Save a barcode first before printing.": "Speichern Sie vor dem Drucken zuerst einen Barcode.",
     "Save a copy as .xlsx": "Kopie als .xlsx speichern",
     "Save a copy as {var:1}": "Kopie als {var:1} speichern",
+    "Save a page as a draft first; the link is made here after that.": "Speichern Sie zuerst eine Seite als Entwurf; danach wird der Link hier erstellt.",
     "Save a page as a draft in the Page Design Studio to play it here as a prototype.": "Speichern Sie eine Seite im Page Design Studio als Entwurf, um sie hier als Prototyp abzuspielen.",
     "Save a shorter part of it, or paste its text.": "Speichern Sie einen kürzeren Teil davon oder fügen Sie seinen Text ein.",
     "Save address": "Adresse speichern",
