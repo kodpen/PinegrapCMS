@@ -2742,7 +2742,7 @@
     "motorcycle-licence": "permis-moto",
     "move": "se déplacer",
     "moved from {var:1}": "déplacé depuis le {var:1}",
-    "moved from {var:1} on {var:2}": "déplacée de {var:1} le {var:2}",
+    "moved from {var:1} on {var:2}": "venu de {var:1} le {var:2}",
     "moved the design file {var:1} to the Recycle Bin": "a déplacé le fichier de design {var:1} vers la corbeille",
     "moved the design {var:1} to the Recycle Bin": "a déplacé le design {var:1} vers la corbeille",
     "moved the shared component {var:1} to the Recycle Bin": "a déplacé le composant partagé {var:1} vers la corbeille",
