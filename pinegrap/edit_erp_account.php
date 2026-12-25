@@ -58,7 +58,7 @@ if (!$_POST) {
         $liveform->assign_field_value('is_person', ((int) $account['is_person'] === 1) ? '1' : '0');
         $liveform->assign_field_value('tax_number', $account['tax_number']);
         $liveform->assign_field_value('tax_office', $account['tax_office']);
-        $liveform->assign_field_value('email', $account['email']);
+        $liveform->assign_field_value('email', pg_privacy_shown_address($account['email']));
         $liveform->assign_field_value('phone', $account['phone']);
         $liveform->assign_field_value('address', $account['address']);
         $liveform->assign_field_value('district', $account['district']);
@@ -581,6 +581,8 @@ if (!$_POST) {
     foreach (erp_account_form_untouched($liveform, $fields) as $column) {
         $fields[$column] = $account[$column];
     }
+
+    $fields['email'] = pg_privacy_kept_address($fields['email'], $account['email']);
 
     $result = erp_account_save(array('id' => $account_id) + $fields + array('created_by' => (int) $user['id']));
 

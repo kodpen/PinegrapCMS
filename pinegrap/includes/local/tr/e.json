@@ -1706,6 +1706,8 @@
     "Events to tick: {var:1}": "İşaretlenecek olaylar: {var:1}",
     "Events waiting for automation flows": "Otomasyon akışlarını bekleyen olaylar",
     "Events waiting for flows": "Akışları bekleyen olaylar",
+    "Events waiting to be sent to applications": "Uygulamalara gönderilmeyi bekleyen olaylar",
+    "Events waiting to be sent to connected applications": "Bağlı uygulamalara gönderilmeyi bekleyen olaylar",
     "Events: Cards": "Etkinlikler: Kartlar",
     "Events: List": "Etkinlikler: Liste",
     "Every": "Her",

@@ -207,6 +207,7 @@ function ws_step_record_get_data($kind, $row, $fields = array())
 
     foreach ((ws_flow_record_get_fields()[(string) $kind]['fields'] ?? array()) as $key => $field) {
         $raw = $found ? ($row[$field[1]] ?? null) : null;
+        $raw = pg_privacy_is_person_token($raw) ? pg_privacy_shown_address($raw) : $raw;
 
         if (!$found || ($raw === null)) {
             $out[$key] = '';

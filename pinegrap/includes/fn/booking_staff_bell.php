@@ -259,7 +259,7 @@ function pg_booking_staff_bell_display($notification)
     $customer = $row ? (string) $row['name'] : '';
 
     if ($row && (trim($customer) === '')) {
-        $customer = (string) $row['email'];
+        $customer = pg_privacy_shown_address($row['email'], 'words');
     }
 
     return pg_booking_staff_bell_words($fact, $row ? (string) $row['service_name'] : '', $customer, $when)
