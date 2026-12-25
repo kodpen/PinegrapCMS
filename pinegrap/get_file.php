@@ -345,6 +345,12 @@ switch ($file_open['reason']) {
         output_error(get_file_text('Sorry, you do not have access to view this file attachment.'), 403);
 }
 
+// The visitor may open the file: a short link that led here counts the visit,
+// and one that sends visitors on does so now (router.php).
+if (function_exists('pg_short_link_answer_open')) {
+    pg_short_link_answer_open();
+}
+
 // The name a file sent with an order is saved under once the order is placed:
 // the order's number and the field's name (includes/fn/order_files.php).
 $product_form_name = '';
@@ -353,12 +359,6 @@ if ($product_form_upload) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_files.php');
     $product_form_name = pg_order_file_download_name((int) $file['id'], pg_pfu_file_lines((int) $file['id']));
-}
-
-// The visitor may open the file: a short link that led here counts the visit,
-// and one that sends visitors on does so now (router.php).
-if (function_exists('pg_short_link_answer_open')) {
-    pg_short_link_answer_open();
 }
 
 // If this is a private file, then log access so admins can keep track of users accessing private
