@@ -178,6 +178,7 @@ function ws_directs_for($viewer)
         $people[(int) $person['id']] = ws_person_brief($person);
     }
 
+    $team = ws_members_among($ids);
     $disabled = ws_disabled_ids($ids);
     $out = array();
 
@@ -193,7 +194,7 @@ function ws_directs_for($viewer)
             'last_message_id' => (int) $row['last_message_id'],
             'last_message_at' => (int) $row['last_message_at'],
             'unread'          => (int) $row['unread'],
-            'read_only'       => ((int) $row['archived_at'] > 0) || !ws_rights_for_id($other)['member'] || in_array($other, $disabled, true),
+            'read_only'       => ((int) $row['archived_at'] > 0) || empty($team[$other]) || in_array($other, $disabled, true),
             'person'          => $people[$other],
         );
     }

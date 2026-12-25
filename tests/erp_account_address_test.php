@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_account_address.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
 
 function test_erp_account_address_offered()
 {

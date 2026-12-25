@@ -486,15 +486,32 @@ function pg_shipping_method_sample_text($methods)
  */
 function pg_shipping_method_list_zones($id)
 {
+    return pg_shipping_method_list_zones_of(array($id))[(int) $id] ?? array();
+}
+
+/**
+ * The zones several methods ship to, read in one query.
+ *
+ * @param array $ids
+ * @return array method id => (zone id => name), a method with no zone left out
+ */
+function pg_shipping_method_list_zones_of(array $ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+
+    if (!$ids) {
+        return array();
+    }
+
     $zones = array();
 
     foreach ((array) db_items(
-        "SELECT zones.id, zones.name
+        "SELECT shipping_methods_zones_xref.shipping_method_id, zones.id, zones.name
         FROM shipping_methods_zones_xref
         JOIN zones ON shipping_methods_zones_xref.zone_id = zones.id
-        WHERE shipping_methods_zones_xref.shipping_method_id = '" . (int) $id . "'
+        WHERE shipping_methods_zones_xref.shipping_method_id IN (" . implode(',', $ids) . ")
         ORDER BY zones.name") as $zone) {
-        $zones[(string) $zone['id']] = (string) $zone['name'];
+        $zones[(int) $zone['shipping_method_id']][(string) $zone['id']] = (string) $zone['name'];
     }
 
     return $zones;

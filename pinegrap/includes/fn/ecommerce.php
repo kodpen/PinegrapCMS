@@ -10585,7 +10585,9 @@ function add_pending_offers($liveform, $redirect = true)
         }
     }
 }
-function initialize_order()
+// $view: a page that only shows the cart brings its owner up to date; it changes
+// nothing in it.
+function initialize_order($view = false)
 {
     // A visit without a cart goes on with the one the visitor left.
     pg_cart_saved_before_write();
@@ -10706,6 +10708,10 @@ function initialize_order()
         }
     }
     pg_cart_saved_after_write();
+
+    if (!$view) {
+        pg_cart_staff_unreminded((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+    }
 }
 // $read: the groups and products of several groups read together
 // (_pg_sw_search_groups_read()), so that a list asks once for all of its groups;
@@ -14070,6 +14076,7 @@ function duplicate_product($id)
 
                 '" . escape($submit_form_field['value']) . "')");
     }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php');
     // Get product attributes in order to duplicate them.
     $attributes = db_items("SELECT
 
@@ -14077,7 +14084,7 @@ function duplicate_product($id)
 
             option_id,
 
-            sort_order
+            sort_order" . (pg_product_attribute_kinds_ready() ? ", image_name" : "") . "
 
         FROM products_attributes_xref
 
@@ -14102,6 +14109,8 @@ function duplicate_product($id)
                 '" . $attribute['option_id'] . "',
 
                 '" . $attribute['sort_order'] . "')");
+
+        pg_product_option_picture_copy($new_product_id, $attribute);
     }
 
     // Get product groups in order to duplicate them.
@@ -16113,7 +16122,14 @@ function pg_order_restore_gift_cards($order_id, $order_number, $cancelled_at)
            AND expiration_date = '" . e($expired_on) . "'"
     );
 
+    // A card whose line was refunded stays stopped.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_rights.php');
+    $refunded_gift_cards = $expired_gift_cards ? pg_order_refund_cards_stopped_ids($order_id) : array();
+
     foreach ((array) $expired_gift_cards as $expired_gift_card) {
+        if (in_array((int) $expired_gift_card['id'], $refunded_gift_cards, true)) {
+            continue;
+        }
         $expiration_before = pg_gift_card_expiration_before_cancel($expired_gift_card['notes'], $order_number);
         if ($expiration_before === null) {
             continue;

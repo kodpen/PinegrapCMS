@@ -77,6 +77,18 @@ function api_webhook_event_payloads() {
 		return $order_sample + array('return_id' => 77, 'ship_to_id' => 1290, 'status' => $status, 'source' => 'account', 'reason' => 'damaged', 'without_goods' => false, 'items' => array(array('order_item_id' => 5521, 'quantity' => 1, 'pieces' => array(2))));
 	};
 
+	$proof = $order + array(
+		'proof_id'      => array('integer', 'The version (GET /orders/{id}/proofs/{proof_id}); its file, note and answer are read there.'),
+		'order_item_id' => array('integer', 'The order line the proof is of.'),
+		'version'       => array('integer', 'The version\'s number on the line, from 1.'),
+		'state'         => array('string', 'The version\'s status now: sent, approved or changes.'),
+		'answered_by'   => array('string?', 'Who answered: buyer or staff; null while nobody has.')
+	);
+
+	$proof_sample = function ($state, $by) use ($order_sample) {
+		return $order_sample + array('proof_id' => 58, 'order_item_id' => 5521, 'version' => 2, 'state' => $state, 'answered_by' => $by);
+	};
+
 	$marketplace = $order + array(
 		'account_id'        => array('integer', 'The marketplace account the package came through.'),
 		'provider'          => array('string', 'The marketplace, such as trendyol or hepsiburada.'),
@@ -109,7 +121,7 @@ function api_webhook_event_payloads() {
 		'staff_id'     => array('integer', 'The member of staff, 0 for anyone.'),
 		'user_id'      => array('integer', 'The customer\'s account, 0 for a guest.'),
 		'name'         => array('string', 'The name the customer gave.'),
-		'email'        => array('string', 'The e-mail address the customer gave.'),
+		'email'        => array('string?', 'The e-mail address the customer gave, null once the person is erased.'),
 		'start_at'     => array('string', 'The start (UTC).'),
 		'end_at'       => array('string', 'The end (UTC).'),
 		'status'       => array('string', 'The booking\'s status: requested, confirmed, cancelled or done.'),
@@ -311,6 +323,10 @@ function api_webhook_event_payloads() {
 		'order.return.requested' => array('fields' => $return, 'sample' => $return_sample('requested')),
 		'order.return.approved'  => array('fields' => $return, 'sample' => $return_sample('approved')),
 		'order.return.received'  => array('fields' => $return, 'sample' => $return_sample('received')),
+
+		'order.proof.sent'     => array('fields' => $proof, 'sample' => $proof_sample('sent', null)),
+		'order.proof.approved' => array('fields' => $proof, 'sample' => $proof_sample('approved', 'buyer')),
+		'order.proof.changes_requested' => array('fields' => $proof, 'sample' => $proof_sample('changes', 'buyer')),
 
 		'order.return.refunded' => array(
 			'fields' => $return + array(
@@ -523,7 +539,7 @@ function api_webhook_event_payloads_site() {
 
 	$customer = array(
 		'id'    => array('integer', 'The customer record (GET /customers/{id}).'),
-		'email' => array('string', 'The customer\'s e-mail address, empty for none.')
+		'email' => array('string?', 'The customer\'s e-mail address, empty for none, null once the person is erased.')
 	);
 
 	$customer_sample = array('id' => 884, 'email' => 'ayse@example.com');
@@ -531,7 +547,7 @@ function api_webhook_event_payloads_site() {
 	$user = array(
 		'id'       => array('integer', 'The panel user account (GET /users/{id}).'),
 		'username' => array('string', 'The account\'s username.'),
-		'email'    => array('string', 'The account\'s e-mail address.'),
+		'email'    => array('string?', 'The account\'s e-mail address, null once the person is erased.'),
 		'role'     => array('string', 'administrator, designer, manager or user.')
 	);
 
@@ -637,7 +653,7 @@ function api_webhook_event_payloads_site() {
 	);
 
 	$mail = array(
-		'address'     => array('string', 'The address the message went to.'),
+		'address'     => array('string?', 'The address the message went to, null once the person is erased.'),
 		'kind'        => array('string', 'hard, soft or complaint.'),
 		'source'      => array('string', 'What reported it, such as a mail service\'s report.'),
 		'suppressed'  => array('boolean', 'Whether mail to the address is now stopped.'),

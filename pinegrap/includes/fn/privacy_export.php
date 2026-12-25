@@ -54,6 +54,7 @@ function pg_privacy_export_sections()
         'order_documents'    => lang('Accepted documents'),
         'returns'            => lang('Returns'),
         'refunds'            => lang('Refunds'),
+        'order_proofs'       => lang('Proofs of order lines'),
         'gift_cards'         => lang('Gift cards'),
         'subscriptions'      => lang('Subscriptions'),
         'event_tickets'      => lang('Event tickets'),
@@ -1060,6 +1061,12 @@ function pg_privacy_export_collect(array $found)
 
     if (pg_schema_has('order_refunds', 'order_id')) {
         $sections['refunds'] = _pg_privacy_export_select("SELECT * FROM order_refunds WHERE " . _pg_privacy_export_in('order_id', $order_ids) . " ORDER BY id", $order_ids);
+    }
+
+    // The proofs of the orders' lines, without the staff who sent or approved
+    // one: their names are not the person's data.
+    if (pg_schema_has('order_item_proofs', 'answer_name')) {
+        $sections['order_proofs'] = _pg_privacy_export_select("SELECT id, order_id, order_item_id, version, status, file_id, note, sent_at, IF(answered_at = 0, '', IF(answered_by > 0, 'staff', 'buyer')) AS answered_by, IF(answered_by > 0, '', answer_name) AS answer_name, answer_note, answered_at, reminders, reminded_at FROM order_item_proofs WHERE " . _pg_privacy_export_in('order_id', $order_ids) . " ORDER BY order_id, order_item_id, version", $order_ids);
     }
 
     // Gift cards bought in the person's orders or sent to them, and their

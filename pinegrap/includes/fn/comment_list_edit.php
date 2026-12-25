@@ -121,6 +121,11 @@ function pg_comment_subject_label(array $comment)
 /**
  * The list's query, without its ORDER BY.
  *
+ * The answers are counted in one grouped read joined to the comments, never
+ * by a subquery per comment: while every answer_of is 0, MySQL judges
+ * idx_answer_of useless and reads the whole table for each run of such a
+ * subquery. answer_of > 0 keeps the grouped read to the answers.
+ *
  * @param string $where           a WHERE clause, '' for none
  * @param int    $id              one comment only, 0 for all (ignores $where)
  * @param bool   $reviews_ready   pg_reviews_ready()
@@ -142,6 +147,8 @@ function pg_comment_list_sql($where, $id, $reviews_ready, $questions_ready)
     $where = ($where === '')
         ? 'WHERE ' . pg_form_reply_out_sql()
         : 'WHERE ' . pg_form_reply_out_sql() . ' AND (' . preg_replace('/^WHERE\s+/i', '', $where) . ')';
+
+    $answers_of = ((int) $id > 0) ? "= '" . (int) $id . "'" : '> 0';
 
     return "SELECT
             comments.id,
@@ -173,7 +180,7 @@ function pg_comment_list_sql($where, $id, $reviews_ready, $questions_ready)
             products.address_name AS product_address_name,
             " . ($reviews_ready ? "comments.verified_order_id," : "0 AS verified_order_id,") . "
             " . ($questions_ready
-                ? "comments.kind, (SELECT COUNT(*) FROM comments AS answers WHERE (answers.answer_of = comments.id) AND (answers.kind = 'answer')) AS answer_count,"
+                ? "comments.kind, COALESCE(answer_counts.answers, 0) AS answer_count,"
                 : "'comment' AS kind, 0 AS answer_count,") . "
             comments.created_timestamp
         FROM comments
@@ -183,7 +190,13 @@ function pg_comment_list_sql($where, $id, $reviews_ready, $questions_ready)
         LEFT JOIN files ON comments.file_id = files.id
         LEFT JOIN page ON page.page_id = comments.page_id
         LEFT JOIN user ON comments.created_user_id = user.user_id
-        " . $where;
+        " . ($questions_ready
+            ? "LEFT JOIN (SELECT answers.answer_of, COUNT(*) AS answers
+                FROM comments AS answers
+                WHERE (answers.answer_of " . $answers_of . ") AND (answers.kind = 'answer')
+                GROUP BY answers.answer_of) AS answer_counts ON answer_counts.answer_of = comments.id
+        "
+            : '') . $where;
 }
 
 /**
