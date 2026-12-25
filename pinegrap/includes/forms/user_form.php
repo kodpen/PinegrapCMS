@@ -143,7 +143,7 @@ function pg_user_form_reset_password_button()
 
     $onclick = 'event.preventDefault(); pgConfirm(' . json_encode($options) . ').then(function(ok){if(ok) document.reset_password_form.submit();}); return false;';
 
-    return '<a class="btn btn-sm btn-outline theme-warning rounded-pill px-5" href="#" onclick="' . h($onclick) . '"><i class="bi bi-key me-1"></i>' . h(lang('Reset Password & Send Link')) . '</a>';
+    return '<a class="pg-button pg-button-quiet pg-button-sm" href="#" onclick="' . h($onclick) . '"><i class="bi bi-key" aria-hidden="true"></i>' . h(lang('Reset Password & Send Link')) . '</a>';
 }
 
 /**
