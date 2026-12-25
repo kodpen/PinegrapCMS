@@ -587,6 +587,7 @@
 - image-editor-devices.md: Artifact Canvas device frames (ML14): the Devices chip, a photo frame whose shape names a device, M.devicePath(), tone and address, both renderers, opened SVG and the server's draw
 - image-editor-draw.md: The Artifact Canvas's Draw tool: nine kinds and the eraser's size, drawn layers as boxes with their drawing inside, line ends, corner radius, style fields, turns and flips
 - image-editor-drawing-3d-mode.md: The Artifact Canvas Photo item's 3D mode: "Search 3D things", the groups, tiles, what a press places and how it is taken back, "Ask the assistant for a scene", the action drawing3d_things
+- image-editor-drawing-3d-words.md: Words and pictures laid on a thing of a 3D drawing: the field on, how a place is turned into the canvas, how a text is fitted into it, what a redraw does with it, its room in a translation
 - image-editor-drawing-3d.md: A 3D drawing on the Artifact Canvas: a picture layer that keeps its recipe, the draft first and the full size in its place, what drops the recipe, the panel part "3D drawing"
 - image-editor-drop-address.md: A site item dropped or pasted on the Artifact Canvas by its address (CD2 #16247): M.dropAddress(), the action site_file and its gates, the layer by its kind, no outside fetch, what was never tried [decision: decisions-made-panel-22.md]
 - image-editor-drop-frames-hunt.md: Artifact Canvas dropped files and frames hunt (#17425): tile drag left file drops to the browser, Files tile on a frame, the photo move, Workspace frame, Image tool refusal

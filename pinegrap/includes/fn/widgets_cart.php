@@ -1608,6 +1608,8 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 }
             }
         }
+        // No picture whose file was deleted, asked once for the cart.
+        if (is_array($rows)) $rows = pg_shop_rows_pictures($rows, 'product_id');
         // The Preview's case "Long": the lines with the most text first.
         if (is_array($rows)) $rows = pg_preview_as_rows($rows, array('product_name', 'short_description', 'full_description'));
         if (is_array($rows)) {
@@ -3678,6 +3680,8 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         if (is_array($items)) $items = pg_preview_as_rows($items, array('product_name', 'short_description', 'full_description'));
         // preorder_label: "Pre-order, ships from <date>", '' when none runs.
         if (is_array($items)) $items = pg_preorder_label_rows($items, 'product_id');
+        // No picture whose file was deleted, asked once for the page.
+        if (is_array($items)) $items = pg_shop_rows_pictures($items, 'product_id');
     }
     $cart_count = is_array($items) ? count($items) : 0;
 

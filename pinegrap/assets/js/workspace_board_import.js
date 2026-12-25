@@ -423,6 +423,20 @@
             line.appendChild(document.createTextNode(data.text || ''));
             body.appendChild(line);
 
+            // Tasks on days their person is away, and the plan's list of them.
+            if (data.away_text) {
+                var away = el('p', 'fg-secondary mt-4 mb-0', data.away_text + ' ');
+
+                if (data.away_url) {
+                    var clashes = el('a', '', t('bi_clashes'));
+
+                    clashes.href = data.away_url;
+                    away.appendChild(clashes);
+                }
+
+                body.appendChild(away);
+            }
+
             var go = button('pg-button pg-button-fill pg-button-sm', t('bi_open'));
 
             go.addEventListener('click', function () {
