@@ -210,7 +210,7 @@ function test_whole_units_left_typed_amount_off()
 
 	// The cart, the choice of the best offer and the product pages take it.
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
-	pg_assert_same(6, substr_count($source, 'pg_offer_product_discount_price('), 'one rule, five callers');
+	pg_assert_same(7, substr_count($source, 'pg_offer_product_discount_price('), 'one rule, six callers');
 	pg_assert_same(0, preg_match('/- \$offer_action\[\'discount_product_amount\'\]/', $source));
 }
 
