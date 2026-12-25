@@ -34,6 +34,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 require_once(dirname(dirname(__FILE__)) . '/outbound/webhooks.php');
 require_once(dirname(dirname(__FILE__)) . '/list_order.php');
+require_once(dirname(dirname(dirname(__FILE__))) . '/fn/product_own_picture.php');
 
 // The shape of a group on the wire. $full adds the long text and the option
 // lists, which the listing leaves out: a page of fifty groups carrying every
@@ -53,8 +54,8 @@ function api_product_group_present($row, $extras = array(), $full = false, $with
 		'sort_order'  => (int)$row['sort_order'],
 		'title'       => $row['title'],
 		'short_description' => $row['short_description'],
-		'image'       => (!empty($row['image_name']))
-			? pg_product_picture_url($row['image_name'])
+		'image'       => (!empty($extras['images'][$id]))
+			? pg_product_picture_url($extras['images'][$id])
 			: null,
 		// How the shop itself presents the group: browse is a category page,
 		// select is a single article with the variants chosen on it. A
@@ -81,7 +82,13 @@ function api_product_group_present($row, $extras = array(), $full = false, $with
 		$out['meta_description'] = $row['meta_description'];
 		$out['meta_keywords']    = $row['meta_keywords'];
 		$out['keywords']         = $row['keywords'];
-		$out['images']           = array_map('pg_product_picture_url', pg_product_group_pictures($row));
+		// None whose file was deleted: its address answers 404.
+		$pictures = pg_product_group_pictures($row);
+		$here     = pg_product_pictures_read($pictures);
+
+		$out['images'] = array_map('pg_product_picture_url', array_values(array_filter($pictures, function ($name) use ($here) {
+			return pg_product_picture_shown($name, $here) !== '';
+		})));
 
 	}
 
@@ -94,7 +101,7 @@ function api_product_group_present($row, $extras = array(), $full = false, $with
 // per row, for the same reason the product listing does not.
 function api_product_group_extras($ids, $with_options = false) {
 
-	$extras = array('attributes' => array(), 'products' => array());
+	$extras = array('attributes' => array(), 'products' => array(), 'images' => array());
 
 	$ids = array_values(array_unique(array_map('intval', $ids)));
 
@@ -105,6 +112,15 @@ function api_product_group_extras($ids, $with_options = false) {
 	}
 
 	$in = implode(',', $ids);
+
+	// The groups' own pictures, asked once: none whose file was deleted.
+	$covers = pg_product_rows_pictures_shown(api_rows("SELECT id, image_name FROM product_groups WHERE id IN (" . $in . ") AND image_name != ''"));
+
+	foreach ($covers as $row) {
+
+		$extras['images'][(int)$row['id']] = $row['image_name'];
+
+	}
 
 	// A binned product keeps its group links so that restoring it puts it back
 	// where it was, but it is off the shop: GET /products does not list it and

@@ -298,6 +298,7 @@ function ws_channels_user_deleted($user_id, $actor_id = 0, $name = null)
     }
 
     ws_gone_mail_release($user_id, true);
+    ws_gone_timer_stop($user_id, true);
     ws_gone_approvals_tell($user_id, $name);
 
     return count($channels);
@@ -343,6 +344,7 @@ function ws_channels_user_left_team($user_id, $actor_id = 0, $quiet = false)
     }
 
     ws_gone_mail_release($user_id, false);
+    ws_gone_timer_stop($user_id, false);
     ws_gone_approvals_tell($user_id, $name, $quiet);
 
     return $passed;

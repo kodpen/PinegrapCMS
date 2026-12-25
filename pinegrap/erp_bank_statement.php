@@ -379,8 +379,8 @@ if ((string) $statement['status'] === 'mapping') {
                     WHERE title = (SELECT title FROM erp_accounts WHERE id = '" . (int) $suggestion['account_id'] . "')"));
                 $title = (string) ($labels[(int) $suggestion['account_id']] ?? '');
                 $action .= $post_form($hidden . '<input type="hidden" name="erp_action" value="record" /><input type="hidden" name="account_id" value="' . (int) $suggestion['account_id'] . '" /><input type="hidden" name="invoice_id" value="' . (int) $suggestion['invoice_id'] . '" />',
-                    '<i class="bi bi-check2 me-1" aria-hidden="true"></i>' . h(lang(array('string' => 'Record for {var:1}', 'vars' => $title))), 'btn-outline theme-success')
-                    . '<div class="pg-text-2">' . h($suggestion['why']) . '</div>';
+                    '<i class="bi bi-check2 me-1" aria-hidden="true"></i>' . h(lang(array('string' => 'Record for {var:1}', 'vars' => $title))), 'btn-outline theme-success text-wrap text-start')
+                    . '<div class="pg-text-2 text-wrap" style="max-width:24rem">' . h($suggestion['why']) . '</div>';
             }
 
             if ($line_locked !== '') {

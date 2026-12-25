@@ -32,7 +32,10 @@
  *                                            to the billing address.
  *   ECOMMERCE_ORDER_CANCEL_AUTO_REFUND     — bool, default false. Opt-in.
  *                                            Calls Iyzipay Cancel API and
- *                                            records refund_status.
+ *                                            records refund_status. A
+ *                                            customer's cancel that rests on
+ *                                            something deleted since is left
+ *                                            to staff (manual_required).
  *
  * Request: POST order_id=N [cancellation_reason=text] token=csrf [send_to=path]
  * Response: 302 redirect back to send_to (or PATH) with ?cancelled=1|already|shipped|closed|err
