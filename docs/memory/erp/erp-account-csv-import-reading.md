@@ -8,7 +8,7 @@ description: How the ERP accounts CSV import reads a file (empty rows, sep= line
 - `erp_import_read()`: a row whose cells are all empty is a blank line (Excel saves formatted empty rows as `;;;`, which came out as failed rows "Name is missing."); Excel's `sep=;` line before the header is skipped. A row keeps its line in the file for the error list.
 
 ## How is a row matched to a card?
-- Tax number first (`erp_account_by_tax_number()`, separators aside), then the Account ID column of the export, then e-mail, then the exact name when the row has neither. The ID, the damaged numbers and the unchanged rows: `erp-account-csv-reimport.md`.
+- Tax number first (`erp_account_by_tax_number()`, separators aside), then the Account ID column of the export, then e-mail, then the exact name when the row has neither. Two accounts of that name: the one with the row's phone, else a row error (`erp_import_title_pick()`); the first was written over. The ID, the damaged numbers and the unchanged rows: `erp-account-csv-reimport.md`.
 - An e-mail match counts only when the row or the card has no tax number, or both carry the same one (`erp_import_email_match_usable()`). Before #13183 two firms of one bookkeeper sharing an address: the second row updated the first firm and wrote its own number over the first firm's.
 
 ## How are two rows of one file one account?
