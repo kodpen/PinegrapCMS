@@ -17533,7 +17533,7 @@
             var center = clear(this.center);
             var empty = el('div', 'ws-empty m-auto');
             empty.appendChild(icon('bi-chat-square-text'));
-            empty.appendChild(document.createTextNode(t('pick_channel')));
+            empty.appendChild(el('div', '', t('pick_channel')));
 
             // Where the menu's list is out of sight, the way to it.
             var toggle = channelsToggle();
@@ -18993,6 +18993,7 @@
                     ask(channel.kind === 'private' ? t('leave_private_confirm') : t('leave_confirm'), t('leave_channel'), true).then(function (yes) {
                         if (yes) {
                             api('ws_channel_leave', { channel_id: channel.id }).then(function (result) {
+                                self.channel = null;
                                 self.reloadChannels(0);
                                 self.drawEmptyCenter();
                                 staysOn(result.stays_on);
@@ -30102,6 +30103,7 @@
                 // without the channel and an empty centre.
                 if (result.command && result.command.type === 'left') {
                     self.clearInput();
+                    self.channel = null;
                     self.reloadChannels(0);
                     self.drawEmptyCenter();
                     staysOn(result.command.stays_on);

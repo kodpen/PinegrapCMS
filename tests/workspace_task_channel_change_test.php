@@ -213,7 +213,7 @@ function test_workspace_task_every_door_meets_the_check()
 
 	$api = pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
 	$patch = substr($api, strpos($api, 'function ws_api_tasks_update('), 3500);
-	pg_assert_true((strpos($patch, 'ws_task_update_check(') !== false) && (strpos($patch, 'ws_task_update_check(') < strpos($patch, 'api_dry_run_stop(')), 'the API and MCP, a dry run too');
+	pg_assert_true((strpos($patch, 'ws_task_update_check(') !== false) && (strpos($patch, 'ws_task_update_check(') < strpos($patch, 'api_dry_run_stop(')), 'the API, a dry run too');
 
 	pg_assert_contains('ws_task_update_check($viewer, $task, $data)', pg_test_function_source('ws_task_whole_next'), 'a proposed change, a bulk row and a flow\'s step');
 	pg_assert_contains('ws_task_update($viewer, ws_task($task_id), $data)', pg_test_function_source('ws_task_whole_put'));
@@ -232,6 +232,19 @@ function test_workspace_task_proposals_do_not_change_the_channel()
 
 	pg_assert_false(isset($task['fields']['channel_id']));
 	pg_assert_true(isset($task['create']['channel_id']));
+
+	// Nor does the API's change of a task, which the MCP tool is made of.
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
+	$takes = array();
+
+	foreach (ws_api_routes() as $route) {
+		if (in_array($route['id'], array('workspace.tasks.create', 'workspace.tasks.update'), true)) {
+			$takes[$route['id']] = in_array('channel_id', array_column($route['params'], 'name'), true);
+		}
+	}
+
+	pg_assert_same(array('workspace.tasks.create' => true, 'workspace.tasks.update' => false), $takes);
 }
 
 function test_workspace_task_channel_left_line()
@@ -290,4 +303,8 @@ function test_workspace_task_channel_sentence_at_every_way_out()
 
 	$script = pg_test_read_source(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	pg_assert_same(5, substr_count($script, 'staysOn('), 'the helper, Remove from the channel, the two menus and /leave');
+
+	// Left, the channel is asked for no more: the next look at it would say
+	// that it is no longer open to the reader.
+	pg_assert_same(2, preg_match_all('/self\.channel = null;\s+self\.reloadChannels\(0\);\s+self\.drawEmptyCenter\(\);\s+staysOn\(/', $script));
 }
