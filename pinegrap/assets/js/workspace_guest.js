@@ -31,6 +31,11 @@
         csrf: '',
         signature: '',
         messages: [],
+        // The first line read, whether others come before it, and whether
+        // earlier lines than the newest are held (showEarlier()).
+        first: 0,
+        more: false,
+        earlier: false,
         replyTo: null,
         sending: false,
         timer: null,
@@ -130,6 +135,12 @@
             payload.csrf = state.csrf;
         }
 
+        // The answer brings what changed in the earlier lines held here.
+        if (state.earlier && (action !== 'earlier')) {
+            payload.from = state.first;
+            payload.signature = state.signature;
+        }
+
         return fetch(CONF.endpoint, {
             method: 'POST',
             credentials: 'same-origin',
@@ -139,6 +150,11 @@
             body: JSON.stringify(payload)
         }).then(function (response) {
             return response.json();
+        }).catch(function (error) {
+            // No whole answer came: whether the server did the work is not
+            // known (workspace_send_key.js).
+            error.lost = true;
+            throw error;
         });
     }
 
@@ -336,6 +352,95 @@
         return (log.scrollHeight - log.scrollTop - log.clientHeight) < 80;
     }
 
+    // The lines held with the newest ones sent: an earlier line that changed
+    // is replaced, one no longer shown goes. Without changed (nothing earlier
+    // held, or let go) the newest stand alone. Pure.
+    function joinLines(held, changed, first, newest) {
+        if (!changed) {
+            return newest;
+        }
+
+        var lines = {};
+
+        held.forEach(function (one) {
+            if ((one.id < first) && (changed.ids.indexOf(one.id) === -1)) {
+                lines[one.id] = one;
+            }
+        });
+
+        changed.messages.concat(newest).forEach(function (one) {
+            lines[one.id] = one;
+        });
+
+        return Object.keys(lines).map(function (id) {
+            return lines[id];
+        }).sort(function (a, b) {
+            return a.id - b.id;
+        });
+    }
+
+    // The lines an answer brought, over what is held.
+    function takeMessages(data) {
+        var changed = state.earlier ? (data.earlier || null) : null;
+        var messages = joinLines(state.messages, changed, data.first, data.messages);
+
+        if (!changed) {
+            state.earlier = false;
+            state.first = data.first;
+            state.more = !!data.more;
+        }
+
+        drawMessages(messages);
+    }
+
+    // The page of lines before the first one held, drawn over it; what is on
+    // the screen stays where it is.
+    function showEarlier(pressed) {
+        pressed.disabled = true;
+
+        var asked = state.first;
+
+        post('earlier', { before: asked }).then(function (data) {
+            if (!data || (data.status !== 'ok')) {
+                apply(data);
+                pressed.disabled = false;
+                return;
+            }
+
+            // Let go meanwhile by an answer that came first.
+            if (state.first !== asked) {
+                pressed.disabled = false;
+                return;
+            }
+
+            var fromEnd = log.scrollHeight - log.scrollTop;
+
+            state.earlier = true;
+            state.first = data.first || asked;
+            state.more = !!data.more;
+            drawMessages(joinLines(state.messages, { ids: [], messages: data.messages }, Infinity, []));
+            log.scrollTop = log.scrollHeight - fromEnd;
+
+            var next = log.querySelector('.pg-guest-earlier button');
+
+            if (next) {
+                next.focus({ preventScroll: true });
+            }
+        }).catch(function () {
+            pressed.disabled = false;
+            toast(t('error'));
+        });
+    }
+
+    function drawEarlier() {
+        var row = el('div', 'pg-guest-earlier');
+        var more = button('pg-button pg-button-quiet pg-button-sm', t('earlier'));
+
+        more.addEventListener('click', function () { showEarlier(more); });
+        row.appendChild(more);
+        log.insertBefore(row, log.firstChild);
+    }
+
     function drawMessages(messages) {
         var stay = nearEnd() || !state.messages.length;
         var before = log.scrollTop;
@@ -388,6 +493,10 @@
 
             log.insertBefore(drawMessage(message), anchor);
         });
+
+        if (state.more) {
+            drawEarlier();
+        }
 
         if (stay) {
             log.scrollTop = log.scrollHeight;
@@ -1242,7 +1351,7 @@
 
             if (!data.same && data.messages) {
                 state.signature = data.signature;
-                drawMessages(data.messages);
+                takeMessages(data);
             }
 
             return;
@@ -1305,6 +1414,8 @@
         }
     });
 
+    var sendKeys = window.PGWsSendKey.keeper();
+
     function send() {
         var words = text.value.trim();
 
@@ -1312,10 +1423,15 @@
             return;
         }
 
+        var parent = state.replyTo ? state.replyTo.id : 0;
+
         state.sending = true;
         sendButton.disabled = true;
 
-        post('send', { text: words, parent_id: state.replyTo ? state.replyTo.id : 0 }).then(function (data) {
+        // A message whose answer is lost is sent again as the same one.
+        sendKeys.send(parent + ' ' + words, function (key) {
+            return post('send', { text: words, parent_id: parent, send_key: key });
+        }).then(function (data) {
             state.sending = false;
             sendButton.disabled = false;
 

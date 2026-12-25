@@ -148,6 +148,10 @@ body.pg-guest {
   gap: .75rem;
 }
 
+.pg-guest-earlier {
+  align-self: center;
+}
+
 .pg-guest-note {
   margin: auto;
   max-width: 26rem;
