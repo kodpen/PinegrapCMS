@@ -24,7 +24,7 @@ function file_open_left_test_rows()
 {
 	$rows = array();
 
-	foreach (array(1 => 0, 9 => 1, 5 => 1, 6 => 1, 40 => 1, 41 => 40, 60 => 40, 61 => 60, 62 => 40, 63 => 40, 64 => 40, 65 => 40, 70 => 41, 71 => 70, 72 => 41, 73 => 41, 74 => 9) as $id => $parent) {
+	foreach (array(1 => 0, 9 => 1, 5 => 1, 6 => 1, 40 => 1, 41 => 40, 60 => 40, 61 => 60, 62 => 40, 63 => 40, 64 => 40, 65 => 40, 70 => 41, 71 => 70, 72 => 41, 73 => 41, 74 => 9, 75 => 41) as $id => $parent) {
 		$rows[$id] = array('folder_id' => $id, 'folder_parent' => $parent, 'folder_access_control_type' => in_array($id, array(5, 65, 73), true) ? 'public' : 'private');
 	}
 
@@ -44,7 +44,7 @@ function file_open_left_test_answers()
 
 	// What => folder. Folders 60 (a live channel) and 72 (a live note) have
 	// their record; the others lost theirs.
-	$folders = array('note' => 70, 'note_below' => 71, 'note_opened' => 73, 'note_binned' => 9, 'note_folder_binned' => 74,
+	$folders = array('note' => 70, 'note_below' => 71, 'note_opened' => 73, 'note_binned' => 9, 'note_folder_binned' => 74, 'note_two_marks' => 75,
 		'channel' => 62, 'direct' => 63, 'assistant' => 64, 'site_folder' => 65, 'live_channel' => 60, 'live_note' => 72,
 		'ordinary' => 6, 'public' => 5, 'chat_in_left' => 70);
 	$files = array();
@@ -82,7 +82,10 @@ function file_open_left_test_answers()
 				array("item_type" => "folder", "item_id" => 74, "original_parent_id" => 41)); }
 			if (strpos($sql, "SELECT aclfolder_folder, aclfolder_user") === 0) {
 				return (strpos($sql, "expiration_date = \'9999-12-31\'") === false) ? array(array("aclfolder_folder" => 70, "aclfolder_user" => 8)) : $in(array(
-					array("aclfolder_folder" => 70, "aclfolder_user" => 4), array("aclfolder_folder" => 74, "aclfolder_user" => 4), array("aclfolder_folder" => 73, "aclfolder_user" => 5)), "aclfolder_folder");
+					array("aclfolder_folder" => 70, "aclfolder_user" => 4), array("aclfolder_folder" => 74, "aclfolder_user" => 4), array("aclfolder_folder" => 73, "aclfolder_user" => 5),
+					// The same end date on a conversation\'s folder, and two people\'s on a note\'s.
+					array("aclfolder_folder" => 62, "aclfolder_user" => 4), array("aclfolder_folder" => 63, "aclfolder_user" => 8), array("aclfolder_folder" => 64, "aclfolder_user" => 4),
+					array("aclfolder_folder" => 75, "aclfolder_user" => 4), array("aclfolder_folder" => 75, "aclfolder_user" => 8)), "aclfolder_folder");
 			}
 			return array();
 		}
@@ -138,7 +141,8 @@ function test_file_open_left_note_opened_since_stays_closed()
 		'an access given to the folder since opens nothing, nor does the author out of the team');
 }
 
-// No author is told for these: an administrator alone.
+// No author is told for these: an administrator alone, whatever end date a
+// right on the folder has.
 function test_file_open_left_channel_direct_message_and_assistant_talk()
 {
 	$answers = file_open_left_test_answers();
@@ -150,6 +154,13 @@ function test_file_open_left_channel_direct_message_and_assistant_talk()
 			pg_assert_same('left', $answers[$who][$what], $who . ' ' . $what);
 		}
 	}
+}
+
+function test_file_open_left_note_with_two_marks_tells_no_author()
+{
+	$answers = file_open_left_test_answers();
+
+	pg_assert_same(array('open', 'left', 'left'), array($answers['administrator']['note_two_marks'], $answers['author']['note_two_marks'], $answers['shared_with']['note_two_marks']));
 }
 
 function test_file_open_left_team_chat_still_asks_its_sides()
@@ -212,7 +223,7 @@ function test_file_open_left_doors_ask()
 		array('includes/explorer/handle_items.php', 'pg_folder_left_refused($item_id, $user)'),
 		array('includes/api/resources/folders.php', 'pg_folder_left_refused($id, array('),
 		array('includes/explorer/handle_list.php', 'pg_explorer_left_files_closed($files, $user)'),
-		array('includes/workspace/notes.php', 'ws_note_folder_keep_author($folder_id, (int) reset($wanted))'),
+		array('includes/workspace/notes.php', 'ws_folder_left_behind($folder_id, in_array((int) $note[\'user_id\'], $wanted, true)'),
 		array('includes/forms/user_form.php', "expiration_date <> '\" . PG_FILE_AUTHOR_KEPT"),
 	) as $door) {
 		pg_assert_contains($door[1], (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $door[0]), $door[0]);

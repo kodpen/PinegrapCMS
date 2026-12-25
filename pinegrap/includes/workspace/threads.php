@@ -1916,6 +1916,8 @@ function ws_threads_purge($limit = WS_THREAD_PURGE_BATCH)
             ws_note_channel_purge($thread_id);
         }
 
+        $shared = function_exists('ws_note_ids_shared_in') ? ws_note_ids_shared_in($thread_id) : array();
+
         foreach (array('ws_polls', 'ws_refs', 'ws_blocks', 'ws_note_shares', 'ws_channel_eras', 'ws_ai_drafts', 'ws_ai_changes', 'ws_ai_requests', 'design_proposals') as $table) {
             // A content editor's waiting change outlives the conversation its
             // approval request was asked in (includes/fn/content_proposals.php).
@@ -1954,10 +1956,25 @@ function ws_threads_purge($limit = WS_THREAD_PURGE_BATCH)
             ws_voice_channel_purge($thread_id);
         }
 
+        // A discussion whose channel was gone kept its files in a folder of
+        // its own: nobody's right on it outlives the discussion.
+        $folder_id = ws_folders_ready() ? (int) db_value("SELECT folder_id FROM ws_channels WHERE id = '" . $thread_id . "'") : 0;
+
+        db("START TRANSACTION");
+        ws_folder_left_behind($folder_id);
         db("DELETE FROM ws_messages WHERE channel_id = '" . $thread_id . "'");
         db("DELETE FROM ws_channel_members WHERE channel_id = '" . $thread_id . "'");
         db("DELETE FROM ws_threads WHERE channel_id = '" . $thread_id . "'");
         db("DELETE FROM ws_channels WHERE id = '" . $thread_id . "' AND kind = 'thread'");
+        db("COMMIT");
+
+        // The notes of others that were shared in it: its people read them
+        // no more.
+        ws_channel_membership_forget();
+
+        if ($shared) {
+            ws_note_folders_follow($shared);
+        }
     }
 
     ws_thread_forget();
