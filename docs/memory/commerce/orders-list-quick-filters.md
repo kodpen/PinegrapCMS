@@ -9,6 +9,7 @@ module: order_list
 - Awaiting payment: `pg_order_awaiting_payment()` (bank transfer, a card to be charged (`card-to-be-charged.md`) or a pending method, `paid_at = 0`, complete or exported) with a total above zero, as the Payment pill. Off (`1 = 0`) before `orders.paid_at`.
 - To ship: complete or exported, not awaiting payment (an unpaid cash-on-delivery order is under both, `cash-on-delivery-pick-pack.md`), with an address not shipped that has a unit left to send, whatever the other addresses say (`order-shipped-from-facts.md`). An address with only advance orders is not to ship before their day (`preorder-said-everywhere.md`).
 - Shipped, Delivered: the order's Shipping pill reads Shipped (every address shipped, not all delivered), Delivered (every address delivered); an address refunded whole unsent is not asked.
+- "Waiting for proof approval" and "No certificate on file" stand after them, each drawn only while an order is on it or it is on (`order-line-proofs-panel.md`, `order-no-certificate-on-file.md`).
 
 ## How is the SQL written?
 - `pg_order_list_quick_sql($code, $today, $paid_known, $status_ready)` (`includes/fn/order_list.php`): correlated `EXISTS` over `order_items` (the addresses the lines point to) and `shipping_tracking_numbers`, written for MySQL and SQLite both.

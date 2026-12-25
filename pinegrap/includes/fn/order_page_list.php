@@ -683,6 +683,7 @@ function pg_order_page_list_pill_search(array $filter)
     }
 
     $labels[] = array('expr' => 'IF(' . $quick('proof') . ', 1, 0)', 'labels' => array('1' => lang('Waiting for proof approval')));
+    $labels[] = array('expr' => 'IF(' . $quick('no_certificate') . ', 1, 0)', 'labels' => array('1' => lang('No certificate on file')));
 
     return $labels;
 }
@@ -892,6 +893,8 @@ function pg_order_page_list_row(array $row, array $context)
 /** The columns the rows are drawn from. */
 function pg_order_page_list_select($paid_known)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_exemption_order.php');
+
     return 'orders.id, orders.billing_first_name, orders.billing_last_name, orders.billing_company, orders.billing_country, contacts.first_name AS contact_first_name, contacts.last_name AS contact_last_name,'
         . ' orders.status, orders.payment_method, orders.transaction_id, ' . (pg_order_charged_ready() ? 'orders.charged_currency, orders.charged_rate, ' : '')
         . ($paid_known ? 'orders.paid_at, ' : '0 AS paid_at, ')
@@ -902,7 +905,7 @@ function pg_order_page_list_select($paid_known)
         . (pg_cod_event_on() ? pg_order_hands_over_sql() . ' AS hands_over, ' : '')
         . ((pg_order_booking_deposit_sql() !== '') ? pg_order_booking_deposit_sql() . ' AS booking_deposit, ' : '0 AS booking_deposit, ')
         . 'orders.parasut_exported, orders.parasut_invoice_id, orders.order_number, user.user_username AS username, orders.tracking_code, contacts.member_id, orders.affiliate_code,'
-        . ' orders.card_number, orders.card_verification_number, orders.total, orders.order_date, orders.type';
+        . ' orders.card_number, orders.card_verification_number, orders.total, orders.order_date, orders.type' . pg_order_no_certificate_column();
 }
 
 /**

@@ -2250,7 +2250,8 @@ function pg_order_quick_edit_columns()
  *
  * @param array $order      status, payment_method, paid_at, parasut_exported
  *                          and parasut_invoice_id of an order, proof_waits
- *                          (pg_order_proofs_waiting())
+ *                          (pg_order_proofs_waiting()), no_certificate
+ *                          (pg_order_no_certificate_column())
  * @param bool  $paid_known whether orders.paid_at exists (the 2026.4.4
  *                          upgrade); without it nothing is known to be unpaid
  * @return string
@@ -2276,6 +2277,11 @@ function pg_order_list_status_html($order, $paid_known)
 
     if (!empty($order['proof_waits'])) {
         $html .= ' ' . pg_pill(lang('Waiting for proof approval'), 'amber');
+    }
+
+    // Sold tax-exempt with no certificate of the contact behind it.
+    if (!empty($order['no_certificate'])) {
+        $html .= ' ' . pg_pill(lang('No certificate on file'), 'amber');
     }
 
     // parasut_exported is set by two different things: the spreadsheet export

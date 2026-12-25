@@ -1228,6 +1228,7 @@
     "Certificate number": "Belge numarası",
     "Certificate of Completion": "Başarı Sertifikası",
     "Certificate of Volunteering": "Gönüllülük Belgesi",
+    "Certificate on file with the contact": "Müşteri kartında kayıtlı muafiyet belgesi",
     "Certificate page URL": "Belge sayfasının adresi",
     "Certificate {var:1}": "Belge {var:1}",
     "Certificate {var:1} of {var:2} in the downloaded file could not be parsed. Nothing was changed.": "İndirilen dosyadaki {var:2} sertifikadan {var:1}. sertifika ayrıştırılamadı. Hiçbir şey değiştirilmedi.",
