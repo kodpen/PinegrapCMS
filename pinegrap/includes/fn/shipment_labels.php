@@ -928,6 +928,7 @@ function pg_shipment_label_create_refusal($ready, $order, $active, $driver, $ret
  *                       its box, or with nothing left to send (asked and
  *                       given as the one before)
  * @return array ok, code, error (pg_shipment_label_create_refusal(),
+ *               proof_waits from pg_order_proof_ship_refusal(),
  *               not_packed from pg_shipment_label_pack_refusal(),
  *               cod_not_collected from pg_shipment_label_collect_refusal(),
  *               or refunded_before_sending),
@@ -987,8 +988,22 @@ function pg_shipment_label_create_check($ship_to_id, $return = false, $chosen = 
 
     $refusal = pg_shipment_label_create_refusal($ready, $order, $active, $driver, $return, $marketplace_name, $carried_name);
 
+    // Goods whose proof the buyer has not approved are not sent. A person's
+    // reason lets them go, past the Pack screen too, which does not open them.
+    $proof_lines = array();
+
+    if (($refusal['code'] === '') && !$return) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_ship.php');
+        $proof_lines = pg_order_proof_ship_lines((int) $order['id'], (int) $ship_to['id']);
+        $proof_refusal = pg_order_proof_ship_refusal($proof_lines);
+
+        if ($proof_refusal !== '') {
+            $refusal = array('code' => 'proof_waits', 'error' => $proof_refusal);
+        }
+    }
+
     // Asked last, so an address no service would label is still told so.
-    if (($refusal['code'] === '') && !$return && pg_shipment_label_pack_required()) {
+    if (($refusal['code'] === '') && !$proof_lines && !$return && pg_shipment_label_pack_required()) {
         $refusal = pg_shipment_label_pack_refusal(true, pg_shipment_label_pack_status((int) $ship_to['id']));
     }
 
@@ -2976,12 +2991,17 @@ function pg_shipment_label_pickup_dialog($id, $form, $request, $note = '')
  */
 function pg_shipment_label_confirm_keep($order_id, $request, $chosen, $question, $confirm = array('confirm_no_collection'))
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_ship.php');
+
     $_SESSION['software']['shipment_label_confirm'] = array(
         'order_id' => (int) $order_id,
         'request'  => (string) $request,
         'driver'   => (string) $chosen,
         'question' => (string) $question,
         'confirm'  => array_values((array) $confirm),
+        // The reason that let goods go before their proof is approved goes
+        // along with the yes.
+        'proof_reason' => pg_order_proof_ship_release((int) substr((string) $request, strlen('create-'))),
     );
 }
 
@@ -3047,6 +3067,11 @@ function pg_shipment_label_confirm_markup($kept, $token, $send_to)
     foreach (array_intersect(pg_shipment_label_confirm_names(), (array) ($kept['confirm'] ?? array('confirm_no_collection'))) as $name) {
         $confirm .= '
             <input type="hidden" name="' . $name . '" value="1">';
+    }
+
+    if ((string) ($kept['proof_reason'] ?? '') !== '') {
+        $confirm .= '
+            <input type="hidden" name="proof_reason" value="' . h($kept['proof_reason']) . '">';
     }
 
     return '<form method="post" action="shipment_label.php" id="shipment-label-confirm-form" class="d-none">

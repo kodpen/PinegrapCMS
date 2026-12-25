@@ -1160,6 +1160,10 @@ function pg_shipping_import_order_write($order, $recipient, $rows, $notify, $lab
             'recipients' => array($request),
         )));
 
+        if (is_array($outcome) && (($outcome['code'] ?? '') === 'proof_waits')) {
+            return array_fill_keys(array_column($rows, 'line'), array('danger', (string) $outcome['message']));
+        }
+
         if (!is_array($outcome) || (($outcome['status'] ?? '') !== 'success')) {
             return null;
         }

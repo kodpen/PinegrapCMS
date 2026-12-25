@@ -625,6 +625,7 @@
     "You may not edit the contact with the member ID \"{var:1}\", so the row was not imported.": "\"{var:1}\" üye kimlikli kişiyi düzenleme yetkiniz yok, bu yüzden satır içe aktarılmadı.",
     "You may not erase this person: they hold a role equal to or above yours.": "Bu kişiyi silemezsiniz: sizinkiyle aynı veya daha yüksek bir rolü var.",
     "You may not hand this task to an assistant.": "Bu görevi bir asistana veremezsiniz.",
+    "You may not open this file, so it cannot be sent.": "Bu dosyayı açma yetkiniz yok, bu yüzden gönderilemez.",
     "You may not open this file.": "Bu dosyayı açma yetkiniz yok.",
     "You may not open {var:1}, so it stays where it is.": "{var:1} dosyasını açma yetkiniz yok, bu yüzden olduğu yerde kalıyor.",
     "You may not open {var:1}, so it was left out.": "{var:1} dosyasını açma yetkiniz yok, bu yüzden dışarıda bırakıldı.",

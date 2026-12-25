@@ -1252,6 +1252,7 @@ function pg_order_list_quick_filters()
         'to_ship' => lang('To ship'),
         'shipped' => lang('Shipped'),
         'delivered' => lang('Delivered'),
+        'proof' => lang('Waiting for proof approval'),
     );
 }
 
@@ -1394,6 +1395,11 @@ function pg_order_list_quick_sql($quick, $today, $paid_known, $status_ready, $sh
     $unshipped = "EXISTS (SELECT 1 " . $address . " AND " . $waits . ")";
 
     switch ((string) $quick) {
+        case 'proof':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+
+            return pg_order_proof_waits_sql();
+
         case 'awaiting_payment':
             return $awaiting_sql(pg_order_payment_waits_sql(false, false));
 
@@ -1555,11 +1561,13 @@ function pg_order_list_quick_counts_sql($base_sql, $today, $paid_known, $status_
 
     return "SELECT COUNT(*) AS n_all,
         SUM(quick.awaiting) AS n_awaiting_payment,
+        SUM(quick.proof) AS n_proof,
         SUM(CASE WHEN quick.state = 3 AND EXISTS (SELECT 1 FROM orders WHERE orders.id = quick.id AND " . $filter('to_ship') . ") THEN 1 ELSE 0 END) AS n_to_ship,
         SUM(CASE WHEN quick.state = 2 THEN 1 ELSE 0 END) AS n_shipped,
         SUM(CASE WHEN quick.state = 1 THEN 1 ELSE 0 END) AS n_delivered
         FROM (SELECT orders.id,
             MAX(CASE WHEN " . $filter('awaiting_payment') . " THEN 1 ELSE 0 END) AS awaiting,
+            MAX(CASE WHEN " . $filter('proof') . " THEN 1 ELSE 0 END) AS proof,
             " . $filter('state') . " AS state
             FROM orders
             WHERE orders.id IN (SELECT quick_base.id FROM (" . $base_sql . ") AS quick_base)
@@ -1700,7 +1708,8 @@ function pg_order_list_tab_query($list_tab)
 }
 
 /**
- * The quick filters as a segmented control of links, each with its count.
+ * The quick filters as a segmented control of links, each with its count;
+ * the one of the proofs while an order waits for one, or while it is on.
  *
  * @param string $current a code of pg_order_list_quick_filters()
  * @param array  $counts  the row of pg_order_list_quick_counts_sql(); a
@@ -1715,6 +1724,12 @@ function pg_order_list_quick_html($current, array $counts, $list_tab = '')
 
     foreach (pg_order_list_quick_filters() as $code => $label) {
         $key = 'n_' . (($code === '') ? 'all' : $code);
+
+        // A shop that sends no proofs is not offered their filter.
+        if (($code === 'proof') && ($code !== $current) && ((int) ($counts[$key] ?? 0) === 0)) {
+            continue;
+        }
+
         $count = isset($counts[$key]) ? ' <span class="pg-seg-count pg-tabular">' . pg_format_number((int) $counts[$key], 0) . '</span>' : '';
         $items .= '<a class="pg-seg-item' . (($code === $current) ? ' is-active" aria-current="true"' : '"')
             . ' href="view_orders.php?quick=' . h($code) . pg_order_list_tab_query($list_tab) . '">' . h($label) . $count . '</a>';

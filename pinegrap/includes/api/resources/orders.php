@@ -1615,6 +1615,16 @@ function api_orders_ship($params) {
 
 	$detail += $notice;
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_ship.php');
+
+	$proof_refusal = pg_order_proof_ship_check($id, array($request))['refusal'];
+
+	if ($proof_refusal !== '') {
+
+		api_fail(409, 'proof_not_approved', $proof_refusal);
+
+	}
+
 	api_dry_run_stop('updated', 'shipment', $detail);
 
 	// One shipment of an order at a time: an import reads the address's numbers
@@ -1678,6 +1688,13 @@ function api_orders_ship($params) {
 	}
 
 	pg_order_ship_mark_unlock($id);
+
+	// A version was sent while the lock was waited for.
+	if (is_array($outcome) && (($outcome['code'] ?? '') === 'proof_waits')) {
+
+		api_fail(409, 'proof_not_approved', (string)$outcome['message']);
+
+	}
 
 	if (!is_array($outcome) || !isset($outcome['status']) || ($outcome['status'] !== 'success')) {
 
@@ -2881,6 +2898,7 @@ function api_order_label_refusal($result) {
 		'busy'          => array(409, 'label_busy'),
 		'no_driver'     => array(409, 'no_label_service'),
 		'not_packed'    => array(409, 'pack_not_checked'),
+		'proof_waits'   => array(409, 'proof_not_approved'),
 		'cod_not_collected' => array(409, 'cod_not_collected'),
 		'refunded_before_sending' => array(409, 'refunded_before_sending')
 	);

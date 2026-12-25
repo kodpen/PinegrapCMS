@@ -6866,7 +6866,7 @@ function ws_change_write_order($viewer, $action, $record, $values)
         )));
 
         if (!is_array($outcome) || (($outcome['status'] ?? '') !== 'success')) {
-            return array('ok' => false, 'error' => lang('The tracking numbers could not be saved.'), 'id' => 0);
+            return array('ok' => false, 'error' => (($outcome['code'] ?? '') === 'proof_waits') ? (string) $outcome['message'] : lang('The tracking numbers could not be saved.'), 'id' => 0);
         }
 
         $kept = ws_change_order_tracking_kept((array) ($record['__tracking_numbers'] ?? array()), (array) $values['tracking_numbers'], ws_change_order_tracking($record['id']));

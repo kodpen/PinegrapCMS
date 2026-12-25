@@ -97,8 +97,8 @@ if ($request !== '') {
         $ship_to_id = (isset($_POST['ship_to']) && is_string($_POST['ship_to']) && ctype_digit($_POST['ship_to'])) ? (int) $_POST['ship_to'] : 0;
         $address = pg_pack_address($ship_to_id);
 
-        if (!$address) {
-            pack_json(array('ok' => false, 'message' => lang('This address can no longer be packed: its order was cancelled or changed.')), 404);
+        if (!$address || ($address['held'] !== '')) {
+            pack_json(array('ok' => false, 'message' => $address ? $address['held'] : lang('This address can no longer be packed: its order was cancelled or changed.')), $address ? 409 : 404);
         }
 
         $result = pg_pack_scan($address, $code, (int) $user['id'], (isset($_POST['drawn']) && is_string($_POST['drawn'])) ? $_POST['drawn'] : null);
@@ -135,8 +135,8 @@ if ($request !== '') {
         $ship_to_id = (isset($_POST['ship_to']) && is_string($_POST['ship_to']) && ctype_digit($_POST['ship_to'])) ? (int) $_POST['ship_to'] : 0;
         $address = pg_pack_address($ship_to_id);
 
-        if (!$address) {
-            pack_json(array('ok' => false, 'message' => lang('This address can no longer be packed: its order was cancelled or changed.')), 404);
+        if (!$address || ($address['held'] !== '')) {
+            pack_json(array('ok' => false, 'message' => $address ? $address['held'] : lang('This address can no longer be packed: its order was cancelled or changed.')), $address ? 409 : 404);
         }
 
         // "Finish the pack": the scans are kept, the missing units scanned;
@@ -310,8 +310,8 @@ $recipient = ($address && ($address['recipient'] !== ''))
     ? '<p class="pg-pack-recipient pg-title-section text-break">' . pg_rtl_isolate(h($address['recipient'])) . '</p>'
     : '';
 
-if ($ship_to_id > 0 && !$address) {
-    $body = '<div class="pg-card pg-look-pad"><p class="pg-text-2">' . h(lang('This address can no longer be packed: its order was cancelled or changed.')) . '</p>
+if ($ship_to_id > 0 && (!$address || ($address['held'] !== ''))) {
+    $body = '<div class="pg-card pg-look-pad"><p class="pg-text-2">' . h($address ? $address['held'] : lang('This address can no longer be packed: its order was cancelled or changed.')) . '</p>
         <a class="pg-button pg-button-fill" href="pack.php">' . h(lang('Next order')) . '</a></div>';
 } elseif ($address) {
     $pack = pg_pack_read($address);

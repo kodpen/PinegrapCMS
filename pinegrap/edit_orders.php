@@ -635,7 +635,7 @@ if (!empty($_POST['orders'])) {
 
             $bulk_marked = 0;
             // The orders left as they are, by reason, each by its number.
-            $bulk_left = array('cancelled' => array(), 'incomplete' => array(), 'no_address' => array(), 'shipped' => array(), 'shipped_in_full' => array(), 'busy' => array(), 'gone' => array(), 'failed' => array());
+            $bulk_left = array('cancelled' => array(), 'incomplete' => array(), 'no_address' => array(), 'shipped' => array(), 'shipped_in_full' => array(), 'proof' => array(), 'busy' => array(), 'gone' => array(), 'failed' => array());
             $today = date('Y-m-d');
 
             foreach ($_POST['orders'] as $order_id) {
@@ -696,7 +696,7 @@ if (!empty($_POST['orders'])) {
                 if (is_array($outcome) && (($outcome['status'] ?? '') === 'success')) {
                     $bulk_marked++;
                 } else {
-                    $bulk_left['failed'][] = pg_order_log_number($bulk_order);
+                    $bulk_left[(($outcome['code'] ?? '') === 'proof_waits') ? 'proof' : 'failed'][] = pg_order_log_number($bulk_order);
                 }
             }
 
