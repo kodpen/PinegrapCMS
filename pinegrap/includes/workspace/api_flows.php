@@ -1565,6 +1565,7 @@ function ws_api_flow_choices_schema()
 
 // The lists of the owner's canvas, cut to their rights as the panel cuts
 // them: the channels, forms and counts they read, the records they change.
+// The forms and contact groups are named by the application's scopes.
 function ws_api_flow_choices_get($params)
 {
     $viewer = ws_api_viewer();
@@ -1575,7 +1576,7 @@ function ws_api_flow_choices_get($params)
         return ws_flow_js_config($viewer, 'flows');
     });
 
-    api_ok(ws_flow_choices_part(ws_flow_choices($config, array_keys(ws_flow_kinds())),
+    api_ok(ws_flow_choices_part(ws_flow_choices($config, array_keys(ws_flow_kinds()), ws_change_reader_scopes()),
         (string) ($params['part'] ?? ''), (string) ($params['event'] ?? ''), (string) ($params['type'] ?? '')));
 }
 

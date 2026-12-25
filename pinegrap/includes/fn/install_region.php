@@ -476,6 +476,14 @@ function pg_install_region_zone_taxes($zone, $say)
     return $taxes;
 }
 
+// Whether a new site in this country starts with prices that hold their tax
+// (the setting of includes/fn/tax_inside.php): everywhere but in the countries
+// listed here, where a price is stated without its sales tax. Pure.
+function pg_install_prices_include_tax($country)
+{
+    return !in_array(strtoupper((string) $country), array('US', 'CA'), true);
+}
+
 // The statements that write a region's data into a database loaded from the
 // baseline, its names in the given language.
 function pg_install_region_statements($data, $language)
@@ -600,6 +608,10 @@ function pg_install_region_statements($data, $language)
 
             $statements[] = 'INSERT INTO excluded_transit_dates (shipping_method_id, date) VALUES ' . implode(', ', $dates);
         }
+    }
+
+    if (pg_install_prices_include_tax($data['country'])) {
+        $statements[] = "INSERT INTO config_text (name, value) VALUES ('ecommerce_prices_include_tax', '1') ON DUPLICATE KEY UPDATE value = VALUES(value)";
     }
 
     $set = array();

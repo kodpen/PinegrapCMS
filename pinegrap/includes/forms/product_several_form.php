@@ -44,7 +44,7 @@ function pg_product_several_option_html($option, $ticked)
 function pg_product_several_fields_html($attributes, $selected)
 {
     $selected = array_map('intval', (array) $selected);
-    $marked = array_filter(array_intersect_key((array) $attributes, array_flip(pg_product_attribute_several_ids())), function ($attribute) {
+    $marked = array_filter(array_intersect_key((array) $attributes, array_flip(pg_product_attribute_marked_ids())), function ($attribute) {
         return !empty($attribute['options']);
     });
     $output = '';

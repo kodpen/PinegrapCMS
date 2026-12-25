@@ -378,8 +378,8 @@ function pg_sw_entity_value($spec, $row, $ctx = array())
             return ($value === null || $value === '') ? '' : (string)max(0, (int)$value);
         case 'money':
             if ((int)$value <= 0) return '';
-            // An order kept in another currency: its own amounts, never converted.
-            if (pg_sw_entity_money_in_order($row)) return pg_order_money($row, (int)$value);
+            // An order's own amounts, never converted.
+            if (pg_sw_entity_money_in_order($row)) return pg_order_money($row, (int)$value, isset($ctx['order_symbol']) ? (string)$ctx['order_symbol'] : '');
             // A product's price in the visitor's market, in its currency already.
             if (($column === 'product_price') && isset($row['product_price_market'])) {
                 return pg_shown_money_text((int)$row['product_price_market'], array_key_exists('currency_symbol', $ctx) ? $ctx['currency_symbol'] : null);
@@ -414,16 +414,13 @@ function pg_sw_entity_value($spec, $row, $ctx = array())
     return '';
 }
 
-// Whether $row (an order, or an order line pg_sw_entity_order_line_event()
-// gave its order's charged_currency) prints its amounts as they are kept
-// (pg_order_money()): in another currency than the base, or read by a visitor
-// in a market. Any other order in base, and any catalog row, keeps the
-// visitor's currency.
+// Whether $row is an order, or an order line pg_sw_entity_order_line_event()
+// gave its order's charged_currency: its amounts print as they are kept
+// (pg_order_money()), whatever currency the visitor picked. A catalog row
+// keeps the visitor's currency.
 function pg_sw_entity_money_in_order($row)
 {
-    if (!is_array($row) || !isset($row['charged_currency']) || !function_exists('pg_order_display_for')) return false;
-
-    return pg_order_prints_as_kept($row, defined('BASE_CURRENCY_CODE') ? (string)BASE_CURRENCY_CODE : '', pg_market_pricing());
+    return is_array($row) && isset($row['charged_currency']) && function_exists('pg_order_money');
 }
 
 // Every allow-listed value of an entity's $row: token => plain text, not
@@ -582,10 +579,6 @@ function pg_sw_entity_order_read($id)
         $columns[$spec[0]] = true;
     }
 
-    // The currency the order's amounts are kept in (pg_sw_entity_money_in_order()).
-    $columns['charged_currency'] = true;
-    $columns['market_id'] = true;
-
     $select = array();
     foreach (array_keys($columns) as $column) {
         $select[] = pg_schema_has('orders', $column) ? $column : 'NULL AS ' . $column;
@@ -593,6 +586,12 @@ function pg_sw_entity_order_read($id)
 
     $row = db_item("SELECT " . implode(', ', $select) . " FROM orders WHERE id = '" . $id . "' LIMIT 1");
     if (!is_array($row)) return null;
+
+    // The currency the order's amounts are kept in, which the currency code
+    // beside them names too: orders.currency_code is the one the buyer had
+    // picked at the checkout.
+    $row = pg_order_kept_in($id) + $row;
+    $row['currency_code'] = pg_order_amount_currency($row, defined('BASE_CURRENCY_CODE') ? (string)BASE_CURRENCY_CODE : '');
 
     // Only a cancellation writes a refund status: a refund or a return of an
     // order that stands is told by the money that came back.
@@ -649,7 +648,7 @@ function pg_sw_entity_order_tax_exempt($tax_exempt, $vat_columns, $exempt_offere
 function pg_sw_entity_order_line_event($row)
 {
     $order_id = isset($row['order_id']) ? (int)$row['order_id'] : 0;
-    if ($order_id > 0 && function_exists('pg_order_charged_ready') && pg_order_charged_ready()) {
+    if ($order_id > 0 && function_exists('pg_order_kept_in')) {
         $row = pg_order_kept_in($order_id) + $row;
     }
 

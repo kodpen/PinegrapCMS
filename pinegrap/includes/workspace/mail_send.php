@@ -1208,6 +1208,8 @@ function ws_mail_send_answer($viewer, $check, $writer, $now)
     db("UPDATE ws_mail_conversations SET last_out_at = '" . (int) $now . "', status = 'waiting', closed_at = 0,
             first_reply_at = IF(first_reply_at = 0, '" . (int) $now . "', first_reply_at), updated_at = '" . (int) $now . "'
         WHERE id = '" . $conversation_id . "'");
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
+    pg_support_request_address_follow($conversation_id);
     ws_mail_notice_answered($conversation);
 
     $item = db_item("SELECT * FROM ws_mail_items WHERE id = '" . $item_id . "'");

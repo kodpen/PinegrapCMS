@@ -24,9 +24,11 @@ module: user_held, user_left_behind
 - `ws_flows_naming()` (`includes/workspace/flow_people.php`): running flows of others whose version in use gives the person a task (or falls back on them), an approval, a notification or a digest, or puts them in a lead's channel. The boxes' keys are those of `ws_flow_template_setting_keys()`.
 - Not named: a draft, a paused flow, an older version, a role, a department, a variable. Architect (2026-12-25): a flow is never taken over; its owner changes it.
 
+## How is the work handed over?
+- "Hand over the work" gives the open tasks and the visits to one colleague: `user-hand-over.md`. Both questions end with a link to it (`hand_over` of `pg_user_held_ways()`).
+
 ## What is not covered?
 - The users list's Delete Selected names these counts in its notice after the deletion, without links; there is no bulk disable.
-- Handing the work over in one step is issue #20613's second half.
 
 Tests: `tests/user_held_test.php`, `tests/user_left_behind_test.php`.
 
