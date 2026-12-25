@@ -7,8 +7,8 @@
  * Money received from an account and money given to one take a number from
  * the document series (erp_next_number()), each kind from a series of its
  * own, inside the transaction that writes the movement. A transfer, an
- * expense's payment and a reversal are movements of a till and no documents
- * of the store's, so they take none. A receipt written before the columns
+ * expense's payment, a reversal and the row that sends a bounced cheque back
+ * are movements of a till and no documents of the store's, so they take none. A receipt written before the columns
  * were there has no number and is named by its id.
  *
  * @author      Erdal Güral (Kodpen)

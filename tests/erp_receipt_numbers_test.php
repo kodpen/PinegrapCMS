@@ -179,12 +179,13 @@ $out[] = receipt("2026-03-02");');
 	pg_assert_same(array('PGFR collection 2026' => 2), $run['counters'], 'a refused day opens no counter');
 }
 
-// A transfer and a reversal are movements of a till and no documents.
+// A transfer, a reversal and a cheque sent back are movements of a till and no documents.
 function test_erp_receipt_numbers_only_receipts_and_payments_take_one()
 {
 	$run = erp_receipt_numbers_test_run('receipt("2026-03-01");
 $moved = erp_post_transfer(array("from_id" => 1, "to_id" => 2, "amount" => 1000, "doc_date" => "2026-03-01"));
 $cancelled = erp_receipt_cancel(1, "Entered twice");
+receipt("2026-03-02", array("direction" => "payment", "payment_method" => "cheque", "undoes_receipt" => true, "allow_below_zero" => true));
 $out = array($moved["error"], $cancelled["error"]);');
 
 	if ($run === null) {
@@ -198,9 +199,10 @@ $out = array($moved["error"], $cancelled["error"]);');
 	}
 
 	pg_assert_same(array('', ''), $run['out'] ?? json_encode($run));
-	pg_assert_same(array('collection PGFR2026000000001', 'transfer ', 'transfer ', 'cancel '), $types, 'and a cancelled receipt keeps its number');
+	pg_assert_same(array('collection PGFR2026000000001', 'transfer ', 'transfer ', 'cancel ', 'payment '), $types, 'and a cancelled receipt keeps its number');
 	pg_assert_contains('PGFR2026000000001', $run['rows'][3]['description'], 'its reversal names it');
-	pg_assert_same(array('PGFR collection 2026' => 1), $run['counters']);
+	pg_assert_same(array('PGFR collection 2026' => 1), $run['counters'], 'and none of them spends one');
+	pg_assert_contains("'undoes_receipt' => (\$step === 'bounce')", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/cheques.php'), 'a cheque passed on is a payment and takes one');
 }
 
 function test_erp_receipt_numbers_follow_the_sites_style_and_year()
@@ -277,7 +279,7 @@ function test_erp_receipt_numbers_are_taken_in_one_place()
 	$takes = array();
 
 	foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR . '/includes', FilesystemIterator::SKIP_DOTS)) as $file) {
-		if (($file->getExtension() === 'php') && (strpos((string) file_get_contents($file->getPathname()), '= erp_receipt_number_take(') !== false)) {
+		if (($file->getExtension() === 'php') && (strpos((string) file_get_contents($file->getPathname()), 'erp_receipt_number_take($doc_kind, $doc_date)') !== false)) {
 			$takes[] = $file->getFilename();
 		}
 	}

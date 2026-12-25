@@ -5,9 +5,10 @@ description: "A receipt and a payment take a number from the document series (PG
 
 ## Which till movements take a number? (#20584)
 - Owner (2026-12-25, poll 515): a receipt recorded in a till takes a number from the document series, so the paper a customer holds has a number the books know.
-- Money received from an account (`doc_type = 'collection'`) and money given to one (`'payment'`), whoever wrote it: every row of `erp_post_receipt()`. Typed, automatic and its refund, counter sale, Payment Received for many orders, a bank statement line, the API, a cheque taken, given, passed on or bounced.
+- Money received from an account (`doc_type = 'collection'`) and money given to one (`'payment'`), whoever wrote it: every row of `erp_post_receipt()`. Typed, automatic and its refund, counter sale, Payment Received for many orders, a bank statement line, the API, a cheque taken, given or passed on.
 - None: a transfer between tills (a cheque collected or paid is one), an expense's payment (its document is the supplier's), a reversal (`'cancel'`). A till's opening figure is a column, not a movement.
 - A cancelled receipt keeps its number. One from before the step has none, is called "#12" (`erp_receipt_name()`), and no step fills it in.
+- Architect (2026-12-25): a bounced cheque's row gets none (`undoes_receipt`). It undoes a collection and pays nobody; a numbered payment receipt would say the customer was paid. The collection it undoes keeps its number.
 
 ## Which series?
 - The invoice series + `R` (received) or `G` (given), or `ERP_RECEIPT_SERIES` / `ERP_PAYMENT_SERIES` in `config.php` (`erp_receipt_series()`). An invoice series of 10 letters from before the bound is cut to 9: money is recorded whatever the series is called.
@@ -29,7 +30,7 @@ description: "A receipt and a payment take a number from the document series (PG
 - API and MCP: `number` on a receipt and as a filter of `GET /erp/receipts`; the two receipt webhooks and the flow's start values.
 
 ## What can the printed receipt build on?
-- `erp_receipt($id)` returns `full_number`, empty for an old one: its paper then says the date and the way of paying. `reversal_id` above 0: the paper keeps the number and says cancelled.
+- `erp_receipt($id)` returns `full_number`, empty for an old one: its paper then says the date and the way of paying. `reversal_id` above 0: the paper keeps the number and says cancelled. A bounced cheque's paper says the cheque was returned unpaid, with the date.
 
 Tests: `tests/erp_receipt_numbers_test.php`.
 

@@ -974,6 +974,7 @@ function erp_cheque_step($id, $step, $options, $user_id)
             'exchange_rate_date' => $rate['rate_date'],
             'exchange_rate_source' => $rate['source'],
             'payment_method' => ((string) $cheque['kind'] === 'cheque') ? 'cheque' : 'other',
+            'undoes_receipt' => ($step === 'bounce'),
             'description' => mb_substr((($step === 'endorse')
                 ? lang(array('string' => '{var:1} passed on', 'vars' => $name))
                 : lang(array('string' => '{var:1} bounced', 'vars' => $name))) . (($reason !== '') ? ': ' . $reason : ''), 0, 255),

@@ -70,8 +70,8 @@ function test_erp_movement_words_name_a_numbered_receipt_by_its_number()
 	pg_assert_contains('PGFR2026000000007', $text);
 	pg_assert_same(false, strpos($text, '#12'), 'and not by its id');
 
-	$bounced = erp_movement_words_test_row(2, 'payment', 20, 'typed by staff', 'debit', 'payment') + array('full_number' => 'PGFG2026000000003');
-	pg_assert_contains('PGFG2026000000003 · ', erp_outsider_movement_text($bounced, $facts), 'a cheque sent back keeps its payment\'s number');
+	$passed_on = erp_movement_words_test_row(2, 'payment', 21, 'typed by staff', 'debit', 'payment') + array('full_number' => 'PGFG2026000000003');
+	pg_assert_contains('PGFG2026000000003 · ', erp_outsider_movement_text($passed_on, $facts), 'a note passed on keeps its payment\'s number');
 }
 
 function test_erp_movement_words_without_the_document_are_plain()

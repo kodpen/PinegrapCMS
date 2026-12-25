@@ -568,7 +568,9 @@ function erp_receipt_account_row_refusal($account)
  *                     invoice_id to close that invoice with this money (never
  *                     more than it is short of); rounded_from is the amount
  *                     rounded cash stands for (erp_cash_rounding_exact(), found
- *                     by itself for the invoice named); allow_below_zero lets a
+ *                     by itself for the invoice named); undoes_receipt marks
+ *                     the row that sends a bounced cheque back, which pays
+ *                     nobody and takes no number; allow_below_zero lets a
  *                     payment take a cash till below zero, and
  *                     allow_inactive_till lets it use a till taken off, and
  *                     allow_future_date lets it carry a date after today, for
@@ -904,7 +906,7 @@ function erp_post_receipt($data)
     // counts this order's money under the account's lock.
     if (!erp_lock_rows('erp_cash_accounts', array($cash_account_id))
         || !erp_lock_rows('erp_invoices', array($invoice_id))
-        || (($numbered = erp_receipt_number_take($doc_kind, $doc_date)) === false)
+        || (($numbered = empty($data['undoes_receipt']) ? erp_receipt_number_take($doc_kind, $doc_date) : array()) === false)
         || !erp_lock_rows('erp_accounts', array($account_id))) {
         $error = erp_db_error();
         erp_tx_rollback();
