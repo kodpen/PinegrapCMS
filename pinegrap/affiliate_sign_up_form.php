@@ -20,6 +20,7 @@
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_answer.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_address_changed.php');
 
 // With the program switched off nobody applies: the form would approve an
 // affiliate or ask the staff to, and mail a welcome to a program that pays
@@ -397,6 +398,9 @@ if (!isset($_POST['submit'])) {
         // announce the join
         pg_audience_door_join($contact_id, (int) AFFILIATE_CONTACT_GROUP_ID);
 
+        // Read before the write, which takes the proof away.
+        $address_proven = pg_email_account_proven((int) $user_id);
+
         // A pending reset or set password link went to the old address: a
         // new address ends it, so the old mailbox cannot set the password,
         // and the new address is not proven yet. The fragment compares with
@@ -415,6 +419,7 @@ if (!isset($_POST['submit'])) {
         $result = db_q($query, array((string) $liveform->get_field_value('email_address'), (string) $contact_id, (string) $user_id, (string) $user_id)) or output_error('Query failed.');
 
         pg_email_move_bookings((int) $user_id, $current_user_email, $liveform->get_field_value('email_address'));
+        pg_account_address_changed((int) $user_id, $current_user_email, $liveform->get_field_value('email_address'), $address_proven);
         
         // if there is a group offer and the affiliate has been approved, then determine if we need to add a key code for group offer for this affiliate
         if ((AFFILIATE_GROUP_OFFER_ID != 0) && ($affiliate_approved == 1)) {

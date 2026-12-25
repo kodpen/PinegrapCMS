@@ -18,4 +18,4 @@ description: A pending password reset or set password link (user.token) is clear
 
 ## How does the staff UPDATE tell a new address?
 - `pg_user_reset_link_clear_sql($new_email)` sets `token` and `token_timestamp` with `IF(BINARY user_email = BINARY '<new>', kept, cleared)`; MySQL assigns left to right, so `user_email` is still the stored one there. Byte for byte, because the column's collation folds case and accents.
-- The same fragment sets `user_email_verified_at` back to 0 on a new address, once the column exists ([[account-email-proven]]); a second argument true/false says whether it is there (tests), null probes the schema.
+- The same fragment sets `user_email_verified_at` back to 0 on a new address, once the column exists ([[account-email-proven]]); letter case alone keeps it, though it clears the link; a second argument true/false says whether it is there (tests), null probes the schema.

@@ -463,7 +463,8 @@ function pg_user_new_account_mail($user_id, $fields)
  * left as stored. The "Account enabled" switch is written only when
  * account_enabled_drawn is set and pg_user_form_may_disable() allows it;
  * an account switched off loses its remembered devices. A new e-mail address
- * goes to the account's coming bookings as well. The access records
+ * goes to the account's coming bookings as well, the old one is told and the
+ * account's sessions end (pg_account_address_changed()). The access records
  * are replaced unless $save_access is false (the API, whose fields carry no
  * folder or item boxes). The caller has checked that the editor reaches the account,
  * the role (pg_user_role_writable()) and the username and e-mail address
@@ -556,6 +557,10 @@ function pg_user_update($user_id, $fields, $editor, $save_access = true)
     // old one (pg_user_reset_link_clear_sql()).
     $audit_before = pg_audit_fetch('user', $user_id);
 
+    // Read before the write, which takes the proof away.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_address_changed.php');
+    $address_proven = pg_email_account_proven($user_id);
+
     // In the team before the save: an account the save takes out of it
     // (disabled, or a role without the Workspace) passes on the channels it
     // owns afterwards.
@@ -592,8 +597,8 @@ function pg_user_update($user_id, $fields, $editor, $save_access = true)
     pg_audit_record('update', 'user', $user_id, $audit_before);
 
     // The account's coming bookings are mailed at its new address.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
     pg_email_move_bookings($user_id, $stored['user_email'], $fields['email'] ?? '');
+    pg_account_address_changed($user_id, $stored['user_email'], $fields['email'] ?? '', $address_proven);
 
     if ($was_in_team && !pg_user_ws_in_team($user_id)) {
         ws_channels_user_left_team($user_id, (int) $editor['id']);

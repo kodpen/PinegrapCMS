@@ -19,6 +19,7 @@
 include('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_moved.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/account_address_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_preference_lists.php');
 
 // if user has not yet completed form
@@ -289,6 +290,7 @@ if (!$_POST) {
             array((string) $contact_id, (string) $user_id))) or output_error('Query failed.');
         
         pg_email_move_bookings((int) $user_id, $current_email_address, $liveform->get_field_value('email_address'));
+        pg_account_address_changed((int) $user_id, $current_email_address, $liveform->get_field_value('email_address'), $address_proven);
 
         // if username was changed
         if ($sql_update_username) {
