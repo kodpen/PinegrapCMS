@@ -2612,7 +2612,9 @@ function ws_refs_resolve($viewer, $tokens)
         }
     }
 
-    return $out;
+    // An application is told a record's name with the scope that reads such
+    // a record (change_scopes.php).
+    return isset($viewer['record_scopes']) ? ws_change_scoped_refs($out, $viewer['record_scopes']) : $out;
 }
 
 /**
@@ -3163,6 +3165,7 @@ function ws_record_refs($viewer, $type, $id, $limit = 20)
 
         $channels = array();
         $senders = ws_record_ref_senders($messages);
+        $messages = ws_rows_as_read($viewer, $messages);
 
         foreach ($messages as $message) {
             $channel_id = (int) $message['channel_id'];

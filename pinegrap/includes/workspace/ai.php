@@ -4221,6 +4221,8 @@ function ws_ai_channel_context($viewer, $channel, $limit = 40, $per = 800, $budg
         WHERE channel_id = '" . (int) $channel['id'] . "' AND kind IN ('decision', 'note') AND deleted_at = 0
         ORDER BY marked_at DESC, id DESC
         LIMIT " . $decided_limit);
+    $rows = ws_rows_as_read($viewer, $rows);
+    $decided = ws_rows_as_read($viewer, $decided);
 
     $tokens = ws_tokens((string) $channel['summary']);
 

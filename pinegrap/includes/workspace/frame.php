@@ -682,6 +682,27 @@ function ws_mail_box_settings($box)
 // ── From refs.php ───────────────────────────────────────────────────────
 
 /**
+ * Message rows as this reader is given their words. A person reads them as
+ * they stand; for an application (ws_viewer_scoped()) the decision of a
+ * change to a record goes by its scopes. Taken before the tags of the rows
+ * are resolved.
+ *
+ * @param array   $viewer
+ * @param array[] $rows   ws_messages rows, or parts of them with their id
+ * @return array[]
+ */
+function ws_rows_as_read($viewer, $rows)
+{
+    if (!isset($viewer['record_scopes'])) {
+        return $rows;
+    }
+
+    return array_map(function ($row) use ($viewer) {
+        return ws_change_scoped_row($viewer, $row);
+    }, (array) $rows);
+}
+
+/**
  * The reader: their workspace rights plus the rights of the other modules a
  * tag can point into. Built from a validate_user() array (booleans), a
  * pg_load_user_row() array or an API owner ('yes' / '1' strings) alike.

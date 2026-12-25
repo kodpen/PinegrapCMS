@@ -658,7 +658,7 @@ function ws_api_claude_request_present($viewer, $row)
     // A request written as a reply (to one of Claude's answers, say): the
     // message it answers.
     $parent = ($message && ((int) $message['parent_id'] > 0)) ? ws_message($message['parent_id']) : null;
-    $parent = ($parent && ((int) $parent['deleted_at'] === 0)) ? $parent : null;
+    $parent = ($parent && ((int) $parent['deleted_at'] === 0)) ? ws_rows_as_read($viewer, array($parent))[0] : null;
 
     // A request written in a note (4.110): the line that asked, and the note
     // as it is now, figures worked out, as the context.
@@ -871,7 +871,7 @@ function ws_api_claude_task_present($row)
     }
 
     // A disabled account stands for nobody: nothing of the task is read.
-    $asker = pg_user_id_is_disabled((int) $row['requested_by']) ? null : ws_change_viewer_for_id((int) $row['requested_by']);
+    $asker = pg_user_id_is_disabled((int) $row['requested_by']) ? null : ws_api_reader(ws_change_viewer_for_id((int) $row['requested_by']));
     $context = $asker ? ws_task_delegation_context($asker, $row) : null;
 
     if (!$context) {
@@ -1200,7 +1200,7 @@ function ws_api_claude_brief($params)
         api_ok(array('request_id' => (int) $row['id'], 'text' => $briefing['text']));
     }
 
-    $asker = ws_ai_viewer((int) $row['requested_by']);
+    $asker = ws_api_reader(ws_ai_viewer((int) $row['requested_by']));
 
     if (!$asker) {
         api_fail(409, 'closed', lang('The person who asked is no longer a member of the workspace.'));
@@ -1238,7 +1238,7 @@ function ws_api_claude_talk($params)
         api_fail_not_found(lang('Request'));
     }
 
-    $asker = ws_ai_viewer((int) $row['requested_by']);
+    $asker = ws_api_reader(ws_ai_viewer((int) $row['requested_by']));
 
     if (($refused === 'closed') || !ws_talk_asker_reads($asker, $channel)) {
         api_fail(409, 'closed', lang('The request can no longer read the talk it was asked in.'));
@@ -1268,7 +1268,7 @@ function ws_api_claude_talk_card($params)
         api_fail_not_found(lang('Request'));
     }
 
-    $asker = ws_ai_viewer((int) $row['requested_by']);
+    $asker = ws_api_reader(ws_ai_viewer((int) $row['requested_by']));
 
     if (($refused === 'closed') || !ws_talk_asker_reads($asker, $channel)) {
         api_fail(409, 'closed', lang('The request can no longer read the talk it was asked in.'));
@@ -2682,7 +2682,7 @@ function ws_api_assistant_channel_reader($id)
     $channel = ws_channel((int) $id);
 
     $viewer = ($channel && ws_api_is_claude() && ws_claude_channel_allowed($channel) && !ws_app_reads_channel($owner, $channel))
-        ? ws_claude_channel_asker($channel)
+        ? ws_api_reader(ws_claude_channel_asker($channel))
         : null;
 
     if (!$viewer) {
@@ -2711,7 +2711,9 @@ function ws_api_channel_context($params)
     $parent = ws_channel_is_thread($channel) ? ws_thread_parent_channel($channel) : null;
     $thread_row = $parent ? ws_thread($channel['id']) : null;
     $about = $thread_row ? ws_message((int) $thread_row['message_id']) : null;
-    $about = ($about && ((int) $about['deleted_at'] === 0)) ? $about : null;
+    $about = ($about && ((int) $about['deleted_at'] === 0)) ? ws_rows_as_read($viewer, array($about))[0] : null;
+    $rows = ws_rows_as_read($viewer, $rows);
+    $decided = ws_rows_as_read($viewer, $decided);
 
     $tokens = ws_tokens((string) $channel['summary']);
 

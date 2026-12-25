@@ -8,7 +8,9 @@
  * An application reads the name of a record, in its proposal's answer, on
  * the card, in the decision and in the undo, only with the scope that reads
  * that kind of record; without it, it reads the kind and the number. The
- * proposal itself is taken either way.
+ * proposal itself is taken either way. The same list names the records
+ * tagged in any text an application is given: its reader carries its scopes
+ * (ws_viewer_scoped()), which ws_refs_resolve() goes by.
  *
  * What a person reads is not decided here (change_names.php).
  *
@@ -85,6 +87,7 @@ function ws_change_named_kinds()
         // The site.
         'form_page'         => array('scope' => 'forms:read', 'label' => lang('Form')),
         'form_field'        => array('scope' => 'forms:read', 'label' => lang('Field')),
+        'comment'           => array('scope' => 'comments:read', 'label' => lang('Comment')),
         'folder'            => array('scope' => 'pages:read', 'label' => lang('Folder')),
         'menu'              => array('scope' => 'pages:read', 'label' => lang('Menu')),
         'menu_item'         => array('scope' => 'pages:read', 'label' => lang('Menu item')),
@@ -258,6 +261,42 @@ function ws_change_kinds_all_read($scopes)
 }
 
 /**
+ * A reader whose texts name a record only with the scope that reads it: the
+ * tags ws_refs_resolve() gives them, and the decision of a change
+ * (ws_rows_as_read()). What they may open stays their own right.
+ *
+ * @param array|null    $viewer
+ * @param string[]|null $scopes null for a person, who reads by their rights
+ * @return array|null
+ */
+function ws_viewer_scoped($viewer, $scopes)
+{
+    if (!is_array($viewer)) {
+        return $viewer;
+    }
+
+    unset($viewer['record_scopes']);
+
+    return ws_change_kinds_all_read($scopes) ? $viewer : array('record_scopes' => array_values($scopes)) + $viewer;
+}
+
+/**
+ * The reader behind an application a text is sent to (a webhook), by the
+ * scopes it was granted.
+ *
+ * @param array|null $viewer its owner
+ * @param array      $app    api_apps row with its scopes
+ * @return array|null
+ */
+function ws_viewer_of_app($viewer, $app)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+    $granted = json_decode((string) ($app['scopes'] ?? ''), true);
+
+    return ws_viewer_scoped($viewer, api_scopes_expand(is_array($granted) ? $granted : array()));
+}
+
+/**
  * A record by its kind and number.
  *
  * @param string $kind
@@ -406,7 +445,8 @@ function ws_change_scoped_refs($refs, $scopes)
         }
 
         $words = ws_change_kind_numbered($kind, (int) $ref['id']);
-        $refs[$key] = array('label' => $words, 'plain' => $words) + $ref;
+        // Its detail, its state and its address may tell of it as well.
+        $refs[$key] = array_diff_key(array('label' => $words, 'plain' => $words, 'url' => '', 'meta' => '', 'status' => '') + $ref, array('end' => 1, 'tone' => 1));
     }
 
     return $refs;
@@ -577,6 +617,25 @@ function ws_change_scoped_flow($row, $items, $scopes)
 }
 
 /**
+ * The decision itself where the message is the copy a discussion's decision
+ * has in its channel.
+ *
+ * @param array $message ws_messages
+ * @return array
+ */
+function ws_change_told_source($message)
+{
+    if (((int) $message['parent_id'] !== 0) || !ws_threads_ready()) {
+        return $message;
+    }
+
+    $source = (int) db_value("SELECT thread_message_id FROM ws_thread_copies WHERE channel_message_id = '" . (int) $message['id'] . "'");
+    $source = ($source > 0) ? ws_message($source) : null;
+
+    return is_array($source) ? $source : $message;
+}
+
+/**
  * The change a locked decision tells of, and whether it tells of its undo;
  * null for any other message. The copy a discussion's decision has in its
  * channel tells of the same change.
@@ -590,15 +649,7 @@ function ws_change_told_by($message)
         return null;
     }
 
-    if (((int) $message['parent_id'] === 0) && ws_threads_ready()) {
-        $source = (int) db_value("SELECT thread_message_id FROM ws_thread_copies WHERE channel_message_id = '" . (int) $message['id'] . "'");
-        $message = ($source > 0) ? ws_message($source) : $message;
-    }
-
-    if (!is_array($message)) {
-        return null;
-    }
-
+    $message = ws_change_told_source($message);
     $change = db_item("SELECT * FROM ws_ai_changes WHERE decision_message_id = '" . (int) $message['id'] . "' LIMIT 1");
 
     if (is_array($change) && $change) {
@@ -614,6 +665,154 @@ function ws_change_told_by($message)
         ORDER BY ABS(CAST(undone_at AS SIGNED) - " . (int) $message['created_at'] . "), id LIMIT 1");
 
     return (is_array($change) && $change) ? array('change' => $change, 'undone' => true) : null;
+}
+
+/**
+ * The changes a locked decision tells of that no proposal is linked to, as
+ * rows of ws_ai_changes: a record a person saved or made in the record
+ * drawer (quick_edit.php), found by who wrote it, where and when, and the
+ * change of a scheduled action, found by its run. null for a decision that
+ * tells of none: an approval's, a call of an MCP server's tool, or one the
+ * person wrote.
+ *
+ * @param array $message ws_messages, a discussion's own rather than its copy
+ * @return array|null rows (empty where the change can no longer be found),
+ *                    scheduled (the action's name, null for the drawer)
+ */
+function ws_change_told_beside($message)
+{
+    if (((string) $message['kind'] !== 'decision') || empty($message['locked'])
+        || (function_exists('ws_approvals_ready') && ws_approvals_ready()
+            && ((int) db_value("SELECT COUNT(*) FROM ws_approvals WHERE result_message_id = '" . (int) $message['id'] . "'") > 0))) {
+        return null;
+    }
+
+    $at = (int) $message['created_at'];
+    $types = ws_change_types();
+
+    // The drawer starts its sentence with the record's tag.
+    if (preg_match('/^<#([a-z_]+):(\d+)>/', (string) $message['body'], $tag)) {
+        $rows = array_values(array_filter((array) db_items("SELECT * FROM ws_ai_changes
+            WHERE request_id = 0 AND message_id = 0 AND channel_id = '" . (int) $message['channel_id'] . "'
+                AND requested_by = '" . (int) $message['sender_id'] . "' AND record_id = '" . (int) $tag[2] . "'
+                AND decided_at BETWEEN '" . ($at - 60) . "' AND '" . $at . "'
+            ORDER BY id DESC LIMIT 20"), function ($row) use ($types, $tag) {
+            return (string) ($types[(string) $row['record_type']]['tag'] ?? '') === $tag[1];
+        }));
+
+        if ($rows) {
+            return array('rows' => $rows, 'scheduled' => null);
+        }
+    }
+
+    $run = (function_exists('ws_scheduled_ready') && ws_scheduled_ready())
+        ? db_item("SELECT a.name, a.action, a.then_action, a.follow, a.updated_at FROM ws_scheduled_runs r
+            INNER JOIN ws_scheduled_actions a ON a.id = r.action_id
+            WHERE r.message_id = '" . (int) $message['id'] . "' LIMIT 1") : null;
+
+    // A sentence of tags and counts alone, such as the hours put on a draft,
+    // holds no name; a name or a value stands in quotation marks.
+    if (!is_array($run) || !$run) {
+        return preg_match('/[“\\n]/u', (string) $message['body']) ? array('rows' => array(), 'scheduled' => null) : null;
+    }
+
+    $run = ws_scheduled_decode($run);
+    $rows = array();
+
+    // An action changed since is no word on what the run wrote.
+    foreach (((int) $run['updated_at'] <= $at) ? array_merge(array($run['action']), array_column($run['follow'], 'do')) : array() as $action) {
+        if (is_array($action) && isset($types[(string) ($action['record'] ?? '')])) {
+            $fields = array();
+
+            foreach ((array) ($action['fields'] ?? array()) as $name => $value) {
+                $fields[] = array('name' => (string) $name, 'from' => null, 'to' => $value);
+            }
+
+            $rows[] = array('record_type' => (string) $action['record'], 'action' => (string) ($action['action'] ?? 'update'),
+                'record_id' => (int) ($action['id'] ?? 0), 'fields' => json_encode($fields));
+        }
+    }
+
+    return array('rows' => (count($rows) === 1) ? $rows : array(), 'scheduled' => (string) $run['name']);
+}
+
+/**
+ * What a decision found by ws_change_told_beside() says without a name or a
+ * value, in the words it was written with.
+ *
+ * @param array $types  ws_change_types()
+ * @param array $beside ws_change_told_beside()
+ * @return string
+ */
+function ws_change_beside_unnamed_text($types, $beside)
+{
+    $labels = array();
+
+    foreach ($beside['rows'] as $row) {
+        $fields = (array) json_decode((string) $row['fields'], true);
+        $labels = array_merge($labels, ws_change_decision_changed($types[(string) $row['record_type']], (string) $row['record_type'], $fields));
+    }
+
+    $row = $beside['rows'][0] ?? null;
+
+    if ($row === null) {
+        return lang('A record was changed.');
+    }
+
+    $type = (string) $row['record_type'];
+
+    if ($beside['scheduled'] !== null) {
+        return ws_scheduled_change_said($types, $type, (string) $row['action'], (array) json_decode((string) $row['fields'], true), array(), null,
+            (int) $row['record_id'], array(), $beside['scheduled'], '', false)['body'];
+    }
+
+    $tag = ws_change_decision_name($types[$type], $type, '', (int) $row['record_id']);
+
+    return ((string) $row['action'] === 'create')
+        ? lang(array('string' => '{var:1} was added.', 'vars' => array($tag)))
+        : trim(lang(array('string' => '{var:1} was changed. {var:2}', 'vars' => array($tag, implode(' · ', array_unique($labels))))));
+}
+
+/**
+ * The message as an application is given it: a decision that names a record
+ * or a value it holds no scope for says it by kind and number. The stored
+ * text is never touched.
+ *
+ * @param array $viewer ws_viewer_scoped()
+ * @param array $row    a ws_messages row, or a part of one with its id
+ * @return array
+ */
+function ws_change_scoped_row($viewer, $row)
+{
+    if (isset($row['kind']) && ((string) $row['kind'] !== 'decision')) {
+        return $row;
+    }
+
+    $message = isset($row['kind'], $row['locked'], $row['channel_id'], $row['parent_id'], $row['sender_id'], $row['created_at']) ? $row : ws_message((int) $row['id']);
+    $told = is_array($message) ? ws_change_scoped_message($viewer, $message, array(), $viewer['record_scopes'] ?? null) : null;
+
+    return ($told === null) ? $row : array('body' => $told['body']) + $row;
+}
+
+/**
+ * Whether a message found by its stored words is found by the ones the
+ * reader is given too: a search tells an application nothing its answer
+ * leaves out.
+ *
+ * @param array  $viewer
+ * @param array  $row    ws_messages
+ * @param string $query
+ * @return bool
+ */
+function ws_change_scoped_found($viewer, $row, $query)
+{
+    $read = isset($viewer['record_scopes']) ? ws_change_scoped_row($viewer, $row) : $row;
+
+    if (((string) $read['body'] === (string) $row['body']) || (trim((string) $query) === '')) {
+        return true;
+    }
+
+    return ws_search_holds(ws_plain_text($viewer, (string) $read['body']) . "\n" . (string) ($row['file_name'] ?? ''), $query);
 }
 
 /**
@@ -634,19 +833,32 @@ function ws_change_scoped_message($viewer, $message, $refs, $scopes)
     }
 
     // A talk with an assistant is read by the assistant for its person.
-    $told = ws_channel_is_assistant_talk(ws_channel((int) $message['channel_id'])) ? null : ws_change_told_by($message);
+    if (empty($message['locked']) || ws_channel_is_assistant_talk(ws_channel((int) $message['channel_id']))) {
+        return null;
+    }
 
-    if ($told === null) {
+    $told = ws_change_told_by($message);
+    $beside = ($told === null) ? ws_change_told_beside(ws_change_told_source($message)) : null;
+
+    if (($told === null) && ($beside === null)) {
         return null;
     }
 
     $types = ws_change_types();
     $body = (string) $message['body'];
+    $lack = false;
 
-    if (ws_change_scopes_lack($types, $told['change'], $scopes)) {
-        $body = ws_change_unnamed_text($types, $told['change'], $told['undone'], $body);
-        $refs = ws_refs_resolve($viewer, ws_tokens($body));
+    foreach ($told ? array($told['change']) : $beside['rows'] as $change) {
+        $lack = $lack || ws_change_scopes_lack($types, $change, $scopes);
     }
+
+    // A change that cannot be found any more is told by none of its words.
+    if ($lack || (($told === null) && empty($beside['rows']))) {
+        $body = $told ? ws_change_unnamed_text($types, $told['change'], $told['undone'], $body) : ws_change_beside_unnamed_text($types, $beside);
+        $refs = array();
+    }
+
+    $refs += ws_refs_resolve($viewer, ws_tokens($body));
 
     return array('text' => ws_plain_text($viewer, $body, ws_change_scoped_refs($refs, $scopes)), 'body' => $body);
 }
