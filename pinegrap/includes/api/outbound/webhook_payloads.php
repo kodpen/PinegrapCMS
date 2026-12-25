@@ -843,7 +843,7 @@ function api_webhook_event_payloads_site() {
 				'reference_code' => array('string', 'The submission\'s reference code.'),
 				'contact_id'     => array('integer?', 'The contact the submission was filed under, null for none. The answers themselves are never sent.'),
 				'address_held'   => array('boolean', 'Whether the sender\'s e-mail address was over its limit of submissions for the day: the submission is stored, and the site mailed, subscribed and registered nothing for the address. A receiver that writes to the sender should not either. A submission sent from the site carries it, and one saved for later when it is completed.'),
-				'source'         => array('string', 'Where the record came from: site (sent on the site), draft (saved for later and completed afterwards), panel (typed in by staff with the notification e-mails on), api (POST /forms/{id}/submissions), workspace (created in the Workspace, such as by an assistant) or order (made by an order, from a product with Submit Form switched on). Read a missing source as unknown.'),
+				'source'         => array('string', 'Where the record came from: site (sent on the site), draft (saved for later and completed afterwards, by its sender or by staff), panel (typed in by staff with the notification e-mails on), api (POST /forms/{id}/submissions), workspace (created in the Workspace, such as by an assistant) or order (made by an order, from a product with Submit Form switched on).'),
 				'order_id'       => array('integer', 'The order that made the record (GET /orders/{id}). Only with source order.'),
 				'order_item_id'  => array('integer', 'The order line that made the record. Only with source order.')
 			),
