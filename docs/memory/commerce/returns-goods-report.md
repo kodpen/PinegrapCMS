@@ -1,6 +1,6 @@
 ---
 name: returns-goods-report
-description: What returns brought back, on the Returns screen and Edit Product's Performance card: units fit, not fit, not said, the cost of the unfit ones, the money given back; how sets and old returns count
+description: What returns brought back (Returns, the product's Performance card, Profit and loss): units fit, not fit, not said, the cost of the unfit, money given back; sets and old returns
 module: returns_goods_report
 ---
 
@@ -11,6 +11,8 @@ module: returns_goods_report
 
 ## What does "lost" mean?
 - The unfit units at today's `erp_product_costs.avg_cost`, kept at a closed location or thrown away alike; units without a cost are counted apart. Goods repaired and moved back on sale later stay in it: a transfer does not say from which return they were.
+- Each amount is in the base currency's smallest unit (a yen has no hundredth).
+- Profit and loss counts the same figure as its goods lost, less the units whose cost its cost of goods still holds: `erp/erp-profit-goods-lost.md`. One function for both, `pg_return_goods_figures()`; its `lines` say which return and order each unit is of.
 - Shown to who may open the ERP (`pg_return_goods_costs_shown()`; on the product card, who sees the margin).
 
 ## What is counted?
@@ -20,8 +22,8 @@ module: returns_goods_report
 - A return received before that question existed counts as not said.
 
 ## How is it read?
-- `pg_return_goods_figures()`: plain lines summed by one query, set parts by a second, the moves by product (1,000 a statement; `ref` has no index), folded by the pure `pg_return_goods_fold()`. 5,000 returns with 200,000 stock moves: 0.25 s; without locations 0.05 s.
+- `pg_return_goods_figures()`: plain lines summed by one query, the unfit ones read by a second, set parts by a third, the moves by product (1,000 a statement; `ref` has no index), folded by the pure `pg_return_goods_fold()`. 5,000 returns with 200,000 stock moves: 0.25 s; without locations 0.05 s.
 
-Tests: `tests/stock_closed_report_test.php`.
+Tests: `tests/stock_closed_report_test.php`, `tests/erp_profit_goods_lost_test.php`.
 
 Related: docs/memory/commerce/order-returns-goods-into-stock.md, docs/memory/commerce/product-insights-card.md, docs/memory/commerce/stock-closed-in-reports.md

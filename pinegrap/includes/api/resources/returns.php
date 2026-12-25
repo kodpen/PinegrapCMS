@@ -56,6 +56,22 @@ function api_return_action_fields() {
 
 }
 
+// Whether a fit_quantity is a whole number that needs no guess: a JSON number
+// without a fraction, or text of digits alone, as the quantity of a new
+// return (pg_return_check_lines()). "1.000" is a thousand to one caller and
+// one to another. Pure.
+function api_return_fit_quantity_ok($value) {
+
+	if (is_string($value) && (preg_match('/^\s*\d{1,9}\s*$/D', $value) !== 1)) {
+
+		return false;
+
+	}
+
+	return pg_stock_clean_quantity($value) !== null;
+
+}
+
 // The items of receive and stock as pg_return_stock_check() takes them: ok,
 // message and said (order line id => what is said of it). Pure.
 function api_return_goods_read($items) {
@@ -76,7 +92,7 @@ function api_return_goods_read($items) {
 
 		foreach ($numbers as $name) {
 
-			if (isset($item[$name]) && (pg_stock_clean_quantity($item[$name]) === null)) {
+			if (isset($item[$name]) && !(($name === 'fit_quantity') ? api_return_fit_quantity_ok($item[$name]) : (pg_stock_clean_quantity($item[$name]) !== null))) {
 
 				return array('ok' => false, 'message' => lang(array('string' => '{var:1} has to be a whole number.', 'vars' => array($name))), 'said' => array());
 
@@ -90,7 +106,7 @@ function api_return_goods_read($items) {
 
 			$product_id = (is_array($part) && isset($part['product_id'])) ? (int)pg_stock_clean_quantity($part['product_id']) : 0;
 
-			if (($product_id <= 0) || isset($parts[$product_id]) || !isset($part['fit_quantity']) || (pg_stock_clean_quantity($part['fit_quantity']) === null)) {
+			if (($product_id <= 0) || isset($parts[$product_id]) || !isset($part['fit_quantity']) || !api_return_fit_quantity_ok($part['fit_quantity'])) {
 
 				return array('ok' => false, 'message' => lang('Each entry of parts names a product_id of the set, each once, and its fit_quantity.'), 'said' => array());
 

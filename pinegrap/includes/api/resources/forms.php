@@ -456,6 +456,11 @@ function api_form_field_present($row, $options = array()) {
 	$field['role']        = (isset($row['role']) && ((string)$row['role'] !== '')) ? (string)$row['role'] : null;
 	$field['writable']    = api_form_field_writable($row);
 
+	// "Not before this field": the date field a visitor's answer may not
+	// come before, set by api_form_fields_present(). Staff and the API are
+	// not held to it.
+	$field['not_before']  = isset($row['not_before']) ? $row['not_before'] : null;
+
 	return $field;
 
 }
@@ -1163,6 +1168,13 @@ function api_form_fields_present($id) {
 		$key = (int)$field_row['id'];
 
 		$field_row['role'] = isset($roles[$key]) ? $roles[$key] : null;
+
+		$before = pg_cf_not_before_of($field_row, $field_rows);
+
+		$field_row['not_before'] = ($before === null) ? null : array(
+			'field'    => (string)$before['name'],
+			'same_day' => pg_cf_rules_clean($field_row['rules'], (string)$field_row['type'])['not_before']['same_day']
+		);
 
 		if (isset($field_row['kind']) && ($field_row['kind'] === 'reference') && array_key_exists((int)$field_row['child_form_id'], $targets)) {
 
@@ -1896,7 +1908,24 @@ function api_form_submission_update($params) {
 
 	}
 
-	api_dry_run_stop('updated', 'form_submission', array('id' => $id, 'values' => count($answers) + count($uploads), 'removed' => $removed));
+	// What the account's leave takes with it, a line a part.
+	$leaves = array();
+
+	if (($sender !== null) && api_dry_run_requested()) {
+
+		$leaves['sender'] = array();
+		$lines = pg_record_sender_lines(pg_record_sender_effects($sender), pg_record_sender_target($sender, $answers), (bool)$complete_after,
+			array('orders' => api_has_scope(api_current_scopes(), 'orders:read')));
+
+		foreach ($lines as $part => $line) {
+
+			$leaves['sender'][] = array('part' => $part, 'text' => $line['text']);
+
+		}
+
+	}
+
+	api_dry_run_stop('updated', 'form_submission', array('id' => $id, 'values' => count($answers) + count($uploads), 'removed' => $removed) + $leaves);
 
 	// The item as it was, for its revision (collection items only;
 	// includes/fn/record_revisions.php).
@@ -1998,8 +2027,9 @@ function api_form_submission_update($params) {
 		'vars'   => array((string)$row['reference_code'], $app['name'], $app['api_key'])
 	)), $app['owner']['username']);
 
-	$sender_removed = ($sender !== null)
-		&& (pg_record_sender_leave($id, (int)$sender['user_id'], $app['owner']['username'])['state'] === 'moved');
+	$sender_left = ($sender !== null)
+		? pg_record_sender_leave($id, (int)$sender['user_id'], $app['owner']['username'], (int)$app['owner']['id'])
+		: null;
 
 	$row = api_form_submission_owned($params['id'], $id, $app['owner']);
 
@@ -2028,7 +2058,7 @@ function api_form_submission_update($params) {
 
 	}
 
-	$out['sender_removed'] = $sender_removed;
+	$out += api_form_sender_left_present($sender_left, api_has_scope(api_current_scopes(), 'orders:read'));
 
 	api_ok($out);
 
@@ -3700,9 +3730,21 @@ function api_form_submission_create($params) {
 	// Only an update replaces an answer or takes a sender off.
 	$out['replaced'] = array();
 
-	$out['sender_removed'] = false;
+	$out += api_form_sender_left_present(null, false);
 
 	api_ok($out, 201);
+
+}
+
+// Whether the account that sent a record left it with this write, the part it
+// failed at (nothing was moved then) and what became of its fee order. Pure.
+function api_form_sender_left_present($left, $may_id) {
+
+	return array(
+		'sender_removed' => ($left !== null) && ($left['state'] === 'moved'),
+		'sender_failed'  => (($left !== null) && ($left['failed'] !== '')) ? $left['failed'] : null,
+		'fee_order'      => (($left !== null) && ($left['fee'] !== null)) ? pg_form_fee_delete_api($left['fee'], $may_id) : null
+	);
 
 }
 
@@ -3822,7 +3864,18 @@ function api_form_field_schema() {
 		'writable'        => array(
 			'create' => 'boolean',
 			'update' => 'boolean'
-		)
+		),
+		'not_before'      => 'FormFieldNotBefore?'
+	);
+
+}
+
+// The rule "Not before this field" of a date field.
+function api_form_field_not_before_schema() {
+
+	return array(
+		'field'    => 'string',
+		'same_day' => 'boolean'
 	);
 
 }
@@ -3920,7 +3973,8 @@ function api_form_submission_schema() {
 // what the rich text filter took out of the answers sent, one entry per field
 // (api_form_removed_entry()), empty when nothing was; and the answers of
 // somebody else an update replaced (api_form_replaced_present()), empty for a
-// create; and whether the update took the account that sent the record off it.
+// create; whether the update took the account that sent the record off it, the
+// part that failed at, and what became of the account's fee order.
 function api_form_submission_written_schema() {
 
 	return api_form_submission_schema() + array(
@@ -3938,7 +3992,9 @@ function api_form_submission_written_schema() {
 			'user'        => 'string?',
 			'revision_no' => 'integer?'
 		)),
-		'sender_removed' => 'boolean'
+		'sender_removed' => 'boolean',
+		'sender_failed'  => 'string?',
+		'fee_order'      => 'object?'
 	);
 
 }

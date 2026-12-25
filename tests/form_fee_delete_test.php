@@ -178,6 +178,10 @@ function test_form_fee_delete_ends_the_order_under_the_locks()
 	pg_assert_contains("!empty(\$ask['service'])", $one, 'a service is asked only where the door says so');
 	pg_assert_contains("pg_audit('record_deleted', 'order'", $one, 'an order that stays says whose record is gone');
 
+	// A record its sender leaves is still there and may name its order.
+	pg_assert_contains("(\$of_form > 0) ? \" AND (id <> '\"", $one);
+	pg_assert_contains("(\$of_form <= 0) && (\$result['outcome'] !== 'cancelled')", $one, 'its order is not said to have lost its record');
+
 	$cancel = pg_test_function_source('pg_form_fee_delete_cancel');
 	pg_assert_contains('process_order_cancellation(', $cancel, 'the one cancel path');
 	pg_assert_contains("'unpaid_only' => true", $cancel);
