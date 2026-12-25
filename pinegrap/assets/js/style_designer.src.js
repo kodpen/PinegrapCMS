@@ -22168,7 +22168,7 @@ const StyleDesigner = (function () {
             __return_can_mark_sent: '1', __return_can_withdraw: '1', __return_label_url: '#', __return_has_label: '1',
             __return_line_name: _sdT('Linen Shirt'), __return_line_qty: '1',
             __return_delivery_id: '1', __return_delivery_label: _sdT('Delivery 1'), __return_delivery_several: '',
-            __return_delivery_deadline: day, __return_item_id: '1', __return_item_name: _sdT('Linen Shirt'),
+            __return_delivery_deadline: day, __return_delivery_shipping: _sdT('You pay nothing for sending the goods back.'), __return_item_id: '1', __return_item_name: _sdT('Linen Shirt'),
             __return_item_ordered: '2', __return_item_left: '2', __return_item_gift_card: '',
             __return_item_qty_label: _sdT('How many to return: {var:1}', _sdT('Linen Shirt')), __return_item_qty: '0', __return_item_qty_invalid: '', __return_item_pieces_html: '',
             __return_delivery_note: ''
@@ -58517,6 +58517,7 @@ const StyleDesigner = (function () {
                     _sdPartWhen('__return_delivery_several', 'not_empty')),
                 _sdPartSentence('p', 'small text-muted mb-2', _sdT('Last day'), _sdT('You can ask to return these items until {var:1}.'), '__return_delivery_deadline',
                     _sdPartWhen('__return_delivery_deadline', 'not_empty')),
+                _sdPartEl('p', 'small text-muted mb-2', _sdT('Return shipping'), _sdPartValue('__return_delivery_shipping', '', 'not_empty')),
                 _sdPartEl('div', 'table-responsive', _sdT('Products'), {}, [
                     _sdPartEl('table', 'table table-sm align-middle mb-3', _sdT('Table'), {}, [
                         _sdPartEl('thead', '', _sdT('Head'), {}, [
@@ -58675,7 +58676,7 @@ const StyleDesigner = (function () {
             };
             body.push(
                 line(_sdT('Right of Withdrawal'), _sdT('Last day of the right of withdrawal: {var:1}'), 'withdrawal_deadline_firm'),
-                line(_sdT('Estimated Right of Withdrawal'), _sdT('Last day of the right of withdrawal: {var:1} (estimated; the 14 days run from delivery).'), 'withdrawal_deadline_estimated'),
+                line(_sdT('Estimated Right of Withdrawal'), _sdT('Last day of the right of withdrawal: {var:1} (estimated; the period runs from delivery).'), 'withdrawal_deadline_estimated'),
                 line(_sdT('Ended Right of Withdrawal'), _sdT('The right of withdrawal ended on {var:1}.'), 'withdrawal_ended')
             );
         }
@@ -77885,6 +77886,7 @@ const StyleDesigner = (function () {
                 ['__return_delivery_label',      _sdT('Recipient')],
                 ['__return_delivery_several',    _sdT('The order has several deliveries (1 or empty)')],
                 ['__return_delivery_deadline',   _sdT('Return requests accepted until')],
+                ['__return_delivery_shipping',   _sdT('Who pays for sending the goods back')],
                 ['__return_reason_options_html', _sdT('Choices of the reason (HTML)')],
                 ['__return_delivery_note',       _sdT('Note entered')]
             ]
@@ -82836,7 +82838,7 @@ const StyleDesigner = (function () {
                                                 _attrs: [{ name: 'rel', value: 'noopener' }],
                                                 _bindings: { href: '__legal_kvkk_url' } })
                                         ]),
-                                        // Last day of the right of withdrawal: 14 days
+                                        // Last day of the right of withdrawal: the legal period
                                         // from the last delivery. One sentence per
                                         // state (firm, resting on planned dates, or
                                         // passed), the day a value of its own.
@@ -82847,7 +82849,7 @@ const StyleDesigner = (function () {
                                                 _sdT('Last day of the right of withdrawal: {var:1}'), '__withdrawal_deadline',
                                                 { _bindings: { eo_visible_if: 'withdrawal_deadline_firm' } }),
                                             _sdPartSentence('p', 'mb-0', _sdT('Estimated Last Day'),
-                                                _sdT('Last day of the right of withdrawal: {var:1} (estimated; the 14 days run from delivery).'), '__withdrawal_deadline',
+                                                _sdT('Last day of the right of withdrawal: {var:1} (estimated; the period runs from delivery).'), '__withdrawal_deadline',
                                                 { _bindings: { eo_visible_if: 'withdrawal_deadline_estimated' } }),
                                             _sdPartSentence('p', 'mb-0', _sdT('Ended'),
                                                 _sdT('The right of withdrawal ended on {var:1}.'), '__withdrawal_deadline',

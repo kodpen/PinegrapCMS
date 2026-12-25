@@ -618,7 +618,6 @@
     "Leave blank to keep the saved secret": "Leer lassen, um das gespeicherte Geheimnis zu behalten",
     "Leave blank to keep the stored key": "Leer lassen, um den gespeicherten Schlüssel zu behalten",
     "Leave blank to leave shipping out of the markup. Enter 0 for free shipping.": "Leer lassen, um den Versand aus dem Markup herauszuhalten. Geben Sie 0 für kostenlosen Versand ein.",
-    "Leave blank to leave the return policy out of the markup. Enter 0 if returns are not accepted.": "Leer lassen, um die Rückgaberichtlinie aus dem Markup herauszuhalten. Geben Sie 0 ein, wenn keine Rücksendungen angenommen werden.",
     "Leave blank to post as Anonymous. ^^billing_first_name^^ ^^billing_last_name^^ puts the name on the order here.": "Leer lassen, um anonym zu veröffentlichen. ^^billing_first_name^^ ^^billing_last_name^^ setzt hier den Namen aus der Bestellung ein.",
     "Leave blank to send as soon as possible.": "Leer lassen, um so bald wie möglich zu senden.",
     "Leave blank to send immediately.": "Leer lassen, um sofort zu senden.",

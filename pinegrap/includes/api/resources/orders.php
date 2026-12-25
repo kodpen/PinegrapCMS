@@ -2021,7 +2021,7 @@ function api_return_stock_moves_present($changes) {
 // it, otherwise the text given). reason_label is null for a code this version
 // has no name for. refund is api_order_return_refund_present()'s, withdrawal
 // api_order_return_withdrawal_present()'s, from $windows: the deliveries'
-// withdrawal windows, prepared once per request by api_order_return_windows().
+// return windows, prepared once per request by api_order_return_windows().
 function api_order_return_present($row, $reasons = null, $windows = array()) {
 
 	if ($reasons === null) {
@@ -2076,7 +2076,10 @@ function api_order_return_present($row, $reasons = null, $windows = array()) {
 		// /returns?modified_since= walks; null before the step adds it.
 		'modified_at'     => api_time(isset($row['updated_at']) ? $row['updated_at'] : 0),
 		'refund'          => api_order_return_refund_present($row),
-		'withdrawal'      => api_order_return_withdrawal_present($row, $windows)
+		'withdrawal'      => api_order_return_withdrawal_present($row, $windows),
+		// Who pays for sending the goods back, as the customer is told it:
+		// shop, customer, or null while nothing is told.
+		'return_shipping_paid_by' => api_order_return_shipping_present($row, $windows)
 	);
 
 }
@@ -2084,7 +2087,7 @@ function api_order_return_present($row, $reasons = null, $windows = array()) {
 // Whether a return came in time, as the panel's side column shows it
 // (pg_return_timing()): the day its delivery was delivered, or is taken to
 // have been (delivered_estimated: worked out from the ship date or the
-// expected delivery date), the last day of the withdrawal period, and whether
+// expected delivery date), the last day of the return period, and whether
 // the request was made by then. Read from the delivery as it is known today,
 // so a delivery date learned later moves the deadline and can change the
 // answer. null when no date is known for the delivery, when the delivery is
@@ -2114,7 +2117,22 @@ function api_order_return_withdrawal_present($row, $windows) {
 
 }
 
-// The withdrawal window of each delivery the returns name, read once per
+// Who pays for sending a return's goods back (pg_return_shipping_of()): shop,
+// customer, or null while the shop has not saved its return settings, on a
+// counter sale, and when no day is known for the delivery and it depends on it.
+function api_order_return_shipping_present($row, $windows) {
+
+	$ship_to_id = (int)$row['ship_to_id'];
+
+	$window = (is_array($windows) && isset($windows[$ship_to_id])) ? $windows[$ship_to_id] : null;
+
+	$payer = pg_return_shipping_of($row, $window)['payer'];
+
+	return ($payer !== '') ? $payer : null;
+
+}
+
+// The return window of each delivery the returns name, read once per
 // delivery (pg_return_delivery_state() as of today), so a page of an order's
 // returns asks for each delivery once. ship_to_id => pg_return_window(), or
 // null when the delivery has no date or is gone.
@@ -2356,7 +2374,7 @@ function api_orders_returns_refuse($result, $ship_to) {
 // Recorded the way My Account records a customer's request
 // (pg_return_create()), with source api and the application's owner as the
 // person who asked. By default a request recorded for the shop skips the
-// customer's timing rules, as a staff member's does: the withdrawal period,
+// customer's timing rules, as a staff member's does: the return period,
 // that the goods have left, that a delivery date is known. Staff decide on
 // the panel, which shows whether the request came in time (and so does the
 // answer's withdrawal); a delivery not yet sent is normally cancelled
@@ -2550,7 +2568,8 @@ function api_order_return_schema() {
 		'closed_at'       => 'datetime?',
 		'modified_at'     => 'datetime?',
 		'refund'          => 'OrderReturnRefund?',
-		'withdrawal'      => 'OrderReturnWithdrawal?'
+		'withdrawal'      => 'OrderReturnWithdrawal?',
+		'return_shipping_paid_by' => 'string?'
 	);
 
 }

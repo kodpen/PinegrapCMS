@@ -1115,6 +1115,7 @@ function get_order_receipt_in_plain_text_content($order_id)
         $output_order_note .
         $output_applied_gift_cards .
         $output_payment_information .
-        $output_auto_registration;
+        $output_auto_registration .
+        (($receipt_notes['return_shipping'] !== '') ? "\n\n" . $receipt_notes['return_shipping'] : '');
 }
 ?>

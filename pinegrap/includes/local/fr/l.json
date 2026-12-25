@@ -618,7 +618,6 @@
     "Leave blank to keep the saved secret": "Laissez vide pour garder le secret enregistré",
     "Leave blank to keep the stored key": "Laissez vide pour garder la clé enregistrée",
     "Leave blank to leave shipping out of the markup. Enter 0 for free shipping.": "Laissez vide pour omettre l’expédition du balisage. Saisissez 0 pour une expédition gratuite.",
-    "Leave blank to leave the return policy out of the markup. Enter 0 if returns are not accepted.": "Laissez vide pour omettre la politique de retour du balisage. Saisissez 0 si les retours ne sont pas acceptés.",
     "Leave blank to post as Anonymous. ^^billing_first_name^^ ^^billing_last_name^^ puts the name on the order here.": "Laissez vide pour publier en Anonyme. ^^billing_first_name^^ ^^billing_last_name^^ met ici le nom de la commande.",
     "Leave blank to send as soon as possible.": "Laissez vide pour envoyer dès que possible.",
     "Leave blank to send immediately.": "Laissez vide pour envoyer immédiatement.",

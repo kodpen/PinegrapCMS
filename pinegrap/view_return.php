@@ -786,6 +786,13 @@ $window = $state ? $state['window'] : null;
 $requested_day = ((int) $return['requested_at'] > 0) ? date('Y-m-d', (int) $return['requested_at']) : '';
 $timing = pg_return_timing($window, $requested_day);
 $output_window = '';
+// Who the customer was told pays for sending the goods back.
+$shipping_payer = pg_return_shipping_of($return, $window)['payer'];
+$output_shipping_payer = ($shipping_payer === '') ? '' : '
+                        <div class="row">
+                            <span class="col fg-secondary">' . h(lang('Return shipping')) . ':</span>
+                            <span class="col text-end">' . h(($shipping_payer === 'shop') ? lang('The shop pays') : lang('The customer pays')) . '</span>
+                        </div>';
 
 if (!empty($state['counter'])) {
     $output_window = '
@@ -798,7 +805,11 @@ if (!empty($state['counter'])) {
                         <div class="row">
                             <span class="col fg-secondary">' . h($timing['estimated'] ? lang('Delivered (estimated)') : lang('Delivered')) . ':</span>
                             <span class="col text-end">' . h(pg_return_day_text($timing['delivered'])) . '</span>
-                        </div>
+                        </div>' . (($timing['legal_deadline'] !== '') ? '
+                        <div class="row">
+                            <span class="col fg-secondary">' . h(lang('Legal period ends')) . ':</span>
+                            <span class="col text-end">' . h(pg_return_day_text($timing['legal_deadline'])) . '</span>
+                        </div>' : '') . '
                         <div class="row">
                             <span class="col fg-secondary">' . h(lang('Return period ends')) . ':</span>
                             <span class="col text-end">' . h(pg_return_day_text($timing['deadline'])) . '</span>
@@ -1095,7 +1106,7 @@ echo
                         ' . (!empty($state['counter']) ? '<div class="fw-semibold mb-3">' . h(lang('Sold at the counter')) . '</div>' : '') . '
                         ' . (($state && ($state['ship_to']['name'] !== '')) ? '<div class="fw-semibold mb-3">' . h(lang(array('string' => 'Sent to {var:1}', 'vars' => array($state['ship_to']['name'])))) . '</div>' : '') . '
                         ' . (($output_parcels !== '') ? '<ul class="ps-5 mb-3">' . $output_parcels . '</ul>' : '') . '
-                        ' . $output_window . '
+                        ' . $output_window . $output_shipping_payer . '
                     </div>
                 </div>
             </div>

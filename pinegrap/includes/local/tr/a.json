@@ -10547,7 +10547,7 @@
     "after": "sonra",
     "after action": "eylemden sonra",
     "after must be an item with the same parent.": "after aynı üst öğenin altındaki bir öğe olmalı.",
-    "after the return period": "cayma süresinden sonra",
+    "after the return period": "iade süresinden sonra",
     "after {var:1} minutes": "{var:1} dakika sonra",
     "after-school-clubs": "okul-sonrasi-kulupler",
     "again cannot be combined with on false.": "again, on değeri false iken kullanılamaz.",
