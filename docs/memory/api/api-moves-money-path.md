@@ -11,7 +11,7 @@ description: 'moves_money_path' => true: a route moving money on one path (ERP t
 - `erp.expenses.create`: only with `cash_account_id` (an expense paid as it is recorded). Recording one left to pay stays open.
 - `erp.expenses.cancel`: only on a paid expense (its money goes back into the till). Cancelling an unpaid one stays open.
 - `orders.update`: only a cancel that would void or refund the payment, what `pg_order_cancel_payment_plan()` answers `void` for with the site's auto refund on cancel (`ECOMMERCE_ORDER_CANCEL_AUTO_REFUND`) and the order's driver. An unpaid order, a payment no driver can void, one refunded already, auto refund off, the Restore, the status and the note stay open. Pure decision: `api_orders_cancel_money_refused()`.
-- `orders.refund.record`: only `method` `store_credit` (`api_order_refund_money_gate()`); the manual record stays open (`api-order-payment-and-refund.md`).
+- `orders.refund.record`: only `method` `store_credit` and `service`, the refund through the payment service (`api_order_refund_money_gate()`, `api-refund-through-service.md`); the manual record stays open (`api-order-payment-and-refund.md`).
 - `tests/api_plugin_scopes_test.php` pins this list as it pins the marked one, checks neither is also marked as a whole, that each description names the sign-in rule, and where each handler asks the gate.
 
 ## Who is refused?

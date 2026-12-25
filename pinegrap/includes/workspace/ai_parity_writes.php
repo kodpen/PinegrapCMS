@@ -318,7 +318,7 @@ function ws_ai_parity_writes()
             'orders.ship'           => 'propose_change:order',
             'orders.payment.record' => 'owed:a payment that arrived recorded on an order',
             'orders.payment.undo'   => 'owed:a payment recorded by mistake taken back',
-            'orders.refund.record'  => 'owed:a cancelled order\'s refund recorded',
+            'orders.refund.record'  => 'owed:money of an order sent back, or a cancelled order\'s refund recorded',
             'orders.labels.create'  => 'owed:a carrier label made for an order',
             'orders.returns.create' => 'owed:a return request opened for a customer',
             'returns.update'        => 'propose_change:return',
