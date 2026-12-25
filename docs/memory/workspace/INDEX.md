@@ -685,6 +685,7 @@
 - record-drag-from-panel-lists.md: A panel list's row (products, orders, contacts, pages, submitted forms) carries its record's tag, drags into the Assistant column's field; its row menu offers "Ask the assistant" (PP17)
 - record-drag-into-assistant-column.md: The panel's Assistant column as a drop place for a dragged Workspace record and the target of "Ask the assistant" on panel screens (PP16b)
 - record-drag-into-talk.md: A Workspace record dragged into a channel box or a talk's field puts its tag at the caret; data-pg-ref, the drag type, the drop state, "Ask the assistant" (PP16a #17303)
+- record-drawer-first-opening.md: The Workspace button's drawer on record screens is read at its first opening (workspace_record_drawer.php): what the page keeps, rights asked, loading rows, Try again
 - record-name-inside-line.md: A long record name in a talk (tag, tag card, link button, proposal card) is cut at the line's end and never scrolls the talk sideways; whole in the title and on keyboard focus (#17620)
 - reply-box-channel.md: A channel reply's answered message drawn as a small box hooked to the reply (quoteBox() in workspace.js, .ws-msg-replyto), on the Decisions tab, the discussion panel and the guest page too [decision: here]
 - reply-quote-of-forward.md: What a reply quotes of a message forwarded without words: the first card that says something, one text written by the server (quote on a forward's card, forward.php) and read by quoteText()
@@ -721,7 +722,7 @@
 - support-forms-hunt.md: Bug hunt of a custom form that opens a support request (2026-12-18): files, an empty address field, office use only fields fixed; what read clean and what was left
 - support-request-follows-address.md: When an account's new address is proven, its support requests follow it from an address that had been proven too: which ones, when, the line kept, the reply box notice
 - support-request-page.md: A customer's own support requests (HC4): My Account section requests, support_request.php by a signed link in the automatic answer, the mails shown, the Reply box [decision: here]
-- support-requests-address-not-proven.md: My Account's support requests while the account's address is not proven: the row without its link, the subject shown, one sentence on where the answers go, pages opened into elements [decision: decisions-made-product-382.md]
+- support-requests-address-not-proven.md: My Account's support requests and the address each was made with: which open, the row without its link, the sentence on where the answers go, pages opened into elements, the line for staff [decision: decisions-made-product-382.md]
 - support-requests-hunt.md: Bug hunt of a customer's own support requests (2026-12-19): a blank Unicode answer, a double click sending twice, plain boxes crowding My Account fixed; what read clean and what was left
 - support-requests.md: Support requests (help centre) as a whole: a support-box mail conversation, its doors, what the customer sees, privacy, what was left out, which file holds each part [decision: here]
 - table-window-sheet-paste-quotes.md: The table window and the writing box read a sheet's quoted cells on paste (#16401); a shut item of a letter's or number's menu is dimmed (#16402)
