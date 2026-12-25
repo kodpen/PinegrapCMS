@@ -1,0 +1,15 @@
+---
+name: order-return-on-account
+description: A return of an unpaid order put on the customer's account: no refund, enter 0, the return invoice is the credit; what staff and the customer read
+module: returns
+---
+
+## How are goods of an unpaid order on the account credited?
+- By the return invoice, not by a refund. The Payment Refund card says there is no money to give back and to enter 0; the return invoice then opens with the same lines. Not invoiced yet: issue the invoice first (`on_account` of `pg_return_refund_plan()`, `pg_return_refund_waiting_text()`, #20422).
+- Before, it told staff to press Payment Received on the order, for money that had not come.
+
+## What is read afterwards?
+- `pg_return_without_money()`: refunded with 0, order on the account, nothing refunded on the order. Staff read "No money was given back…" on the return, the customer "Return closed" on the order page. Before, both read that the money had gone back.
+- The stored status stays `refunded`; the API answers it. No refund e-mail goes out, as for every refund of 0.
+
+Tests: `tests/produce_wholesaler_test.php`. Related: docs/memory/commerce/order-returns-refund.md, docs/memory/erp/erp-credit-limit-and-on-account.md
