@@ -64,6 +64,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
 pg_notification_record_opened('membership', $id, $user);
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/membership_activation.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_opened_values.php');
 
 // The answer to an account that waits for this contact's membership comes
 // from a form of its own.
@@ -313,6 +314,7 @@ if (!$_POST) {
                     ), ($sent ? pg_contact_form_error_field('edit_contact') : '')) . '
                     <input type="hidden" name="id" value="' . $id . '">
                     ' . pg_contact_form_was_fields($stored_opt_in, $contact_groups, $stored_group_states, $sent) . '
+                    ' . pg_form_opened_field($sent ? pg_contact_form_posted($sent, 'opened_values') : pg_form_opened_text($stored_row, pg_contact_form_opened_kinds())) . '
                 </form>
 
 </main>' .
@@ -367,6 +369,10 @@ if (!$_POST) {
         $contact_id = (string) $id;
 
         $_POST['email_address'] = pg_contact_form_email($_POST['email_address'] ?? '');
+
+        // A box nobody changed here stands for what is stored now, in the
+        // checks and in everything the save sets off.
+        $_POST = pg_contact_form_keep_unchanged($_POST, (array) db_item("SELECT * FROM contacts WHERE id = '" . (int) $id . "'"), AFFILIATE_PROGRAM == true);
 
         // A refusal goes back to the form with what was typed.
         $problem = pg_contact_form_problem($user, pg_contact_form_all_groups(), $_POST, $id);
