@@ -618,8 +618,6 @@
     "Cancellation email failed for order #{var:1}: {var:2}": "Échec de l’e-mail d’annulation de la commande n° {var:1} : {var:2}",
     "Cancellation form": "Formulaire d’annulation",
     "Cancellation of expense #{var:1}: {var:2}": "Annulation de la dépense n° {var:1} : {var:2}",
-    "Cancellation of payment #{var:1} dated {var:2}: {var:3}": "Annulation du paiement n° {var:1} du {var:2} : {var:3}",
-    "Cancellation of receipt #{var:1} dated {var:2}: {var:3}": "Annulation de l’encaissement n° {var:1} du {var:2} : {var:3}",
     "Cancellation policy": "Conditions d’annulation",
     "Cancellation reason": "Motif d’annulation",
     "Cancellation reason (cancellation form)": "Motif d’annulation (formulaire d’annulation)",

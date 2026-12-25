@@ -34,7 +34,7 @@ function erp_movement_words_test_facts()
 	return array(
 		'reversals' => array(
 			12 => array(array('account_id' => '7', 'direction' => 'out', 'description' => 'Old words: typed by staff', 'receipt_id' => '12', 'receipt_direction' => 'in', 'receipt_date' => '2026-03-04')),
-			13 => array(array('account_id' => '7', 'direction' => 'in', 'description' => 'typed by staff 13', 'receipt_id' => '13', 'receipt_direction' => 'out', 'receipt_date' => '2026-03-05')),
+			13 => array(array('account_id' => '7', 'direction' => 'in', 'description' => 'typed by staff 13', 'receipt_id' => '13', 'receipt_number' => '', 'receipt_direction' => 'out', 'receipt_date' => '2026-03-05')),
 			14 => array(array('account_id' => '7', 'direction' => 'out', 'description' => 'typed by staff 14', 'receipt_id' => null, 'receipt_direction' => null, 'receipt_date' => null)),
 		),
 		'invoices' => array(12 => 7, 30 => 7, 31 => 8),
@@ -50,14 +50,28 @@ function test_erp_movement_words_name_a_cancelled_receipt_and_payment()
 	$facts = erp_movement_words_test_facts();
 
 	pg_assert_same(
-		lang(array('string' => 'Cancellation of receipt #{var:1} dated {var:2}', 'vars' => array(12, erp_document_date('2026-03-04')))),
+		lang(array('string' => 'Cancellation of receipt {var:1} dated {var:2}', 'vars' => array('#12', erp_document_date('2026-03-04')))),
 		erp_outsider_movement_text(erp_movement_words_test_row(1, 'cancel', 12, 'Old words: typed by staff'), $facts),
 		'whatever words an old row was stored with'
 	);
 	pg_assert_same(
-		lang(array('string' => 'Cancellation of payment #{var:1} dated {var:2}', 'vars' => array(13, erp_document_date('2026-03-05')))),
+		lang(array('string' => 'Cancellation of payment {var:1} dated {var:2}', 'vars' => array('#13', erp_document_date('2026-03-05')))),
 		erp_outsider_movement_text(erp_movement_words_test_row(2, 'cancel', 13, 'typed by staff 13', 'credit'), $facts)
 	);
+}
+
+// A receipt with a number is named by it: the paper its customer holds shows it.
+function test_erp_movement_words_name_a_numbered_receipt_by_its_number()
+{
+	$facts = erp_movement_words_test_facts();
+	$facts['reversals'][12][0]['receipt_number'] = 'PGFR2026000000007';
+
+	$text = erp_outsider_movement_text(erp_movement_words_test_row(1, 'cancel', 12, 'Old words: typed by staff'), $facts);
+	pg_assert_contains('PGFR2026000000007', $text);
+	pg_assert_same(false, strpos($text, '#12'), 'and not by its id');
+
+	$bounced = erp_movement_words_test_row(2, 'payment', 20, 'typed by staff', 'debit', 'payment') + array('full_number' => 'PGFG2026000000003');
+	pg_assert_contains('PGFG2026000000003 · ', erp_outsider_movement_text($bounced, $facts), 'a cheque sent back keeps its payment\'s number');
 }
 
 function test_erp_movement_words_without_the_document_are_plain()
@@ -143,7 +157,7 @@ function test_erp_movement_words_leave_the_books_alone()
 	}
 
 	$cash = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/cash.php');
-	pg_assert_contains("'Cancellation of receipt #{var:1} dated {var:2}: {var:3}'", $cash, 'the reason is stored with the reversal');
+	pg_assert_contains("'Cancellation of receipt {var:1} dated {var:2}: {var:3}'", $cash, 'the reason is stored with the reversal');
 }
 
 function test_erp_movement_words_are_told_where_they_are_typed()

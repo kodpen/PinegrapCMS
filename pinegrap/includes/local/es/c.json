@@ -618,8 +618,6 @@
     "Cancellation email failed for order #{var:1}: {var:2}": "No se pudo enviar el correo de cancelación del pedido n.º {var:1}: {var:2}",
     "Cancellation form": "Formulario de cancelación",
     "Cancellation of expense #{var:1}: {var:2}": "Cancelación del gasto n.º {var:1}: {var:2}",
-    "Cancellation of payment #{var:1} dated {var:2}: {var:3}": "Cancelación del pago n.º {var:1} con fecha {var:2}: {var:3}",
-    "Cancellation of receipt #{var:1} dated {var:2}: {var:3}": "Cancelación del cobro n.º {var:1} con fecha {var:2}: {var:3}",
     "Cancellation policy": "Política de cancelación",
     "Cancellation reason": "Motivo de la cancelación",
     "Cancellation reason (cancellation form)": "Motivo de la cancelación (formulario de cancelación)",

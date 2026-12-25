@@ -501,7 +501,7 @@ function ws_flow_event_outputs()
         'erp.invoice.paid'       => $invoice,
         'erp.invoice.overdue'    => array_merge($invoice, array($value('days_overdue', 'number', lang('Days overdue')))),
         'erp.invoice.edoc_changed' => $invoice,
-        'erp.receipt.created'    => array($value('direction', 'text', lang('Direction')), $value('date', 'text', lang('Date')), $value('currency', 'text', lang('Currency')),
+        'erp.receipt.created'    => array($value('number', 'text', lang('Document number')), $value('direction', 'text', lang('Direction')), $value('date', 'text', lang('Date')), $value('currency', 'text', lang('Currency')),
             $value('account_id', 'number', lang('Current account')), $value('cash_account_id', 'number', lang('Till or bank account')), $value('payment_method', 'text', lang('Payment method')),
             $value('invoice_id', 'number', lang('Invoice')), $value('description', 'text', lang('Description'))),
         'erp.edoc.received'      => array($value('gib_number', 'text', lang('Document number')), $value('invoice_type', 'text', lang('Type')), $value('issue_date', 'text', lang('Issue date')),

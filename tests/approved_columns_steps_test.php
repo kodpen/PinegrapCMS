@@ -38,6 +38,11 @@ function approved_columns_test_steps()
 		'upgrade_2026_11_0_product_preorder_limit' => array('products' => array('preorder_limit' => 'int(10) unsigned DEFAULT NULL')),
 		'upgrade_2026_11_0_erp_account_language' => array('erp_accounts' => array('language' => "varchar(16) NOT NULL DEFAULT ''")),
 		'upgrade_2026_11_0_erp_payment_account_copy' => array('erp_cash_transactions' => $copy, 'erp_cheques' => $copy),
+		'upgrade_2026_11_0_erp_receipt_numbers' => array('erp_cash_transactions' => array(
+			'series' => "varchar(10) NOT NULL DEFAULT ''",
+			'issue_year' => 'smallint(5) unsigned NOT NULL DEFAULT 0',
+			'full_number' => "varchar(32) NOT NULL DEFAULT ''",
+		)),
 		'upgrade_2026_11_0_erp_waybill_account_copy' => array('erp_waybills' => $copy + array(
 			'account_tax_office' => "varchar(100) NOT NULL DEFAULT ''",
 			'account_address' => "varchar(255) NOT NULL DEFAULT ''",

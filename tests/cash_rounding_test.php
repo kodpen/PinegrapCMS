@@ -182,6 +182,7 @@ require $pg_dir . '/includes/erp/money.php';
 require $pg_dir . '/includes/erp/fx.php';
 require $pg_dir . '/includes/erp/remainder.php';
 require $pg_dir . '/includes/erp/cash_rounding.php';
+require $pg_dir . '/includes/erp/receipt_numbers.php';
 // The two readers of the returns need more of the shop than this has.
 function erp_invoice_returned_total($id) { return 0; }
 foreach (array('settlement', 'cash') as $file) {

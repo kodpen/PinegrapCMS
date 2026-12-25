@@ -81,7 +81,7 @@ function test_erp_export_receipts_csv_writes_a_cancellation_signed()
 	$rows = erp_export_rows_csv_receipts(array(
 		array('doc_date' => '2026-11-01', 'doc_type' => 'payment', 'account_title' => 'A', 'account_tax_number' => '1', 'till_name' => 'Bank',
 			'payment_method' => 'transfer', 'amount' => 5000, 'currency' => 'TRY', 'exchange_rate' => 1, 'amount_base' => 5000,
-			'description' => 'part', 'id' => 23, 'doc_id' => 0, 'cancelled_doc_type' => null),
+			'description' => 'part', 'full_number' => 'PGFG2026000000004', 'id' => 23, 'doc_id' => 0, 'cancelled_doc_type' => null),
 		array('doc_date' => '2026-11-01', 'doc_type' => 'cancel', 'account_title' => 'A', 'account_tax_number' => '1', 'till_name' => 'Bank',
 			'payment_method' => 'transfer', 'amount' => 5000, 'currency' => 'TRY', 'exchange_rate' => 1, 'amount_base' => 5000,
 			'description' => 'wrong', 'id' => 24, 'doc_id' => 23, 'cancelled_doc_type' => 'payment'),
@@ -92,11 +92,13 @@ function test_erp_export_receipts_csv_writes_a_cancellation_signed()
 	pg_assert_same('-50.00', $rows[1][9], 'and the base amount');
 	pg_assert_same('23', $rows[1][12], 'it names the receipt it cancels');
 	pg_assert_same('', $rows[0][12], 'a receipt cancels nothing');
-	pg_assert_same(13, count($rows[0]), 'every row has the thirteen columns');
-	pg_assert_same(13, count($rows[1]), 'the cancel row too');
+	pg_assert_same(14, count($rows[0]), 'every row has the fourteen columns');
+	pg_assert_same(14, count($rows[1]), 'the cancel row too');
+	pg_assert_same('PGFG2026000000004', $rows[0][13], 'its number comes last, so a reader by position keeps its columns');
+	pg_assert_same('', $rows[1][13], 'a cancellation is no document and has none');
 
 	$src = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/erp/export.php');
-	pg_assert_contains("lang('Receipt ID'), lang('Cancelled receipt ID'));", $src, 'the thirteenth heading');
+	pg_assert_contains("lang('Receipt ID'), lang('Cancelled receipt ID'), lang('Document number'));", $src, 'the last two headings');
 }
 
 function test_erp_export_receipts_fetch_takes_their_cancellations()

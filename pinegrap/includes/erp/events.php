@@ -169,7 +169,7 @@ function erp_event_invoice($invoice_id, $event, $extra = array())
 function erp_event_receipt($cash_id, $event, $invoice_id = 0)
 {
     $receipt = db_item("SELECT id, doc_type, doc_date, amount, currency, amount_base, account_id,
-            cash_account_id, payment_method, description
+            cash_account_id, payment_method, description, " . erp_receipt_number_select('erp_cash_transactions') . " AS full_number
         FROM erp_cash_transactions
         WHERE id = '" . (int) $cash_id . "' AND doc_type IN ('collection', 'payment') LIMIT 1");
 
@@ -179,6 +179,7 @@ function erp_event_receipt($cash_id, $event, $invoice_id = 0)
 
     return erp_event($event, array(
         'id' => (int) $receipt['id'],
+        'number' => (string) $receipt['full_number'],
         'direction' => (string) $receipt['doc_type'],
         'date' => erp_event_date($receipt['doc_date']),
         'amount' => (int) $receipt['amount'],

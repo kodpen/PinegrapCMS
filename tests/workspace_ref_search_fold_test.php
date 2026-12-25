@@ -91,6 +91,8 @@ function test_workspace_ref_search_fold_every_kind()
 		'plan'           => "array('title'))",
 	);
 
+	pg_assert_contains("ws_erp_receipt_number_sql() . \" LIKE '%\"", pg_test_function_source('ws_ref_search'), 'a receipt is found by its number too');
+
 	$parts = preg_split("/^\s*case '([a-z_]+)':/m", pg_test_function_source('ws_ref_search'), -1, PREG_SPLIT_DELIM_CAPTURE);
 	$cases = array();
 

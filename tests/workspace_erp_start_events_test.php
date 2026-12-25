@@ -76,7 +76,7 @@ function test_workspace_erp_start_events_outputs()
 	}
 
 	pg_assert_same(array_merge($invoice, array('days_overdue')), $keys('erp.invoice.overdue'));
-	pg_assert_same(array('direction', 'date', 'currency', 'account_id', 'cash_account_id', 'payment_method', 'invoice_id', 'description'), $keys('erp.receipt.created'));
+	pg_assert_same(array('number', 'direction', 'date', 'currency', 'account_id', 'cash_account_id', 'payment_method', 'invoice_id', 'description'), $keys('erp.receipt.created'));
 	pg_assert_same(array('gib_number', 'invoice_type', 'issue_date', 'supplier_title', 'supplier_tax_number', 'currency'), $keys('erp.edoc.received'));
 
 	foreach (array('erp.quote.accepted', 'erp.quote.rejected') as $event) {

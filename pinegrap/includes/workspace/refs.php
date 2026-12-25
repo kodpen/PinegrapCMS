@@ -1704,6 +1704,18 @@ function ws_erp_money_out($minor, $currency)
 }
 
 /**
+ * The number of a receipt or a payment, erp_cash_transactions read as c: ''
+ * until the update adds the column. Read here and not from the ERP's own
+ * file, which is not loaded for a tag.
+ *
+ * @return string
+ */
+function ws_erp_receipt_number_sql()
+{
+    return waf_table_has_column('erp_cash_transactions', 'full_number') ? 'c.full_number' : "''";
+}
+
+/**
  * Which files the file tag's search may offer: those in a folder, less
  * every folder of the Workspace folder's branch, whose files are a
  * channel's attachments and the notes' files (staff may edit every folder,
@@ -2319,7 +2331,7 @@ function ws_refs_resolve($viewer, $tokens)
 
     if (!empty($ids['receipt'])) {
         $rows = (defined('ERP_ENABLED') && ERP_ENABLED)
-            ? (array) db_items("SELECT c.id, c.doc_type, c.doc_date, c.amount, c.currency, a.title AS account_title
+            ? (array) db_items("SELECT c.id, c.doc_type, c.doc_date, c.amount, c.currency, " . ws_erp_receipt_number_sql() . " AS full_number, a.title AS account_title
                 FROM erp_cash_transactions c LEFT JOIN erp_accounts a ON a.id = c.account_id
                 WHERE c.id IN (" . $in('receipt') . ") AND c.doc_type IN ('collection', 'payment')")
             : array();
@@ -2328,7 +2340,7 @@ function ws_refs_resolve($viewer, $tokens)
             $title = ($row['doc_type'] === 'collection') ? lang('Receipt') : lang('Payment');
 
             if ($viewer['erp_cash']) {
-                $put('receipt', $row['id'], $title . ' #' . (int) $row['id'], $base . 'erp_receipt.php?id=' . (int) $row['id'],
+                $put('receipt', $row['id'], $title . ' ' . (((string) $row['full_number'] !== '') ? $row['full_number'] : '#' . (int) $row['id']), $base . 'erp_receipt.php?id=' . (int) $row['id'],
                     trim((string) $row['account_title'] . ' · ' . ws_erp_money_out($row['amount'], $row['currency']) . ' · ' . $date_out($row['doc_date']), ' ·'),
                     '', true, 'bi-cash-coin');
                 $finish('receipt', $row['id'], ws_erp_money_out($row['amount'], $row['currency']), '');
@@ -2945,9 +2957,12 @@ function ws_ref_search($viewer, $type, $query, $limit = 8, $only = null)
                 ? "c.id = '" . (int) $number . "'"
                 : ws_ref_search_like_sql($query, array('a.title', 'c.description'));
 
+            // The receipt's number, whole or in part; digits alone are the end
+            // of one, after the receipt with that id.
+            $where = "(" . $where . " OR " . ws_erp_receipt_number_sql() . " LIKE '%" . e(escape_like(($number !== '') ? $number : (string) $query)) . (($number !== '') ? '' : '%') . "')";
             $found = db_values("SELECT c.id FROM erp_cash_transactions c LEFT JOIN erp_accounts a ON a.id = c.account_id
                 WHERE c.doc_type IN ('collection', 'payment') AND " . $where . "
-                ORDER BY c.id DESC LIMIT " . $limit);
+                ORDER BY " . (($number !== '') ? "(c.id = '" . (int) $number . "') DESC, " : '') . "c.id DESC LIMIT " . $limit);
             break;
 
         case 'edoc':

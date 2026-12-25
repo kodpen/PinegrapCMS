@@ -114,6 +114,7 @@ function db_items($sql) { throw new Exception('unexpected db_items: ' . $sql); }
 
 class db { public static $con = null; }
 
+require $pg_dir . '/includes/erp/receipt_numbers.php';
 require $pg_dir . '/includes/erp/cash.php';
 
 $result = erp_receipt_cancel(40, 'Entered twice', 1);

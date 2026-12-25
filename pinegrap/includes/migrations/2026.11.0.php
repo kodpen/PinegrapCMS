@@ -371,6 +371,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_market_price_history();   // 11.0.382
 	upgrade_2026_11_0_campaign_base_text();     // 11.0.383
 	upgrade_2026_11_0_contact_tax_exemptions(); // 11.0.384
+	upgrade_2026_11_0_erp_receipt_numbers();    // 11.0.385
 
 }
 
@@ -13280,5 +13281,38 @@ function upgrade_2026_11_0_contact_tax_exemptions() {
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_note(lang('Contacts: a tax exemption certificate has a place of its own, with the country and state it holds for and its last day. Nobody becomes exempt by the update.'));
+
+}
+
+// 11.0.385 - The number a receipt and a payment take from the document series:
+// series, issue_year and full_number on erp_cash_transactions, typed as
+// erp_invoices has them. The count stays in erp_document_series, whose
+// doc_kind knows collection and payment since the table was made. A movement
+// written before the step keeps no number; nothing is filled in.
+function upgrade_2026_11_0_erp_receipt_numbers() {
+
+	$columns = array(
+		'series'      => "VARCHAR(10) NOT NULL DEFAULT ''",
+		'issue_year'  => "SMALLINT(5) UNSIGNED NOT NULL DEFAULT 0",
+		'full_number' => "VARCHAR(32) NOT NULL DEFAULT ''",
+	);
+
+	if (!install_add_columns_instant('erp_cash_transactions', $columns)) {
+
+		foreach ($columns as $column => $definition) {
+
+			if (install_pass_spent() && !install_column_exists('erp_cash_transactions', $column)) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'erp_cash_transactions.' . $column)));
+
+			}
+
+			install_add_column('erp_cash_transactions', $column, $definition);
+
+		}
+
+	}
+
+	install_note(lang('ERP: a new receipt or payment takes a number of its own. Those recorded before the update stay without one.'));
 
 }

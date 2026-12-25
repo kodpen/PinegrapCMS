@@ -115,7 +115,7 @@ if (!$_POST) {
         $is_receipt = in_array((string) $movement['doc_type'], array('collection', 'payment'), true);
         $is_cancelled = ((int) $movement['reversal_id'] > 0);
 
-        $output_description = h($movement['description']);
+        $output_description = h(erp_receipt_line_text($movement['full_number'] ?? '', $movement['description']));
         if ($is_receipt) {
             $output_description = '<a href="erp_receipt.php?id=' . (int) $movement['id'] . $send_to_query . '" class="pg-link-body-emphasis">' . (($output_description !== '') ? $output_description : ('#' . (int) $movement['id'])) . '</a>';
         } elseif (((string) $movement['doc_type'] === 'expense') && ((int) $movement['doc_id'] > 0)) {
