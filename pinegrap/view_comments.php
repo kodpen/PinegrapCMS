@@ -22,6 +22,7 @@ include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/comment_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_list_edit.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_list.php');
 
 $quick_edit = pg_comment_quick_edit_columns();
 
@@ -93,8 +94,6 @@ if ($questions_ready) {
     }
 }
 
-$where = '';
-
 // The columns this list sorts by, in the order the table shows them.
 // pg_list_state() keeps the choice in the session as a code, so it survives
 // a language change, and falls back to the default for anything else.
@@ -113,70 +112,21 @@ $sort_default = array('sort' => 'submitted', 'order' => 'desc');
 $list_state = pg_list_state('view_comments', $sort_columns, $sort_default);
 $sort_levels = $list_state['sorts'];
 
-// What each sort code orders by. Only codes pg_list_state() let through
-// reach pg_list_order_by(), and it writes nothing but these.
-$order_by = pg_list_order_by($sort_levels, array(
-    'name'           => 'name',
-    'published'      => 'published',
-    'featured'       => 'featured',
-    'scheduled'      => 'publish_date_and_time',
-    'publish_cancel' => 'publish_cancel',
-    'rating'         => 'rating',
-    'submitted'      => 'created_timestamp',
-));
+// The list table driver prints the first rows; the next ones come from its
+// list_table_rows action as the list scrolls. The filters, the search and the
+// sort are over every comment on the pages this user may edit
+// (pg_comment_list_source()).
+$list_source = pg_comment_list_source($user, array('verified' => $verified, 'questions' => $question_filter));
 
-// The verified and question filters narrow the list together; the search
-// box searches the printed rows in the browser.
-$conditions = array();
-
-$sql_verified = pg_review_verified_filter_sql($verified);
-
-if ($sql_verified !== '') {
-    $conditions[] = '(' . $sql_verified . ')';
+if ($list_source === null) {
+    output_error(lang('Access denied'));
 }
 
-$sql_questions = pg_product_question_filter_sql($question_filter, $questions_ready);
+$list_page = pg_list_table_page($list_source, array(), null);
 
-if ($sql_questions !== '') {
-    $conditions[] = '(' . $sql_questions . ')';
+if ($list_page === false) {
+    output_error(lang('Query failed.'));
 }
-
-if ($conditions) {
-    $where .= 'WHERE ' . implode(' AND ', $conditions);
-}
-
-
-
-$comments = (array) db_items(pg_comment_list_sql($where, 0, $reviews_ready, $questions_ready) . " ORDER BY " . $order_by);
-
-// Folders of the Recycle Bin: a comment on a page there gets no link to the
-// site (the page is not on it) and a badge saying where its page is.
-$bin_folders = array_flip(array_map('intval', (array) pg_recycle_bin_folder_ids()));
-
-// Every comment the user may edit is printed: the list table driver sorts
-// and searches them in the browser (browser mode) and keeps a heading's sort
-// in the session. Delete Selected posts what the list has selected
-// (delete_comments.php) as one field, so a day of junk is not cut short by
-// PHP's limit on the number of posted fields.
-$list_rows = array();
-
-foreach ($comments as $comment) {
-    // Only comments on pages in folders the user can edit.
-    if (check_edit_access($comment['page_folder']) != true) {
-        continue;
-    }
-
-    $list_rows[] = array('id' => $comment['id'], 'cells' => pg_comment_list_cells($comment, $quick_edit, $bin_folders));
-}
-
-$list = pg_list_table_printed(array(
-    'list' => 'view_comments',
-    'columns' => pg_comment_list_columns(true),
-    'levels' => $sort_levels,
-    'rows' => $list_rows,
-    'edit' => array('url' => 'view_comments.php', 'columns' => $quick_edit),
-));
-
 
 // The verified filter in the toolbar's filter slot. It submits
 // ?verified=yes|no, and ?verified= for all comments.
@@ -226,7 +176,7 @@ print
             <form name="form" action="delete_comments.php" method="post" class="disable_shortcut">
                 ' . get_token_field() . '
                 <input type="hidden" name="selection">
-                ' . pg_list_table_html($list['source'], $list['page'], lang('Comments'), '<button type="button" value="Delete Selected" class="pg-button pg-button-ghost pg-button-sm is-deleting" data-confirm-content="' . h(lang(array('string' => 'WARNING: Selected {var:1} will be permanently deleted.', 'vars' => array(lang('comments'))))) . '"><i class="bi bi-trash me-1" aria-hidden="true"></i>' . lang('Delete Selected') . '</button>') . '
+                ' . pg_list_table_html($list_source, $list_page, lang('Comments'), '<button type="button" value="Delete Selected" class="pg-button pg-button-ghost pg-button-sm is-deleting" data-confirm-content="' . h(lang(array('string' => 'WARNING: Selected {var:1} will be permanently deleted.', 'vars' => array(lang('comments'))))) . '"><i class="bi bi-trash me-1" aria-hidden="true"></i>' . lang('Delete Selected') . '</button>') . '
             </form>
         </div>
     </div>
