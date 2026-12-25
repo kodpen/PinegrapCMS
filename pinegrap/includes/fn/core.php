@@ -4613,13 +4613,22 @@ function pg_fields_script_tags()
 
 
 // What the date-and-time control (assets/js/pg_datetime.js) needs from the
-// site: the clock its time row shows (24 with the 24-hour setting, else 12,
-// as pg_time_format_code() reads it), the word on its Done button, and the
-// screen-reader names of the calendar's parts, which vanilla-calendar-pro
-// has in English only.
-function pg_calendar_settings($time_format = null)
+// site: the order its dates are read and written in, the one the server reads
+// them back with (prepare_form_data_for_input()), so a screen that prints no
+// get_date_picker_format() has it too; the day the week starts on in the
+// person's language; the clock its time row shows (24 with the 24-hour
+// setting, else 12, as pg_time_format_code() reads it), the word on its Done
+// button, and the screen-reader names of the calendar's parts, which
+// vanilla-calendar-pro has in English only.
+function pg_calendar_settings($time_format = null, $date_format = null)
 {
+    if ($date_format === null) {
+        $date_format = defined('DATE_FORMAT') ? DATE_FORMAT : 'month_day';
+    }
+
     return array(
+        'dateOrder' => ($date_format == 'month_day') ? 'month_day' : 'day_month',
+        'firstDay' => (int) pg_software_language_first_day(lang(array('info' => ''))),
         'timeMode' => (pg_time_format_code($time_format) === 'H:i') ? 24 : 12,
         'done' => lang('Done'),
         'labels' => array(
