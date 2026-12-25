@@ -1728,7 +1728,7 @@ function ws_task_time_invoice($viewer, $user, $channel, $data)
         return $fail(lang('Write the hourly rate.'), 'rate');
     }
 
-    if (($refusal = pg_money_thousandth_refusal(lang('Hourly rate'), $data['rate'] ?? '', erp_base_currency())) !== '') {
+    if (($refusal = erp_price_decimals_refusal(lang('Hourly rate'), $data['rate'] ?? '', erp_base_currency())) !== '') {
         return $fail($refusal, 'rate');
     }
 

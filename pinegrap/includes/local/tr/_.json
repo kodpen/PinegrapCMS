@@ -3555,6 +3555,8 @@
     "{var:1}: {var:2} by {var:3}% on {var:4} records ({var:5})": "{var:1}: {var:4} kayıtta %{var:3} {var:2} ({var:5})",
     "{var:1}: {var:2} counted.": "{var:1}: {var:2} sayıldı.",
     "{var:1}: {var:2} deleted": "{var:1}: {var:2} silinir",
+    "{var:1}: {var:2} has more than two decimals.": "{var:1}: {var:2} ikiden fazla ondalık içeriyor.",
+    "{var:1}: {var:2} has more than two decimals. Enter the price of 100 or 1,000 and divide the quantity by it.": "{var:1}: {var:2} ikiden fazla ondalık içeriyor. 100 ya da 1.000 birimin fiyatını girin, miktarı da o sayıya bölün.",
     "{var:1}: {var:2} has no decimals. Enter a whole amount.": "{var:1}: {var:2} kuruşsuz bir para birimidir. Tam bir tutar girin.",
     "{var:1}: {var:2} here.": "{var:1}: burada {var:2}.",
     "{var:1}: {var:2} into {var:3}, for sale.": "{var:1}: {var:2} adet {var:3} konumuna girdi, satışta.",
