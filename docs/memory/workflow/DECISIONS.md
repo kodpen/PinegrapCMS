@@ -851,6 +851,18 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-355.md: How much may a channel be told about a change? (architect, 2026-12-25)
 - decisions-made-product-355.md: What moves when a record goes to another account? (architect, 2026-12-25)
 - decisions-made-product-355.md: What does an unproven account read of its support requests? (architect, 2026-12-25)
+- decisions-made-product-356.md: Is the shop's return period the real rule? (owner, 2026-12-25, agent channel poll 498, message 7768)
+- decisions-made-product-356.md: Does a shop get a font of its own for PDFs? (owner, 2026-12-25, poll 500, message 7804)
+- decisions-made-product-356.md: How does a member prove their address? (owner, 2026-12-25, poll 502, message 7825)
+- decisions-made-product-356.md: How does a refund attempt behave? (architect, 2026-12-25, under owner poll 501)
+- decisions-made-product-357.md: What does Create Contact store when nobody touched the opt-in? (architect, 2026-12-25, #20450)
+- decisions-made-product-357.md: Which name does a marketplace order's line keep? (architect, 2026-12-25, #20468)
+- decisions-made-product-357.md: How do a closed sale and a kind's cap behave on a timed entry? (architect, 2026-12-25, under owner poll 508)
+- decisions-made-product-357.md: In which order do schema steps take the open version's migration file? (architect, 2026-12-25)
+- decisions-made-product-358.md: Who opens a file in the Recycle Bin? (architect, 2026-12-25, #20448)
+- decisions-made-product-358.md: Who opens the files of a deleted note? (architect, 2026-12-25)
+- decisions-made-product-358.md: Who opens a file sent with a message on a record? (architect, 2026-12-25)
+- decisions-made-product-358.md: May a task be handed to somebody who is away? (architect, 2026-12-25)
 - decisions-made-product-36.md: How do a member's repeated profile submissions collapse to one card? (#7530, bug #7508)
 - decisions-made-product-36.md: What does Publish do in the visual designer? (2026-11-06)
 - decisions-made-product-36.md: Who is the author and what is the status of a record sent through the API? (2026-11-06)
@@ -1122,6 +1134,12 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-112.md: Do the two address columns compare exactly? (owner, 2026-12-25, poll 505, message 7858)
 - decisions-made-schema-112.md: Is it stored that an address was announced as delivered? (owner, 2026-12-25, poll 506, message 7867)
 - decisions-made-schema-112.md: In which order do these steps take the migration file? (architect, 2026-12-25)
+- decisions-made-schema-113.md: Does the support requests table get an index on its source? (owner, 2026-12-25, agent channel poll 499, message 7803)
+- decisions-made-schema-113.md: Is a refund recorded before the payment service is asked? (owner, 2026-12-25, poll 501, message 7822)
+- decisions-made-schema-113.md: Which two columns ride on the timed entry step? (owner, 2026-12-25, poll 508, message 7940)
+- decisions-made-schema-113.md: May a column that names somebody exactly turn to an exact collation on the architect's word? (owner, 2026-12-25, polls 510 and 511, messages 7967 and 7985)
+- decisions-made-schema-113.md: Which columns has the architect named under that rule? (architect, 2026-12-25)
+- decisions-made-schema-113.md: Which older addresses does the delivered stamp's data step fill? (architect, 2026-12-25, #20470)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -1807,6 +1825,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/order-stock-taken.md: order_items.stock_taken and stock_returned (steps 11.0.268, 11.0.299): what a sale took, who writes it, the put-back that gives only that and records it, the take again on restore
 - commerce/order-summary-sheet.md: The buyer's printed sheet and its button on the order page read Order summary, not Invoice; the sheet's payment state is the order page's; when the button reads Invoice and opens the ERP document
 - commerce/order-totals-overview.md: Order totals (a coupon's 1 kurus gap) across checkout, order pages and the ERP invoice: who works them out, who reads the header, rounding, where a kurus may differ and what is decided
+- commerce/order-under-payment.md: An order whose payment has started keeps its customer and billing details until the payment service says what became of it; which answer of each service counts as what
 - commerce/orders-bulk-payment-fee.md: Fee kept from the payment in the Orders list's Payment Received dialog: a carrier or payment service that pays out less than the orders cost, the expense it becomes, tax rate, supplier, refusals
 - commerce/orders-cart-screens-hunt.md: Bug hunt of the order and cart screens (visitor cart and checkout, panel order list and view): five faults fixed in #12685, what was read clean and left
 - commerce/orders-list-hidden-by-filters.md: Orders list (view_orders.php): opens on every type; the line and links naming what the Type and Status filters hide; the empty screen with Add order (OL1)
@@ -1986,6 +2005,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/privacy-rule-site-chats.md: The Privacy centre's "Site chats" rule (off, 60 days) that replaced Chat's unread Chat Retention Period; what it picks and deletes, why the update deletes nothing
 - core/record-address-change-sender.md: When a form record's e-mail address is changed, staff say whether the account that sent it keeps seeing it; the panel, the API, a bulk edit and an import
 - core/record-import-erasure.md: An erasure of a person's data reaches the files an import of corrected records keeps (data/record_imports): by record id, previews end, restore files keep working for everybody else
+- core/record-leaves-its-account-whole.md: "This account no longer sees the record": what goes with the record (contact, followers, support request, unpaid fee order, IP address), what stays, the order of the steps, a part that fails
 - core/right-to-left-texts-and-icons.md: pg_rtl.css of a page read from right to left: the software's English texts take the direction of their first letter, sideways icons are mirrored, pg-no-flip-rtl keeps one; canvas, preview, e-mail
 - core/sign-in-one-message.md: The sign-in screens give one message for an unknown name and a wrong password, and an unknown name costs the same password_verify() (pg_login_refused_message(), pg_password_dummy_verify())
 - core/social-sign-in-address-match.md: A person or an account taken by an e-mail address is compared exactly, sign-in providers included; what a provider's tie leaves a member who is not proven
@@ -2005,6 +2025,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - data/config-table-no-varchar.md: The config table takes no new column since 11.0.145 (before that no VARCHAR, TEXT only): the InnoDB row-size reasons, the test that enforces it, config_text for new settings.
 - data/form-answer-both-places.md: A form that opened a support request: "Answered" follows the newest word of the submission and of the request, and a reply from the Reply card or the API is written into the request too
 - data/form-reply-rules.md: A reply to a form submission (Reply card or API reply route) is a comments row with page_id 0: its mark, its one writer, what it must never do, every comments reader sorted, the guard test
+- data/form-request-source-index.md: Why ws_mail_conversations has no index on source_id and source: the Submitted Forms list measured on MariaDB and MySQL, the 20 ms condition not met [decision]
 - data/product-code-spelling-search.md: The one product search every box asks (pg_product_search_columns()): ID / SKU, name, MPN, GTIN, barcode, however the code's dashes and blanks are typed; what a visitor finds, UPC, cost
 - data/screen-read-indexes.md: Indexes added for screen reads: step 11.0.342 (ws_mail_items, aclfolder) and 11.0.344 (idx_parent_invoice on erp_invoices): what each serves, figures before and after, write cost
 - data/slug-generation.md: Which function builds address names and file names, the letters of other alphabets (Cyrillic, Greek, Armenian, Georgian), which name a record keeps, the lowercase-order rule, files.name
@@ -2179,6 +2200,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/form-feed-detail-access.md: A form list's ?rss=true item whose detail page is not public is a teaser (title, link, guid, pubDate, category; no description, no media), whoever asks; both feeds (#11462, bug #11440)
 - designer/form-list-filters-fail-closed.md: A form list filter on a missing field or unknown operator shows no record (page, feeds, sitemap, index); address filters unchanged; editor warning; unanswered lists use comments less than 1
 - designer/form-list-result-count.md: form_list_view ^^__result_count^^ (records matched, capped at max_results, grouped digits), the flags has_records / no_records, the count strip (empty loop area), canvas and installer preview
+- designer/form-list-search-choices.md: Which names the designer's "Searchable fields" of a form data list offers beside the form's fields, where they come from, what one switch writes, and for whom the search reads the record's columns
 - designer/form-try-canvas.md: "Try the form" on the canvas (board C3, FS4): the switch on a Custom Form's band, the part formtry and its pure runner PgFormTry, the 55 % fade while off, what is never saved
 - designer/help-centre-collections.md: Knowledge base (help centre): articles stay a collection; the ready "Help centre" set (Help Categories, Help Articles) with tab keys, field keys, pages and widgets for templates
 - designer/image-focus-overview.md: A picture's focus point ("Focus" in the options, "Set focus" on the canvas): why, what binds it, which file holds what
@@ -2328,6 +2350,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-price-account-change.md: The ERP line editor reprices the lines a pick priced when the account of a Sales invoice or Quote changes: the per-line mark, what stays, the note's two counts
 - erp/erp-profit-exchange-difference.md: The line "Exchange difference (realised)" of ERP Profit and loss: which rows it holds, its sign, the month a cancelled one counts in, when it is shown, which other figures carry it
 - erp/erp-profit-gift-card.md: A sold gift card in Profit and loss, Profitability and an order's Profit card is no sale, cost or profit; the order paid with it counts in full; which lines are a card's
+- erp/erp-profit-goods-lost.md: Goods lost in Profit and loss (includes/erp/profit_goods_lost.php): unfit returned goods, stock count differences and short picks, what is never counted twice, which stock moves stay out and why
 - erp/erp-purchase-order-other-product.md: Another product on a purchase invoice line made from a purchase order: replacement or wrong delivery, how the answer is kept in source_line without a column, what an unasked or older line reads as
 - erp/erp-quote-signature-notes.md: What a sales quote's signature binds (notes, quote date, exchange rate), what stays out, the three readings that keep older signatures unchanged, and the accepted limit
 - erp/erp-quote-template-fill.md: What "Fill the lines" of a quote template does with a product deleted since it was kept, with prices kept in another currency (#13176), and that it does not apply the account's own prices.
@@ -2350,7 +2373,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - erp/erp-vat-per-rate-group.md: How the ERP takes a document's VAT, withholding and second tax per rate group, as Paraşüt does (owner decision 2026-10-21), where the rule applies, and where the checkout and charge decisions are kept
 - erp/erp-vuk-509-fields.md: VUK 509 e-Arsiv fields on erp_invoices: what the order bridge derives for each, where orders.paid_at comes from, the carrier columns, and what a return copies.
 - erp/erp-waybill-customer-kept.md: Whose name, tax details and address a delivery note (waybill) shows after the ERP account is changed: its own copy in erp_waybills.account_*; when it is taken, older notes, the reads that show it
-- erp/erp-waybill-per-address.md: An order sent to several addresses takes one delivery note for each (erp_waybills.ship_to_id): which lines enter, when a second note is refused, how the invoice is tied, the API's ship_to_id
+- erp/erp-waybill-in-parts.md: An address whose goods go in parts takes a delivery note for each part: what the next one lists, its limit, cancels, refunds, "Part 1 of the order", the API
+- erp/erp-waybill-per-address.md: An order sent to several addresses takes delivery notes for each of them (erp_waybills.ship_to_id): which lines enter, when a second note is refused, how the invoice is tied, the API's ship_to_id
 - erp/erp-wrongly-closed-invoices.md: The warning row above the ERP invoice list for invoices closed with the same figure in the home currency before #18692: what counts, how one is put right by hand, what the period lock does to it
 - erp/erp-zero-invoice-paid.md: An issued ERP invoice of 0 (a guarantee repair, a part given free) reads Paid from its issue, without a receipt; how older ones get right; a full return is another case
 - erp/order-profit.md: Order profit (2026.11.0, #10626 to #10792): each order's costs, net profit and margin; the features N1 to N14 with the PR and file of each, what differs from the plan, what was left out
@@ -3146,7 +3170,6 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-calendar-write-plans.md: A person's own plans written one way to their Google or Outlook calendar (calendar_sync.php, PC13): the My calendar switch, the second calendar, which plans, the body, off and deleted
 - workspace/workspace-calendar-write.md: A person's Workspace tasks written to their own Google or Outlook calendar (calendar_sync.php, #4387, #4420): app-made calendar, derived ids, sealed state per person, the hourly job
 - workspace/workspace-cards-of-a-kind.md: Workspace cards of a kind without the coloured left bar (SS2): icon tile and tone per card, the guest page's quote lines
-- workspace/workspace-change-names.md: What a change card and its decision call their record: a booking's customer left out, a channel, file or note named to its readers only, a bulk change's summary
 - workspace/workspace-channel-bar.md: The channel bar: tabs left, chips right (Shared outside, catch-up, pin, Waiting for you), one panel behind them; which chips, the phone's three, where each old row's action is
 - workspace/workspace-channel-board-automations.md: The Automations part of a channel's Board tab (BM5): the toolbar button and its count, a column's rule line, the drawer of Switch rows, a rule asking its answer, the last runs
 - workspace/workspace-channel-board-done-figure.md: Board tab: "Done in the last 7 days" pressed in By person, By date or By label shows its finished tasks (#14997, PR #15054); By date draws one Done column

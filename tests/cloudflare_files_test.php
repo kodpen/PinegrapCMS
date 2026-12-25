@@ -348,6 +348,7 @@ function test_cloudflare_files_every_writer_calls_it()
 		'includes/api/resources/folders.php::api_folders_delete' => $empty,
 		'includes/designer_import.php::pg_designer_import_undo' => $new,
 		'includes/erp/archive.php::erp_archive_replace_invoice' => $erp,
+		'includes/erp/archive.php::erp_archive_replace_waybill' => $erp,
 		'includes/erp/quote_links.php::erp_quote_signature_undo' => $erp,
 		'includes/erp/signatures.php::erp_signature_store' => $erp,
 		'includes/explorer/handle_file_window.php::pg_explorer_handle_file_save' => 'pg_explorer_handle() calls it for the window',

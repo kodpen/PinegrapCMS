@@ -23,11 +23,11 @@ module: cart_restored_shipping
 - Which day or method no longer holds, by name, with the recipient's name when there are several; one sentence for each recipient that failed. A recipient that was already incomplete gets the general "the shipping info is incomplete".
 
 ## What do the cart's Checkout buttons say?
-- Nothing (#20348): they clear `complete` and open the shipping step without a sentence. The classic cart (`shopping_cart.php`) has its own copy, which does not look at whether the arrival date is still offered; the order preview catches it.
+- The same, on the shipping step, from the same check: `cart-checkout-shipping-closed.md`.
 
 ## Does it ask the carrier for a second rate?
 - Not within a day: the rate and the delivery date answers are kept in the database (`shipping-rate-paths.md`).
 
 Architect (2026-12): the check runs before the incomplete recipient check, and only before money moves.
 
-Related: docs/memory/commerce/checkout-arrival-date-offered.md, docs/memory/commerce/shipping-rate-paths.md, docs/memory/commerce/payment-iyzico-earlier-payment.md
+Related: docs/memory/commerce/cart-checkout-shipping-closed.md, docs/memory/commerce/checkout-arrival-date-offered.md, docs/memory/commerce/shipping-rate-paths.md, docs/memory/commerce/payment-iyzico-earlier-payment.md

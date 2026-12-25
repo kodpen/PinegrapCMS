@@ -113,6 +113,8 @@ function test_order_proofs_sent_and_answered()
 
 	$run = _order_proofs_run();
 
+	pg_assert_same(array(array(), array(array(), array())), $run['before the completion'], 'a mark on the product alone makes no order wait');
+	pg_assert_same(array(array(101, 121), null, null), $run['marked'], 'the lines of marked products; not a line saved for later, a set with a marked part or an order from before');
 	pg_assert_same(array(array(array(10), array(10)), 'to_send', null), $run['nothing sent'], 'the marked line waits from the start; no cancelled order, cart or line saved for later');
 	pg_assert_same(array(true, 1, 'Front', 10, 7, 'sent', array(array(10), array(10))), $run['sent']);
 	pg_assert_same(array('name', 'words', 'answer', 'staff', 'note', 'gone', array('1 sent')), $run['refused answers'], 'a refusal writes nothing');
@@ -126,6 +128,8 @@ function test_order_proofs_sent_and_answered()
 	pg_assert_same(array('sent', 'sent', array(array(10, 11, 15), array(10, 11, 15))), $run['without a mark'], 'the list and the condition agree');
 	pg_assert_same(array('often', 'ok'), $run['often']);
 	pg_assert_same(array(false, false, 'cancelled'), $run['cancelled']);
+	pg_assert_same(array(true, 'to_send', null), $run['switch turned'], 'on or off, no order there is changes');
+	pg_assert_same(array(null, 'to_send'), $run['copy'], 'the product\'s mark of the day of the copy');
 	pg_assert_same(array(array(), '(1 = 0)', null, 'not_ready', 'not_ready'), $run['before the upgrade']);
 }
 
@@ -143,6 +147,36 @@ function test_order_proofs_product_mark()
 	$copy = pg_product_copy_extra_sql(array('proof_required' => '1'), false);
 	pg_assert_same(array('proof_required,', "'1',"), array($copy['columns'], $copy['values']));
 	pg_assert_same("'0',", pg_product_copy_extra_sql(array('proof_required' => '0'), false)['values']);
+}
+
+// Every door that completes an order goes through pg_order_complete_lines(),
+// which marks the lines before anything of theirs runs.
+function test_order_proofs_every_door_marks_the_lines()
+{
+	$read = function ($path) { return str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path)); };
+	$completion = $read('includes/fn/order_completion.php');
+	$lines = substr($completion, (int) strpos($completion, 'function pg_order_complete_lines('));
+	$mark = strpos($lines, 'pg_order_proof_mark_lines($order_id);');
+
+	pg_assert_true(($mark !== false) && ($mark < strpos($lines, 'foreach ($lines as $product)')), 'marked in the completion of the lines');
+
+	$whole = substr($completion, (int) strpos($completion, 'function pg_order_complete($order_id'), 20000);
+	pg_assert_contains('pg_order_complete_lines($order_id,', $whole, 'the completion of an order');
+
+	foreach (array(
+		'submit_order.php' => '= pg_order_complete(',
+		'includes/fn/subscription_renewal.php' => '= pg_order_complete($order_id',
+		'includes/fn/typed_submission_fee.php' => 'pg_order_complete($order_id',
+		'includes/payments/callback.php' => 'pg_order_complete_from_payment(',
+		'includes/fn/local_order.php' => 'pg_order_complete_lines($order_id',
+		'includes/local_sale.php' => 'pg_local_order_complete(',
+		'includes/api/resources/orders_create.php' => 'pg_local_order_complete(',
+	) as $path => $call) {
+		pg_assert_contains($call, $read($path), $path);
+	}
+
+	// A copy becomes a cart, which the checkout completes.
+	pg_assert_false(strpos($read('includes/fn/order_reorder.php') . $read('order_history_reorder.php'), 'proof_required') !== false, 'a copy takes no mark of the old line');
 }
 
 function test_order_proofs_go_with_the_order()

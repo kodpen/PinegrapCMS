@@ -370,7 +370,8 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_returns_choices();        // 11.0.381
 	upgrade_2026_11_0_market_price_history();   // 11.0.382
 	upgrade_2026_11_0_campaign_base_text();     // 11.0.383
-	upgrade_2026_11_0_order_item_proofs();      // 11.0.384
+	upgrade_2026_11_0_contact_tax_exemptions(); // 11.0.384
+	upgrade_2026_11_0_order_item_proofs();      // 11.0.385
 
 }
 
@@ -13258,12 +13259,39 @@ function upgrade_2026_11_0_campaign_base_text() {
 
 }
 
-// 11.0.384 - The proofs of order lines (includes/fn/order_proofs.php).
+// 11.0.384 - A contact's tax exemption certificates: contact_tax_exemptions,
+// read by pg_contact_tax_exempt() alone (includes/fn/tax_exemption.php). An
+// empty country holds everywhere, an empty state in the whole country;
+// valid_until is the last day it holds, NULL for no end. The table starts
+// empty, and a contact without a row is taxed as before.
+function upgrade_2026_11_0_contact_tax_exemptions() {
+
+	install_create_table('contact_tax_exemptions', "CREATE TABLE contact_tax_exemptions (
+		id                 INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		contact_id         INT UNSIGNED NOT NULL DEFAULT 0,
+		country            VARCHAR(50) NOT NULL DEFAULT '',
+		state              VARCHAR(50) NOT NULL DEFAULT '',
+		certificate_number VARCHAR(100) NOT NULL DEFAULT '',
+		valid_until        DATE NULL DEFAULT NULL,
+		note               VARCHAR(255) NOT NULL DEFAULT '',
+		created_at         INT UNSIGNED NOT NULL DEFAULT 0,
+		created_user_id    INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		KEY idx_contact (contact_id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	install_note(lang('Contacts: a tax exemption certificate has a place of its own, with the country and state it holds for and its last day. Nobody becomes exempt by the update.'));
+
+}
+
+// 11.0.385 - The proofs of order lines (includes/fn/order_proofs.php).
 // order_item_proofs: one row a version of one line's proof, kept as evidence.
 // status is sent, approved, changes or replaced; sent_by and answered_by are
 // user ids, answered_by 0 for the buyer; the times are Unix seconds, 0 for
-// not yet. products.proof_required marks a product whose order lines wait for
-// an approved proof; every product there is stays at 0.
+// not yet. products.proof_required marks a product made to order;
+// order_items.proof_required is the mark the line was sold with, written when
+// its order completes, and what makes it wait for an approved proof. Every
+// product and line there is stays at 0, so no order already placed waits.
 function upgrade_2026_11_0_order_item_proofs() {
 
 	install_create_table('order_item_proofs', "CREATE TABLE order_item_proofs (
@@ -13289,15 +13317,19 @@ function upgrade_2026_11_0_order_item_proofs() {
 		KEY idx_updated (updated_at, id)
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-	if (!install_add_columns_instant('products', array('proof_required' => "TINYINT UNSIGNED NOT NULL DEFAULT 0"))) {
+	foreach (array('products', 'order_items') as $table) {
 
-		if (install_pass_spent()) {
+		if (!install_add_columns_instant($table, array('proof_required' => "TINYINT UNSIGNED NOT NULL DEFAULT 0"))) {
 
-			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'products.proof_required')));
+			if (install_pass_spent()) {
+
+				install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => $table . '.proof_required')));
+
+			}
+
+			install_add_column($table, 'proof_required', "TINYINT UNSIGNED NOT NULL DEFAULT 0");
 
 		}
-
-		install_add_column('products', 'proof_required', "TINYINT UNSIGNED NOT NULL DEFAULT 0");
 
 	}
 

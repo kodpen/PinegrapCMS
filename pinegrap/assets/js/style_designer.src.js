@@ -349,6 +349,7 @@ const StyleDesigner = (function () {
     var _systemRenameFn       = null; // assigned inside initLeftPanel — exposes _renameSystemWidget
     var _customFormsCache     = null; // [{page_id, page_name, page_title}, …] — list of all custom forms
     var _formFieldsCache      = {};   // page_id (form id) → [{id, name, label, type}, …]
+    var _formSearchColumns    = {};   // page_id (form id) → [{name, label}, …]: record columns a list's search can read
     // Detail-page candidates for form_list_view widgets. Keyed by the widget's
     // selected `custom_form_page_id` because each form_item_view page is bound
     // to ONE custom form via form_item_view_pages.custom_form_page_id; mixing
@@ -1992,6 +1993,24 @@ const StyleDesigner = (function () {
         }, true);
     }
 
+    // ── Searchable names of a list ───────────────────────────────────────
+    // search_fields holds names of the form's fields and of the record's
+    // columns; the server reads them trimmed and without regard to case.
+    function _swSearchNameKey(name) {
+        return String(name).trim().toLowerCase();
+    }
+    function _swSearchNameOn(names, token) {
+        return Array.isArray(names) && names.some(function (n) { return _swSearchNameKey(n) === _swSearchNameKey(token); });
+    }
+    // The names after one switch: only that one changes, so a name the
+    // screen has no switch for stays.
+    function _swSearchNamesSwitched(names, token, on) {
+        var list = Array.isArray(names) ? names.slice() : [];
+        if (on) return _swSearchNameOn(list, token) ? list : list.concat([token]);
+        return list.filter(function (n) { return _swSearchNameKey(n) !== _swSearchNameKey(token); });
+    }
+    // ── end of searchable names ──────────────────────────────────────────
+
     // Fetch the form_fields rows for a given custom form page_id. Caches per page_id.
     // Calls cb(items) on completion. Idempotent unless `force` is true.
     function _fetchFormFields(formPageId, cb, force) {
@@ -2009,6 +2028,7 @@ const StyleDesigner = (function () {
             try {
                 var resp = JSON.parse(xhr.responseText);
                 _formFieldsCache[formPageId] = (resp && resp.status === 'success' && Array.isArray(resp.fields)) ? resp.fields : [];
+                _formSearchColumns[formPageId] = (resp && Array.isArray(resp.search_columns)) ? resp.search_columns : [];
             } catch (e) { _formFieldsCache[formPageId] = []; }
             if (cb) cb(_formFieldsCache[formPageId]);
         };
@@ -2081,7 +2101,8 @@ const StyleDesigner = (function () {
      *                       JSON); absent, the field row keeps its own flag
      *                       (form_fields.translate_values, new fields on)
      *   rules               visitor rules (form_fields.rules): min_date
-     *                       'today' on a day picker, required_when and
+     *                       'today' on a day picker, not_before {field,
+     *                       same_day} on a date box, required_when and
      *                       shown_when {join, conds: [{field, op, answers}]}
      *                       (or the first shape {field, answers}), and
      *                       kind {is, …} (_cfKindOf()); on the field's
@@ -3261,6 +3282,7 @@ const StyleDesigner = (function () {
                     _cfHint(esc(_sdT('A visitor cannot pick a day before today (in the site\'s time zone). Staff can still record a past date in the panel.'))) +
                     '</div></div>';
         }
+        html += _cfNotBeforeHtml(w.tree, ruleLead);
         var fieldKind = _cfKindOf(ruleLead);
         // A text box that takes the address of a video, and a date and time
         // that tells when the record was updated (record_video_update.php).
@@ -3404,6 +3426,81 @@ const StyleDesigner = (function () {
     function _cfRulesOf(n) {
         var r = (n && n.props && n.props._cf && n.props._cf.rules) || null;
         return (r && typeof r === 'object' && !Array.isArray(r)) ? r : {};
+    }
+
+    /* ── "Not before this field" on a date box ───────────────────────────
+       `_cf.rules.not_before` {field, same_day}; twin of
+       pg_cf_not_before_of() (includes/fn/form_date_order.php). */
+
+    // A box holding a day: a month or a week holds none.
+    function _cfDayBox(n) {
+        return ['date', 'datetime-local'].indexOf(_cfInputType(n)) !== -1;
+    }
+
+    // What the rule of `lead` is held to: {other, why}. `why` is '' when it
+    // stands, else the reason it asks nothing: 'none' (no rule), 'gone',
+    // 'type' (no date field any more), 'staff', or 'circle' (the rules go
+    // round, and this field is the first of them in the form).
+    function _cfNotBeforeOf(fields, lead) {
+        var named = function (f) {
+            var rule = _cfRulesOf(f.lead).not_before;
+            if (!rule || typeof rule !== 'object' || !rule.field) return { other: null, why: 'none' };
+            var key = String(rule.field).trim().toLowerCase();
+            var o = fields.filter(function (x) { return x.key === key; })[0];
+            if (!o || o === f) return { other: null, why: 'gone' };
+            return { other: o, why: !_cfDayBox(o.lead) ? 'type' : (o.office_use_only ? 'staff' : '') };
+        };
+        var own = fields.filter(function (f) { return f.lead === lead; })[0];
+        if (!own) return { other: null, why: 'none' };
+        var got = named(own), circle = [own], at = got;
+        while (at.why === '') {
+            if (at.other === own) {
+                if (fields.filter(function (f) { return circle.indexOf(f) !== -1; })[0] === own) got = { other: got.other, why: 'circle' };
+                break;
+            }
+            if (circle.indexOf(at.other) !== -1) break;
+            circle.push(at.other);
+            at = _cfDayBox(at.other.lead) ? named(at.other) : { other: null, why: 'type' };
+        }
+        return got;
+    }
+
+    // The rule's row in the Form Field panel: the form's other date fields,
+    // "The same day is allowed", and why a rule asks nothing.
+    function _cfNotBeforeHtml(root, lead) {
+        if (!_cfDayBox(lead)) return '';
+        var fields = _cfFieldsOf(root), rule = _cfRulesOf(lead).not_before || null;
+        var picks = fields.filter(function (f) { return f.lead !== lead && _cfDayBox(f.lead) && !f.office_use_only; })
+            .map(function (f) { return [f.name, f.label]; });
+        if (!picks.length && !rule) return '';
+        var got = _cfNotBeforeOf(fields, lead), current = '';
+        if (rule) {
+            current = String(rule.field || '');
+            picks.forEach(function (p) { if (p[0].toLowerCase() === current.trim().toLowerCase()) current = p[0]; });
+            if (!picks.some(function (p) { return p[0] === current; })) {
+                picks.push([current, got.other ? got.other.label : _sdT('{var} (not on this form)', current)]);
+            }
+        }
+        var why = {
+            gone:   _sdT('This field is no longer in the form.'),
+            type:   _sdT('This field is no longer a date field.'),
+            staff:  _sdT('Only staff fill in this field.'),
+            circle: _sdT('The two fields name each other. The rule on the later field stands.')
+        }[got.why] || '';
+        var timed = got.other && _cfInputType(lead) === 'datetime-local' && _cfInputType(got.other.lead) === 'datetime-local';
+        var html = _cfSel('sd-cf-notbefore', current, picks, _sdT('— No other date —'))
+            .replace('<select ', '<select aria-label="' + esc(_sdT('Not before this field')) + '" ');
+        if (why) {
+            html = '<div class="sd-cf-cond is-gone">' + html +
+                   '<div class="sd-cf-cond-gone"><span class="bi bi-exclamation-triangle me-1"></span>' +
+                   esc(why) + ' ' + esc(_sdT('The rule asks nothing.')) + '</div></div>';
+        }
+        if (rule) html += '<div class="mt-2">' + _cfSwitch('sd-cf-notbefore-same', rule.same_day !== false, _sdT('The same day is allowed')) + '</div>';
+        html += _cfHint(esc(timed
+            ? _sdT('Both fields hold a time, so date and time are compared together. Switched off, this one must be later than the other.')
+            : _sdT('A visitor cannot give a day before the one in the field chosen here. Staff can still record it in the panel.')));
+        return '<div class="sd-prop-row sd-row-stack"><label class="sd-prop-label">' + esc(_sdT('Not before this field')) +
+               '</label><div class="sd-prop-control">' + html + '</div></div>';
     }
 
     // Write a control's visitor rules; none left removes the key, and an
@@ -4460,13 +4557,13 @@ const StyleDesigner = (function () {
         if (group.indexOf(lead) === -1) group.push(lead);
         var was = String(_cfControlName(lead) || '').toLowerCase();
         group.forEach(function (n) { _cfSetAttr(n, 'name', name); });
-        // Another field's "Required when" or "Shown when" names this field
+        // Another field's "Required when", "Shown when" or "Not before" names this field
         // (the server finds it by name, pg_cf_rule_other_field()): it moves
         // to the new name, else the rule would quietly stop holding.
         if (was && was !== name.toLowerCase()) {
             _cfRuleNodesOf(root).forEach(function (n) {
                 var rules = _cfRulesOf(n);
-                ['required_when', 'shown_when'].forEach(function (kind) { _cfRuleRenameField(rules[kind], was, name); });
+                ['required_when', 'shown_when', 'not_before'].forEach(function (kind) { _cfRuleRenameField(rules[kind], was, name); });
                 // An update time counts from the field it names.
                 if (rules.kind && rules.kind.is === 'updated' && String(rules.kind.after || '').toLowerCase() === was) rules.kind.after = name;
             });
@@ -4703,6 +4800,23 @@ const StyleDesigner = (function () {
         on('sd-cf-mindate', 'change', function (el) {
             var fl = _cfFieldLeadOf(node, w.tree), r = _cfRulesOf(fl);
             if (el.checked) r.min_date = 'today'; else delete r.min_date;
+            _cfWriteRules(fl, r);
+            commit(false);
+        });
+        on('sd-cf-notbefore', 'change', function (el) {
+            var fl = _cfFieldLeadOf(node, w.tree), r = _cfRulesOf(fl);
+            if (el.value) {
+                r.not_before = { field: el.value, same_day: !(r.not_before && r.not_before.same_day === false) };
+            } else {
+                delete r.not_before;
+            }
+            _cfWriteRules(fl, r);
+            commit(true);
+        });
+        on('sd-cf-notbefore-same', 'change', function (el) {
+            var fl = _cfFieldLeadOf(node, w.tree), r = _cfRulesOf(fl);
+            if (!r.not_before) return;
+            r.not_before.same_day = !!el.checked;
             _cfWriteRules(fl, r);
             commit(false);
         });
@@ -17669,7 +17783,7 @@ const StyleDesigner = (function () {
         'order.item_forms': 1, 'cart.item_forms': 1, 'order.shipments': 1, 'checkout.recipients': 1,
         'checkout.ship_tos': 1, 'checkout.line_gift_cards': 1,
         'order.item_gift_cards': 1, 'cart.item_gift_cards': 1, 'cart.item_schedule': 1, 'cart.periods': 1,
-        'order.returns': 1, 'order.return_lines': 1, 'order.return_deliveries': 1
+        'order.returns': 1, 'order.return_lines': 1, 'order.return_deliveries': 1, 'order.offers': 1
     };
     var _SD_ORDER_LINE_LISTS = { 'order.items': 1, 'cart.items': 1 };
 
@@ -21888,7 +22002,7 @@ const StyleDesigner = (function () {
     // checkout.gift_cards sample, 25 + 40 + 10); due: what the checkout
     // charges after them. The order view's order was paid without one.
     function _sdOrderAmounts() {
-        return { price1: 450, total1: 900, price2: 150, total2: 150,
+        return { price1: 450, total1: 900, was1: 500, wasTotal1: 1000, price2: 150, total2: 150,
                  subtotal: 1050, discount: 105, shipping: 49.9, tax: 189, total: 1183.9,
                  gift: 75, due: 1108.9 };
     }
@@ -21922,7 +22036,7 @@ const StyleDesigner = (function () {
             __item_short_description: _sdT('Ceramic Mug'), __item_image_alt: _sdT('Ceramic Mug'),
             __item_qty: '1', __item_quantity: '1', __item_shipped_qty: '1',
             __item_price: _sdMoney(m.price2), __item_total: _sdMoney(m.total2),
-            __item_original_price: _sdMoney(m.price2), __item_original_total: _sdMoney(m.total2),
+            __item_original_price: '', __item_original_total: '',
             __item_vat: _sdMoney(25), __item_has_form_data: '', __item_has_gift_card: ''
         };
     }
@@ -22013,7 +22127,7 @@ const StyleDesigner = (function () {
             __item_short_description: _sdT('Linen Shirt'), __item_image_alt: _sdT('Linen Shirt'),
             __item_qty: '2', __item_quantity: '2', __item_shipped_qty: '2',
             __item_price: _sdMoney(m.price1), __item_total: _sdMoney(m.total1),
-            __item_original_price: _sdMoney(m.price1), __item_original_total: _sdMoney(m.total1),
+            __item_original_price: _sdMoney(m.was1), __item_original_total: _sdMoney(m.wasTotal1),
             __item_vat: _sdMoney(150), __item_ship_to: _sdOrderAddressLine(ship),
             __item_has_form_data: '1', __item_has_gift_card: '',
             __item_out_of_stock: '', __item_is_donation: '', __item_added_by_offer: '', __item_discounted_by_offer: '',
@@ -33087,6 +33201,7 @@ const StyleDesigner = (function () {
                 { label: _sdT('Items of the order'), type: 'loop_area', icon: 'bi-box', extra: { listSource: 'order.items' } },
                 { label: _sdT('Parcels of the order'), type: 'loop_area', icon: 'bi-truck', extra: { listSource: 'order.parcels' } },
                 { label: _sdT('Steps of the order'), type: 'loop_area', icon: 'bi-signpost-split', extra: { listSource: 'order.steps' } },
+                { label: _sdT('Offers applied to the order'), type: 'loop_area', icon: 'bi-tag', extra: { listSource: 'order.offers' } },
                 { label: _sdT('Orders of the member'), type: 'loop_area', icon: 'bi-receipt', extra: { listSource: 'account.orders' } },
                 { label: _sdT('Upcoming bookings of the member'), type: 'loop_area', icon: 'bi-calendar-check', extra: { listSource: 'account.upcoming_bookings' } },
                 { label: _sdT('Past bookings of the member'), type: 'loop_area', icon: 'bi-calendar', extra: { listSource: 'account.past_bookings' } },
@@ -46326,6 +46441,7 @@ const StyleDesigner = (function () {
             'order.items':        _sdT('One row for every item of the order; inside a list of the recipients, that recipient\'s items. The receipt e-mail draws it too.'),
             'order.parcels':      _sdT('One row for every tracking number of the order; inside a list of the recipients, that recipient\'s. A parcel whose carrier is not known has no tracking link: a condition on "Shipment tracking link" shows the number without one.'),
             'order.steps':        _sdT('One row for every step of the order: created, paid, shipped, delivered, cancelled. A shipping or delivery date still to come is estimated; a condition on "Estimated" marks it.'),
+            'order.offers':       _sdT('One row for every offer applied to the order, as its receipt names them: also an offer that has ended since. An offer without a message shows its code.'),
             'order.item_forms':   _sdT('One row for every product form of the item the row stands in: one per unit when the product asks for a form per quantity. Put a list of the form\'s fields inside the row.'),
             'order.item_form_fields': _sdT('One row for every field of the product form the row stands in, with the buyer\'s answer; an information field gives its text. A condition on "Information field" tells them apart.'),
             'order.item_gift_cards': _sdT('One row for every gift card of the item the row stands in that was filled in: its amount, recipient, sender, message and delivery date.'),
@@ -46958,17 +47074,19 @@ const StyleDesigner = (function () {
                 var _fieldsLoading = (_ff === null);
                 if (!_ff) _ff = [];
 
-                // Searchable-fields list — one pill toggle per form field, only
-                // shown when search is enabled. Wire-format stays the same: each
+                // Searchable-fields list — one pill toggle per form field and
+                // per column of the record the search can read (the server's
+                // list, _formSearchColumns), only shown when search is enabled. Wire-format stays the same: each
                 // selected toggle's data-token contributes to system_region_config
                 // .search_fields (string[]). Toggles are independent, so the user
                 // can flip them one-at-a-time without losing other selections —
                 // matching the rest of the props panel's UX (no Ctrl-click).
                 var _searchFieldsRows = '';
-                _ff.forEach(function (ff) {
+                var _searchCols = _formSearchColumns[_curFormId] || [];
+                _ff.concat(_searchCols).forEach(function (ff) {
                     var token = (ff.name && ('' + ff.name).trim()) || ('field_' + ff.id);
                     var label = ff.label || ff.name || ('#' + ff.id);
-                    var on    = _searchFlds.indexOf(token) !== -1;
+                    var on    = _swSearchNameOn(_searchFlds, token);
                     _searchFieldsRows +=
                         '<label class="sd-prop-switch sd-sw-search-field-row" style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0">' +
                             '<span class="sd-sw-search-field-label" style="font-size:.7rem;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + esc(label) + '">' + esc(label) + '</span>' +
@@ -46983,11 +47101,12 @@ const StyleDesigner = (function () {
                     ? row(_sdT('Searchable fields'),
                         (_fieldsLoading
                             ? '<div style="font-size:.7rem;color:#888;padding:4px"><span class="bi bi-hourglass-split me-1"></span>' + esc(_sdT('Loading the fields...')) + '</div>'
-                            : (_ff.length
+                            : (_searchFieldsRows
                                 ? ('<div class="sd-sw-search-fields-list" style="display:flex;flex-direction:column;gap:1px;padding:2px 0">' +
                                    _searchFieldsRows +
                                    '</div>' +
-                                   '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('Turn on the form fields the search should match.')) + '</div>')
+                                   '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('Turn on what the search should match. Visitors find records by a form field also where the list does not show it, unless the field is set to staff only.')) +
+                                   (_searchCols.length ? ' ' + esc(_sdT('Of the record\'s own details, such as the reference code or the sender, a visitor\'s search reads only what the list shows. Those who may edit the form\'s records can search everything turned on here.')) : '') + '</div>')
                                 : '<div style="font-size:.7rem;color:#888;padding:4px">' + esc(_sdT('This form has no fields.')) + '</div>')
                         )
                     )
@@ -49886,7 +50005,6 @@ const StyleDesigner = (function () {
                 // toggle has to repaint the canvas to stay honest.
                 _patchSysCfg(sid, function (cfg) {
                     cfg.search_enabled = on;
-                    if (!on) cfg.search_fields = [];
                 }, { afterSave: function () { render(); renderProperties(); } });
             });
         }
@@ -49944,21 +50062,18 @@ const StyleDesigner = (function () {
             });
         }
 
-        // ── search_fields (one pill toggle per form field) ─────────────────
-        // Each toggle owns a single token; rebuilding the array from the live
-        // DOM on every change keeps the persisted order reflecting on-screen
-        // order and is robust against missed events. Same wire-format the PHP
-        // renderer expects: string[] of form_fields.name tokens.
+        // ── search_fields (one pill toggle per name) ───────────────────────
+        // Each toggle owns a single name and changes that one in the stored
+        // list: a name without a toggle stays. Same wire-format the PHP
+        // renderer expects: string[] of names.
         var sfToggles = document.querySelectorAll('.sd-sw-search-field');
         sfToggles.forEach(function (el) {
             el.addEventListener('change', function () {
                 var sid = parseInt(this.dataset.swId, 10);
                 if (!sid) return;
-                var picked = [];
-                document.querySelectorAll('.sd-sw-search-field').forEach(function (t) {
-                    if (t.checked && t.dataset.token) picked.push(t.dataset.token);
-                });
-                _patchSysCfg(sid, function (cfg) { cfg.search_fields = picked; });
+                var token = this.dataset.token, on = !!this.checked;
+                if (!token) return;
+                _patchSysCfg(sid, function (cfg) { cfg.search_fields = _swSearchNamesSwitched(cfg.search_fields, token, on); });
             });
         });
 
@@ -54447,6 +54562,7 @@ const StyleDesigner = (function () {
             ['__item_number',            _sdT('Stock code (SKU)')],
             ['__item_qty',               _sdT('Quantity')],
             ['__item_price',             _sdT('Unit price')],
+            ['__item_original_price',    _sdT('Original unit price (when discounted, to be struck through)')],
             ['__item_total',             _sdT('Row total')],
             ['__item_image',             _sdT('Image URL')],
             ['__item_image_alt',         _sdT('Image alt text')],
@@ -58740,6 +58856,7 @@ const StyleDesigner = (function () {
             ['has_installment_charges', _sdT('There is an instalment commission')],
             ['has_special_offer_code',  _sdT('An offer code was used')],
             ['has_discount',            _sdT('There is a discount')],
+            ['has_applied_offers',      _sdT('Offers were applied to the order')],
             ['has_tax',                 _sdT('There is tax')],
             ['has_shipping_cost',       _sdT('There is a shipping cost')],
             ['has_surcharge',           _sdT('There is a card surcharge')],
@@ -59842,7 +59959,7 @@ const StyleDesigner = (function () {
                 if (b.prop === 'text') {
                     var isLinkLabel = (current === '__link_label');
                     var lblD = (node.props._labelDetail != null) ? node.props._labelDetail : _sdT('View');
-                    var lblE = (node.props._labelExpand != null) ? node.props._labelExpand : _sdT('Expand');
+                    var lblE = (node.props._labelExpand != null) ? node.props._labelExpand : _sdT('View');
                     linkLabelInputs =
                         '<div class="sd-sw-linklabel-wrap"' + (isLinkLabel ? '' : ' style="display:none"') + '>' +
                           '<div style="font-size:.66rem;color:#888;margin:6px 0 3px">' +
@@ -61127,7 +61244,7 @@ const StyleDesigner = (function () {
                     llWrap.style.display = on ? '' : 'none';
                     if (on && selectedNode) {
                         if (selectedNode.props._labelDetail == null) selectedNode.props._labelDetail = _sdT('View');
-                        if (selectedNode.props._labelExpand == null) selectedNode.props._labelExpand = _sdT('Expand');
+                        if (selectedNode.props._labelExpand == null) selectedNode.props._labelExpand = _sdT('View');
                     }
                 }
                 if (this.value === '__custom') {
@@ -77643,6 +77760,7 @@ const StyleDesigner = (function () {
                 ['__item_summary',           _sdT('Description summary (one line, plain text)')],
                 ['__item_qty',               _sdT('Quantity')],
                 ['__item_price',             _sdT('Unit price')],
+                ['__item_original_price',    _sdT('Original unit price (when discounted, to be struck through)')],
                 ['__item_total',             _sdT('Row total')],
                 ['__item_image',             _sdT('Image URL')],
                 ['__item_image_alt',         _sdT('Image alt text')],
@@ -77674,6 +77792,15 @@ const StyleDesigner = (function () {
                 ['__step_kind',        _sdT('Kind of step (created, paid, shipped, delivered, cancelled)')],
                 ['__step_note',        _sdT('Note (the reason of a cancellation)')],
                 ['__step_is_estimate', _sdT('Estimated (1 or empty)')]
+            ]
+        },
+        'order.offers': {
+            label: _sdT('Offers applied to the order'),
+            arg: '', argRequired: false,
+            kinds: ['order_view'],
+            rows: [
+                ['__offer_code', _sdT('Offer code')],
+                ['__offer_text', _sdT('Offer text')]
             ]
         },
         'order.item_forms': {
@@ -78654,6 +78781,8 @@ const StyleDesigner = (function () {
         // The referrals as the referral part draws its rows.
         if (source === 'account.referrals') return _sdAccountPart('referral')[0].children[6];
         if (source === 'account.volunteering') return _sdAccountVolunteeringList(bs);
+        // The offers of a placed order as the checkout draws its own.
+        if (source === 'order.offers') return _sdCheckoutListStarter(source, bs);
         if (source.indexOf('order.') === 0 || source.indexOf('account.') === 0 || source === 'cart.items') return _sdOrderListStarter(source, bs);
         if (source.indexOf('checkout.') === 0) return _sdCheckoutListStarter(source, bs);
         // The offers and the recurring totals as the cart's parts draw them.
@@ -78748,6 +78877,7 @@ const StyleDesigner = (function () {
                         sem('div', 'small text-body-secondary', _sdT('Quantity'), {}, [
                             text('span', '', _sdT('Quantity'), '1', '__item_qty'),
                             sem('span', '', _sdT('Times'), { text: ' × ' }),
+                            text('del', 'me-1', _sdT('Original unit price'), '₺129,90', '__item_original_price', '__item_original_price'),
                             text('span', '', _sdT('Unit price'), '₺99,90', '__item_price')
                         ]),
                         text('div', 'small text-body-secondary', _sdT('Contents of the bundle as it was sold'), _sdT('Contents of the bundle as it was sold'), '__item_contents', '__item_contents')
@@ -78852,7 +78982,7 @@ const StyleDesigner = (function () {
             return sem(tag, cls, name, { text: sample, _bindings: { text: token } });
         };
         var list = function (kids) { return createNode('loop_area', { source: source }, kids); };
-        if (source === 'checkout.offers') {
+        if (source === 'checkout.offers' || source === 'order.offers') {
             return sem('div', 'alert alert-success small', _sdT('Offers applied to the order'), {}, [
                 sem('div', 'fw-semibold mb-1', _sdT('Heading'), { text: _sdT('Applied Offers') }),
                 sem('ul', 'mb-0 ps-3', _sdT('Offers applied to the order'), {}, [list([
@@ -78926,7 +79056,7 @@ const StyleDesigner = (function () {
             return !_sdListsAbove(node).some(function (l) { return l.props.source === key; })
                 && ((key !== 'order.items' && key !== 'cart.items') || !_sdInMainLoopAt(node));
         }
-        if (source !== 'order.shipments' && source !== 'order.steps' && source !== 'order.returns' && source !== 'order.return_deliveries') return false;
+        if (source !== 'order.shipments' && source !== 'order.steps' && source !== 'order.offers' && source !== 'order.returns' && source !== 'order.return_deliveries') return false;
         return _sdListsAbove(node).some(function (l) { return l.props.source === 'order.shipments'; });
     }
 
@@ -81134,7 +81264,7 @@ const StyleDesigner = (function () {
                                         text: _sdT('View'), href: '#',
                                         cssClass: 'btn btn-sm btn-outline-primary me-auto',
                                         _labelDetail: _sdT('View'),
-                                        _labelExpand: _sdT('Expand'),
+                                        _labelExpand: _sdT('View'),
                                         _bindings: { href: '__detail_url', text: '__link_label' } }),
                                     _sdWishlistHeart('catalog_wishlist'),
                                     // Bindable Add to Cart button.
@@ -82319,6 +82449,18 @@ const StyleDesigner = (function () {
                                 createNode('content', { contentType: 'paragraph',
                                     text: _sdT('1 item'), cssClass: 'text-muted small mb-1',
                                     _bindings: { text: '__item_qty' } }),
+                                // The unit price an offer lowered: only on
+                                // a line with one, the old price struck.
+                                createNode('semantic', { tag: 'div', cssClass: 'small mb-1', customName: _sdT('Original unit price'),
+                                    _bindings: { show_if: '__item_original_price' },
+                                    _bindParams: { show_if: { op: 'not_empty' } } }, [
+                                    createNode('semantic', { tag: 'del', cssClass: 'text-body-secondary me-1',
+                                        text: _sdMoney(0), customName: _sdT('Original unit price'),
+                                        _bindings: { text: '__item_original_price' } }),
+                                    createNode('semantic', { tag: 'span', cssClass: '',
+                                        text: _sdMoney(0), customName: _sdT('Unit price'),
+                                        _bindings: { text: '__item_price' } })
+                                ]),
                                 createNode('content', { contentType: 'paragraph',
                                     text: _sdMoney(0), cssClass: 'fw-semibold mb-0',
                                     _bindings: { text: '__item_total' } })
@@ -82488,7 +82630,7 @@ const StyleDesigner = (function () {
                                     ]),
                                     createNode('semantic', { tag: 'div', cssClass: 'card-body' }, [
                                         totalRow(_sdT('Subtotal'),  '__order_subtotal',  ''),
-                                        totalRow(_sdT('Discount'),     '__order_discount',  'text-success'),
+                                        totalRow(_sdT('Discount'),     '__order_discount',  'text-success', 'has_discount'),
                                         totalRow(_sdTaxWord(_sdT('Tax (VAT)')), '__order_tax',       ''),
                                         totalRow(_sdT('Shipping'),       '__order_shipping',  ''),
                                         totalRow(_sdT('Card surcharge'),'__order_surcharge','', 'has_surcharge'),
@@ -82501,6 +82643,26 @@ const StyleDesigner = (function () {
                                             createNode('content', { contentType: 'paragraph',
                                                 text: _sdMoney(0), cssClass: 'mb-0 fw-bold fs-5',
                                                 _bindings: { text: '__order_total' } })
+                                        ])
+                                    ])
+                                ]),
+
+                                // ── Applied offers card ──────────────────
+                                createNode('semantic', { tag: 'div',
+                                    cssClass: 'card mb-3', customName: _sdT('Applied Offers'),
+                                    _bindings: { eo_visible_if: 'has_applied_offers' } }, [
+                                    createNode('semantic', { tag: 'div', cssClass: 'card-header' }, [
+                                        createNode('content', { contentType: 'heading', tag: 'h6',
+                                            text: _sdT('Applied Offers'), cssClass: 'mb-0 fw-semibold' })
+                                    ]),
+                                    createNode('semantic', { tag: 'div', cssClass: 'card-body' }, [
+                                        createNode('semantic', { tag: 'ul', cssClass: 'mb-0 ps-3 small',
+                                            customName: _sdT('Offers applied to the order') }, [
+                                            createNode('loop_area', { source: 'order.offers' }, [
+                                                createNode('semantic', { tag: 'li', cssClass: '',
+                                                    text: _sdT('10% off your first order'), customName: _sdT('Offer text'),
+                                                    _bindings: { text: '__offer_text' } })
+                                            ])
                                         ])
                                     ])
                                 ]),
@@ -107265,6 +107427,8 @@ const StyleDesigner = (function () {
                                     d: _sdT('Repeats its row for each parcel sent for the order, with its tracking number.') },
             'l:order.steps': { v: 'l-steps', k: 'order steps status progress tracking list repeat loop',
                                     d: _sdT('Repeats its row for each step of the order, from placed to delivered.') },
+            'l:order.offers': { v: 'l-offers', k: 'applied offers discounts order receipt list repeat loop',
+                                    d: _sdT('Repeats its row for each applied offer of the order, in the words the offer shows.') },
             'l:account.orders': { v: 'l-account-orders', k: 'member orders history account list repeat loop',
                                     d: _sdT('Repeats its row for each order of the signed-in member.') },
             'l:account.upcoming_bookings': { v: 'l-steps', k: 'member bookings appointments upcoming account list repeat loop',

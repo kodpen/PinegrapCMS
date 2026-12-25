@@ -8,6 +8,7 @@
  * evidence: its file, note and answer are written once. A mistake is replaced
  * by the next version, never edited.
  *
+ *   pg_order_proof_mark_lines()    what the completion of an order writes
  *   pg_order_proof_line_state()    where a line stands, from its versions
  *   pg_order_proof_waits_sql()     the same rule as a condition on orders
  *   pg_order_proofs_of_orders()    both read for a list of orders
@@ -16,8 +17,9 @@
  *   pg_order_proof_link_token()    what the buyer's link carries
  *
  * That an order waits is worked out here at every reading and stored nowhere;
- * it is no order status. products.proof_required marks the products whose
- * lines wait before anything was sent.
+ * it is no order status. products.proof_required marks the products made to
+ * order; a line keeps the mark it was sold with (order_items.proof_required)
+ * and waits by that one, so a switch turned later changes no order there is.
  *
  * Loaded by its callers with require_once.
  *
@@ -40,14 +42,14 @@ define('PG_ORDER_PROOF_NAME_MAX', 100);
 define('PG_ORDER_PROOF_ANSWERS_AN_HOUR', 10);
 
 /**
- * Whether the upgrade has added the table and the product's mark (files land
- * before the upgrade runs).
+ * Whether the upgrade has added the table and the marks of the product and the
+ * line (files land before the upgrade runs).
  *
  * @return bool
  */
 function pg_order_proofs_ready()
 {
-    return pg_schema_has('products', 'proof_required') && pg_schema_has('order_item_proofs');
+    return pg_schema_has('products', 'proof_required') && pg_schema_has('order_items', 'proof_required') && pg_schema_has('order_item_proofs');
 }
 
 /* ---------------------------------------------------------------------------
@@ -106,13 +108,13 @@ function pg_order_proof_newest(array $proofs)
 /**
  * Where an order line stands. Pure.
  *
- *   ''        no proof is asked: the product has no mark and nothing was sent
- *   to_send   the product is marked and no version was sent
+ *   ''        no proof is asked: the line has no mark and nothing was sent
+ *   to_send   the line is marked and no version was sent
  *   sent      the newest version waits for its answer
  *   changes   the newest version came back; the next one is to be sent
  *   approved  the newest version is approved
  *
- * @param bool  $marked products.proof_required
+ * @param bool  $marked order_items.proof_required
  * @param array $proofs the line's versions
  * @return string
  */
@@ -193,11 +195,10 @@ function pg_order_proof_waits_sql($table = 'orders')
     return "((" . $table . ".status NOT IN ('incomplete', 'cancelled', 'canceled')) AND EXISTS (
         SELECT 1
         FROM order_items AS proof_lines
-        LEFT JOIN products AS proof_products ON proof_products.id = proof_lines.product_id
         WHERE
             (proof_lines.order_id = " . $table . ".id)" . pg_order_item_active_sql('proof_lines') . "
             AND (
-                ((proof_products.proof_required = 1) AND NOT EXISTS (
+                ((proof_lines.proof_required = 1) AND NOT EXISTS (
                     SELECT 1 FROM order_item_proofs AS proof_approved
                     WHERE (proof_approved.order_item_id = proof_lines.id) AND (proof_approved.status = 'approved')))
                 OR EXISTS (
@@ -210,7 +211,7 @@ function pg_order_proof_waits_sql($table = 'orders')
  * How the lines of these orders stand. The badge of the orders list, View
  * Order, the buyer's order page and the API read this one.
  *
- * A line is listed when its product is marked or it has a version; an order
+ * A line is listed when it is marked or has a version; an order
  * without such a line is not in the answer.
  *
  * @param array|int $order_ids
@@ -240,13 +241,12 @@ function pg_order_proofs_of_orders($order_ids)
             order_items.id,
             order_items.order_id,
             orders.status AS order_status,
-            products.proof_required
+            order_items.proof_required
         FROM order_items
         INNER JOIN orders ON orders.id = order_items.order_id
-        LEFT JOIN products ON products.id = order_items.product_id
         WHERE
             (order_items.order_id IN (" . $list . "))" . pg_order_item_active_sql() . "
-            AND ((products.proof_required = 1)" . ($proofs ? " OR (order_items.id IN (" . implode(', ', array_keys($proofs)) . "))" : "") . ")
+            AND ((order_items.proof_required = 1)" . ($proofs ? " OR (order_items.id IN (" . implode(', ', array_keys($proofs)) . "))" : "") . ")
         ORDER BY order_items.ship_to_id, order_items.id");
 
     $orders = array();
@@ -299,6 +299,28 @@ function pg_order_proof_line($order_item_id)
 /* ---------------------------------------------------------------------------
    Writing
    --------------------------------------------------------------------------- */
+
+/**
+ * Marks the lines of an order whose products need a proof now. Called once,
+ * as the order completes (pg_order_complete_lines()); nothing else writes the
+ * column. A set goes by its own mark, not by its parts'.
+ *
+ * @param int $order_id
+ */
+function pg_order_proof_mark_lines($order_id)
+{
+    if (((int) $order_id <= 0) || !pg_order_proofs_ready()) {
+        return;
+    }
+
+    db_q(
+        "UPDATE order_items
+        SET proof_required = 1
+        WHERE
+            (order_id = ?)" . pg_order_item_active_sql() . "
+            AND (product_id IN (SELECT products.id FROM products WHERE products.proof_required = 1))",
+        array((int) $order_id));
+}
 
 /**
  * Why a proof cannot be sent or answered, as a sentence for the person.

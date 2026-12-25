@@ -19,7 +19,9 @@
   country's order; .next is set on every line but the first
   waybill  .full_number .title .issue_date .ship_date .ship_time .order_number
            .invoice_number .carrier_title .carrier_vkn .plate .driver_name
-           .driver_tckn .has_transport .notes .is_cancelled
+           .driver_tckn .has_transport .notes .is_cancelled .part
+           part ("Part 2 of the order") is empty on the only note of its
+           address
   lines    (list) .no .description .product_code .quantity .unit
            product_code is the product's code (Product ID / SKU) as it is
            today; empty on a line without a product and where the description
@@ -46,6 +48,7 @@
     .doc { text-align: right; }
     .doc .title { font-size: 18pt; font-weight: bold; letter-spacing: 1px; color: #333; }
     .doc .cancelled { font-size: 11pt; font-weight: bold; color: #b00020; letter-spacing: 2px; }
+    .doc .part { font-size: 9.5pt; font-weight: bold; margin-top: 3px; }
     .doc table { width: auto; margin-left: auto; margin-top: 6px; }
     .doc td { padding: 2px 0 2px 12px; font-size: 9pt; white-space: nowrap; }
     .doc td.k { color: #666; }
@@ -92,6 +95,7 @@
         <td class="doc">
             <div class="title">{{waybill.title}}</div>
             {{#waybill.is_cancelled}}<div class="cancelled">{{label.cancelled}}</div>{{/waybill.is_cancelled}}
+            {{#waybill.part}}<div class="part">{{waybill.part}}</div>{{/waybill.part}}
             <table>
                 <tr><td class="k">{{label.waybill_no}}</td><td class="v">{{waybill.full_number}}</td></tr>
                 <tr><td class="k">{{label.waybill_date}}</td><td class="v">{{waybill.issue_date}}</td></tr>

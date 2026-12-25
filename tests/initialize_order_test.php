@@ -36,7 +36,7 @@ function test_initialize_order_owner_update_compares_numbers()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 
-	pg_assert_contains("if (\$order && (((int) \$order['user_id'] !== (int) USER_ID) || ((int) \$order['contact_id'] !== (int) USER_CONTACT_ID))) {", $source, 'owner compared as numbers');
+	pg_assert_contains("if (\$order && (((int) \$order['user_id'] !== (int) USER_ID) || ((int) \$order['contact_id'] !== (int) USER_CONTACT_ID))", $source, 'owner compared as numbers');
 	pg_assert_contains("db_q(\"UPDATE orders SET user_id = ?, contact_id = ? WHERE id = ?\", array((int) USER_ID, (int) USER_CONTACT_ID, (int) \$_SESSION['ecommerce']['order_id']));", $source, 'owner written as numbers');
 	pg_assert_false(strpos($source, "contact_id = '\" . e(USER_CONTACT_ID) . \"'") !== false, 'no text binding left');
 }

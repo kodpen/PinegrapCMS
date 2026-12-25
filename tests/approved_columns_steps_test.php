@@ -251,17 +251,20 @@ function test_approved_columns_account_copies_match_the_invoice()
 	}
 }
 
-// The table of proofs is there already: the product's mark is all that is
+// The table of proofs is there already: the marks are all that is
 // missing. Without the table it is made first, as baseline.sql has it.
 function test_approved_columns_order_item_proofs()
 {
 	$step = 'upgrade_2026_11_0_order_item_proofs';
-	$answer = approved_columns_test_run($step, array('products' => array('id'), 'order_item_proofs' => array('id')));
+	$answer = approved_columns_test_run($step, array('products' => array('id'), 'order_items' => array('id'), 'order_item_proofs' => array('id')));
 
-	pg_assert_same(array(approved_columns_test_plain('ALTER TABLE `products` ADD `proof_required` tinyint(3) unsigned NOT NULL DEFAULT 0')), array_map('approved_columns_test_plain', $answer['writes'][0]));
+	pg_assert_same(array_map('approved_columns_test_plain', array(
+		'ALTER TABLE `products` ADD `proof_required` tinyint(3) unsigned NOT NULL DEFAULT 0',
+		'ALTER TABLE `order_items` ADD `proof_required` tinyint(3) unsigned NOT NULL DEFAULT 0',
+	)), array_map('approved_columns_test_plain', $answer['writes'][0]));
 	pg_assert_same(array(), $answer['writes'][1], 'the second run changes nothing');
 
-	$answer = approved_columns_test_run($step, array('products' => array('id')));
+	$answer = approved_columns_test_run($step, array('products' => array('id'), 'order_items' => array('id')));
 
 	pg_assert_contains('CREATE TABLE order_item_proofs (', (string) $answer['writes'][0][0]);
 
@@ -269,7 +272,9 @@ function test_approved_columns_order_item_proofs()
 	preg_match('/CREATE TABLE order_item_proofs \((.*?)PRIMARY KEY/s', $source, $create);
 	preg_match_all('/^\s*([a-z_]+) +(?:INT|TEXT|VARCHAR)/m', $create[1], $columns);
 	pg_assert_same(array_keys(approved_columns_test_baseline('order_item_proofs')), $columns[1], 'the columns of a new installation, in their order');
-	pg_assert_same('tinyint(3) unsigned NOT NULL DEFAULT 0', approved_columns_test_baseline('products')['proof_required']);
+	foreach (array('products', 'order_items') as $table) {
+		pg_assert_same('tinyint(3) unsigned NOT NULL DEFAULT 0', approved_columns_test_baseline($table)['proof_required'] ?? '', $table);
+	}
 }
 
 function test_approved_columns_order_contact_index()

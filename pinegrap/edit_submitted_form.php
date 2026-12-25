@@ -422,7 +422,15 @@ if (!$_POST) {
             (int) $record_sender['user_id'],
             $sender_addresses,
             pg_record_sender_address_changes($sender_addresses, $sender_answers),
-            ($liveform->get_field_value('record_sender_leaves') == 1) && ((int) $liveform->get_field_value('record_sender') === (int) $record_sender['user_id']));
+            ($liveform->get_field_value('record_sender_leaves') == 1) && ((int) $liveform->get_field_value('record_sender') === (int) $record_sender['user_id']),
+            pg_record_sender_lines(pg_record_sender_effects($record_sender), null, (bool) $complete, array(
+                'orders'   => ($user['role'] < 3) || $user['manage_ecommerce'],
+                'may_open' => function ($channel_id) use ($user) {
+                    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+
+                    return ws_can_read_channel(ws_rights_for_id((int) $user['id']), ws_channel($channel_id));
+                },
+            )));
     }
 
     $form_markup = pg_submitted_form_fields_markup($liveform, $user, $custom_form_page_id, $office_use_only_access, (string) $id, 0, $below_fields);
@@ -999,8 +1007,34 @@ if (!$_POST) {
             || ($user['id'] == $form_editor_user_id)
         );
 
+        // A visitor's save writes the fields the page offers. Any other one
+        // reads as it is stored, for the checks and the page's hook code.
+        $not_offered = array();
+        $page_layouts = $submitted_forms_manager ? null : pg_submitted_form_page_layouts($_POST['form_item_view_page_id']);
+
+        if ($page_layouts !== null) {
+            foreach ($fields as $field) {
+                if (pg_submitted_form_page_offers($field, $page_layouts)) {
+                    continue;
+                }
+
+                $not_offered[] = $field['id'];
+                $untouched_answers[] = $field['id'];
+                $liveform->assign_field_value('rows_' . $field['id'], '');
+
+                if (($field['type'] != 'file upload') && ($field['type'] != 'signature')) {
+                    $stored_answer = $stored_answers[(int) $field['id']] ?? array('');
+                    $liveform->assign_field_value($field['id'], pg_submitted_form_shown_answer($field, (count($stored_answer) > 1) ? $stored_answer : $stored_answer[0]));
+                }
+            }
+        }
+
         // Before the checks: the address name's reads the slug and the title.
         foreach ($fields as $field) {
+            if (in_array($field['id'], $not_offered, true)) {
+                continue;
+            }
+
             $stored_answer = $stored_answers[(int) $field['id']] ?? array();
 
             if (!$stored_answer || ($field['type'] == 'file upload') || ($field['type'] == 'signature')) {
@@ -1018,7 +1052,7 @@ if (!$_POST) {
 
         // The questions the form's own rules hide for these answers: their
         // sender never saw them, so none of them is a missing answer.
-        $posted_answers = pg_submitted_form_posted_answers($liveform, $fields, $submitted_forms_manager);
+        $posted_answers = pg_submitted_form_posted_answers($liveform, $fields, $submitted_forms_manager, $not_offered);
         $rule_hidden = pg_submitted_form_rule_hidden($page_id, $id, $posted_answers);
 
         // What the form's visitor rules compare an edit from a record page with.
@@ -1026,6 +1060,10 @@ if (!$_POST) {
 
         // Loop through fields in order to validate them.
         foreach ($fields as $field) {
+            if (in_array($field['id'], $not_offered, true)) {
+                continue;
+            }
+
             $not_asked = false;
 
             if (($field['type'] != 'file upload') && ($field['type'] != 'signature')) {
@@ -1120,6 +1158,12 @@ if (!$_POST) {
                     isset($_POST[$field['id']]) || isset($_FILES[$field['id']]),
                     ($new_complete == 1) || ($pressed_button === 'save_button'), ($new_complete == 1) && !$complete);
             }
+        }
+
+        // Nor to "Not before this field", which looks at two dates.
+        if (!$office_use_only_access) {
+            pg_submitted_form_check_date_order($liveform, $fields, $posted_answers + $rule_stored, $rule_stored, $rule_hidden,
+                array_filter(array_column($fields, 'id'), function ($field_id) { return isset($_POST[$field_id]); }), ($new_complete == 1) && !$complete);
         }
 
         // The rows of a collection's rows fields, checked before anything is
@@ -1251,7 +1295,7 @@ if (!$_POST) {
                     // If field is a file upload type then save data in a certain way.
                     if ($field['type'] == 'file upload') {
                         // If this field appeared on the form, then determine if we need to save data for it.
-                        if (isset($_FILES[$field['id']]) == true) {
+                        if ((isset($_FILES[$field['id']]) == true) && !in_array($field['id'], $not_offered, true)) {
                             // If a new file was uploaded, then deal with that.
                             if ($_FILES[$field['id']]['name'] != '') {
                                 $user_id = '';
@@ -1367,12 +1411,20 @@ if (!$_POST) {
 
             if ($sender_leaves > 0) {
                 $record_sender = pg_record_sender($id);
-                $sender_left = pg_record_sender_leave($id, $sender_leaves, $_SESSION['sessionusername']);
+                $sender_left = pg_record_sender_leave($id, $sender_leaves, $_SESSION['sessionusername'], (int) $user['id']);
                 $sender_texts = pg_record_sender_texts($sender_left, ($record_sender !== null) ? pg_record_sender_name($user, $record_sender) : '');
                 $sender_notice = h($sender_texts['notice']);
 
                 if ($sender_texts['warning'] !== '') {
                     $save_warnings[] = h($sender_texts['warning']);
+                }
+
+                foreach (pg_record_sender_fee_notices($sender_left, ($user['role'] < 3) || $user['manage_ecommerce']) as $fee_notice) {
+                    if ($fee_notice['warning']) {
+                        $save_warnings[] = $fee_notice['html'];
+                    } else {
+                        $sender_notice .= (($sender_notice !== '') ? ' ' : '') . $fee_notice['html'];
+                    }
                 }
 
                 if ($sender_left['state'] === 'moved') {

@@ -272,14 +272,19 @@ function pg_submitted_form_rule_hidden_in($fields, $rows, $given)
  * @param object $liveform
  * @param array  $fields     form_fields rows: id, type
  * @param bool   $whole_form
+ * @param array  $not_offered  ids of the fields left to their stored answers
  * @return array
  */
-function pg_submitted_form_posted_answers($liveform, $fields, $whole_form)
+function pg_submitted_form_posted_answers($liveform, $fields, $whole_form, $not_offered = array())
 {
     $given = array();
 
     foreach ($fields as $field) {
         $id = (string) $field['id'];
+
+        if (in_array($field['id'], $not_offered, true)) {
+            continue;
+        }
 
         if (($field['type'] == 'file upload') || ($field['type'] == 'signature')) {
             if (!empty($_FILES[$id]['name'])) {
@@ -475,6 +480,59 @@ function pg_submitted_form_untouched_by_hook($liveform, $ids, $values)
     }
 
     return $untouched;
+}
+
+/**
+ * Whether a form item view page offers a field for editing: a layout text
+ * names it (^^name^^, also inside a condition), or a form drawn in that text
+ * prints it by its id. Pure.
+ *
+ * @param array $field    form_fields row: id, name
+ * @param array $layouts  the page's layout texts, one a collection
+ * @return bool
+ */
+function pg_submitted_form_page_offers($field, $layouts)
+{
+    $printed = '/\bname\s*=\s*["\']?(?:rows_)?' . (int) $field['id'] . '(?:\[[^\]]*\])?(?=["\'\s>\/])/i';
+
+    foreach ($layouts as $layout) {
+        if (
+            preg_match('/\^\^' . escape_regex($field['name']) . '\^\^/i', (string) $layout)
+            || preg_match($printed, (string) $layout)
+        ) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The layout texts that say which fields a form item view page offers, or
+ * null when the page has none.
+ *
+ * @param int|string $page_id  The form item view page
+ * @return array|null
+ */
+function pg_submitted_form_page_layouts($page_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/layouts.php');
+
+    $page_id = (int) $page_id;
+    $mobile_style_id = (int) db_value("SELECT mobile_style_id FROM page WHERE page_id = '" . $page_id . "'");
+    $drawn = array(pg_layout_drawn_pages(array($page_id)));
+
+    if ($mobile_style_id > 0) {
+        $drawn[] = pg_layout_drawn_pages(array($page_id), pg_layout_style_override($mobile_style_id));
+    }
+
+    foreach ($drawn as $pages) {
+        if (($pages[$page_id]['drawn'] ?? '') === 'file') {
+            return null;
+        }
+    }
+
+    return array_column((array) db_items("SELECT layout FROM form_item_view_pages WHERE page_id = '" . $page_id . "'"), 'layout');
 }
 
 /**
@@ -1734,9 +1792,65 @@ function pg_submitted_form_check_visitor_rules($liveform, $field, $fields, $answ
         unset($rules['min_date']);
     }
 
+    // Asked of both dates at once: pg_submitted_form_check_date_order().
+    unset($rules['not_before']);
+
     pg_cf_check_rules($liveform, array('rules' => $rules) + $field, $fields, $submit, function ($row) use ($answers) {
         return $answers[(string) $row['id']] ?? '';
     });
+}
+
+/**
+ * Holds a visitor's edit from a form item view page to the rule "Not before
+ * this field" of the form's dates. Either of the two dates may have been
+ * moved, and a page may draw one of them alone: the refusal stands on the
+ * date with the rule, or on the other when only that one is drawn. Two dates
+ * the edit leaves as they are stored are not asked again, unless a draft is
+ * sent with them now. Office use only fields and questions the rules hide
+ * are not asked. Pure.
+ *
+ * @param object $liveform
+ * @param array  $fields     every field row of the form, in form order
+ * @param array  $answers    field id => the answer once saved
+ * @param array  $stored     field id => the stored answer
+ * @param array  $hidden     pg_submitted_form_rule_hidden()'s answer
+ * @param array  $drawn      ids of the fields the post carries
+ * @param bool   $completing whether this save sends a draft
+ */
+function pg_submitted_form_check_date_order($liveform, $fields, $answers, $stored, $hidden, $drawn, $completing)
+{
+    $drawn = array_map('strval', $drawn);
+
+    foreach ($fields as $field) {
+        $other = (empty($field['office_use_only']) && !isset($hidden[(string) $field['id']])) ? pg_cf_not_before_of($field, $fields) : null;
+
+        if (($other === null) || isset($hidden[(string) $other['id']])) {
+            continue;
+        }
+
+        $days = array();
+        $moved = $completing;
+
+        foreach (array($field, $other) as $row) {
+            $id = (string) $row['id'];
+            $day = pg_cf_not_before_day($answers[$id] ?? '', (string) $row['type']);
+            $days[] = $liveform->check_field_error($row['id']) ? '' : $day;
+            $moved = $moved || ($day !== pg_cf_not_before_day($stored[$id] ?? '', (string) $row['type']));
+        }
+
+        $rule = pg_cf_rules_clean($field['rules'], (string) $field['type'])['not_before'];
+
+        if (!$moved || !pg_cf_not_before_broken($rule, $days[0], $days[1])) {
+            continue;
+        }
+
+        foreach (array($field, $other) as $row) {
+            if (in_array((string) $row['id'], $drawn, true)) {
+                $liveform->mark_error($row['id'], pg_cf_not_before_message($field, $other, $rule));
+                break;
+            }
+        }
+    }
 }
 
 /**
