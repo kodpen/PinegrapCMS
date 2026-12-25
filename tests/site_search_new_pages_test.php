@@ -43,13 +43,14 @@ function test_search_new_pages_are_noted_and_read_once()
 	pg_assert_same(array('B1' => true, 'B2' => true), $answer['targets']['records'], 'the records a new page shows, not the rest of the site\'s');
 	pg_assert_same(array(), $answer['no_targets']['records'], 'no page, no record');
 	pg_assert_same(array('update_search_index', 60), $answer['due'], 'what the time did not reach is due soon');
-	pg_assert_same(array(2), array_map('intval', $answer['left']));
+	pg_assert_same(array(2), array_map('intval', $answer['left']), 'only pages still without a line, so every run gets further');
 }
 
 function test_search_new_pages_merge_with_the_hourly_run()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search_new_pages.php');
 
+	pg_assert_same(60, pg_search_new_pages_budget(), 'time for the pages of the largest template');
 	pg_assert_same(
 		array('pages' => array(3, 4, 5), 'records' => array('A' => true, 'B' => true)),
 		pg_search_new_pages_merge(

@@ -72,38 +72,27 @@ function pg_search_new_pages_note($ids)
             AND (page_folder <> '" . (int) pg_page_draft_folder_id() . "')
             AND (page_id NOT IN (SELECT page_id FROM search_items WHERE page_id IN (" . implode(', ', $ids) . ")))");
 
-    return is_array($new) && $new && pg_search_new_pages_keep($new);
-}
+    $new = pg_search_new_pages_ids($new);
 
-/**
- * Adds page ids to the note as they are.
- *
- * @param array $ids
- * @return bool
- */
-function pg_search_new_pages_keep($ids)
-{
-    $ids = pg_search_new_pages_ids($ids);
-
-    if (!$ids) {
+    if (!$new) {
         return false;
     }
 
     return db_q(
         "INSERT INTO config_text (name, value) VALUES ('search_pages_due', ?)
         ON DUPLICATE KEY UPDATE value = IF(LENGTH(value) > 60000, value, CONCAT(value, ',', VALUES(value)))",
-        array(implode(',', $ids))) !== false;
+        array(implode(',', $new))) !== false;
 }
 
 /**
- * What a run out of time did not finish: the pages are noted again and the
- * job is due in a minute.
+ * What a run out of time did not finish: the pages still without a line are
+ * noted again, so each run gets further, and the job is due in a minute.
  *
  * @param int[] $ids
  */
 function pg_search_new_pages_leave($ids)
 {
-    if (pg_search_new_pages_keep($ids)) {
+    if (pg_search_new_pages_note($ids)) {
         pg_cron_due_again('update_search_index', 60);
     }
 }

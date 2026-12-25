@@ -102,7 +102,7 @@ $pg_new_out['taken'] = pg_search_new_pages_take();
 $pg_new_out['again'] = pg_search_new_pages_take();
 $pg_new_out['targets'] = pg_search_new_pages_targets($pg_new_out['taken']);
 $pg_new_out['no_targets'] = pg_search_new_pages_targets(array());
-pg_search_new_pages_leave(array(2));
+pg_search_new_pages_leave(array(2, 4, 5));
 $pg_new_out['due'] = $pg_new_due;
 $pg_new_out['left'] = pg_search_new_pages_take();
 

@@ -6,7 +6,7 @@ module: site_search_new_pages
 
 ## What happens to the search when a template is published?
 - The save (`pg_designer_screen_post()`) notes the pages it wrote that are in the site search, not drafts and without any line in the index (`pg_search_new_pages_note()`, the setting `search_pages_due` in `config_text`) and answers `search_new`. The editor then posts `update_search_index.php` with `new_pages=1` and the form token, with `keepalive`: the first save moves to the design's address 400 ms later.
-- That run is a delta of the noted pages and of the records without a line that a list shows everybody on one of them (`pg_search_new_pages_targets()`). It takes the job's lock, sweeps nothing, leaves the place of a full pass under way, works 60 s and answers in JSON. Out of time: the pages are noted again, the job is due in a minute.
+- That run is a delta of the noted pages and of the records without a line that a list shows everybody on one of them (`pg_search_new_pages_targets()`). It takes the job's lock, sweeps nothing, leaves the place of a full pass under way, works 60 s and answers in JSON. Out of time: the pages still without a line are noted again, the job is due in a minute.
 - Products are read live from the catalog and need no line.
 
 ## And at an installation?
