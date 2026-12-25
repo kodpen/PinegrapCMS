@@ -2215,6 +2215,7 @@
     "{var:1} names the same line twice.": "{var:1} aynı satırı iki kez içeriyor.",
     "{var:1} needs a document for this listing; upload it in the seller panel.": "{var:1} bu ilan için bir belge istiyor; belgeyi satıcı panelinden yükleyin.",
     "{var:1} needs a price: the price rules of this variant set say nothing of {var:2}.": "{var:1} için fiyat gerekiyor: bu varyant setinin fiyat kuralları şunu içermiyor: {var:2}.",
+    "{var:1} needs a price: the variants with {var:2} no longer have the price the rules of this set give.": "{var:1} için fiyat gerekiyor: {var:2} olan varyantların fiyatı artık bu setin fiyat kurallarının verdiği fiyat değil.",
     "{var:1} needs a price: this variant set keeps no price rules its variants still follow.": "{var:1} için fiyat gerekiyor: bu varyant setinde, varyantlarının hâlâ uyduğu bir fiyat kuralı yok.",
     "{var:1} needs a product ID / SKU.": "{var:1} için bir ürün kodu / SKU gerekir.",
     "{var:1} needs at least one step inside it.": "{var:1} içinde en az bir adım olmalı.",
