@@ -2431,6 +2431,8 @@ function api_orders_returns_refuse($result, $ship_to) {
 // a timeout) answers 200 with the return it repeats and does nothing else.
 function api_orders_returns_create($params) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
+
 	$id = (int)$params['id'];
 
 	$order = api_row("SELECT id, order_number FROM orders WHERE id = '" . $id . "' LIMIT 1");

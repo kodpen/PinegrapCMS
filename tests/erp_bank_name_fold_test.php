@@ -61,3 +61,38 @@ function test_erp_bank_line_key_unchanged()
 {
 	pg_assert_same('3|2026-10-31|30000|' . mb_strtolower('EFT MÜŞTERİ'), erp_bank_line_key(3, '2026-10-31', 30000, 'EFT MÜŞTERİ'));
 }
+
+// A name counts where it stands as whole words: a letter against either end
+// makes it part of another word, a digit, a mark or the line's end does not.
+function test_erp_bank_line_names_whole_words()
+{
+	$cases = array(
+		array(false, 'POS SUPERMARKET ODEME', 'Market', 'the end of another word'),
+		array(false, 'KAYA MOBILYACILIK LTD', 'Kaya Mobilya', 'the start of another word'),
+		array(false, 'EFTYILMAZ INSAAT', 'Yılmaz İnşaat', 'a word glued before it'),
+		array(false, 'GÖKMARKET', 'Market', 'a glued capital'),
+		array(false, 'ЭЛМАРКЕТ', 'Маркет', 'letters of another alphabet'),
+		array(true, 'SUPERMARKET / MARKET', 'Market', 'inside a word, then alone'),
+		array(true, 'Market', 'MARKET', 'the whole line'),
+		array(true, 'EFT:MARKET/ODEME', 'Market', 'marks against it'),
+		array(true, '4711MARKET2026', 'Market', 'digits against it'),
+		array(true, "MARKET'IN ODEMESI", 'Market', 'an apostrophe after it'),
+		array(true, 'MUSTERI A.S.ODEME', 'Müşteri A.Ş.', 'a name that ends in a mark'),
+		array(true, 'EFT YILMAZ INSAAT TIC', 'Yılmaz İnşaat', 'the line is cut after it'),
+		array(false, 'EFT YILMAZ INSAAT TIC', 'Yılmaz İnşaat Ticaret', 'a name cut at the end of the line'),
+	);
+
+	foreach ($cases as $case) {
+		pg_assert_same($case[0], erp_bank_line_names($case[1], $case[2]), $case[3]);
+	}
+}
+
+// Which of two names stands for itself reads the same places: the shorter one
+// at the start of another word is not named beside the longer one.
+function test_erp_bank_names_standing_whole_words()
+{
+	$names = array(1 => 'Kaya Mobilya', 2 => 'Kaya Mobilya Ticaret');
+
+	pg_assert_same(array(2), erp_bank_names_standing('KAYA MOBILYA TICARET KAYA MOBILYACILIK', $names), 'glued to more letters');
+	pg_assert_same(array(1, 2), erp_bank_names_standing('KAYA MOBILYA TICARET KAYA MOBILYA', $names), 'alone');
+}

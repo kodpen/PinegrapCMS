@@ -952,7 +952,29 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-376.md: What does an erasure replace in texts nobody typed? (architect, 2026-12-25)
 - decisions-made-product-376.md: What does an erasure leave, and how is that said? (architect, 2026-12-25)
 - decisions-made-product-376.md: What do a screen, a paper and the API show where an erased value was? (architect, 2026-12-25)
+- decisions-made-product-377.md: What happens to people who ticked a form's news box and were never subscribed? (owner, 2026-12-25, agent channel poll 525, message 8271)
+- decisions-made-product-377.md: Does the site search find text in a record's rows? (owner, 2026-12-25, agent channel poll 526, message 8298)
+- decisions-made-product-377.md: May a sent answer be changed while its form is switched off? (owner, 2026-12-25, agent channel poll 528, message 8397)
+- decisions-made-product-378.md: Is the "no right of withdrawal" mark copied to the order line? (owner, 2026-12-25, agent channel poll 529, message 8413)
+- decisions-made-product-378.md: What happens to a one-use code when its order is cancelled? (owner, 2026-12-25, agent channel poll 530, message 8432)
+- decisions-made-product-378.md: Does an order keep its shipping method's name? (owner, 2026-12-25, agent channel poll 531, message 8433)
+- decisions-made-product-379.md: Does "Mark as shipped" write over a typed quantity? (architect, 2026-12-25, #20767)
+- decisions-made-product-379.md: Who is mailed when a present is brought back? (architect, 2026-12-25, #20735)
+- decisions-made-product-379.md: What does an ERP line in a weight or measure unit do to a stock counted in pieces? (architect, 2026-12-25, #20743)
+- decisions-made-product-379.md: In which currency does the designed Order View show a placed order? (architect, 2026-12-25, #20755)
+- decisions-made-product-379.md: Which edges of the online withdrawal are settled? (architect, 2026-12-25, WD1 and WD2)
+- decisions-made-product-379.md: Which price does a renewal ask? (architect, 2026-12-25, #20682)
 - decisions-made-product-38.md: What does a translated page's index verdict count under "reviewed"? (2026-11-09)
+- decisions-made-product-380.md: Who sees a product that only a private page lists? (architect, 2026-12-25)
+- decisions-made-product-380.md: With whose access is the place of an agent request read? (architect, 2026-12-25)
+- decisions-made-product-380.md: When does a Log in as User session end? (architect, 2026-12-25)
+- decisions-made-product-380.md: What follows an account's change of address? (architect, 2026-12-25)
+- decisions-made-product-380.md: What does the page of a sign-up link show? (architect, 2026-12-25, step AE2)
+- decisions-made-product-381.md: How long does a payer's signed link give what was paid for? (architect, 2026-12-25)
+- decisions-made-product-381.md: What does an erasure do to a paper's public address? (architect, 2026-12-25)
+- decisions-made-product-381.md: What do the erasure and export screens say of other people's orders? (architect, 2026-12-25, #20736)
+- decisions-made-product-381.md: Which edges of a left-behind folder are closed? (architect, 2026-12-25, after #20775)
+- decisions-made-product-381.md: For which payment is money taken? (architect, 2026-12-25, #20777)
 - decisions-made-product-39.md: When is a backup's age a warning? (2026-11-09)
 - decisions-made-product-39.md: How do carrier label services take part in checkout? (2026-11-09)
 - decisions-made-product-39.md: The 2026-10-19 security audit's items 2-8 (owner, 2026-10-28)
@@ -1237,6 +1259,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-117.md: May a site be set never to say whether an address has an account? (owner, 2026-12-25, agent channel poll 520, message 8180)
 - decisions-made-schema-117.md: Does a product's maximum quantity count the customer's earlier orders? (owner, 2026-12-25, poll 521, message 8182)
 - decisions-made-schema-118.md: Where does what a form with a fee gives wait for its payment? (owner, 2026-12-25, agent channel poll 523, message 8227)
+- decisions-made-schema-119.md: Where does a sign-up or an address change wait for its link? (owner, 2026-12-25, agent channel poll 527, message 8309)
+- decisions-made-schema-119.md: Which column remembers an order's one-use code? (owner, 2026-12-25, agent channel poll 530, message 8432)
+- decisions-made-schema-119.md: May form_fields.contact_field stop being an ENUM? (architect, 2026-12-25, under the owner's rule of poll 468)
 - decisions-made-schema-18.md: May a mail draft keep its files in a column of ws_mail_items? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which tables hold a person's own plans? (owner, 2026-11-14, in the architect's window)
 - decisions-made-schema-18.md: Which columns do the mailbox features get? (owner, 2026-11-14, in the architect's window)
@@ -1906,6 +1931,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - commerce/one-piece-shop-hunt.md: Bug hunt (2026-12-24, #19346) of a shop whose every product exists once (an antique dealer): what a sold piece leaves behind in left carts and cart quotes, what read clean, what was not walked
 - commerce/order-access-sale.md: From a page only buyers may open to the product that opens it and back: the refusal and sign-in words, the products named, what a quantity of access gives, held at one, the way back after paying
 - commerce/order-cancel-box-effects.md: The order screen's cancel box lists what process_order_cancellation() does to the order, a line per effect that applies (pg_order_cancel_effects()); the Cancelled rows
+- commerce/order-cancel-deposit-owed.md: An order cancelled with a deposit on it owes the deposit back in full, marked paid or not: which receipts count, who reads the figure, what the cancel box says (#20688)
 - commerce/order-cancel-gift-card-email.md: A cancelled order pauses the unsent e-mail of each gift card it expires (gift_cards.email_campaign_id, status paused); restoring the order makes it ready again; old cards (0) untouched
 - commerce/order-cancel-stock.md: A cancel's stock put-back and a restore's take again: $put_stock_back and its default, the callers, the cancel box's switch, the list's confirms, Restore, the API, Paraşüt
 - commerce/order-completion-account.md: pg_order_auto_register() (A3b, #3035): an order's auto-registration shared by the checkout and the payment message; the receipt names the account its completion hands it, not the session's
@@ -2092,6 +2118,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - core/email-preferences-list-tick.md: E-mail Preferences: a list ticked switches the campaign opt-in on, the first box cleared stops every list; the deciding function, the preferences_drawn field, the doors
 - core/erased-member-topic-stays.md: Erasing a member keeps the submission other people answered on a public page: when it stays, what is replaced, which copies go, the screens' numbers, the retention rule (#19361)
 - core/form-double-opt-in.md: Double opt-in for custom forms that add to a contact group (11.0.27): the switch, the signed stateless link, confirm_subscription.php, consent_log pending/granted, contacts.opt_in switched on
+- core/form-item-view-closed-form.md: While a form is switched off a page's edit rights change no sent answer; staff and a Form Editor go on; the function that decides, the doors that ask it, what is not covered (#20797)
 - core/form-single-opt-in-resubscribe.md: A signed-in visitor's sign-up through a single opt-in form: the group's opt_in row 1 again after leaving, contacts.opt_in switched on for a mailing list, consent_log
 - core/init-constants-and-config-file.md: Constants defined in init.php (CONFIG_FILE_PATH, OUTPUT_PATH, ECOMMERCE, ADS ...) and how data/config.php is written (installer, settings screens, escaping, closing tag).
 - core/install-lock-sign-in-rules.md: The install screen's lock keeps the panel's sign-in rules: a disabled administrator is refused, a second step or owed setup is passed on mfa.php first; the upgrade bridge never skips it [decision]

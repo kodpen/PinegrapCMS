@@ -9,7 +9,7 @@ description: Boutique 1.4.0 (boutique-2): the home opens on the Edit Hero, the g
 
 ## What does the gift guide show?
 - The tabs, then **Boutique: Ring Size Guide** (`$ring_sizes()`, anchor `bq-ring-sizes`) and **Boutique: Gift Wrapping** (`$gift_wrapping()`), both search sections of the support center.
-- The wraps all say "Free" (wrapping is free at the boutique); the box is marked "Most chosen". The parcel lists the card, the care card, sending in a working day and 30 days to change it; Send as a gift opens the shop. The family's "gift receipt" line and "Choose the wrap at checkout" caption are left out: the checkout has no wrap choice.
+- The wraps all say "Free" (wrapping is free at the boutique); the box is marked "Most chosen". The parcel lists the card, the care card, sending in a working day and an easy exchange; Send as a gift opens the shop. The family's "gift receipt" line and "Choose the wrap at checkout" caption are left out: the checkout has no wrap choice.
 - The size guide's button is Write to us → `{{page:contact}}` (no free ring sizer is promised). The Service Notes band left the gift guide: the wrapping holds those promises there.
 - The wrap pictures are the family's picsum samples; a catalog product's picture has no address a page can name.
 
