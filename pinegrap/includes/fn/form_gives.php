@@ -115,6 +115,7 @@ function pg_form_gives_waiting(array $form, array $sender, array $answers, $offe
         'someone_else'  => !empty($sender['for_someone_else']) ? 1 : 0,
         'own_contact'   => !empty($sender['own_contact']) ? 1 : 0,
         'opt_in_asked'  => !empty($answers['opt_in_asked']) ? 1 : 0,
+        'opt_in_waits'  => !empty($answers['opt_in_waits']) ? 1 : 0,
     ));
 }
 
@@ -230,7 +231,7 @@ function pg_form_gives_paid(array $record)
             'address_over'        => false,
             'own_contact'         => !empty($wait['own_contact']) && !$refused,
             'new_contact'         => !empty($wait['new_contact']) && !$refused,
-        ), array('sql' => '', 'opt_in_asked' => !empty($wait['opt_in_asked']), 'sms_opt_in_asked' => false, 'sms_opt_in' => ''));
+        ), array('sql' => '', 'opt_in_asked' => !empty($wait['opt_in_asked']), 'opt_in_waits' => !empty($wait['opt_in_waits']) && !$refused, 'sms_opt_in_asked' => false, 'sms_opt_in' => ''));
     }
 
     // A folder deleted since is not written on the account.
@@ -514,7 +515,9 @@ function pg_form_give_private(array $form, $user_id)
  *                       new_contact (after a payment: the send made the
  *                       contact)
  * @param array $answers sql ("column = value, " clauses, escaped),
- *                       opt_in_asked, sms_opt_in_asked, sms_opt_in
+ *                       opt_in_asked, sms_opt_in_asked, sms_opt_in;
+ *                       opt_in_waits (the visitor said yes, which is not in
+ *                       sql: the press on the mailed link writes it)
  * @return int|string the submission's contact, '' for none
  */
 function pg_form_contact_part(array $form, array $sender, array $answers)
@@ -547,6 +550,7 @@ function pg_form_contact_part(array $form, array $sender, array $answers)
 
     $sql_update_contact = (string) $answers['sql'];
     $contact_opt_in_asked = !empty($answers['opt_in_asked']);
+    $contact_opt_in_waits = $contact_opt_in_asked && !empty($answers['opt_in_waits']);
     $contact_sms_opt_in_asked = !empty($answers['sms_opt_in_asked']);
     $contact_sms_opt_in = $answers['sms_opt_in'];
 
@@ -627,8 +631,9 @@ function pg_form_contact_part(array $form, array $sender, array $answers)
             pg_audit_site_record('update', 'contacts', (int) $contact_id, $audit_before);
         } else {
             // A new contact of an address that turned off all e-mail keeps
-            // that, unless the form asked or its sending signs up to a mailing list.
-            pg_cf_new_contact_keep_opt_out((int) $contact_id, $contact_opt_in_asked, $sign_up_group_id);
+            // that, unless an answer was written or the sending signs up to a
+            // mailing list.
+            pg_cf_new_contact_keep_opt_out((int) $contact_id, $contact_opt_in_asked && !$contact_opt_in_waits, $sign_up_group_id);
         }
 
         // The visitor's answers go to the consent log as stored: the opt_in
@@ -637,14 +642,15 @@ function pg_form_contact_part(array $form, array $sender, array $answers)
         // after the save (pg_cf_sms_answers()). A contact filled in for
         // somebody else holds that person's values, not the visitor's answer.
         // A repeated answer writes nothing (pg_consent_log_answers()).
-        // After a payment they are there since the send.
-        if (($contact_opt_in_asked || $contact_sms_opt_in_asked) && !$contact_for_someone_else && !$after_payment) {
+        // After a payment they are there since the send. A yes that waits for
+        // the mailed link is logged by its press.
+        if ((($contact_opt_in_asked && !$contact_opt_in_waits) || $contact_sms_opt_in_asked) && !$contact_for_someone_else && !$after_payment) {
             $consent_contact = db_item("SELECT email_address, opt_in, mobile_phone, home_country, business_country FROM contacts WHERE id = '" . (int) $contact_id . "'");
 
             if ($consent_contact) {
                 $consent_answers = pg_cf_sms_answers($contact_sms_opt_in_asked, $consent_contact['mobile_phone'], $contact_sms_opt_in, pg_sms_contact_countries($consent_contact));
 
-                if ($contact_opt_in_asked) {
+                if ($contact_opt_in_asked && !$contact_opt_in_waits) {
                     $consent_answers['email:marketing'] = ((int) $consent_contact['opt_in'] === 1);
                 }
 
@@ -698,12 +704,14 @@ function pg_form_contact_part(array $form, array $sender, array $answers)
 
         // The registration or membership group may be the form's group too;
         // the contact joins it through that, and the group waits for no link.
-        // The yes to a mailing list's e-mail does, while it is not there yet.
+        // The yes to a mailing list's e-mail does, and a ticked question's,
+        // while it is not there yet.
         $form_contact_group_asks = $form_contact_group_held;
 
         if ($form_contact_group_held && in_array($form_contact_group_id, array_map('intval', $contact_groups), true)) {
             $form_contact_group_held = false;
-            $form_contact_group_asks = pg_cf_group_is_list($form_contact_group_id) && pg_fs_global_opt_out($contact_id);
+            $form_contact_group_asks = pg_fs_global_opt_out($contact_id)
+                && ($contact_opt_in_waits || pg_cf_group_is_list($form_contact_group_id));
         }
         
         // loop through contact groups that contact should be added to
@@ -787,7 +795,7 @@ function pg_form_contact_part(array $form, array $sender, array $answers)
         }
 
         // Mail the confirmation link to the contact's own address.
-        if (pg_fs_ask_by_mail($form_contact_group_asks, $contact_opt_in_asked, !pg_fs_global_opt_out($contact_id))) {
+        if (pg_fs_ask_by_mail($form_contact_group_asks, $contact_opt_in_asked, $contact_opt_in_waits || !pg_fs_global_opt_out($contact_id))) {
             pg_fs_hold_submission($form_id, $contact_id, $form_contact_group_id);
         }
     }

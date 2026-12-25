@@ -8,7 +8,9 @@
  * announced, logged and mailed in between as JSON. A process of its own,
  * because the test runner has the real db().
  * Usage: php double_opt_in_doors_run.php <json: door (send, fee or staff),
- * double, group, refused, contact, holds, other, groups, membership, fail>
+ * double, group, refused, contact, holds, other, groups,
+ * membership, fail, field (the form's opt_in field: asked, value, staff),
+ * refuse (a refusal this many seconds after the send)>
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -31,13 +33,13 @@ if (!class_exists('PDO') || !in_array('sqlite', PDO::getAvailableDrivers(), true
 	exit;
 }
 
-$pg_dd = json_decode((string) $argv[1], true) + array('door' => 'send', 'double' => 1, 'group' => 6, 'refused' => false, 'contact' => 0, 'groups' => array(), 'membership' => 0, 'fail' => 0, 'other' => false);
+$pg_dd = json_decode((string) $argv[1], true) + array('door' => 'send', 'double' => 1, 'group' => 6, 'refused' => false, 'contact' => 0, 'groups' => array(), 'membership' => 0, 'fail' => 0, 'other' => false, 'field' => null, 'refuse' => 0);
 $pg_dd_trace = array();
 
 $pg_dd_db = new PDO('sqlite::memory:');
 $pg_dd_db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pg_dd_db->sqliteCreateFunction('UNIX_TIMESTAMP', function () { return 500; }, 0);
-$pg_dd_db->exec("CREATE TABLE contacts (id INTEGER PRIMARY KEY, email_address TEXT DEFAULT '', first_name TEXT DEFAULT '', description TEXT DEFAULT '', opt_in INTEGER NOT NULL DEFAULT 1, opt_in_unasked INTEGER NOT NULL DEFAULT 0, member_id TEXT DEFAULT '', expiration_date TEXT DEFAULT '', user INTEGER DEFAULT 0, timestamp INTEGER DEFAULT 0);
+$pg_dd_db->exec("CREATE TABLE contacts (id INTEGER PRIMARY KEY, email_address TEXT DEFAULT '', first_name TEXT DEFAULT '', description TEXT DEFAULT '', opt_in INTEGER NOT NULL DEFAULT 1, opt_in_unasked INTEGER NOT NULL DEFAULT 0, mobile_phone TEXT DEFAULT '', home_country TEXT DEFAULT '', business_country TEXT DEFAULT '', member_id TEXT DEFAULT '', expiration_date TEXT DEFAULT '', user INTEGER DEFAULT 0, timestamp INTEGER DEFAULT 0);
 	CREATE TABLE contact_groups (id INTEGER, name TEXT, email_subscription INTEGER, kind TEXT DEFAULT 'static');
 	INSERT INTO contact_groups (id, name, email_subscription) VALUES (5, 'Guests', 0), (6, 'News', 1);
 	CREATE TABLE contacts_contact_groups_xref (contact_id INTEGER, contact_group_id INTEGER);
@@ -122,7 +124,11 @@ function pg_submitted_form_rule_hidden($page_id, $form_id) { return array(); }
 function pg_contact_import_keep_list_opt_outs($contact_id, $address, $groups) { }
 function pg_encryption_key_own() { return 'key'; }
 function pg_tr_script_url($url, $language = '') { return $url; }
+function pg_sms_contact_countries($contact) { return array(); }
+function pg_consent_sms_number_known($number, $country) { return false; }
+function pg_consent_sms_answers($asked, $known, $value) { return array(); }
 function pg_consent_log_ready() { return true; }
+function pg_privacy_person_token($email) { return ''; }
 
 // What is announced, logged and mailed, in its order; the join with the
 // opt-in a commercial welcome mail would read.
@@ -154,7 +160,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_unasked.php');
 foreach (array(
 	'includes/fn/privacy.php' => array('pg_consent_contact_opt_in'),
 	'includes/fn/custom_form.php' => array('pg_cf_group_is_list', 'pg_cf_new_contact_opt_in_sql', 'pg_cf_new_contact_keeps_opt_out', 'pg_cf_new_contact_keep_opt_out', 'pg_cf_sms_answers', 'pg_cf_opt_in_answer', 'pg_cf_type_has_options', 'pg_cf_contact_column'),
-	'includes/fn/form_subscription.php' => array('pg_fs_hold_group', 'pg_fs_ask_by_mail', 'pg_fs_resubscribe', 'pg_fs_resubscribe_write', 'pg_fs_sign_up_opts_in', 'pg_fs_opt_in_write', 'pg_fs_group_opt_in_writes', 'pg_fs_granted_event', 'pg_fs_contact_email', 'pg_fs_is_member', 'pg_fs_subscribed', 'pg_fs_group_opt_in', 'pg_fs_global_opt_out', 'pg_fs_group', 'pg_fs_confirm_joined', 'pg_fs_confirm'),
+	'includes/fn/form_subscription.php' => array('pg_fs_opt_in_waits', 'pg_fs_refused_since', 'pg_fs_hold_group', 'pg_fs_ask_by_mail', 'pg_fs_resubscribe', 'pg_fs_resubscribe_write', 'pg_fs_sign_up_opts_in', 'pg_fs_opt_in_write', 'pg_fs_group_opt_in_writes', 'pg_fs_granted_event', 'pg_fs_contact_email', 'pg_fs_is_member', 'pg_fs_subscribed', 'pg_fs_group_opt_in', 'pg_fs_global_opt_out', 'pg_fs_group', 'pg_fs_confirm_joined', 'pg_fs_confirm'),
 	'includes/fn/form_gives.php' => array('pg_form_gives', 'pg_form_gives_later', 'pg_form_gives_waiting', 'pg_form_gives_ready', 'pg_form_gives_keep', 'pg_form_gives_kept', 'pg_form_gives_paid', 'pg_form_gives_paid_form', 'pg_form_membership_after_payment', 'pg_form_offer_open', 'pg_form_give_key_code', 'pg_form_give_private', 'pg_form_contact_part'),
 	'includes/fn/form_finish.php' => array('pg_form_finish_answers'),
 	'includes/fn/submission_customer.php' => array('pg_submission_customer_columns', 'pg_submission_customer_tie'),
@@ -189,6 +195,18 @@ if ($pg_dd['contact']) {
 	db("INSERT INTO contacts (id, email_address, opt_in) VALUES (71, 'ada@example.com', " . (int) ($pg_dd['holds'] ?? 0) . ")");
 }
 
+// The form's opt-in field, as custom_form.php hands it on.
+$pg_dd_field = array('sql' => '', 'asked' => false, 'waits' => false);
+
+if ($pg_dd['field']) {
+	list($pg_dd_asked, $pg_dd_value, $pg_dd_staff) = $pg_dd['field'];
+	$pg_dd_held = pg_fs_opt_in_waits($pg_dd['double'], $pg_dd['group'], $pg_dd_asked, $pg_dd_value === 1, $pg_dd_staff);
+	$pg_dd_field = array(
+		'sql'   => $pg_dd_held ? '' : "opt_in = '" . $pg_dd_value . "', opt_in_unasked = '0', ",
+		'asked' => $pg_dd_asked,
+		'waits' => $pg_dd_held && $pg_dd_asked);
+}
+
 if ($pg_dd['door'] === 'staff') {
 	$pg_dd_contact = pg_submission_customer_tie(4, 31, 'AB12', true, 1, array('contact_id' => 0, 'address' => 'ada@example.com', 'groups' => $pg_dd['groups']));
 } else {
@@ -202,7 +220,7 @@ if ($pg_dd['door'] === 'staff') {
 	), array(
 		'user_id' => 0, 'contact_id' => $pg_dd['contact'] ? 71 : '', 'connect' => true, 'for_someone_else' => $pg_dd['other'], 'email' => 'ada@example.com',
 		'existing_user_found' => false, 'contact_groups' => $pg_dd['groups'], 'address_over' => false, 'own_contact' => (bool) $pg_dd['contact'],
-	), array('sql' => "email_address = 'ada@example.com', ", 'opt_in_asked' => false, 'sms_opt_in_asked' => false, 'sms_opt_in' => ''));
+	), array('sql' => "email_address = 'ada@example.com', " . $pg_dd_field['sql'], 'opt_in_asked' => $pg_dd_field['asked'], 'opt_in_waits' => $pg_dd_field['waits'], 'sms_opt_in_asked' => false, 'sms_opt_in' => ''));
 	$pg_dd_contact = (int) $pg_dd_gives['contact_id'];
 }
 
@@ -218,6 +236,11 @@ $pg_dd_out['send_trace'] = $pg_dd_trace;
 if (!empty($pg_dd_link)) {
 	$pg_dd_trace = array();
 	$pg_dd_out['press'] = array();
+
+	if ($pg_dd['refuse']) {
+		db("INSERT INTO consent_log (contact_id, channel, purpose, status, created_at) VALUES ('" . $pg_dd_link[0] . "', 'email', 'marketing', 'refused', " . (500 + $pg_dd['refuse']) . ")");
+		$pg_dd_out['refused_since'] = pg_fs_refused_since($pg_dd_link[0], $pg_dd_link[1], 'ada@example.com', 500);
+	}
 
 	do {
 		$pg_dd_out['press'][] = pg_fs_confirm($pg_dd_link[0], $pg_dd_link[1], 'ada@example.com');
