@@ -3954,6 +3954,7 @@
     "The coaching team": "Antrenör ekibi",
     "The coast road bus stops at the harbour every hour, timed to meet the ferry.": "Sahil yolu otobüsü, feribotla buluşacak saatlerde her saat limanda durur.",
     "The coastal walking path above the sea": "Denizin üstündeki sahil yürüyüş yolu",
+    "The code \"{var:1}\" can no longer be used, so what it gave was removed from your order. Please check the total before you continue.": "\"{var:1}\" kodu artık kullanılamıyor, bu yüzden sağladığı avantaj siparişinizden kaldırıldı. Lütfen devam etmeden önce toplamı kontrol edin.",
     "The code cannot be changed: the markets {var:1} are priced in {var:2}. On the Markets screen give them another currency, or delete them, first.": "Kod değiştirilemez: {var:1} pazarlarında fiyatlar {var:2} ile veriliyor. Önce Pazarlar ekranında onlara başka bir para birimi verin ya da onları silin.",
     "The code could not be sent. Please try again.": "Kod gönderilemedi. Lütfen yeniden deneyin.",
     "The code could not be sent. Try again later.": "Kod gönderilemedi. Daha sonra yeniden deneyin.",

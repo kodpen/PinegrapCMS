@@ -63,8 +63,15 @@ function pg_form_give_key_code(array $form, $submitter_email_address)
     if ($offer && $offer_id) {
         $offer_code = db_value("SELECT code FROM offers WHERE id = '$offer_id'");
 
+        // A code of an offer that is switched off or over opens nothing, so
+        // none is made and mailed. One that starts later is given ahead.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/whatsapp_offer.php');
+
+        if (($offer_code != '') && !pg_whatsapp_offer_enabled($offer_code)) {
+            log_activity(pg_log_lang(array('string' => 'no key code was created for the custom form submission ({var:1}), because the offer ({var:2}) of the form is switched off or over', 'vars' => array($reference_code, $offer_code))), $_SESSION['sessionusername'] ?? '');
+
         // If an offer was found, then continue.
-        if ($offer_code != '') {
+        } elseif ($offer_code != '') {
             // Assume the visitor is not eligible until we find out otherwise.
             $eligible = false;
 

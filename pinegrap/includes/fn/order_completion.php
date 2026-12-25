@@ -1369,7 +1369,7 @@ function pg_order_complete($order_id, array $values, array $documents = array(),
     // Only the request that completed the order uses the key code, redeems
     // the gift cards (a shortfall is e-mailed to the store) and writes the
     // affiliate's commission.
-    pg_order_complete_key_code($context['key_code'], $context['created_user_id']);
+    pg_order_complete_key_code($order_id, $context['key_code'], $context['created_user_id']);
 
     // A single-use key from a WhatsApp message that touched this cart.
     if (!empty($context['key_code']['single_use'])) {
@@ -5613,15 +5613,22 @@ function pg_order_key_code($code)
 /**
  * Uses up a single-use key code the completed order was placed with. The
  * offer code it stands for is a value of the completing UPDATE, settled by
- * the caller before the lock.
+ * the caller before the lock. A code that gave the order nothing stays good.
  *
+ * @param int        $order_id
  * @param array|null $key_code pg_order_key_code()
  * @param int        $actor    the signed-in user (0 for a guest or a service)
  * @return void
  */
-function pg_order_complete_key_code($key_code, $actor)
+function pg_order_complete_key_code($order_id, $key_code, $actor)
 {
     if (!$key_code || !$key_code['single_use']) {
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_offer_code.php');
+
+    if (!pg_order_key_code_gave($order_id, $key_code)) {
         return;
     }
 
