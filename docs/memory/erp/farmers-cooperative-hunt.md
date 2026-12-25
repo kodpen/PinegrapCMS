@@ -8,7 +8,7 @@ description: Bug hunt of a farmers' cooperative (2026-12-25, #20539): growers' d
 - Each delivery is a purchase invoice with kilos, lot and the grower's own number; the 12 per cent and the crates and seed are sales invoices on the same account; the month is the Reconciliation Letter with its movements.
 
 ## What was fixed?
-- Five forms listed two accounts of one name as the same words: Record a Receipt / Payment, the cheque form, the bank statement, the purchase order and quote forms, the shared prices of Account Prices. The city, tax number or `#id` now stands beside such a name (`erp_account_list_labels()`).
+- Five forms listed two accounts of one name as the same words: Record a Receipt / Payment, the cheque form, the bank statement, the purchase order and quote forms, the shared prices of Account Prices. The city, tax number or `#id` now stands beside such a name (`erp_account_list_labels()`), also on the bank line's "Record for …" button.
 - The statement named a return to a supplier by our number alone; it names the supplier's invoice the goods were given back from (`erp_statement_supplier_numbers()`).
 - A bank line naming a member who left was suggested for the other account of that name, also when the line carried the first one's tax number, and Record the N suggested lines would have paid them (`erp-bank-statement-suggestions.md`).
 - An imported accounts row with only a name two accounts share was written on the first of them (`erp-account-csv-import-reading.md`).
