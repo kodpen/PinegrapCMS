@@ -184,6 +184,16 @@ foreach (array('page_id', 'quick_add_product_id', 'quick_add_quantity', 'quick_a
 
 $order_id = ($_SESSION['ecommerce']['order_id'] ?? '');
 
+// The page's settings count while it is a checkout page. The order of one
+// that is no longer goes on without them, and its buyer is led back to a page
+// that shows the form. submit_order() reads the page the form named itself.
+$pg_checkout_page = pg_checkout_page_now('express_order', $_POST['page_id'] ?? '');
+$pg_settings_page_id = pg_checkout_page_serves('express_order', $_POST['page_id'] ?? '') ? (string) $_POST['page_id'] : '';
+
+if (!$is_gateway_return) {
+    $_POST['page_id'] = pg_checkout_back_page_id('express_order', $_POST['page_id'] ?? '');
+}
+
 // Get properties for the express order page.
 $query =
     "SELECT
@@ -193,8 +203,8 @@ $query =
         form
     FROM express_order_pages
     WHERE page_id = ?";
-$result = db_q($query, array((string) ($_POST['page_id'] ?? ''))) or output_error('Query failed.');
-// No row when the id names no express order page: no custom forms then.
+$result = db_q($query, array($pg_settings_page_id)) or output_error('Query failed.');
+// No row when no express order page serves the order: no custom forms then.
 $row = pg_express_order_labels(mysqli_fetch_assoc($result) ?: array());
 
 $shopping_cart_label = $row['shopping_cart_label'] ?? '';
@@ -918,9 +928,10 @@ if ($order_submitted == false) {
         $user = validate_user();
         
         // if the user is at least a manager or if the user has access to set offline payment, then prepare to update offline payment allowed for order
-        // The designed checkout has no such check box: what was set on the cart stays.
+        // The designed checkout has no such check box, nor has a page that is no
+        // checkout any more: what was set on the cart stays.
         if ((($user['role'] < 3) || ($user['set_offline_payment'] == TRUE))
-            && (pg_checkout_page_widget((int) ($_POST['page_id'] ?? 0), 'express_order') === null)) {
+            && ($pg_checkout_page !== null) && ($pg_checkout_page['widget'] === null)) {
             $sql_offline_payment_allowed = "offline_payment_allowed = '" . escape($liveform->get_field_value('offline_payment_allowed')) . "',";
         }
     }
@@ -968,7 +979,7 @@ if ($order_submitted == false) {
 
         submit_custom_form(array(
             'form' => $liveform,
-            'page_id' => $_POST['page_id'],
+            'page_id' => $pg_settings_page_id,
             'page_type' => 'express order',
             'form_type' => 'billing',
             'require' => false));
@@ -1834,7 +1845,7 @@ if (ECOMMERCE_SHIPPING) {
 
             submit_custom_form(array(
                 'form' => $liveform,
-                'page_id' => $_POST['page_id'],
+                'page_id' => $pg_settings_page_id,
                 'page_type' => 'express order',
                 'form_type' => 'shipping',
                 'ship_to_id' => $recipient['id'],

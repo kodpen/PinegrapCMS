@@ -908,7 +908,10 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     }
 
     // A link whose cart was ordered or removed meanwhile says so.
-    if (pg_preview_as_may_write()) pg_cart_link_note_add($_pg_cart_form_lf);
+    if (pg_preview_as_may_write()) {
+        pg_cart_link_note_add($_pg_cart_form_lf);
+        pg_checkout_gone_tell($_pg_cart_form_lf);
+    }
 
     // Make sure offers/prices/inventory checks have run for this cart so the
     // discount / shipping / tax computed below reflect the latest state.
@@ -3498,6 +3501,8 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         if (!pg_express_order_page_row_add($_eo_page_id, $cfg)) {
             pg_express_order_offline_store($_eo_page_id, $cfg);
         }
+
+        pg_checkout_page_drawn_note('express_order', $_eo_page_id);
 
         // Sync cfg.next_page_id to express_order_pages.next_page_id so
         // submit_order.php's success redirect lands on the designer's chosen
