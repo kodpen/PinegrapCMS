@@ -254,6 +254,18 @@ function pg_organization_phone_call($phone)
 }
 
 /**
+ * The number for a printed line: its blanks do not break, so it moves to the
+ * next line whole. A text longer than a number or two may break. Pure.
+ *
+ * @param string $phone pg_organization_phone()
+ * @return string plain text
+ */
+function pg_organization_phone_unbroken($phone)
+{
+    return (mb_strlen((string) $phone, 'UTF-8') <= 40) ? str_replace(' ', "\xC2\xA0", (string) $phone) : (string) $phone;
+}
+
+/**
  * The organization's phone number for a page a visitor or staff reads: a link
  * that dials where the number is certain, left to right in any language.
  *

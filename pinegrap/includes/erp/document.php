@@ -580,6 +580,7 @@ function erp_invoice_document_data($invoice_id, $source = null)
         $seller = $seller_kept + $seller;
     }
 
+    $seller['phone'] = pg_organization_phone_unbroken($seller['phone']);
     $seller['locality'] = erp_seller_locality($seller);
     $seller['address_lines'] = erp_template_text_rows(erp_seller_lines($seller));
 

@@ -97,6 +97,14 @@ function test_organization_phone_html()
 	pg_assert_same('<bdi dir="ltr">&lt;b&gt;0212 555 12 34&lt;/b&gt;</bdi>', pg_organization_phone_html('<b>0212 555 12 34</b>'));
 }
 
+function test_organization_phone_does_not_break_on_paper()
+{
+	pg_assert_same("+90\xC2\xA0(212)\xC2\xA0555\xC2\xA012\xC2\xA034", pg_organization_phone_unbroken('+90 (212) 555 12 34'));
+	pg_assert_same('', pg_organization_phone_unbroken(''));
+	$long = '+90 (212) 555 12 34 / +90 (212) 555 12 35 ext. 5';
+	pg_assert_same($long, pg_organization_phone_unbroken($long), 'a longer text wraps rather than runs off the sheet');
+}
+
 // What the invoice template printed before it knew the phone.
 function organization_phone_test_template_before()
 {
