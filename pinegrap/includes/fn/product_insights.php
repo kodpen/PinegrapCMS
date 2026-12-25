@@ -783,18 +783,16 @@ function pg_product_insights_margin($product_id, $window)
         }
 
         $orders = array_column($profits, null, 'order_id');
-        $item_costs = array();
+        $lines = array();
 
-        foreach ((array) db_items("SELECT order_id, source_ref, amount FROM erp_order_costs
-            WHERE order_id IN (" . $in . ") AND kind = 'product' AND source_ref LIKE 'item:%'") as $cost) {
-            $item_costs[(int) $cost['order_id']][(int) substr((string) $cost['source_ref'], 5)] = pg_order_base_amount((int) $cost['amount'], $orders[(int) $cost['order_id']] ?? array());
+        foreach ($orders as $order_id => $profit) {
+            $lines[$order_id] = erp_profitability_lines((int) $profit['order_date'], $items[$order_id] ?? array());
         }
 
-        foreach ($profits as $profit) {
-            $order_id = (int) $profit['order_id'];
-            $lines = erp_profitability_lines((int) $profit['order_date'], $items[$order_id] ?? array());
+        $item_costs = erp_profitability_item_costs($orders, $lines);
 
-            foreach (erp_profitability_split(erp_order_profit_in_base($profit), $lines, $item_costs[$order_id] ?? array()) as $row) {
+        foreach ($orders as $order_id => $profit) {
+            foreach (erp_profitability_split(erp_order_profit_in_base($profit), $lines[$order_id], $item_costs[$order_id] ?? array()) as $row) {
                 if ((int) $row['product_id'] === (int) $product_id) {
                     $rows[] = $row;
                 }
