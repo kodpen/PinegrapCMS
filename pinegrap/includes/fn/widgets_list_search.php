@@ -364,6 +364,31 @@ function pg_sw_list_search_reference_sql($references, $found)
 }
 
 /**
+ * The titles a Reference field can name, as a derived table of code and
+ * title: a record stands in it by its reference code and by its address
+ * name. One row a code, so joining it repeats no record. The code is cut to
+ * 240 characters: at 255 utf8mb4 ones it passes the 1,000 bytes a key of a
+ * derived table holds, and every record would read the whole table. Pure.
+ *
+ * @param array $reference a row of pg_sw_list_search_reference_fields()
+ * @return string
+ */
+function pg_sw_list_reference_titles_sql($reference)
+{
+    $named = array();
+    foreach (array('reference_code', 'address_name') as $column) {
+        $named[] = "SELECT forms.$column AS code, LEFT(title_q.data, 100) AS title FROM form_data title_q
+                    INNER JOIN forms ON forms.id = title_q.form_id
+                    WHERE title_q.form_field_id = '" . (int)$reference['title'] . "'
+                      AND forms.page_id = '" . (int)$reference['form'] . "'
+                      AND forms.complete = 1
+                      AND forms.$column != ''" . (($reference['shown'] !== null) ? ' AND ' . $reference['shown'] : '');
+    }
+
+    return "(SELECT LEFT(code, 240) AS code, MIN(title) AS title FROM (" . implode(' UNION ', $named) . ") title_u GROUP BY title_u.code)";
+}
+
+/**
  * The condition of the form's fields, the record's columns and the titles
  * its references name as one set of ids: the server builds it once, while an
  * OR beside an EXISTS reads the fields again for every record. Pure.

@@ -2243,12 +2243,32 @@ function pg_sw_form_list_one_per_submitter_sql($cfg)
 }
 
 /**
+ * The Reference field a list is sorted by, for the visitor of this request:
+ * pg_sw_list_search_visitor_references() of one field.
+ *
+ * @param int    $custom_form_page_id the list's form
+ * @param int    $field_id
+ * @param string $collection_kind     form_fields.collection_kind
+ * @return array|null row of field, form, title, shown; null for a field that
+ *                    is no reference or names records without a title
+ */
+function pg_sw_list_sort_reference($custom_form_page_id, $field_id, $collection_kind)
+{
+    if ((string)$collection_kind !== 'reference') return null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_list_search.php');
+    $references = pg_sw_list_search_visitor_references($custom_form_page_id, array((int)$field_id));
+
+    return $references ? $references[0] : null;
+}
+
+/**
  * The ORDER BY part (and join) of a form_list sorted by one form field. A
  * check box, or a pick list that allows several values, keeps one form_data
  * row per chosen value, so a join would list the record once per value:
  * those sort by their values joined in a subquery, as the classic list view
  * does (get_form_list_view.php). A collection's number field sorts as a
- * number, empty ones last. Pure.
+ * number, empty ones last. A Reference field sorts by the title of the
+ * record it names, which the page prints, not by the stored code. Pure.
  *
  * @param string     $alias      the form_data alias (sort_data, sort_data2)
  * @param int        $field_id
@@ -2256,9 +2276,10 @@ function pg_sw_form_list_one_per_submitter_sql($cfg)
  * @param int|string $multiple   form_fields.multiple
  * @param string     $collection_kind form_fields.collection_kind
  * @param string     $direction  ASC or DESC
+ * @param array|null $reference  pg_sw_list_sort_reference() of the field
  * @return array array('sql' => ORDER BY part, 'join' => '' or a LEFT JOIN)
  */
-function pg_sw_form_list_field_order($alias, $field_id, $type, $multiple, $collection_kind, $direction)
+function pg_sw_form_list_field_order($alias, $field_id, $type, $multiple, $collection_kind, $direction, $reference = null)
 {
     $alias     = preg_replace('/[^a-z0-9_]/i', '', (string)$alias);
     $field_id  = (int)$field_id;
@@ -2266,6 +2287,14 @@ function pg_sw_form_list_field_order($alias, $field_id, $type, $multiple, $colle
     $type      = (string)$type;
 
     if ($type === 'check box' || ($type === 'pick list' && (int)$multiple === 1)) {
+        if ($reference) {
+            return array(
+                'sql'  => "(SELECT GROUP_CONCAT({$alias}_named.title ORDER BY $alias.id ASC SEPARATOR ', ') FROM form_data $alias"
+                        . " INNER JOIN " . pg_sw_list_reference_titles_sql($reference) . " {$alias}_named ON {$alias}_named.code = LEFT($alias.data, 240)"
+                        . " WHERE ($alias.form_id = forms.id) AND ($alias.form_field_id = '$field_id')) $direction",
+                'join' => '',
+            );
+        }
         return array(
             'sql'  => "(SELECT GROUP_CONCAT($alias.data ORDER BY $alias.id ASC SEPARATOR ', ') FROM form_data $alias"
                     . " WHERE ($alias.form_id = forms.id) AND ($alias.form_field_id = '$field_id')) $direction",
@@ -2277,6 +2306,16 @@ function pg_sw_form_list_field_order($alias, $field_id, $type, $multiple, $colle
                    ON $alias.form_id = forms.id
                   AND $alias.form_field_id = '$field_id'";
 
+    if ($reference) {
+        // A text box may hold several codes joined by commas: the first counts.
+        // Cut as pg_sw_list_reference_titles_sql() cuts it, the value is looked
+        // up by key; the longtext column cannot be.
+        $code = ($type === 'text box') ? "LEFT(TRIM(SUBSTRING_INDEX($alias.data, ',', 1)), 240)" : "LEFT($alias.data, 240)";
+        return array(
+            'sql'  => "{$alias}_named.title $direction",
+            'join' => $join . " LEFT JOIN " . pg_sw_list_reference_titles_sql($reference) . " {$alias}_named ON {$alias}_named.code = $code",
+        );
+    }
     if (pg_coll_field_kind((string)$collection_kind, $type) === 'number') {
         return array('sql' => pg_coll_number_order_sql($alias, $direction), 'join' => $join);
     }
@@ -2427,7 +2466,8 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
         );
         $fid = $row ? (int)$row['id'] : 0;
         if ($fid <= 0) return null;
-        return pg_sw_form_list_field_order($alias, $fid, (string)$row['type'], $row['multiple'], (string)$row['collection_kind'], $direction);
+        return pg_sw_form_list_field_order($alias, $fid, (string)$row['type'], $row['multiple'], (string)$row['collection_kind'], $direction,
+            pg_sw_list_sort_reference($custom_form_page_id, $fid, $row['collection_kind']));
     };
 
     $order_join   = '';
