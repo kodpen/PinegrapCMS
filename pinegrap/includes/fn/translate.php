@@ -1302,7 +1302,8 @@ function pg_tr_search_catalog($query)
 
 /**
  * The search index items of the form records whose translated texts match a
- * search made on a page in another language, best first; empty in the source
+ * search made on a page in another language, best first, then of those found
+ * by a row their page shows (site_search_rows.php); empty in the source
  * language. $fence and $live are the caller's search_items conditions.
  *
  * @return array search_items rows
@@ -1315,7 +1316,11 @@ function pg_tr_search_records($query, $fence, $live)
 
     pg_tr_load();
 
-    return pg_tr_search_record_items(pg_tr_search_records_find($query), $fence, $live);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search_rows.php');
+
+    $items = pg_tr_search_record_items(pg_tr_search_records_find($query), $fence, $live);
+
+    return array_values(array_column(array_merge($items, pg_search_rows_translated($query, $fence, $live)), null, 'url'));
 }
 
 /**

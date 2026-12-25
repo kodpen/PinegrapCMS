@@ -554,7 +554,8 @@ function ws_api_claude_guard($route = '')
  * routine's, an OAuth connection on one its owner asked that waits for their
  * session or that this connection claimed (ws_claude_request_holder()).
  * Another person's request is a 404 to a connection; one held by the other
- * side a 409.
+ * side a 409, and so is an open one whose place closed to the person who
+ * asked (request_place.php), which ends with it.
  *
  * @param array $viewer ws_api_claude_guard()
  * @param int   $id
@@ -578,6 +579,9 @@ function ws_api_claude_request_for_caller($viewer, $id)
             ? lang('This request is no longer waiting for your own session: the site\'s Claude routine takes it.')
             : lang('This request is waiting for the asker\'s own Claude session.'));
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+    ws_api_request_place_stop($row);
 
     return $row;
 }
@@ -681,10 +685,23 @@ function ws_api_request_files($message)
     }, ws_file_group_files($message, ws_file_group_rows($message)));
 }
 
-function ws_api_claude_request_present($viewer, $row)
+/**
+ * A request as the agents' routes give it, its place read with the access
+ * the person who asked has now (request_place.php): a closed place gives
+ * neither its text nor the line that asked.
+ *
+ * @param array      $viewer
+ * @param array      $row   ws_ai_requests
+ * @param array|null $place its entry of ws_request_places(), read here when
+ *                          the caller has none
+ * @return array
+ */
+function ws_api_claude_request_present($viewer, $row, $place = null)
 {
-    $message = ws_message($row['message_id']);
-    $channel = ws_channel($row['channel_id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+    $place = $place ? $place : ws_request_place($row);
+    $message = $place['message'];
+    $channel = $place['channel'];
     $body = ($message && ((int) $message['deleted_at'] === 0)) ? (string) $message['body'] : '';
 
     // A request written as a reply (to one of Claude's answers, say): the
@@ -697,15 +714,9 @@ function ws_api_claude_request_present($viewer, $row)
     $note = null;
 
     if ((int) ($row['note_id'] ?? 0) > 0) {
-        $body = (string) $row['note_text'];
-        $note = function_exists('ws_note') ? ws_note($row['note_id']) : null;
-
-        // A note locked after it asked: Claude reads neither the note nor
-        // the line (note_lock.php).
-        if ($note && function_exists('ws_note_locked_by_owner') && ws_note_locked_by_owner($note)) {
-            $note = null;
-            $body = '';
-        }
+        // Closed or locked since it asked: neither the note nor the line.
+        $note = $place['note'];
+        $body = $note ? (string) $row['note_text'] : '';
     }
 
     // A request from the Visual Page Editor (5.70): the words that asked, and
@@ -715,16 +726,15 @@ function ws_api_claude_request_present($viewer, $row)
     $design = array('page_id' => 0, 'page_name' => '', 'node_id' => '', 'scope' => '', 'from_editor' => false);
 
     if (((int) ($row['page_id'] ?? 0) > 0) && function_exists('ws_design_ai') && ws_design_ai()) {
-        $page = db_item("SELECT page_name FROM page WHERE page_id = '" . (int) $row['page_id'] . "' LIMIT 1");
         $from_editor = pg_design_ai_is_design_request($row);
 
         if ($from_editor) {
-            $body = (string) $row['note_text'];
+            $body = $place['ok'] ? (string) $row['note_text'] : '';
         }
 
         $design = array(
             'page_id'     => (int) $row['page_id'],
-            'page_name'   => is_array($page) ? pg_row_own_name((string) $page['page_name'], (int) $row['page_id']) : '',
+            'page_name'   => $place['page_name'],
             'node_id'     => pg_design_ai_is_site_request($row) ? '' : (string) $row['node_id'],
             'scope'       => pg_design_ai_is_site_request($row) ? 'site' : (((string) $row['node_id'] !== '') ? 'node' : 'page'),
             'from_editor' => $from_editor,
@@ -735,7 +745,7 @@ function ws_api_claude_request_present($viewer, $row)
     // it, its latest notes, and what the assistants were asked and answered
     // on it before; message.text is the instruction, "" when the task itself
     // says what to do.
-    $task = ws_api_claude_task_present($row);
+    $task = ws_api_claude_task_present($place['ok'] ? $row : array());
 
     if ($task['id'] > 0) {
         $body = (string) $row['note_text'];
@@ -744,7 +754,7 @@ function ws_api_claude_request_present($viewer, $row)
     // The daily summary (claude.php): no message asked, the site does.
     $summary = function_exists('ws_claude_is_summary_request') && ws_claude_is_summary_request($row);
 
-    if ($summary) {
+    if ($summary && $place['ok']) {
         $body = ws_claude_summary_text($row['id']);
     }
 
@@ -1477,12 +1487,14 @@ function ws_api_claude_requests_list($params)
 
     $out = array();
     $holders = ws_claude_request_holders($rows, time());
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+    $places = ws_request_places($rows, null, true);
 
     // Each side lists only what it may take or took: a request waiting for
     // the asker's session is not the routine's yet.
     foreach ($rows as $row) {
         if (ws_claude_caller_may($holders[(int) $row['id']], $row, $owner_id, $device_id)) {
-            $out[] = ws_api_claude_request_present($viewer, $row);
+            $out[] = ws_api_claude_request_present($viewer, $row, $places[(int) $row['id']]);
         }
     }
 

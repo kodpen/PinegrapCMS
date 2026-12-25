@@ -126,6 +126,31 @@ function pg_local_order_tax_exempt($contact_id, $switched)
 }
 
 /**
+ * Writes the named parts of the lines' tax beside it, by the zone the shop
+ * stands in, the one the sale's rate comes from (local_sale_line_rate()).
+ * Nothing is written with the Commerce tax off.
+ *
+ * @param int   $order_id
+ * @param array $lines  pg_local_order_lines(), with their ids
+ * @return void
+ */
+function pg_local_order_tax_parts_save($order_id, array $lines)
+{
+    if (!pg_tax_switched_on()) {
+        return;
+    }
+
+    $place = array((string) pg_erp_store_country(), (local_sale_erp_on() && function_exists('erp_store_tax_state')) ? (string) erp_store_tax_state() : '');
+    $taxed = array();
+
+    foreach ($lines as $line) {
+        $taxed[(int) $line['id']] = array('rate' => $line['rate'], 'place' => $place);
+    }
+
+    pg_order_line_tax_parts_save($order_id, $taxed, array_column($lines, 'tax', 'id'), pg_local_order_step());
+}
+
+/**
  * Why a sale here now to this contact cannot be without tax: the shop does
  * not offer it, or keeps it to customers with a certificate and this one has
  * none that holds here today.
@@ -1090,6 +1115,8 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
             . ($with_rate ? ", tax_rate = '" . number_format((float) $line['rate'], 3, '.', '') . "'" : "")
             . " WHERE id = '" . (int) $line['id'] . "'");
     }
+
+    pg_local_order_tax_parts_save($order_id, $lines);
 
     // Who the sale is for: the picked contact and account, or nobody (a
     // walk-in), billed to the walk-in account while the ERP is on.

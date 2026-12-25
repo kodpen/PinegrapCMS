@@ -693,6 +693,7 @@ function remove_order_item($order_item_id)
     $query = "DELETE FROM order_items WHERE id = ?";
     $result = db_q($query, array((string) $order_item_id)) or output_error(lang('Query failed.'));
     db("DELETE FROM order_item_gift_cards WHERE order_item_id = '" . escape($order_item_id) . "'");
+    pg_tax_parts_lines_left($order_item_id);
     // A file a shopper uploaded with the line's product form goes with its answer.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
     pg_pfu_remove_line_files($order_item_id);
@@ -3054,6 +3055,7 @@ function pg_order_drop_saved_lines($order_id)
     pg_pfu_remove_line_files($ids);
     db("DELETE FROM form_data WHERE (order_item_id IN (" . $list . ")) AND (order_item_id != '0')");
     db("DELETE FROM order_items WHERE id IN (" . $list . ")");
+    pg_tax_parts_lines_left($ids);
 
     foreach ($ship_to_ids as $ship_to_id) {
         $empty = db_value("SELECT id FROM ship_tos
@@ -6411,7 +6413,8 @@ function pg_order_installment_charge($lines, $discount, $charges, $installment, 
 /**
  * Takes the tax of every line of the session's order and writes it to
  * order_items.tax_total (and tax_rate): a line with a recipient on the
- * recipient's address, a line without one on the billing address.
+ * recipient's address, a line without one on the billing address. Its named
+ * parts are written beside it (pg_order_line_tax_parts_save()).
  *
  * @param array $ship_to_addresses ship_to_id => [country, state] taken instead of the
  *                                 stored ship_tos address. The express order widget passes
@@ -6481,6 +6484,7 @@ function update_order_item_taxes($ship_to_addresses = array())
 
                  WHERE order_id = ?";
         $result = db_q($query, array((string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error(lang('Query failed.'));
+        pg_order_line_tax_parts_save((int) ($_SESSION['ecommerce']['order_id'] ?? 0), array(), array());
         // else order is not tax-exempt, so we need to apply taxes to order items
     } else {
         // Each line's amount and the rate it is charged at, gathered over every
@@ -6588,6 +6592,8 @@ function update_order_item_taxes($ship_to_addresses = array())
                     'amount' => (int) $order_item['price'] * $line_quantity,
                     'country' => ($line_mode === 'exempt') ? '' : $line_country,
                     'ship_to_id' => (int) $ship_to['ship_to_id'],
+                    // Whose zone's named taxes the line's tax is split over.
+                    'place' => array((string) $line_country, (string) $line_state),
                     'rate' => pg_buyer_line_tax_rate($order_item, $line_mode, (int) $ship_to['ship_to_id'], $line_country, $site_country, $zone_rate, $list_country, $today, pg_tax_switched_on()),
                     // A line saved for later is no part of the sale.
                     'alone' => !empty($order_item['saved_for_later'])
@@ -6616,6 +6622,8 @@ function update_order_item_taxes($ship_to_addresses = array())
                      WHERE id = ?";
             $result = db_q($query, array((string) (int) $taxes[$id], (string) (int) $id)) or output_error(lang('Query failed.'));
         }
+
+        pg_order_line_tax_parts_save($taxed_order_id, $lines, $taxes, pg_order_money_step($taxed_order_id));
     }
 }
 // Does this shopper meet the conditions an offer sets on them?
