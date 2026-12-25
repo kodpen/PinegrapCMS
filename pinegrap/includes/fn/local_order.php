@@ -233,6 +233,51 @@ function pg_local_order_contact_open($user, $contact_id)
 }
 
 /**
+ * Whether what an ERP account keeps (its term, limit, balance, address) is
+ * shown to this person at the counter: an account linked to no contact, or to
+ * one a sale of theirs may be made to (pg_local_order_contact_open()). A sale
+ * billed to any other account, the one that holds the buyer's tax number,
+ * shows its title only.
+ *
+ * @param array $user
+ * @param int   $account_id
+ * @return bool
+ */
+function pg_local_order_account_open($user, $account_id)
+{
+    if (((int) $account_id <= 0) || (pg_local_order_contact_scope_sql($user, 'contacts.id') === '')) {
+        return true;
+    }
+
+    $contact_id = db_value("SELECT contact_id FROM erp_accounts WHERE id = '" . (int) $account_id . "' LIMIT 1");
+
+    // No answer opens nothing.
+    return is_numeric($contact_id) && (((int) $contact_id <= 0) || pg_local_order_contact_open($user, (int) $contact_id));
+}
+
+/**
+ * The customer a sale of this person is recorded for
+ * (pg_local_order_customer_read()), null for a contact it may not be made to
+ * and for an account linked to one, as for an id that is not there.
+ *
+ * @param array $user       the operator, or the owner of the API application
+ * @param int   $contact_id
+ * @param int   $account_id read only when no contact is given
+ * @param bool  $separate   the sale is not to go to the account of the number
+ * @return array|null
+ */
+function pg_local_order_customer($user, $contact_id, $account_id, $separate = false)
+{
+    $customer = pg_local_order_customer_read($contact_id, $account_id, $separate);
+
+    if (($customer !== null) && ($customer['contact_id'] > 0) && !pg_local_order_contact_open($user, $customer['contact_id'])) {
+        return null;
+    }
+
+    return $customer;
+}
+
+/**
  * The customer a sale is recorded for: a contact (with the ERP account it is
  * linked to) or, with the ERP on, an account. null when neither is found.
  *
@@ -251,7 +296,7 @@ function pg_local_order_contact_open($user, $contact_id)
  *                     match_id (the account of the number, 0 for none),
  *                     separate (staff said no to it)
  */
-function pg_local_order_customer($contact_id, $account_id, $separate = false)
+function pg_local_order_customer_read($contact_id, $account_id, $separate = false)
 {
     $contact_id = (int) $contact_id;
     $account_id = (int) $account_id;
@@ -894,6 +939,8 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
     $tax_exempt = pg_local_order_tax_exempt(is_array($customer) ? (int) ($customer['contact_id'] ?? 0) : 0, $input['tax_exempt'] ?? null);
     $lines = local_sale_lines($order_id, (int) ($input['price_account_id'] ?? 0), $tax_exempt);
     $input['billing_account_id'] = is_array($customer) ? (int) ($customer['account_id'] ?? 0) : 0;
+    $account_open = pg_local_order_account_open($user, $input['billing_account_id']);
+    $input['credit_figures'] = $account_open && ($input['credit_figures'] ?? local_sale_can_erp($user));
 
     // Two sales on one account, each within its limit alone: the second waits
     // until the first is invoiced (the lock goes with the request).
@@ -965,8 +1012,10 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
     // The buyer's name on the order, so the order list, its name filter and
     // search find the sale: the picked contact's card, else the picked
     // account's title as the company. A walk-in sale keeps no name. The
-    // phone is kept beside it (pg_counter_sale_phone()) for the same search.
+    // phone is kept beside it (pg_counter_sale_phone()) for the same search,
+    // the account's own only where the account is open to the operator.
     $billing = local_sale_billing_name($customer);
+    $phone_of = $account_open ? $customer : array('contact_id' => $contact_id, 'account_id' => 0);
 
     db("UPDATE orders SET
             order_number = '" . (int) $order_number . "',
@@ -980,7 +1029,7 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
             billing_first_name = '" . e($billing['first_name']) . "',
             billing_last_name = '" . e($billing['last_name']) . "',
             billing_company = '" . e($billing['company']) . "',
-            billing_phone_number = '" . e(pg_counter_sale_phone($customer)) . "',
+            billing_phone_number = '" . e(pg_counter_sale_phone($phone_of)) . "',
             order_date = '" . $now . "',
             last_modified_timestamp = '" . $now . "',
             ip_address = IFNULL(INET_ATON('" . escape(pg_auth_request_address()) . "'), 0)
@@ -1120,12 +1169,12 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
     $result['invoice'] = array(
         'id' => (int) $made['invoice_id'],
         'number' => (string) $made['full_number'],
-        'type' => local_sale_doc_type_label(is_array($invoice) ? (int) $invoice['account_id'] : 0),
+        'type' => $account_open ? local_sale_doc_type_label(is_array($invoice) ? (int) $invoice['account_id'] : 0) : '',
     );
 
     // What the e-document still needs is the ERP manager's to put right; a
     // cashier without the ERP right is not shown a card they cannot open.
-    if (is_array($invoice) && local_sale_can_erp($user) && function_exists('erp_edoc_invoice_party_missing')) {
+    if (is_array($invoice) && $account_open && local_sale_can_erp($user) && function_exists('erp_edoc_invoice_party_missing')) {
         $missing = erp_edoc_invoice_party_missing($invoice);
         if (!empty($missing['fields'])) {
             $result['warnings'][] = lang(array('string' => 'The invoice was issued, but it cannot go out as an e-document until the account has: {var:1}.', 'vars' => array(implode(', ', $missing['fields']))));

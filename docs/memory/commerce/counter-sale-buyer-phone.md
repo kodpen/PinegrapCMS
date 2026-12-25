@@ -5,7 +5,7 @@ module: counter_sale
 ---
 
 ## Does a counter sale keep the buyer's phone?
-- Yes. Completing a sale in Create Order (and `POST /orders`) writes `orders.billing_phone_number` beside the buyer's name: the picked contact's mobile, business or home phone, the first one filled, else the picked ERP account's phone. A walk-in sale keeps none.
+- Yes. Completing a sale in Create Order (and `POST /orders`) writes `orders.billing_phone_number` beside the buyer's name: the picked contact's mobile, business or home phone, the first one filled, else the picked ERP account's phone where the account is open to the seller (`counter-sale-contact-rule.md`). A walk-in sale keeps none.
 - Before, only the name was kept, so the Orders list did not find the sale by the customer's number.
 - Sales completed earlier are not filled in afterwards.
 
