@@ -61513,13 +61513,14 @@ const StyleDesigner = (function () {
         if (sid) _sharedDirty[sid] = true;
     }
 
-    // Wire the binding selects + custom inputs in the props panel.
-    // Called from updatePropPanel for any selectedNode (cheap no-op if not inside SW).
+    // Wire the binding selects + custom inputs in the props panel, and the
+    // condition, format and "Hide when empty" rows beside them. Called for any
+    // selectedNode: outside a widget the card holds "Show by the visit" alone,
+    // so every part is looked up by its own class and none waits for another.
     function _wireDataBindingProps() {
         if (!selectedNode) return;
         var sels    = document.querySelectorAll('.sd-sw-bind-sel');
         var customs = document.querySelectorAll('.sd-sw-bind-custom');
-        if (!sels.length) return;
 
         function _setBinding(propName, value) {
             if (!selectedNode) return;
