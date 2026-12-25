@@ -53,13 +53,17 @@ function pg_product_list_screen_mode($get_mode, $get_filter, $session_mode)
 /**
  * The condition of the "All Out of Stock Products" view, which the main
  * menu's count reads on every panel page without building the other views
- * (and so without loading seo.php).
+ * (and so without loading seo.php), and the dashboards' figures read too.
+ *
+ * Not filtered on inventory: a product can be marked out of stock without
+ * inventory tracking. A product off sale is left out: a season that sold out
+ * and closed asks nobody for stock.
  *
  * @return string SQL condition on products
  */
 function pg_product_out_of_stock_where()
 {
-    return "products.out_of_stock = '1'";
+    return "(products.out_of_stock = '1' AND products.enabled = '1')";
 }
 
 /**
