@@ -91,6 +91,7 @@ function db_q($sql, array $values = array())
 }
 function doors_fetch($result) { return array_shift($result->rows); }
 function db($sql) { return db_q($sql); }
+function db_q_rows($sql, array $params = array()) { return db_q($sql, $params)->rows; }
 function db_items($sql) { return db_q($sql)->rows; }
 function db_item($sql) { return db_items($sql)[0] ?? null; }
 function db_values($sql) { return array_map('current', db_items($sql)); }
