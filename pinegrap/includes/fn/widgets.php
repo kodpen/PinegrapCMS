@@ -9966,7 +9966,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 ship_tos.phone_number, ship_tos.address_1, ship_tos.address_2,
                 ship_tos.city, ship_tos.state, ship_tos.zip_code, ship_tos.country,
                 ship_tos.arrival_date" . (pg_ship_to_district_ready() ? ", ship_tos.district" : "") . pg_sw_entity_select('ship_to', 'ship_tos') . ",
-                shipping_methods.name AS shipping_method
+                ship_tos.shipping_method_id, shipping_methods.name AS shipping_method
          FROM ship_tos
          LEFT JOIN shipping_methods ON ship_tos.shipping_method_id = shipping_methods.id
          WHERE ship_tos.order_id = '$oid_esc' AND ship_tos.complete = 1
@@ -9981,6 +9981,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     $shipping_full_address = implode(', ', $shipping_full_parts);
     $shipping_address_html = implode('<br>', array_map('h', $shipping_full_parts));
     $has_shipping = !empty($ship_to);
+    if ($has_shipping) $ship_to['shipping_method'] = pg_ov_shipping_method_text($ship_to);
 
     // Legacy ^^__shipping_address^^ token: prefer the real shipping address
     // when a ship_to row exists; fall back to billing for digital orders.
@@ -10599,6 +10600,8 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // the page, which only the buyer opens.
     $_ov_tree_told .= pg_order_note_mail_html($order_notes, json_encode($tree_decoded), '__order_notes', empty($sw_ctx['email']) ? lang('Your note') : '');
     pg_transfer_html_into_tree($tree_decoded, $_ov_tree_told);
+    // A gift card's line above the total, where the design has none.
+    pg_ov_add_gift_card_row($tree_decoded);
     // A converted classic layout's flags: the order's further columns and
     // the shipped quantities read only when the tree names one.
     $_ov_tree_json = json_encode($tree_decoded);
@@ -10660,7 +10663,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                         ship_tos.phone_number, ship_tos.address_1, ship_tos.address_2,
                         ship_tos.city, ship_tos.state, ship_tos.zip_code, ship_tos.country,
                         ship_tos.arrival_date" . (pg_ship_to_district_ready() ? ", ship_tos.district" : "") . pg_sw_entity_select('ship_to', 'ship_tos') . ",
-                        shipping_methods.name AS shipping_method
+                        ship_tos.shipping_method_id, shipping_methods.name AS shipping_method
                  FROM ship_tos
                  LEFT JOIN shipping_methods ON ship_tos.shipping_method_id = shipping_methods.id
                  WHERE ship_tos.order_id = '$oid_esc' AND ship_tos.complete = 1
@@ -10668,6 +10671,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             );
             foreach ((array)$_ov_st_rows as $_ov_st) {
                 $_ov_st['country_label'] = pg_geo_country_label_site($_ov_st['country']);
+                $_ov_st['shipping_method'] = pg_ov_shipping_method_text($_ov_st);
                 $_ov_st = pg_sw_order_recipient_days($_ov_st, $st_addresses[(int)$_ov_st['id']] ?? array());
                 $_ov_shipments[] = pg_sw_list_order_shipment_row($_ov_st, $fmt_gc_date);
             }

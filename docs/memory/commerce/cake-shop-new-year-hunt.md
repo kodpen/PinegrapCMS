@@ -22,7 +22,6 @@ module: stock_pickup, order_completion, store_lookups
 - The cart's Checkout button and Purchase Now on the order preview (`order-preview-shipping-asked-again.md`) check the chosen day again; the panel's order screen and the printed order show the date with its name, the pickup method and every answer of the product form.
 
 ## What was left?
-- The designed order view (`includes/fn/widgets.php`) was not checked for the pickup place: other open PRs hold the file.
 - A method's unticked shipping weekday does not close a pickup place on that weekday, and an own delivery may be asked for an excluded date.
 - The product has no limit of orders a day, no pickup hour, no "ready for pickup" status or mail and no kitchen list by the text on the cake.
 

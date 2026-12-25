@@ -520,6 +520,97 @@ function pg_sw_list_order_entity_tokens($entity)
     return $out;
 }
 
+// The order's shipping method as an order page names it: a pickup with the
+// place the goods wait at, also when that location was turned off since; a
+// delivery by its name alone. $ship_to: a row with shipping_method_id and
+// shipping_method. Plain text.
+function pg_ov_shipping_method_text(array $ship_to)
+{
+    $method = (string)($ship_to['shipping_method'] ?? '');
+    $method_id = (int)($ship_to['shipping_method_id'] ?? 0);
+    if ($method === '' || $method_id <= 0) return $method;
+    require_once PG_FUNCTIONS_DIR . '/includes/fn/stock_pickup.php';
+    $place = pg_stock_pickup_location($method_id, false);
+    return $place ? pg_stock_pickup_describe($method_id, $method, false, false) : $method;
+}
+
+// The total of an order page is what is left to pay after the gift cards,
+// and the designs drew no line that says so: 300.00 and 5.00 of shipping
+// stood over 155.00. A tree that prints a figure beside the total and names
+// the gift cards nowhere gets a line under its last figure, a copy of that
+// figure's line, shown only where a card paid. A tree of another shape is
+// left alone, and the stored tree is not written.
+function pg_ov_add_gift_card_row(&$tree)
+{
+    if (!is_array($tree) || strpos((string)json_encode($tree), 'gift_card_discount') !== false) return;
+    _pg_ov_gift_card_row_into($tree);
+}
+
+// pg_ov_add_gift_card_row() for one node and its children; true once a line
+// was put in.
+function _pg_ov_gift_card_row_into(&$node)
+{
+    if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) return false;
+    $figures = array('__order_subtotal', '__order_discount', '__order_tax', '__order_shipping', '__order_surcharge');
+    $node['children'] = array_values($node['children']);
+    $after = -1;
+    $row = null;
+    foreach ($node['children'] as $i => $child) {
+        $tokens = array_keys(_pg_op_subtree_marks($child)['tokens']);
+        if (count($tokens) !== 1) continue;
+        if ($tokens[0] === '__order_total') {
+            if ($row === null) return false;
+            array_splice($node['children'], $after + 1, 0, array($row));
+            return true;
+        }
+        if (!in_array($tokens[0], $figures, true)) continue;
+        $copy = pg_ov_gift_card_row_from($child);
+        if ($copy !== null) {
+            $row = $copy;
+            $after = $i;
+        }
+    }
+    foreach ($node['children'] as &$child) {
+        if (_pg_ov_gift_card_row_into($child)) return true;
+    }
+    unset($child);
+    return false;
+}
+
+// The gift card line made from a figure's line: its one text becomes the
+// label and its one bound value the amount with a minus. null for a line
+// with more or fewer texts than one label and one value. Pure.
+function pg_ov_gift_card_row_from(array $row)
+{
+    $labels = 0;
+    $values = 0;
+    $walk = function (&$node) use (&$walk, &$labels, &$values) {
+        unset($node['id']);
+        $props = isset($node['props']) && is_array($node['props']) ? $node['props'] : array();
+        if (!empty($props['_bindings']['text'])) {
+            $values++;
+            unset($props['_bindings']['text'], $props['_bindParams'], $props['_bindFormats']);
+            $props['text'] = '-^^__order_gift_card_discount^^';
+            $node['props'] = $props;
+        } elseif (isset($props['text']) && is_scalar($props['text']) && trim((string)$props['text']) !== '') {
+            $labels++;
+            $node['props']['text'] = lang('Gift card');
+        }
+        if (!empty($node['children']) && is_array($node['children'])) {
+            foreach ($node['children'] as &$child) {
+                if (is_array($child)) $walk($child);
+            }
+            unset($child);
+        }
+    };
+    $walk($row);
+    if ($labels !== 1 || $values !== 1) return null;
+    if (!isset($row['props']['_bindings']) || !is_array($row['props']['_bindings'])) $row['props']['_bindings'] = array();
+    $row['props']['_bindings']['eo_visible_if'] = 'has_gift_card_discount';
+    if (isset($row['props']['customName'])) $row['props']['customName'] = lang('Gift card');
+    return $row;
+}
+
 // One recipient's row from its ship_tos row (first_name, last_name,
 // company, phone_number, address_1, address_2, city, state, zip_code,
 // country, arrival_date, shipping_method: the order view's shipping
