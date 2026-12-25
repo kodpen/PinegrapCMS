@@ -1657,6 +1657,7 @@
 - sketch-texts-brief.md: The brief a "Describe it" run sends with each section's "Write the texts" request: what it carries, how the server checks it, what the prompt does with it, and why (#17153)
 - small-ads-site-hunt.md: Bug hunt of a town's small ads site where visitors write, pay for, change and end the ads themselves (2026-12-25): what was fixed, what read clean, what was left
 - small-firm-help-centre-hunt.md: Bug hunt of a small firm's help centre (2026-12-24): an article's old address, links to a withdrawn article, votes, a support request, two languages; what read clean and what is left
+- small-hotel-hunt.md: Bug hunt of a small hotel's summer on the Hotel template (2026-12-25, #20432): rooms, booking requests, the desk, a meeting quote with several tax rates, gift cards; fixed, read clean, left
 - staff-answer-site-name.md: Staff's answer in a customer's form conversation, name left empty: signed with the site's name what a conversation is, the field's hint, the reply e-mail's opening, no mail to the writer [decision: here]
 - start-abandoned-cleanup.md: What an abandoned Figma or Canva start deletes (#11705): the stop step, the window's close, a failed finish, the Cleanup tool's work files, the Canva drop by session ids [decision: here]
 - store-template-front-end.md: Store template front-end fixes (#3621): footer contact column, no card hint at checkout, product tabs on one line, the product page's edit pencil on the widget and clear of headings.

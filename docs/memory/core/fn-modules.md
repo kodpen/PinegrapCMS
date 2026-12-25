@@ -1055,7 +1055,7 @@ description: Generated from the module field of the memory files: each includes/
 - `widgets_gallery`: [[design-template-page-names]]
 - `widgets_google_reviews`: [[google-reviews-hunt]], [[google-reviews-widget]]
 - `widgets_language`: [[language-switcher-widget]], [[translated-site-visit-hunt]]
-- `widgets_list_search`: [[form-list-search-record-columns]]
+- `widgets_list_search`: [[form-list-search-record-columns]], [[small-hotel-hunt]]
 - `widgets_lists`: [[widget-list-flags]], [[widget-lists]], [[widget-own-boxes-once]]
 - `widgets_lists_calendar`: [[widget-lists-calendar]]
 - `widgets_lists_cart`: [[cart-offers-periods-open-blocks]], [[widget-currency-symbol-once]], [[widget-lists-cart]], [[widget-lists-cart-checkout-hunt]]
