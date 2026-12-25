@@ -35,10 +35,10 @@ function pg_sitemap_lastmod($timestamp)
 }
 
 /**
- * The settings of every record list widget of one type on the pages listed,
- * page by page: a page may carry several (categories, then articles).
+ * The settings of every widget of one type on the pages listed, page by
+ * page: a page may carry several (categories, then articles).
  *
- * @param string $type  one of pg_sw_form_list_types()
+ * @param string $type  one of pg_sw_form_list_types(), or 'calendar_view'
  * @param array  $pages page id => anything
  * @return array[]
  */
@@ -625,105 +625,67 @@ function get_sitemap_info(&$records = null) {
         }
     }
     
-    // create an array that will hold all added URL's so that we don't add duplicates
-    // different calendar views might link to the same calendar event view
-    $added_urls = array();
+    // The standard pages listed above, and every public page that is not
+    // marked noindex, by id: the hosts of lists and calendars, and the pages
+    // their items may open on.
+    $listed_standard_pages = array();
 
-    // loop through all calendar view pages in order to prepare URL's to calendar events on calendar event view pages
-    foreach ($calendar_view_pages as $calendar_view_page) {
-        // get calendars that are allowed for this calendar view page
-        $query = "SELECT calendar_id as id FROM calendar_views_calendars_xref WHERE page_id = ?";
-        $result = db_q($query, array((string) $calendar_view_page['id'])) or output_error('Query failed.');
-        
-        $calendar_ids = array();
-        
-        // loop through calendars in order to add them to array
-        while ($row = mysqli_fetch_assoc($result)) {
-            $calendar_ids[] = $row['id'];
-        }
-        
-        // if there is at least one calendar allowed for this calendar view page, then continue
-        if (count($calendar_ids) > 0) {
-            // get calendar event view page info for this calendar view page
-            $query =
-                "SELECT
-                    calendar_event_view_page.page_id as calendar_event_view_page_id,
-                    calendar_event_view_page.page_folder as calendar_event_view_folder_id,
-                    calendar_event_view_page.page_name as calendar_event_view_page_name,
-                    calendar_event_view_page.sitemap as calendar_event_view_sitemap,
-                    $sql_calendar_event_view_noindex as calendar_event_view_noindex
-                FROM calendar_view_pages
-                LEFT JOIN page AS calendar_event_view_page ON calendar_view_pages.calendar_event_view_page_id = calendar_event_view_page.page_id
-                WHERE calendar_view_pages.page_id = ?";
-            $result = db_q($query, array((string) $calendar_view_page['id'])) or output_error('Query failed.');
-            $row = mysqli_fetch_assoc($result);
-            
-            $calendar_event_view_page_id = $row['calendar_event_view_page_id'];
-            $calendar_event_view_folder_id = $row['calendar_event_view_folder_id'];
-            $calendar_event_view_page_name = $row['calendar_event_view_page_name'];
-            $calendar_event_view_sitemap = $row['calendar_event_view_sitemap'];
-            $calendar_event_view_noindex = $row['calendar_event_view_noindex'];
-            
-            // if the calendar event view page is public, sitemap is enabled and it is not marked noindex, then continue to add URL's for it to the sitemap
-            if ((in_array($calendar_event_view_folder_id, $public_folder_ids) == TRUE) && ($calendar_event_view_sitemap == 1) && ($calendar_event_view_noindex == 0)) {
-                $sql_calendar_condition = "";
-                
-                // loop through the calendar ID's in order to prepare SQL condition
-                foreach ($calendar_ids as $calendar_id) {
-                    // if the SQL condition is not blank, then add OR separator
-                    if ($sql_calendar_condition != '') {
-                        $sql_calendar_condition .= " OR ";
-                    }
-                    
-                    $sql_calendar_condition .= "(calendar_events_calendars_xref.calendar_id = '" . $calendar_id . "')";
-                }
-                
-                // get all calendar events for this calendar view page
-                $query =
-                    "SELECT
-                        DISTINCT(calendar_events.id),
-                        calendar_events.last_modified_timestamp
-                    FROM calendar_events_calendars_xref
-                    LEFT JOIN calendar_events ON calendar_events_calendars_xref.calendar_event_id = calendar_events.id
-                    WHERE
-                        (calendar_events.published = 1)
-                        AND ($sql_calendar_condition)
-                    ORDER BY calendar_events.last_modified_timestamp DESC";
-                $result = mysqli_query(db::$con, $query) or output_error('Query failed.');        
-                
-                $calendar_events = array();
-
-                // loop through calendar events in order to add them to array
-                while ($row = mysqli_fetch_assoc($result)) {
-                    $calendar_events[] = $row;
-                }
-                
-                // if there is at least one calendar event, then prepare sitemap URL(s)
-                if (count($calendar_events) > 0) {
-                    
-                    $output_path = h(PATH . encode_url_path($calendar_event_view_page_name));
-                    
-                    // loop through calendar events in order to prepare sitemap URL's
-                    foreach ($calendar_events as $calendar_event) {
-                        $output_url = URL_SCHEME . HOSTNAME_SETTING . $output_path . '?id=' . $calendar_event['id'];
-                        
-                        // if this URL has not already been added then add URL to sitemap
-                        if (in_array($output_url, $added_urls) == FALSE) {
-                            $output_sitemap_urls .=
-                                '    <url>' . "\n" .
-                                '        <loc>' . $output_url . '</loc>' . "\n" .
-                                pg_sitemap_lastmod($calendar_event['last_modified_timestamp']) .
-                                '    </url>' . "\n";
-                            
-                            // remember that we have added this URL
-                            $added_urls[] = $output_url;
-                        }
-                    }
-                }
-            }
+    foreach ($pages as $page) {
+        if (($page['type'] == 'standard') && in_array($page['folder_id'], $public_folder_ids)) {
+            $listed_standard_pages[(int) $page['id']] = $page;
         }
     }
-    
+
+    $indexable_pages = array();
+
+    foreach ((array) db_items("SELECT page_id, page_name, page_folder FROM page WHERE (page_type = 'standard') $sql_page_noindex") as $row) {
+        if (in_array($row['page_folder'], $public_folder_ids)) {
+            $indexable_pages[(int) $row['page_id']] = $row;
+        }
+    }
+
+    // Calendar events: each is listed once under the page it opens on, however
+    // many calendars lead there. First the event pages of the classic calendar
+    // pages, then those of the calendar widgets on designed pages.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/sitemap_calendar_events.php');
+
+    $event_targets = array();
+
+    foreach ($calendar_view_pages as $calendar_view_page) {
+        $event_page = db_item(
+            "SELECT
+                calendar_event_view_page.page_id,
+                calendar_event_view_page.page_folder,
+                calendar_event_view_page.page_name,
+                calendar_event_view_page.sitemap,
+                $sql_calendar_event_view_noindex as noindex
+            FROM calendar_view_pages
+            INNER JOIN page AS calendar_event_view_page ON calendar_view_pages.calendar_event_view_page_id = calendar_event_view_page.page_id
+            WHERE calendar_view_pages.page_id = '" . (int) $calendar_view_page['id'] . "'");
+
+        // if the calendar event view page is public, sitemap is enabled and it is not marked noindex, then list the events behind it
+        if ($event_page && in_array($event_page['page_folder'], $public_folder_ids) && ($event_page['sitemap'] == 1) && ($event_page['noindex'] == 0)) {
+            pg_sitemap_event_target_add(
+                $event_targets,
+                $event_page['page_id'],
+                $event_page['page_name'],
+                (array) db_values("SELECT calendar_id FROM calendar_views_calendars_xref WHERE page_id = '" . (int) $calendar_view_page['id'] . "'"),
+                pg_sitemap_event_view_calendars($event_page['page_id']));
+        }
+    }
+
+    if ($calendars_open) {
+        pg_sitemap_designed_calendar_targets($event_targets, $listed_standard_pages, $indexable_pages, $public_folder_ids, $noindex_ready);
+    }
+
+    foreach (pg_sitemap_event_entries($event_targets) as $event_entry) {
+        $output_sitemap_urls .=
+            '    <url>' . "\n" .
+            '        <loc>' . URL_SCHEME . HOSTNAME_SETTING . h(PATH . $event_entry['path']) . '</loc>' . "\n" .
+            pg_sitemap_lastmod($event_entry['last_modified_timestamp']) .
+            '    </url>' . "\n";
+    }
+
     // Pages built in the visual editor are page_type 'standard' and carry
     // their catalog and their record lists as system widgets. The product
     // groups a Catalog widget drills down to are listed under its page, its
@@ -734,24 +696,6 @@ function get_sitemap_info(&$records = null) {
     // sitemap, since bare it shows no item; only its folder and its noindex
     // setting decide whether the items behind it are listed.
     if (function_exists('pg_sw_widget_pages') && function_exists('_pg_find_system_widget_on_page')) {
-        // The standard pages listed above, and every public page that is not
-        // marked noindex, by id: the hosts and the possible detail pages.
-        $listed_standard_pages = array();
-
-        foreach ($pages as $page) {
-            if (($page['type'] == 'standard') && in_array($page['folder_id'], $public_folder_ids)) {
-                $listed_standard_pages[(int) $page['id']] = $page;
-            }
-        }
-
-        $indexable_pages = array();
-
-        foreach ((array) db_items("SELECT page_id, page_name, page_folder FROM page WHERE (page_type = 'standard') $sql_page_noindex") as $row) {
-            if (in_array($row['page_folder'], $public_folder_ids)) {
-                $indexable_pages[(int) $row['page_id']] = $row;
-            }
-        }
-
         $added_urls = array();
 
         $add_url = function ($url, $timestamp) use (&$added_urls, &$output_sitemap_urls) {
