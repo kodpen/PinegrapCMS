@@ -14,7 +14,7 @@ module: translate
 - An address asked outside a page's links (the language switcher, the language redirect, a canonical address, the menu links fetched ahead) is one query as before, or none when the page has asked for it.
 
 ## What did it bring?
-- Sandbox, 2026-12-26, signed out, German, before → after: classic catalog of 45 groups 456 → 403 queries, designed 270 → 216; 2,000 groups 12,210 → 10,205 and 4,181 → 2,175 (the rest is the group menu, #21035); search with 90 found 409 → 301; blog post 214 → 205; home page 131 → 124. CPU the same, with 2,000 groups about 50 ms less.
+- Sandbox, 2026-12-25, signed out, German, before → after: classic catalog of 45 groups 456 → 403 queries, designed 270 → 216; 2,000 groups 12,210 → 10,205 and 4,181 → 2,175 (the rest is the group menu, #21035); search with 90 found 409 → 301; blog post 214 → 205; home page 131 → 124. CPU the same, with 2,000 groups about 50 ms less.
 - The source language asks nothing here.
 
 Tests: `tests/translated_page_files_test.php`.
