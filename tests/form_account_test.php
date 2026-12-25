@@ -194,3 +194,133 @@ function test_form_account_every_copy_is_drawn_as_an_email()
 	pg_assert_true(strpos($send, 'pg_cf_new_account_mailing(false);') > strpos($send, "'to' => \$plan['administrator']"), 'after the last');
 	pg_assert_same(0, preg_match('/\breturn;/', substr($send, (int) strpos($send, 'pg_cf_new_account_mailing(true);'))), 'no way out between');
 }
+
+// What each request left (tests/helpers/form_sign_in_run.php).
+function _form_account_requests(array $steps)
+{
+	$out = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/form_sign_in_run.php') . ' ' . escapeshellarg(base64_encode((string) json_encode($steps))));
+	$answers = json_decode($out, true);
+	pg_assert_true(is_array($answers), 'the requests ran: ' . $out);
+
+	return is_array($answers) ? $answers : array_fill(0, count($steps), array('user' => 0, 'cookies' => 0, 'browser' => 0, 'rows' => 0, 'bound' => false, 'left' => 0, 'used' => false));
+}
+
+function _form_account_skip_without_sqlite()
+{
+	return !in_array('sqlite', class_exists('PDO') ? PDO::getAvailableDrivers() : array(), true);
+}
+
+function test_form_account_sign_in_is_bound_and_sends_no_cookie()
+{
+	if (_form_account_skip_without_sqlite()) {
+		return;
+	}
+
+	foreach (array('off' => array('limit', 0), 'on' => array('limit', 1), 'strict' => array('limit', 1, true)) as $name => $limit) {
+		$run = _form_account_requests(array($limit, array('form'), array('request'), array('request'), array('session_gone'), array('request')));
+
+		pg_assert_same(array(5, 0, 0, 1, true), array($run[1]['user'], $run[1]['cookies'], $run[1]['browser'], $run[1]['rows'], $run[1]['bound']), $name . ': the form\'s request');
+		pg_assert_same(array(5, 0, 1, true), array($run[3]['user'], $run[3]['cookies'], $run[3]['rows'], $run[3]['bound']), $name . ': later requests');
+		pg_assert_same(array(0, 0, 0), array($run[5]['user'], $run[5]['cookies'], $run[5]['browser']), $name . ': signed out once the session is gone');
+	}
+}
+
+// The row follows the activity, as another session's does.
+function test_form_account_row_lives_as_long_as_the_session_is_used()
+{
+	if (_form_account_skip_without_sqlite()) {
+		return;
+	}
+
+	$old = array('row', "created_at = created_at - 100");
+	$short = array('row', "expires_at = " . (time() + 600));
+
+	$run = _form_account_requests(array(array('form'), $old, array('request'), $short, array('request')));
+	pg_assert_true($run[2]['used'], 'the last use is noted');
+	pg_assert_true($run[4]['left'] > 86400, 'a row about to end is kept');
+
+	$run = _form_account_requests(array(array('limit', 1, true), array('form'), $short, array('request')));
+	pg_assert_same(5, $run[3]['user'], 'strict limit');
+	pg_assert_true($run[3]['left'] > 40000, 'a row about to end is kept with the strict limit');
+}
+
+function test_form_account_session_ends_with_its_row()
+{
+	if (_form_account_skip_without_sqlite()) {
+		return;
+	}
+
+	$run = _form_account_requests(array(array('form'), array('end_row'), array('request')));
+	pg_assert_same(array(0, 0, 0), array($run[2]['user'], $run[2]['rows'], $run[2]['cookies']), 'signed out from a session list');
+
+	$run = _form_account_requests(array(array('limit', 1), array('form'), array('other_device'), array('request')));
+	pg_assert_same(array(0, 1), array($run[3]['user'], $run[3]['rows']), 'over the device limit');
+}
+
+// A cookie left in the browser names another row and would end the session.
+function test_form_account_sign_in_clears_an_earlier_cookie()
+{
+	if (_form_account_skip_without_sqlite()) {
+		return;
+	}
+
+	$run = _form_account_requests(array(array('password'), array('session_gone'), array('form'), array('request')));
+	pg_assert_same(array(1, 1), array($run[0]['cookies'], $run[1]['browser']), 'the earlier cookie');
+	pg_assert_same(array(5, 0), array($run[2]['user'], $run[2]['browser']), 'cleared');
+	pg_assert_same(array(5, 0), array($run[3]['user'], $run[3]['cookies']), 'the next request');
+}
+
+function test_form_account_session_from_before_the_table_is_bound_without_a_cookie()
+{
+	if (_form_account_skip_without_sqlite()) {
+		return;
+	}
+
+	$run = _form_account_requests(array(array('table', false), array('form'), array('table', true), array('request'), array('request')));
+	pg_assert_same(array(5, 0, 1, true), array($run[4]['user'], $run[3]['cookies'], $run[4]['rows'], $run[4]['bound']));
+}
+
+function test_form_account_password_sign_in_still_sends_its_cookie()
+{
+	if (_form_account_skip_without_sqlite()) {
+		return;
+	}
+
+	foreach (array(false, true) as $remember) {
+		$run = _form_account_requests(array(array('form'), array('request'), array('password', $remember), array('request')));
+		pg_assert_same(array(5, 1, 1, true), array($run[3]['user'], $run[2]['cookies'], $run[3]['browser'], $run[3]['bound']), $remember ? 'remembered' : 'until the browser closes');
+	}
+}
+
+// Who signs a session in without a cookie: only a form, and the first
+// password chosen in a session it opened.
+function test_form_account_only_a_forms_sign_in_goes_without_a_cookie()
+{
+	$calls = array();
+
+	foreach (array_merge(glob(PG_FUNCTIONS_DIR . '/*.php'), glob(PG_FUNCTIONS_DIR . '/includes/*.php'), glob(PG_FUNCTIONS_DIR . '/includes/fn/*.php')) as $file) {
+		if (preg_match_all('/^\s*(?:\$\w+ = )?pg_login_set_device_cookie\((.*)\);\s*$/m', (string) file_get_contents($file), $match)) {
+			foreach ($match[1] as $arguments) {
+				if (preg_match('/^(?:\(int\) )?[^,]+, [^,]+, (.+)$/', $arguments, $third)) {
+					$calls[basename($file)] = $third[1];
+				}
+			}
+		}
+	}
+
+	ksort($calls);
+	pg_assert_same(array('auth.php' => '!pg_form_account_opened_session($_SESSION)', 'change_password.php' => '!$pg_opened_by_form', 'custom_form.php' => 'false'), $calls);
+}
+
+// The session lists of the person know the browser that asks without a cookie.
+function test_form_account_own_session_is_known_by_its_binding()
+{
+	$_SESSION = array('software' => array('auth_selector' => str_repeat('a', 24)));
+	pg_assert_same(str_repeat('a', 24), pg_account_current_selector(''));
+	$_SESSION = array();
+
+	$known = 'pg_account_current_selector(pg_sign_in_cookie_selector())';
+	pg_assert_same(2, substr_count(_form_account_source('account_security.php'), $known), 'signing out one device, or all');
+	pg_assert_contains($known, _form_account_source('includes/fn/mfa.php'), 'the second step keeps this browser');
+	pg_assert_contains($known, _form_account_source('includes/push.php'), 'notifications end with the session');
+}

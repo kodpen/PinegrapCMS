@@ -125,7 +125,9 @@ function pg_booking_move_other_starts($starts, $booking, $staff_id)
 }
 
 /**
- * The free starts of a day a booking may move to with a staff member.
+ * The free starts of a day a booking may move to with a staff member. Its
+ * own time is asked for too, so a colleague whose hours start at another
+ * minute can take it over without moving the customer.
  *
  * @param array  $booking a bookings row
  * @param array  $service its booking_services row
@@ -137,7 +139,7 @@ function pg_booking_move_other_starts($starts, $booking, $staff_id)
 function pg_booking_move_slots($booking, $service, $member, $day, $now)
 {
     return pg_booking_move_other_starts(
-        pg_booking_agenda_free_slots($service, $member, $day, $now, (int) $booking['id']),
+        pg_booking_agenda_free_slots($service, $member, $day, $now, (int) $booking['id'], array((int) $booking['start_at'])),
         $booking,
         (int) $member['id']);
 }
@@ -428,7 +430,7 @@ function pg_booking_move_step_html($view)
                 <div class="pg-field-label" id="move_times_label">' . h(lang('Time')) . '</div>
                 <div class="pg-seg pg-seg-wrap mb-5" role="radiogroup" aria-labelledby="move_times_label">' . $items . '</div>
                 <div class="d-flex align-items-center gap-3"><input type="checkbox" class="pg-checkbox" id="move_tell" name="tell" value="1"' . ($view['tell'] ? ' checked' : '') . ' aria-describedby="move_tell_help"><label class="pg-text-2" for="move_tell">' . h(lang('Tell the customer')) . '</label></div>
-                <div class="pg-field-help mb-5" id="move_tell_help">' . h(lang('Sends the moved-booking e-mail and text.')) . '</div>
+                <div class="pg-field-help mb-5" id="move_tell_help">' . h(((string) ($view['untold'] ?? '') !== '') ? $view['untold'] : lang('Sends the moved-booking e-mail and text.')) . '</div>
                 <div class="d-flex flex-wrap gap-3"><button type="submit" name="submit_move" value="1" class="pg-button pg-button-fill">' . h(lang('Move')) . '</button>' . $cancel . '</div>
             </form>';
     }

@@ -72,7 +72,7 @@ function erp_order_profit_deduction_state($text, $now)
  *
  * $rate_of answers the base units per unit of a currency on a day
  * (erp_fx_rate_for()'s rate), or false. Both sides go through the base, as
- * one factor, so erp_to_base() rounds once with round().
+ * one factor, so erp_to_step() rounds once, to $to's smallest unit.
  *
  * @param int      $amount  Minor units of $from
  * @param string   $from
@@ -101,7 +101,7 @@ function erp_order_profit_deduction_convert($amount, $from, $to, $date, $rate_of
         return false;
     }
 
-    return erp_to_base((int) $amount, ((float) $from_rate) / ((float) $to_rate));
+    return erp_to_step((int) $amount, ((float) $from_rate) / ((float) $to_rate), pg_currency_minor_step($to));
 }
 
 /**

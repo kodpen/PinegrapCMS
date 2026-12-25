@@ -24,5 +24,5 @@ module: shipping, install_first_day
 ## Where is it offered, and where not?
 - New installation's "Order Shipped" text: "For: …" on its own line (`new-site-shipping-mail.md`). A new installation gets no "Order Delivered" text, so there is no line to add.
 - Add / Edit Campaign Profile lists the six fields under Action for Order Shipped and Order Delivered (`pg_email_campaign_profile_shipment_fields()`, row `#shipment_fields_row`, shown by `change_email_campaign_profile_action()`).
-- Not in `pg_shipment_event_values()`, so not in the webhook or a flow's start box. "Turn into a flow" leaves a profile that uses the field as it is ("No value of its start fills ^^recipient_names^^."), so a new installation's untouched "Order Shipped" profile too.
+- A flow started by "Order shipped" or "Order delivered" gives the same value; a webhook does not (`workspace/workspace-flows-shipment-start-values.md`). It is not in `pg_shipment_event_values()`, which both read.
 - Tests: `tests/shipment_recipient_names_test.php`, `tests/shipping_test.php`, `tests/install_first_day_test.php`.

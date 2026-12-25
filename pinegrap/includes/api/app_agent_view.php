@@ -4,7 +4,7 @@
  *
  * Application Access's Agent tab and the "Agent in a channel" starting
  * point: an integration made an agent that answers as itself in Workspace
- * channels. The tab of the edit drawer shows the agent's fields (handle,
+ * channels. The tab of the edit window shows the agent's fields (handle,
  * name, role, door), its start text and a searchable list of the channels
  * the editor may manage; the sheet's step 2 takes the same fields for a new
  * application. Both save through includes/workspace/agent_app_setup.php, so
@@ -57,7 +57,7 @@ function api_app_agent_app($app_id, $user) {
 }
 
 // The fields of the agent: handle, name, role and the door as two described
-// choices. $prefix keeps the ids of the drawer and the sheet apart.
+// choices. $prefix keeps the ids of the window and the sheet apart.
 function api_app_agent_fields_html($prefix, $roles) {
 
 	$options = '<option value="">' . h(lang('No role')) . '</option>';
@@ -78,7 +78,7 @@ function api_app_agent_fields_html($prefix, $roles) {
 	};
 
 	return '
-				<div class="row g-5 mb-5">
+				<div class="row g-5 mb-5 align-items-start">
 					<div class="col-12 sm:col-6 form-field">
 						<label class="form-label pg-field-label" for="' . $prefix . '_handle">' . lang('Handle') . '</label>
 						<input type="text" class="form-control form-control-sm" name="agent_handle" id="' . $prefix . '_handle" maxlength="32" autocomplete="off" spellcheck="false" placeholder="console" aria-describedby="' . $prefix . '_handle_help">
@@ -142,11 +142,11 @@ function api_app_agent_channels_html($prefix, $channels) {
 
 }
 
-// The tab's button for the drawer's tab row.
+// The tab's button for the window's tab row.
 function api_app_agent_tab_button() {
 
 	return '
-			<button class="pg-seg-item" role="tab" data-bs-toggle="tab" data-bs-target="#d_agent" type="button" id="d_agent_label" aria-controls="d_agent" aria-selected="false">' . lang('AI agent') . '</button>';
+			<button class="pg-seg-item" role="tab" data-bs-toggle="tab" data-bs-target="#d_agent" type="button" id="d_agent_label" aria-controls="d_agent" aria-selected="false">' . lang('AI agent') . api_app_tab_mark('d_agent') . '</button>';
 
 }
 
@@ -248,7 +248,7 @@ function api_app_agent_tab_data($app_data, $user) {
 }
 
 // The Agent tab's POST branch: checks, writes and leaves its sentences on
-// the screen; the drawer opens again on the tab.
+// the screen; the window opens again on the tab.
 function api_app_agent_setup_post($user, $app_id, $post, $liveform) {
 
 	$_SESSION['software']['api_agent_back'] = (int)$app_id;
@@ -329,7 +329,7 @@ function api_app_agent_typed($posted) {
 }
 
 // The tab's and the sheet's script: fills the tab from the application the
-// drawer opened (the pg:api-app-open event), shows the push address with a
+// window opened (the pg:api-app-open event), shows the push address with a
 // push door, filters the channels, shows the sheet's agent fields while its
 // card is picked, and opens the tab again after its save, with $typed
 // (api_app_agent_typed()) in the fields when that save was refused.
@@ -417,7 +417,7 @@ function api_app_agent_script($data, $back_id, $typed = null) {
 		}
 	});
 
-	// Return in a field of the tab posts the tab\'s own button: the drawer\'s
+	// Return in a field of the tab posts the tab\'s own button: the window\'s
 	// default button would post api_action=update and save the application.
 	document.addEventListener("keydown", function (e) {
 		if (e.key !== "Enter" || e.target.tagName !== "INPUT" || !e.target.closest("#d_agent")) { return; }
@@ -446,11 +446,8 @@ function api_app_agent_script($data, $back_id, $typed = null) {
 
 	if (BACK && window.pgApiOpenApp) {
 		window.addEventListener("load", function () {
-			window.pgApiOpenApp(BACK);
-			if (TYPED) { fillTyped(TYPED); }
-			pgUI.tab.show(tab);
-			document.getElementById("d_save").hidden = true;
-			document.getElementById("d_close").hidden = false;
+			window.pgApiOpenApp(BACK, {tab: "#d_agent"});
+			if (TYPED) { fillTyped(TYPED); window.pgAppWindow.paint(); }
 		});
 	}
 })();

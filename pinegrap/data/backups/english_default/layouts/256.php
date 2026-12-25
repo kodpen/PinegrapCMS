@@ -277,6 +277,9 @@
 								<?php if ($item['show_out_of_stock_message']): ?>
 								<?=$item['out_of_stock_message']?>
 								<?php endif ?>
+								<?php if ($item['preorder_label']): ?>
+								<div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
+								<?php endif ?>
 								<?php if ($item['calendar_event']): ?>
 								<p>
 									<?=h($item['calendar_event']['name'])?><br>
@@ -311,7 +314,7 @@
 								<label for="recurring_number_of_payments_<?=$item['id']?>">
 								Number of Payments<?php if ($number_of_payments_required): ?>*<?php endif ?>
 								</label>
-								<input type="number" name="recurring_number_of_payments_<?=$item['id']?>" id="recurring_number_of_payments_<?=$item['id']?>" class="form-control">
+								<input type="text" inputmode="numeric" autocomplete="off" name="recurring_number_of_payments_<?=$item['id']?>" id="recurring_number_of_payments_<?=$item['id']?>" class="form-control">
 								<p class="help-block">
 									<?=$number_of_payments_message?>
 								</p>
@@ -1513,6 +1516,9 @@
 								<?php if ($item['show_out_of_stock_message']): ?>
 								<?=$item['out_of_stock_message']?>
 								<?php endif ?>
+								<?php if ($item['preorder_label']): ?>
+								<div class="preorder_label" style="font-weight: bold"><?=h($item['preorder_label'])?></div>
+								<?php endif ?>
 								<?php if ($item['calendar_event']): ?>
 								<p>
 									<?=h($item['calendar_event']['name'])?><br>
@@ -1552,7 +1558,7 @@
 								<label for="recurring_number_of_payments_<?=$item['id']?>">
 								Number of Payments<?php if ($number_of_payments_required): ?>*<?php endif ?>
 								</label>
-								<input type="number" name="recurring_number_of_payments_<?=$item['id']?>" id="recurring_number_of_payments_<?=$item['id']?>" class="form-control">
+								<input type="text" inputmode="numeric" autocomplete="off" name="recurring_number_of_payments_<?=$item['id']?>" id="recurring_number_of_payments_<?=$item['id']?>" class="form-control">
 								<p class="help-block">
 									<?=$number_of_payments_message?>
 								</p>

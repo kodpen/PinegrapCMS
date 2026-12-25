@@ -112,7 +112,8 @@ function pg_organization_address()
  * The site's own address as lines, in the order of its country; none when
  * nobody gave one, never the country alone.
  *
- * @param array  $address address_1, address_2, city, state, zip_code
+ * @param array  $address address_1, address_2, city, state, zip_code; country
+ *                        when it is another than today's (pg_company_at())
  * @param string $country the country's name as it is printed
  * @param string $writing pg_address_own_writing()
  * @return string[] plain text
@@ -125,7 +126,7 @@ function pg_organization_address_lines($address, $country, $writing = 'document'
 
     return pg_address_lines(array(
         'name' => '', 'company' => '', 'country_label' => $country,
-        'country' => defined('ORGANIZATION_COUNTRY') ? ORGANIZATION_COUNTRY : $country,
+        'country' => $address['country'] ?? (defined('ORGANIZATION_COUNTRY') ? ORGANIZATION_COUNTRY : $country),
     ) + $address, $writing);
 }
 

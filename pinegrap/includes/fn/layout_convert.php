@@ -1207,6 +1207,10 @@ function _pg_lc_catalog_detail_map($none)
             // The classic cross-sell script (the HTML converter leaves the
             // script out): its container is the widget's cross-sell part.
             'json_encode($page_id)' => 'none',
+            // The lines of attributes a product can have several of: printed
+            // only where the shop has one, and then said to be left out (the
+            // widget's attribute list shows them).
+            '$qualities' => pg_product_attribute_several_ids() ? 'drop:value' : 'none',
         ),
         'if' => array(
             '$available_products' => array('becomes' => 'flag', 'flag' => 'has_products'),
@@ -2257,6 +2261,7 @@ function _pg_lc_search_results_map($none)
             "h(\$" . $v . "['image_url'])" => 'token:__result_image',
             "h(\$" . $v . "['short_description'])" => 'token:__result_title',
             "\$" . $v . "['price_info']" => 'token:__result_price',
+            "h(\$" . $v . "['preorder_label'])" => 'token:__result_preorder_label',
         );
     }
     $if = array(
@@ -2275,6 +2280,7 @@ function _pg_lc_search_results_map($none)
         "\$item['short_description']" => array('becomes' => 'keep'),
         "\$item['image_url']" => $flag('result_has_image'),
         "\$item['price_info']" => $flag('result_has_price'),
+        "\$item['preorder_label']" => array('becomes' => 'keep'),
         "\$item['description']" => $flag('result_has_excerpt'),
         "\$result['description']" => $flag('result_has_excerpt'),
     );

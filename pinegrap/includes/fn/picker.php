@@ -26,6 +26,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker_all.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker_products.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_got.php');
 
 /**
  * The kinds a picker may ask for, by name.
@@ -68,6 +69,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/picker_products.php');
  * user for the commerce right instead of folder rights). erp_account is an
  * active ERP account by id, searched by name, tax number, e-mail and number;
  * its erp field asks for the ERP right (pg_picker_kind_open()).
+ * email_campaign_got is a campaign that reached somebody, by id, searched by
+ * subject (email_campaign_got.php).
  *
  * @return array name => definition
  */
@@ -110,6 +113,7 @@ function pg_picker_kinds()
 
     $kinds['product'] = pg_picker_product_kind();
     $kinds['erp_account'] = pg_picker_erp_account_kind();
+    $kinds['email_campaign_got'] = pg_email_campaign_got_kind();
 
     return $kinds;
 }
@@ -1636,6 +1640,10 @@ function pg_picker_resolve_answer($request, $user)
         return pg_picker_erp_account_resolve_answer($request);
     }
 
+    if ($kind['source'] === 'email_campaigns') {
+        return pg_email_campaign_got_answer(array('request' => 'resolve') + $request, $user);
+    }
+
     $bin_ids = pg_recycle_bin_folder_ids();
     $granted = pg_picker_granted_folders($user, $kind);
     // The folders the kind closes beyond the Recycle Bin (a channel kind's
@@ -2149,6 +2157,10 @@ function pg_picker_answer($request, $user)
         return $answer + pg_picker_erp_account_answer($request);
     }
 
+    if ($kinds[$request['kind']]['source'] === 'email_campaigns') {
+        return $answer + pg_email_campaign_got_answer($request, $user);
+    }
+
     switch ($request['request']) {
         case 'list':
             $answer += $request['all'] ? pg_picker_all_answer($request, $user) : pg_picker_list_answer($request, $user);
@@ -2513,6 +2525,10 @@ function pg_picker_field_view($kind, $value, $item)
         }
 
         return $view;
+    }
+
+    if ($kind['source'] === 'email_campaigns') {
+        return pg_email_campaign_got_view(array('state' => 'empty') + $view, $item);
     }
 
     // Only an active account can be chosen: a passive or deleted one leaves

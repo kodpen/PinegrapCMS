@@ -37,18 +37,22 @@ function test_order_refund_mail_goes_after_the_money_and_the_cancellation()
 {
 	$handler = order_refund_mail_test_handler();
 	$asked = strpos($handler, 'pg_order_refund_mail_asked(');
-	$lock = strpos($handler, 'GET_LOCK(');
-	$paid = strpos($handler, "pg_payment_call(\$refund_driver, 'refund'");
-	$booked = strpos($handler, 'INSERT INTO order_refunds');
-	$released = strpos($handler, 'RELEASE_LOCK(');
-	$cancelled = strpos($handler, 'process_order_cancellation(');
-	$sent = strpos($handler, 'pg_order_refund_mail_send(');
+	$money = strpos($handler, 'pg_order_refund_send($order_id');
+	$followed = strpos($handler, 'pg_order_refund_follow($refund_done');
 
-	pg_assert_true(($asked !== false) && ($asked < $lock), 'a sentence too long is refused before anything else');
-	pg_assert_true($sent !== false, 'the buyer is told');
-	pg_assert_true(($paid < $booked) && ($booked < $released) && ($released < $cancelled) && ($cancelled < $sent), 'the money, its record, the cancellation, then the e-mail');
-	pg_assert_same(1, substr_count($handler, 'pg_order_refund_mail_send('), 'sent once');
-	pg_assert_contains('pg_order_refund_mail_due($refund_mail[\'send\'], $refund_cancel_status, pg_order_refund_cancel_mails())', $handler);
+	pg_assert_true(($asked !== false) && ($asked < $money), 'a sentence too long is refused before anything else');
+	pg_assert_true($money < $followed, 'the money and its record, then what follows');
+
+	$booking = pg_test_function_source('pg_order_refund_send_locked');
+	pg_assert_true(strpos($booking, "pg_payment_call(\$plan['driver'], 'refund'") < strpos($booking, 'INSERT INTO order_refunds'), 'the money, then its record');
+	pg_assert_same(false, strpos($booking, 'process_order_cancellation('), 'nothing is cancelled under the refund lock');
+
+	$follow = pg_test_function_source('pg_order_refund_follow');
+	$cancelled = strpos($follow, 'process_order_cancellation(');
+	$sent = strpos($follow, 'pg_order_refund_mail_send(');
+	pg_assert_true(($cancelled !== false) && ($sent > $cancelled), 'the cancellation, then the e-mail');
+	pg_assert_same(1, substr_count($follow, 'pg_order_refund_mail_send('), 'sent once');
+	pg_assert_contains("pg_order_refund_mail_due(\$mail['send'], is_array(\$cancelled) ? \$cancelled['status'] : null, pg_order_refund_cancel_mails())", $follow);
 }
 
 function test_order_refund_mail_is_one_a_refund()
