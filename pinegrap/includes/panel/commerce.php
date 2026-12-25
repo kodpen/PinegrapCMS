@@ -514,8 +514,10 @@ function pg_panel_get_product($request, $action)
     // A missing or unknown id answers in JSON before any field is read. So
     // does a product that is switched off or in the Recycle Bin (binning
     // switches it off): it is not on the site, every variant chooser lists
-    // enabled products only, and its texts, price and stock stay unread.
-    if (!$product_raw || ((int) ($product_raw['enabled'] ?? 0) !== 1)) {
+    // enabled products only, and its texts, price and stock stay unread. So is
+    // one that only pages closed to the visitor list.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+    if (!$product_raw || ((int) ($product_raw['enabled'] ?? 0) !== 1) || pg_catalog_product_closed($product_id)) {
         echo encode_json(array('status' => 'error', 'message' => lang('Product not found.')));
         exit();
     }

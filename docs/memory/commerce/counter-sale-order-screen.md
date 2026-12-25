@@ -22,6 +22,7 @@ module: order_view
 
 ## What does a cancelled counter sale say?
 - One that took money: "Paid at the counter: give the money back by hand."; with the ERP on it adds "Receipt #N stays in the ERP." (the receipt is not reversed by the cancel).
+- After "Cancel the invoice" the card and the printed order read the receipts tied to the order (`pg_order_view_counter_tied_sql()`). Before, the card said "No payment recorded" beside the Refund Pending banner (#20800).
 - A sale with no receipt, or a total of 0, says nothing about money.
 - Its cancel box's "Put the stock back" switch is on (no parcel) and adds "The goods are expected back at the counter." (`order-cancel-stock.md`).
 

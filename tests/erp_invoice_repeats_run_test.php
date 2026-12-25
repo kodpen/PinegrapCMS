@@ -74,6 +74,10 @@ function erp_account_due_date($account_id, $issue_date) { return date('Y-m-d', s
 function erp_lock_rows($table, array $ids) { return $GLOBALS['row_free']; }
 function erp_alert_invoice_repeat($id, $kind, $date) { $GLOBALS['told'][] = $GLOBALS['depth'] . ' #' . $id . ' ' . $kind . ' ' . $date; return 1; }
 function erp_stock_apply_pending() { $GLOBALS['stock'][] = $GLOBALS['depth']; return 0; }
+function erp_stock_ready() { return !empty($GLOBALS['moves']); }
+function erp_waybill_measure_units() { return array('MTK'); }
+function erp_waybill_unit_label($code) { return 'square metre'; }
+function erp_quantity_text($quantity) { return (string) (float) $quantity; }
 function log_activity($text, $user = '') { $GLOBALS['log'][] = $GLOBALS['depth'] . ' ' . $text; }
 
 function erp_tx_begin()
@@ -143,6 +147,7 @@ function db_value($sql) { return $GLOBALS['source_status']; }
 function db_item($sql) { return repeats_where($sql) ? $GLOBALS['row'] : null; }
 function db_items($sql)
 {
+	if (strpos($sql, 'FROM erp_stock_moves') !== false) { return $GLOBALS['moves']; }
 	$rows = (($GLOBALS['row']['status'] === 'active') && ($GLOBALS['row']['next_date'] <= $GLOBALS['today']))
 		? array($GLOBALS['row'] + array('source_status' => $GLOBALS['source_status'])) : array();
 	call_user_func($GLOBALS['on_list']);
@@ -456,4 +461,23 @@ function test_erp_invoice_repeats_run_held_elsewhere_tells_nothing()
 	}
 
 	pg_assert_same(array(), $run['told'], 'nobody is told');
+}
+
+// Nobody is at the screen when a repeat is issued: what its lines in a unit
+// of measure took from the stock is kept on the repeat, after the commit.
+function test_erp_invoice_repeats_run_names_a_line_in_square_metres()
+{
+	$moves = '$GLOBALS["moves"] = array(array("kind" => "sale", "direction" => "out", "product_id" => 4, "line_product_id" => 4, "product_name" => "Tile",
+		"product_sku" => "T", "line_description" => "Tile", "quantity" => "240.0000", "line_quantity" => "240.0000", "unit_code" => "MTK",
+		"stock_changed" => "-240", "inventory_quantity" => "60"));';
+
+	if (($run = erp_invoice_repeats_run(array('mode' => 'issue'), '2026-12-22', $moves)) === null) {
+		return;
+	}
+
+	pg_assert_same('Tile: 240 square metre on the document, −240 in the stock, which now holds 60.', $run['row']['last_error']);
+	pg_assert_same('2027-01-05', $run['row']['next_date'], 'the date moved on once');
+
+	$draft = erp_invoice_repeats_run(array('mode' => 'draft'), '2026-12-22', $moves);
+	pg_assert_same('', $draft['row']['last_error'], 'a draft took nothing from the stock');
 }

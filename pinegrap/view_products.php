@@ -35,9 +35,14 @@ if (pg_list_edit_requested()) {
         return ($user['role'] < 3) || !empty($user['manage_ecommerce']);
     });
 
-    // Switching a product off says where it goes on being sold.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
-    $on_sale_before = ($edit['field'] === 'enabled') ? pg_products_on_sale_among(array($edit['id'])) : array();
+    // Switching a product off says where it goes on being sold, a changed
+    // price how many subscriptions follow it. A value applied to the selected
+    // rows is one change of many products: each answer is about all of them
+    // so far, and the list shows the last.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_price_subscriptions.php');
+    $told_ids = pg_product_notice_ids($_POST);
+    $on_sale_before = ($edit['field'] === 'enabled') ? array_merge((array) $told_ids, pg_products_on_sale_among(array($edit['id']))) : array();
+    $price_renewed = ($edit['field'] === 'price') ? pg_product_price_renewed(array_merge(array($edit['id']), (array) $told_ids)) : array();
 
     $saved = pg_pb_quick_update($edit['id'], $edit['field'], $edit['value'], $edit['user'], $edit['was'], $_GET['filter'] ?? null);
 
@@ -45,10 +50,19 @@ if (pg_list_edit_requested()) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
     $saved = pg_product_list_edit_answer($saved, $edit['field'], $edit['id'], $edit['user'], $_GET['filter'] ?? ($_SESSION['software']['view_products']['filter'] ?? ''));
 
-    $off_sale_warning = $saved['ok'] ? pg_product_switched_off_sentence($on_sale_before) : '';
+    $notice = '';
 
-    if ($off_sale_warning !== '') {
-        $saved['notice_html'] = $off_sale_warning;
+    if ($saved['ok'] && $on_sale_before) {
+        $notice = pg_product_off_sale_sentence(($told_ids === null) ? pg_product_switched_off_facts($on_sale_before) : pg_products_switched_off_facts_named($on_sale_before));
+        $saved['notice_ids'] = $on_sale_before;
+    } elseif ($saved['ok'] && $price_renewed) {
+        $price_told = pg_product_price_told($price_renewed, $edit['user'], ($told_ids === null) ? $edit['id'] : 0, (array) $told_ids);
+        $notice = $price_told['html'];
+        $saved['notice_ids'] = $price_told['ids'];
+    }
+
+    if ($notice !== '') {
+        $saved['notice_html'] = $notice;
     }
 
     pg_list_edit_reply($saved, $saved['ok'] ? 200 : 422);

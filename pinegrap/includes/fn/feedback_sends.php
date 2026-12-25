@@ -191,8 +191,9 @@ function pg_feedback_queue_row(array $survey, array $record, array $facts, $now,
  * What a due row's record says now: 'send', 'wait' (a form whose field has
  * not taken the chosen value yet, for at most 90 days) or 'cancel' (the
  * record is gone, the booking is no longer done, the ticket void, the order
- * cancelled or its review request went in the last 30 days, the
- * conversation opened again, the queue number's personal fields cleared).
+ * cancelled, refunded in whole or its review request went in the last 30
+ * days, the conversation opened again, the queue number's personal fields
+ * cleared).
  * Pure.
  *
  * @param string $type    feedback_responses.record_type
@@ -216,7 +217,7 @@ function pg_feedback_record_verdict($type, array $facts, array $filter, $created
         case 'ticket':
             return ($state === 'void') ? 'cancel' : 'send';
         case 'order':
-            return (($state === 'cancelled') || !empty($facts['review_requested'])) ? 'cancel' : 'send';
+            return (($state === 'cancelled') || !empty($facts['refunded']) || !empty($facts['review_requested'])) ? 'cancel' : 'send';
         case 'conversation':
             return ($state === 'closed') ? 'send' : 'cancel';
         case 'queue':
@@ -513,8 +514,8 @@ function pg_feedback_course_member(array $data)
  * contact_id, subject_id (service, event, course, form page or mail box),
  * staff_user_id (a booking's staff user), state (booking status, ticket
  * state, order status, conversation status), and for a form the value of
- * $field_id, for an order whether its review request went in the last 30
- * days. array() when the record is gone.
+ * $field_id, for an order whether every unit of it was refunded and whether
+ * its review request went in the last 30 days. array() when the record is gone.
  *
  * @param string $type
  * @param int    $id
@@ -585,6 +586,7 @@ function pg_feedback_record_facts($type, $id, array $data = array(), $field_id =
             if (is_array($row)) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
                 $row['email'] = pg_order_mail_address($id);
+                $row['refunded'] = pg_return_order_fully_refunded($id);
                 $row['review_requested'] = (bool) db_value(
                     "SELECT id FROM email_campaigns
                     WHERE (action = 'order_review_request') AND (order_id = '" . $id . "') AND (status <> 'cancelled')
