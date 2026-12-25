@@ -22,9 +22,10 @@
  * raw: one entry for each mysqli_query() or ->query() and their like: the
  * line, and kind: 'write' for a statement that writes a table, 'read' for one
  * that does not, 'unknown' when its text is not in the function.
+ * writes: the tables its own statements write, whoever runs them.
  *
  * @param string $source
- * @return array name in lower case => array(line, calls, raw, drops)
+ * @return array name in lower case => array(line, unkept, calls, raw, writes, drops)
  */
 function kept_draw_functions($source)
 {
@@ -83,6 +84,7 @@ function kept_draw_body(array $body)
 {
 	$calls = array();
 	$raw = array();
+	$writes = array();
 
 	foreach ($body as $i => $token) {
 		$next = $body[$i + 1][1] ?? '';
@@ -91,6 +93,11 @@ function kept_draw_body(array $body)
 		if (($token[0] === T_CONSTANT_ENCAPSED_STRING) && in_array($before, array('(', ',', '=>', ':', '?'), true)
 			&& (preg_match('/^[\'"](_?[a-z]\w+_\w+)[\'"]$/i', $token[1], $found) === 1)) {
 			$calls[strtolower($found[1])] = true;
+		}
+
+		if (in_array($token[0], array(T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE), true)
+			&& (preg_match('/^[\s\'"(]*(?:INSERT\s+(?:IGNORE\s+)?INTO|REPLACE\s+INTO|UPDATE|DELETE\s+FROM)\s+`?(\w+)/i', $token[1], $found) === 1)) {
+			$writes[strtolower($found[1])] = true;
 		}
 
 		if (($token[0] !== T_STRING) || ($next !== '(')) {
@@ -107,7 +114,32 @@ function kept_draw_body(array $body)
 		}
 	}
 
-	return array('calls' => array_keys($calls), 'raw' => $raw, 'drops' => isset($calls['pg_db_kept_drop']));
+	return array('unkept' => kept_draw_unkept($body), 'calls' => array_keys($calls), 'raw' => $raw, 'writes' => array_keys($writes), 'drops' => isset($calls['pg_db_kept_drop']));
+}
+
+/**
+ * Whether the whole body runs with nothing kept: it is one
+ * "return pg_db_not_keeping(function () { ... });" and no more. Pure.
+ */
+function kept_draw_unkept(array $body)
+{
+	$texts = array_column($body, 1);
+
+	if (array_slice($texts, 0, 5) !== array('{', 'return', 'pg_db_not_keeping', '(', 'function')) {
+		return false;
+	}
+
+	$depth = 0;
+
+	for ($i = 3; $i < count($texts); $i++) {
+		$depth += ($texts[$i] === '(') ? 1 : (($texts[$i] === ')') ? -1 : 0);
+
+		if ($depth === 0) {
+			return array_slice($texts, $i) === array(')', ';', '}');
+		}
+	}
+
+	return false;
 }
 
 /**
@@ -194,7 +226,8 @@ function kept_draw_sources($root)
 }
 
 /**
- * Every function of the product a page's drawing can reach by name.
+ * Every function of the product a page's drawing can reach by name with
+ * answers kept: what a function does inside pg_db_not_keeping() is not followed.
  *
  * @param string $root  the pinegrap folder
  * @param array  $roots the functions the drawing starts in
@@ -235,7 +268,7 @@ function kept_draw_reached($root, array $roots, array $stops)
 
 			$reached[$name][$file] = $read[$file][$name] + array('by' => $by);
 
-			foreach (in_array($name, $stops, true) ? array() : $read[$file][$name]['calls'] as $call) {
+			foreach ((in_array($name, $stops, true) || $read[$file][$name]['unkept']) ? array() : $read[$file][$name]['calls'] as $call) {
 				if (isset($defined[$call]) && !isset($reached[$call]) && !isset($queue[$call])) {
 					$queue[$call] = $name;
 				}

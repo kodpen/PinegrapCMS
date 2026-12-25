@@ -6,7 +6,9 @@
  * (pg_db_keeping() in includes/fn/core.php), and a write drops them only when
  * it goes through the db helpers. This test follows the calls from each kept
  * draw through the product's files and refuses a statement handed to mysqli
- * itself, unless it only reads. What it cannot see is in
+ * itself, unless it only reads. It also refuses work that writes stock, money,
+ * a code's use, a gift card or a held seat while answers are kept: such a
+ * function runs whole inside pg_db_not_keeping(). What it cannot see is in
  * docs/memory/core/pg-db-keeping.md.
  *
  * @author      Erdal Güral (Kodpen)
@@ -40,7 +42,7 @@ function db_kept_raw_writes_stops()
 	return array(
 		'output_error', 'error', 'pg_error_panel_screen', // the request ends
 		'get_page_content', // a page of its own, for a mail
-		'pg_order_complete_from_payment', // an order found paid is completed under its lock
+		'pg_order_under_payment_io', // names the work that runs inside pg_order_under_payment()
 	);
 }
 
@@ -49,13 +51,82 @@ function db_kept_raw_writes_doors()
 {
 	return array(
 		'pg_record_file_rows' => 'its callers give it a SELECT',
-		'pg_site_session_zone_set' => 'SET time_zone: no table is written',
 	);
+}
+
+// The work a draw can reach that writes stock, money, a code's use, a gift
+// card or a held seat, with the way there.
+function db_kept_raw_writes_unkept()
+{
+	return array(
+		'pg_order_under_payment' => 'pg_order_under_payment_bill() < pg_express_order_tax_pass(), pg_checkout_exempt_write()',
+		'pg_order_complete_from_payment' => 'pg_order_under_payment()',
+		'pg_stock_hold_release' => 'each cart and express order page as it starts',
+		'pg_credit_checkout_sync' => 'the express order pages',
+		'pg_cart_link_reset_billing' => 'pg_cart_link_open() < retrieve_order(), _eo_restore_cart_from_reference_code()',
+		'pg_cart_take_ended_gift_cards' => 'pg_cart_ended_look() < check_quantity()',
+		'pg_base_move_order_cards_rate' => 'pg_order_card_rate_for()',
+		'pg_base_move_catalogue_cart' => 'pg_market_cart_point() < pg_market_cart_sync()',
+		'_eo_hosted_card_html' => 'the express order pages',
+	);
+}
+
+function db_kept_raw_writes_reached()
+{
+	static $reached = null;
+
+	if ($reached === null) {
+		$reached = kept_draw_reached(PG_FUNCTIONS_DIR, array_merge(...array_values(db_kept_raw_writes_places())), db_kept_raw_writes_stops());
+	}
+
+	return $reached;
+}
+
+function db_kept_raw_writes_path($reached, $name)
+{
+	$path = array($name);
+
+	for ($by = reset($reached[$name])['by']; $by !== ''; $by = reset($reached[$by])['by']) {
+		$path[] = $by;
+	}
+
+	return implode(' < ', $path);
+}
+
+function test_db_kept_draws_keep_nothing_while_stock_or_money_is_written()
+{
+	$reached = db_kept_raw_writes_reached();
+	$tables = array('stock_holds', 'stock_moves', 'stock_locations', 'products', 'gift_cards', 'applied_gift_cards', 'key_codes',
+		'remaining_reservation_spots', 'bookings', 'event_tickets', 'subscriptions', 'subscription_events', 'iyzipay_3ds_state');
+	$faults = array();
+
+	foreach ($reached as $name => $files) {
+		foreach ($files as $function) {
+			if (!$function['unkept'] && ($written = array_intersect($function['writes'], $tables))) {
+				$faults[] = implode(', ', $written) . ': ' . db_kept_raw_writes_path($reached, $name);
+			}
+		}
+	}
+
+	pg_assert_same(array(), $faults, 'written while answers are kept: run the function whole inside pg_db_not_keeping()');
+
+	$named = array_merge(...array_map(function ($file) {
+		return array_keys(array_filter(kept_draw_functions($file), function ($function) { return $function['unkept']; }));
+	}, array_filter(array_values(kept_draw_sources(PG_FUNCTIONS_DIR)), function ($source) { return strpos($source, 'pg_db_not_keeping(') !== false; })));
+
+	foreach (db_kept_raw_writes_unkept() as $name => $way) {
+		pg_assert_true(in_array($name, $named, true), $name . '() runs whole inside pg_db_not_keeping(): a draw reaches it by ' . $way);
+	}
+
+	$listed = array_keys(db_kept_raw_writes_unkept());
+	sort($listed);
+	sort($named);
+	pg_assert_same($listed, $named, 'the functions that run so are the ones named here');
 }
 
 function test_db_kept_draws_write_through_the_helpers()
 {
-	$reached = kept_draw_reached(PG_FUNCTIONS_DIR, array_merge(...array_values(db_kept_raw_writes_places())), db_kept_raw_writes_stops());
+	$reached = db_kept_raw_writes_reached();
 	$doors = db_kept_raw_writes_doors();
 	$faults = array();
 	$met = array();
@@ -68,13 +139,7 @@ function test_db_kept_draws_write_through_the_helpers()
 					continue;
 				}
 
-				$path = array($name);
-
-				for ($by = $function['by']; $by !== ''; $by = reset($reached[$by])['by']) {
-					$path[] = $by;
-				}
-
-				$faults[] = $file . ':' . $raw['line'] . ' (' . $raw['kind'] . ') ' . implode(' < ', $path);
+				$faults[] = $file . ':' . $raw['line'] . ' (' . $raw['kind'] . ') ' . db_kept_raw_writes_path($reached, $name);
 			}
 		}
 	}
@@ -123,6 +188,8 @@ function test_db_kept_draw_reader_tells_a_write_from_a_read()
 		function joined($id) { mysqli_query(db::$con, "REPLACE INTO b VALUES (" . $id . ")"); }
 		function given($query) { pg_db_kept_drop($query); return mysqli_query(db::$con, $query); }
 		function &calls() { $all = array_map("pg_one_row", $rows); Helper(function () { inner_call(); }); return $all; }
+		function unkept($id) { return pg_db_not_keeping(function () use ($id) { db("UPDATE stock_holds SET a = 1"); }); }
+		function partly($id) { return pg_db_not_keeping(function () { one(); }) + two(); }
 		// function none() { mysqli_query(db::$con, "DELETE FROM b"); }
 	');
 	$kinds = array();
@@ -132,7 +199,9 @@ function test_db_kept_draw_reader_tells_a_write_from_a_read()
 	}
 
 	pg_assert_same(array('reads' => array('read'), 'writes' => array('write', 'write'), 'direct' => array('write'), 'method' => array('write'),
-		'joined' => array('write'), 'given' => array('unknown'), 'calls' => array()), $kinds, 'each statement');
+		'joined' => array('write'), 'given' => array('unknown'), 'calls' => array(), 'unkept' => array(), 'partly' => array()), $kinds, 'each statement');
 	pg_assert_same(array('array_map', 'pg_one_row', 'helper', 'inner_call'), $functions['calls']['calls'], 'the calls, a name handed on too');
 	pg_assert_true($functions['given']['drops'] && !$functions['reads']['drops'], 'which one drops the kept answers');
+	pg_assert_same(array(true, false, false), array($functions['unkept']['unkept'], $functions['partly']['unkept'], $functions['reads']['unkept']), 'which one runs whole with nothing kept');
+	pg_assert_same(array(array('stock_holds'), array('b')), array($functions['unkept']['writes'], $functions['writes']['writes']), 'the tables written');
 }

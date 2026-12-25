@@ -98,7 +98,7 @@ function kept_load($file, array $names)
 	eval(str_replace(array('mysqli_query(', 'mysqli_fetch_assoc(', 'mysqli_fetch_row('), array('kept_query(', 'kept_assoc(', 'kept_row('), $code));
 }
 
-kept_load('includes/fn/core.php', array('pg_db_counters', 'pg_db_run', 'pg_db_bind', 'db_q', 'pg_db_kept', 'pg_db_is_keeping', 'pg_db_keeping',
+kept_load('includes/fn/core.php', array('pg_db_counters', 'pg_db_run', 'pg_db_bind', 'db_q', 'pg_db_kept', 'pg_db_is_keeping', 'pg_db_keeping', 'pg_db_not_keeping',
 	'pg_db_keepable', 'pg_db_written_words', 'pg_db_kept_drop', 'pg_db_keep', 'pg_db_kept_answer', 'db_q_rows', 'db_value', 'db_values', 'db_item', 'db_items'));
 kept_load('includes/fn/forms.php', array('pg_zone_address_zones', 'pg_zone_address_zone_ids', 'get_tax_rate_for_address'));
 kept_load('includes/fn/ecommerce.php', array('pg_product_shipping_zones_sql', 'pg_product_shipping_zone_ids', 'pg_product_shipping_zones_keep', 'get_valid_zones',
@@ -193,6 +193,25 @@ $answer['saved'] = pg_db_keeping(function () use ($draw) {
 	$seen[] = db_value('SELECT COUNT(*) FROM order_items WHERE order_id = 7');
 	pg_db_run('DELETE FROM order_items WHERE id = 1');
 	$seen[] = db_value('SELECT COUNT(*) FROM order_items WHERE order_id = 7');
+
+	return $seen;
+});
+
+// Another request writes past the helpers, twice while the work runs.
+$pdo->exec('CREATE TABLE stock (units INTEGER)');
+$pdo->exec('INSERT INTO stock VALUES (5)');
+$answer['written'] = pg_db_keeping(function () use ($pdo) {
+	$ask = function () { return db_value('SELECT units FROM stock'); };
+	$seen = array($ask());
+	$seen = array_merge($seen, pg_db_not_keeping(function () use ($pdo, $ask) {
+		$pdo->exec('UPDATE stock SET units = 3');
+		$inside = array($ask());
+		$pdo->exec('UPDATE stock SET units = 1');
+		$inside[] = $ask();
+
+		return $inside;
+	}));
+	$seen[] = $ask();
 
 	return $seen;
 });

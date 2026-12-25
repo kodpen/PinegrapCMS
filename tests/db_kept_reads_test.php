@@ -149,6 +149,75 @@ function test_db_kept_reads_outside_a_page_keep_nothing()
 	}
 }
 
+// Work that writes what stock or money rests on keeps nothing, then keeping
+// goes on empty.
+function test_db_kept_reads_stop_for_work_that_writes()
+{
+	$ask = function () { return pg_db_kept_answer('db_value', 'SELECT 1 FROM a'); };
+	$keep = function ($value) { pg_db_keep('db_value', 'SELECT 1 FROM a', $value); };
+
+	$seen = pg_db_keeping(function () use ($ask, $keep) {
+		return pg_db_keeping(function () use ($ask, $keep) {
+			$keep('before');
+			$seen = pg_db_not_keeping(function () use ($ask, $keep) {
+				$keep('inside');
+				$seen = array($ask(), pg_db_is_keeping());
+				// A helper's own run of reads opens and closes by itself.
+				$seen[] = pg_db_keeping(function () use ($ask, $keep) { $keep('run'); return $ask(); });
+				$seen[] = pg_db_not_keeping(function () { return 'nested'; });
+				$seen[] = $ask();
+
+				return $seen;
+			});
+			$seen[] = $ask();
+			$seen[] = pg_db_kept()['open'];
+
+			try {
+				pg_db_not_keeping(function () { throw new RuntimeException('stop'); });
+			} catch (RuntimeException $e) {
+				$seen[] = pg_db_kept()['open'];
+			}
+
+			$keep('after');
+			$seen[] = $ask();
+
+			return $seen;
+		});
+	});
+
+	pg_assert_same(array(null, false, array('run'), 'nested', null, null, 2, 2, array('after')), $seen, 'nothing is kept inside, and the page keeps again after it');
+	pg_assert_false(pg_db_is_keeping(), 'and nothing after the page');
+	pg_assert_same('plain', pg_db_not_keeping(function () { return 'plain'; }), 'outside a page it only runs');
+
+	if (!in_array('sqlite', class_exists('PDO') ? PDO::getAvailableDrivers() : array(), true)) {
+		return;
+	}
+
+	$run = db_kept_reads_test_run(8);
+	pg_assert_same(array('5', '3', '1', '1'), $run['written'], 'what another request writes during the work is read inside it and after it');
+}
+
+// The payment check a page's drawing can start: from its lock to its unlock
+// nothing is kept.
+function test_db_kept_reads_stop_for_the_payment_check()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_under_payment.php');
+	$seen = array();
+	$note = function ($name, $answer) use (&$seen) {
+		return function () use (&$seen, $name, $answer) {
+			$seen[$name] = pg_db_is_keeping();
+			return $answer;
+		};
+	};
+
+	$state = pg_db_keeping(function () use ($note) {
+		return pg_order_under_payment(7, array('lock' => $note('lock', true), 'order' => $note('order', array('id' => 7, 'status' => 'complete', 'order_number' => '9')), 'unlock' => $note('unlock', null)));
+	});
+
+	pg_assert_same('taken', $state, 'the answer comes through');
+	pg_assert_same(array('lock' => false, 'order' => false, 'unlock' => false), $seen, 'nothing is kept while it runs');
+}
+
 // A recipient's shipping is worked out once for a save, after its last line.
 function test_shipping_of_a_save_is_worked_out_once_a_recipient()
 {

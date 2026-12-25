@@ -410,11 +410,14 @@ function db_q($sql, array $params = array())
 // plain, and a lock (another visitor may have written while it was waited for),
 // drops them all. Outside pg_db_keeping() nothing is kept: a long job sees what
 // other requests write. A write through mysqli_query() itself is not seen here:
-// what a page draws writes with these helpers or db_q(). Where it may stand:
-// docs/memory/core/pg-db-keeping.md.
+// what a page draws writes with these helpers or db_q().
+//
+// A page's drawing keeps answers. Work that writes what stock or money rests on
+// keeps none: it runs inside pg_db_not_keeping(), whoever calls it.
+// Where each may stand: docs/memory/core/pg-db-keeping.md.
 
-// The most questions whose answers are kept. A cart of 40 lines keeps up to
-// 140 (0.4 MB), one of 100 lines 194; past it a read asks the database.
+// The most questions whose answers are kept. A page of 40 lines keeps up to
+// 93 (0.2 MB), one of 100 lines 147; past it a read asks the database.
 define('PG_DB_KEPT_MAX', 500);
 
 function &pg_db_kept()
@@ -451,6 +454,29 @@ function pg_db_keeping($draw)
         if ($kept['open'] === 0) {
             $kept['answers'] = array();
         }
+    }
+}
+
+/**
+ * Runs $work with no answer kept, wherever it is called from: what was kept
+ * is dropped, and keeping goes on empty when the work ends. The work reads
+ * what other requests write meanwhile.
+ *
+ * @param callable $work
+ * @return mixed what $work returns
+ */
+function pg_db_not_keeping($work)
+{
+    $kept = &pg_db_kept();
+    $open = $kept['open'];
+    $kept['open'] = 0;
+    $kept['answers'] = array();
+
+    try {
+        return call_user_func($work);
+    } finally {
+        $kept['open'] = $open;
+        $kept['answers'] = array();
     }
 }
 

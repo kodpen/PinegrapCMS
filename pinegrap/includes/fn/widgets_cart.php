@@ -3696,7 +3696,6 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         if (is_array($items)) $items = pg_preorder_label_rows($items, 'product_id');
         // No picture whose file was deleted, asked once for the page.
         if (is_array($items)) $items = pg_shop_rows_pictures($items, 'product_id');
-        if (is_array($items)) _pg_cart_item_forms_keep($items);
     }
     $cart_count = is_array($items) ? count($items) : 0;
 
@@ -3837,6 +3836,8 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     if (!is_array($recipients)) $recipients = array();
 
     // ── Section: Cart summary ────────────────────────────────────────────────
+    // Read ahead here, after the store credit, which drops what is kept.
+    if (is_array($items)) _pg_cart_item_forms_keep($items);
     $cart_html = _eo_render_cart_summary($items, $widget_id, $form_id, $_eo_fmt, $_eo_lf, $gift_card_data);
 
     // ── Section: Shipping (multi-recipient, Phase 2) ─────────────────────────
@@ -3908,6 +3909,8 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     // draws them instead of the card inputs, for the total the card pays.
     // At a total of 0 they only save the card of an order with a subscription.
     $_eo_hosted_card_html = _eo_hosted_card_html(($total_cents > 0) ? $total_with_surcharge_cents : 0);
+    // It drops what is kept: the lines drawn below read their forms from this.
+    if (is_array($items)) _pg_cart_item_forms_keep($items);
     // The cash-on-delivery code's field follows the payment methods
     // (includes/fn/sms_codes.php); a tree that draws both payment sections
     // keeps the first one's.
