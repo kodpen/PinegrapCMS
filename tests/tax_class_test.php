@@ -170,7 +170,7 @@ function test_tax_class_wiring()
 	$migration = (string) file_get_contents($root . '/includes/migrations/2026.11.0.php');
 
 	pg_assert_contains("\$with_class = pg_schema_has('products', 'tax_class');", $ecommerce, 'the column probed');
-	pg_assert_contains("'rate' => pg_tax_class_line_rate(pg_tax_switched_on(), \$order_item['taxable'], \$order_item['tax_rate'], \$zone_rate, \$list_country, (string) (\$order_item['tax_class'] ?? 'standard'), \$today),", $ecommerce, 'each line by its class');
+	pg_assert_contains("'rate' => pg_buyer_line_tax_rate(\$order_item, \$tax_mode, (int) \$ship_to['ship_to_id'], \$line_country, \$site_country, \$zone_rate, \$list_country, \$today, pg_tax_switched_on()),", $ecommerce, 'each line by its class');
 
 	pg_assert_contains('if (pg_product_tax_class_drawn()) {', $builder, 'drawn only while the switch is on');
 	pg_assert_contains("if (pg_product_tax_class_drawn() && isset(\$_POST['tax_class'])) {", $builder, 'saved only when drawn');
