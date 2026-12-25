@@ -205,6 +205,7 @@ foreach (array_merge(array_keys($tables), $steps) as $index => $key) {
 		// The marked entries that ran although one before them had failed.
 		'beside' => count(array_filter($first['done'], function ($done) use ($tables, $steps) { return !in_array($done, $steps, true) && empty($tables[$done]['last']); })),
 		'over' => array_values(array_filter($first['done'], function ($done) use ($tables, $mark) { return (int) ($tables[$done]['last'] ?? 0) > max($mark, 0); })),
+		'counted' => isset($first['entry']['deleted'][$key]) || isset($first['entry']['anonymised'][$key]),
 		'roots' => array(state::$rows['contacts'], state::$rows['user']));
 	state::$fail = '';
 	$second = press($answer);

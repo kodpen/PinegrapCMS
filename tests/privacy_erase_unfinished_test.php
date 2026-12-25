@@ -136,6 +136,7 @@ function test_privacy_erase_each_section_may_fail()
 
 		pg_assert_same(array($entry), $row['failed'], $key . ': named');
 		pg_assert_same(array(true, $entry), array($row['partial'], $row['left']), $key . ': the line says partial and which');
+		pg_assert_false($row['counted'], $key . ': not counted before it is done');
 		pg_assert_same(1, $row['kept'], $key . ': kept to be finished');
 		pg_assert_true($row['rollback'], $key . ': an open transaction is undone');
 		pg_assert_same(array(), $row['over'], $key . ': nothing after its mark runs');

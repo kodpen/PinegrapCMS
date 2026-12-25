@@ -2946,7 +2946,9 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
 
             // Called with nothing to find too: an erasure ends the previews
             // that wait, whose new lines name no record.
-            $rows = (int) $spec['files']((array) ($scope[reset($spec['find'])] ?? array()), $apply);
+            $rows = (int) pg_privacy_erase_sure(function () use ($spec, $scope, $apply) {
+                return $spec['files']((array) ($scope[reset($spec['find'])] ?? array()), $apply);
+            });
 
             $rows = $apply ? pg_privacy_erase_settle_section($work, $key, $spec, $rows) : pg_privacy_erase_new_rows($work, $key, $spec, $rows);
 
@@ -3002,7 +3004,9 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
 
         if ($apply) {
             pg_privacy_erase_begin($work, $key, $rows);
-            $write($where, $scope);
+            pg_privacy_erase_sure(function () use ($write, $where, $scope) {
+                $write($where, $scope);
+            });
             $rows = pg_privacy_erase_settle_section($work, $key, $spec, $rows);
         } else {
             $rows = pg_privacy_erase_new_rows($work, $key, $spec, $rows);

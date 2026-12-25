@@ -86,6 +86,25 @@ function pg_privacy_erase_order(array $tables)
 }
 
 /**
+ * Call a part and throw when a statement was refused in it: db_q() answers
+ * false and lets its caller go on.
+ *
+ * @param callable $part
+ * @return mixed  what the part answers
+ */
+function pg_privacy_erase_sure(callable $part)
+{
+    $refused = pg_db_refused();
+    $answer = $part();
+
+    if (pg_db_refused() > $refused) {
+        throw new \RuntimeException('a statement was refused');
+    }
+
+    return $answer;
+}
+
+/**
  * Run a part of an erasure on its own: a failed query throws here instead
  * of ending the request, one a function went on after counts as failed too,
  * whatever is thrown is caught, a transaction left
@@ -106,14 +125,7 @@ function pg_privacy_erase_guard($work, $key, callable $part, $apply = true)
     $ran = false;
 
     try {
-        $refused = pg_db_refused();
-        $part();
-
-        // db_q() answers false and lets its caller go on.
-        if (pg_db_refused() > $refused) {
-            throw new \RuntimeException('a statement was refused');
-        }
-
+        pg_privacy_erase_sure($part);
         $ran = true;
     } catch (\Throwable $error) {
         $list = $apply ? 'failed' : 'cannot';
