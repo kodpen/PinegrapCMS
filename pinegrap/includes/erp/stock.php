@@ -179,6 +179,24 @@ function erp_stock_last_purchase($product_id)
 }
 
 /**
+ * Whether the average that is left once a purchase is cancelled was nothing
+ * but that purchase's own price: no other purchase stands, and the average
+ * stood at its unit cost. The stock on hand took it from the document alone
+ * (erp_stock_record()), so with the document gone it has no known cost. An
+ * opening cost was averaged with the purchase and comes back when it is taken
+ * out. Pure.
+ *
+ * @param int $average    the average before the cancellation
+ * @param int $unit_cost  of the cancelled purchase
+ * @param int $standing   last_move_id of erp_stock_last_purchase(): 0 = none
+ * @return bool
+ */
+function erp_stock_cost_was_the_purchase($average, $unit_cost, $standing)
+{
+    return ((int) $standing === 0) && ((int) $average > 0) && ((int) $average === (int) $unit_cost);
+}
+
+/**
  * Write one movement and move the product's cost with it. Runs inside the
  * caller's transaction; the stock count itself changes later, in
  * erp_stock_apply_pending().
@@ -267,6 +285,13 @@ function erp_stock_record($move)
 
     if (!$purchase_side) {
         return true;
+    }
+
+    // The last purchase of the product is cancelled: the row goes, so the
+    // screens say that no cost is known and Opening costs takes one.
+    if (((string) $move['kind'] === 'cancel') && !$in
+        && erp_stock_cost_was_the_purchase((int) $cost['avg_cost'], $unit_cost, erp_stock_last_purchase($product_id)['last_move_id'])) {
+        return (erp_query("DELETE FROM erp_product_costs WHERE product_id = '" . $product_id . "'") !== false);
     }
 
     // The average over what is on hand. Taken out of a quantity that goes

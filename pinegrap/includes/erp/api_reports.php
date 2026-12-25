@@ -945,6 +945,7 @@ function erp_api_dashboard_present($data)
             'net_margin' => erp_profit_margin($month['totals']['net'], $month['totals']['revenue']),
             'expenses' => api_money($month['expenses']['total']['total'] ?? 0),
             'expense_count' => (int) ($month['expenses']['total']['count'] ?? 0),
+            'uncosted_lines' => (int) $month['uncosted_lines'],
             'uninvoiced_orders_included' => !empty($month['orders']['included']),
         ),
         'expenses_to_pay' => array(
@@ -987,6 +988,7 @@ function erp_api_dashboard_schema()
             'net_margin' => 'number?',
             'expenses' => 'integer',
             'expense_count' => 'integer',
+            'uncosted_lines' => 'integer',
             'uninvoiced_orders_included' => 'boolean',
         ),
         'expenses_to_pay' => array(
