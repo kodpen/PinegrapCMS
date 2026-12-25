@@ -11,7 +11,7 @@ module: widgets_order_form
 ## How does the server find the controls?
 - By name, as a row's `product` and `donation`: `recurring_payment_period` (a `select`), `recurring_number_of_payments`, `recurring_start_date` (an `input`). `pg_of_schedule_open()` puts `_<product id>` behind the name and gives the control its value, options, length and the date box's `data-pg-date`; an id of the designer stays. A control can be moved and styled; its name is what makes it work.
 - The start date's box is always `type="text"`: the visitor types it in the site's order, which `validate_date()` reads.
-- Section and elements print the same values (`_pg_of_schedule_values()`), so the frequency words and the date follow the site, never the panel.
+- Section and elements print the same values (`_pg_of_schedule_values()`), so the frequency words and the date follow the site, never the panel. `count_refused` marks the number of payments (`is-invalid`) when the form came back because of it.
 
 ## Which flags and tokens came with it?
 - Row flags `schedule_payments_required` (the star of Number of Payments, an element in the label's sentence) and `schedule_start_shown` (off for ClearCommerce, which starts the schedule itself), from `_pg_of_schedule_rules()`; row token `__schedule_payments_help` (the hint).
