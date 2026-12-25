@@ -15,7 +15,7 @@ module: tax_exemption, tax_exemption_card
 - While Allow tax-exempt is off the card says that the certificates count once it is on.
 
 - The countries and states of the dialog are read when it is first opened (action "places"), and its Add waits for them; the rows read only the countries they name.
-- Measured on a sandbox (2026-12-25), the whole screen: 101 queries with no certificate, 103 with one, 104 with sixty; the card itself takes 1 to 3. With the lists drawn into the page it was 103 and 105, and 11.5 KB more HTML.
+- Measured on a sandbox (2026-12-25), the card takes 1 to 3 queries, the same with one certificate and with sixty; the lists drawn into the page cost 11.5 KB more HTML. The whole screen: [[edit-contact-query-count]].
 
 ## What is refused?
 - `pg_tax_exemption_checked()`, one check for the card and the API: a country or a state the shop does not list, a state without its country, no certificate number, a day that is no date. Codes are kept as the shop's list spells them. A past last day is taken, for the record.

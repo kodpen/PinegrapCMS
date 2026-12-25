@@ -418,12 +418,17 @@ foreach ($return_lines as $item) {
 
     $output_lines .= '
                             <tr>
-                                <td class="text-break" style="min-width:6.5rem">' . h((string) $item['name']) . (($line && ($line['code'] !== '')) ? '<div class="small fg-secondary">' . h($line['code']) . '</div>' : '') . $output_pieces . '</td>
+                                <td class="text-break" style="min-width:6.5rem">' . h((string) $item['name']) . (($line && ($line['code'] !== '')) ? '<div class="small fg-secondary">' . h($line['code']) . '</div>' : '') . ($line ? pg_return_sent_html($line, 'small fg-secondary') : '') . $output_pieces . '</td>
                                 <td class="text-end">' . ($line ? (int) $line['quantity'] : '') . '</td>
                                 <td class="text-end fw-semibold">' . (int) $item['quantity'] . '</td>
                                 <td class="text-end">' . ($line ? h(pg_return_money_text($line['price'], $order ? $order : null)) : '') . '</td>
                             </tr>';
 }
+
+// While the return is open: more is asked back than ever left the shop.
+$sent_beyond = in_array($status, pg_return_open_statuses(), true)
+    ? pg_return_sent_beyond_text(array_intersect_key($lines, array_flip(array_map('intval', array_column($return['items'], 'order_item_id')))))
+    : '';
 
 // The carrier choices: the known carriers, plus the stored or suggested one
 // when it is a name typed by hand.
@@ -1129,12 +1134,12 @@ if (!empty($state['counter']) && ($customer === '')) {
 // where the customer has another one since.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
 $mail_to = $order ? pg_order_mail_address((int) $order['id']) : '';
-$order_address = $order ? trim((string) $order['billing_email_address']) : '';
+$order_address = $order ? trim(pg_privacy_shown_address($order['billing_email_address'], 'words')) : '';
 $output_mail_to = '';
 
 if ($mail_to !== '') {
     $output_mail_to = '<div class="text-break"><a href="mailto:' . h($mail_to) . '">' . h($mail_to) . '</a></div>'
-        . ((($order_address !== '') && (mb_strtolower($order_address, 'UTF-8') !== mb_strtolower($mail_to, 'UTF-8')))
+        . ((($order_address !== '') && !pg_privacy_is_person_token($order['billing_email_address']) && (mb_strtolower($order_address, 'UTF-8') !== mb_strtolower($mail_to, 'UTF-8')))
             ? '<div class="fg-secondary text-break">' . h(lang(array('string' => 'E-mails about this return go to this address. The order was placed with {var:1}.', 'vars' => array($order_address)))) . '</div>' : '');
 } elseif ($order_address !== '') {
     $output_mail_to = '<div class="text-break">' . h($order_address) . '</div>';
@@ -1211,6 +1216,7 @@ echo
                             </tbody>
                         </table>
                     </div>
+                    ' . (($sent_beyond !== '') ? '<div class="form-text">' . h($sent_beyond) . '</div>' : '') . '
                     <div class="mt-5"><span class="fg-secondary">' . h(lang('Reason')) . ':</span> ' . h(isset($reasons[(string) $return['reason']]) ? $reasons[(string) $return['reason']] : (string) $return['reason']) . '</div>
                     ' . $output_customer_note . '
                     ' . $output_decision . '
