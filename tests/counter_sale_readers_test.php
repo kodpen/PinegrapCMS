@@ -40,6 +40,8 @@ define('BASE_CURRENCY_CODE', 'USD');
 define('ECOMMERCE_CREDIT_DEBIT_CARD', false);
 $GLOBALS['seen'] = array('posts' => array(), 'totals' => '', 'marked' => 0);
 
+function pg_privacy_is_person_token($token) { return false; }
+function pg_privacy_shown_address($email, $as = '') { return (string) $email; }
 function e($text) { return addslashes((string) $text); }
 function pg_email_address_sql($column, $address) { return $column . " = '" . e($address) . "'"; }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
