@@ -1293,7 +1293,6 @@ function pg_import_dry_run($import_id, $budget, $sample = 50)
         $before = pg_import_seen($import, $related, (array) $item);
         $seen = ($before !== null);
         $refusal = $seen ? '' : pg_import_precheck($item_kind, $item);
-        $binned = $seen && !empty($before['binned']);
 
         // The dry run's tally: made is new, skipped imported already, and
         // failed what the writer will refuse (shown as "Will be skipped").
@@ -1304,6 +1303,7 @@ function pg_import_dry_run($import_id, $budget, $sample = 50)
             $line = (array) call_user_func('pg_import_' . $kind . '_plan', $item);
             $line['kind'] = $item_kind;
             // One in the Recycle Bin says so in its own words.
+            $binned = $seen && !empty($before['binned']);
             $line['seen'] = $seen && !$binned;
             $line['gone'] = $seen && $before['gone'];
             $line['refusal'] = $binned ? pg_import_seen_reason($before) : $refusal;
