@@ -34,10 +34,11 @@ description: form_list_view filters valued from the page address (author, tag ar
 - "Show only when": `has_filter_value` (title rule), `no_filter_value` (none applied; on in the installer preview). Lists mark only theirs (+ `has_records`/`no_records`: `form-list-result-count.md`); a pasted `record_found` is drawn. Resolved on surround and template before records go in (>1 MB spans broke PCRE).
 
 ## Cautions?
-- `submitter` compares the username; prefer `submitter_name` or an author field. Namesakes: add `submitter_user_id` (never printed).
+- `submitter` compares the username; prefer `submitter_name` or an author field.
 - Check box + "is equal to" matches one exact value.
-- A filter on a hidden field tells its value.
+- A filter on a hidden field is a yes/no oracle for it.
 
-Deferred: per-filter tokens, description/JSON-LD/sitemap. Links: [[record-value-page-links]].
+## What is deferred?
+- Per-filter tokens; per-value description/JSON-LD/sitemap; sample preview. Links: [[record-value-page-links]].
 
 Tests: `tests/designer_form_list_url_filter_test.php`.
