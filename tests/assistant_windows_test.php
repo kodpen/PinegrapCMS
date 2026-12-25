@@ -34,6 +34,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity_claude.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 /**

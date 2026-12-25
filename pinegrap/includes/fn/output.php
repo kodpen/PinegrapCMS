@@ -3966,6 +3966,8 @@ function pg_account_menu($user, $options = array())
 
         $help .= $row('https://kodpen.com/iletisim', 'bi-headset', lang('Developer Customer Support'), $new_tab, true);
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/vendor_feedback.php');
+
         // Send feedback: a window of the panel (pg_vendor_feedback_dialog(),
         // printed with the page), never in demo mode.
         if (pg_vendor_feedback_shown(false, pg_demo())) {

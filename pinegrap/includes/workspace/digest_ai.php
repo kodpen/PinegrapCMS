@@ -22,48 +22,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_sheet.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_claude.php');
 
 /** The most lines a digest posts. */
 define('WS_DIGEST_AI_LINES', 5);
-
-/**
- * Is today's digest due for Pinegrap AI? On, written by Pinegrap AI, a
- * channel, its hour reached in the site's zone, and none asked for yet
- * today. Pure.
- *
- * @param array $digest   ws_digest_config()
- * @param int   $now_hour the hour now, 0-23
- * @param bool  $asked    a digest request was made today
- * @return bool
- */
-function ws_digest_ai_due($digest, $now_hour, $asked)
-{
-    $hour = (int) ($digest['hour'] ?? -1);
-
-    return !empty($digest['on'])
-        && (($digest['writer'] ?? '') === 'ai')
-        && ((int) ($digest['channel_id'] ?? 0) > 0)
-        && !empty($digest['topics'])
-        && ($hour >= 0) && ($hour <= 23)
-        && ((int) $now_hour >= $hour)
-        && !$asked;
-}
-
-/**
- * Is a ws_ai_requests row Pinegrap AI's daily digest? Claude's summary
- * request without the agent column. Pure.
- *
- * @param array $row
- * @return bool
- */
-function ws_digest_ai_is_request($row)
-{
-    return is_array($row)
-        && (($row['agent'] ?? '') === 'ai')
-        && ws_claude_is_summary_request($row);
-}
 
 /**
  * In whose name the digest is asked: the administrator who switched it on,

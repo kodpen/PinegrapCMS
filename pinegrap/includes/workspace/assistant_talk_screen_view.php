@@ -28,8 +28,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-// Looking again while a request runs.
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
 // "Also as a picture": a frame of the screen beside its text.
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screen_picture.php');
 
@@ -72,6 +70,7 @@ function ws_talk_screen_view_keep_switch($on, $user_id = 0)
     $_SESSION['pg_assistant_panel_watch'] = $on ? 1 : 0;
 
     if ((int) $user_id > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
         ws_ai_screen_watch_mark((int) $user_id, (bool) $on);
     }
 }

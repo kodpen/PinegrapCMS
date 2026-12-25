@@ -24,6 +24,7 @@ require_once(__DIR__ . '/drawing_3d_words_test.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_keys.php');
 
 const CANVAS_AI_DRAWING3D_SCENE = '{"size":"cover","stage":"lilac","items":[{"id":"cup","object":"sneaker","at":[0.7,0]},{"id":"tag","object":"price-tag","at":[-0.6,0],"blank":true,"colors":{}}]}';
 

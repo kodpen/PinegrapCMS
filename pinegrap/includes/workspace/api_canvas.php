@@ -27,18 +27,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_svg.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_edit.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_split.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layer_write.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_save.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_template_fill.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_draw.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_guide.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layouts.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_design.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_photos.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_keys.php');
 
 /**
  * The canvas routes, merged into ws_api_routes().
@@ -47,6 +35,11 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_keys.php');
  */
 function ws_canvas_api_routes()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_guide.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layouts.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_photos.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/photo_route.php');
+
     return array(
         array(
             'id'          => 'workspace.channels.canvases.create',
@@ -380,6 +373,8 @@ function ws_canvas_layer_read($layer)
     };
     $type = (string) $layer['type'];
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_files.php');
+
     return array(
         'id'     => (string) $layer['id'],
         'type'   => $type,
@@ -447,6 +442,9 @@ function ws_canvas_read($doc, $versions)
     }
 
     $last = end($versions);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_keys.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_board.php');
 
     return array(
         'artboard' => array(
@@ -604,6 +602,8 @@ function ws_api_canvases_create($params)
         api_fail_validation(lang('Give svg, template, layout, chart or design, one of them.'), 'svg');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_files.php');
+
     if ($design > 0) {
         list($source, $read) = ws_api_canvas_design_read($channel, $design, $params['pages'] ?? null);
         $doc = ws_canvas_design_canvas($read, $source['path'], $source['name'], 0, $viewer);
@@ -735,6 +735,7 @@ function ws_api_canvases_create($params)
  */
 function ws_api_canvas_design_read($channel, $design, $pages)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_design.php');
     $source = ws_canvas_design_source($channel, $design);
 
     if ($source === null) {
@@ -748,6 +749,7 @@ function ws_api_canvas_design_read($channel, $design, $pages)
     }
 
     if ($read['error'] === 'scenes') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_board.php');
         api_fail_validation(lang(array('string' => 'A canvas holds at most {var:1} scenes.', 'vars' => ws_canvas_board_scene_max())), 'pages');
     }
 
@@ -770,12 +772,14 @@ function ws_api_canvas_design_read($channel, $design, $pages)
  */
 function ws_api_canvas_from_template($template, $fill, $channel_id, $public)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_template_fill.php');
     $doc = ws_canvas_template_doc($template);
 
     if ($doc === null) {
         api_fail_validation(lang('That is not a canvas template: see GET /workspace/canvas/templates.'), 'template');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layer_write.php');
     $filled = ws_canvas_template_fill($doc, $fill, ws_canvas_write_file_resolver($channel_id, $public));
 
     if ($filled['error'] !== '') {
@@ -799,6 +803,8 @@ function ws_api_canvas_from_template($template, $fill, $channel_id, $public)
  */
 function ws_api_canvas_from_layout($layout, $theme, $fill)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layouts.php');
+
     if (!isset(ws_canvas_layouts()[$layout])) {
         api_fail_validation(lang('That is not a ready layout: see layouts of GET /workspace/canvas/templates.'), 'layout');
     }
@@ -829,6 +835,7 @@ function ws_api_canvas_templates($params)
         $list[] = array('id' => $row['id'], 'name' => $row['name']) + $row['summary'];
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layouts.php');
     api_ok(array('templates' => $list, 'layouts' => ws_canvas_layouts_list()));
 }
 
@@ -836,6 +843,7 @@ function ws_api_canvas_guide($params)
 {
     ws_api_viewer();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_guide.php');
     api_ok(array('text' => ws_canvas_guide_text(), 'values' => ws_canvas_guide_values()));
 }
 
@@ -843,6 +851,7 @@ function ws_api_canvas_styles($params)
 {
     ws_api_viewer();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_styles.php');
     api_ok(ws_canvas_styles_read());
 }
 
@@ -850,6 +859,7 @@ function ws_api_canvas_fonts($params)
 {
     ws_api_viewer();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_layer_write.php');
     api_ok(array('fonts' => ws_canvas_write_fonts()));
 }
 
@@ -949,6 +959,7 @@ function ws_api_canvas_edit($params)
         api_fail(409, 'conflict', lang(array('string' => 'The canvas changed since: its newest version is {var:1}. Read it again.', 'vars' => $target['version'])));
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_files.php');
     $edited = ws_canvas_edit_apply($target['doc'], $params['operations'] ?? null, ws_canvas_split_resolver((int) $target['channel']['id'], api_has_scope(api_current_scopes(), 'files:read')), ws_canvas_write_file_resolver((int) $target['channel']['id'], api_has_scope(api_current_scopes(), 'files:read')), ws_canvas_chart_channel_tone($target['channel']), ws_canvas_data_table_resolver($viewer));
 
     if ($edited['error'] !== '') {
@@ -980,6 +991,8 @@ function ws_api_canvas_edit($params)
 function ws_api_canvas_motion($params)
 {
     foreach (is_array($params['operations'] ?? null) ? array_values($params['operations']) : array() as $i => $op) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_keys.php');
+
         if (!is_array($op) || !in_array((string) ($op['op'] ?? ''), ws_canvas_motion_ops(), true)) {
             api_fail_validation(lang(array('string' => 'Operation {var:1}', 'vars' => $i)) . ': ' . lang('Only key, key_move, key_remove, attach, detach, follow and detach_sound go to this route; other changes go to POST /workspace/messages/{id}/canvas.'), 'operations');
         }
@@ -998,6 +1011,7 @@ function ws_api_canvas_motion($params)
  */
 function ws_api_canvas_edited_doc($target, $edited)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_edit.php');
     $doc = ws_canvas_edit_doc_object($edited);
 
     if ($doc === null) {
@@ -1034,6 +1048,7 @@ function ws_api_canvas_edit_keep($viewer, $target, $doc)
     }
 
     pg_file_versions_prune((int) $message['file_id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_draw.php');
     ws_canvas_draw_now($message);
 
     // A person's canvas: its author hears that an agent changed it.
@@ -1117,6 +1132,7 @@ function ws_api_canvas_photos($params)
         api_fail_validation(lang('q is the words to search the free photos for.'), 'q');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_photos.php');
     $found = ws_canvas_photo_search($source, $q, $page, $key);
     ws_api_canvas_photo_down($found['error']);
 
@@ -1148,6 +1164,8 @@ function ws_api_canvas_photo_apply($target, $params, $picture)
         }
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_edit.php');
+
     return ws_canvas_edit_apply($target['doc'], array($op), null, function () use ($picture) {
         return $picture;
     });
@@ -1164,6 +1182,7 @@ function ws_api_canvas_photo_place($params)
 
     $source = (string) $params['source'];
     $key = ws_api_canvas_photo_key($source);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_photos.php');
     $found = ws_canvas_photo_find($source, (string) $params['photo'], $key);
 
     if ($found['error'] === 'missing') {
@@ -1176,6 +1195,8 @@ function ws_api_canvas_photo_place($params)
     // The box and the name are checked on the photo's own size before
     // anything is downloaded or written.
     $checked = ws_api_canvas_photo_apply($target, $params, ws_canvas_photo_picture($source, $record, array()));
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_edit.php');
 
     if ($checked['error'] !== '') {
         api_fail_validation(ws_canvas_edit_error_text($checked['error']), (strpos($checked['error'], 'name') === 0) ? 'name' : 'x');
@@ -1237,6 +1258,7 @@ function ws_api_canvas_photo_place($params)
 function ws_api_canvas_svg_doc($params, $channel, $agent, &$words = array())
 {
     $public = api_has_scope(api_current_scopes(), 'files:read');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_files.php');
     $mode = ws_canvas_split_mode($params['layers'] ?? null);
     $made = ($mode === null) ? array('error' => 'layers') : ws_canvas_from_svg($params['svg'] ?? '', (string) ($params['background'] ?? ''), ($mode === 'words') ? 'words' : ($mode === 'split'), ws_canvas_split_resolver((int) $channel['id'], $public));
     $words = $made['words'] ?? array();
@@ -1295,6 +1317,7 @@ function ws_api_canvas_new_version($viewer, $message, $channel, $params)
     }
 
     pg_file_versions_prune((int) $message['file_id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_draw.php');
     ws_canvas_draw_now($message);
 
     // A person's canvas: its author hears that an agent changed it.
@@ -1326,6 +1349,7 @@ function ws_api_canvas_save($params)
     }
 
     $format = (string) ($params['format'] ?? 'png');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_save.php');
     $name = ws_canvas_save_name($params['name'] ?? null, (string) $message['file_name'], $format);
     $change = ws_canvas_save_change((int) $message['id'], (int) $params['folder_id'], $name, $format);
 

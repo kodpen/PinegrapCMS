@@ -36,6 +36,15 @@ if (!class_exists('db')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/search_ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/runs_ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/page_ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_channel_tools.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');
 
 if (is_file(PG_FUNCTIONS_DIR . '/includes/designer_ai.php')) {
 	require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');

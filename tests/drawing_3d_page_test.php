@@ -20,6 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(__DIR__ . '/helpers/source_reader.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/drawing_3d_page.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
 
 const DRAWING_3D_PAGE_TEST_NOW = 1798100000;
 

@@ -998,6 +998,8 @@ function ws_change_types()
         $types += ws_assist_pn_kinds();
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
     // A return request moved, a gift card issued, a commission's status, a
     // cart quote (ai_store_kinds.php).
     if (function_exists('ws_ai_store_kinds')) {
@@ -2558,6 +2560,8 @@ function ws_change_record($type, $id)
         $row = ws_assist_pn_record_of($type, $row);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
     // A table row's cells by column name, whether a flow is switched on.
     if (function_exists('ws_ai_wk_record_of')) {
         $row = ws_ai_wk_record_of($type, $row);
@@ -2985,6 +2989,8 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
             LIMIT 1");
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
     // An e-mail conversation: whoever reads its channel and may answer there.
     if ($type === 'mail_state') {
         return ws_ai_mk_allowed($viewer, $record_id);
@@ -3060,6 +3066,8 @@ function ws_change_allowed($viewer, $type, $record_id = 0)
  */
 function ws_change_check($viewer, $type, $action, $record, $values)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
     switch ($type) {
 
         // Fields of the named list, all of one card.
@@ -3855,6 +3863,8 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             return $refuse(lang(array('string' => 'type is one of {var:1}.', 'vars' => implode(', ', array_keys($types)))));
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
         // A person's own status, quiet hours and plans, only in their own talk
         // with an assistant: in a channel they would read as somebody else's.
         if (in_array($type, ws_ai_pk_own_kinds(), true)) {
@@ -4444,6 +4454,8 @@ function ws_change_enum_label($type, $value)
             'ready' => lang('Ready to Send'), 'paused' => lang('Paused')) + $labels;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
     // A booking's status as the agenda names it.
     if (($type === 'booking') && function_exists('ws_ai_agenda_load')) {
         ws_ai_agenda_load();
@@ -4476,6 +4488,8 @@ function ws_change_show($type, $name, $value, $limit = 300, $record_id = 0)
     if ($page !== null) {
         return $page;
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
     // A base rate's tiers as money, a setting's zone or country by its name.
     $setting = function_exists('ws_ai_setting_show') ? ws_ai_setting_show($type, $name, $value, $record_id) : null;
@@ -4720,6 +4734,8 @@ function ws_change_ids_tokens($field, $ids)
     }
 
     if ($field[1] === 'contact_group') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
         return ws_ai_cn_groups_hidden();
     }
 
@@ -4852,6 +4868,8 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
             $out[(int) $row[$by]][] = ws_flow_draft_change_entry($viewer, $row, $people, !empty($can_post[$place]), $proposer);
             continue;
         }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
         // Many records at once (bulk.php): the rule in words, how many it
         // reaches, a few of them before and after, and how far it has got.
@@ -6071,6 +6089,9 @@ function ws_change_write($viewer, $type, $action, $record, $values, $as_job = fa
         } elseif ($may) {
             $before = pg_audit_fetch($may['table'], $id);
         }
+
+        // The writer is called by a name put together here: its file is loaded.
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
         $done = call_user_func('ws_change_write_' . $type, $viewer, $action, $record, $values);
 
@@ -7906,6 +7927,8 @@ function ws_change_write_form($viewer, $action, $record, $values)
 {
     // A new submission and a deletion (ai_agenda_kinds.php).
     if (($action === 'create') || ($action === 'delete')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
         return ws_ai_agenda_form_write($viewer, $action, $record, $values);
     }
 
@@ -8167,6 +8190,8 @@ function ws_change_write_file($viewer, $action, $record, $values)
 function ws_change_write_offer($viewer, $action, $record, $values)
 {
     if ($action === 'create') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
         return ws_ai_store_offer_create($viewer, (array) $values);
     }
 

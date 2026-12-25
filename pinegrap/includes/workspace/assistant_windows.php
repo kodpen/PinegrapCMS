@@ -55,6 +55,12 @@ function ws_assistant_windows()
  */
 function ws_assistant_abilities()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_channel_tools.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_allowance.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_screen.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_own_plans.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');
+
     return array(
         'answer'       => array('answer', 'fail', 'load_tools'),
         'records'      => array('read_task', 'search_records', 'read_record', 'read_file'),
@@ -179,6 +185,8 @@ function ws_assistant_window_kinds()
  */
 function ws_assistant_window_starters()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/digest_ai.php');
+
     return array(
         'ws_ai_after_send'               => array('talk', 'canvas', 'channel'),
         'ws_claude_after_send'           => array('talk', 'canvas', 'channel'),

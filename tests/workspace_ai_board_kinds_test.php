@@ -24,6 +24,8 @@ if (!defined('PG_API_PANEL')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_board_kinds.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_leave.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_module_reads.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // A status field as ws_task_fields() gives one.

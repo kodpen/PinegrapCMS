@@ -876,6 +876,8 @@ function pg_look_examples_talk_samples($now)
     $answer['designs'] = array(ws_talk_design_card(array('file_id' => 2, 'message_id' => 2), 'pinegrap-mascot.svg', array('artboard' => array('width' => 1920, 'height' => 1080), 'scenes' => array(array(), array(), array(), array())), 1, $base, $images));
     $answer['videos'] = array(ws_talk_video_card(array('file_id' => 3, 'width' => 640, 'height' => 640, 'ms' => 12000, 'size' => 1572864, 'format' => 'mp4', 'source' => 2), 'pinegrap-mascot-loop.mp4', true, $base, $images));
     $answer['documents'] = array(ws_talk_document_card(ws_talk_document_clean(array('title' => lang('Winter campaign plan'), 'text' => '# ' . lang('Winter campaign plan') . "\n\n" . lang('Two weeks from the first of December: the mug at a winter price, the banner on the home page and the video in the newsletter.'))), $render, $base));
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
+
     // Two homes for posts: "Save as a draft post" opens a menu of them.
     if (function_exists('ws_ai_posts_document_offer')) {
         $answer['documents'][0]['post'] = ws_ai_posts_document_offer(array(array('id' => 1, 'name' => lang('Blog')), array('id' => 2, 'name' => lang('News'))));
@@ -891,6 +893,8 @@ function pg_look_examples_talk_samples($now)
     $later['leave'] = array('state' => ws_talk_leave_state(array('choice' => 'job', 'back_at' => 0), 1, false, 0), 'request' => 3, 'once' => false);
     $later['cards'] = array($change(5, lang('Ceramic mug'), array(array('label' => lang('Stock'), 'from' => '40', 'to' => '120')), array('status' => 'applied', 'decided' => pg_short_time_text($now - 120, 'time'), 'can_undo' => true)));
     $later['bulk'] = ws_talk_bulk($later['cards']);
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_feedback.php');
 
     // A message to Kodpen the assistant drafted, for the person to send.
     if (function_exists('ws_ai_feedback_card')) {

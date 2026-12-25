@@ -91,6 +91,8 @@ function ws_change_decision_left_out($type, $named = true)
         'task_time'      => array('note'),
     );
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
     return $left_out[(string) $type] ?? (function_exists('ws_ai_bk_left_out') ? ws_ai_bk_left_out($type, $named) : array());
 }
 
@@ -500,6 +502,8 @@ function ws_change_place_reached($viewer, $type, $row)
         return is_array($task) && ws_can_see_task($viewer, $task);
     };
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
     switch ((string) $type) {
         case 'mail_reply':
             return ($named('conversation_id') > 0) && ws_ai_mk_sees($viewer, $named('conversation_id'));
@@ -598,6 +602,8 @@ function ws_change_sees($viewer, $type, $right, $row)
     if ((string) $type === 'own_plan') {
         return ((int) ($viewer['id'] ?? 0) > 0) && ((int) ($row['requested_by'] ?? 0) === (int) $viewer['id']);
     }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
     // An e-mail conversation: whoever reads the channel it is kept in.
     if ((string) $type === 'mail_state') {
@@ -848,6 +854,7 @@ function ws_change_decision_number_told($type, $record_id, $channel_id, $values 
         return true;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
     $kept = ws_ai_mk_channel((int) $record_id);
 
     return ($kept && ((int) $kept['id'] === (int) $channel_id)) || ws_channel_is_assistant_talk(ws_channel((int) $channel_id));
@@ -907,6 +914,8 @@ function ws_change_decision_named($viewer, $type, $record, $channel, $change = a
  */
 function ws_change_name_after($kind, $type, $values, $record, $named)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
     // A board's names stay with the people who read it.
     if (!$named && function_exists('ws_ai_bk_scopes') && isset(ws_ai_bk_scopes()[(string) $type])) {
         return '';
@@ -1088,6 +1097,8 @@ function ws_change_reader_name($viewer, $type, $id)
     $id = (int) $id;
 
     if (in_array((string) $type, array('task_note_edit', 'task_time', 'task_restore'), true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
+
         return ws_ai_tk_name($viewer, (string) $type, $id);
     }
 
@@ -1117,6 +1128,8 @@ function ws_change_reader_record($viewer, $type, $id)
 {
     $id = (int) $id;
     $record = null;
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_kind_files.php');
 
     switch ((string) $type) {
         case 'note':

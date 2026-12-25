@@ -49,6 +49,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
  */
 function ws_ai_permission_tool_register()
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_tool_files.php');
     $kinds = array('ws_ai_store_scope_refusal', 'ws_ai_wk_scope_refusal', 'ws_ai_wf_scope_refusal', 'ws_ai_ws_writes_scope_refusal');
 
     return array(
@@ -118,7 +119,10 @@ function ws_ai_permission_reach($row, $asker)
         $reach['records'][$type] = ws_ai_type_scope($type);
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/record_ai.php');
+
     if (ws_record_ai_request_reads($row) && !empty($asker['member'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/record_ai_site.php');
         $ready = ws_record_site_ready();
 
         foreach (ws_record_site_kind_info() as $kind => $info) {
@@ -129,6 +133,7 @@ function ws_ai_permission_reach($row, $asker)
     }
 
     $person = pg_assistant_permission_person_scopes((int) $asker['id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/report_ai.php');
     $catalogue = ws_report_ai_catalogue();
 
     foreach (ws_report_ai_keys_for($person, ws_report_ai_erp_on()) as $report) {
@@ -579,6 +584,7 @@ function ws_ai_permission_flow_stop($asker, $boxes, $asks = true)
         $posts = $posts || ($box['kind'] === 'write_post');
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
     $homes = $posts ? (array) ws_ai_posts_writable($asker)['homes'] : array();
 
     if ($needs) {
@@ -611,6 +617,7 @@ function ws_ai_permission_flow_stop($asker, $boxes, $asks = true)
 function ws_ai_permission_posts_scope($asker)
 {
     pg_assistant_permission_load();
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_posts.php');
     ws_report_ai_api_load();
     $owner = api_load_owner((int) $asker['id']);
 
