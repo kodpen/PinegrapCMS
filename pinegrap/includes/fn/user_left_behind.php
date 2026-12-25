@@ -12,7 +12,9 @@
  * And what a customer still has with the shop: a running subscription, store
  * credit, reward points. The questions before an account is deleted or
  * disabled name it; the one before a delete offers to cancel the running
- * subscriptions first. Nothing is cancelled without that tick.
+ * subscriptions first. Nothing is cancelled without that tick. The one before
+ * a delete also names the person's records the site still shows
+ * (user_shown_records.php).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -23,6 +25,8 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_shown_records.php');
 
 /**
  * Counts what hangs on an account, by kind; a kind whose table is not there
@@ -236,11 +240,13 @@ function pg_user_cancelled_text($count)
  * read by the readers My Account uses; a subscription's amount is in the
  * currency it is kept in, the credit in the base currency.
  *
- * @param int $user_id
+ * @param int        $user_id
+ * @param array|null $viewer who is asked before a delete, for the records the
+ *                           site shows; null leaves them out
  * @return array subscriptions (string[], an amount each), credit (text, ''
- *               for none), points (int)
+ *               for none), points (int), records (pg_user_shown_records())
  */
-function pg_user_still_has($user_id)
+function pg_user_still_has($user_id, $viewer = null)
 {
     $id = (int) $user_id;
     $subscriptions = array();
@@ -257,6 +263,7 @@ function pg_user_still_has($user_id)
         'subscriptions' => $subscriptions,
         'credit'        => ($credit > 0) ? pg_money_text($credit / 100, BASE_CURRENCY_SYMBOL) : '',
         'points'        => pg_credit_account_points($id),
+        'records'       => ($viewer === null) ? null : pg_user_shown_records(array($id), $viewer),
     );
 }
 
@@ -265,13 +272,15 @@ function pg_user_still_has($user_id)
  * or reward points. The people who may have some are found in one read each,
  * then asked with the readers of one person.
  *
- * @param int[] $user_ids
- * @return int[] subscriptions, credit, points: people; running: how many
- *               subscriptions those people have together
+ * @param int[]      $user_ids
+ * @param array|null $viewer as in pg_user_still_has()
+ * @return array subscriptions, credit, points: people; running: how many
+ *               subscriptions those people have together; records: of all of
+ *               them (pg_user_shown_records())
  */
-function pg_user_still_have(array $user_ids)
+function pg_user_still_have(array $user_ids, $viewer = null)
 {
-    $counts = array('subscriptions' => 0, 'credit' => 0, 'points' => 0, 'running' => 0);
+    $counts = array('subscriptions' => 0, 'credit' => 0, 'points' => 0, 'running' => 0, 'records' => null);
     $ids = implode(',', array_filter(array_map('intval', $user_ids)));
 
     if ($ids === '') {
@@ -297,6 +306,10 @@ function pg_user_still_have(array $user_ids)
         }
 
         $counts['points']++;
+    }
+
+    if ($viewer !== null) {
+        $counts['records'] = pg_user_shown_records($user_ids, $viewer, false);
     }
 
     return $counts;
@@ -336,8 +349,9 @@ function pg_user_cancel_label($count)
 
 /**
  * Edit User's Delete with its whole question: what is left behind, what the
- * person still has, and the switch that cancels the running subscriptions
- * first (field cancel_subscriptions), off at the start. Pure.
+ * person still has, the way to their records the site shows, and the switch
+ * that cancels the running subscriptions first (field cancel_subscriptions),
+ * off at the start. Pure.
  *
  * @param string $button    HTML, its question in data-confirm-content
  * @param string $left_text pg_user_left_behind_text() and where the address
@@ -347,6 +361,14 @@ function pg_user_cancel_label($count)
  */
 function pg_user_delete_question_button($button, $left_text, array $has)
 {
+    $way = pg_user_shown_records_way($has['records'] ?? null);
+
+    if ($way['href'] !== '') {
+        $button = preg_replace_callback('/data-confirm-content="[^"]*"/', function ($match) use ($way) {
+            return $match[0] . ' data-confirm-link-href="' . h($way['href']) . '" data-confirm-link-text="' . h($way['text']) . '"';
+        }, $button, 1);
+    }
+
     $asked = pg_user_left_behind_button($button, trim($left_text . ' ' . pg_user_still_has_text($has, 'delete')));
     $ticked = pg_user_left_behind_button($button, trim($left_text . ' ' . pg_user_still_has_text($has, 'cancel')));
 
@@ -373,6 +395,7 @@ function pg_user_delete_question_button($button, $left_text, array $has)
 function pg_user_still_has_text(array $has, $action)
 {
     $deleted = ($action !== 'disable');
+    $records = $deleted ? pg_user_shown_records_text($has['records'] ?? null) : '';
     $subscriptions = (array) ($has['subscriptions'] ?? array());
     $parts = array();
 
@@ -388,15 +411,18 @@ function pg_user_still_has_text(array $has, $action)
         $parts[] = lang(array('string' => $deleted ? 'reward points, which are lost: {var:1}' : 'reward points, which are kept: {var:1}', 'vars' => pg_format_number((int) $has['points'], 0)));
     }
 
-    return $parts
+    $text = $parts
         ? lang(array('string' => 'What the person still has: {var:1}.', 'vars' => implode('; ', $parts))) . ($subscriptions ? ' ' . pg_user_subscriptions_text($action) : '')
         : '';
+
+    // Last, as the dialog puts the link to them after the question.
+    return trim($text . ' ' . $records);
 }
 
 /**
  * The same of several people about to be deleted. Plain text. Pure.
  *
- * @param int[]  $counts pg_user_still_have()
+ * @param array  $counts pg_user_still_have()
  * @param string $action 'delete' or 'cancel', as in pg_user_still_has_text()
  * @return string
  */
@@ -415,9 +441,11 @@ function pg_user_still_have_text(array $counts, $action = 'delete')
         }
     }
 
-    return $parts
+    $text = $parts
         ? lang(array('string' => 'Selected people who still have {var:1}.', 'vars' => implode('; ', $parts))) . (!empty($counts['subscriptions']) ? ' ' . pg_user_subscriptions_text($action) : '')
         : '';
+
+    return trim($text . ' ' . pg_user_shown_records_text($counts['records'] ?? null, true));
 }
 
 /**
@@ -430,35 +458,41 @@ function pg_user_still_have_text(array $counts, $action = 'delete')
  * @param int[] $user_ids the selected users
  * @return string[] plain text: text; cancel_text, the same while the
  *                  subscriptions are cancelled first, and cancel_label, its
- *                  switch, both '' without a running subscription
+ *                  switch, both '' without a running subscription; link and
+ *                  link_text, the way to one person's records on the site,
+ *                  '' for none
  */
 function pg_user_delete_selected_question($editor, array $user_ids)
 {
     $ids = implode(',', array_filter(array_map('intval', $user_ids)));
 
     if ($ids === '') {
-        return array('text' => '', 'cancel_text' => '', 'cancel_label' => '');
+        return array('text' => '', 'cancel_text' => '', 'cancel_label' => '', 'link' => '', 'link_text' => '');
     }
 
     $ids = db_values('SELECT user_id FROM user WHERE user_id IN (' . $ids . ") AND user_id != '" . (int) $editor['id'] . "'"
         . (((int) $editor['role'] === 0) ? '' : " AND user_role > '" . (int) $editor['role'] . "'"));
 
     if (count($ids) === 1) {
-        $has = pg_user_still_has((int) $ids[0]);
+        $has = pg_user_still_has((int) $ids[0], $editor);
         $running = count($has['subscriptions']);
         $text = pg_user_still_has_text($has, 'delete');
         $cancel_text = pg_user_still_has_text($has, 'cancel');
     } else {
-        $has = pg_user_still_have($ids);
+        $has = pg_user_still_have($ids, $editor);
         $running = $has['running'];
         $text = pg_user_still_have_text($has);
         $cancel_text = pg_user_still_have_text($has, 'cancel');
     }
 
+    $way = pg_user_shown_records_way($has['records']);
+
     return array(
         'text'         => $text,
         'cancel_text'  => ($running > 0) ? $cancel_text : '',
         'cancel_label' => ($running > 0) ? pg_user_cancel_label($running) : '',
+        'link'         => $way['href'],
+        'link_text'    => $way['text'],
     );
 }
 

@@ -4635,9 +4635,9 @@ function api_schema() {
 			'scope'   => 'users:write',
 			'handler' => 'api_users_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'running_subscriptions' => 'integer[]'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'running_subscriptions' => 'integer[]', 'shown_records' => 'integer?'),
 			'summary' => 'Delete a panel user',
-			'description' => 'Closes an account as the users screen does: its sign-in tokens, passkeys, linked identities, access records and address book go with it. It cannot be undone; switch the account off with disabled to keep it. An administrator\'s account and the owner\'s own are refused with 403. Running subscriptions do not stop it: they go on being charged, and running_subscriptions names their ids, in the dry run too; cancel_subscriptions cancels them first.',
+			'description' => 'Closes an account as the users screen does: its sign-in tokens, passkeys, linked identities, access records and address book go with it. It cannot be undone; switch the account off with disabled to keep it. An administrator\'s account and the owner\'s own are refused with 403. Running subscriptions do not stop it: they go on being charged, and running_subscriptions names their ids, in the dry run too; cancel_subscriptions cancels them first. The person\'s submitted form records stay on the site: shown_records says how many a visitor can still open, in the dry run too; null when the key has no forms:read or they could not be counted.',
 			'details' => 'When a subscription cannot be cancelled the answer is 409 subscription_move_refused and the account stays. The second factor and the favourites go with the account; the customer record it was linked to stays. Sends user.deleted. POST /users/{id}/delete does the same for servers that refuse DELETE.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
@@ -4652,7 +4652,7 @@ function api_schema() {
 			'scope'   => 'users:write',
 			'handler' => 'api_users_delete',
 			'dry_run' => true,
-			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'running_subscriptions' => 'integer[]'),
+			'returns' => array('id' => 'integer', 'deleted' => 'boolean', 'running_subscriptions' => 'integer[]', 'shown_records' => 'integer?'),
 			'summary' => 'Delete a panel user, addressed as a POST',
 			'description' => 'The same deletion as DELETE /users/{id}, for clients and servers that cannot send DELETE.',
 			'params'  => array(
