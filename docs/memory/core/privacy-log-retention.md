@@ -13,6 +13,8 @@ module: privacy_retention
 - Built: the Privacy centre's retention rules (`core/privacy-centre.md`), opt-in and off by default: `core/privacy-retention-rules.md`.
 - Erasure lines (`erase` on `person`) and rule runs (`privacy_rule`) stay at least 3 years whatever the years say (`pg_audit_retention_delete_query()`).
 
+- What staff did about a ticked consent box (`ticked_consent`) stays while its submission or consent line stands: `lone-box-people-list.md`.
+
 ## Who removes them?
 - `job.php` calls `pg_privacy_retention_due()` / `pg_privacy_retention_run(5)` (`includes/fn/privacy_retention.php`): once a day, five seconds a tick, audit lines first (`DELETE … WHERE created_at < cutoff LIMIT 1000` on `idx_created`), then consent ids from `pg_consent_log_trim_query()` deleted by id (MySQL refuses a DELETE whose subquery reads the same table). The state file `data/temp/privacy_retention.json` is written only when both are through, so a backlog goes over the next ticks. A failed statement ends the pass and it is asked again.
 - A pass that removed lines writes one Site Log line. The removal itself is not an audit line.
