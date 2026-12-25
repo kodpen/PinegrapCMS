@@ -208,7 +208,7 @@ function test_csv_full_folder_screens_check_the_handle()
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 		$open = strpos($source, 'pg_csv_open(');
 		$check = strpos($source, 'if (!$handle)', (int) $open);
-		$message = strpos($source, 'pg_csv_open_message($open_error)', (int) $open);
+		$message = strpos($source, 'pg_csv_open_message($open_error', (int) $open);
 		$read = strpos($source, 'pg_csv_read_separator($handle)', (int) $open);
 
 		pg_assert_true($open && $check && $message && ($check < $message) && ($message < $read), $file);

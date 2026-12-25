@@ -301,7 +301,9 @@
 
             helpers.api('ws_template_apply', { channel_id: channel.id, template_id: template.id }).then(function (data) {
                 modal.hide();
-                helpers.toast(data.message, data.warning ? 'warning' : 'success');
+                // Tasks on days their person is away: the way to the plan's
+                // list of clashes, long enough to be read and pressed.
+                helpers.toast(data.message, data.warning ? 'warning' : 'success', data.clashes_url ? { href: data.clashes_url, label: t('tpl_clashes'), delay: 20000 } : null);
 
                 if (helpers.done) {
                     helpers.done(data);

@@ -1019,6 +1019,29 @@ function ws_bulk_sample($asker, $spec, $ids)
 }
 
 /**
+ * A bulk change by its fields, the number of records and their kind: no
+ * value, no group and no search words.
+ *
+ * @param array $spec
+ * @param int   $count
+ * @return string
+ */
+function ws_bulk_summary_unnamed($spec, $count)
+{
+    $type = ws_change_types()[$spec['type']] ?? array('label' => $spec['type'], 'fields' => array());
+
+    if ($spec['action'] === 'delete') {
+        return lang(array('string' => 'Delete {var:1} records ({var:2})', 'vars' => array($count, $type['label'])));
+    }
+
+    $labels = array_map(function ($name) use ($type) {
+        return (string) (ws_change_field($type, $name)[2] ?? $name);
+    }, (array) (($spec['fields'] ?? array()) ?: array($spec['field'] ?? '')));
+
+    return lang(array('string' => '{var:1}: changed on {var:2} records ({var:3})', 'vars' => array(implode(', ', $labels), $count, $type['label'])));
+}
+
+/**
  * A bulk change in words: what it does, to which records. The decision, which
  * every member of the channel reads, says of what some of them could not open
  * and of some kinds (ws_change_bulk_values_said()) the fields, the count and
@@ -1050,9 +1073,7 @@ function ws_bulk_summary($spec, $count, $values = false, $named = false)
 
     // New records are counted, nothing of them is said.
     if (!$values && ($spec['action'] !== 'create') && !ws_change_bulk_values_said($spec['type'], ($spec['action'] === 'update') ? (array) ($spec['fields'] ?: array($spec['field'])) : array(), $named)) {
-        return ($spec['action'] === 'delete')
-            ? lang(array('string' => 'Delete {var:1} records ({var:2})', 'vars' => array($count, $type['label'])))
-            : lang(array('string' => '{var:1}: changed on {var:2} records ({var:3})', 'vars' => array($what, $count, $type['label'])));
+        return ws_bulk_summary_unnamed($spec, $count);
     }
 
     if (ws_ai_mk_is($spec)) {

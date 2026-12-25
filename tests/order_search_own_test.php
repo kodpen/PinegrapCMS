@@ -103,6 +103,21 @@ function test_order_search_own_asked_only_when_it_can_be()
 	}
 }
 
+// The number a payment service, its message in the bell and a bank's notice
+// name the payment by finds the order that keeps it.
+function test_order_search_own_payment_number()
+{
+	foreach (array('pi_3Qx7Lk2eZvKYlo2C' => 'pi\\\\_3Qx7Lk2eZvKYlo2C', '5O190127TN364715T' => '5O190127TN364715T', '24517893' => '24517893') as $query => $pattern) {
+		foreach (order_search_own_test_sql((string) $query) as $box => $sql) {
+			pg_assert_contains("orders.transaction_id LIKE '%" . $pattern . "%'", $sql, $query . ', ' . $box);
+		}
+	}
+
+	foreach (array('1045', '1234567', 'Lindqvist', 'Ada Moss 24517893', 'ada24517893@example.com') as $query) {
+		pg_assert_true(strpos(pg_order_search_own_sql($query), 'transaction_id') === false, $query . ' is no payment number');
+	}
+}
+
 // The search never widens what a reader finds: the same scope is appended.
 function test_order_search_own_scope()
 {

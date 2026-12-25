@@ -218,3 +218,31 @@ function test_design_template_store_pages_on_the_store_blocks()
 	foreach (array_unique($m[0]) as $c) pg_assert_contains('.' . $c, $css, "the look: the rule of $c ships");
 	pg_assert_same(0, preg_match('/"cssClass":"[^"]*\bpg-store-(price|sum)\b/', $json), 'no price or total is written on the page');
 }
+
+// A product review's photo is drawn above the attachment's name, in the
+// store and the boutique alike (Photo Reviews, comment_has_image).
+function test_design_template_shops_draw_the_photo_of_a_review()
+{
+	foreach (array('pinegrap-store', 'pinegrap-boutique') as $name) {
+		$threads = 0;
+		foreach (_tpl_threads_tpl($name)['widgets'] as $key => $widget) {
+			// The e-mail about a comment names the file and no more.
+			if (pg_sw_widget_kind($widget['config']) !== 'comments' || strpos($key, 'email') === 0) {
+				continue;
+			}
+			$threads++;
+			$photos = array();
+			foreach (_tpl_threads_nodes($widget['tree']) as $node) {
+				if (($node['props']['_bindings']['eo_visible_if'] ?? '') === 'comment_has_image') {
+					$photos[] = $node;
+				}
+			}
+			pg_assert_same(1, count($photos), $name . ' ' . $key . ': one photo');
+			$image = $photos[0]['children'][0]['props'];
+			pg_assert_same('image', $image['contentType']);
+			pg_assert_same('__comment_file_url', $image['_bindings']['src']);
+			pg_assert_same('160px', $image['maxWidth'], 'a thumbnail, whatever the size of the picture');
+		}
+		pg_assert_true($threads > 0, $name . ' has its comment threads');
+	}
+}

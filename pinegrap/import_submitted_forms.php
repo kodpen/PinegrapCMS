@@ -148,6 +148,7 @@ if (!$_POST && isset($record_import['main'])) {
                                         ' . $liveform->output_field(array('type'=>'select', 'name'=>'custom_form_page_id', 'id'=>'custom_form_page_id', 'class'=>'form-control', 'required'=>'required', 'options'=>$custom_form_options)) . (($custom_form_empty !== '') ? '<div class="form-text">' . h($custom_form_empty) . '</div>' : '') . '
                                     </div>
                                 </div>
+                                ' . pg_csv_set_field($liveform->get_field_value('encoding'), true) . '
                                 ' . pg_import_dates_line() . '
                                 <div role="status" id="import_columns"></div>
                             </div>
@@ -294,10 +295,10 @@ if (!$_POST && isset($record_import['main'])) {
 
     // get file handle for uploaded CSV file
     if ($liveform->check_form_errors() == false) {
-        $handle = pg_csv_open($_FILES['file']['tmp_name'], $open_error);
+        $handle = pg_csv_open($_FILES['file']['tmp_name'], $open_error, pg_csv_set_posted(), $csv_read);
 
         if (!$handle) {
-            $liveform->mark_error('file', h(pg_csv_open_message($open_error)));
+            $liveform->mark_error('file', h(pg_csv_open_message($open_error, $csv_read)));
         }
     }
 
@@ -427,7 +428,7 @@ if (!$_POST && isset($record_import['main'])) {
                         $kind = $rows_kinds[(int) $field['id']] ?? array();
                         $read = pg_submitted_form_import_values(
                             $row[$key] ?? '',
-                            array('type' => $field['type'], 'multiple' => $field['multiple'], 'kind' => (string) ($kind['kind'] ?? ''), 'options' => $field['options']),
+                            array('type' => $field['type'], 'multiple' => $field['multiple'], 'kind' => (string) ($kind['kind'] ?? ''), 'options' => $field['options'], 'labels' => $field['labels']),
                             function ($code) use ($kind) {
                                 return pg_submitted_form_import_choice_code($kind, $code);
                             });
@@ -446,6 +447,11 @@ if (!$_POST && isset($record_import['main'])) {
                         } else {
                             $add_data = TRUE;
                             $data_values = $read['values'];
+                            $unlisted = pg_submitted_form_import_unlisted($read['values'], $field);
+
+                            if ($unlisted !== '') {
+                                $file_problems[] = array($line, lang(array('string' => 'The {var:2} field has no option "{var:1}", so it was stored as written.', 'vars' => array(mb_strimwidth($unlisted, 0, 60, '…', 'UTF-8'), $field['name']))));
+                            }
 
                             // Stored without its seconds: said, or a list
                             // of results lost them unseen.
@@ -546,6 +552,10 @@ if (!$_POST && isset($record_import['main'])) {
         log_activity(lang(array('string'=>'{var:1} submitted form(s) were imported','vars'=>$imported_submitted_forms)), $_SESSION['sessionusername']);
 
         $liveform->add_notice(lang(array('string'=>'{var:1} submitted form(s) have been imported.','vars'=>$imported_submitted_forms)) );
+
+        if (pg_csv_read_text($csv_read) !== '') {
+            $liveform->add_notice(h(pg_csv_read_text($csv_read)));
+        }
 
         foreach (pg_submitted_form_import_notes($map) as $note) {
             $liveform->add_warning(h($note));

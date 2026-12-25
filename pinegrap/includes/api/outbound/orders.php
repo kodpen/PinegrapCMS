@@ -274,6 +274,8 @@ function mp_import_claimed($account, $package, $map_id) {
 	// order.shipped or order.delivered of the same pass.
 	mp_order_announce('marketplace.order.imported', $account, $map_id, (string)$package['remote_status']);
 
+	mp_order_shop_off_tell($account, $order_id);
+
 	// The marketplace took the money, so the order is written paid: the
 	// invoice the ERP issues on its own once an order is paid, where the store
 	// invoices marketplace orders too. After the response, as at checkout.
@@ -285,6 +287,41 @@ function mp_import_claimed($account, $package, $map_id) {
 	mp_order_apply_status($account, $package, array('id' => $map_id, 'order_id' => $order_id));
 
 	return array('ok' => true, 'order_id' => $order_id, 'skipped' => false, 'error' => '');
+
+}
+
+// An order that comes in while the shop is switched off is taken like any
+// other, but the bell's order rows are not shown then, so the staff is told
+// by an alert, once an order: a package is written once.
+function mp_order_shop_off_tell($account, $order_id) {
+
+	if (!pg_shop_off()) {
+
+		return;
+
+	}
+
+	$line = mp_order_shop_off_line(mp_provider_name($account['provider']),
+		(string) db_value("SELECT order_number FROM orders WHERE id = '" . e((int)$order_id) . "'"));
+
+	pg_ops_alert('marketplace_shop_off', $line, 'order:' . (int)$order_id, (int)$order_id);
+
+	// With the alerts switched off the Site Log is the only place that says it.
+	if (!pg_ops_alerts_enabled()) {
+
+		log_activity($line, 'SYSTEM');
+
+	}
+
+}
+
+// Its sentence. Pure but for the language.
+function mp_order_shop_off_line($provider_name, $order_number) {
+
+	return lang(array(
+		'string' => 'Order {var:1} came in from {var:2} although Commerce is switched off. It has to be sent like any other. To stop its sales, close the listings there.',
+		'vars'   => array((string)$order_number, (string)$provider_name),
+	));
 
 }
 
@@ -1156,6 +1193,8 @@ function mp_order_date($package, $now) {
 // the map row.
 function mp_order_write($account, $package, $map_id) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+
 	$lines = isset($package['lines']) ? (array)$package['lines'] : array();
 
 	if (!$lines) {
@@ -1280,6 +1319,11 @@ function mp_order_write($account, $package, $map_id) {
 
 	}
 
+	// This order never passes the checkout's completion, so each line is
+	// inserted with the proof mark of its product, once: a known package comes
+	// back without this function. One that already left waits for nothing.
+	$proof_open = (mp_order_stage($account, $package) === 'open');
+
 	// The recipient, when the marketplace told us where it goes and this shop
 	// ships at all. order_items.ship_to_id may be 0 and often is; what a
 	// ship_to buys here is the address on the packing slip and the two dates
@@ -1306,7 +1350,7 @@ function mp_order_write($account, $package, $map_id) {
 			ship_to_id   = '" . e((int)$ship_to_id) . "',
 			product_id   = '" . e((int)$entry['product']['id']) . "',
 			product_name = '" . e(mb_substr((string)$entry['product']['name'], 0, 100)) . "',
-			quantity     = '" . e($quantity) . "',
+			quantity     = '" . e($quantity) . "'" . ($proof_open ? pg_order_proof_line_mark_sql($entry['product']['id']) : '') . ",
 			price        = '" . e((int)$line['price']) . "',
 			tax          = '" . e((int)$line['tax']) . "',
 			tax_total    = '" . e($line_tax['tax_total']) . "'" . $line_tax_sql . ",

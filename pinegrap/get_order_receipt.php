@@ -16,6 +16,7 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_past.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_page_facts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
@@ -1348,7 +1349,7 @@ function get_order_receipt_content($properties) {
             foreach ($applied_gift_cards as $applied_gift_card) {
                 $protected_gift_card_code = pg_credit_applied_name($applied_gift_card, $store_credit_ids);
                 
-                $output_applied_gift_cards .= '<li>' . h($protected_gift_card_code) . ' (' . h(lang('Remaining Balance')) . ': ' . prepare_price_for_output($applied_gift_card['new_balance'], FALSE, $discounted_price = '', 'html') . ')</li>';
+                $output_applied_gift_cards .= '<li>' . h($protected_gift_card_code) . ' (' . h(lang('Remaining Balance')) . ': ' . pg_base_move_past_card_text($order_id, $applied_gift_card['new_balance']) . ')</li>';
             }
             
             $output_applied_gift_cards .=
@@ -1584,6 +1585,10 @@ function get_order_receipt_content($properties) {
             $start_date = true;
         }
 
+        // The products' pictures, read once for all recipients: none whose file
+        // was deleted.
+        $line_pictures = pg_shop_order_pictures($order_id);
+
         foreach ($recipients as $key => $recipient) {
 
             // The layout templates always read these, and 'name' is also read while it is being
@@ -1779,6 +1784,8 @@ function get_order_receipt_content($properties) {
                 }
 
                 $item['image_url'] = '';
+
+                $item['image_name'] = $line_pictures[$item['product_id']] ?? '';
 
                 if ($item['image_name'] != '') {
                     $item['image_url'] = pg_product_picture_url($item['image_name'], PATH);
@@ -2007,9 +2014,9 @@ function get_order_receipt_content($properties) {
 
                 $gift_card['amount_info'] = prepare_price_for_output($gift_card['amount'] * 100, false, $discounted_price = '', 'html');
 
-                $gift_card['old_balance_info'] = prepare_price_for_output($gift_card['old_balance'] * 100, false, $discounted_price = '', 'html');
+                $gift_card['old_balance_info'] = pg_base_move_past_card_text($order_id, round($gift_card['old_balance'] * 100));
 
-                $gift_card['new_balance_info'] = prepare_price_for_output($gift_card['new_balance'] * 100, false, $discounted_price = '', 'html');
+                $gift_card['new_balance_info'] = pg_base_move_past_card_text($order_id, round($gift_card['new_balance'] * 100));
 
                 $gift_card['protected_code'] = pg_credit_applied_name($gift_card, $store_credit_ids);
 

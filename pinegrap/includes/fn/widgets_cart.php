@@ -1359,7 +1359,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         if ($_pg_order_code !== '' && function_exists('get_offer_code_for_special_offer_code')) {
             $_pg_offer_code = (string)get_offer_code_for_special_offer_code($_pg_order_code);
         }
-        $_pg_auto_query = "SELECT id, description, code, require_code
+        $_pg_auto_query = "SELECT id, description, code, require_code, scope
                            FROM offers
                            WHERE status = 'enabled'
                              AND start_date <= CURRENT_DATE()
@@ -1436,7 +1436,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                         // product of that group, the same test the discount
                         // loop applies item by item.
                         if (pg_offer_action_target($_pg_act) === 'cheapest') {
-                            if (!empty($_pg_cart_pids)) {
+                            if (pg_offer_cheapest_applies($_pg_aid, $_pg_aor['scope'], $_pg_act)) {
                                 $_pg_has_applicable = true;
                                 break;
                             }
@@ -1608,6 +1608,8 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 }
             }
         }
+        // No picture whose file was deleted, asked once for the cart.
+        if (is_array($rows)) $rows = pg_shop_rows_pictures($rows, 'product_id');
         // The Preview's case "Long": the lines with the most text first.
         if (is_array($rows)) $rows = pg_preview_as_rows($rows, array('product_name', 'short_description', 'full_description'));
         if (is_array($rows)) {
@@ -3678,6 +3680,8 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
         if (is_array($items)) $items = pg_preview_as_rows($items, array('product_name', 'short_description', 'full_description'));
         // preorder_label: "Pre-order, ships from <date>", '' when none runs.
         if (is_array($items)) $items = pg_preorder_label_rows($items, 'product_id');
+        // No picture whose file was deleted, asked once for the page.
+        if (is_array($items)) $items = pg_shop_rows_pictures($items, 'product_id');
     }
     $cart_count = is_array($items) ? count($items) : 0;
 

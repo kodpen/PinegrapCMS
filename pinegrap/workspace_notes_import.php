@@ -45,6 +45,14 @@ header('Cache-Control: private, no-store');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
+// The sources a note can come from: read by this page alone, so bootstrap.php
+// leaves them out of every other request.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes_enex.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes_keep.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes_html.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes_notion.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes_onenote.php');
+
 /**
  * Answers and stops.
  *

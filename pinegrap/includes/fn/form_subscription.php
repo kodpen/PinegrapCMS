@@ -190,6 +190,21 @@ function pg_fs_hold_group($double_opt_in, $group_id, $is_member)
 }
 
 /**
+ * Whether the confirmation link of a held group is mailed. A form that asks
+ * the e-mail question itself and got a no has its answer: the group stays
+ * out, and nobody is asked again by mail. Pure.
+ *
+ * @param bool $held     pg_fs_hold_group()
+ * @param bool $asked    the visitor was asked the opt_in question
+ * @param bool $opted_in the contact's general opt-in after the submission
+ * @return bool
+ */
+function pg_fs_ask_by_mail($held, $asked, $opted_in)
+{
+    return $held && (!$asked || $opted_in);
+}
+
+/**
  * Whether a single opt-in form submission subscribes the contact to the form's
  * group again: the form does not ask for confirmation, names a group, the
  * contact is the signed-in visitor's own (not one filled in for somebody

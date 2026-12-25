@@ -1043,13 +1043,14 @@ function ws_scheduled_js_config($viewer, $flows = false)
                 }
             }
 
-            // "1.250" is one and a quarter dinars in the box
-            // (ws_quick_edit_field_meta()).
+            // The site's decimal mark tells "1.250" from a thousand and more
+            // in the box (ws_quick_edit_field_meta()).
+            $decimal = ($field[0] === 'money') ? array('decimal' => pg_number_separators()['decimal']) : array();
             $thousandths = (($field[0] === 'money') && pg_currency_thousandths(pg_shop_currency_code()))
                 ? array('thousandths' => array('decimal' => pg_number_separators()['decimal'], 'note' => pg_currency_thousandths_note()))
                 : array();
 
-            $out[$name] = $thousandths + array(
+            $out[$name] = $thousandths + $decimal + array(
                 'kind'   => (string) $field[0],
                 // A bare weight or size of an action or a flow is in the unit
                 // the record keeps, so that one saved before keeps its meaning.

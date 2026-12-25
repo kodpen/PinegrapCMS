@@ -53,8 +53,10 @@ function test_workspace_command_amount_reads_both_decimal_marks()
 	pg_assert_same(0, ws_command_parse_amount('0'), 'zero');
 	pg_assert_same(124990, ws_command_parse_amount('1.249,90'), 'Turkish grouping');
 	pg_assert_same(124990, ws_command_parse_amount('1,249.90'), 'English grouping');
-	pg_assert_same(125000, ws_command_parse_amount('1.250'), 'three digits after a point group thousands');
-	pg_assert_same(125000, ws_command_parse_amount('1,250'), 'three digits after a comma group thousands');
+	$point = (pg_number_separators()['decimal'] === '.');
+	pg_assert_same($point ? 125 : 125000, ws_command_parse_amount('1.250'), 'three digits after a point: the site\'s mark tells');
+	pg_assert_same($point ? 125000 : 125, ws_command_parse_amount('1,250'), 'three digits after a comma: the site\'s mark tells');
+	pg_assert_same(null, ws_command_parse_amount('0.085'), 'a third decimal is no price');
 	pg_assert_same(125000000, ws_command_parse_amount('1.250.000'), 'two groups');
 	pg_assert_same(125000050, ws_command_parse_amount('1.250.000,5'), 'groups and cents');
 	pg_assert_same(14990, ws_command_parse_amount('149,90 TL'), 'TL after');

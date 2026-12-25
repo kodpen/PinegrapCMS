@@ -10289,6 +10289,18 @@
         return first.concat(rest);
     }
 
+    // The team and, before it, whom the record names though they are no longer
+    // on the team: left out of the list, nobody could see or take them off.
+    function peopleWithLeft(people, selected, left) {
+        var team = people || [];
+
+        return (left || []).filter(function (member) {
+            return ((selected || []).indexOf(member.id) !== -1) && !team.some(function (other) { return other.id === member.id; });
+        }).map(function (member) {
+            return Object.assign({}, member, { left: true });
+        }).concat(team);
+    }
+
     // The name of the first department that holds a person; '' for none.
     function peopleDepartment(id, departments) {
         var list = departments || [];
@@ -10309,12 +10321,13 @@
     // stands on top with the count and a chip for each chosen person. A row
     // never moves when it is chosen; the list shows six rows and scrolls
     // inside. value() gives the chosen ids, set(ids) chooses again without
-    // a change event, a toggle sends one.
-    function peoplePicker(selected, allowed) {
+    // a change event, a toggle sends one. left: the people the record names,
+    // so that one no longer on the team is drawn too.
+    function peoplePicker(selected, allowed, left) {
         var box = el('div', 'ws-people-select ws-pp');
         var listBox = el('div', 'ws-pp-list');
         var none = el('div', 'ws-pp-none');
-        var list = peopleOrder((BOOT && BOOT.people) || [], selected, allowed);
+        var list = peopleOrder(peopleWithLeft((BOOT && BOOT.people) || [], selected, left), selected, allowed);
         var searchable = list.length > 8;
         var prefix = 'ws-pp-' + (++peoplePickerCount) + '-';
         var chosen = {};
@@ -10525,7 +10538,7 @@
         list.forEach(function (member, index) {
             var node = el('button', 'ws-pp-row');
             var name = el('span', 'ws-pp-name');
-            var department = peopleDepartment(member.id, BOOT && BOOT.departments);
+            var department = member.left ? t('person_left') : peopleDepartment(member.id, BOOT && BOOT.departments);
             var row = { member: member, node: node, name: name };
 
             node.type = 'button';
@@ -10843,6 +10856,8 @@
     function partHelpers() {
         return {
             api: api, ask: ask, toast: toast, fail: fail, t: t, el: el, icon: icon, button: button,
+            // The team with whom the task names though they left it.
+            peopleWithLeft: peopleWithLeft,
             clear: clear, select: select, avatar: avatar, avatarStack: avatarStack, nextId: nextId, debounce: debounce,
             pressKeys: pressKeys, pictureLine: pictureLine,
             mcpConnect: mcpConnect, dateField: pgDateField,
@@ -11228,7 +11243,7 @@
                 });
             }
 
-            f.people = peoplePicker(task ? task.assignees.map(function (member) { return member.id; }) : (defaults.assignees || [BOOT.me.id]), allowed);
+            f.people = peoplePicker(task ? task.assignees.map(function (member) { return member.id; }) : (defaults.assignees || [BOOT.me.id]), allowed, task && task.assignees);
             body.appendChild(formRow(t('people'), f.people, t('people_help')));
 
             var refsWrap = el('div', 'mb-5');
@@ -13190,7 +13205,7 @@
                 hideOffcanvas(node);
 
                 if (result.warning) {
-                    toast(result.warning, 'warning');
+                    toast(result.warning, 'warning', result.clashes_url ? { href: result.clashes_url, label: t('tpl_clashes'), delay: 20000 } : null);
                 } else if (!defaults.note_id) {
                     toast(result.notice || (channel ? t('channel_saved') : t('channel_created')), 'success');
                 }
@@ -35480,12 +35495,11 @@
     // A typed figure as a plain number ("1250.5"), '' for an empty box, null
     // when it cannot be read. The decimal mark is a comma or a point, the
     // other one groups thousands; a lone mark with three digits after it
-    // groups them in an amount or a whole number, as /price and /stock read
-    // it, and is the decimal mark of a measure (0,125). Pure.
-    // thousandths: of an amount in a currency written with three decimals, the
-    // site's decimal mark, which tells "1.250" from a thousand and more; the
-    // third decimal must be 0 (pg_amount_typed_figure()).
-    function typedNumber(text, kind, thousandths) {
+    // groups them in a whole number, as /stock reads it, and is the decimal
+    // mark of a measure (0,125). In an amount the site's decimal mark tells
+    // "1.250" from a thousand and more, as /price reads it, and a decimal
+    // after the second must be 0 (pg_amount_typed_figure()). Pure.
+    function typedNumber(text, kind, decimal) {
         text = String(text === null || text === undefined ? '' : text).trim();
 
         if (text === '') {
@@ -35496,17 +35510,15 @@
             return null;
         }
 
-        if (kind === 'money' && thousandths && /[.,]\d{3}$/.test(text)) {
-            var sign = text.charAt(text.length - 4);
-            var before = text.slice(0, -4);
+        var fine = (kind === 'money') ? /^(.*)([.,])(\d{2})(\d+)$/.exec(text) : null;
 
-            if (before.indexOf(sign) === -1 && (sign === thousandths.decimal || !/^[1-9]\d{0,2}$/.test(before))) {
-                if (text.slice(-1) !== '0') {
-                    return null;
-                }
-
-                text = text.slice(0, -1);
+        if (fine && fine[1].indexOf(fine[2]) === -1
+            && (fine[4].length > 1 || fine[2] === decimal || !/^[1-9]\d{0,2}$/.test(fine[1]))) {
+            if (/[1-9]/.test(fine[4])) {
+                return null;
             }
+
+            text = fine[1] + fine[2] + fine[3];
         }
 
         var at = Math.max(text.lastIndexOf(','), text.lastIndexOf('.'));
@@ -35552,6 +35564,10 @@
         }
 
         inputs[name].focus();
+
+        if (metas[name].kind === 'money' && !metas[name].thousandths && /[.,]\d{3,}$/.test(inputs[name].value.trim())) {
+            return t('qe_decimals', metas[name].label, inputs[name].value.trim());
+        }
 
         return t('qe_unread', metas[name].label) + (metas[name].thousandths ? ' ' + metas[name].thousandths.note : '');
     }
@@ -35635,7 +35651,7 @@
         input.classList.add('ws-sa-value');
         input.read = function () {
             if (meta.kind === 'money') {
-                var units = typedNumber(input.value, 'money', meta.thousandths);
+                var units = typedNumber(input.value, 'money', meta.decimal);
                 return units ? Math.round(parseFloat(units) * 100) : '';
             }
 
@@ -35659,7 +35675,7 @@
         // no number, a date typed half? Its value would read as empty.
         input.unread = function () {
             if (meta.kind === 'int' || meta.kind === 'money' || meta.kind === 'decimal') {
-                return typedNumber(input.value, meta.kind, meta.thousandths) === null;
+                return typedNumber(input.value, meta.kind, meta.decimal) === null;
             }
 
             return !!(input.validity && input.validity.badInput);
@@ -37823,6 +37839,12 @@
         }
 
         load();
+
+        // ?clashes=1: a result that counted tasks on days their person is
+        // away leads to the list itself.
+        if (params().clashes === '1') {
+            showConflicts();
+        }
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -38870,7 +38892,7 @@
         // people closed, with the reason; only the people it names are listed.
         var kept = (event && event.kept_reason) || '';
         var closed = !!event && !event.can_edit;
-        var people = peoplePicker(event ? event.people : (defaults.people || [BOOT.me.id]), (kept || closed) ? event.people : undefined);
+        var people = peoplePicker(event ? event.people : (defaults.people || [BOOT.me.id]), (kept || closed) ? event.people : undefined, event && event.left);
         var peopleRow = el('div', 'ws-plan-field');
         people.setAttribute('aria-label', t('scope_people'));
         peopleRow.appendChild(people);
