@@ -1605,7 +1605,7 @@
         body.appendChild(X.part(t('drawing3dThings'), rows));
 
         if (this.assistOffered && this.assistOffered()) {
-            body.appendChild(X.part(null, [el('button', { type: 'button', class: 'pgie-rowbtn', onclick: function () { self.assistShow('assistant'); } }, [
+            body.appendChild(X.part(null, [el('button', { type: 'button', class: 'pgie-rowbtn', onclick: function () { self.drawing3dAskScene(); } }, [
                 el('span', { text: t('drawing3dAsk') }), X.icon('bubble')
             ])]));
         }
@@ -1835,4 +1835,187 @@
         this.d3things = { search: '', group: '', page: 1, wanted: 1, serial: 0, started: false, left: false, things: [], groups: [], more: false, status: '', answers: {}, held: null, told: null, details: false, places: [],
             ghosts: null, grid: null, moreBtn: null, pick: null };
     });
+
+    // ---- the assistant's drawings ----
+
+    // The recipes and places of the drawings a line's outline names, beside
+    // it: the assistant changes a drawing by its recipe and lays words on
+    // its things. Together at most as many bytes as the server takes
+    // (WS_CANVAS_AI_RECIPES, canvas_ai_drawing3d.php).
+    var RECIPES = 96 * 1024;
+    var assistOutline = M.assistOutline, assistApply = M.assistApply;
+
+    M.assistOutline = function (doc) {
+        var out = assistOutline.apply(this, arguments), layers = byId(doc.layers), room = RECIPES, drawings = {};
+
+        (X.config().drawing3d ? out.layers : []).forEach(function (told) {
+            var d = drawing3dOn(layers[told.id]) ? layers[told.id].drawing3d : null, one = d ? { scene: d.scene, items: d.items || {}, free: d.free || {}, beside: d.beside || {} } : null;
+
+            if (one && ((room -= weight(one)) >= 0)) {
+                drawings[told.id] = one;
+            }
+        });
+
+        if (Object.keys(drawings).length) {
+            out.drawings = drawings;
+        }
+
+        return out;
+    };
+
+    // Whether a layer hides the board: a picture or a filled shape as large
+    // as it.
+    function fillsBoard(l, board) {
+        var b = M.bounds([l]);
+
+        return !!b && !l.hidden && (l.type !== 'text') && (l.fill !== 'none') && (b.x <= board.x + 1) && (b.y <= board.y + 1) && (b.x + b.w >= board.x + board.w - 1) && (b.y + b.h >= board.y + board.h - 1);
+    }
+
+    // An answer's 3D drawing as a layer: over the whole board (cover), under
+    // everything but what lies as a ground there already, or as a cut-out in
+    // the box asked for, its own shape kept.
+    function assistAdd(doc, op, request, make) {
+        var board = M.saveBox(doc), nat = op.natural, n = 0, w = Number(op.w) || 0, h = Number(op.h) || 0, k, box, r, l;
+
+        if (!drawing3dFits(doc, op.drawing3d)) {
+            return { ok: false, reason: 'noroom', did: 'add', name: '' };
+        }
+
+        if (op.cover) {
+            k = Math.max(board.w / nat[0], board.h / nat[1]);
+        } else if (w || h) {
+            k = Math.min(w ? w / nat[0] : Infinity, h ? h / nat[1] : Infinity);
+        } else {
+            k = Math.min(1, THING_SHARE * board.w / nat[0], THING_SHARE * board.h / nat[1]);
+        }
+
+        w = nat[0] * k;
+        h = nat[1] * k;
+        // A picture's sides are whole pixels: a ground of the board's shape
+        // is as large as the board.
+        w = (op.cover && (Math.abs(w - board.w) < 0.01 * board.w)) ? board.w : w;
+        h = (op.cover && (Math.abs(h - board.h) < 0.01 * board.h)) ? board.h : h;
+        box = { x: board.x + (board.w - w) / 2, y: board.y + (board.h - h) / 2, w: w, h: h };
+        ['x', 'y'].forEach(function (at) {
+            if (!op.cover && isFinite(op[at]) && (op[at] !== null) && (op[at] !== undefined)) {
+                box[at] = op[at];
+            }
+        });
+        r = assistApply(doc, Object.assign({}, op, { type: 'image', x: 0, y: 0, w: undefined, h: undefined }), request, make);
+
+        if (!r.ok) {
+            return r;
+        }
+
+        l = doc.layers[doc.layers.length - 1];
+        delete l.fileId;
+        Object.assign(l, box, { drawing3d: M.clone(op.drawing3d) });
+
+        if (op.title) {
+            l.fileName = l.alt = op.title;
+        }
+
+        if (op.cover) {
+            doc.layers.pop();
+
+            while ((n < doc.layers.length) && fillsBoard(doc.layers[n], board)) {
+                n++;
+            }
+
+            doc.layers.splice(n, 0, l);
+        }
+
+        return Object.assign(r, { name: (make && make.name) ? make.name(l) : r.name, layer: l.id });
+    }
+
+    // A text or a picture laid on a thing of a drawing: fitted there, a text
+    // in the ink that reads on it unless a colour was asked for.
+    function assistOn(doc, op, request, make) {
+        var on = op.on, id = on.layer || (((make && make.drawn) || {})[on.id] || ''), drawing = byId(doc.layers)[id], p = drawing ? drawing3dPlace(drawing, on.item, on.n) : null, r, l;
+
+        if (!p) {
+            return { ok: false, reason: drawing ? 'noplace' : 'gone', did: 'add', name: drawing ? ((make && make.name) ? make.name(drawing) : '') : String(on.item) };
+        }
+
+        r = assistApply(doc, Object.assign({}, op, { on: undefined }), request, make);
+
+        if (!r.ok) {
+            return r;
+        }
+
+        l = doc.layers[doc.layers.length - 1];
+        l.att = id;
+        l.on = { layer: id, item: on.item, n: on.n || 0, fit: true };
+
+        if (l.type === 'text') {
+            ['bg', 'bgGrad', 'arc'].forEach(function (key) {
+                if (op[key] === undefined) {
+                    delete l[key];
+                }
+            });
+            l.align = op.align || 'center';
+            l.color = (!op.color && /^#[0-9a-f]{6}$/i.test(p.ink)) ? p.ink : l.color;
+
+            if (op.size > 0) {
+                l.on.size = op.size;
+            }
+        }
+
+        if (!drawing3dLay(l, p, make && make.layout)) {
+            doc.layers.pop();
+
+            return { ok: false, reason: 'nofit', did: 'add', name: r.name };
+        }
+
+        return r;
+    }
+
+    M.assistApply = function (doc, op, request, make) {
+        var adds = !!op && (op.op === 'add');
+
+        if (adds && (op.type === 'drawing3d')) {
+            return (op.src && op.drawing3d && Array.isArray(op.natural)) ? assistAdd(doc, op, request, make) : { ok: false, reason: 'nofit', did: 'add', name: '' };
+        }
+
+        return (adds && op.on) ? assistOn(doc, op, request, make) : assistApply(doc, op, request, make);
+    };
+
+    // The draft's pixels read before the answer's steps run: a promise of a
+    // copy of the step, marked failed when they did not come.
+    Editor.prototype.assistDrawing = function (op) {
+        var self = this, copy = M.clone(op);
+
+        return pixels(this, { id: op.drawing3d.id, field: op.drawing3d }).then(function (made) {
+            return self.picture(made.src).then(function (img) {
+                copy.src = made.src;
+                copy.title = made.name;
+                copy.natural = (img && img.naturalWidth && img.naturalHeight) ? [img.naturalWidth, img.naturalHeight] : op.natural;
+
+                return copy;
+            });
+        }).catch(function () {
+            copy.drawingFailed = true;
+
+            return copy;
+        });
+    };
+
+    // The drawings an answer laid are left at once: their full sizes.
+    Editor.prototype.assistDrawn = function (ids) {
+        var self = this;
+
+        drawing3dLayers(this.doc).filter(function (l) { return ids.indexOf(l.id) >= 0; }).forEach(function (l) { self.drawing3dFinal(l); });
+    };
+
+    // "Ask the assistant for a scene": the tab, its field begun with words
+    // the person finishes. What stood there stays.
+    Editor.prototype.drawing3dAskScene = function () {
+        this.assistShow('assistant');
+
+        if (this.assistTalk && this.assistTalk.begin) {
+            this.assistTalk.begin(t('drawing3dAskWords'));
+        } else {
+            this.assistBegin = t('drawing3dAskWords');
+        }
+    };
 }(window.PgImageEditor.parts));

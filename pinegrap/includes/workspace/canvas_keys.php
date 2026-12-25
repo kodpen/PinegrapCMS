@@ -1193,7 +1193,7 @@ function ws_canvas_attach_keep($before, $doc)
     $any = false;
 
     foreach ($layers as $layer) {
-        $any = $any || (ws_canvas_attach_of($layer) !== '');
+        $any = $any || (ws_canvas_attach_of($layer) !== '') || !empty($layer['on']);
     }
 
     if (!$any) {
@@ -1205,6 +1205,21 @@ function ws_canvas_attach_keep($before, $doc)
     // Another scene's layers are no earlier state of these, even where a
     // copied scene shares their ids: after a scene switch nothing is carried.
     $same = (($before['scene'] ?? null) === ($doc['scene'] ?? null));
+    $tied = array();
+
+    // What is laid on a thing of a 3D drawing goes with its place, never with
+    // the drawing's box (the editor's M.attachKeep()).
+    if ($same && array_filter(array_column($layers, 'on'))) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
+        $layers = ws_canvas_drawing_words_keep((array) ($before['layers'] ?? array()), $layers);
+
+        foreach ($layers as $i => $layer) {
+            if (!empty($layer['on'])) {
+                $tied[$i] = $layer['att'];
+                unset($layers[$i]['att']);
+            }
+        }
+    }
 
     foreach (($same && isset($before['layers']) && is_array($before['layers'])) ? $before['layers'] : array() as $layer) {
         if (is_array($layer) && isset($layer['id'])) {
@@ -1250,6 +1265,10 @@ function ws_canvas_attach_keep($before, $doc)
             $moved[$id] = $m;
             $more = true;
         }
+    }
+
+    foreach ($tied as $i => $att) {
+        $layers[$i]['att'] = $att;
     }
 
     $doc['layers'] = $layers;

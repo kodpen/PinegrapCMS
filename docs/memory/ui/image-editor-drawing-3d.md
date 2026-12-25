@@ -24,7 +24,7 @@ module: drawing_3d_layer
 
 ## What keeps the recipe, what drops it?
 - `Editor.prototype.change` compares before and after (`M.drawing3dKeep()`): other pixels under the same drawing id drop it. Move, size, turn, looks, crop, copy keep it. On the server a template filled with another picture drops it.
-- Known fields: `pg_image_draw_known()`, the slide's `SLIDE_COMMON`; the assistant's outline tells `drawing3d: true`, written "[3D drawing]".
+- Known fields: `pg_image_draw_known()`, the slide's `SLIDE_COMMON`; the assistant's outline tells `drawing3d: true`, written "[3D drawing]", with the recipes beside it (`assistant-canvas-3d-drawings.md`).
 
 ## What does the server do?
 - `pg_drawing_3d_settle($doc, $keep, $seconds)` over every scene, one file a recipe. With a session open it takes only what is ready at once. Called by `ws_canvas_drawings_settle()` before the server draws an agent's canvas and when a channel's canvas is saved into Files; a talk's piece does not call it yet.
