@@ -16,7 +16,7 @@ module: catalog_reach
 
 ## Which doors ask?
 - One rule, `pg_catalog_group_closed()` and `pg_catalog_closed_products()` in `includes/fn/catalog_reach.php`, loaded by each door where it is needed, never by `functions.php`.
-- The Catalog listing's group address, its lists and RSS, the product view, the classic catalog and product pages (each answers with its own 404), every way into the cart, the wish list, recommendations, the stock notice, the shop's search, a collection's product fields, the share picture, the visitor's `get_product`. A short link leads to the address, which answers.
+- Every place where a visitor names a product or a group asks; find them by the function's callers. A page answers with its own 404.
 - What the shop itself puts before the visitor is not asked again, only a product the visitor names.
 - Lines already in a cart, a reorder and old orders stay. A page draws the group chosen for it whole.
 - A background pass (`pg_seo_rendering()`) that names a product to a classic product page draws it, for the site's own scores.
