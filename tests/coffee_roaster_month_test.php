@@ -24,6 +24,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/money.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/order_profit.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/profitability.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_insights.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscriptions_account.php');
 
 function coffee_roaster_test_lines()
 {
@@ -105,4 +106,18 @@ function test_coffee_roaster_an_order_whose_charge_holds_tax_is_worked_out_again
 	pg_assert_same(array(true, false, true, true), array_column(erp_order_profit_with_charge_tax($orders, true), 'has_charge_tax'));
 	pg_assert_same(array(false, false, false, false), array_column(erp_order_profit_with_charge_tax($orders, false), 'has_charge_tax'), 'charges without tax');
 	pg_assert_same(2, substr_count(pg_test_function_source('erp_order_profit_run'), 'erp_order_profit_with_charge_tax('));
+}
+
+function test_coffee_roaster_a_box_ordered_again_says_the_subscription_goes_on()
+{
+	pg_assert_same(array(), pg_subscription_second_notices(array()));
+	pg_assert_same(array('You already have a subscription to Huila & more. This order starts a second one beside it.'),
+		pg_subscription_second_notices(array('Huila & more', 'Huila & more', '')), 'each product once, plain text');
+
+	$source = pg_test_function_source('pg_subscription_running_names');
+	pg_assert_contains("IN ('active', 'past_due', 'paused')", $source, 'one that was cancelled or ended charges nothing more');
+	pg_assert_contains('p.recurring = 1', $source, 'a product sold once now starts none');
+
+	$reorder = (string) file_get_contents(PG_FUNCTIONS_DIR . '/order_history_reorder.php');
+	pg_assert_contains('pg_subscription_second_notices(pg_subscription_running_names(', $reorder);
 }

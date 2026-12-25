@@ -259,6 +259,10 @@ $reorder_notices = array_merge($reorder_notices, pg_order_reorder_price_notices(
     return $line['old_price'] !== null;
 })));
 
+foreach (pg_subscription_second_notices(pg_subscription_running_names((int) $user_id, array_column($added_lines, 'product_id'))) as $subscription_notice) {
+    $reorder_notices[] = h($subscription_notice);
+}
+
 $_SESSION['ecommerce']['last_reorder'] = array('from' => $old_order_id, 'cart' => (int) $new_order_id, 'at' => time());
 
 foreach (pg_order_reorder_forms_notices(
