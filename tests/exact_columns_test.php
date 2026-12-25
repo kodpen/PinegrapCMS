@@ -267,3 +267,17 @@ function test_iyzipay_state_time_has_one_shape()
 	pg_assert_true(($guard !== false) && ($delete !== false) && ($modify !== false), 'the step is there');
 	pg_assert_true(($guard < $delete) && ($delete < $modify), 'only a column that takes NULL loses rows, before it is changed');
 }
+
+// Every server stores "TEXT NOT NULL" alike; a literal default is kept by
+// MariaDB, dropped by MySQL and refused by MySQL in strict mode.
+function test_text_columns_as_new_have_no_default()
+{
+	$baseline = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/install/baseline.sql');
+	pg_assert_same(0, preg_match_all("/^  `\w+` (?:tiny|medium|long)?text\b[^,\n]* DEFAULT '/m", $baseline), 'no TEXT column of the baseline has a literal default');
+	pg_assert_true(strpos($baseline, "  `product_image_code_template` text NOT NULL,\n") !== false);
+
+	$step = (string) strstr((string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php'), 'function upgrade_2026_11_0_text_columns_as_new()');
+	$update = strpos($step, "= '' WHERE ");
+	$modify = strpos($step, 'install_modify_column(');
+	pg_assert_true(($update !== false) && ($modify !== false) && ($update < $modify), 'a NULL value is emptied before the column refuses it');
+}

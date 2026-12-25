@@ -10,6 +10,8 @@
  *         php tools/check_exact_columns.php old-backup <folder>
  *         php tools/check_exact_columns.php earlier-site <file>
  *         php tools/check_exact_columns.php updated <file>
+ *         php tools/check_exact_columns.php shape <file>
+ *         php tools/check_exact_columns.php same-shape <file>
  *
  * check reads the database data/config.php names and fails on a text column
  * with another collation than pg_exact_columns() gives it, or
@@ -25,10 +27,14 @@
  * database one that was installed before the installer kept these columns: each
  * table of the list widened as a whole, one column with a character outside
  * ASCII, iyzipay_3ds_state.created_at taking NULL, with a row that has none,
- * and config.version at the version before the newest. updated is run
+ * two text columns in their older shape, and config.version at the version before the newest. updated is run
  * after the upgrade: every table must have the shape of <file> again, but for
  * that one column, whose value and one line in the Site Log must be there.
  * Neither is ever run on a site.
+ *
+ * shape writes the shape of every table to <file>; same-shape fails on a table,
+ * column, key or option that differs from it, the order of the lines left
+ * aside. Both only read.
  *
  * Exit:   0 when all is right, 1 otherwise.
  *
@@ -46,8 +52,8 @@ $mode = isset($argv[1]) ? $argv[1] : '';
 $folder = isset($argv[2]) ? $argv[2] : '';
 
 if (($mode !== 'check') && (($mode !== 'old-backup') || (preg_match('/^[a-z0-9_]+$/', $folder) !== 1))
-	&& (!in_array($mode, array('earlier-site', 'updated'), true) || ($folder === ''))) {
-	fwrite(STDERR, "Usage: php tools/check_exact_columns.php check | old-backup <folder> | earlier-site <file> | updated <file>\n");
+	&& (!in_array($mode, array('earlier-site', 'updated', 'shape', 'same-shape'), true) || ($folder === ''))) {
+	fwrite(STDERR, "Usage: php tools/check_exact_columns.php check | old-backup <folder> | earlier-site <file> | updated <file> | shape <file> | same-shape <file>\n");
 	exit(1);
 }
 
@@ -122,6 +128,50 @@ function check_exact_columns_shape()
 	return $shape;
 }
 
+// What two shapes do not have in common, a line each.
+function check_exact_columns_differences(array $wanted, array $now)
+{
+	$found = array();
+	$lines = function ($create) {
+		$lines = array();
+
+		foreach (explode("\n", $create) as $line) {
+			// a partition a month that has visitors: its data, not its shape
+			if (preg_match('/^\s*\(?PARTITION `?p\w+`? VALUES LESS THAN/', $line) === 1) {
+				continue;
+			}
+
+			$line = rtrim(trim($line), ',');
+
+			// MySQL 8 names the table's own character set and collation only
+			// where a statement did; the table's line carries both
+			if (strpos($line, '`') === 0) {
+				$line = preg_replace('/ CHARACTER SET (\w+)(?= COLLATE \1_)/', '', $line, 1);
+				$line = preg_replace('/ COLLATE utf8mb4_unicode_ci\b/', '', $line, 1);
+			}
+
+			$lines[] = $line;
+		}
+
+		return $lines;
+	};
+
+	foreach ($wanted + $now as $table => $unused) {
+		$a = isset($wanted[$table]) ? $lines($wanted[$table]) : array();
+		$b = isset($now[$table]) ? $lines($now[$table]) : array();
+
+		foreach (array_diff($a, $b) as $line) {
+			$found[] = "$table lacks: $line";
+		}
+
+		foreach (array_diff($b, $a) as $line) {
+			$found[] = "$table has: $line";
+		}
+	}
+
+	return $found;
+}
+
 // Two texts of ASCII characters that are equal under a collation of the list
 // are equal under utf8mb4_unicode_ci: a column that gets its own comparison
 // back can only tell more values apart, so no unique key refuses a row.
@@ -157,6 +207,26 @@ function check_exact_columns_only_finer()
 	return $found;
 }
 
+if ($mode === 'shape') {
+	$shape = check_exact_columns_shape();
+	file_put_contents($file, json_encode($shape));
+	echo count($shape) . " tables.\n";
+	exit(0);
+}
+
+if ($mode === 'same-shape') {
+	$now = check_exact_columns_shape();
+	$wrong = check_exact_columns_differences((array) json_decode((string) file_get_contents($file), true), $now);
+
+	if ($wrong) {
+		fwrite(STDERR, implode("\n", $wrong) . "\n");
+		exit(1);
+	}
+
+	echo count($now) . " tables have the same shape.\n";
+	exit(0);
+}
+
 if ($mode === 'earlier-site') {
 
 	file_put_contents($file, json_encode(check_exact_columns_shape()));
@@ -181,6 +251,11 @@ if ($mode === 'earlier-site') {
 	db("INSERT INTO iyzipay_3ds_state (conversation_id, order_id, subtotal_cents) VALUES ('check-none', 0, 0), ('check-dated', 0, 0)");
 	db("UPDATE iyzipay_3ds_state SET created_at = NULL WHERE conversation_id = 'check-none'");
 	db("UPDATE iyzipay_3ds_state SET created_at = '2026-01-02 03:04:05' WHERE conversation_id = 'check-dated'");
+
+	// the shapes older releases gave two text columns
+	db("ALTER TABLE key_codes MODIFY notes MEDIUMTEXT NOT NULL");
+	db("ALTER TABLE config MODIFY product_image_code_template TEXT NULL");
+	db("UPDATE config SET product_image_code_template = NULL");
 	db("UPDATE config SET version = '" . e($before) . "'");
 
 	echo "The database is one installed earlier, at $before.\n";
@@ -204,18 +279,7 @@ if ($mode === 'updated') {
 		${$name}['page_click_daily'] = preg_replace($area, '  `area`', ${$name}['page_click_daily']);
 	}
 
-	foreach ($wanted + $now as $table => $unused) {
-		$a = isset($wanted[$table]) ? explode("\n", $wanted[$table]) : array();
-		$b = isset($now[$table]) ? explode("\n", $now[$table]) : array();
-
-		foreach (array_diff($a, $b) as $line) {
-			$wrong[] = "$table lacks: " . trim($line);
-		}
-
-		foreach (array_diff($b, $a) as $line) {
-			$wrong[] = "$table has: " . trim($line);
-		}
-	}
+	$wrong = array_merge($wrong, check_exact_columns_differences($wanted, $now));
 
 	// the row without a time is gone, the other keeps its time through an update
 	db("UPDATE iyzipay_3ds_state SET payment_id = 'check' WHERE conversation_id = 'check-dated'");

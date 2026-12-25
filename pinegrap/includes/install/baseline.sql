@@ -1069,7 +1069,7 @@ CREATE TABLE `config` (
   `ecommerce_iyzipay_installment` enum('1','2','3','6','9','12') NOT NULL DEFAULT '1',
   `ecommerce_iyzipay_threeds` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `time_format` enum('twelve_hours','twenty_four_hours') NOT NULL DEFAULT 'twelve_hours',
-  `product_image_code_template` text NOT NULL DEFAULT '',
+  `product_image_code_template` text NOT NULL,
   `custom_css` text NOT NULL,
   `strutured_data` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `advanced_visual_effects` int(10) unsigned NOT NULL DEFAULT 1,

@@ -13583,6 +13583,7 @@ function upgrade_2026_11_0_form_gives_waiting() {
 function upgrade_2026_11_0_exact_columns_put_back() {
 
 	upgrade_2026_11_0_iyzipay_state_time();
+	upgrade_2026_11_0_text_columns_as_new();
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/exact_columns.php');
 
@@ -13733,5 +13734,64 @@ function upgrade_2026_11_0_iyzipay_state_time() {
 	}
 
 	install_modify_column('iyzipay_3ds_state', 'created_at', "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP");
+
+}
+
+// Two text columns that an older site has in another shape than a new one
+// (part of 11.0.NNN): key_codes.notes as MEDIUMTEXT, and
+// config.product_image_code_template as TEXT that takes NULL or, on MariaDB,
+// has a literal default. MySQL keeps no literal default on a TEXT column and
+// refuses one in strict mode, so NOT NULL without a default is the one shape
+// every server holds. The type is only ever widened.
+function upgrade_2026_11_0_text_columns_as_new() {
+
+	foreach (array('key_codes' => array('notes', 'longtext'), 'config' => array('product_image_code_template', 'text')) as $table => $shape) {
+
+		list($name, $type) = $shape;
+
+		$column = install_column_info($table, $name);
+
+		if (!$column) {
+
+			install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => $table . '.' . $name)));
+
+			continue;
+
+		}
+
+		$type_now = strtolower((string) $column['Type']);
+
+		// a site's own larger type stays
+		if (in_array($type_now, array('mediumtext', 'longtext'), true)) {
+
+			$type = (($type_now === 'longtext') || ($type === 'longtext')) ? 'longtext' : 'mediumtext';
+
+		}
+
+		$takes_null = (strtoupper((string) $column['Null']) === 'YES');
+
+		if (!$takes_null && ($type_now === $type) && ($column['Default'] === null)) {
+
+			install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => $table . '.' . $name . ' (' . $type . ')')));
+
+			continue;
+
+		}
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'The upgrade goes on with {var:1} in the next pass', 'vars' => $table)));
+
+		}
+
+		if ($takes_null) {
+
+			db("UPDATE " . install_quote_name($table) . " SET " . install_quote_name($name) . " = '' WHERE " . install_quote_name($name) . " IS NULL");
+
+		}
+
+		install_modify_column($table, $name, strtoupper($type) . " CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL");
+
+	}
 
 }
