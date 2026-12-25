@@ -67,16 +67,16 @@ function test_page_form_reads_do_not_grow_with_the_rows()
 			return;
 		}
 
-		foreach (array('new' => 3, 'page' => 3, 'refused' => 3, 'groups' => 1, 'one_group_list' => 1) as $part => $reads) {
+		foreach (array('new' => 3, 'page' => 3, 'refused' => 3, 'groups' => ($role < 3) ? 1 : 2, 'one_group_list' => ($role < 3) ? 1 : 2) as $part => $reads) {
 			pg_assert_same(array($reads, $reads), array($few[$part]['reads'], $many[$part]['reads']), 'role ' . $role . ', ' . $part . ': no read a row');
 		}
 
-		// A user's right is asked at most once a calendar and once a group,
-		// not once for each list.
-		$asked = ($role < 3) ? 0 : 60;
+		// A user's right is asked at most once a calendar, not once for each of
+		// the two lists; the groups' rights are one read.
+		pg_assert_true($many['page']['rights'] <= (($role < 3) ? 0 : 60), 'role ' . $role . ': the rights on calendars');
 
-		foreach (array('page', 'groups', 'one_group_list') as $part) {
-			pg_assert_true($many[$part]['rights'] <= $asked, 'role ' . $role . ', ' . $part . ': the rights asked');
+		foreach (array('groups', 'one_group_list') as $part) {
+			pg_assert_same(($role < 3) ? 0 : 1, $many[$part]['rights'], 'role ' . $role . ', ' . $part . ': the rights on groups');
 		}
 	}
 }
@@ -119,6 +119,8 @@ function test_page_form_group_lists_follow_the_rights()
 
 			return;
 		}
+
+		pg_assert_same($run['group_rule'], $offered, 'role ' . $role . ': the groups validate_contact_group_access() opens');
 
 		// Group 3 is not the user's: only the list that has it chosen offers it.
 		$with_3 = ($role < 3) ? $offered : array(2, 3, 4, 6, 8);

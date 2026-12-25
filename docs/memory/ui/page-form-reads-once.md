@@ -7,7 +7,7 @@ module: forms
 ## What does the page form read for calendars and contact groups?
 - `pg_page_form_type_fields()` (`includes/forms/page_form.php`) prints the settings of every page type, the others hidden, so Create Page, the page properties and the designer's page type pane draw the calendar boxes and three contact group lists for any page.
 - `pg_page_form_calendar_check_boxes()` reads the calendars once and what the page shows once for each of the two calendar page types.
-- `pg_contact_group_choices()` (`includes/fn/forms.php`) reads the groups with each one's right once; `select_contact_group()` takes them as its third argument. A form with several group lists reads them once and hands them over; a single list calls it as before.
+- `pg_contact_group_choices()` (`includes/fn/forms.php`) reads the groups once and a User's own through `pg_contact_form_groups()` (`includes/forms/contact_form.php`, loaded for a User only); `select_contact_group()` takes them as its third argument. A form with several group lists reads them once and hands them over; a single list calls it as before.
 - A group chosen now stays in its own list though the user has no right to it.
 
 ## What did it cost before?
@@ -16,14 +16,14 @@ module: forms
 | Screen | Before | Now |
 |---|---|---|
 | Create Page, administrator | 188 | 66 |
-| Create Page, User | 434 | 190 |
+| Create Page, User | 434 | 131 |
 | Page properties, standard page, administrator | 203 | 81 |
-| Page properties, standard page, User | 469 | 225 |
+| Page properties, standard page, User | 469 | 167 |
 
-- With one of each: 68, 74, 83 and 109 before; 67, 70, 81 and 105 now.
+- With one of each: 68, 74, 84 and 109 before; 66, 71, 81 and 106 now.
 
 ## What still grows with the rows?
-- A User's rights: `validate_calendar_access()` and `validate_contact_group_access()` (`includes/fn/auth.php`) are a query each, now once a calendar and once a group. A calendar page asks again for the calendars it shows (`pg_page_form_type_groups()`).
-- An administrator's count does not grow.
+- A User's right on calendars: `validate_calendar_access()` (`includes/fn/auth.php`) is a query a calendar, now one for the two lists together. A calendar page asks again for the calendars it shows (`pg_page_form_type_groups()`).
+- Nothing else: an administrator's count does not grow, and neither do the groups for a User.
 
-Tests: `tests/page_form_reads_test.php`. Related: docs/memory/ui/page-form-refused-save.md, docs/memory/ui/page-shared-form.md
+Tests: `tests/page_form_reads_test.php`. Related: docs/memory/ui/edit-contact-query-count.md, docs/memory/ui/page-form-refused-save.md, docs/memory/ui/page-shared-form.md

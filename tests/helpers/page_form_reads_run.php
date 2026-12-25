@@ -47,6 +47,9 @@ function db_q($sql, $params = array())
 }
 
 function read_all($sql) { return db_q($sql); }
+function db_items($sql) { return iterator_to_array(db_q($sql)); }
+function db_values($sql) { return array_map(function ($row) { return reset($row); }, db_items($sql)); }
+function pg_contact_form_kind_column() { return "'static' AS kind"; }
 function next_row($rows) { $row = $rows->current(); $rows->next(); return $row; }
 function h($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
 function lang($text) { return $text; }
@@ -54,6 +57,7 @@ function output_error($message) { exit($message); }
 
 foreach (array(
 	'includes/fn/auth.php' => array('validate_contact_group_access', 'validate_calendar_access'),
+	'includes/forms/contact_form.php' => array('pg_contact_form_groups'),
 	'includes/fn/forms.php' => array('pg_contact_group_choices', 'select_contact_group'),
 	'includes/forms/page_form.php' => array('pg_page_form_calendar_check_boxes', 'pg_page_form_redraw_box'),
 ) as $pg_page_reads_file => $pg_page_reads_names) {
@@ -65,15 +69,15 @@ foreach (array(
 		}
 
 		eval(str_replace(
-			array('mysqli_query(db::$con, ', 'mysqli_fetch_assoc(', 'mysqli_num_rows('),
-			array('read_all(', 'next_row(', 'count('),
+			array("require_once(PG_FUNCTIONS_DIR . '/includes/forms/contact_form.php');", 'mysqli_query(db::$con, ', 'mysqli_fetch_assoc(', 'mysqli_num_rows('),
+			array('', 'read_all(', 'next_row(', 'count('),
 			$pg_page_reads_found[0]));
 	}
 }
 
 foreach (array(
 	'calendars (id INT, name TEXT)',
-	'contact_groups (id INT, name TEXT)',
+	'contact_groups (id INT, name TEXT, email_subscription INT)',
 	'users_calendars_xref (user_id INT, calendar_id INT)',
 	'users_contact_groups_xref (user_id INT, contact_group_id INT)',
 	'calendar_views_calendars_xref (page_id INT, calendar_id INT)',
@@ -88,7 +92,7 @@ for ($pg_page_reads_at = 1; $pg_page_reads_at <= (int) $argv[1]; $pg_page_reads_
 	$pg_page_reads_name = sprintf("'N%03d <b>'", $pg_page_reads_at);
 	$pg_page_reads_user = ($pg_page_reads_at % 2 === 0) ? 5 : 6;
 	$pg_page_reads_db->exec("INSERT INTO calendars VALUES ($pg_page_reads_at, $pg_page_reads_name)");
-	$pg_page_reads_db->exec("INSERT INTO contact_groups VALUES ($pg_page_reads_at, $pg_page_reads_name)");
+	$pg_page_reads_db->exec("INSERT INTO contact_groups VALUES ($pg_page_reads_at, $pg_page_reads_name, 0)");
 	$pg_page_reads_db->exec("INSERT INTO users_calendars_xref VALUES ($pg_page_reads_user, $pg_page_reads_at)");
 	$pg_page_reads_db->exec("INSERT INTO users_contact_groups_xref VALUES ($pg_page_reads_user, $pg_page_reads_at)");
 }
@@ -126,5 +130,6 @@ echo json_encode(array(
 		);
 	}),
 	'one_group_list' => pg_page_reads_counted(function () use ($pg_page_reads_person) { return select_contact_group('3', $pg_page_reads_person); }),
+	'group_rule' => array_values(array_filter(range(1, (int) $argv[1]), function ($id) use ($pg_page_reads_person) { return validate_contact_group_access($pg_page_reads_person, $id); })),
 	'every_group' => pg_page_reads_counted(function () { return select_contact_group('3'); }),
 ));
