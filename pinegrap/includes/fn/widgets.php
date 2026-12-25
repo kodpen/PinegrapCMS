@@ -10811,7 +10811,11 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         '__order_no'         => h((string)$order['order_number']),
         '__order_date'       => h($order_date),
         '__order_status'     => h((string)$order['status']),
-        '__order_total'      => $fmt_money((int)$order['total']),
+        '__order_total'      => pg_order_total_with_charged(
+            $fmt_money((int)$order['total']),
+            pg_order_money($order_charged, (int)$order['total']),
+            !$order_own_currency && pg_order_display_converts()
+        ),
         '__shipping_address' => h($shipping_address),
         '__not_found_message'        => '',
 

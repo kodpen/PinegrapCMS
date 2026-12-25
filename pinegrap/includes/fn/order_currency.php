@@ -1441,6 +1441,20 @@ function pg_order_display_converts()
 }
 
 /**
+ * An order's total as the order view widget prints it: the converted figure
+ * moves with today's rate, so the amount charged stands beside it. Pure.
+ *
+ * @param string $shown     the total in the visitor's currency
+ * @param string $charged   the total in the order's currency
+ * @param bool   $converts  whether the page converts its amounts
+ * @return string plain text the caller escapes
+ */
+function pg_order_total_with_charged($shown, $charged, $converts)
+{
+    return $converts ? $shown . ' (' . $charged . ')' : $shown;
+}
+
+/**
  * Whether the fill gives an order read from the table its charged currency:
  * a marketplace order still without one whose currency code is another
  * currency than the base. Pure.
