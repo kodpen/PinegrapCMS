@@ -631,7 +631,7 @@ function ws_talk_canvas_text($outline)
             . $layer['box'][0] . ', ' . $layer['box'][1] . ', ' . $layer['box'][2] . ' x ' . $layer['box'][3];
         $line .= empty($layer['locked']) ? '' : ' · [locked]';
         $line .= empty($layer['hidden']) ? '' : ' · [hidden]';
-        $line .= empty($layer['drawing3d']) ? '' : ' · [3D drawing]';
+        $line .= empty($layer['drawing3d']) ? '' : ' · [3D drawing]' . ws_talk_canvas_drawing_line($outline['drawings'][$layer['id']] ?? null);
         $line .= ($layer['fill'] !== '') ? ' · ' . $layer['fill'] : '';
         $line .= ($layer['text'] !== '') ? ' · "' . $layer['text'] . '"' : '';
         $lines[] = $line;
@@ -646,6 +646,25 @@ function ws_talk_canvas_text($outline)
     }
 
     return implode("\n", array_merge($lines, ws_talk_canvas_notes_places($outline)));
+}
+
+/**
+ * A 3D drawing's things and free sides beside its layer in the outline; ''
+ * where they are not known.
+ *
+ * @param array|null $drawing the work file's: scene, items, free, beside
+ * @return string
+ */
+function ws_talk_canvas_drawing_line($drawing)
+{
+    if (!is_array($drawing)) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
+    $line = ws_canvas_design3d_line($drawing);
+
+    return ($line !== '') ? ' (its things in percent of it: ' . $line . ')' : '';
 }
 
 /**
@@ -665,10 +684,15 @@ function ws_talk_canvas_text($outline)
 function ws_talk_canvas_parts($row, $claude = false)
 {
     $outline = ws_talk_canvas_told_of($row);
+
+    if (is_array($outline)) {
+        $outline += array('drawings' => (array) (ws_talk_canvas_asked((int) ($row['id'] ?? 0))['drawings'] ?? array()));
+    }
+
     $text = ws_talk_canvas_text($outline);
 
     if ($text === '') {
-        return array();
+        return $claude ? ws_talk_canvas_design_parts($row) : array();
     }
 
     // Pinegrap AI is shown the line's picture with its first turn
@@ -709,7 +733,21 @@ function ws_talk_canvas_drawing_parts($row)
 }
 
 /**
- * Why no 3D drawing can be made, for a request from an open canvas that
+ * What Claude is told of 3D drawings for a design of its talk
+ * (canvas_ai_design3d.php); nothing while 3D is not offered.
+ *
+ * @param array $row the request
+ * @return string[]
+ */
+function ws_talk_canvas_design_parts($row)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
+
+    return ws_canvas_design3d_brief((int) ($row['id'] ?? 0));
+}
+
+/**
+ * Why no 3D drawing can be made, for a request of a talk or a channel that
  * names one (canvas_ai_drawing3d.php).
  *
  * @param array  $row   the request
@@ -718,7 +756,7 @@ function ws_talk_canvas_drawing_parts($row)
  */
 function ws_talk_canvas_no_drawing($row, $words)
 {
-    if (!ws_talk_canvas_asked((int) ($row['id'] ?? 0))) {
+    if (!in_array(ws_assistant_window_of($row), array('talk', 'canvas', 'channel'), true)) {
         return array();
     }
 

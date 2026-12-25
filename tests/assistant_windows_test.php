@@ -33,7 +33,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/designer_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_parity_claude.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_windows.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 /**
@@ -51,7 +51,7 @@ function assistant_windows_load()
 		'ws_report_ai_offered', 'ws_canvas_ai_offered', 'ws_page_ai_offered', 'pg_design_ai_tools_allowed', 'ws_flow_ai_offered', 'ws_scheduled_draft_ai_offered',
 		'ws_ai_channel_of_request', 'ws_ai_channel_tools', 'ws_ai_allowance_offered', 'ws_ai_allowance_tools', 'ws_ai_feedback_tools',
 		'ws_ai_own_plans_offered', 'ws_ai_own_plans_tools', 'ws_ai_screen_offered', 'ws_ai_screen_tools', 'ws_ai_request_channel',
-		'ws_assistant_window_of', 'ws_ai_tool_run', 'ws_canvas_ai_drawing_tools');
+		'ws_assistant_window_of', 'ws_ai_tool_run', 'ws_canvas_ai_drawing_tools', 'ws_canvas_design3d_tools');
 
 	$answers = array(
 		'ws_channel'                   => 'return $GLOBALS["awt_channels"][(int) func_get_arg(0)] ?? null;',
