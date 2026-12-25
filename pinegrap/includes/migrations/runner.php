@@ -2007,7 +2007,8 @@ function install_count_label($count) {
 }
 
 // Whether the user the site connects with may change the schema. SHOW GRANTS answers for
-// the current user; ALL PRIVILEGES on everything or on this database is the usual case.
+// the current user; ALL PRIVILEGES on everything or on this database is the usual case,
+// on a name pattern (`shop\_%`) what phpMyAdmin gives (includes/fn/install_grants.php).
 // Returns array('state' => ok|warning|unknown, 'missing' => array()).
 function install_check_grants() {
 
@@ -2029,97 +2030,32 @@ function install_check_grants() {
 
 	}
 
-	$required = array('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'DROP', 'ALTER', 'INDEX');
+	// How the server compares the database name of a grant.
+	$settings = array('lower_case_table_names' => '0', 'partial_revokes' => 'OFF');
 
-	$found = array();
+	try {
 
-	$through_role = false;
+		foreach (db_items("SHOW VARIABLES WHERE Variable_name IN ('lower_case_table_names', 'partial_revokes')") as $setting) {
 
-	$database = defined('DB_DATABASE') ? DB_DATABASE : '';
-
-	foreach ($rows as $row) {
-
-		$row = (string) $row;
-
-		// GRANT `role`@`%` TO `user`@`host`: the privileges live in the role
-		if (preg_match('/^GRANT\s+`[^`]*`@`[^`]*`(\s*,\s*`[^`]*`@`[^`]*`)*\s+TO\s/i', $row)) {
-
-			$through_role = true;
-
-			continue;
+			$settings[strtolower($setting['Variable_name'])] = (string) $setting['Value'];
 
 		}
 
-		if (!preg_match('/^GRANT\s+(.+?)\s+ON\s+(.+?)\s+TO\s/i', $row, $match)) {
+	} catch (Throwable $e) {
 
-			continue;
-
-		}
-
-		$privileges = strtoupper($match[1]);
-
-		$scope = trim($match[2]);
-
-		// the scope is *.*, `db`.* or `db`.`table`; underscores in the name come back escaped
-		$scope_database = '';
-
-		if ($scope == '*.*') {
-
-			$scope_database = '*';
-
-		} elseif (preg_match('/^`?([^`]+)`?\.\*$/', $scope, $scope_match)) {
-
-			$scope_database = str_replace('\\', '', $scope_match[1]);
-
-		}
-
-		if (($scope_database != '*') && (strcasecmp($scope_database, $database) != 0)) {
-
-			continue;
-
-		}
-
-		if (strpos($privileges, 'ALL PRIVILEGES') !== false) {
-
-			return array('state' => 'ok', 'missing' => array());
-
-		}
-
-		foreach (preg_split('/\s*,\s*/', $privileges) as $privilege) {
-
-			$privilege = trim(preg_replace('/\s*\(.*$/', '', $privilege));
-
-			$found[$privilege] = true;
-
-		}
+		// a server that does not tell is read as one with its defaults
 
 	}
 
-	$missing = array();
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_grants.php');
 
-	foreach ($required as $privilege) {
-
-		if (!isset($found[$privilege])) {
-
-			$missing[] = $privilege;
-
-		}
-
-	}
-
-	if (count($missing) == 0) {
-
-		return array('state' => 'ok', 'missing' => array());
-
-	}
-
-	if ($through_role) {
-
-		return array('state' => 'unknown', 'missing' => $missing);
-
-	}
-
-	return array('state' => 'warning', 'missing' => $missing);
+	return pg_install_grants_state(
+		$rows,
+		defined('DB_DATABASE') ? DB_DATABASE : '',
+		array('SELECT', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'DROP', 'ALTER', 'INDEX'),
+		((int) $settings['lower_case_table_names'] !== 0),
+		(strtoupper($settings['partial_revokes']) === 'ON')
+	);
 
 }
 

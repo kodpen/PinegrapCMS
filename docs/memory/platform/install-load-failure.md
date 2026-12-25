@@ -1,6 +1,7 @@
 ---
 name: install-load-failure
 description: The installer when loading the starter site or a backup fails (no CREATE right, full disk): the form returns with the server's reason and statement; the site log line never ends the request
+module: install_log
 ---
 
 ## What does the installer show when the load fails?

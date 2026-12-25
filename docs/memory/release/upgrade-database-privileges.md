@@ -1,6 +1,7 @@
 ---
 name: upgrade-database-privileges
 description: The upgrade screen's "Database privileges" line: how SHOW GRANTS is read (name patterns such as shop\_%, several grants, roles, PUBLIC, partial_revokes) and what a server really lets a user do
+module: install_grants
 ---
 
 ## What does the "Database privileges" line answer?
