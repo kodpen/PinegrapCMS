@@ -5804,6 +5804,7 @@ function output_menu($properties = false)
             break;
         case 'view_orders.php':
         case 'view_order.php':
+        case 'edit_order_answers.php':
         case 'view_orders_for_contact.php':
         case 'add_order.php':
         case 'view_parasut_inbox.php':

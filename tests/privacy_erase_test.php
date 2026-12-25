@@ -456,7 +456,7 @@ function test_privacy_erase_audit_fields_are_pinned()
 	pg_assert_same(
 		array(
 			'user'         => array('user_username' => '{name}', 'user_email' => '{token}', 'user_password_hint' => '', 'user_google_id' => ''),
-			'order'        => $tables['orders']['fields'],
+			'order'        => $tables['orders']['fields'] + array('line_answers' => ''),
 			'order_return' => $tables['order_returns']['fields'],
 			'contact'      => pg_privacy_erase_audit_fields()['contact'],
 			'person'       => array(),

@@ -2539,7 +2539,9 @@ function pg_privacy_erase_audit_fields()
             'user_password_hint' => '',
             'user_google_id'     => '',
         ),
-        'order'        => $tables['orders']['fields'],
+        // With the order's own columns, the product form answers corrected on
+        // View Order (pg_order_line_answers_audit()).
+        'order'        => $tables['orders']['fields'] + array('line_answers' => ''),
         'order_return' => $tables['order_returns']['fields'],
         'contact'      => array(
             'salutation'         => '',

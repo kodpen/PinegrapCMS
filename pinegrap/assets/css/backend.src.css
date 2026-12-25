@@ -43585,6 +43585,11 @@ select.pg-input {
   --bs-control-select-bg: var(--pg-select-chevron);
   --bs-control-select-bg-dark: var(--pg-select-chevron);
 }
+/* A list that is always open has nothing to unfold: Bootstrap draws the
+   chevron over its rows. */
+select.form-control:is([multiple], [size]:not([size="1"])) {
+  background-image: none;
+}
 /* A list that is always open (multiple, size above 1) shows its rows: the
    field's fixed height would cut it to one line, and it has no chevron. */
 select.pg-input:is([multiple], [size]:not([size="1"])) {
