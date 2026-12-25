@@ -1705,7 +1705,8 @@ function pg_auto_campaigns_write($properties)
     $order_id = $properties['order_id'];
     $due_profile_id = (int) $properties['due_profile_id'];
     $contact_id = $properties['contact_id'];
-    $email_address = $properties['email_address'];
+    // An erased person has no address to write to.
+    $email_address = pg_privacy_shown_address($properties['email_address']);
     $fields = $properties['fields'];
     $data = $properties['data'];
     // If a contact id was not passed and there is no email address, then abort.

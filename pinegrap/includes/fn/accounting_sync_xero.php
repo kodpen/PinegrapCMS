@@ -1176,7 +1176,7 @@ function pg_accounting_sync_xero_order_buyer(array $order)
         'company'     => (string) ($order['billing_company'] ?? ''),
         'first_name'  => (string) ($order['billing_first_name'] ?? ''),
         'last_name'   => (string) ($order['billing_last_name'] ?? ''),
-        'email'       => (string) ($order['billing_email_address'] ?? ''),
+        'email'       => pg_privacy_shown_address($order['billing_email_address'] ?? ''),
     );
 }
 

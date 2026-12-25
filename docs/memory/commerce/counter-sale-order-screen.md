@@ -24,6 +24,7 @@ module: order_view
 - One that took money: "Paid at the counter: give the money back by hand."; with the ERP on it adds "Receipt #N stays in the ERP." (the receipt is not reversed by the cancel).
 - After "Cancel the invoice" the card and the printed order read the receipts tied to the order (`pg_order_view_counter_tied_sql()`). Before, the card said "No payment recorded" beside the Refund Pending banner (#20800).
 - A sale with no receipt, or a total of 0, says nothing about money.
+- The Payment word (head pill, the orders list and its search word), with the ERP on and `paid_at` 0: nothing came "No payment received", a part came no payment pill, all came "Paid"; a recorded refund says "Refunded". ERP off, or paid at the till: "Paid". Before, every cancelled counter sale said "Paid" (#20764).
 - Its cancel box's "Put the stock back" switch is on (no parcel) and adds "The goods are expected back at the counter." (`order-cancel-stock.md`).
 
 Related: commerce/order-cancel-box-effects.md, erp/erp-counter-sale-completion.md, commerce/counter-sale-cart-session.md

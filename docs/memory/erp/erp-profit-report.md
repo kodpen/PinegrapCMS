@@ -4,7 +4,7 @@ description: ERP profit and loss (includes/erp/profit.php): what counts as reven
 ---
 
 ## Where is the profit and loss built?
-- `includes/erp/profit.php`, `erp_profit_report($from, $to, $options)`; screen `erp_profit.php` (`?export=xlsx` writes `erp_profit_workbook()`), the month card of `erp_dashboard.php`, and the API (`api_reports.php`, `orders` parameter). At most two years, 1970-2100 (`erp_profit_period()`, `ERP_PROFIT_FIRST_YEAR`/`LAST_YEAR`); outside them this month with "Please enter a valid date.". The VAT report uses the same period.
+- `includes/erp/profit.php`, `erp_profit_report($from, $to, $options)`; screen `erp_profit.php` (`?export=xlsx` writes `erp_profit_workbook()`), the month card of `erp_dashboard.php`, and the API (`api_reports.php`, `orders` parameter). At most two years, 1970-2100 (`erp_profit_period()`, `ERP_PROFIT_FIRST_YEAR`/`LAST_YEAR`); outside them this month and "Please enter a valid date.". The VAT report too.
 - Reversed dates: swapped, then capped.
 - Not the books: base currency, without VAT.
 
@@ -22,8 +22,8 @@ description: ERP profit and loss (includes/erp/profit.php): what counts as reven
 
 ## How are uninvoiced orders counted?
 - Optional revenue rows: `$options['orders']`. The screen keeps the choice a year in the cookie `pg_erp_profit_orders` (`erp_profit_orders_choice()`); the dashboard card reads the same choice.
-- A refund comes off by its share without tax, over the lines (`erp_profit_order_refunded()`; `commerce/one-sale-same-figures-hunt.md`); the cost stays.
-- Only billable orders with `orders.erp_invoice_id = 0`, placed since the day the books start, outside-invoiced ones too (`erp-books-start-date.md`), by order date (`erp_profit_orders_where()`), costed at today's average: an invoiced order is never counted twice; cancelling its invoice empties the link and the order counts again.
+- A refund comes off by its share without tax, over the lines (`erp_profit_order_refunded()`; `commerce/one-sale-same-figures-hunt.md`). Units refunded before sending cost nothing (`erp_order_profit_with_unsent()`, the order profit's reader).
+- Only billable orders with `orders.erp_invoice_id = 0`, placed since the day the books start, outside-invoiced ones too (`erp-books-start-date.md`), by order date (`erp_profit_orders_where()`), costed at today's average: never beside its invoice; cancelling that empties the link and the order counts again.
 
 ## How does order profit count revenue?
 - By this report's order rule: `total + gift_card_discount − tax` (`erp_order_profit_revenue()`), less a refund by its part without tax (`erp-order-profit-rates-revenue.md`).
@@ -35,5 +35,5 @@ description: ERP profit and loss (includes/erp/profit.php): what counts as reven
 - "Income statement" and "By month" sit side by side only from `2xl` (`2xl:col-5` / `2xl:col-7`; #4529).
 
 ## How are the months and the picker built?
-- `erp_profit_months($from, $to)` counts year × 12 + month; never compare `Y-m` strings: after `9999-12` `date()` gives `10000-01`, which sorts first, and the loop ran until the 300 s fatal (#5700).
-- `erp_profit_period_options()` (from `erp_profit_period_choices()`) builds the month/quarter/year lists of both screens: last 24 / 8 / 6 fiscal and the shown period when older, selected, so a submit or the orders switch keeps it (#5704).
+- `erp_profit_months($from, $to)` counts year × 12 + month; never compare `Y-m` strings: after `9999-12` comes `10000-01`, which sorts first: the loop never ended (#5700).
+- `erp_profit_period_options()` (from `erp_profit_period_choices()`) builds the month/quarter/year lists of both screens: last 24 / 8 / 6 fiscal and the shown period when older, so a submit keeps it (#5704).
