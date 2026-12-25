@@ -13,16 +13,15 @@ module: tax_exemption, tax_exemption_box
 
 ## When is the box ticked, and who takes it off?
 - `pg_checkout_exempt_open()` runs before a checkout page takes the tax: it ticks the box when a certificate holds where a line goes, or while no address is known; not again once the customer unticked it (`$_SESSION['ecommerce']['tax_exempt_box']`).
-- Withheld (`offered` false in that mark) when no certificate holds where the order goes. An address changed to its place on that page is answered by the certificate; else the order goes on taxed, without a notice.
+- Withheld (`offered` false in that mark) when no certificate holds where the order goes. An address changed to its place on that page is answered by the certificate; else it goes on taxed, without a notice.
 - `pg_checkout_exempt_posted()` takes the post, called by `pg_vat_checkout_apply()`: 0 where the box is not offered.
-- `pg_checkout_exempt_settle()` runs on the preview and at the submit: a certificate that ran out since, or that holds nowhere the order goes, takes the box off and says so once.
+- `pg_checkout_exempt_settle()` runs on the preview and at the submit: a certificate that ran out since, or holds nowhere the order goes, takes the box off and says so once.
 - A box ticked by hand while the contact had no row stays so for an order that is at the payment, whatever row came since.
 - Back from a payment service the certificates are asked for the day the order was sent, so the total stays the paid one.
 - A layout without the box asks nobody: the certificate answers.
 
 ## What is the setting?
 - Site Settings › Commerce, "Only for customers with a certificate": `config_text` `ecommerce_tax_exempt_needs_certificate` ('1' on). A yes then needs a certificate behind it, at every door (`pg_contact_tax_exempt()`).
-
 - "Allow tax-exempt" switched off takes the box away and ends nothing that runs; its small line says so.
 
 ## What does the page say?
@@ -36,7 +35,7 @@ module: tax_exemption, tax_exemption_box
 
 ## What about a renewal?
 - It follows its own line: one that was taxed in a partly exempt order renews with tax (`pg_tax_exempt_line_order()`). An exempt line renews exempt while the certificate holds (`subscriptions-renewal-certificate.md`).
-- A subscription whose profile lives at an older payment service has no row here: nobody can be told, and it stays exempt.
+- A subscription whose profile lives at an older payment service has no row here: nobody can be told, it stays exempt.
 
 Tests: `tests/tax_exemption_checkout_test.php`, `tests/tax_exemption_test.php`, `tests/counter_sale_tax_exempt_test.php`.
 
