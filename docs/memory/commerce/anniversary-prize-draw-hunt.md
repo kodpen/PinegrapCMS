@@ -19,6 +19,7 @@ module: order_offer_code
 - The code in small letters, by a link (`?o=`), typed by a second person, sent by two carts, on a page left open.
 - 3,009 entries: list, right answers as a filter, export (2,255 rows, times in CET and CEST), the Summary tab; 3,000 key codes: list and export.
 - Order Reports by offer against the database: orders, discount and total agree. An ad's campaign is on the visit and on the order.
+- An entrant erased in the Privacy centre: asked which person of the address is meant; the entry and its contact go, the key code and the order stay.
 - The gift with shipping on, one recipient and several.
 
 ## What was left?
@@ -29,6 +30,6 @@ module: order_offer_code
 - The code's last day in the form's e-mail; a list filter for an answer left empty; a retention period for forms under a year; a draw.
 
 ## What was not walked?
-- The pop-up, the header bar and the QR code; a designed page taken off at the end; the photo upload; the draw from a Workspace table; winners' mails and prize orders; a return that falls under the gift's sum; an entrant's data export and erasure; margin; a payment service.
+- The pop-up, the header bar and the QR code; a designed page taken off at the end; the photo upload; the draw from a Workspace table; winners' mails and prize orders; a return that falls under the gift's sum; margin; a payment service.
 
 Related: docs/memory/designer/photo-contest-hunt.md, docs/memory/commerce/one-day-sale-hunt.md, docs/memory/commerce/offer-codes-hunt.md
