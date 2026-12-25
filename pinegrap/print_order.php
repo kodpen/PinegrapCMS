@@ -1729,9 +1729,19 @@ table.order_details { width: 100%; }
 /* On a phone the figures and the payment columns are wider than the screen: the
    items scroll in their own box, and paper shows them whole. */
 @media screen { .print-order-items { overflow-x: auto; } }
+/* The shipping card stands in a cell across that table: it keeps to the width of
+   the box, less the padding of its cell, and stays in view while the figures scroll. */
+@media screen {
+    .print-order-items { container-type: inline-size; }
+    .print-order-shipping-card { position: sticky; inset-inline-start: 0; max-width: calc(100cqi - 8px); }
+    /* A label of the card is not broken inside a word by a long value beside it. */
+    .print-order-shipping-card .d-flex > .translateable { flex-shrink: 0; max-width: 50%; }
+}
 /* The address, shipping and customer columns stand under each other there. */
 @media screen and (max-width: 600px) {
     .print-order-info > tbody > tr > td { display: block; width: auto !important; padding: 0 0 1em !important; overflow-wrap: anywhere; }
+    /* The answers and gift cards of a line start at its second column. */
+    .print-order-answers > td > div { max-width: 62cqi; }
 }
 /* A SKU or a name without a space breaks inside its cell: at its full length it
    pushed the quantity, the prices and the name of the recipient off the paper. The
