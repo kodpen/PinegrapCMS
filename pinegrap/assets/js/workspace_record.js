@@ -73,7 +73,7 @@
         var head = el('div', 'drawer-header');
         var close = el('button', 'btn-close');
 
-        head.appendChild(el('h5', 'drawer-title'));
+        head.appendChild(el('h5', 'drawer-title text-break'));
         close.type = 'button';
         close.setAttribute('data-bs-dismiss', 'drawer');
         close.setAttribute('aria-label', words.close);
