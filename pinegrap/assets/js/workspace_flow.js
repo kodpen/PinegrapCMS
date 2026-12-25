@@ -11257,7 +11257,12 @@
             config.title = value;
             refreshNode(node);
         }, false));
-        box.appendChild(field(t('fl_report_counts'), list));
+        // What a count takes in, for one its name does not tell.
+        box.appendChild(field(t('fl_report_counts'), list, stepLists().metrics.filter(function (metric) {
+            return metric.help;
+        }).map(function (metric) {
+            return metric.label + ': ' + metric.help;
+        }).join(' ')));
         channelField(box, node, t('fl_post_channel'), t('fl_task_no_channel'), true);
         reportToField(box, node);
     }
@@ -15458,7 +15463,7 @@
             refreshNode(node);
             drawSettings();
         });
-        box.appendChild(field(t('fl_cond_metric'), metric));
+        box.appendChild(field(t('fl_cond_metric'), metric, (info && info.help) || ''));
 
         if (info && (info.scope === 'channel')) {
             var place = channelPick({ channel_id: rule.param || 0 }, t('fl_cond_any_channel'));

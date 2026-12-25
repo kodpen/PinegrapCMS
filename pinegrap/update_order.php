@@ -20,6 +20,7 @@ require_once(dirname(__FILE__) . '/includes/fn/shipment_correction.php');
 require_once(dirname(__FILE__) . '/includes/fn/shipment_later.php');
 require_once(dirname(__FILE__) . '/includes/fn/order_ship_mark.php');
 require_once(dirname(__FILE__) . '/includes/fn/units_to_send.php');
+require_once(dirname(__FILE__) . '/includes/fn/order_proof_ship.php');
 
 // Updates an order (currently just supports updating shipping & tracking for completed order).
 //
@@ -129,6 +130,13 @@ function update_order($request, $locked = false) {
 
     if ($refusal !== '') {
         return error_response($refusal);
+    }
+
+    // Goods whose proof the buyer has not approved stay in the shop.
+    $proof_check = pg_order_proof_ship_check($order['id'], $request['order']['recipients']);
+
+    if ($proof_check['refusal'] !== '') {
+        return array('code' => 'proof_waits') + error_response($proof_check['refusal']);
     }
 
     $order['recipients'] = array();
@@ -386,6 +394,8 @@ function update_order($request, $locked = false) {
 
     log_activity(lang(array('string' => 'Shipping info for order ({var:1}) was updated.', 'vars' => array($order['order_number']))));
 
+    pg_order_proof_ship_log($order['id'], $proof_check['lines']);
+
     // Who changed which date, number or quantity, from what. A save that
     // changed none leaves no line.
     if ($audit_before !== null) {
@@ -516,7 +526,8 @@ function update_order($request, $locked = false) {
 
         $delivery = $deliveries[$delivered_recipient['id']];
 
-        $order['recipients'][$key]['just_delivered'] = pg_shipment_delivered(
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_returned.php');
+        $order['recipients'][$key]['just_delivered'] = pg_shipment_delivered_address(
             $delivered_recipient['id'],
             pg_shipment_day_time($delivery['day'], time()),
             array('notify' => $delivery['notify'], 'first' => !pg_ship_to_part_sent($order['id'], $delivered_recipient['id'])));

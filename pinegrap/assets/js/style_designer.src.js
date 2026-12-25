@@ -94,6 +94,16 @@ const StyleDesigner = (function () {
         });
     }
 
+    // A stored number with the marks of the pages' language, its decimals as
+    // stored; any other text as it is. Twin of pg_sw_fill_figure().
+    function _sdFigure(text) {
+        var f = (typeof software_money_format !== 'undefined' && software_money_format)
+            ? software_money_format : { decimal: '.', thousands: ',' };
+        var m = /^(-?)(0|[1-9][0-9]*)(?:\.([0-9]+))?$/.exec(String(text == null ? '' : text).trim());
+        if (!m) return text;
+        return m[1] + m[2].replace(/\B(?=(\d{3})+$)/g, function () { return f.thousands; }) + (m[3] ? f.decimal + m[3] : '');
+    }
+
     // The site's Units choice (Settings > Commerce > "Units of measure"): the
     // unit of a weight or a size, and the canvas sample of one, given in both
     // units, as pg_sw_entity_measure() prints it.
@@ -15458,7 +15468,7 @@ const StyleDesigner = (function () {
         var b = node.props._bindings || {};
         if (_sdIsSentence(node)) return;
         if (b.text) {
-            var v = _displayValueForBinding('text', b.text, node);
+            var v = _sdBoundText(node);
             if (_sdIsHtmlPreviewToken(b.text) || _SD_OP_MARKUP_ROWS[b.text]) el.insertAdjacentHTML('beforeend', String(v || ''));
             else el.appendChild(doc.createTextNode(String(v || '')));
             return;
@@ -18171,7 +18181,7 @@ const StyleDesigner = (function () {
             var _semText = node.props.text || '';
             var _semIsHtml = false;
             if (node.props._bindings && node.props._bindings.text) {
-                _semText = _displayValueForBinding('text', node.props._bindings.text, node);
+                _semText = _sdBoundText(node);
                 _semIsHtml = _sdIsHtmlPreviewToken(node.props._bindings.text) || !!_SD_OP_MARKUP_ROWS[node.props._bindings.text];
             } else if (_semText && _semText.indexOf && _semText.indexOf('^^') !== -1) {
                 // Literal ^^token^^ embedded in `text` (e.g. order view's
@@ -19361,7 +19371,7 @@ const StyleDesigner = (function () {
         // Apply text binding: lorem-ipsum preview takes precedence over the literal text prop.
         var _vtText = node.props.text || '';
         if (node.props._bindings && node.props._bindings.text) {
-            _vtText = _displayValueForBinding('text', node.props._bindings.text, node);
+            _vtText = _sdBoundText(node);
         }
         s.textContent = _vtText;
         // Don't let wrapper click-select the parent button on a mousedown inside the virtual.
@@ -22142,6 +22152,8 @@ const StyleDesigner = (function () {
             __billing_form_title: _sdT('Billing Information'), __purchase_now_label: _sdT('Purchase Now'),
             __offline_payment_label: _sdT('Pay by bank transfer'), __tax_exempt_label: _sdT('Tax exempt'),
             __opt_in_label: _sdT('Send me news and offers by e-mail'),
+            // The shop's own sentence, as the checkout draws it now.
+            __return_terms: _sdSiteWord('return_terms') || _sdT('Digital products cannot be returned once downloaded. For physical products the rights the law gives you apply.'),
             // The shipping address (the one recipient).
             __shipping_name: ship[0] + ' ' + ship[1], __shipping_first_name: ship[0], __shipping_last_name: ship[1],
             __shipping_salutation: _sdT('Ms.'), __shipping_company: ship[2], __shipping_phone: ship[9],
@@ -22555,7 +22567,10 @@ const StyleDesigner = (function () {
         if (prop === 'src' || prop === 'poster') return _sdImgPlaceholderForToken(fieldName);
         if (prop === 'href') return '#';
         // A field of a referenced record ('__ref', SW_REF_TOKEN).
-        if ((prop === 'text' || prop === 'alt') && fieldName === '__ref') return _sdT('Example');
+        if ((prop === 'text' || prop === 'alt') && fieldName === '__ref') {
+            var _refNumber = (prop === 'text') ? _sdNumberFieldOf(fieldName, node) : null;
+            return _refNumber ? _sdFormFieldSample(_refNumber) : _sdT('Example');
+        }
         if (prop === 'text' || prop === 'alt') {
             // Adaptive link caption — preview the DETAIL wording, since the
             // canvas always shows a sample product row and products always
@@ -22822,6 +22837,15 @@ const StyleDesigner = (function () {
         return text;
     }
 
+    // The canvas value of the text a node is bound to, a stored number with
+    // the marks of the pages' language where its format asks for them. The
+    // other formats show on the page and in Preview.
+    function _sdBoundText(node) {
+        var shown = _displayValueForBinding('text', node.props._bindings.text, node);
+        var formats = node.props._bindFormats;
+        return (formats && _sdHasFigure(formats.text)) ? _sdFigure(shown) : shown;
+    }
+
     function _propsWithBindings(node) {
         if (!node || !node.props) return node ? node.props : {};
         var hasBindings = !!node.props._bindings;
@@ -22837,7 +22861,7 @@ const StyleDesigner = (function () {
             var richText = node.type === 'content' && _SD_RICH_TEXT_CONTENT[node.props.contentType];
             for (var prop in b) {
                 if (!b[prop]) continue;
-                var shown = _displayValueForBinding(prop, b[prop], node);
+                var shown = (prop === 'text') ? _sdBoundText(node) : _displayValueForBinding(prop, b[prop], node);
                 if (richText && prop === 'text' && _sdCommentsTextToken(b[prop])) shown = esc(shown);
                 out[prop] = (richText && prop === 'text') ? _sdBindTextSlot(node.props.text, shown) : shown;
             }
@@ -51921,6 +51945,30 @@ const StyleDesigner = (function () {
         return null;
     }
 
+    // The Number field whose value the text of `node` shows, bound as
+    // `token`: a field of the widget's form, or the field it shows of the
+    // record a reference points at; null for any other value. The other
+    // form's fields are asked for once, and drawn again when they arrive.
+    function _sdNumberFieldOf(token, node) {
+        var ff = null;
+        if (token === SW_REF_TOKEN) {
+            var spec = _swRefSpec(node && node.props && node.props._bindParams ? node.props._bindParams.text : null);
+            var pid  = (typeof spec.page_id === 'number') ? spec.page_id : 0;
+            if (!pid || !spec.show) return null;
+            var fields = _formFieldsCache[pid];
+            if (!fields && !_sdLabelFieldsAsked[pid]) {
+                _sdLabelFieldsAsked[pid] = true;
+                _fetchFormFields(pid, function () { renderCanvas(); });
+            }
+            for (var i = 0; Array.isArray(fields) && i < fields.length && !ff; i++) {
+                if (_swFormFieldToken(fields[i]).toLowerCase() === spec.show) ff = fields[i];
+            }
+        } else {
+            ff = _sdFormFieldOf(token, node);
+        }
+        return (ff && ff.type === 'text box' && ff.collection_kind === 'number') ? ff : null;
+    }
+
     // A record's answer to form field `ff` on the canvas, of the field's
     // kind: a date, a time, an e-mail address, one of its own choices, a
     // file name, a few sentences for long text, its information text; a
@@ -51953,6 +52001,12 @@ const StyleDesigner = (function () {
         if (type === 'information') {
             var info = String(ff.information || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').replace(/\s+([.,;:!?])/g, '$1').trim();
             return info || label || _sdT('Information');
+        }
+        if (type === 'text box' && ff.collection_kind === 'number') {
+            var num = String(ff.default_value || '').trim();
+            if (/^-?\d+(\.\d+)?$/.test(num)) return num;
+            return /(^|[^a-z])(year(?!s)|yıl|yil)/i.test(label + ' ' + String(ff.name || ''))
+                ? String(new Date().getFullYear()) : '12500.50';
         }
         if (ff.rss_field === 'title') return _sdT('How we restored a 1920s bookshelf');
         if (ff.rss_field === 'description' || type === 'text area') {
@@ -52006,6 +52060,7 @@ const StyleDesigner = (function () {
         ['lower',      _sdT('lower-case letters')],
         ['capitalize', _sdT('First letter capital')],
         ['number',     _sdT('A number, with decimals'), 1],
+        ['figure',     _sdT('By the page language')],
         ['truncate',   _sdT('Shortened to a number of characters'), 1],
         ['yesno',      _sdT('Yes or No')],
         ['nl2br',      _sdT('Line breaks kept')]
@@ -52060,6 +52115,12 @@ const StyleDesigner = (function () {
         return words[0] !== '' && words.every(function (w) { return !!_sdParseFilter(w); });
     }
 
+    // Whether a format is a filter chain that writes the stored number with
+    // the marks of the page's language.
+    function _sdHasFigure(value) {
+        return _sdIsFilterChain(value) && String(value).trim().split(/ +/).indexOf('figure') !== -1;
+    }
+
     // The kind of the widget a node is in, as _swNameKind() reads its
     // settings: a widget saved without one and the old form-list aliases
     // (submitted_forms_list, form_list, blog_list) are form lists, as
@@ -52106,8 +52167,21 @@ const StyleDesigner = (function () {
         // format left from a date field) is shown as it is and kept until
         // another choice.
         var written = (current !== '' && !parsed);
+        // A Number field chooses first how its figure is written; for any
+        // other value that choice is listed only where it is already set.
+        var isNumber = !!_sdNumberFieldOf(token, node);
+        var filters  = _SD_TEXT_FILTERS;
+        if (isNumber) {
+            var figure = filters.filter(function (f) { return f[0] === 'figure'; });
+            filters = [['', _sdT('As stored')]].concat(figure, filters.filter(function (f) { return f[0] !== '' && f[0] !== 'figure'; }));
+            hint = '<div style="font-size:.66rem;color:#888;margin-top:3px">' +
+                       esc(_sdT('The canvas shows this choice too; any other format shows on the page and in Preview. The decimals stay as stored. Keep a year or a lot number as stored. A condition compares the value before its format.')) +
+                   '</div>';
+        } else if (!parsed || parsed.name !== 'figure') {
+            filters = filters.filter(function (f) { return f[0] !== 'figure'; });
+        }
         var opts = '';
-        _SD_TEXT_FILTERS.forEach(function (f) {
+        filters.forEach(function (f) {
             var on = !written && (parsed ? parsed.name : '') === f[0];
             opts += '<option value="' + esc(f[0]) + '"' + (on ? ' selected' : '') + '>' + esc(f[1]) + '</option>';
         });
@@ -52120,7 +52194,7 @@ const StyleDesigner = (function () {
         var arg = '<input type="number" class="form-control form-control-sm mt-1 sd-sw-bindfilter-arg"' +
                     (r ? ' min="' + r.min + '" max="' + r.max + '" value="' + parsed.arg + '" aria-label="' + esc(label) + '"'
                        : ' style="display:none"') + '>';
-        return row(esc(_sdT('Format')),
+        return row(esc(isNumber ? _sdT('Number format') : _sdT('Format')),
             '<select class="form-control form-control-sm sd-sw-bindfilter">' + opts + '</select>' + arg + hint);
     }
 
@@ -54748,7 +54822,8 @@ const StyleDesigner = (function () {
             ['__legal_preinfo_url',               _sdT('Pre-Information Form page URL')],
             ['__legal_contract_url',              _sdT('Distance Sales Contract page URL')],
             ['__legal_kvkk_notice_url',           _sdT('Personal Data Notice page URL')],
-            ['__legal_kvkk_consent_html',         _sdT('Explicit consent sentence (KVKK)')]
+            ['__legal_kvkk_consent_html',         _sdT('Explicit consent sentence (KVKK)')],
+            ['__return_terms',                    _sdT('Return sentence of the order terms')]
         ]},
         // The recipient loop had no entry here at all, so every one of its
         // tokens had to be typed by hand through "Custom".
@@ -57692,7 +57767,7 @@ const StyleDesigner = (function () {
                 return '<details class="pg-sw-subscription-cancel"><summary class="btn btn-sm btn-outline-danger">' + esc(_sdT('Cancel subscription')) + '</summary>'
                     + '<form method="post" action="#" class="mt-2"><p class="small mb-2">' + esc(status !== 'past_due'
                         ? _sdT('No further charges will be made. The subscription runs until the end of the period already paid.')
-                        : _sdT('No further charges will be made and the subscription ends.')) + '</p>'
+                        : _sdT('No further charges will be made and the subscription ends.')) + ' ' + esc(_sdT('This cannot be undone.')) + '</p>'
                     + '<button type="submit" class="btn btn-sm btn-danger">' + esc(_sdT('Yes, cancel')) + '</button></form></details>';
             }
             return '<form method="post" action="#"><button type="submit" class="btn btn-sm btn-outline-secondary">' + esc(labels[a]) + '</button></form>';
@@ -81484,7 +81559,9 @@ const StyleDesigner = (function () {
                             sem('h6', 'mb-3',       _sdT('1. General Terms')),
                             sem('p',  'small',      _sdT('By confirming your order you agree that the amount is charged with the payment method you chose and that the products/services are supplied to you by us.')),
                             sem('h6', 'mb-3 mt-4',  _sdT('2. Cancellation and Refund')),
-                            sem('p',  'small',      _sdT('Digital products cannot be returned once downloaded. For physical products you have the right to withdraw within 14 days of delivery.')),
+                            // Filled at each draw (pg_return_terms_text()).
+                            sem('p',  'small',      _sdT('Digital products cannot be returned once downloaded. For physical products the rights the law gives you apply.'),
+                                { bindings: { text: '__return_terms' } }),
                             sem('h6', 'mb-3 mt-4',  _sdT('3. Delivery')),
                             sem('p',  'small',      _sdT('Delivery time depends on the carrier you choose and on your address. Your tracking number is emailed to you once the order is confirmed.')),
                             sem('h6', 'mb-3 mt-4',  _sdT('4. Protection of Personal Data')),
@@ -98661,6 +98738,7 @@ const StyleDesigner = (function () {
         });
         var had = Object.keys(_sharedDirty).filter(function (k) { return !!_sharedDirty[k]; }).length;
         _sdFormAnswersWord = [];
+        _sdFormAnswersKeep = [];
         _flushDirtyShared().catch(function (err) {
             // Stopped at the question about answers: the component stays unsaved.
             if (err !== _sdFormAnswersStop) throw err;
@@ -99026,6 +99104,7 @@ const StyleDesigner = (function () {
         var _asSid = _sdAutosaveSid();
         var _asPageKeys = _pages.filter(function (p) { return !_pgSaveHold[p.key]; }).map(function (p) { return p.key; });
         _sdFormAnswersWord = [];
+        _sdFormAnswersKeep = [];
         if (prepareFormData() === false) { _abandon(); return; }
         var _asSent = _pgSentMark();
         var _asHold = _pgSaveHold;
@@ -99122,6 +99201,7 @@ const StyleDesigner = (function () {
         // form's fields from the widget tree it finds stored.
         var _send = function () {
             fd.set('form_answers', JSON.stringify(_sdFormAnswersWord));
+            fd.set('form_answers_keep', JSON.stringify(_sdFormAnswersKeep));
             return fetch(form.action, {
                 method: 'POST',
                 body: fd,
@@ -105920,11 +106000,14 @@ const StyleDesigner = (function () {
 
     // ── Questions with answers a save would delete
     // The server refuses such a save (code 'form_answers') and names the
-    // pages, the questions and the number of answers in its message. A yes
-    // adds the fields' ids to the word every later request of this save
-    // carries (`form_answers`), so one save asks about a field once. The
-    // word ends with the save (_saveAjaxImpl(), _sdSaveComponentOnly()).
+    // pages, the questions and the number of answers in its message. The
+    // answer adds the fields' ids to the words every later request of this
+    // save carries (`form_answers`: delete the answers, `form_answers_keep`:
+    // the question goes, its answers stay), so one save asks about a field
+    // once. The words end with the save (_saveAjaxImpl(),
+    // _sdSaveComponentOnly()).
     var _sdFormAnswersWord = [];
+    var _sdFormAnswersKeep = [];
     // What a flush the person stopped is rejected with.
     var _sdFormAnswersStop = { formAnswers: true };
 
@@ -105934,18 +106017,46 @@ const StyleDesigner = (function () {
         var others = refusals.some(function (r) {
             return (Array.isArray(r.page_ids) ? r.page_ids : []).some(function (id) { return !here || id !== parseInt(here.page_id, 10); });
         });
-        return sdChoose({
-            title: _sdT('Delete the answers?'),
-            html: '<div class="text-break" style="white-space:pre-line">' + refusals.map(function (r) { return esc(r.message); }).join('\n\n') + '</div>' +
+        // The answers can stay once the site has the column that remembers it.
+        var keep = refusals.every(function (r) { return r.keep && Array.isArray(r.questions); });
+        var questions = keep ? [].concat.apply([], refusals.map(function (r) { return r.questions; })) : [];
+        // Several questions: each has its own answer, kept until said otherwise.
+        var each = questions.length > 1;
+        var body = each
+            ? '<p>' + esc(_sdT('This save takes questions with answers out of a form. The questions are no longer asked; choose what happens to the answers of each.')) + '</p>' +
+              questions.map(function (q) {
+                  var id = 'sdFormAnswers' + parseInt(q.id, 10);
+                  return '<div class="mb-3"><label class="form-label text-break mb-1" for="' + id + '">' + esc(q.text) + '</label>' +
+                         '<select class="form-control form-control-sm" id="' + id + '" data-sd-form-answers data-field="' + parseInt(q.id, 10) + '">' +
+                             '<option value="keep">' + esc(_sdT('Keep the answers')) + '</option>' +
+                             '<option value="delete">' + esc(_sdT('Delete the answers for good')) + '</option>' +
+                         '</select></div>';
+              }).join('')
+            : '<div class="text-break" style="white-space:pre-line">' + refusals.map(function (r) { return esc(r.message); }).join('\n\n') + '</div>';
+        var choices = [{ value: 'cancel', label: _sdT('Cancel'), variant: 'outline-secondary' }];
+        if (each) choices.push({ value: 'save', label: _sdT('Save'), variant: 'primary', icon: 'bi-check-lg' });
+        else {
+            if (keep) choices.push({ value: 'keep', label: _sdT('Take it off the page, keep the answers'), variant: 'primary', icon: 'bi-archive' });
+            choices.push({ value: 'delete', label: _sdT('Save and delete the answers'), variant: 'danger', icon: 'bi-trash' });
+        }
+        var chosen = sdChoose({
+            title: keep ? _sdT('What happens to the answers?') : _sdT('Delete the answers?'),
+            html: body +
                   (others ? '<p class="mt-3 mb-0">' + esc(_sdT('To change the form on this page only, cancel and choose "Make a copy for this page" in the settings of its widget.')) + '</p>' : ''),
-            choices: [
-                { value: 'cancel', label: _sdT('Cancel'), variant: 'outline-secondary' },
-                { value: 'delete', label: _sdT('Save and delete the answers'), variant: 'danger', icon: 'bi-trash' }
-            ]
-        }).then(function (choice) {
-            if (choice !== 'delete') return false;
+            choices: choices
+        });
+        // Read after the choice: the dialog is gone by then, the boxes are not.
+        var boxes = each ? Array.prototype.slice.call(document.querySelectorAll('[data-sd-form-answers]')) : [];
+        return chosen.then(function (choice) {
+            if (choice === 'save') {
+                boxes.forEach(function (box) {
+                    (box.value === 'delete' ? _sdFormAnswersWord : _sdFormAnswersKeep).push(parseInt(box.dataset.field, 10));
+                });
+                return true;
+            }
+            if (choice !== 'delete' && choice !== 'keep') return false;
             refusals.forEach(function (r) {
-                _sdFormAnswersWord = _sdFormAnswersWord.concat(Array.isArray(r.form_answers) ? r.form_answers : []);
+                Array.prototype.push.apply(choice === 'keep' ? _sdFormAnswersKeep : _sdFormAnswersWord, Array.isArray(r.form_answers) ? r.form_answers : []);
             });
             return true;
         });
@@ -105995,7 +106106,7 @@ const StyleDesigner = (function () {
                 body: JSON.stringify({
                     action: 'shared_component', sub_action: contentLevel ? 'content_update' : 'update',
                     id: sid, tree_json: currentJson, token: token,
-                    form_answers: _sdFormAnswersWord
+                    form_answers: _sdFormAnswersWord, form_answers_keep: _sdFormAnswersKeep
                 })
             }).then(function (r) { return r.json(); }).then(function (resp) {
                 if (resp && resp.code === 'form_answers') {

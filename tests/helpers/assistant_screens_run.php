@@ -108,6 +108,7 @@ function pg_not_found_log_ready()
 	return true;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/shop_switch.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistant_talk_screens.php');
 
 $out = array();

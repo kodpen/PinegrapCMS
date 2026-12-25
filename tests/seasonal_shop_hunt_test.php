@@ -1,0 +1,152 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for a shop that is closed for half the year: the sales watch once
+ * what was bought is off sale, the stock plan in the last days of a season,
+ * a report's line over the months without a sale.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// Hourly counts of the 8 weeks before $cut, $per_hour orders each hour.
+function seasonal_shop_test_counts($cut, $per_hour)
+{
+	return array_fill($cut - (8 * 168) - 2, (8 * 168) + 2, $per_hour);
+}
+
+// Orders that stopped because everything that sold is off sale are the end of
+// the season, not a fault; with goods that still sell they are one.
+function test_seasonal_shop_sales_watch_closed()
+{
+	$cut = 500000;
+	$end = $cut * 3600;
+	$all = pg_sales_watch_norm(seasonal_shop_test_counts($cut, 2), $cut);
+	$stopped = pg_sales_watch_judge_orders($all, array(), $end, 0, 0.002);
+
+	pg_assert_true(is_array($stopped), 'the orders stopped');
+
+	// Nothing that sold is for sale any more.
+	pg_assert_true(pg_sales_watch_closed_for_now($stopped, pg_sales_watch_norm(array(), $cut), array(), $end, 0, 0.002));
+	// A gift card now and then goes on: too few orders to miss one.
+	pg_assert_true(pg_sales_watch_closed_for_now($stopped, pg_sales_watch_norm(array($cut - 30 => 12, $cut - 60 => 12), $cut), array(), $end, 0, 0.002));
+	// The goods are all still there: a fault.
+	pg_assert_same(false, pg_sales_watch_closed_for_now($stopped, $all, array(), $end, 0, 0.002));
+	// Orders as usual are no alert at all.
+	pg_assert_same(false, pg_sales_watch_closed_for_now(null, null, array(), $end, 0, 0.002));
+}
+
+// The sentence carries the figures and why it is told once, inside the
+// length an alert keeps.
+function test_seasonal_shop_sales_watch_sentence()
+{
+	$text = pg_sales_watch_closed_sentence('Site', array('hours' => 12, 'orders' => 0, 'expected' => 7.2));
+
+	pg_assert_contains('Site: 0 orders in 12 hours, about 7 expected. ', $text);
+	pg_assert_contains('told only once', $text);
+	pg_assert_true(strlen($text) <= PG_OPS_ALERT_DETAIL_MAX);
+}
+
+// A day's sales for each of $count days from $from on.
+function seasonal_shop_test_days(array $days, $from, $count, $sold)
+{
+	for ($i = 0; $i < $count; $i++) {
+		$days[erp_stock_plan_shift_day($from, $i)] = array('sold' => $sold, 'stock' => 50);
+	}
+
+	return $days;
+}
+
+// Last year's weeks after the last day of the season sold next to nothing:
+// the plan lowers what it orders, as it did a week before when a few of those
+// weeks' days were still open.
+function test_seasonal_shop_stock_plan_season_ends()
+{
+	require_once PG_FUNCTIONS_DIR . '/includes/erp/stock_plan.php';
+
+	$today = '2027-09-29';
+	$from = '2026-01-01';
+	$year_ago = erp_stock_plan_shift_day($today, -ERP_STOCK_PLAN_YEAR_DAYS);
+	$before = erp_stock_plan_shift_day($year_ago, -ERP_STOCK_PLAN_SPEED_DAYS);
+
+	$summer = seasonal_shop_test_days(array(), $before, ERP_STOCK_PLAN_SPEED_DAYS, 10);
+
+	pg_assert_same(ERP_STOCK_PLAN_SEASON_MIN + 0.0, erp_stock_plan_season(seasonal_shop_test_days($summer, $year_ago, 5, 4), $today, $from), '20 units ahead');
+	pg_assert_same(ERP_STOCK_PLAN_SEASON_MIN + 0.0, erp_stock_plan_season(seasonal_shop_test_days($summer, $year_ago, 1, 4), $today, $from), '4 units ahead');
+	pg_assert_same(ERP_STOCK_PLAN_SEASON_MIN + 0.0, erp_stock_plan_season($summer, $today, $from), 'nothing ahead');
+
+	// Weeks without a piece in stock do not say that nobody asked.
+	$empty = $summer;
+	for ($i = 0; $i < ERP_STOCK_PLAN_SPEED_DAYS; $i++) {
+		$empty[erp_stock_plan_shift_day($year_ago, $i)] = array('sold' => 0, 'stock' => 0);
+	}
+	pg_assert_same(1.0, erp_stock_plan_season($empty, $today, $from), 'sold out');
+
+	// A product that sells a piece now and then has no season.
+	pg_assert_same(1.0, erp_stock_plan_season(seasonal_shop_test_days(array(), $before, 19, 1), $today, $from));
+	pg_assert_same(1.0, erp_stock_plan_season(array(), $today, $from));
+}
+
+// Results of a report by year, month (and day) from "2027-09" => total.
+function seasonal_shop_test_results(array $totals)
+{
+	$results = array();
+
+	foreach ($totals as $date => $total) {
+		$at = &$results;
+		foreach (explode('-', (string) $date) as $part) {
+			$found = array_search($part, array_column($at, 'name'), true);
+			if ($found === false) {
+				$at[] = array('name' => $part, 'count' => 1, 'total' => $total, 'results' => array());
+				$found = count($at) - 1;
+			}
+			$at = &$at[$found]['results'];
+		}
+		unset($at);
+	}
+
+	return $results;
+}
+
+// The line of a report falls to zero in the months, days and years without a
+// sale instead of going straight from September to May.
+function test_seasonal_shop_report_line_months_without_a_sale()
+{
+	$name = function ($raw, $level) {
+		return ($level === 'month') ? 'M' . $raw : $raw;
+	};
+	$line = function (array $totals, array $levels, array $period = array(0, 0)) use ($name) {
+		list($groups, $names) = pg_report_view_time_groups(seasonal_shop_test_results($totals), $levels, $name, $period);
+
+		return array_combine($names, array_column($groups, 'total'));
+	};
+
+	pg_assert_same(array('2027 M08' => 500, '2027 M09' => 300, '2027 M10' => 0, '2027 M11' => 0, '2027 M12' => 0, '2028 M01' => 0, '2028 M02' => 0, '2028 M03' => 0, '2028 M04' => 0, '2028 M05' => 400),
+		$line(array('2027-08' => 500, '2027-09' => 300, '2028-05' => 400), array('year', 'month')));
+	pg_assert_same(array('2028 M02 28' => 5, '2028 M02 29' => 0, '2028 M03 01' => 0, '2028 M03 02' => 7),
+		$line(array('2028-02-28' => 5, '2028-03-02' => 7), array('year', 'month', 'day')), 'days, a leap day among them');
+	pg_assert_same(array('2024' => 5, '2025' => 0, '2026' => 7), $line(array('2024' => 5, '2026' => 7), array('year')));
+
+	// The period's own months before and after the season are there too.
+	pg_assert_same(array('2027 M07' => 0, '2027 M08' => 0, '2027 M09' => 300, '2027 M10' => 0, '2027 M11' => 0),
+		$line(array('2027-09' => 300), array('year', 'month'), array(mktime(0, 0, 0, 7, 1, 2027), mktime(12, 0, 0, 11, 9, 2027))));
+	pg_assert_same(array('2027 M09' => 300, '2027 M10' => 0),
+		$line(array('2027-09' => 300), array('year', 'month'), array(0, mktime(12, 0, 0, 10, 9, 2027))), 'no first day given');
+
+	// Sorted by the total, or named by the month alone, the groups stay.
+	pg_assert_same(array('2028 M05' => 900, '2027 M09' => 300), $line(array('2028-05' => 900, '2027-09' => 300), array('year', 'month')));
+	pg_assert_same(array('M05' => 1, 'M09' => 2), $line(array('05' => 1, '09' => 2), array('month')));
+	pg_assert_same(array(), $line(array(), array('year')));
+
+	// Two orders ten years apart do not become a line of thousands of days.
+	pg_assert_same(2, count($line(array('2018-01-01' => 1, '2028-01-01' => 1), array('year', 'month', 'day'))));
+	pg_assert_same(array('2027 M09 01' => 1, '2027 M09 02' => 0, '2027 M09 03' => 1),
+		$line(array('2027-09-01' => 1, '2027-09-03' => 1), array('year', 'month', 'day'), array(mktime(0, 0, 0, 1, 1, 2010), 0)), 'a period too long to draw leaves the gaps filled');
+}

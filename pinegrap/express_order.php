@@ -102,11 +102,12 @@ if (!$is_gateway_return) {
     // recipient's address, arrival date and shipping method; the custom forms' fields are
     // checked by submit_custom_form(), the totals by submit_order().
     pg_liveform_single_values($liveform, array('billing_salutation', 'billing_first_name', 'billing_last_name', 'billing_company', 'billing_address_1', 'billing_address_2', 'billing_city', 'billing_state', 'billing_zip_code', 'billing_country', 'billing_phone_number', 'billing_fax_number', 'billing_email_address', 'billing_same_as_shipping', 'custom_field_1', 'custom_field_2', 'opt_in', 'opt_in_displayed', 'opt_in_sms', 'opt_in_sms_shown', 'tax_exempt', 'tax_number', 'tax_office', 'po_number', 'referral_source', 'update_contact', 'update_contact_displayed', 'offline_payment_allowed', 'special_offer_code', 'gift_card_code', 'payment_method', 'card_number', 'cardholder', 'expiration', 'expiration_month', 'expiration_year', 'card_verification_number', 'installment', 'notes', 'terms', 'legal_preinfo', 'legal_contract', 'legal_kvkk', 'quick_add_product_id', 'quick_add_quantity', 'quick_add_amount', 'quick_add_ship_to', 'quick_add_add_name'));
+    pg_consent_checkout_staff_quiet($liveform);
     pg_liveform_salutation_values($liveform, array('billing_salutation'));
 
     foreach (db_values("SELECT id FROM ship_tos WHERE order_id = '" . e($_SESSION['ecommerce']['order_id'] ?? '') . "'") as $pg_ship_to_id) {
         $pg_prefix = 'shipping_' . $pg_ship_to_id . '_';
-        pg_liveform_single_values($liveform, array($pg_prefix . 'salutation', $pg_prefix . 'first_name', $pg_prefix . 'last_name', $pg_prefix . 'company', $pg_prefix . 'address_1', $pg_prefix . 'address_2', $pg_prefix . 'city', $pg_prefix . 'district', $pg_prefix . 'state', $pg_prefix . 'zip_code', $pg_prefix . 'country', $pg_prefix . 'address_type', $pg_prefix . 'phone_number', $pg_prefix . 'arrival_date', $pg_prefix . 'method'));
+        pg_liveform_single_values($liveform, array($pg_prefix . 'salutation', $pg_prefix . 'first_name', $pg_prefix . 'last_name', $pg_prefix . 'company', $pg_prefix . 'address_1', $pg_prefix . 'address_2', $pg_prefix . 'city', $pg_prefix . 'district', $pg_prefix . 'state', $pg_prefix . 'zip_code', $pg_prefix . 'country', $pg_prefix . 'address_type', $pg_prefix . 'phone_number', $pg_prefix . 'arrival_date', $pg_prefix . 'method', $pg_prefix . 'method_wanted'));
         pg_liveform_single_values($liveform, array($pg_prefix . 'custom_arrival_date_' . $liveform->get_field_value($pg_prefix . 'arrival_date')));
         pg_liveform_salutation_values($liveform, array($pg_prefix . 'salutation'));
     }
@@ -184,6 +185,16 @@ foreach (array('page_id', 'quick_add_product_id', 'quick_add_quantity', 'quick_a
 
 $order_id = ($_SESSION['ecommerce']['order_id'] ?? '');
 
+// The page's settings count while it is a checkout page. The order of one
+// that is no longer goes on without them, and its buyer is led back to a page
+// that shows the form. submit_order() reads the page the form named itself.
+$pg_checkout_page = pg_checkout_page_now('express_order', $_POST['page_id'] ?? '');
+$pg_settings_page_id = pg_checkout_page_serves('express_order', $_POST['page_id'] ?? '') ? (string) $_POST['page_id'] : '';
+
+if (!$is_gateway_return) {
+    $_POST['page_id'] = pg_checkout_back_page_id('express_order', $_POST['page_id'] ?? '');
+}
+
 // Get properties for the express order page.
 $query =
     "SELECT
@@ -193,8 +204,8 @@ $query =
         form
     FROM express_order_pages
     WHERE page_id = ?";
-$result = db_q($query, array((string) ($_POST['page_id'] ?? ''))) or output_error('Query failed.');
-// No row when the id names no express order page: no custom forms then.
+$result = db_q($query, array($pg_settings_page_id)) or output_error('Query failed.');
+// No row when no express order page serves the order: no custom forms then.
 $row = pg_express_order_labels(mysqli_fetch_assoc($result) ?: array());
 
 $shopping_cart_label = $row['shopping_cart_label'] ?? '';
@@ -918,9 +929,10 @@ if ($order_submitted == false) {
         $user = validate_user();
         
         // if the user is at least a manager or if the user has access to set offline payment, then prepare to update offline payment allowed for order
-        // The designed checkout has no such check box: what was set on the cart stays.
+        // The designed checkout has no such check box, nor has a page that is no
+        // checkout any more: what was set on the cart stays.
         if ((($user['role'] < 3) || ($user['set_offline_payment'] == TRUE))
-            && (pg_checkout_page_widget((int) ($_POST['page_id'] ?? 0), 'express_order') === null)) {
+            && ($pg_checkout_page !== null) && ($pg_checkout_page['widget'] === null)) {
             $sql_offline_payment_allowed = "offline_payment_allowed = '" . escape($liveform->get_field_value('offline_payment_allowed')) . "',";
         }
     }
@@ -968,7 +980,7 @@ if ($order_submitted == false) {
 
         submit_custom_form(array(
             'form' => $liveform,
-            'page_id' => $_POST['page_id'],
+            'page_id' => $pg_settings_page_id,
             'page_type' => 'express order',
             'form_type' => 'billing',
             'require' => false));
@@ -1834,7 +1846,7 @@ if (ECOMMERCE_SHIPPING) {
 
             submit_custom_form(array(
                 'form' => $liveform,
-                'page_id' => $_POST['page_id'],
+                'page_id' => $pg_settings_page_id,
                 'page_type' => 'express order',
                 'form_type' => 'shipping',
                 'ship_to_id' => $recipient['id'],
@@ -2035,6 +2047,9 @@ if (ECOMMERCE_SHIPPING) {
                 shipping_method_code = '" . e($shipping_method['code'] ?? '') . "',
                 zone_id = '" . e($zone['id'] ?? '') . "',
                 complete = '$complete'"
+                // Without a method the order holds no shipping for this recipient: the totals
+                // add up every recipient's cost, complete or not.
+                . ($complete ? '' : ", shipping_cost = 0, original_shipping_cost = 0, offer_id = 0")
                 . pg_ship_to_district_address_sql($liveform->get($prefix . 'district'), $liveform->get($prefix . 'country'), $shipping_method['id'] ?? 0, $liveform->get($prefix . 'city')) . "
             WHERE id = '" . e($recipient['id']) . "'");
 

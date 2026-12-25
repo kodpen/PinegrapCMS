@@ -5618,7 +5618,7 @@ function _civ_fill_list(&$node, $token, array $set)
  * one chosen. The entry for a new name says "+ Add new recipient" and keeps
  * the value catalog_detail.php knows it by. Pure.
  *
- * @param array $options get_recipient_options()
+ * @param array $options get_recipient_options(false), names as typed
  * @return string '' without a recipient
  */
 function pg_civ_recipient_options_html(array $options)
@@ -6694,7 +6694,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                              && defined('ECOMMERCE_RECIPIENT_MODE') && ECOMMERCE_RECIPIENT_MODE == 'multi-recipient'
                              && $_civ_pre_p && !empty($_civ_pre_p['shippable']));
         $_civ_recip_opts = ($_civ_multi_recip && function_exists('get_recipient_options'))
-                                ? get_recipient_options() : array();
+                                ? get_recipient_options(false) : array();
         // Carousel gallery — main image + xref images. The path prefix matches
         // legacy templates (OUTPUT_PATH for visitor-facing URLs). Empty file
         // names are filtered out so the carousel doesn't render broken slides.

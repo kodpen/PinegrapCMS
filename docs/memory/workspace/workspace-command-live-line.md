@@ -16,7 +16,7 @@ description: The live line under a /task and a /status (ws_command_suggest: "Wil
 - The composer asks 300 ms after typing stops (`commandLive()`), keeps the last answer on screen until the next arrives and drops answers for another channel or an older text.
 
 ## What does the /task parser read now?
-- "next week", "gelecek hafta", "önümüzdeki hafta" (two words) as seven days on, like "haftaya"; "next" alone stays in the title.
+- "next week", "gelecek hafta", "önümüzdeki hafta" (two words) as seven days on, like "haftaya"; "next Monday" is the coming one, never today, as a weekday alone may be (also /postpone); any other "next" stays in the title.
 - Datives: `pazartesiye`, `salıya`, `perşembeye`, `cumaya`, `cumartesiye`, `pazara`, `yarına`, `bugüne`; any day word or date with a suffix after an apostrophe (`25.10'a`, `cuma'ya`).
 - `14:00` (`ws_parse_time_word()`) as `due_time`, passed to `ws_task_create()` and checked by `ws_task_reminder_validate()`; a time with no day is today's; `saat` / `at` right before a time is dropped from the title.
 - A number before an hour or minute word (`1.5 saat`, `45 dk`, `2 hours`: `ws_parse_estimate_words()`) is the estimate; before #1731 `1.5 saat` was due 1 May. A bare `1.5` is still a date.
@@ -24,4 +24,4 @@ description: The live line under a /task and a /status (ws_command_suggest: "Wil
 - `ws_command_parse_task($text, $today)` takes the day for tests.
 
 ## Where are the tests?
-- `tests/workspace_commands_test.php`: next week, datives, time, number with a unit, typed people and their assignment. The action and the composer row were not run on a live instance (they need a database and a channel).
+- `tests/workspace_commands_test.php`: next week, datives, time, number with a unit, typed people and their assignment.

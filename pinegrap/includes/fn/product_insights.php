@@ -623,7 +623,8 @@ function pg_product_insights_returns($product_id, $window)
 
 /**
  * What the returns pg_product_insights_returns() counts brought back, of the
- * ones whose goods were received.
+ * ones whose goods were received, and the units refunded without them
+ * (not_back).
  *
  * @param int   $product_id
  * @param array $window
@@ -638,7 +639,9 @@ function pg_product_insights_goods($product_id, $window, $costs)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_goods_report.php');
 
-    return pg_return_goods_figures(0, $costs, pg_product_insights_sales_where($product_id, (int) $window['start']));
+    $where = pg_product_insights_sales_where($product_id, (int) $window['start']);
+
+    return pg_return_goods_figures(0, $costs, $where) + array('not_back' => pg_return_goods_not_back(0, $costs, $where));
 }
 
 /**

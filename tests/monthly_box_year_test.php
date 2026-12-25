@@ -82,9 +82,8 @@ function test_monthly_box_renewal_carries_the_answers()
 // packing, over a holiday as on a working day.
 function test_monthly_box_renewal_keeps_the_shipping_method()
 {
-	$write = monthly_box_year_test_order_write();
-
-	pg_assert_same(1, preg_match("/\\\$copied = '([^']+)'/", $write, $found));
+	pg_assert_contains('pg_subscription_renewal_recipient_sql(', monthly_box_year_test_order_write());
+	pg_assert_same(1, preg_match('/SELECT \?, 1, (.+) FROM ship_tos/', pg_subscription_renewal_recipient_sql(false), $found));
 	$columns = explode(', ', $found[1]);
 	pg_assert_true(in_array('shipping_method_id', $columns, true), 'the ship date is counted by it');
 	pg_assert_true(in_array('shipping_method_code', $columns, true), 'the packer reads it');

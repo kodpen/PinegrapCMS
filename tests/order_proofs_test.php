@@ -134,6 +134,39 @@ function test_order_proofs_sent_and_answered()
 	pg_assert_same(array(array(), '(1 = 0)', null, 'not_ready', 'not_ready'), $run['before the upgrade']);
 }
 
+function test_order_proofs_what_was_sent_waits_for_nobody()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$run = _order_proofs_run();
+
+	// The reader of the lines, the condition on orders and the one on
+	// addresses gave one answer in each story.
+	pg_assert_same(array(
+		'nothing yet' => 'waits',
+		'an estimate of the ship date' => 'waits',
+		'all typed as shipped' => 'done',
+		'a part typed as shipped' => 'waits',
+		'a parcel that left' => 'done',
+		'a label nobody sent' => 'waits',
+		'a label on its way' => 'done',
+		'a parcel without it' => 'waits',
+		'a marketplace number' => 'waits',
+		'a marketplace says shipped' => 'done',
+		'a marketplace order the shop sent' => 'done',
+		'a counter sale' => 'waits',
+		'refunded whole' => 'done',
+		'refunded in part' => 'waits',
+		'one sent, one refunded' => 'done',
+		'a counter sale returned' => 'done',
+	), $run['stories']);
+	pg_assert_same(array(31, 34), $run['waiting list']);
+	pg_assert_same(array(1, false, false, array('order_proof 1031')), $run['bell'], 'one bell an order, none for one that does not wait');
+	pg_assert_same(array(0, 1, 2), $run['stamp'], 'a version and an answer move the order\'s stamp');
+}
+
 function test_order_proofs_product_mark()
 {
 	$read = function ($path) { return str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path)); };

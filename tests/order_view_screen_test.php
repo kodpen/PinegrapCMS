@@ -82,8 +82,8 @@ function test_order_view_screen_returns()
 	pg_assert_true(strpos($source, '$return_answer->remove();', (int) $answer) !== false, 'and cleared');
 	pg_assert_contains("new liveform('order_receipt')", pg_test_read_source(PG_FUNCTIONS_DIR . '/order_return.php'), 'the endpoint answers there');
 
-	pg_assert_contains('$output_return_messages . $output . $output_returns', $source, 'system layout');
-	pg_assert_contains('$output_return_messages . $content . $output_returns', $source, 'custom layout');
+	pg_assert_contains('$output_return_messages . $output . $output_proofs . $output_returns', $source, 'system layout');
+	pg_assert_contains('$output_return_messages . $content . $output_proofs . $output_returns', $source, 'custom layout');
 
 	// prepare() rewrites inputs named in the 'view_order' session, so it gets
 	// only the layout, and the returns forms are added after it.

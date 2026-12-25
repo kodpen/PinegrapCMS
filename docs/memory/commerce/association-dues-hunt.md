@@ -19,7 +19,7 @@ module: membership, local_order
 
 ## What is left?
 - Contacts import only creates: the member list exported, edited and imported again makes second contacts.
-- A custom form has no "one answer per member" setting, so a vote form takes several answers from one member.
+- A vote by form needs its "one answer per member" setting switched on (`designer/custom-form-answered-once.md`); a form is still no secret ballot (`designer/general-assembly-hunt.md`).
 - Nothing is sent after a membership has ended; a rule-filled contact group (membership expired) with a campaign can do it.
 - The dues in the reports, card and transfer payments and the meeting's sign-up were not run in this hunt.
 

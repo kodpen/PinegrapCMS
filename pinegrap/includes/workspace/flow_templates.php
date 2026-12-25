@@ -285,7 +285,7 @@ function ws_flow_templates($fill)
     // where the scheduled ones looked every hour since their last run.
     $out[] = array('key' => 'forms', 'category' => 'site', 'icon' => 'bi-ui-checks',
         'title' => lang('New form submissions every day'),
-        'help' => lang('Every morning says how many forms were submitted in the last day, when there are any.'),
+        'help' => lang('Every morning says how many forms visitors and customers sent in the last day, when there are any.'),
         'boxes' => array(
             'start' => $start($tomorrow, '09:00', 'daily') + array('setting' => array('time', 'time')),
             'any'   => $count('forms_new'),

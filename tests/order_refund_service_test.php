@@ -73,6 +73,7 @@ function pg_order_log_number($order) { return $order['order_number']; }
 function pg_order_money($order, $cents) { return '$' . number_format($cents / 100, 2); }
 function pg_event_tickets_return_refunded($id, $lines) { return 0; }
 function pg_referral_order_refunded($id) {}
+function pg_review_order_refunded($id) { $GLOBALS['sql'][] = 'reviews ' . $id; }
 require $pg_dir . '/includes/fn/order_refund.php';
 $done = pg_order_refund_send(9, $case['ask']);
 echo json_encode(array('ok' => $done['ok'], 'code' => $done['code'], 'field' => $done['field'], 'error' => $done['error'], 'unclear' => $done['unclear'], 'reference' => $done['reference'], 'calls' => $calls, 'sql' => $sql, 'lines' => $lines));
