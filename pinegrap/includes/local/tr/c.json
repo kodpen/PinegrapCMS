@@ -4485,6 +4485,7 @@
     "Contacts who match the rules are added and taken out by themselves, about once an hour. Contacts added by hand, by a form or by a product stay.": "Kurallara uyan kişiler yaklaşık saatte bir kendiliğinden eklenir ve çıkarılır. Elle, bir formla ya da bir ürünle eklenen kişiler kalır.",
     "Contacts whose interest score reached the threshold, the highest first.": "İlgi puanı eşiğe ulaşan kişiler, en yüksek puan önce.",
     "Contacts whose membership runs again, so they are back in the contact group {var:1}: {var:2}": "Üyeliği yeniden başladığı için {var:1} rehber grubuna geri dönen kişi: {var:2}",
+    "Contacts whose yes to marketing SMS was not taken, because they refused marketing SMS earlier: {var:1}": "Pazarlama SMS'lerini daha önce reddettiği için dosyadaki evet yanıtı alınmayan kişiler: {var:1}",
     "Contacts with different first names will become one contact. They may be different people, and a merge cannot be undone:": "Adları farklı olan kişiler tek kişi olacak. Farklı kişiler olabilirler ve birleştirme geri alınamaz:",
     "Contacts with the same phone number will become one contact. A family or an office can share a number, and a merge cannot be undone. The contact that stays keeps its own e-mail address and details; only its empty fields are filled from the others:": "Telefon numarası aynı olan kişiler tek kişi olacak. Bir aile veya bir iş yeri aynı numarayı kullanabilir ve birleştirme geri alınamaz. Kalan kişi kendi e-posta adresini ve bilgilerini korur; yalnızca boş alanları diğerlerinden doldurulur:",
     "Contain": "Sığdır",

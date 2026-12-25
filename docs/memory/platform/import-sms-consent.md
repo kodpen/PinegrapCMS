@@ -22,7 +22,7 @@ module: importers
 - Answers taken are not named, as the e-mail ones are not.
 
 ## Which is stronger, a no given here or the file's yes?
-- The no. A contact on file is skipped and its row's yes changes nothing. A person whose last SMS answer here is a no and who is written again as a new contact gets no yes (found by the address), and the report says so. A no of another contact with the number stops the campaign by itself (`sms-marketing-kind.md`).
+- The no. A contact on file is skipped and its row's yes changes nothing. A person who refused SMS and is written again as a new contact gets no yes (found by the address), and the report counts them; a no another file gave gives way to this file's yes once its contact is gone (`core/refusal-outlives-contact.md`). A no of another contact with the number stops the campaign by itself (`sms-marketing-kind.md`).
 
 ## What does a skipped row's no do?
 - It writes a `refused` row for every contact of the address, and for the contact an earlier import made of the same row while it still has the row's number (a contact without an address). The report says so when somebody had said yes.

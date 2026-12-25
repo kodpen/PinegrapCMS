@@ -83,6 +83,7 @@ function db_value($sql) { $row = db_q($sql)->fetch(PDO::FETCH_NUM); return $row 
 function db_values($sql) { return db_q($sql)->fetchAll(PDO::FETCH_COLUMN); }
 function insert_id() { global $pdo; return $pdo->lastInsertId(); }
 function e($value) { return str_replace("'", "''", (string) $value); }
+function escape($value) { return e($value); }
 function lang($text)
 {
 	if (!is_array($text)) {
@@ -106,6 +107,7 @@ function pg_contact_import_joins_add($joins, $contact_id, $group_ids) { return $
 function pg_contact_import_refuse_address($address, $contact_id, array $unaudited) { return array(); }
 function pg_privacy_is_person_token($token) { return strpos((string) $token, 'token:') === 0; }
 function pg_privacy_person_token($email) { return ((string) $email === '') ? '' : 'token:' . $email; }
+function pg_privacy_normalize_email($email) { return strtolower(trim((string) $email)); }
 
 // The functions of modules that need the whole site, taken out of them.
 foreach (array(
