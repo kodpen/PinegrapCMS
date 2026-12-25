@@ -127,7 +127,7 @@ function test_api_order_present_without_the_state_columns()
 {
 	$order = api_order_present(api_order_present_test_row());
 
-	foreach (array('type', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id') as $field) {
+	foreach (array('type', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'key_code') as $field) {
 		pg_assert_true(array_key_exists($field, $order), $field . ' is always in the answer');
 		pg_assert_same(null, $order[$field], $field . ' is null on a site without its column');
 	}
@@ -137,7 +137,7 @@ function test_api_order_select_reads_only_the_columns_the_site_has()
 {
 	$all = api_order_select(api_order_state_columns());
 
-	foreach (array('type', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id') as $column) {
+	foreach (array('type', 'cancelled_at', 'cancellation_reason', 'refund_status', 'refunded_amount', 'vat_id', 'vat_checked_at', 'vat_request_id', 'key_code') as $column) {
 		pg_assert_true(strpos($all, 'orders.' . $column . ',') !== false, $column . ' is selected when the site has it');
 	}
 
