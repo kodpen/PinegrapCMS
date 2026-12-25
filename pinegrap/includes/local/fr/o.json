@@ -2451,7 +2451,7 @@
     "Opens the task “{var:1}” and waits until it is done or cancelled, at most {var:2} hours.": "Ouvre la tâche « {var:1} » et attend qu’elle soit terminée ou annulée, au plus {var:2} heures.",
     "Opens the task “{var:1}” and waits until it is done or cancelled.": "Ouvre la tâche « {var:1} » et attend qu’elle soit terminée ou annulée.",
     "Opens when it is released": "S’ouvre à sa sortie",
-    "Opens when your payment arrives": "S’ouvre à l’arrivée de votre paiement",
+    "Opens when your payment arrives": "S’ouvre à la réception de votre paiement",
     "Opens {var:1}, closes {var:2}.": "Ouvre à {var:1}, ferme à {var:2}.",
     "Opens {var} on the site": "Ouvre {var} sur le site",
     "Opera": "Opera",
