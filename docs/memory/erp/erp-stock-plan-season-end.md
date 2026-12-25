@@ -11,8 +11,8 @@ description: Stock Planning in the last days of a season: when last year's comin
 - Last year's coming weeks were without stock: nobody could buy, so they say nothing about the demand.
 - The earlier window is the thin one: the product may have been new then.
 
-## What is left?
-- Just after the opening the factor is too high, as the earlier window lies in the closed months: issue #20704.
+## And just after the opening?
+- The earlier window is read per day in stock: `erp-stock-plan-season-opening.md`. The coming window is not, so a product sold out at its season's end still reads 0.5.
 
 Tests: `tests/seasonal_shop_hunt_test.php`, `tests/erp_stock_plan_forecast_test.php`.
 

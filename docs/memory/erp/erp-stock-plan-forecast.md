@@ -9,12 +9,12 @@ description: Stock plan forecast (erp_stock_plan, 11.0.251, #10654): units a day
 - Dead stock has no column: `erp_stock_plan_dead()` works it out when read, counting only days in stock (`erp-stock-plan-dead-stock.md`).
 
 ## How is the speed read? (`erp_stock_plan_speed()`)
-- The 56 days before today (today's sales are not complete). A day with stock 0 is out of stock and left out with its units; a day with no row was in stock and sold nothing; stock unknown (filled days, a missed night) counts as in stock.
+- The 56 days before today (today's sales are not complete). A day with stock 0 is out of stock and left out with its units; a day with no row, or with stock unknown (filled days, a missed night), was in stock.
 - Days before the record holds anything (`erp_stock_plan_history_from()`) are not counted. Under 14 in-stock days or no sale: null, state `no_history`, quantity 0.
 
 ## How is the season read? (`erp_stock_plan_season()`)
-- Last year = 364 days back (52 weeks, weekdays line up). Units of last year's coming 56 days over the 56 before them, capped 0.5 to 2, rounded to 2 places.
-- 1 when either window sold under 10 units or the earlier window starts before the record; 0.5 at a season's end (`erp-stock-plan-season-end.md`). So 420 days are filled.
+- Last year = 364 days back (weekdays line up). Units a day of last year's coming 56 days over those per day in stock of the 56 before them (`erp-stock-plan-season-opening.md`), capped 0.5 to 2, 2 places.
+- 1 when either window sold under 10 units or the earlier one had under 14 days in stock or starts before the record; 0.5 at a season's end (`erp-stock-plan-season-end.md`). So 420 days are filled.
 
 ## Supplier and lead time?
 - Supplier: account of the latest issued purchase invoice with the product (not draft, not cancelled), else of the latest non-cancelled purchase order whose `line_data` has it (the newest 5000 orders are read), else its supplier feed's ERP account (`commerce/supplier-feed-cost-api.md`).
@@ -22,7 +22,7 @@ description: Stock plan forecast (erp_stock_plan, 11.0.251, #10654): units a day
 
 ## Days left, quantity and states? (`erp_stock_plan_forecast()`)
 - Daily = units a day × season. Days left = floor(stock / daily), capped at 36500 (`ERP_STOCK_PLAN_MAX_DAYS_LEFT`); run-out = today + days left; order-by = run-out − lead − safety days.
-- Why the cap: stock 99999 over one sale in 56 days gave a year past 9999 and the batch's INSERT failed every night.
+- Why the cap: 99999 pieces over one sale gave a year past 9999: the INSERT failed.
 - Quantity = ceil(daily × (lead + safety + cover) − stock − open), never below 0. Stock = `inventory_quantity` − owed units (`erp_stock_plan_owed_units()`, #16543; `erp-stock-plan-owed-units.md`; a line with no delivery owes nothing). Open = what every open, sent and partial purchase order still waits for (`erp_stock_plan_open_orders_sql()`; `erp_purchase_order_progress()['open']`).
 - An unknown lead time counts as 0 days for the quantity and the state, but no order-by day is stored.
 - States in order: `runs_out` (days left under a known lead), `order_now` (order-by today or past), `soon` (within 14 days), `fine`; `no_history` without a speed.
@@ -31,9 +31,9 @@ description: Stock plan forecast (erp_stock_plan, 11.0.251, #10654): units a day
 - `erp_stock_plan_settings()`: the Stock Planning settings card's config_text row `erp_stock_plan_settings` (JSON), else 7, 30, 90 (`erp-stock-plan-screen.md`).
 
 ## How does the rebuild run?
-- Batches of 500 products by id; the cursor is the `erp_stock_plan_cursor` mark in `cron_runs`, `erp_stock_plan_planned` the last night planned. Out of time: `'more'`, the job comes back in a minute. A batch deletes the rows of ids in its range that are no longer tracked; the last batch deletes those above.
+- Batches of 500 products by id; the cursor is the `erp_stock_plan_cursor` mark in `cron_runs`, `erp_stock_plan_planned` the last night done. Out of time: `'more'`, the job comes back in a minute. A batch deletes the rows of ids in its range that are no longer tracked; the last batch deletes those above.
 - With Accounting off nothing is read or written.
 
-Tests: `tests/erp_stock_plan_forecast_test.php`, `tests/erp_stock_plan_owed_test.php`.
+Tests: `erp_stock_plan_forecast_test.php`, `erp_stock_plan_owed_test.php`.
 
 Related: docs/memory/erp/erp-account-lead-days.md, docs/memory/erp/erp-stock-days.md, docs/memory/erp/erp-stock-planning.md, docs/memory/erp/erp-account-save-partial-writes.md
