@@ -18,7 +18,7 @@ module: booking_move
 ## How is it written?
 - `pg_booking_move()` is the one function for every caller: the refusal (`closed`, `staff`, `time`, `taken`), then `pg_booking_move_write()`: the locks of both members (lower id first), the overlap check without the own row, one UPDATE of staff, start, end, slot and link hash `WHERE` id, status, start and staff as read; 1062 is `taken`, 0 rows `changed`.
 - Then the audit line (type `booking`, the staff member and times that changed) and `pg_booking_changed($id, 'rescheduled', $tell, $booking)`, whose event says where the booking stood (`api/api-booking-move.md`). The Site Log line names who is signed in; the API passes its owner's name. With "Tell the customer" unticked the event `booking.rescheduled` is still announced; only the mail and text stay out. Calendars and reminders read the row.
-- With no such mail or text switched on, or no address for it, the step and its answer say that the customer hears nothing; a cancel on Edit Booking too (`pg_booking_message_ways_now()`, `pg_booking_untold_text()`, #20235).
+- With no such mail or text switched on, or no address for it, the step's help says before the move that the customer hears nothing; the cancel field on Edit Booking too (`pg_booking_message_ways_now()`, `pg_booking_untold_ahead_text()`, #20235). What was really made is said after the change (#20250).
 - The form carries `updated_at`: a stale one answers "changed meanwhile" and stays on the step, member, day, time and tick kept in the address (`pg_booking_move_url()`).
 
 ## How is the step drawn?

@@ -10,7 +10,7 @@ module: booking_messages
 ## What was fixed (#20235)?
 - "Book a Viewing Online" on a flat's page opened a booking that named no flat: staff read "Viewing of a flat, 10:00" and nothing more. The notes start with the home's title now (`?about=`, `designer/booking-widget-confirm.md`).
 - The page of a flat already let or sold still offered both viewing buttons (Real Estate 1.2.9, new installs).
-- A template brings only the "confirmed" mail. A viewing called off or moved by the firm told the visitor nothing, Edit Booking only said "cancelled", and the move promised an e-mail and a text. Both say now that the customer hears nothing.
+- A template brings only the "confirmed" mail. A viewing called off or moved by the firm told the visitor nothing, Edit Booking only said "cancelled", and the move promised an e-mail and a text. Both say before the change that the customer hears nothing (`commerce/booking-move.md`); the warning after it is #20250's.
 - A rent that goes up is a new invoice repeated; the old repeat ran on and both were billed. The card names the account's other running repeats (`erp/erp-repeat-and-signature-notices.md`).
 - German and French lacked the words of the booking mail, its link and the move.
 

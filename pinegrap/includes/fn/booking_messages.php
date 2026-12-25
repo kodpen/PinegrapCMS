@@ -964,13 +964,13 @@ function pg_booking_message_ways_now($event, $row)
 }
 
 /**
- * What a screen says where a change of a booking reaches its customer in no
- * way: the shop has to tell them. '' where a message goes.
+ * What a screen says before a booking is changed, where the change will reach
+ * its customer in no way: the shop has to tell them. '' where a message goes.
  *
  * @param string[] $ways pg_booking_message_ways()
  * @return string plain text
  */
-function pg_booking_untold_text($ways)
+function pg_booking_untold_ahead_text($ways)
 {
     return $ways ? '' : lang('The customer gets no e-mail or text about this. Please tell them yourself.');
 }
