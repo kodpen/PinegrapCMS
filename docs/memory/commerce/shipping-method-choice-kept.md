@@ -1,6 +1,6 @@
 ---
 name: shipping-method-choice-kept
-description: A shipping method the buyer chose is never changed for them: what the checkout does when another arrival date or address takes it away, and which method is ticked by itself (#20715)
+description: A shipping method the buyer chose is never changed for them: what the checkout does when another arrival date or address takes it away, which one is ticked by itself, and what a refused order's error says (#20715, #20825)
 module: shipping_method_choice
 ---
 
@@ -17,11 +17,12 @@ module: shipping_method_choice
 
 ## Where is the rule?
 - `pg_shipping_method_choice($method_ids, $pickup_ids, $own)` (`includes/fn/shipping_method_choice.php`), pure. The pages' scripts keep no rule of their own: they send the buyer's own pick with `get_shipping_methods` (`chosen_method_id`) and draw the `choice` of the answer (`chosen`, `default`, `state`, `notice`).
-- A pickup is a method with a stock location (`pg_stock_pickup_method_locations()`); there is no other sign. A method only named "Shop pickup" counts as one that sends the goods.
+- A pickup is a method with a stock location (`pg_stock_pickup_method_locations()`); there is no other sign. A method only named "Shop pickup" counts as one that sends the goods, so it can be ticked by itself: none of its other settings tells it apart. No street and no PO box address means it is offered to nobody, zero transit days is the default, no rate is free delivery too, and the carrier fields start empty (#20825). A site with a stock location sets "Pickup at a location" on the method.
 
 ## What does the submit do?
-- The buyer is told once, in one voice: when a single sending method is left, the error at the top of the Express Order (designed and classic) ends with "The only one left has been selected.", as the list below it does, and the order still waits for another press. Before, the top asked to choose another method while the list had ticked the last one.
-- `check_shipping_method()` refuses a method that is not offered for the day with the same sentence, on the classic and the designed checkout, and the refused recipient keeps no shipping cost. The checkout of the storefront API is not written yet; it has to go through the same function.
+- The error at the top of the Express Order (designed and classic) says what the list below it says (`pg_shipping_method_refused_text()`, which asks `get_shipping_methods()` for the list the page will draw): one sending method left: "The only one left has been selected."; several, or a pickup alone: the buyer is asked to choose; none: only that the chosen one is not offered. The order goes through on the next press, never on the refused one (#20825).
+- The Shipping Method step and widget replace the refused post's error with that sentence themselves (`pg_shipping_method_step_choice()`).
+- `check_shipping_method()` refuses a method that is not offered for the day on the classic and the designed checkout, and the refused recipient keeps no shipping cost. The checkout of the storefront API is not written yet; it has to go through the same function.
 
 Before #20715 the page ticked the cheapest method in place of the chosen one, a free pickup included, without a word; the classic page kept the old shipping in the total.
 

@@ -2006,7 +2006,8 @@ if (ECOMMERCE_SHIPPING) {
 
             // Otherwise the shipping method is not valid, so add error
             } else {
-                $liveform->mark_error($prefix . 'method', h($response['message']) . $output_message_ship_to_name);
+                $refused_text = pg_shipping_method_refused_text($response, get_shipping_methods(array('chosen_method_id' => $shipping_method_id) + $request));
+                $liveform->mark_error($prefix . 'method', h($refused_text) . $output_message_ship_to_name);
 
                 // Log activity because it is important for an admin to know if there are shipping
                 // method issues preventing orders from being completed.
