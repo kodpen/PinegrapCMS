@@ -2075,7 +2075,7 @@ function pg_submitted_form_export_fields($page_id)
 
     $rows = array();
     $result = db_q(
-        "SELECT id, page_id, name, label, type, " . (pg_schema_has('form_fields', 'rules') ? 'rules' : "'' AS rules") . "
+        "SELECT id, page_id, name, label, type, " . (pg_schema_has('form_fields', 'rules') ? 'rules' : "'' AS rules") . (pg_coll_ready() ? ', collection_kind' : '') . "
         FROM form_fields
         WHERE (page_id IN (" . implode(', ', array_fill(0, count($page_ids), '?')) . ")) AND (type != 'information') AND (type != 'file upload')
         ORDER BY sort_order, id",
@@ -2096,7 +2096,7 @@ function pg_submitted_form_export_fields($page_id)
  *
  * @param string[] $page_ids the pages, in the list's order
  * @param array    $rows     form_fields rows (id, page_id, name, label,
- *                           type, rules) in each form's order
+ *                           type, rules, collection_kind) in each form's order
  * @return array list of array('id' => the first field's id, 'name', 'ids',
  *               'label' and 'type' of the first field, 'excel' => what the
  *               column holds: pg_submitted_form_export_type(), 'text' where
@@ -2130,17 +2130,21 @@ function pg_submitted_form_export_merge($page_ids, $rows)
 }
 
 /**
- * What a field's answers are in the Excel files: the number of a rating or
- * a scale, a date, else text. A text box stays text whatever was typed, so a
- * phone number keeps its first 0. Pure.
+ * What a field's answers are in the Excel files: the number of a rating, a
+ * scale or a Number field, a date, else text. A text box stays text whatever
+ * was typed, so a phone number keeps its first 0. Pure.
  *
- * @param array $field a form_fields row (type, rules)
+ * @param array $field a form_fields row (type, rules, collection_kind)
  * @return string 'number', 'date' or 'text', as pg_list_excel_capture() takes
  */
 function pg_submitted_form_export_type($field)
 {
     if (in_array($field['type'] ?? '', array('date', 'date and time'), true)) {
         return 'date';
+    }
+
+    if (pg_coll_field_kind($field['collection_kind'] ?? '', (string) ($field['type'] ?? '')) === 'number') {
+        return 'number';
     }
 
     return in_array(pg_cf_field_kind($field)['is'], array('rating', 'scale'), true) ? 'number' : 'text';
@@ -2403,7 +2407,8 @@ function pg_submitted_form_reference_text($kind, $data, $label_of = 'pg_sw_feed_
  * them (pg_submitted_form_export_row()), a date and a time in the site's
  * format, a rich text answer as its words. The cell holds the first 500
  * characters; "Export this view to Excel" writes the whole answer, a single
- * date as a date, a rating's or a scale's number as a number.
+ * date as a date, the number of a rating, a scale or a Number field as a
+ * number.
  *
  * @param array $field  a field of pg_submitted_form_export_fields(), with
  *                      'reference' (pg_submitted_form_reference_kinds()) the
@@ -2443,8 +2448,9 @@ function pg_submitted_form_answer_cell($field, $values)
         pg_list_cell(h((mb_strlen($text, 'UTF-8') > 500) ? rtrim(mb_substr($text, 0, 499, 'UTF-8')) . '…' : $text)),
         'text', $text);
 
-    if ((($field['excel'] ?? '') === 'number') && preg_match('/^[0-9]{1,2}$/', $text)) {
-        $cell = pg_list_cell_export($cell, 'number', (int) $text);
+    // A number of more digits than Excel holds (15) stays text.
+    if ((($field['excel'] ?? '') === 'number') && preg_match('/^-?[0-9]{1,15}(\.[0-9]+)?$/', $text, $decimals)) {
+        $cell = pg_list_cell_export($cell, 'number', isset($decimals[1]) ? (float) $text : (int) $text);
     }
 
     if (in_array($field['type'], array('date', 'date and time'), true)) {

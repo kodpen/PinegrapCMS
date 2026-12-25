@@ -654,6 +654,35 @@ function test_submitted_form_export_types_by_place()
 	pg_assert_same(array('type' => 'text', 'value' => '=1+1'), $cell($fields[4], '=1+1'));
 }
 
+function test_submitted_form_export_number_field_is_a_number()
+{
+	$fields = pg_submitted_form_export_merge(array('30', '31'), array(
+		array('id' => '1', 'page_id' => '30', 'name' => 'meals', 'type' => 'text box', 'rules' => '', 'collection_kind' => 'number'),
+		array('id' => '2', 'page_id' => '30', 'name' => 'phone', 'type' => 'text box', 'rules' => '', 'collection_kind' => ''),
+		array('id' => '3', 'page_id' => '30', 'name' => 'weight', 'type' => 'text box', 'rules' => '', 'collection_kind' => 'number'),
+		array('id' => '4', 'page_id' => '31', 'name' => 'weight', 'type' => 'text box', 'rules' => '', 'collection_kind' => ''),
+	));
+	pg_assert_same(array('number', 'text', 'text'), array_column($fields, 'excel'), 'a Number field, a text box, a column that is a text box on another page');
+
+	$cell = function ($data) use ($fields) {
+		return pg_submitted_form_answer_cell($fields[0], array('1' => array(array('data' => $data, 'type' => 'standard'))))['export'];
+	};
+	pg_assert_same(array('type' => 'number', 'value' => 120), $cell('120'));
+	pg_assert_same(array('type' => 'number', 'value' => 12.5), $cell('12.5'));
+	pg_assert_same(array('type' => 'number', 'value' => -3), $cell('-3'));
+	pg_assert_same(array('type' => 'text', 'value' => 'about ten'), $cell('about ten'), 'an older answer that is no number');
+	pg_assert_same(array('type' => 'text', 'value' => '12345678901234567'), $cell('12345678901234567'), 'more digits than Excel holds');
+	pg_assert_contains("collection_kind", _submitted_form_test_function_source('pg_submitted_form_export_fields'), 'the kind is read');
+}
+
+function _submitted_form_test_function_source($name)
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
+	$start = strpos($source, 'function ' . $name . '(');
+
+	return substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+}
+
 function test_submitted_form_filter_finds_a_date_as_the_list_shows_it()
 {
 	$box = function ($type) {

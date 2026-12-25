@@ -19,12 +19,12 @@ module: custom_form
 - Today is `pg_cf_rules_today()` = `date('Y-m-d')` in the default zone init.php sets from `TIMEZONE`.
 - Message: the field's own `validation_message`, else "{var:1} cannot be before today." / "{var:1} is required.".
 - A visitor's edit on a record page (`edit_submitted_form.php`) too, by `pg_submitted_form_check_visitor_rules()` (PR #20383): `core/form-item-view-edit-access.md`.
-- Staff paths are exempt (the panel edit, the record's form editor, API, MCP): staff can record yesterday's booking. A test guards this.
+- Staff paths are exempt (the panel edit, the record's form editor, API, MCP): staff can record yesterday's booking.
 
 ## And in the browser?
 - `pg_cf_apply_field_bindings()`: a day picker with `min_date` gets `min` = today; a field with `required_when` (not always required, not a box of a group, not rich text) gets `data-pg-required-when` = the other field's id (its posted name, `id` or `id[]`) and `data-pg-required-answers` (JSON), or `data-pg-required-rule` for a rule of conditions (`pg_cf_rule_attrs()`).
 - `pg_cf_validation_script()` switches `required` on change/input; a disabled control (hidden by "Shown when") is no answer. Hiding a field is the separate `shown_when` rule (`custom-form-shown-when.md`).
-- A cached page may carry yesterday's `min`; the server refuses anyway.
+- A cached page's old `min`: refused.
 
 ## Templates?
 - Cafe: reservation date (`cf-res-date`) and catering date (`cf-quote-date`) `min_date`; the catering address `required_when` and `shown_when` delivery = `lang('Delivered to us')` (the radio's own value). Clinic: preferred date (`cl-appt-date`); the policy number (`cl-appt-policy`) `shown_when` insurance = Private insurance ([[design-template-form-fees]]). Set at install; installed sites get no data step.
