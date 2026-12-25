@@ -4275,10 +4275,13 @@ function pg_order_form_origin($order_id)
  * @param string $contact_id     the buyer's contact
  * @param string $reference_code the new form's reference code
  * @param array  $origin         pg_order_form_origin()
+ * @param int    $order_item_id  the line that makes it, 0 to leave the column out
  * @return array array('sql' => string, 'params' => array)
  */
-function pg_order_form_insert_query($page_id, $user_id, $contact_id, $reference_code, array $origin)
+function pg_order_form_insert_query($page_id, $user_id, $contact_id, $reference_code, array $origin, $order_item_id = 0)
 {
+    $made_by = ((int) $order_item_id > 0);
+
     return array(
         'sql' => "INSERT INTO forms (
                 page_id,
@@ -4292,9 +4295,9 @@ function pg_order_form_insert_query($page_id, $user_id, $contact_id, $reference_
                 ip_address,
                 submitted_timestamp,
                 last_modified_user_id,
-                last_modified_timestamp)
-            VALUES (?, '1', ?, ?, ?, ?, ?, ?, ?, UNIX_TIMESTAMP(), ?, UNIX_TIMESTAMP())",
-        'params' => array(
+                last_modified_timestamp" . ($made_by ? ', made_by_order_item_id' : '') . ")
+            VALUES (?, '1', ?, ?, ?, ?, ?, ?, ?, UNIX_TIMESTAMP(), ?, UNIX_TIMESTAMP()" . ($made_by ? ', ?' : '') . ")",
+        'params' => array_merge(array(
             (string) (int) $page_id,
             (string) $user_id,
             (string) $contact_id,
@@ -4304,7 +4307,7 @@ function pg_order_form_insert_query($page_id, $user_id, $contact_id, $reference_
             (string) ($origin['http_referer'] ?? ''),
             (string) (int) ($origin['ip_address'] ?? 0),
             (string) $user_id,
-        ),
+        ), $made_by ? array((string) (int) $order_item_id) : array()),
     );
 }
 
@@ -4409,7 +4412,8 @@ function pg_order_complete_line_form_create(array $line, array $order, array $va
     $billing_email_address = $order['billing_email_address'];
 
     $reference_code = (string) generate_form_reference_code();
-    $query = pg_order_form_insert_query($page_id, $order['user_id'], $order['contact_id'], $reference_code, pg_order_form_origin($order['id']));
+    $query = pg_order_form_insert_query($page_id, $order['user_id'], $order['contact_id'], $reference_code, pg_order_form_origin($order['id']),
+        pg_schema_has('forms', 'made_by_order_item_id') ? (int) ($line['order_item_id'] ?? 0) : 0);
     db_q($query['sql'], $query['params']) or output_error('Query failed.');
 
     $submitted_form_id = mysqli_insert_id(db::$con);

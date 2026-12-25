@@ -742,6 +742,10 @@ function api_order_full($id) {
 
 	$items = array();
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_forms.php');
+
+	$made = pg_order_made_forms_api($id, (array)(api_current_app()['owner'] ?? null), api_current_scopes());
+
 	$answers = api_order_item_answers($id);
 
 	$correctable = api_order_answers_correctable($id, array_keys($answers));
@@ -756,6 +760,9 @@ function api_order_full($id) {
 			'name'           => $item['product_name'],
 			'catalogue_name' => ($item['catalogue_name'] === null) ? null : $item['catalogue_name'],
 			'ship_to_id'     => ((int)$item['ship_to_id'] > 0) ? (int)$item['ship_to_id'] : null,
+			// The form records the line made when the order completed
+			// (GET /forms/{form_id}/submissions/{id}).
+			'made_submissions' => isset($made[(int)$item['id']]) ? $made[(int)$item['id']] : array(),
 			'quantity'       => (int)$item['quantity'],
 			'price'          => api_money($item['price']),
 			// The tax on the whole line, not on one unit. price stays per unit,
@@ -2758,6 +2765,10 @@ function api_order_schema() {
 			'name'           => 'string',
 			'catalogue_name' => 'string?',
 			'ship_to_id'     => 'integer?',
+			'made_submissions' => array(array(
+				'id'      => 'integer',
+				'form_id' => 'integer'
+			)),
 			'quantity'       => 'integer',
 			'price'          => 'integer',
 			'tax'            => 'integer',

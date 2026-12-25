@@ -3680,6 +3680,7 @@ CREATE TABLE `forms` (
   `complete` tinyint(3) unsigned NOT NULL DEFAULT 0,
   `order_id` int(10) unsigned NOT NULL DEFAULT 0,
   `paid_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `made_by_order_item_id` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   UNIQUE KEY `reference_code` (`reference_code`),
   KEY `page_id` (`page_id`),
@@ -3687,7 +3688,8 @@ CREATE TABLE `forms` (
   KEY `submitted_timestamp` (`submitted_timestamp`),
   KEY `address_name` (`address_name`(250)),
   KEY `complete` (`complete`),
-  KEY `idx_order_id` (`order_id`)
+  KEY `idx_order_id` (`order_id`),
+  KEY `idx_made_by_order_item` (`made_by_order_item_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `gift_cards` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,

@@ -2938,6 +2938,7 @@
     "Orders and invoices are kept for the legal retention period without the person's name, address and contact details. The erasure is recorded in the audit trail without them.": "Siparişler ve faturalar yasal saklama süresi boyunca kişinin adı, adresi ve iletişim bilgileri olmadan saklanır. Silme işlemi bunlar olmadan denetim kaydına yazılır.",
     "Orders and makers": "Siparişler ve üreticiler",
     "Orders and prices": "Siparişler ve fiyatlar",
+    "Orders and submitted forms: an order names the form record a product made in it, and the record names its order, from the orders completed after this upgrade.": "Siparişler ve gönderilen formlar: Bu yükseltmeden sonra tamamlanan siparişlerde, sipariş bir ürünün oluşturduğu form kaydını, kayıt da kendi siparişini gösterir.",
     "Orders are behind last week's pace, {var:1} against {var:2}.": "Siparişler geçen haftanın gerisinde: {var:1} sipariş, geçen hafta {var:2}.",
     "Orders are collected at the counter between 10:00 and 18:00 on the day you choose.": "Siparişler seçtiğiniz gün 10:00 ile 18:00 arasında tezgâhtan teslim alınır.",
     "Orders are coming in and your task list is clear.": "Siparişler geliyor, görev listeniz de boş.",

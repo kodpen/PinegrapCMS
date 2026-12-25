@@ -84,6 +84,8 @@ function delete_order_locked($order_id, $put_stock_back) {
     // invoice it did not get) and their read marks.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
     pg_notification_delete_for_record('order_id', (int) $order['id']);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_made_forms.php');
+    pg_order_made_forms_forget('order_id', (int) $order['id']);
     db("DELETE FROM order_items WHERE order_id = '" . e($order['id']) . "'");
     pg_site_push_order_drop((int) $order['id']);
     db("DELETE FROM ship_tos WHERE order_id = '" . e($order['id']) . "'");
