@@ -131,10 +131,6 @@ function ws_assistant_window_kinds()
         'canvas'       => 'owed: a canvas cannot be drawn or changed from here',
         'photos'       => 'owed: free photos cannot be searched from here',
         'live_page'    => 'owed: a live page cannot be made or changed from here',
-        'task'         => 'owed: a task, or a note on another task, cannot be proposed from here',
-        'schedule'     => 'owed: a scheduled action cannot be drafted from here',
-        'flow'         => 'owed: a flow cannot be read or drafted from here',
-        'bulk'         => 'owed: one change for many records cannot be proposed from here',
     );
 
     return array(
@@ -171,7 +167,6 @@ function ws_assistant_window_kinds()
         ),
         'task'    => $one,
         'note'    => $one + array(
-            'change'       => 'owed: a change to a record cannot be proposed from here; a note\'s answer has no place for its card',
             'channel_read' => 'left_out: a note stands in no channel',
             'look_picture' => 'left_out: a note stands in no channel whose older pictures could be looked at',
         ),

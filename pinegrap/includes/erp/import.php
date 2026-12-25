@@ -830,9 +830,9 @@ function erp_import_id_match_usable($account, $stored)
         }
     }
 
-    $row_phone = ltrim((string) preg_replace('/\D+/', '', (string) $account['phone']), '0');
+    $row_phone = erp_import_phone_key($account['phone']);
 
-    return ($row_phone !== '') && ($row_phone === ltrim((string) preg_replace('/\D+/', '', (string) $stored['phone']), '0'));
+    return ($row_phone !== '') && ($row_phone === erp_import_phone_key($stored['phone']));
 }
 
 /**
@@ -867,7 +867,7 @@ function erp_import_restore_numbers($account, $stored, $fields = array('tax_numb
  * else.
  *
  * @param array $account
- * @return array  ['id' => int, 'by' => 'tax_number'|'email'|'title'|'']
+ * @return array  ['id' => int, 'by' => 'tax_number'|'email'|'title'|'titles' (several of the name)|'']
  */
 function erp_import_find_existing($account)
 {
@@ -888,13 +888,52 @@ function erp_import_find_existing($account)
     }
 
     if (($account['tax_number'] === '') && ($account['email'] === '') && ($account['title'] !== '')) {
-        $id = (int) db_value("SELECT id FROM erp_accounts WHERE LOWER(title) = LOWER('" . escape($account['title']) . "') ORDER BY id ASC LIMIT 1");
-        if ($id > 0) {
-            return array('id' => $id, 'by' => 'title');
-        }
+        return erp_import_title_pick(
+            (array) db_items("SELECT id, phone FROM erp_accounts WHERE LOWER(title) = LOWER('" . escape($account['title']) . "') ORDER BY id ASC"),
+            (string) $account['phone']
+        );
     }
 
     return array('id' => 0, 'by' => '');
+}
+
+/**
+ * The account a row that carries only a name stands for: the one account of
+ * that name, or the one of several that has the row's phone. The first of two
+ * people of one name was taken, and the other's phone and address were
+ * written on that card. Pure.
+ *
+ * @param array  $rows   The accounts of the name: id, phone
+ * @param string $phone  The row's phone
+ * @return array  ['id' => int, 'by' => 'title'|'titles' (several, none told apart)|'']
+ */
+function erp_import_title_pick(array $rows, $phone)
+{
+    if (count($rows) > 1) {
+        $key = erp_import_phone_key($phone);
+        $same = array_values(array_filter($rows, function ($row) use ($key) {
+            return ($key !== '') && ($key === erp_import_phone_key($row['phone']));
+        }));
+
+        if (count($same) !== 1) {
+            return array('id' => 0, 'by' => 'titles');
+        }
+
+        $rows = $same;
+    }
+
+    return $rows ? array('id' => (int) $rows[0]['id'], 'by' => 'title') : array('id' => 0, 'by' => '');
+}
+
+/**
+ * A phone as the import compares it: its digits, without the first zeros. Pure.
+ *
+ * @param string $phone
+ * @return string  '' for none
+ */
+function erp_import_phone_key($phone)
+{
+    return ltrim((string) preg_replace('/\D+/', '', (string) $phone), '0');
 }
 
 /**
@@ -1036,6 +1075,11 @@ function erp_import_plan($rows, $mapping, $defaults)
             // account's number is that account, whatever its Account ID.
             if ($by_id && ($existing['by'] !== 'tax_number')) {
                 $existing = array('id' => (int) $named['id'], 'by' => 'id');
+            } elseif ($existing['by'] === 'titles') {
+                $errors[] = lang(array(
+                    'string' => 'More than one account is named “{var:1}”. Put the tax number, the e-mail address or the Account ID on the row to say which one it is.',
+                    'vars' => array($account['title']),
+                ));
             } elseif (is_array($named) && !$by_id && ($existing['id'] === 0)) {
                 $errors[] = lang(array(
                     'string' => 'Account ID {var:1} is “{var:2}” here and nothing else on the row matches it. Skip the Account ID column to add the row as a new account.',

@@ -429,7 +429,7 @@ if (!$_POST && isset($record_import['main'])) {
                             $row[$key] ?? '',
                             array('type' => $field['type'], 'multiple' => $field['multiple'], 'kind' => (string) ($kind['kind'] ?? ''), 'options' => $field['options']),
                             function ($code) use ($kind) {
-                                return pg_submitted_form_import_choice_exists($kind, $code);
+                                return pg_submitted_form_import_choice_code($kind, $code);
                             });
                         $shown = trim(pg_csv_formula_unguard((string) ($row[$key] ?? '')));
 

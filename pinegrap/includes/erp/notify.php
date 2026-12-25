@@ -569,6 +569,58 @@ function erp_overdue_notify_total($rows)
 }
 
 /**
+ * The sales documents these accounts are late to pay today, by account: past
+ * their due date whatever the reminder's threshold, less what the reminder
+ * leaves out too (erp_overdue_accounts_of()).
+ *
+ * @param int[] $account_ids
+ * @return array  account id => erp_overdue_notify_sort() rows
+ */
+function erp_overdue_accounts(array $account_ids)
+{
+    $account_ids = array_values(array_unique(array_filter(array_map('intval', $account_ids))));
+
+    if (!$account_ids) {
+        return array();
+    }
+
+    $today = date('Y-m-d');
+    $open_rows = erp_aging_invoices('', $today, array('account_ids' => $account_ids));
+
+    return erp_overdue_accounts_of($open_rows, erp_overdue_orders($open_rows), erp_aging_unallocated($open_rows, 'sales', $today));
+}
+
+/**
+ * erp_overdue_accounts() without the database: a document whose order was
+ * paid is no debt of the customer (erp_overdue_unpaid_documents()), nor are
+ * documents the money on the account covers (erp_overdue_notify_sort()).
+ * Pure.
+ *
+ * @param array $open_rows    erp_aging_invoices(), both directions
+ * @param array $orders       erp_overdue_orders()
+ * @param array $unallocated  erp_aging_unallocated()
+ * @return array  account id => rows
+ */
+function erp_overdue_accounts_of($open_rows, $orders, $unallocated)
+{
+    $late = array();
+
+    foreach (erp_overdue_unpaid_documents($open_rows, $orders) as $row) {
+        if (((string) $row['direction'] === 'sales') && ((int) $row['days'] > 0)) {
+            $late[] = array('phase' => 'new') + $row;
+        }
+    }
+
+    $accounts = array();
+
+    foreach (erp_overdue_notify_sort($late, $unallocated)['new'] as $row) {
+        $accounts[(int) $row['account_id']][] = $row;
+    }
+
+    return $accounts;
+}
+
+/**
  * The absolute address of the overdue list in the panel, for the mail and the
  * device banner. The bell uses the relative form.
  *

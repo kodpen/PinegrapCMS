@@ -533,8 +533,10 @@ function ws_agent_change_undo_check($viewer, $change_id)
 
     $channel = ((int) $change['channel_id'] > 0) ? ws_channel($change['channel_id']) : null;
 
-    if (!$channel || !ws_can_post_channel($viewer, $channel)) {
-        return $refuse(lang('You cannot post in that channel.'), 403);
+    // On a task, as its changes are applied: by whoever may see it, with no
+    // decision in a channel.
+    if (!ws_change_place_open($viewer, $change)) {
+        return $refuse(($channel || ((int) ($change['task_id'] ?? 0) === 0)) ? lang('You cannot post in that channel.') : lang('That task could not be found.'), 403);
     }
 
     $reverse = ws_agent_undo_reverse($change);
@@ -744,12 +746,17 @@ function ws_agent_change_undo($viewer, $change_id)
  *
  * @param array  $viewer
  * @param array  $change  ws_ai_changes
- * @param array  $channel
+ * @param array|null $channel null for a change proposed on a task
  * @param string $body
  * @return array ok, error, decision_id
  */
 function ws_agent_undo_said($viewer, $change, $channel, $body)
 {
+    // Proposed on a task: its card says it.
+    if (!$channel) {
+        return array('ok' => true, 'error' => '', 'decision_id' => 0);
+    }
+
     $sent = ws_message_send($viewer, $channel, mb_substr($body, 0, WS_MESSAGE_MAX), array('kind' => 'decision', 'parent_id' => (int) $change['message_id']));
     $decision_id = $sent['ok'] ? (int) $sent['message_id'] : 0;
 

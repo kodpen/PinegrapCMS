@@ -318,6 +318,7 @@
     "Base currency ({var:1})": "Ana para birimi ({var:1})",
     "Base currency code": "Ana para birimi kodu",
     "Base price": "Taban fiyat",
+    "Base price (with tax)": "Taban fiyat (vergi dahil)",
     "Base size": "Temel boyut",
     "Base unit": "Temel birim",
     "Based": "Merkez",

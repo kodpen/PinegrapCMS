@@ -3041,6 +3041,10 @@ function ws_ai_finish_fail($row, $reason)
         pg_design_ai_work_halted($row);
     }
 
+    if ($closed) {
+        ws_ai_note_failed($row, $reason, array('app_id' => (int) ($app['id'] ?? 0)));
+    }
+
     // A run on a task: the person who asked is told it ended undone.
     if (((int) ($row['task_id'] ?? 0) > 0) && $closed && function_exists('ws_task_delegation_told')) {
         ws_task_delegation_told($row, 'failed');
@@ -3227,10 +3231,19 @@ function ws_ai_deliver($row, $text, $proposals)
 
     // Asked in a note: the answer is kept for the note, written into it
     // under the line that asked when somebody has the note open.
+    // What it proposes stands in the asker's talk (assistant_task_note.php).
     if ((int) ($row['note_id'] ?? 0) > 0) {
-        db("UPDATE ws_ai_requests SET status = 'answered', note_reply = '" . e(ws_tokens_normalise($text)) . "',
-                answered_at = '" . $now . "', error = '', ai_state = NULL
-            WHERE id = '" . (int) $row['id'] . "'");
+        $checked = ws_changes_input($changes, (int) $row['requested_by']);
+
+        if (!$checked['ok']) {
+            return array('ok' => false, 'error' => 'changes: ' . $checked['error']);
+        }
+
+        $kept = ws_ai_note_answer($row, $text, array_merge($checked['rows'], ws_ai_flow_rows($proposals)), array('app_id' => (int) (ws_ai_app()['id'] ?? 0)));
+
+        if (!$kept['closed']) {
+            return array('ok' => $kept['ok'], 'error' => $kept['error']);
+        }
 
         // The answer waits in the request until somebody has the note open;
         // the one who asked is told it is there.
@@ -3254,7 +3267,7 @@ function ws_ai_deliver($row, $text, $proposals)
         }
 
         if (ws_task_delegation_answer($row, $text)) {
-            ws_changes_store($row, 0, $checked['rows']);
+            ws_changes_store($row, 0, array_merge($checked['rows'], ws_ai_flow_rows($proposals)));
 
             // A task handed to an MCP server's alias: the calls of its tools
             // that write wait on the task the same way.
@@ -3407,6 +3420,18 @@ function ws_ai_deliver($row, $text, $proposals)
     }
 
     return array('ok' => true, 'error' => '');
+}
+
+/**
+ * The flow draft cards of an answer: the scheduled actions it drafted
+ * (scheduled_draft.php), then its flows (flow_draft.php).
+ *
+ * @param array $proposals
+ * @return array[] rows for ws_changes_store()
+ */
+function ws_ai_flow_rows($proposals)
+{
+    return array_merge(ws_scheduled_draft_ai_rows($proposals['scheduled'] ?? array()), array_slice(array_values((array) ($proposals['flows'] ?? array())), 0, WS_FLOW_AI_PER_ANSWER));
 }
 
 /**
@@ -3829,8 +3854,9 @@ function ws_ai_propose_bulk($row, &$state, $args)
  */
 function ws_ai_propose_task(&$state, $args, $row = array())
 {
-    // More than a plain task holds, or one proposed whole before.
-    if ($row && (ws_ai_task_whole_parts($args) || isset($state['proposals']['changes']['task:create:' . ws_ai_new_asked($args)]))) {
+    // More than a plain task holds, or one proposed whole before; on a task
+    // and in a note always, as a plain one stands only under a message.
+    if ($row && (((int) ($row['task_id'] ?? 0) > 0) || ((int) ($row['note_id'] ?? 0) > 0) || ws_ai_task_whole_parts($args) || isset($state['proposals']['changes']['task:create:' . ws_ai_new_asked($args)]))) {
         return ws_ai_task_whole_propose($row, $state, $args);
     }
 
@@ -4594,11 +4620,17 @@ function ws_ai_system_prompt($row, $asker, $readable)
     $lines = array_merge($lines, ws_ai_feedback_rules(ws_ai_feedback_shown()));
 
     if ($note) {
-        $lines[] = '- Answer with text only. Your answer is written into the note under the line that asked, so write it as part of the note, without addressing anybody.';
+        $lines[] = '- Your answer is written into the note under the line that asked, so write it as part of the note, without addressing anybody.';
+
+        if (ws_ai_request_proposes($row, $asker)) {
+            $lines[] = '- You cannot create, change or delete anything yourself: propose it (propose_task for a task, propose_change for a record), and never write that it was done. What you propose waits in the talk of ' . $name . ' with you, and the site adds a line with the link to it under your answer: name neither the cards nor a button, and write no link of your own.';
+        } else {
+            $lines[] = '- Answer with text only: nothing can be proposed from this note.';
+        }
     } elseif ($task) {
         $lines[] = '- The people on the task stay responsible for it. You do the part of the work that reading and writing can do: look things up, work figures out, draft texts, plans and replies.';
         $lines[] = '- You cannot create, change or delete anything yourself. Never write that something was created, changed or deleted: write that you propose it.';
-        $lines[] = '- What should change - this task\'s status, priority, dates or description, a note on it, a note of the workspace, or another record - propose with propose_change, once for each field. It waits on the task until ' . $name . ' applies it with one click or sets it aside. A note on this task is type task_note with field text (the task is this one when task_id is left out); a note of the workspace is type note with title and body. Find any other record first with search_records or read_record; never guess an id. When propose_change answers with an error, fix the call and call it again.';
+        $lines[] = '- What should change - this task\'s status, priority, dates or description, a note on it, a note of the workspace, or another record - propose with propose_change, once for each field; another task with propose_task. It waits on the task until ' . $name . ' applies it with one click or sets it aside. A note on this task is type task_note with field text (the task is this one when task_id is left out); a note of the workspace is type note with title and body. Find any other record first with search_records or read_record; never guess an id. When propose_change answers with an error, fix the call and call it again.';
         $lines[] = '- Finish with answer: what you did and found, what you propose, and what you need from ' . $name . ' to go on. Your answer is shown on the task, to ' . $name . '; write to them.';
     } else {
         $lines[] = '- You cannot create, change or delete anything yourself. Never write that something was created, changed or deleted: write that you propose it.';
@@ -4927,6 +4959,12 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         $parts[] = pg_ai_data_block('note', 'Title: ' . (string) $note['title'] . "\n\n" . ws_ai_text($asker, (string) $note['body'], null, 12000));
         $parts[] = '';
         $request_text = ws_ai_text($asker, (string) $row['note_text'], null, 2000);
+
+        if (ws_ai_request_proposes($row, $asker)) {
+            $parts[] = 'People in the workspace:';
+            $parts[] = pg_ai_data_block('people', ws_ai_team_text());
+            $parts[] = '';
+        }
 
         $parts[] = ws_ai_moment_line();
         $parts[] = '';
@@ -5363,6 +5401,8 @@ function ws_ai_tools($row)
     $task = ((int) ($row['task_id'] ?? 0) > 0);
     $asker = ws_ai_viewer((int) $row['requested_by']);
     $types = $asker ? array_keys(ws_ai_readable_types($asker)) : array();
+    // What it proposes has a place to stand (assistant_task_note.php).
+    $proposes = ws_ai_request_proposes($row, $asker);
 
     $tool = function ($name, $description, $properties, $required) {
         return array('type' => 'function', 'function' => array(
@@ -5437,7 +5477,7 @@ function ws_ai_tools($row)
 
     // What its words say of the proposals under it, held against the ones
     // that are kept (ai_new_records.php).
-    if (!$note) {
+    if ($proposes) {
         $tools[0]['function']['parameters']['properties']->proposals = array('type' => 'integer', 'description' => 'How many proposals your words say wait under this answer for the person: every task and change you proposed with a tool in this answer. 0 when you proposed none.');
     }
 
@@ -5578,7 +5618,7 @@ function ws_ai_tools($row)
     // A flow's last runs and what waits for the person who asked (runs_ai.php).
     $tools = array_merge($tools, ws_runs_ai_tools($tool, ws_runs_ai_flows_offered($row, $asker), ws_runs_ai_waiting_offered($row, $asker)));
 
-    if (!$note && !$task) {
+    if ($proposes) {
         $tools[] = $tool('propose_task', 'Propose one task whole in one call, only when the request asks for tasks. It is shown under your answer and opened with one click.', array(
             'title'       => array('type' => 'string'),
             'description' => array('type' => 'string'),
@@ -5606,8 +5646,8 @@ function ws_ai_tools($row)
         }
     }
 
-    // On a task as well: what it proposes waits on the task.
-    if (!$note) {
+    // On a task and in a note as well (assistant_task_note.php).
+    if ($proposes) {
         $tools[] = $tool('propose_change', 'Propose a new value for one field of a record, only when the request asks to change, add or delete records. Call it once per field; calls for the same record make one change, and each new record of the answer has a name in new. The person who asked applies it with one click.', array(
             'type'   => array('type' => 'string', 'description' => 'The kind of record, from the list in the instructions.'),
             'action' => array('type' => 'string', 'enum' => array('update', 'create', 'delete', 'add', 'remove', 'invoice', 'ship')),
@@ -5624,7 +5664,7 @@ function ws_ai_tools($row)
         $tools[count($tools) - 1] = ws_ai_tool_told($tools[count($tools) - 1], $asker ? ws_ai_change_tool_guide($asker, $task ? 0 : (int) ($row['channel_id'] ?? 0), $task) : '');
     }
 
-    if (!$note && !$task) {
+    if ($proposes) {
         if (function_exists('ws_bulk_ready') && ws_bulk_ready()) {
             $tools[] = $tool('propose_bulk_change', 'Propose one change for many records at once (every product, the products of a group, the pages whose meta description is empty, the tasks of a person...), or many new products, variant products, tasks or plan items at once (action create with rows): a week\'s plan or a team\'s work is one call of this, never one a task. The person who asked sees how many records it reaches and applies it.', array(
                 'type'        => array('type' => 'string', 'enum' => array_values(array_unique(array_merge(ws_bulk_types(), ws_bulk_create_types())))),
@@ -5659,10 +5699,12 @@ function ws_ai_tools($row)
             'task_id' => array('type' => 'integer'),
             'text'    => array('type' => 'string'),
         ), array('task_id', 'text'));
+    }
 
+    if (!$note && !$task) {
         // A voice message from a text, where the site has a speech service
         // and the channel does not keep its recordings (voice.php).
-        if (!$note && !$task && function_exists('ws_voice_speech_ready') && ws_voice_speech_ready()) {
+        if (function_exists('ws_voice_speech_ready') && ws_voice_speech_ready()) {
             $tools[] = $tool('send_voice_message', 'Post a voice message answering the request, only when the request asks in so many words for a voice message: the site speaks the text with its speech service. Plain sentences in the language of the request, no tags, no Markdown. Still call answer at the end.', array(
                 'text'  => array('type' => 'string', 'description' => 'What is said; kept as the voice message\'s transcript.'),
                 'voice' => array('type' => 'string', 'description' => 'A voice of the service in place of the site\'s, only when the request names one.'),
@@ -5694,6 +5736,8 @@ function ws_ai_tools($row)
     // Pins, emoji, the assistant's own messages, the summary and the topic
     // of the request's channel, each as its words ask (ai_channel_tools.php).
     $tools = array_merge($tools, ws_ai_channel_tools($row, $tool));
+    // How the everyday jobs are done whole (ai_job_recipes.php).
+    $tools = ws_ai_job_recipes_told($tools, $asker);
 
     // The daily digest reads and writes its lines, nothing more
     // (digest_ai.php).
@@ -6403,16 +6447,16 @@ function ws_ai_tool_run($row, &$state, $name, $args)
                 : array('error' => $started['error']);
 
         case 'propose_task':
-            return ($note || $task) ? array('error' => 'Not from a note or a task.') : ws_ai_propose_task($state, $args, $row);
+            return ws_ai_propose_task($state, $args, $row);
 
         case 'propose_change':
-            return $note ? array('error' => 'Not from a note.') : ws_ai_propose_change($row, $state, $args);
+            return ws_ai_propose_change($row, $state, $args);
 
         case 'match_product_pictures':
-            return ($note || $task) ? array('error' => 'Not from a note or a task.') : ws_ai_pp_tool_run($asker, $state, (array) $args);
+            return ws_ai_pp_tool_run($asker, $state, (array) $args);
 
         case 'propose_bulk_change':
-            return ($note || $task || !function_exists('ws_ai_propose_bulk')) ? array('error' => 'Not from a note or a task.') : ws_ai_propose_bulk($row, $state, $args);
+            return ws_ai_propose_bulk($row, $state, $args);
 
         case 'propose_scheduled_action':
             return (function_exists('ws_scheduled_draft_ai_offered') && ws_scheduled_draft_ai_offered($row, $asker))
@@ -6426,10 +6470,6 @@ function ws_ai_tool_run($row, &$state, $name, $args)
             return (function_exists('ws_flow_ai_offered') && ws_flow_ai_offered($row, $asker)) ? ws_flow_ai_read($asker, $args, $state) : array('error' => 'Flows cannot be read here.');
 
         case 'add_task_note':
-            if ($note || $task) {
-                return array('error' => 'Not from a note or a task.');
-            }
-
             $task = ws_task((int) ($args['task_id'] ?? 0));
             $text = trim(mb_substr((string) ($args['text'] ?? ''), 0, 4000));
             $writer = ws_ai_owner() ?: $asker;
@@ -7515,6 +7555,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/search_ai.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_ws_kinds.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_note_kinds.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_plan_kinds.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/ai_job_recipes.php');
 
 // A flow's last runs and what waits for a person (tools of ws_ai_step()).
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/runs_ai.php');

@@ -25,6 +25,7 @@
 - agent-guide-designer.md: The guide's designer topic: lines shared with the built-in assistant, <pg-keep> kinds, worked lists the test applies, colours and fonts on design_designs_list, the design_change prompt
 - agent-guide-engine.md: The guide for AI agents (agent_guide.php): topic registry, topic files, GET /guide (guide.read, no scope), MCP guide_read, pinegrap://guide resources, "Guide: <topic>." on tools, size limits
 - agent-guide-hints.md: Hints on API refusals: hint and guide on the error object from pg_agent_guide_hints(), the designer's own refusal codes on design.proposals.create, the hash check (design_page_changed)
+- agent-guide-job-recipes.md: The recipes for an assistant's everyday jobs (variants, work given out, decisions, plans, an open screen filled) in the guide, the skills and Pinegrap AI's tool texts
 - agent-guide-overview.md: The AI agent guide as a whole (2026.11.0, #10709 to #11236): decisions, its parts, which file holds what, how a part is added, what was left out [decision: decisions-made-product-139.md, decisions-made-product-85.md]
 - agent-guide-panel-door.md: The guide for a browser agent through the panel session: agent_guide.php, llms.txt in the software folder, the rel="help" head link, "AI agent guide" in the account menu, the designer link
 - agent-guide-panel.md: The guide's panel topic for a browser agent: screens from the Ctrl+K list under the viewer's gates, Save button, the Assistant column's lines, Visual Page Editor rules, whose gates, sizes
@@ -327,7 +328,7 @@
 - mcp-resources-prompts.md: MCP resources (pinegrap://workspace/my-day, channels/{id}/context and /customer, refs/{type}/{id}, forms/{id}/fields) read by their GET routes; prompts; who sees them, errors, caching
 - mcp-server-tools-hunt.md: Bug hunt of the MCP server's tools (includes/mcp/tools.php, 2026-12-15): tools_write's dry_run, destructiveHint on *_create ids; what read clean
 - mcp-skills-hunt.md: Bug hunt of the skills served over MCP and the connector tools (2026-12-11): what was fixed, what read clean, what was left (issue #14996)
-- mcp-skills.md: MCP's Skills extension (SEP-2640, read 2026-12-10) and how mcp.php serves the site's nine skills: capability, skills/list, skills/get, skill:// reads, which routes each needs
+- mcp-skills.md: MCP's Skills extension (SEP-2640, read 2026-12-10) and how mcp.php serves the site's ten skills: capability, skills/list, skills/get, skill:// reads, which routes each needs
 - mcp-tool-budget.md: The MCP tool size budget (AG9): 600 characters a description, 4,096 bytes a tool, every tool held to both by the test since AG12b, and the route key details only OpenAPI reads
 - meta-capi-facts.md: Meta Conversions API as Meta's own documents say it (read 2026-11-20): address and version, body, required fields, hashing, 7-day limit, test code, answers and error codes
 - oauth-authorize-state.md: OAuth authorize (includes/oauth/authorize.php): state is handed back exactly as sent, never cut; a state over 4096 bytes is refused with invalid_request and the same state

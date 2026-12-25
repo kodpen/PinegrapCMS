@@ -190,7 +190,7 @@ define("PG_ERP_ENTRY", true);
 eval(' . var_export('?>' . $functions, true) . ');
 ';
 
-	foreach (array('asset_version', 'order_currency', 'markets', 'market_cart', 'market_prices', 'bundles', 'price_history', 'preorder', 'widgets_catalog') as $name) {
+	foreach (array('asset_version', 'order_currency', 'markets', 'market_cart', 'market_prices', 'bundles', 'price_history', 'preorder', 'tax_inside', 'tax_note', 'widgets_catalog') as $name) {
 		if (is_file(PG_FUNCTIONS_DIR . '/includes/fn/' . $name . '.php')) {
 			$script .= 'require_once ' . var_export(PG_FUNCTIONS_DIR . '/includes/fn/' . $name . '.php', true) . ";\n";
 		}

@@ -177,6 +177,51 @@ function pg_organization_address_line($state)
 }
 
 /**
+ * What an invoice about to be issued would lack of its seller. A store that
+ * charges no tax may have no tax number, so only an invoice with tax misses
+ * it. Pure.
+ *
+ * @param array|null $address pg_organization_address(), null when not known
+ * @param string     $number  the seller's tax number
+ * @param int        $tax     the tax on the order, in minor units
+ * @return string[] address, number
+ */
+function pg_invoice_seller_gaps($address, $number, $tax)
+{
+    $gaps = array();
+
+    if (is_array($address) && (pg_organization_address_state($address) !== 'typed')) {
+        $gaps[] = 'address';
+    }
+
+    if (((int) $tax !== 0) && (trim((string) $number) === '')) {
+        $gaps[] = 'number';
+    }
+
+    return $gaps;
+}
+
+/**
+ * The sentence that says pg_invoice_seller_gaps() before the invoice is
+ * issued; '' without a gap.
+ *
+ * @param string[] $gaps
+ * @return string
+ */
+function pg_invoice_seller_gaps_text(array $gaps)
+{
+    if (count($gaps) > 1) {
+        return lang('The invoice would show neither your address nor your tax number, and an issued invoice cannot take them later.');
+    }
+
+    if ($gaps === array('address')) {
+        return lang('The invoice would not show your address, and an issued invoice cannot take it later.');
+    }
+
+    return ($gaps === array('number')) ? lang('The invoice would not show your tax number, and an issued invoice cannot take it later.') : '';
+}
+
+/**
  * The organization's phone number as it is stored: as it was typed, the
  * blanks drawn together, at most 100 characters. Pure.
  *

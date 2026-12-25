@@ -158,6 +158,24 @@ function test_calendar_event_notice_mail_words()
 	pg_assert_contains('11:00', $hidden['body']);
 }
 
+function test_calendar_event_notice_mail_names_what_stands_there_now()
+{
+	$was = calendar_event_notice_test_side();
+	$mail = function ($after) use ($was) {
+		$change = pg_calendar_event_notice_change($was, $after, 1, strtotime('2030-03-10 00:00:00'));
+
+		return pg_calendar_event_notice_mail($was['name'], array(1 => $change), $was, $after, array(), 'https://example.com/', 'j/n/Y', 'H:i');
+	};
+	$replaced = $mail(calendar_event_notice_test_side(array(), array('name' => "Tide &\nTime", 'place' => 'Hall B')));
+
+	pg_assert_contains('New time or place: Choir evening', $replaced['subject'], 'the name they reserved');
+	pg_assert_same(1, preg_match('~Before:<br>Choir evening<br[ /]*>.*Hall A</p>.*Now:</strong><br>Tide &amp; Time<br[ /]*>.*Hall B</p>~su', $replaced['body']), 'both names, each on its side');
+
+	$moved = $mail(calendar_event_notice_test_side(array(), array('place' => 'Hall B')));
+	pg_assert_same(1, substr_count($moved['body'], 'Choir evening'), 'the same name is said once');
+	pg_assert_false(strpos($mail(calendar_event_notice_test_side(null, array('name' => '')))['body'], 'Now'), 'a deleted event has no new name');
+}
+
 function test_calendar_event_notice_long_series_is_a_range()
 {
 	$windows = array_values(pg_calendar_event_notice_windows(calendar_event_notice_test_event(array('total_recurrence_number' => '20')), array()));
