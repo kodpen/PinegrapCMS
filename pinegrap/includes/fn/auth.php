@@ -2304,8 +2304,8 @@ function pg_user_email_verified_at_column()
     return $has;
 }
 
-// Records that the account's address was proven now. Nothing before the
-// upgrade added the column.
+// Records that the account's address was proven now; its support requests
+// follow it. Nothing before the upgrade added the column.
 function pg_user_email_verified_stamp($user_id)
 {
     if (((int) $user_id <= 0) || !pg_user_email_verified_at_column()) {
@@ -2313,6 +2313,9 @@ function pg_user_email_verified_stamp($user_id)
     }
 
     db("UPDATE user SET user_email_verified_at = UNIX_TIMESTAMP() WHERE user_id = '" . (int) $user_id . "'");
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_request_address.php');
+    pg_support_requests_follow_account((int) $user_id);
 }
 
 // The columns the sign-in queries read, with or without the algo column, so

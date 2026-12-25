@@ -1248,6 +1248,10 @@ function ws_api_mail_conversations_reply($params)
         api_fail($refusal['status'], $refusal['code'], ws_mail_reply_error_text($checked['error'], (string) ($checked['detail'] ?? '')), $refusal['field']);
     }
 
+    // Where the answer goes: a closed conversation may still keep the old
+    // address of an account that has a new one.
+    $conversation['customer_email'] = (string) $checked['conversation']['customer_email'];
+
     api_dry_run_stop('created', 'workspace_mail', array('conversation_id' => (int) $conversation['id'], 'to' => (string) $conversation['customer_email']));
 
     $sent = ws_mail_reply_send($viewer, (int) $conversation['id'], $text);
