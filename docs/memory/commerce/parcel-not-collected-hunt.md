@@ -30,7 +30,7 @@ module: shipment_returned
 ## What was left?
 - Record a Return shows "Delivered (estimated)" for a parcel that never arrived.
 - The classic order page prints the parcel's number without its state.
-- Not tried: a real carrier or payment service, a designed site's order page, the ERP's figures and a month's reports on this story (`shop-paid-at-the-door-hunt.md` walked the ERP).
+- Not tried: a real carrier or payment service, a designed site's order page, an order with a gift card, offer, points or commission, the ERP and the month's reports but the Carrier scorecard (`shop-paid-at-the-door-hunt.md` walked the ERP).
 - Sending again as an order of its own: `plans/order-exchanges.md`, EX3.
 
 Test: `tests/parcel_not_collected_test.php`.
