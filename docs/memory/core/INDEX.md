@@ -79,6 +79,7 @@
 - build-url-host-parts.md: build_url() keeps the port and user information of the URL it is given unless a hostname property replaces the host.
 - built-in-text-settings-save.md: A settings form that draws a built-in text (SMS Messages, Type Label) and stores it empty while untouched - what the save compares with after the panel changed its language
 - campaign-bcc-copy.md: A campaign e-mail's BCC (campaign BCC field, flow e-mail box Sender BCC) gets its own message: no personal unsubscribe link, no web version link, no List-Unsubscribe headers [decision: here]
+- campaign-profile-event-end.md: A campaign profile of a reserved calendar event can count from the event's end (schedule_base calendar_event_end_time): all-day, series, no end, a moved end, and what becomes a flow
 - campaign-profile-flow-chain-stays.md: When the converter keeps a whole campaign profile chain as profiles: fields, page, limits, an off follower, far reservations, a send time before the action, a cut text, a refused publish
 - campaign-profile-flow-converter.md: Campaign profiles into flows, the converter and dry-run report (MA9d, #9458): profile to boxes, when a chain stays, owner, limits, tools/campaign_profile_flow_report.php
 - campaign-profile-flow-dry-run.md: The dry-run report of turning e-mail campaign profiles into flows (MA9a, #9077): what it lists per chain and per profile left, where it is shown, the starting sites' profiles by hand
