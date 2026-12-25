@@ -12,6 +12,7 @@ module: my_account_newest
 
 ## Where is the rule?
 - `includes/fn/my_account_newest.php`, shared with My Invoices (`erp/erp-my-invoices-count.md`): `pg_acct_newest_total()` counts only when the list is full (one query more a full list, none otherwise), `pg_acct_newest_note()` writes the sentence, `pg_acct_newest_place()` puts it into the tree. Loaded by the widgets that use it, not by `functions.php`.
+- Measured (sandbox, MariaDB, 60 rows in each of the three lists): 325 queries before, 328 after; 154 with one row of each, before and after. Each count reads by a key (`user_id` with `contact_id`, `idx_user`), never the whole table. (confirmed 1, 2026-12-25)
 - A new list of the customer with a limit uses these three, never its own.
 
 ## How does it reach a page saved before?
@@ -23,5 +24,8 @@ module: my_account_newest
 
 ## What was left?
 - No list pages. A subscription that still charges and stands behind 50 newer ones is not on the page: the list is newest first, whatever the state.
+- 50 rows of each list cost 171 queries more than one row: `pg_subscription_customer_rows()` asks for each subscription's last events and its price notice by itself.
+
+Test: `tests/my_account_newest_test.php`.
 
 Related: docs/memory/erp/erp-my-invoices-count.md, docs/memory/designer/account-order-open-blocks.md, docs/memory/commerce/event-tickets-page.md

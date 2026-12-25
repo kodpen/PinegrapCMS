@@ -22337,7 +22337,7 @@ const StyleDesigner = (function () {
             // The sentences of the lists that hold only the newest rows.
             __orders_note: _sdT('Showing the newest {var:1} of {var:2} orders. An older one opens from the link in its e-mail; if you no longer have it, please contact us.', ['50', '180']),
             __subscriptions_note: _sdT('Showing the newest {var:1} of {var:2} subscriptions. For an older one, please contact us.', ['50', '180']),
-            __tickets_note: _sdT('Showing the tickets of the newest {var:1} of {var:2} orders. Older tickets open from the link in their e-mail; if you no longer have it, please contact us.', ['50', '180']),
+            __tickets_note: _sdT('Showing the newest {var:1} of {var:2} orders with tickets. Older tickets open from the link in their e-mail; if you no longer have it, please contact us.', ['50', '180']),
             // The referral programme: a smallest order set, one reward kept.
             __referral_reward: '₺50,00', __referral_smallest: '₺250,00', __referral_count: '1', __referral_earned: '₺50,00',
             __referral_whatsapp_url: '#', __referral_email_url: '#', __referral_x_url: '#', __referral_facebook_url: '#',
