@@ -137,6 +137,14 @@ function test_organization_phone_on_the_invoice()
 	pg_assert_contains("'seller.phone' => lang('Organization Phone'),", organization_phone_test_source('erp_settings.php'), 'the placeholder reference names it');
 }
 
+// The buyer's order sheet names the company of the order's day, its number too.
+function test_organization_phone_on_the_order_summary()
+{
+	$source = organization_phone_test_source('order_invoice_print.php');
+	pg_assert_contains("<?php endforeach; ?><?= (\$company['phone'] !== '') ? '<div class=\"to\">' . pg_organization_phone_html(\$company['phone'], false) . \"</div>\\n\" : '' ?>\n", $source, 'on the line of the address, so that no number adds no blank');
+	pg_assert_true(strpos($source, "/includes/fn/company_renamed.php'") < strpos($source, 'pg_organization_phone_html('), 'its module is loaded');
+}
+
 function test_organization_phone_on_the_quote_page()
 {
 	$before = '<p class="pg-cart-quote-meta mt-5 mb-0">' . str_replace('{address}', '<a href="mailto:shop@example.com?subject=Q-1"><bdi dir="ltr">shop@example.com</bdi></a>',

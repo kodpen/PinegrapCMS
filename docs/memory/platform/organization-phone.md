@@ -20,11 +20,12 @@ module: organization_address
 
 ## Where is it shown?
 - The ERP invoice and the quote (page and PDF), beside the e-mail address, moving to the next line whole (`pg_organization_phone_unbroken()`): `seller.phone` in the invoice template. A template a shop saved itself prints it once `{{seller.phone}}` is put in.
+- The order summary sheet a buyer prints (`order_invoice_print.php`), under the address: the number of the order's day.
 - The quote's guest page, in the line on how to reach the shop.
 - The payment reminder mail to a customer, under the e-mail address.
 - `telephone` of the home page's `Organization` (`home-page-website-jsonld.md`); a branch's or an event's own node takes nothing from it.
 - ERP Settings and Site Settings › Accounting show it to read, with the way to its box.
-- Not on delivery notes, purchase orders, reconciliation letters, packing slips, order sheets, campaign footers or legal texts: only the places above were settled (architect, 2026-12-25). An ERP receipt's paper, once there is one, reads the same function.
+- Not on delivery notes, purchase orders, reconciliation letters, packing slips, Print Order, campaign footers or legal texts: only the places above were settled (architect, 2026-12-25). An ERP receipt's paper, once there is one, takes the number from `pg_organization_phone()`, printed with `pg_organization_phone_html()`; the number of the receipt's day is `pg_company_at($time)['phone']`.
 
 ## Which number does an invoice print when it is drawn again?
 - The one of its day, as the address: the phone is one of `pg_company_seller_fields()`, so a change keeps the old one in `company_history` (`company-of-the-papers-day.md`). Details kept before the phone existed have none, and print none.

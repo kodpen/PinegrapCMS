@@ -274,7 +274,7 @@ header('Content-Type: text/html; charset=utf-8');
             <?php endif; ?>
             <?php foreach ($seller_lines as $seller_line): ?>
                 <div class="to"><?= pg_rtl_isolate(h($seller_line)) ?></div>
-            <?php endforeach; ?>
+            <?php endforeach; ?><?= ($company['phone'] !== '') ? '<div class="to">' . pg_organization_phone_html($company['phone'], false) . "</div>\n" : '' ?>
         </div>
         <div class="meta">
             <strong><?= pg_rtl_isolate(h('#' . (string)$order['order_number'])) ?></strong>
