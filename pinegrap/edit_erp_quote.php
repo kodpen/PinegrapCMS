@@ -534,7 +534,7 @@ if ($signature !== null) {
                 </div>
             </div>';
 } elseif (!$readonly && erp_signatures_ready() && in_array($state, array('open', 'expired', 'accepted'), true)) {
-    $signer_default = $_SESSION['software']['erp_quote_signer'][$quote_id] ?? (string) $quote['account_title'];
+    $signer_default = $_SESSION['software']['erp_quote_signer'][$quote_id] ?? erp_quote_signer_default($quote);
     unset($_SESSION['software']['erp_quote_signer'][$quote_id]);
 
     $output_signature = '

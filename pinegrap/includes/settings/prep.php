@@ -667,7 +667,6 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     $merchant_transit_days_min = (int) ($row['merchant_transit_days_min'] ?? 1);
     $merchant_transit_days_max = (int) ($row['merchant_transit_days_max'] ?? 3);
     $merchant_return_days = (int) ($row['merchant_return_days'] ?? -1);
-    $merchant_return_fees = (int) ($row['merchant_return_fees'] ?? 0);
     $site_custom_jsonld = $row['custom_jsonld'] ?? '';
 
     // ── SEO card: share-image pickers ────────────────────────────────────────
@@ -851,18 +850,9 @@ if (!defined('PG_SETTINGS_ENTRY')) {
                                                     <label for="merchant_transit_days_max" class="form-label">' . lang('Transit Time Max (days)') . '</label>
                                                     <input type="number" name="merchant_transit_days_max" id="merchant_transit_days_max" min="0" max="60" class="form-control" value="' . (int) $merchant_transit_days_max . '"/>
                                                 </div></div>
-                                                <div class="col-12 md:col-6"><div>
-                                                    <label for="merchant_return_days" class="form-label">' . lang('Return Window (days)') . '</label>
-                                                    <input type="text" inputmode="numeric" maxlength="4" name="merchant_return_days" id="merchant_return_days" class="form-control" value="' . (($merchant_return_days >= 0) ? (int) $merchant_return_days : '') . '" aria-describedby="merchant_return_days_help"/>
-                                                    <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="merchant_return_days_help">' . lang('Leave blank to leave the return policy out of the markup. Enter 0 if returns are not accepted.') . '</p>
-                                                </div></div>
-                                                <div class="col-12 md:col-6"><div>
-                                                    <label for="merchant_return_fees" class="form-label">' . lang('Return Shipping') . '</label>
-                                                    <select name="merchant_return_fees" id="merchant_return_fees" class="form-control">
-                                                        <option value="0"' . (($merchant_return_fees == 0) ? ' selected="selected"' : '') . '>' . lang('Free for the customer') . '</option>
-                                                        <option value="1"' . (($merchant_return_fees == 1) ? ' selected="selected"' : '') . '>' . lang('Customer pays') . '</option>
-                                                    </select>
-                                                </div></div>
+                                                <div class="col-12">
+                                                    <p class="pg-field-help pg-text-meta fg-secondary mb-0">' . lang('The return period and who pays the return shipping are set beside the return switches.') . ' <a href="' . h(pg_settings_link('commerce', 'pgset-store')) . '">' . lang('Returns and cancellation') . '</a></p>
+                                                </div>
                                             </div>
                                         </div>';
     }

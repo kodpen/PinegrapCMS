@@ -32562,6 +32562,10 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 .ws-change-held {
   color: var(--pg-fg-2);
 }
+/* A variant set's variants stand on the card, not on a sheet of their own. */
+.ws-change-fields .ws-change-matrix {
+  --bs-card-bg: transparent;
+}
 .ws-change-fields .ws-change-to .ws-chip {
   margin: 0 .2rem .2rem 0;
   font-weight: 500;

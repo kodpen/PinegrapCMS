@@ -162,7 +162,7 @@ function api_app_agent_tab_html($roles, $channels, $start_text) {
 							<span class="pg-icon-tile pg-tone-teal" aria-hidden="true"><i class="bi bi-robot"></i></span>
 							<div class="flex-grow-1 min-w-0">
 								<div class="pg-list-row-title" id="da_title" data-new="' . h(lang('Make this application an agent')) . '"></div>
-								<div class="pg-text-meta" id="da_line" data-new="' . h(lang('An agent answers as itself in Workspace channels when its @handle is called. It signs in with this application\'s key and secret.')) . '"></div>
+								<div class="pg-text-meta" id="da_line" data-new="' . h(lang('An agent answers as itself in Workspace channels when its @handle is called. It signs in with this application\'s token.')) . '"></div>
 							</div>
 							<span class="pg-pill" id="da_state" hidden></span>
 						</div>
@@ -172,9 +172,10 @@ function api_app_agent_tab_html($roles, $channels, $start_text) {
 					' . api_app_agent_fields_html('da', $roles) . '
 
 					<div id="da_start_block" hidden>
-						<div class="pg-text-meta mb-2" id="da_start_label">' . lang('Start text') . '</div>
-						<div class="api-snippet mb-2">' . api_app_value_box('da_start', $start_text, 'da_start_label') . '</div>
-						<p class="pg-text-meta mb-5">' . lang('Give it to the AI session with PINEGRAP_KEY and PINEGRAP_SECRET; it reads its instructions from the site.') . '</p>
+						<div class="my-5">' . api_app_agent_start_html('da', array('any' => array(
+							'start'  => $start_text,
+							'copies' => lang('Give it to the AI session with PINEGRAP_TOKEN; it reads its instructions from the site.')
+						))) . '</div>
 					</div>
 
 					<div class="pg-text-meta mb-2">' . lang('Channels') . '</div>
