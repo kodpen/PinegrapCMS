@@ -774,7 +774,8 @@ function pg_record_file_merge_filters($list_cfg, $view_cfg)
  *   identifiers                    pg_record_file_field_identifiers()
  *   listed                         the field is an upload not kept for
  *                                  office use (pg_record_file_tree_binds())
- *   media                          the field is the form's RSS media field
+ *   media                          the field is the form's RSS media field, not
+ *                                  for office use (pg_record_file_media_open())
  *   pages                          the pages carrying the widget, each
  *                                  array('binned', 'draft', 'viewable')
  *   filters                        'pass', 'fail' or 'closed' for the record
@@ -1340,7 +1341,7 @@ function pg_record_file_designed_access($custom_form_page_id, $form_id, $field_n
         && (string)$form[0]['type'] === 'file upload' && (string)$form[0]['office_use_only'] === '0';
     // The form's RSS media field: every view of the record counts as
     // printing it.
-    $media = isset($form[0]['rss_field']) && (string)$form[0]['rss_field'] === 'media';
+    $media = pg_record_file_media_open($form[0]['rss_field'], $form[0]['office_use_only']);
     if ($own) $media = false;
 
     // The widgets of this form that show its records to everyone (or this
@@ -1534,6 +1535,20 @@ function pg_record_file_unique_ids($ids)
         if ($id > 0 && !in_array($id, $out, true)) $out[] = $id;
     }
     return $out;
+}
+
+/**
+ * Whether a field's file counts as shown by every view of its record: the
+ * form's RSS media field, whose file the software publishes as the record's
+ * picture, unless the field is for office use only.
+ *
+ * @param mixed $rss_field       form_fields.rss_field
+ * @param mixed $office_use_only form_fields.office_use_only
+ * @return bool
+ */
+function pg_record_file_media_open($rss_field, $office_use_only)
+{
+    return ((string)$rss_field === 'media') && empty($office_use_only);
 }
 
 /**
@@ -1897,7 +1912,7 @@ function pg_record_file_anonymous_access($file_id)
     if (pg_record_file_rows("SELECT 1 FROM comments WHERE file_id = '" . $file_id . "' LIMIT 1")) return false;
 
     $record = pg_record_file_rows(
-        "SELECT forms.id, forms.page_id AS custom_form_page_id, form_fields.name AS field_name, form_fields.rss_field
+        "SELECT forms.id, forms.page_id AS custom_form_page_id, form_fields.name AS field_name, form_fields.rss_field, form_fields.office_use_only
          FROM form_data
          LEFT JOIN forms ON form_data.form_id = forms.id
          LEFT JOIN form_fields ON form_data.form_field_id = form_fields.id
@@ -1907,7 +1922,7 @@ function pg_record_file_anonymous_access($file_id)
     $form_page_id = (int)$record[0]['custom_form_page_id'];
     $form_id      = (int)$record[0]['id'];
     $field_name   = (string)$record[0]['field_name'];
-    $media        = (string)$record[0]['rss_field'] === 'media';
+    $media        = pg_record_file_media_open($record[0]['rss_field'], $record[0]['office_use_only']);
     if ($form_page_id <= 0 || $form_id <= 0 || $field_name === '') return false;
 
     $open = pg_record_file_classic_anonymous_access($form_page_id, $form_id, $field_name, $media)

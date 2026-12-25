@@ -618,7 +618,8 @@ foreach ($fields as $field_key => $field) {
                     'id' => $row['id'],
                     'data' => is_scalar($liveform->get_field_value($row['id'])) ? (string) $liveform->get_field_value($row['id']) : '',
                     'kind' => $collection_kinds[(int) $row['id']]['kind'] ?? '',
-                    'rss' => $row['rss_field']);
+                    'rss' => $row['rss_field'],
+                    'office_use_only' => $row['office_use_only']);
             }, $fields)))
             && ((string) $address_field['id'] === (string) $field['id'])
         ) {

@@ -520,9 +520,10 @@ function pg_coll_field_kind($kind, $type)
 
 /**
  * The text a record's address name is made from: the first non-blank value
- * of a slug field, else the first non-blank value of the Title field (RSS
- * title). $rows are the record's values in field order, each with 'data',
- * 'kind' (form_fields.collection_kind) and 'rss' (form_fields.rss_field).
+ * of a slug field, else the first non-blank value of a Title field (RSS
+ * title) that is not for office use only. $rows are the record's values in
+ * field order, each with 'data', 'kind' (form_fields.collection_kind), 'rss'
+ * (form_fields.rss_field) and 'office_use_only'.
  *
  * @param array $rows
  * @return string
@@ -536,13 +537,17 @@ function pg_coll_address_source($rows)
 /**
  * The field a record's address name is made from, by the rule of
  * pg_coll_address_source(): array('id', 'data') of the first non-blank slug
- * field, else of the first non-blank Title field, else null. Each row may
+ * field, else of the first non-blank Title field visitors may read, else
+ * null: the record then opens by its reference code. A slug field is picked
+ * for the address itself, so it counts for office use only too. Each row may
  * carry 'id' (form_fields.id); 'data' comes back trimmed.
  *
  * @param array $rows
+ * @param bool  $office whether a Title field for office use only counts, for
+ *                      pg_coll_address_stays() alone
  * @return array|null
  */
-function pg_coll_address_field($rows)
+function pg_coll_address_field($rows, $office = false)
 {
     $title = null;
     foreach ((array)$rows as $row) {
@@ -550,9 +555,23 @@ function pg_coll_address_field($rows)
         if ($data === '') continue;
         $id = isset($row['id']) ? $row['id'] : null;
         if (isset($row['kind']) && $row['kind'] === 'slug') return array('id' => $id, 'data' => $data);
-        if ($title === null && isset($row['rss']) && $row['rss'] === 'title') $title = array('id' => $id, 'data' => $data);
+        if ($title === null && isset($row['rss']) && $row['rss'] === 'title' && ($office || empty($row['office_use_only']))) $title = array('id' => $id, 'data' => $data);
     }
     return $title;
+}
+
+/**
+ * Whether a record keeps the address name it has: its first Title value is
+ * of a field for office use only, which gives no new address, and no slug
+ * field has a value. Pure.
+ *
+ * @param string $stored forms.address_name
+ * @param array  $rows   as pg_coll_address_field() reads them
+ * @return bool
+ */
+function pg_coll_address_stays($stored, $rows)
+{
+    return ((string)$stored !== '') && (pg_coll_address_field($rows, true) !== pg_coll_address_field($rows));
 }
 
 /**

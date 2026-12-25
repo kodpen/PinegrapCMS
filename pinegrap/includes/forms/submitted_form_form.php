@@ -1688,8 +1688,11 @@ function pg_submitted_form_check_field($liveform, $field, $page_id, $pretty_urls
         && ($liveform->check_field_error($field['id']) == false)
         && ($liveform->get_field_value($field['id']) != '')
         && ($pretty_urls == true)
-        && ($source = pg_coll_address_field(pg_submitted_form_address_rows($liveform, $page_id, $kinds)))
+        && ($address_rows = pg_submitted_form_address_rows($liveform, $page_id, $kinds))
+        && ($source = pg_coll_address_field($address_rows))
         && ((string) $source['id'] === (string) $field['id'])
+        && (((string) $form_id === '')
+            || !pg_coll_address_stays((string) db_value("SELECT address_name FROM forms WHERE id = '" . (int) $form_id . "'"), $address_rows))
     ) {
         // If that address name is already in use, then output error. A new
         // submitted form has no id yet, so every other one counts.
@@ -1918,7 +1921,7 @@ function pg_submitted_form_column_values($result)
  * @param object $liveform
  * @param int|string $page_id  The custom form's page
  * @param array $kinds  pg_coll_field_kinds() of that page
- * @return array  Each row: id, data, kind, rss
+ * @return array  Each row: id, data, kind, rss, office_use_only
  */
 function pg_submitted_form_address_rows($liveform, $page_id, $kinds)
 {
@@ -1935,7 +1938,7 @@ function pg_submitted_form_address_rows($liveform, $page_id, $kinds)
     $rows = array();
 
     foreach ((array) db_items(
-        "SELECT id, rss_field FROM form_fields
+        "SELECT id, rss_field, office_use_only FROM form_fields
         WHERE (page_id = '" . escape($page_id) . "') AND ((rss_field = 'title')" . $sql_slugs . ")
         ORDER BY sort_order ASC") as $row
     ) {
@@ -1944,7 +1947,8 @@ function pg_submitted_form_address_rows($liveform, $page_id, $kinds)
             'id' => $id,
             'data' => (string) $liveform->get_field_value($id),
             'kind' => isset($kinds[$id]) ? $kinds[$id]['kind'] : '',
-            'rss' => $row['rss_field']);
+            'rss' => $row['rss_field'],
+            'office_use_only' => $row['office_use_only']);
     }
 
     return $rows;

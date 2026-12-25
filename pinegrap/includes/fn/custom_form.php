@@ -2373,7 +2373,7 @@ function pg_cf_refresh_address_names($page_id, $was_pretty, $sources_before)
              FROM forms
              INNER JOIN form_data ON form_data.form_id = forms.id AND form_data.data != ''
              INNER JOIN form_fields ON form_fields.id = form_data.form_field_id
-                 AND (" . (pg_coll_ready() ? "form_fields.collection_kind = 'slug' OR " : '') . "form_fields.rss_field = 'title')
+                 AND (" . (pg_coll_ready() ? "form_fields.collection_kind = 'slug' OR " : '') . "(form_fields.rss_field = 'title' AND form_fields.office_use_only = 0))
              WHERE forms.page_id = '$page_id' AND forms.address_name = ''
              ORDER BY forms.submitted_timestamp ASC, forms.id ASC");
     }
@@ -6648,6 +6648,7 @@ function _pg_cf_seed_reference_labels($page_id)
              JOIN form_fields ON form_data.form_field_id = form_fields.id
              WHERE form_data.form_id = forms.id
                AND form_fields.rss_field = 'title'
+               AND form_fields.office_use_only = 0
              LIMIT 1) AS title
          FROM forms
          WHERE forms.page_id = '$page_id'

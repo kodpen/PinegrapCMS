@@ -1564,6 +1564,8 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
 
                             AND (rss_field = 'title')
 
+                            AND (office_use_only = 0)
+
                         ORDER BY sort_order");
                     $title = get_submitted_form_title($submitted_form['id']);
                     $output_title_row = pg_form_reference_title_row($row_class, $output_hidden_style, $output_label_column_width, (string) $title_label, (string) $title);

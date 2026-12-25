@@ -1133,6 +1133,14 @@ foreach ($pages as $page) {
                         $sql_where
                     ORDER BY forms.id ASC");
 
+                // The folder the records are filed under: the list's own while
+                // visitors may not open the list, as for a designed list.
+                $record_folder_id = pg_sw_search_index_folder(
+                    $page['folder_id'],
+                    pg_sw_search_index_folder_open(get_access_control_type($page['folder_id'])),
+                    $form_item_view_folder_id,
+                    pg_sw_search_index_folder_open(get_access_control_type($form_item_view_folder_id)));
+
                 // If there is at least one submitted form, then prepare search items for them.
                 if (count($submitted_forms) > 0) {
                     $pretty_urls = check_if_pretty_urls_are_enabled($custom_form_page_id);
@@ -1163,6 +1171,13 @@ foreach ($pages as $page) {
                         // Multiple form list views can link to the same submitted form on the same form item view,
                         // so that is why this check is necessary.
                         $search_index_part_step = $search_index_part($url, in_array($url, $form_item_view_urls));
+
+                        // An earlier list on a closed page filed the record
+                        // under its own folder; one on an open page widens it
+                        // to the record page's.
+                        if (($search_index_part_step === 'done') && ($record_folder_id === (int) $form_item_view_folder_id)) {
+                            db("UPDATE search_items SET folder_id = '" . $record_folder_id . "' WHERE url = '" . e($url) . "'");
+                        }
 
                         if ($search_index_part_step === 'skip') {
                             pg_search_index_keep_item($url, $timestamp);
@@ -1294,7 +1309,7 @@ foreach ($pages as $page) {
                                         description = '" . escape($description) . "',
                                         keywords = '" . e($promoted_keywords) . "',
                                         page_id = '" . $page['id'] . "',
-                                        folder_id = '$form_item_view_folder_id',
+                                        folder_id = '$record_folder_id',
                                         timestamp = '" . $timestamp . "'
                                     WHERE url = '" . escape($url) . "'");
 
@@ -1317,7 +1332,7 @@ foreach ($pages as $page) {
                                         '" . escape($description) . "',
                                         '" . e($promoted_keywords) . "',
                                         '" . $page['id'] . "',
-                                        '$form_item_view_folder_id',
+                                        '$record_folder_id',
                                         '" . $timestamp . "')");
                             }
 

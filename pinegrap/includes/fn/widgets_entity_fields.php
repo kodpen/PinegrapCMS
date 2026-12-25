@@ -441,8 +441,9 @@ function pg_sw_entity_values($entity, $row, $ctx = array())
 // The public values of a form record from its fields' RSS roles
 // (form_fields.rss_field): 'post_title' and 'post_summary' as plain text,
 // 'post_image' the address of its picture ('' when the media field holds
-// none). $data_rows are the form item view's form_data rows (field_name,
-// field_rss, field_type, data, file_name); $custom the record's values by
+// none); a field for office use only gives none. $data_rows are the form item
+// view's form_data rows (field_name, field_rss, field_type, field_office_use,
+// data, file_name); $custom the record's values by
 // field name, in the page's language when the widget translates them
 // (pg_sw_index_form_data()). Read the way the record's page title, meta
 // description and share picture read them.
@@ -451,6 +452,7 @@ function pg_sw_entity_post_values($data_rows, $custom)
     $out = array('post_title' => '', 'post_summary' => '', 'post_image' => '');
     $roles = array('title' => 'post_title', 'description' => 'post_summary');
     foreach (is_array($data_rows) ? $data_rows : array() as $data_row) {
+        if (!empty($data_row['field_office_use'])) continue;
         $role = isset($data_row['field_rss']) ? (string)$data_row['field_rss'] : '';
         if (isset($roles[$role]) && $out[$roles[$role]] === '') {
             // A signature's value is its file's name: no words to read.
