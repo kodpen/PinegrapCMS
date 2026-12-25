@@ -7,7 +7,7 @@ module: subscription_exemption
 ## How long does a tax-exempt subscription renew without tax?
 - While a certificate on the customer's contact holds where the renewal is taxed, on the renewal's own day (`pg_subscription_exemption_holds()`, which asks `pg_contact_tax_exempt()`). The last day itself is free. Before, it stayed exempt for ever.
 - Setting "Only for customers with a certificate" off and no certificate on the contact: for ever, as the box was ticked.
-- Any certificate on the contact decides, also one that ended before the order was placed or holds in another state; the checkout asks the same `pg_tax_exemption_rows_decide()`.
+- Any certificate on the contact decides, also one that ended before the order was placed or holds in another state.
 - "Allow tax-exempt" switched off ends no running exemption; it is for new sales.
 - The contact is the account's, else the first order's (`pg_subscription_contact_id()`).
 - A line that was taxed in a partly exempt order stays taxed, whatever certificate comes later. A VAT id goes its own way (`subscriptions-renewal-vat-id.md`).

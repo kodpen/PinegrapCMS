@@ -35,7 +35,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_subscription_exemption_holds($contact_id, $country, $state, $day)
 {
-    if (!pg_tax_exemption_rows_decide(pg_contact_tax_exemptions($contact_id))) {
+    if (!pg_tax_exempt_needs_certificate() && !pg_contact_tax_exemptions($contact_id)) {
         return true;
     }
 

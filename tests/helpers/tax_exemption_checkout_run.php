@@ -123,7 +123,7 @@ function get_tax_rate_for_address($country, $state)
 	return $case['zones'][$country . '/' . $state] ?? ($case['zones'][$country] ?? false);
 }
 
-foreach (array('tax_inside', 'cart_tax_inside', 'ecommerce', 'tax_eu_rates', 'tax_shop_rate', 'widgets_cart', 'vat_check', 'vat_checkout', 'tax_exemption', 'tax_exemption_box', 'subscription_exemption', 'charges_untaxed') as $module) {
+foreach (array('tax_inside', 'cart_tax_inside', 'ecommerce', 'tax_eu_rates', 'tax_shop_rate', 'widgets_cart', 'vat_check', 'vat_checkout', 'tax_exemption', 'tax_exemption_box', 'charges_untaxed') as $module) {
 	require_once PG_FUNCTIONS_DIR . '/includes/fn/' . $module . '.php';
 }
 
@@ -204,7 +204,6 @@ foreach ($case['steps'] as $step) {
 		'said' => $said ?? array(),
 		'untaxed' => array_keys(pg_order_untaxed_recipients(50)),
 		'in_part' => pg_order_exempt_in_part(50),
-		'renewal' => array(pg_subscription_exemption_holds(7, 'US', 'TX', date('Y-m-d')), pg_subscription_exemption_holds(7, 'US', 'CA', date('Y-m-d'))),
 	);
 	$said = null;
 }
