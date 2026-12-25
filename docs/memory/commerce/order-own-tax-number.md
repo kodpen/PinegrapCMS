@@ -14,7 +14,7 @@ module: order_tax_number
 - `pg_order_tax_settle()` as the order is placed: one without its own takes the card's. Called by `pg_order_complete()` (web orders, renewals, form fees, deposits) and `pg_local_order_complete()` (Create Order, `POST /orders`).
 - A renewal copies its first order's, with the billing block it belongs to. A reorder copies no billing block, so its number is typed or the card's.
 - A marketplace order: `mp_order_tax()` from `customer['tax_number']` and `['tax_office']`, else the card's. Trendyol's fields are in its docs (`invoiceAddress.taxNumber`, `taxOffice` on a corporate order, `identityNumber` else). n11's (`taxId`, `taxOffice`, `tcIdentityNumber`, or `billingAddress`) are from a third-party sample, not seen on a live order. eBay gives a tax id only in getOrder, which the import does not call.
-- An order handed to another person by its link (`order_history_retrieve_order.php`) loses it with the billing block.
+- A cart opened through its link (`pg_cart_link_reset_columns()`) and an order handed to another person (`order_history_retrieve_order.php`) lose it with the billing block: every new personal column of `orders` belongs in both lists.
 
 ## How did the orders placed before get theirs?
 - The step `upgrade_2026_11_0_order_own_tax_number()` copies the card's once onto every order that is no cart, 5,000 ids at a time; `config_text.order_own_tax_number` holds the last id, then `done`, so a rerun copies nothing.

@@ -90,6 +90,11 @@ function test_order_tax_every_door_writes_it()
 
 	pg_assert_contains('pg_order_tax_write($order_id, mp_order_tax($customer, $billing))', $read('includes/api/outbound/orders.php'));
 	pg_assert_contains("array('tax_number' => '', 'tax_office' => '')", $read('order_history_retrieve_order.php'), 'an order handed to another person');
+
+	// A cart opened through its link shows nothing of who filled it before.
+	$reset = pg_cart_link_reset_columns(false, true);
+	pg_assert_same(array('', ''), array($reset['tax_number'] ?? null, $reset['tax_office'] ?? null), 'a cart link');
+	pg_assert_false(array_key_exists('tax_number', pg_cart_link_reset_columns(false, false)), 'before the columns');
 }
 
 function test_order_tax_a_renewal_keeps_the_first_orders()
