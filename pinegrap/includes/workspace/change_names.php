@@ -453,7 +453,7 @@ function ws_change_record_gated()
  * The kinds without a right whose card is read by whoever reaches the place
  * the change is made in (ws_change_place_reached()): an e-mail conversation,
  * a channel, a task, the folder of a page, a file or a folder, a menu, the
- * team's plan.
+ * team's plan, the 404 log, Content review, the translations.
  *
  * @return string[]
  */
@@ -463,6 +463,7 @@ function ws_change_place_gated()
         'mail_reply', 'channel', 'channel_file', 'channel_note', 'memory', 'note_word',
         'task', 'task_note', 'task_file', 'task_copy', 'task_item', 'task_repeat', 'task_handover', 'task_timer', 'approval',
         'page', 'page_text', 'page_publish', 'page_new', 'form_new', 'file', 'translation', 'comment', 'plan_item', 'folder', 'menu_item',
+        'redirect', 'review_date', 'translation_update',
     );
 }
 
@@ -553,6 +554,12 @@ function ws_change_place_reached($viewer, $type, $row)
         case 'comment':
             return ($id > 0) && ws_change_allowed($viewer, 'comment', $id);
 
+        // As the decision asks each reader of the channel.
+        case 'redirect':
+        case 'review_date':
+        case 'translation_update':
+            return ws_change_people_open(array($viewer), $type, ($id > 0) ? array($id) : array());
+
         // Every member of the team sees every item, as on the calendar.
         case 'plan_item':
             return !empty($viewer['member']);
@@ -571,7 +578,7 @@ function ws_change_place_reached($viewer, $type, $row)
  */
 function ws_change_channel_read()
 {
-    return array('note_copy', 'review_date', 'translation_update', 'redirect', 'setting', 'own_status', 'own_quiet_hours');
+    return array('note_copy', 'setting', 'own_status', 'own_quiet_hours');
 }
 
 /**
