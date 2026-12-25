@@ -762,8 +762,9 @@ function pg_session_sign_in($user_id, $username)
     // this call. A mark left from an earlier "log in as" would make logout()
     // keep this account's remember-me token and cookie, and the browser would
     // stay signed in after the sign-out.
-    // So do the operators behind it.
-    unset($_SESSION['software']['logged_in_as_different_user'], $_SESSION['software']['login_as_operators']);
+    // So do the operators behind it and their sign-in row.
+    unset($_SESSION['software']['logged_in_as_different_user'], $_SESSION['software']['login_as_operators'],
+        $_SESSION['software']['login_as_selector']);
 
     // Nor is it a session only a form opened (pg_form_account_mark()):
     // custom_form.php sets that after this call.
@@ -941,12 +942,37 @@ function pg_login_as_broken()
     return pg_login_as_refused($operators, $user_id, $people);
 }
 
+// Whether the sign-in row of a "log in as" session's first operator is gone,
+// out of date or another account's. A session that names no row is backed by
+// nothing and answers true; a failed query (no auth_tokens table yet) false.
+function pg_login_as_token_broken()
+{
+    $selector = (string) ($_SESSION['software']['login_as_selector'] ?? '');
+    $operators = array_values((array) ($_SESSION['software']['login_as_operators'] ?? array()));
+
+    // Asked directly for the reason pg_session_token_binding_broken() gives.
+    $result = @mysqli_query(db::$con, "SELECT * FROM auth_tokens WHERE selector = '" . escape($selector) . "'");
+
+    if (!$result) {
+        return false;
+    }
+
+    $row = mysqli_fetch_assoc($result);
+
+    return !is_array($row) || !isset($row['expires_at']) || !pg_auth_token_row_is_web($row)
+        || ((int) $row['expires_at'] < time()) || ((int) $row['user_id'] !== (int) ($operators[0] ?? 0));
+}
+
 // '' while a bound session is still backed by its token (or carries no
 // binding); otherwise the reason it is not, for the activity log.
 function pg_session_token_binding_broken()
 {
     if (pg_login_as_broken()) {
         return 'the operator may no longer log in as this account';
+    }
+
+    if (!empty($_SESSION['software']['logged_in_as_different_user']) && pg_login_as_token_broken()) {
+        return 'the operator\'s own sign-in ended';
     }
 
     if (empty($_SESSION['sessionuserid']) || empty($_SESSION['software']['auth_selector'])) {

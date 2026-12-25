@@ -621,7 +621,7 @@ function erp_order_profit_break_even($group, $target = null)
  *   invoice_moves    the sale moves of the order's invoice: product_id, quantity, cost_total
  *   kept             product rows the pass wrote before from an average or a feed, ref => amount
  *   kept_sources     ref => the kept row's source (average, supplier)
- *   averages         product_id => avg_cost today, else the last price paid
+ *   averages         product_id => avg_cost today
  *   suppliers        product_id => a supplier feed's buy price, base minor units net of VAT
  *   components       order_item_id => list of product_id, quantity (per bundle), unit_cost
  *   costless         product_id => why it costs nothing without a cost (erp_profit_costless_products())
@@ -915,11 +915,10 @@ function erp_order_profit_input($order, $rates)
     $ids = array_filter(array_map('intval', array_keys($product_ids)));
 
     if (!empty($ids) && pg_schema_has('erp_product_costs')) {
-        // The last price paid stands in for an average that came to nothing,
-        // as in the profit and loss report.
-        foreach ((array) db_items("SELECT product_id, avg_cost, last_cost FROM erp_product_costs
+        // The last price paid is a hint for the next purchase, not a cost.
+        foreach ((array) db_items("SELECT product_id, avg_cost FROM erp_product_costs
             WHERE product_id IN (" . implode(',', $ids) . ")") as $row) {
-            $averages[(int) $row['product_id']] = ((int) $row['avg_cost'] > 0) ? (int) $row['avg_cost'] : (int) $row['last_cost'];
+            $averages[(int) $row['product_id']] = (int) $row['avg_cost'];
         }
     }
 
@@ -1363,7 +1362,7 @@ function erp_order_profit_lines_charge_tax($lines)
 
 /**
  * The products that were given a cost since a moment, in the order of their
- * time: an average or last price in the ERP, or a supplier feed's buy price.
+ * time: an average in the ERP, or a supplier feed's buy price.
  * Pure.
  *
  * @param int  $since    unix time
@@ -1379,7 +1378,7 @@ function erp_order_profit_new_costs_sql($since, $after, $costs, $feeds)
 
     if ($costs) {
         $reads[] = "SELECT updated_at AS given_at, product_id FROM erp_product_costs
-            WHERE updated_at >= " . $since . " AND (avg_cost > 0 OR last_cost > 0)";
+            WHERE updated_at >= " . $since . " AND avg_cost > 0";
     }
 
     if ($feeds) {

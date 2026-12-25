@@ -746,6 +746,28 @@ if ($reference_price_rule_ready) {
     </div>') + pg_commerce_fold_reference($commerce_on, $ecommerce_reference_price_rule);
 }
 
+// ── Proofs ──
+// The reminder of a proof the buyer has not answered
+// (includes/fn/order_proofs_reminder.php): two config_text rows, drawn once
+// the table exists and saved only when drawn (order_proof_reminder_card).
+if (pg_schema_has('config_text')) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs_reminder.php');
+    $order_proof_reminder = pg_order_proof_reminder_settings();
+
+    $commerce_parts['proofs'] = array('html' => '
+    <div id="pgset-proofs" class="pg-set-card">
+        <div class="card">
+            <div class="card-header bg-reset border-0 pg-title-section">
+                ' . lang('Proofs') . '
+            </div>
+            <div class="card-body">
+                <div class="row gy-5">' . pg_order_proof_reminder_fields_html() . '
+                </div>
+            </div>
+        </div>
+    </div>') + pg_commerce_fold_state($commerce_on, pg_order_proof_reminder_line($order_proof_reminder), pg_commerce_fold_pill(true, $order_proof_reminder['on']));
+}
+
 // ── Affiliate Program ──
 // Its fields are drawn under the switch whatever the switch says.
 $commerce_parts['affiliate'] = array('html' => '

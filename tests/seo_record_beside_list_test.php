@@ -54,6 +54,7 @@ function seo_record_beside_list_item(array $names, $page, array $get = array(), 
 			. '            return array("id" => $id, "address_name" => $name, "short_description" => "", "full_description" => "",'
 			. '                "name" => $name, "title" => "Group " . $name, "meta_description" => "", "image_name" => ""); } }'
 			. '    return null; }'
+			. 'function pg_catalog_group_closed($group_id) { return false; }'
 			. pg_test_function_source('pg_sw_record_named_on_page')
 			. pg_test_function_source('pg_sw_page_item'));
 	}

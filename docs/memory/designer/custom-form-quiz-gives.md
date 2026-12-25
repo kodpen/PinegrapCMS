@@ -21,14 +21,15 @@ module: custom_form
 
 ## What when somebody fails first and passes later?
 - The passing submission gives everything. The same drawing sent again gives nothing (`custom-form-sent-once.md`).
-- A failed try makes a contact, so an offer for "New Contacts" would refuse the passing one. `pg_cf_quiz_address_known()` leaves out a contact that only failed submissions of this form made, told by its `create` line in `audit_log`; without that line the contact counts as known.
+- A failed try makes a contact, so an offer for "New Contacts" would refuse the passing one. `pg_cf_quiz_address_known()` leaves out a contact that only failed or unpaid submissions of this form made, told by its `create` line in `audit_log`; without that line the contact counts as known.
 - The throttle of submissions per address still counts every try (`pg_cf_throttle_limits()`).
 - A visitor whose first try opened an account and who comes back signed out gets no private access until they sign in: a typed address is no proof of being that account, on any form.
 
 ## Which ways of storing a submission give at all?
+- With a fee, all of them give when it is paid, by the quiz rule of the send (`custom-form-fee-gives.md`).
 - `custom_form.php`: the classic form and the designed widget, with steps or without (steps send one post).
 - A draft its sender finishes on its record: all of it, once, to a passing score (`custom-form-finished-later.md`).
-- The panel's add, edit and import screens, a draft staff complete, the Site API and MCP, and the submission an order line makes give nothing, passed or not: staff editing a record gives and takes nothing.
+- The panel's add, edit and import screens, a draft staff complete without a fee, the Site API and MCP, and the submission an order line makes give nothing, passed or not: staff editing a record gives and takes nothing.
 
 Tests: `tests/form_quiz_test.php`.
 Related: docs/memory/designer/custom-form-quiz.md, docs/memory/commerce/course-blocks.md

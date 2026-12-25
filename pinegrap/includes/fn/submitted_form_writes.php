@@ -655,6 +655,13 @@ function pg_submitted_form_delete($form_id, array $fee_ask = array())
 
     db_q("DELETE FROM form_data WHERE (form_id = ?) AND (form_id != '0')", array((string) $form_id));
 
+    // A record that lists it as one of its rows still has its text in the
+    // site search.
+    if ($record) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/site_search_rows.php');
+        pg_search_rows_deleted($record['page_id'], $record['reference_code']);
+    }
+
     // Its e-mails and WhatsApp message that have not left yet.
     pg_submitted_form_mails_drop(array($form_id));
 

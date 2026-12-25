@@ -54,7 +54,7 @@ foreach ($recurrences as $row) {
             <td>' . (((int) ($row['last_id'] ?? 0) > 0)
                 ? '<a class="pg-link-body-emphasis" href="' . h((((string) $row['last_status'] === 'draft') ? 'edit_erp_invoice_draft.php' : 'edit_erp_invoice.php') . '?id=' . (int) $row['last_invoice_id'] . $output_send_to) . '">' . h(((string) $row['last_number'] !== '') ? (string) $row['last_number'] : lang('Draft')) . '</a>'
                 : '—')
-                . (((string) $row['last_error'] !== '') ? '<div class="pg-text-meta fg-danger">' . h((string) $row['last_error']) . '</div>' : '')
+                . (((string) $row['last_error'] !== '') ? '<div class="pg-text-meta fg-warning">' . h((string) $row['last_error']) . '</div>' : '')
                 . ($row['rate_differs'] ? '<div class="pg-text-meta fg-warning">' . h(lang('A line\'s tax rate differs from the product\'s rate today. To follow it, stop this repeat and repeat an invoice that has today\'s rate.')) . '</div>' : '') . '</td>
         </tr>';
 }

@@ -1624,6 +1624,16 @@ function ws_ai_step($row)
         return 'done';
     }
 
+    // Asked again before every call: a run stops working for somebody who
+    // can no longer open the place they asked in.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+    $place = ws_request_place($row);
+
+    if (!$place['ok']) {
+        ws_ai_finish_fail($row, $place['reason']);
+        return 'done';
+    }
+
     $state = json_decode((string) ($row['ai_state'] ?? ''), true);
 
     if (!is_array($state) || empty($state['messages'])) {
@@ -3014,6 +3024,10 @@ function ws_ai_finish_fail($row, $reason)
     // card: a line in the channel would mention the person it was asked for.
     $job = ((int) ($row['assist_job_id'] ?? 0) > 0);
     $channel = ws_digest_ai_is_request($row) ? null : $channel;
+    // Nothing is written where the person who asked can no longer read it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+    $open = ws_request_place($row)['ok'];
+    $channel = $open ? $channel : null;
     $writer = (!$job && ($channel && $app && ws_ai_loop_channel_allowed($channel)))
         ? ws_assistant_writer(ws_ai_owner(), ws_ai_viewer((int) $row['requested_by']), $channel)
         : null;
@@ -3043,7 +3057,7 @@ function ws_ai_finish_fail($row, $reason)
         pg_design_ai_work_halted($row);
     }
 
-    if ($closed) {
+    if ($closed && $open) {
         ws_ai_note_failed($row, $reason, array('app_id' => (int) ($app['id'] ?? 0)));
     }
 
@@ -3184,6 +3198,15 @@ function ws_ai_deliver($row, $text, $proposals)
     // before and is not written. A held request is run again once the hold
     // ends; one started over reads the new words (edit_hold.php).
     if (function_exists('ws_edit_hold_site_refusal') && (ws_edit_hold_site_refusal($asked, $row, time()) !== '')) {
+        return array('ok' => true, 'error' => '');
+    }
+
+    // The place closed to the person who asked while the answer was made.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+    $place = ws_request_place($row);
+
+    if (!$place['ok']) {
+        ws_ai_finish_fail($row, $place['reason']);
         return array('ok' => true, 'error' => '');
     }
 
@@ -4938,6 +4961,14 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         return array('ok' => false, 'error' => $error, 'parts' => array(), 'request' => '', 'message' => null, 'text' => '');
     };
 
+    // Where it was asked, as the person who asked may read it now.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+    $place = ws_request_place($row);
+
+    if (!$place['ok']) {
+        return $fail($place['reason']);
+    }
+
     // Asked from the Visual Page Editor: the page is the context. Pinegrap
     // AI starts these in pg_design_ai_start(); Claude reads the same brief.
     if ($claude && ((int) ($row['page_id'] ?? 0) > 0) && ws_design_ai() && pg_design_ai_is_design_request($row)) {
@@ -4959,12 +4990,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         $parts = array_merge(pg_design_ai_work_brief($row), array_slice(explode("\n", $brief), 0, -2));
         pg_design_ai_context_brief($row, implode("\n", $parts));
     } elseif ((int) ($row['note_id'] ?? 0) > 0) {
-        $note = function_exists('ws_note') ? ws_note($row['note_id']) : null;
-
-        // A note locked after it asked is not read (note_lock.php).
-        if (!$note || (function_exists('ws_note_locked_by_owner') && ws_note_locked_by_owner($note))) {
-            return $fail(lang('The note could not be found.'));
-        }
+        $note = $place['note'];
 
         $parts[] = 'The note, as written (formulas shown with their values):';
         $parts[] = pg_ai_data_block('note', 'Title: ' . (string) $note['title'] . "\n\n" . ws_ai_text($asker, (string) $note['body'], null, 12000));
@@ -5215,7 +5241,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         $asked = array_merge($asked, ws_file_group_brief_lines($files, $claude));
 
         // Tagged outside a message (a shared note, a table cell, a task).
-        $item = function_exists('ws_item_of') ? ws_item_of($row) : null;
+        $item = function_exists('ws_item_of') ? ws_request_item_open(ws_item_of($row), $asker) : null;
 
         if ($item) {
             $asked[] = '';
@@ -7321,7 +7347,7 @@ function ws_ai_settings_card($self_url, $viewer, $form = null)
         $license['label'] = lang('Refused');
     }
 
-    $latest = ws_ai_latest_requests();
+    $latest = ws_ai_latest_requests($viewer);
 
     return ws_ai_row_html(array(
         'dialog'      => ($form !== null),
@@ -7523,11 +7549,13 @@ function ws_ai_row_html($v)
 /**
  * The ten newest requests to Pinegrap AI with their channel's name, read
  * once a page: the row's last line and the drawer "The latest requests"
- * share them.
+ * share them. Where the reader may not read the place, its name and the
+ * closing words are left out (ws_requests_as_read_by()).
  *
+ * @param array $viewer
  * @return array[]
  */
-function ws_ai_latest_requests()
+function ws_ai_latest_requests($viewer)
 {
     static $rows = null;
 
@@ -7536,6 +7564,8 @@ function ws_ai_latest_requests()
             LEFT JOIN ws_channels c ON c.id = r.channel_id
             WHERE r.agent = 'ai'
             ORDER BY r.id DESC LIMIT 10");
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+        $rows = ws_requests_as_read_by($viewer, $rows);
     }
 
     return $rows;
@@ -7561,6 +7591,8 @@ function ws_ai_requests_drawer_html($viewer, $requests)
             $where = '<a href="workspace_tasks.php?task=' . (int) $row['task_id'] . '">' . h(ws_task_number($row['task_id'])) . '</a>';
         } elseif ((int) ($row['note_id'] ?? 0) > 0) {
             $where = '<span>' . h(lang('A note')) . '</span>';
+        } elseif ($row['channel_name'] === null) {
+            $where = '<span>' . h(lang('A channel')) . '</span>';
         } else {
             $where = '<a href="workspace.php?channel=' . (int) $row['channel_id'] . '">#' . h((string) $row['channel_name']) . '</a>';
         }
@@ -7596,7 +7628,7 @@ function ws_settings_ai_requests_drawer($viewer, $in_dialog)
         return '';
     }
 
-    return pg_settings_drawer('pgset-ws-ai-requests', h(lang('The latest requests')), ws_ai_requests_drawer_html($viewer, ws_ai_latest_requests()), $in_dialog);
+    return pg_settings_drawer('pgset-ws-ai-requests', h(lang('The latest requests')), ws_ai_requests_drawer_html($viewer, ws_ai_latest_requests($viewer)), $in_dialog);
 }
 
 // The model assistants, answered with this file's loop.

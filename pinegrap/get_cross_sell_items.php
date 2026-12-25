@@ -263,6 +263,7 @@ function get_cross_sell_items($request) {
     $url = ($detail_page_name !== '') ? PATH . encode_url_path($detail_page_name) . '/' : '';
 
     require_once(dirname(__FILE__) . '/get_catalog_item.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
 
     if (!isset($discounted_product_prices)) {
         $discounted_product_prices = get_discounted_product_prices();
@@ -321,6 +322,11 @@ function get_cross_sell_items($request) {
 
             $item['id'] = $product['id'];
             $item['type'] = 'product';
+        }
+
+        // What only pages closed to the visitor list is not suggested.
+        if (($item['type'] === 'product group') ? pg_catalog_group_closed($item['id']) : pg_catalog_product_closed($item['id'])) {
+            continue;
         }
 
         // Get info for item, like price and etc.

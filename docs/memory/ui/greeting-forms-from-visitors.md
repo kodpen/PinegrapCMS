@@ -25,7 +25,9 @@ module: form_visitor
 - The Reply row, the older submissions line and the foot of the Form submissions card are a list of work: what nobody answered, on a form that waits for a reply. A request staff typed in from the phone, one sent through the API or an import of requests waits as well, and "No customer" is the box's first choice, so the rule would drop people who wait. The team's posts are out already, as content forms (`submitted-forms-answered-filter.md`).
 
 ## Whose are the starter's sample records?
-- Nobody's on the new site: they carry account 40 and contact 65 of the site the starter was made on, and the installer dates them to its own day, so a site installed with the classic starter reads 23 forms from visitors. A record whose account is gone cannot be told from a visitor's.
+- The administrator's on a new classic installation (`platform/install-starter-samples-owner.md`): every count above that uses the rule and "Sent by visitors" leave them out (confirmed 1, 2026-12-25).
+- A site installed before #20739 keeps them under a deleted account: they stay in "Sent by visitors" and in each period that holds the installation's day.
+- On both, nine staff directory samples wait for a reply: the Reply row names them on the first day, then the older submissions line, until somebody answers or deletes them.
 
 ## What does it cost?
 - One primary key read of `user` for each record of the period: 3 ms became 6 ms for a week of 3,800 records on a table of 100,000.

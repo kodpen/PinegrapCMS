@@ -622,9 +622,23 @@
         return el('p', { class: 'pgie-note', text: t('drawing3dByAssistant') });
     }
 
+    // What a person reads of each thing ({ id, object }), by its id: the
+    // catalogue's name, several of one name numbered.
+    Editor.prototype.drawing3dThingNames = function (things) {
+        var about = this.d3hand.about, own = things.map(function (o) { return (about[o.object] || {}).label || o.id; }), out = {};
+
+        things.forEach(function (o, i) {
+            var many = own.filter(function (name) { return name === own[i]; }).length > 1;
+
+            out[o.id] = own[i] + (many ? ' ' + own.slice(0, i + 1).filter(function (name) { return name === own[i]; }).length : '');
+        });
+
+        return out;
+    };
+
     // The controls of layer l's drawing, each a part.
     Editor.prototype.drawing3dHandParts = function (l) {
-        var self = this, st = this.d3hand, d = l.drawing3d, off = !!this.d3things.held, v, names = {}, count = {}, picked, own, out = [], tiles;
+        var self = this, st = this.d3hand, d = l.drawing3d, off = !!this.d3things.held, v, names, picked, own, out = [], tiles;
         var hand = function (touch, live) { self.drawing3dHand(l.id, Object.assign({ item: v.item }, touch), live); };
         var slide = function (label, min, max, value, touch, o) {
             var row = self.slide(label, min, max, (value === null) ? 0 : Math.round(value), function (n, live) { hand(Object.assign({ value: n }, touch), live); }, Object.assign({ unit: '°', off: off }, o));
@@ -643,14 +657,9 @@
         v = M.drawing3dShown(d, st.item, st.about);
 
         if (v.things.length > 1) {
-            v.things.forEach(function (o) {
-                names[o.id] = (st.about[o.object] || {}).label || o.id;
-                count[names[o.id]] = (count[names[o.id]] || 0) + 1;
-            });
-            out.push(X.part(t('drawing3dThing'), [el('select', { class: 'pgie-select', 'aria-label': t('drawing3dThing') }, v.things.map(function (o, i) {
-                var name = names[o.id], n = v.things.slice(0, i + 1).filter(function (p) { return names[p.id] === name; }).length;
-
-                return el('option', { value: o.id, text: name + ((count[name] > 1) ? ' ' + n : ''), selected: o.id === v.item });
+            names = this.drawing3dThingNames(v.things);
+            out.push(X.part(t('drawing3dThing'), [el('select', { class: 'pgie-select', 'aria-label': t('drawing3dThing') }, v.things.map(function (o) {
+                return el('option', { value: o.id, text: names[o.id], selected: o.id === v.item });
             }))]));
             out[0].querySelector('select').addEventListener('change', function (e) {
                 st.item = e.target.value;
@@ -746,6 +755,11 @@
         node.addEventListener('input', function (e) { st.busy = /^(range|color|text)$/.test(e.target.type); });
         ['pointerup', 'pointercancel', 'change', 'focusout'].forEach(function (type) { node.addEventListener(type, over, true); });
     }
+
+    // For the parts bundled after this one.
+    Editor.prototype.drawing3dWatch = function (node) {
+        watch(this, node);
+    };
 
     var show = Editor.prototype.drawing3dShow;
 

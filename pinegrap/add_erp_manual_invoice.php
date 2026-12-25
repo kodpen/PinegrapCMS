@@ -195,6 +195,12 @@ if (!$_POST) {
             $liveform_document->add_notice($stock_notice);
         }
 
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/stock_measure.php');
+
+        if (($measure_notice = erp_stock_measure_notice((int) $result['invoice_id'])) !== '') {
+            $liveform_document->add_notice($measure_notice);
+        }
+
         pg_form_saved_once_remember('add_erp_manual_invoice', PATH . SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . (int) $result['invoice_id'], 'edit_erp_invoice');
 
         go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_erp_invoice.php?id=' . (int) $result['invoice_id']);

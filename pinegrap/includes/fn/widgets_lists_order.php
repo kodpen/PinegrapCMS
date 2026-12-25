@@ -20,6 +20,8 @@
 //                    cancelled), what the order timeline part draws;
 //   order.offers     the offers applied to the order, as its receipt names
 //                    them;
+//   order.proofs     the proofs of the order's lines, a row a version, what
+//                    the proofs part draws;
 //   order.item_forms       an item's product form blocks (one per quantity
 //                          or one), keyed by ^^__item_id^^;
 //   order.item_form_fields a form block's fields and answers, keyed by
@@ -165,6 +167,33 @@ function pg_sw_list_order_sources()
             'tokens'       => array(
                 array('__offer_code', lang('Offer code')),
                 array('__offer_text', lang('Offer text')),
+            ),
+        ),
+        'order.proofs' => array(
+            'family'       => 'order',
+            'key'          => '__ship_to_key',
+            'label'        => lang('Proofs of the order'),
+            'arg'          => '',
+            'arg_required' => false,
+            'tokens'       => array(
+                array('__proof_id', lang('Proof version ID')),
+                array('__proof_product', lang('Product name')),
+                array('__proof_version', lang('Number of the version, empty while none was sent')),
+                array('__proof_version_label', lang('Version (Version 2)')),
+                array('__proof_sent', lang('Date sent')),
+                array('__proof_newest', lang('The newest version of its item (1 or empty)')),
+                array('__proof_status', lang('Status code (to_send, sent, changes, approved, replaced)')),
+                array('__proof_status_label', lang('Status')),
+                array('__proof_file_name', lang('File name')),
+                array('__proof_file_url', lang('File address')),
+                array('__proof_file_gone', lang('Text for a file that is no longer there')),
+                array('__proof_note', lang('Note from the shop')),
+                array('__proof_note_html', lang('Note from the shop (HTML)')),
+                array('__proof_answer', lang('Who answered and when')),
+                array('__proof_answer_note', lang('The buyer\'s words')),
+                array('__proof_answer_note_html', lang('The buyer\'s words (HTML)')),
+                array('__proof_page_url', lang('Address of the page that shows and answers the proof')),
+                array('__proof_page_label', lang('Label of the button to that page')),
             ),
         ),
         'order.item_forms' => array(
@@ -1435,6 +1464,39 @@ function pg_sw_list_order_return_form_rows($deliveries, $sent = array())
         $out['order.return_delivery_lines'][$id] = $lines;
     }
     return $out;
+}
+
+// The rows of the proofs list: array('order.proofs' => array(0 => rows)).
+// $proofs: pg_order_proof_buyer_rows(), whose words the classic order view
+// writes too, raw: the pass escapes them once; the notes keep their line
+// breaks in the two HTML values.
+function pg_sw_list_order_proof_rows($proofs)
+{
+    $rows = array();
+    foreach ((array)$proofs as $proof) {
+        $sent = ((int)$proof['version'] > 0);
+        $rows[] = array(
+            '__proof_id'               => $sent ? (string)(int)$proof['proof_id'] : '',
+            '__proof_product'          => (string)$proof['product'],
+            '__proof_version'          => $sent ? (string)(int)$proof['version'] : '',
+            '__proof_version_label'    => $sent ? lang(array('string' => 'Version {var:1}', 'vars' => array((int)$proof['version']))) : '',
+            '__proof_sent'             => (string)$proof['sent'],
+            '__proof_newest'           => !empty($proof['newest']) ? '1' : '',
+            '__proof_status'           => (string)$proof['state'],
+            '__proof_status_label'     => (string)$proof['label'],
+            '__proof_file_name'        => (string)$proof['file_name'],
+            '__proof_file_url'         => (string)$proof['file_url'],
+            '__proof_file_gone'        => ($sent && (string)$proof['file_name'] === '') ? pg_order_proof_file_gone_text() : '',
+            '__proof_note'             => (string)$proof['note'],
+            '__proof_note_html'        => nl2br(h((string)$proof['note'])),
+            '__proof_answer'           => (string)$proof['answer'],
+            '__proof_answer_note'      => (string)$proof['answer_note'],
+            '__proof_answer_note_html' => nl2br(h((string)$proof['answer_note'])),
+            '__proof_page_url'         => (string)$proof['page_url'],
+            '__proof_page_label'       => ((string)$proof['page_url'] !== '') ? pg_order_proof_open_label((string)$proof['state']) : '',
+        );
+    }
+    return array('order.proofs' => array(0 => $rows));
 }
 
 // The rows of the returns lists: array('order.returns' => array(0 =>

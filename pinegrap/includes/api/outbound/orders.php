@@ -533,7 +533,7 @@ function mp_order_apply_tracking($order_id, $package, $account = null, $stage = 
 		'tracking_numbers' => array($recorded['number']),
 		'ship_date'        => null,
 		'parcels'          => pg_shipment_api_parcels((int)$ship_to_id, null, $recorded['number'])
-	) + pg_shipment_event_values(pg_shipment_mail_fields(array((int)$ship_to_id))), array('listeners' => false));
+	) + pg_shipment_event_values(pg_shipment_mail_fields(array((int)$ship_to_id), array($recorded['number']))), array('listeners' => false));
 
 	// A new number is the order shipped, as on the order screen: the invoice
 	// the ERP issues on its own once an order is shipped, where the store
