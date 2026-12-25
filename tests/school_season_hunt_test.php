@@ -1,0 +1,59 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for a small bookshop's school season: a barcode kept as a product's
+ * GTIN is read by every screen that takes a scan, a visitor finds a product
+ * by its brand, an order form names its products and says which one is sold
+ * out, and the order of a counter sale names the customer it was made to.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(__DIR__ . '/helpers/source_reader.php');
+
+// The body of one top-level function of a source file.
+function school_season_body($relative, $name)
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $relative);
+	$start = strpos($source, 'function ' . $name . '(');
+
+	if ($start === false) {
+		return '';
+	}
+
+	$next = strpos($source, "\nfunction ", $start + 1);
+
+	return ($next === false) ? substr($source, $start) : substr($source, $start, $next - $start);
+}
+
+function test_a_scanned_gtin_names_one_product_or_none()
+{
+	pg_assert_same(0, pg_whole_code_choice(array()), 'no product');
+	pg_assert_same(32, pg_whole_code_choice(array('32')), 'one product, as the database returns it');
+	pg_assert_same(null, pg_whole_code_choice(array(32, 33)), 'two products: neither is taken');
+}
+
+function test_the_scan_screens_read_a_gtin()
+{
+	$scan = school_season_body('includes/fn/ecommerce.php', 'pg_barcode_scan_product');
+	pg_assert_contains('pg_whole_code_product($code)', $scan, 'stock in, stock out and packing');
+	pg_assert_true(strpos($scan, 'pg_barcode_scan_choice(') < strpos($scan, 'pg_whole_code_product('), 'a barcode or a product code of its own comes first');
+
+	$whole = school_season_body('includes/fn/ecommerce.php', 'pg_whole_code_product');
+	pg_assert_contains('pg_product_search_whole_sql($code)', $whole, 'the whole code, never a part of one');
+	pg_assert_contains("pg_catalog_bin_live_sql('products')", $whole, 'a product in the Recycle Bin is not taken for a second one');
+
+	pg_assert_contains('pg_whole_code_product($barcode)', school_season_body('includes/erp/products.php', 'erp_product_by_barcode'), 'the stock count and the invoice lines');
+	pg_assert_contains('pg_whole_code_product($code)', school_season_body('includes/erp/stock_count_screen.php', 'erp_stock_count_code_refusal'), 'the count says why with barcodes off too');
+
+	// The till looks among the products on sale and lets the seller pick.
+	pg_assert_contains('pg_barcode_scan_product($code, false)', school_season_body('includes/local_sale.php', 'local_sale_find_product'), 'the till keeps its own rule');
+}

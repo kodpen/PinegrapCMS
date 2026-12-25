@@ -657,7 +657,8 @@ function local_sale_find_product($code)
     }
 
     if (defined('BARCODE_ENABLED') && BARCODE_ENABLED) {
-        $scan = pg_barcode_scan_product($code);
+        // The GTIN and MPN are looked for below, among the products on sale.
+        $scan = pg_barcode_scan_product($code, false);
 
         if ($scan['refusal'] !== '') {
             return array('product' => null, 'matches' => 0, 'refusal' => $scan['refusal']);
