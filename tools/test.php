@@ -9,7 +9,8 @@
  *
  * Usage:  php tools/test.php [filter]
  *         With a filter, only test files whose name contains it, and test
- *         functions whose name contains it, are run.
+ *         functions whose name contains it, are run. The files after the last
+ *         one that matches are not loaded.
  * Exit:   0 when every test passes, 1 on any failure or error (or when a
  *         filter matched nothing, or a test ended the run).
  *
@@ -142,6 +143,47 @@ function pg_assert_contains($needle, $haystack, $label = '')
 		var_export($haystack, true) . ' does not contain ' . var_export($needle, true));
 }
 
+// Whether a filter matches a test file: its name holds the filter, or the
+// name of a test function its text declares does. Read as text, so that a
+// file can be judged without loading it. PHP lists a function under its name
+// in lower case, and the filter is compared with that.
+function pg_test_file_is_wanted($file_name, $source, $filter)
+{
+	$filter = (string) $filter;
+
+	if (($filter === '') || (strpos((string) $file_name, $filter) !== false)) {
+		return true;
+	}
+
+	if (stripos((string) $source, $filter) === false) {
+		return false;
+	}
+
+	preg_match_all('/\bfunction\s+&?\s*(test_[a-z0-9_\x80-\xff]*)/i', (string) $source, $matches);
+
+	foreach ($matches[1] as $function) {
+		if (strpos(strtolower($function), $filter) !== false) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+// The functions $functions lists after the first $count, of which $last was
+// the last. PHP lists user functions in the order they were declared and
+// takes none out, so a new one is always at the end; comparing the whole list
+// at every test file would cost more than loading the files. Were the list
+// ever ordered otherwise, the run stops rather than leave tests out.
+function pg_test_functions_after($functions, $count, $last)
+{
+	if (($count > 0) && (!isset($functions[$count - 1]) || ($functions[$count - 1] !== $last))) {
+		throw new RuntimeException('get_defined_functions() no longer lists the functions in the order they were declared.');
+	}
+
+	return array_slice($functions, $count);
+}
+
 // Vendored libraries ship as they are; tools/lint.php skips the same folders.
 $vendored_directories = array();
 
@@ -178,9 +220,28 @@ set_error_handler(function ($severity, $message, $file, $line) use ($vendored_di
 $files = is_dir($tests_directory) ? glob($tests_directory . '/*_test.php') : array();
 sort($files);
 
-// Every user function already filed under the file that declares it, and
-// the test functions of each file by its real path.
-$filed = get_defined_functions()['user'];
+// A filtered run ends at the last file the filter matches. The files before it
+// are loaded even when they do not match: many tests use a constant, a stand-in
+// class or a module an earlier file brought in, and a file's tests run before
+// the next file is loaded, so what comes after the last match changes nothing.
+$wanted_files = array();
+$last_wanted = -1;
+
+foreach ($files as $index => $file) {
+	if (pg_test_file_is_wanted(basename($file), ($filter !== '') ? file_get_contents($file) : '', $filter)) {
+		$wanted_files[$file] = true;
+		$last_wanted = $index;
+	}
+}
+
+$files = array_slice($files, 0, $last_wanted + 1);
+
+// How many user functions are already filed under the file that declares
+// them and which one was the last, and the test functions of each file by its
+// real path.
+$functions = get_defined_functions()['user'];
+$filed_count = count($functions);
+$filed_last = ($filed_count > 0) ? $functions[$filed_count - 1] : '';
 $tests_by_file = array();
 
 $passed = 0;
@@ -207,6 +268,12 @@ foreach ($files as $file) {
 
 	require_once($file);
 
+	// Listing the functions takes longer than loading a file: those of the
+	// files between two matches are filed together at the next match.
+	if (!isset($wanted_files[$file])) {
+		continue;
+	}
+
 	// A test belongs to the file that declares it, not to the file whose
 	// require happened to load it: a test file may require another one, at
 	// its top or inside a test, and that file's tests must still run under
@@ -214,13 +281,19 @@ foreach ($files as $file) {
 	// around this file's require would miss every test of a file loaded
 	// earlier that way, so each new test function is filed under its own
 	// file once, in the order it was declared.
-	foreach (array_diff(get_defined_functions()['user'], $filed) as $function) {
-		$filed[] = $function;
+	$functions = get_defined_functions()['user'];
+	$new_functions = pg_test_functions_after($functions, $filed_count, $filed_last);
 
+	foreach ($new_functions as $function) {
 		if (strpos($function, 'test_') === 0) {
 			$reflection = new ReflectionFunction($function);
 			$tests_by_file[(string) $reflection->getFileName()][] = $function;
 		}
+	}
+
+	if (count($new_functions) > 0) {
+		$filed_count = count($functions);
+		$filed_last = $functions[$filed_count - 1];
 	}
 
 	$tests = array();
