@@ -157,6 +157,6 @@ function test_erp_profit_report_counts_uncosted_lines_from_its_products()
 
 	pg_assert_contains('selection_type FROM products', $body);
 	pg_assert_contains('$products = erp_profit_donations_costed($products, $names);', $body);
-	pg_assert_contains("'uncosted_lines' => array_sum(array_column(\$products, 'uncosted')),", $body);
+	pg_assert_contains("'uncosted_lines' => array_sum(array_column(\$products, 'uncosted')) + \$goods_lost['uncosted'],", $body);
 	pg_assert_true(strpos($body, '$uncosted_lines') === false, 'no second count beside the products');
 }
