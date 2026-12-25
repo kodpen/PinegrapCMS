@@ -449,6 +449,12 @@ $account_widgets = array(
                                 )),
                             )),
                         )),
+                        // The free times booked online: they are bookings, not
+                        // requests, so the lists of the requests leave them out.
+                        $heading('h2', lang('My Booked Times'), 'h5 fw-semibold mb-3', $show_when('has_bookings')),
+                        $el('div', 'mb-4', lang('My Booked Times'), array(
+                            $el('div', '', lang('Appointments'), array(), array('_bindings' => array('section' => 'bookings'))),
+                        ), $show_when('has_bookings')),
                         $heading('h2', lang('My Orders'), 'h5 fw-semibold mb-3', $show_when('has_orders')),
                         $el('div', 'mb-4', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),
                         $el('div', 'p-4 rounded-3 bg-body-tertiary', lang('Inbox Card'), array(

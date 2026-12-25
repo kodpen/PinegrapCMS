@@ -2594,7 +2594,7 @@ $pages[] = array(
     'search'  => false,
     'sitemap' => false,
     'tree'    => $page(array(
-        $page_header(lang('My Reservations'), lang('Your table bookings, their status and our messages, newest first.')),
+        $page_header(lang('My Reservations'), lang('Your table requests, their status and our messages, newest first.')),
         $el('section', 'py-5', lang('Content'), array(
             $container(array(
                 $row(array(
@@ -2610,7 +2610,7 @@ $pages[] = array(
                         )),
                         $el('div', 'p-4 rounded-4 border', lang('Change or Cancel'), array(
                             $heading('h2', lang('Need to change or cancel?'), 'h6 fw-bold mb-2'),
-                            $para(lang('Open the booking and write to us under it, or call the café. A few hours\' notice lets another guest have the table.'), 'small text-body-secondary mb-0'),
+                            $para(lang('Open the booking and write to us under it, or call the café. A few hours\' notice lets another guest have the table.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), 'small text-body-secondary mb-0'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -3881,7 +3881,7 @@ $widgets = array(
             'viewer_filter_submitter' => true,
             'viewer_filter_watcher'   => true,
             'viewer_filter_editor'    => true,
-            'empty_message'           => lang('No bookings yet. Book your first table in a minute.'),
+            'empty_message'           => lang('No table requests yet. Ask for your first table in a minute.'),
         ),
         'tree'   => $widget_root(array(
             $el('div', 'list-group', lang('Reservation List'), array(
@@ -4573,8 +4573,8 @@ $widgets = array(
                                 $el('div', 'd-flex align-items-center gap-3', lang('Words'), array(
                                     $icon('bi-calendar2-check', 'fs-2 text-primary'),
                                     $el('div', '', lang('Text'), array(
-                                        $heading('h2', lang('Your table bookings'), 'h5 fw-bold mb-1'),
-                                        $para(lang('Your bookings, their status and our messages.'), 'small text-body-secondary mb-0'),
+                                        $heading('h2', lang('Your table requests'), 'h5 fw-bold mb-1'),
+                                        $para(lang('Follow what you asked for, its status and our messages.'), 'small text-body-secondary mb-0'),
                                     )),
                                 )),
                                 $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
@@ -4598,6 +4598,12 @@ $widgets = array(
                                 )),
                             )),
                         )),
+                        // The free times booked online: they are bookings, not
+                        // requests, so the lists of the requests leave them out.
+                        $heading('h2', lang('My Booked Times'), 'h5 fw-bold mb-3', $show_when('has_bookings')),
+                        $el('div', 'mb-4', lang('My Booked Times'), array(
+                            $el('div', '', lang('Appointments'), array(), array('_bindings' => array('section' => 'bookings'))),
+                        ), $show_when('has_bookings')),
                         $heading('h2', lang('My Orders'), 'h5 fw-bold mb-3', $show_when('has_orders')),
                         $el('div', '', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),
                     ), '', '8'),
@@ -4997,7 +5003,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Café'),
-    'version'     => '1.5.7',
+    'version'     => '1.5.8',
     // Switched on at the first Publish where they are off: the forms the
     // booking, catering and contact pages are, the contact page's map and
     // the calendars the calendar page shows.

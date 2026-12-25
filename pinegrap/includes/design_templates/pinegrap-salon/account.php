@@ -415,8 +415,8 @@ $account_widgets = array(
                                 $el('div', 'd-flex align-items-center gap-3', lang('Words'), array(
                                     $icon('bi-calendar2-heart', 'fs-2 text-primary'),
                                     $el('div', '', lang('Text'), array(
-                                        $heading('h2', lang('Your bookings'), 'h5 fw-semibold mb-1'),
-                                        $para(lang('See what you have booked, its status and our messages.'), 'small text-body-secondary mb-0'),
+                                        $heading('h2', lang('Your appointment requests'), 'h5 fw-semibold mb-1'),
+                                        $para(lang('Follow what you asked for, its status and our messages.'), 'small text-body-secondary mb-0'),
                                     )),
                                 )),
                                 $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
@@ -425,6 +425,12 @@ $account_widgets = array(
                                 )),
                             )),
                         )),
+                        // The free times booked online: they are bookings, not
+                        // requests, so the lists of the requests leave them out.
+                        $heading('h2', lang('My Booked Times'), 'h5 fw-semibold mb-3', $show_when('has_bookings')),
+                        $el('div', 'mb-4', lang('My Booked Times'), array(
+                            $el('div', '', lang('Appointments'), array(), array('_bindings' => array('section' => 'bookings'))),
+                        ), $show_when('has_bookings')),
                         $heading('h2', lang('My Orders'), 'h5 fw-semibold mb-3', $show_when('has_orders')),
                         $el('div', '', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),
                     ), '', '8'),

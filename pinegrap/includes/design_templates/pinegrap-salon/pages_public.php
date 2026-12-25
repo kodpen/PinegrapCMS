@@ -445,7 +445,7 @@ $public_pages[] = array(
                         $col(array(
                             $el('div', 'accordion', lang('Questions'), array(
                                 $faq(1, lang('Do I need a patch test before colour?'), lang('Yes, for a first colour or lash tint we do a small patch test at least 48 hours before; it takes five minutes.'), lang('patch test, allergy, colour, tint')),
-                                $faq(2, lang('Can I change or cancel my booking?'), lang('Of course. Write under your booking or call us at least 24 hours before, and we find you another time.'), lang('cancel, change, reschedule, booking')),
+                                $faq(2, lang('Can I change or cancel my booking?'), lang('Of course. Write under your booking or call us at least 24 hours before, and we find you another time.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), lang('cancel, change, reschedule, booking')),
                                 $faq(3, lang('Why is the price shown as "From"?'), lang('Longer or thicker hair needs more time and product. Your stylist tells you the exact price before starting.'), lang('price, cost, from, long hair')),
                                 $faq(4, lang('Do you offer gift vouchers?'), lang('Yes, for any amount or service. Ask us by message and we prepare one for you.'), lang('gift, voucher, present')),
                             ), array('id' => 'sl-faq')),

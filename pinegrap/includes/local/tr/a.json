@@ -4373,6 +4373,7 @@
     "A time that suits you, the delivery address, an allergy we should know about.": "Size uygun bir saat, teslim adresi, bilmemiz gereken bir alerji.",
     "A time to arrive": "Bir giriş saati",
     "A time was picked in another window. Please check the time and confirm again.": "Başka bir pencerede bir saat seçildi. Lütfen saati kontrol edip yeniden onaylayın.",
+    "A time you booked online is under My Account; change or cancel it there.": "Online ayırttığınız saat Hesabım sayfasındadır; oradan değiştirebilir veya iptal edebilirsiniz.",
     "A time you send may be ISO-8601, a day (YYYY-MM-DD) or a Unix time in seconds. Write a Z or an offset such as +03:00 after the time: without one it is read in the site's own time zone, which GET /meta names, and not in UTC.": "Gönderdiğiniz zaman ISO-8601, bir gün (YYYY-MM-DD) ya da saniye olarak Unix zamanı olabilir. Saatin sonuna Z ya da +03:00 gibi bir fark yazın: yazmazsanız zaman UTC olarak değil, GET /meta yanıtının bildirdiği site saat dilimine göre okunur.",
     "A time-of-day field.": "Saat alanı.",
     "A timed link needs an expiry.": "Süreli bir bağlantının bitiş zamanı olmalıdır.",

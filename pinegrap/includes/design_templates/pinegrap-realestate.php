@@ -205,7 +205,7 @@ $realestate_css = implode("\n", array(
 
 return array(
     'name'        => lang('Real Estate Agency'),
-    'version'     => '1.2.9',
+    'version'     => '1.2.10',
     // Switched on at the first Publish where they are off: the forms the
     // requests, the listings and the contact page are, and the contact
     // page's map.

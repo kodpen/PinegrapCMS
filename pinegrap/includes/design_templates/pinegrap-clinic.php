@@ -1586,7 +1586,7 @@ $pages[] = array(
                         )),
                         $el('div', 'p-4 rounded-4 border', lang('Change or Cancel'), array(
                             $heading('h2', lang('Need to change or cancel?'), 'h6 fw-bold mb-2'),
-                            $para(lang('Open the appointment and write to us under it, or call us. Please let us know a day ahead, so someone else can have the time.'), 'small text-body-secondary mb-0'),
+                            $para(lang('Open the appointment and write to us under it, or call us. Please let us know a day ahead, so someone else can have the time.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), 'small text-body-secondary mb-0'),
                         )),
                     ), '', '4'),
                 ), '4', '', 'g-lg-5'),
@@ -1653,7 +1653,7 @@ $pages[] = array(
                             lang('For a repeat prescription of a medicine you take long-term, write to us from the contact page; there is no need to come in every time.'),
                         ), lang('prescription, repeat prescription, medicine, pharmacy')),
                         $guide_topic('guide-changes', 'bi-calendar2-x', lang('Changing an appointment'), array(
-                            lang('Open the appointment from My Appointments and write to us under it, or call reception.'),
+                            lang('Open the appointment from My Appointments and write to us under it, or call reception.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'),
                             lang('Please tell us at least a day ahead; the time then goes to someone who is waiting for one.'),
                         ), lang('cancel, change, reschedule, move appointment')),
                         $guide_topic('guide-privacy', 'bi-lock', lang('Your privacy'), array(
@@ -2265,7 +2265,7 @@ $pages[] = array(
                         $el('div', 'accordion', lang('FAQ'), array(
                             $faq(21, lang('How do I book an appointment?'), lang('Open Book an Appointment, choose the service, a doctor if you like, the day and a time of day, and send the form. We confirm by e-mail.'), lang('book, appointment, reservation, online booking'), 'cl-help-faq'),
                             $faq(22, lang('How do I know my appointment is confirmed?'), lang('We send you an e-mail, and the status on your appointment\'s page changes to Confirmed. My Appointments lists every request with its status.'), lang('confirmation, confirmed, status'), 'cl-help-faq'),
-                            $faq(23, lang('How do I cancel or move an appointment?'), lang('Open the appointment from My Appointments and write to us under it, or call reception, at least a day ahead if you can.'), lang('cancel, change, reschedule'), 'cl-help-faq'),
+                            $faq(23, lang('How do I cancel or move an appointment?'), lang('Open the appointment from My Appointments and write to us under it, or call reception, at least a day ahead if you can.') . ' ' . lang('A time you booked online is under My Account; change or cancel it there.'), lang('cancel, change, reschedule'), 'cl-help-faq'),
                             $faq(24, lang('Where do I find your answer to my message?'), lang('In your inbox: sign in and open Inbox from the menu under your name. Every reply is on the conversation page, and you can write back there.'), lang('inbox, reply, answer, conversation'), 'cl-help-faq'),
                         ), array('id' => 'cl-help-faq')),
                     ), '', '9'),
@@ -2865,7 +2865,7 @@ $widgets = array(
             'viewer_filter_submitter' => true,
             'viewer_filter_watcher'   => true,
             'viewer_filter_editor'    => true,
-            'empty_message'           => lang('No appointments yet. Book your first one in two minutes.'),
+            'empty_message'           => lang('No appointment requests yet. Ask for your first appointment in two minutes.'),
         ),
         'tree'   => $widget_root(array(
             $el('div', 'list-group', lang('Appointment List'), array(
@@ -3432,8 +3432,8 @@ $widgets = array(
                                 $el('div', 'd-flex align-items-center gap-3', lang('Words'), array(
                                     $icon('bi-calendar2-check', 'fs-2 text-primary'),
                                     $el('div', '', lang('Text'), array(
-                                        $heading('h2', lang('Your appointments'), 'h5 fw-bold mb-1'),
-                                        $para(lang('See what you have booked, its status and our messages.'), 'small text-body-secondary mb-0'),
+                                        $heading('h2', lang('Your appointment requests'), 'h5 fw-bold mb-1'),
+                                        $para(lang('Follow what you asked for, its status and our messages.'), 'small text-body-secondary mb-0'),
                                     )),
                                 )),
                                 $el('div', 'd-flex flex-wrap gap-2', lang('Buttons'), array(
@@ -3442,6 +3442,12 @@ $widgets = array(
                                 )),
                             )),
                         )),
+                        // The free times booked online: they are bookings, not
+                        // requests, so the lists of the requests leave them out.
+                        $heading('h2', lang('My Booked Times'), 'h5 fw-bold mb-3', $show_when('has_bookings')),
+                        $el('div', 'mb-4', lang('My Booked Times'), array(
+                            $el('div', '', lang('Appointments'), array(), array('_bindings' => array('section' => 'bookings'))),
+                        ), $show_when('has_bookings')),
                         $heading('h2', lang('My Orders'), 'h5 fw-bold mb-3', $show_when('has_orders')),
                         $el('div', '', lang('Order History'), array(), array('_bindings' => array('section' => 'order_history'))),
                     ), '', '8'),
@@ -3857,7 +3863,7 @@ $booking_price = function (array $prices) use ($base_currency) {
 
 return array(
     'name'        => lang('Clinic'),
-    'version'     => '1.5.9',
+    'version'     => '1.5.10',
     // Switched on at the first Publish where they are off: the forms the
     // appointment, contact and staff pages are, and the map of the
     // contact page.
