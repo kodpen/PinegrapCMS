@@ -4009,12 +4009,28 @@ function pg_product_jsonld_price($product_id, $price, $offer_price, $offer_end, 
 }
 
 /**
+ * What a product's options mean, as properties of its Product block: color,
+ * size, material, pattern, and gender and age group as its audience. Empty
+ * where no attribute of the shop has a meaning.
+ *
+ * @param int $product_id
+ * @return array
+ */
+function pg_product_jsonld_meanings($product_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_meanings.php');
+
+    return pg_product_meanings_jsonld(pg_products_meanings_google(array($product_id))[(int) $product_id] ?? array());
+}
+
+/**
  * Puts the parts both Product builders share into a Product block: image
- * (a string or a list, left out when ''), category (left out when '') and
- * the offer's priceValidUntil (left out when ''). Pure.
+ * (a string or a list, left out when ''), category (left out when ''),
+ * the offer's priceValidUntil (left out when '') and what the product's
+ * options mean (pg_product_jsonld_meanings()). Pure.
  *
  * @param array $data  the Product block
- * @param array $parts image, category, price_valid_until
+ * @param array $parts image, category, price_valid_until, meanings
  * @return array
  */
 function pg_product_jsonld_apply_parts($data, $parts)
@@ -4039,7 +4055,7 @@ function pg_product_jsonld_apply_parts($data, $parts)
         $data['offers']['priceValidUntil'] = (string) $parts['price_valid_until'];
     }
 
-    return $data;
+    return $data + ($parts['meanings'] ?? array());
 }
 
 /**

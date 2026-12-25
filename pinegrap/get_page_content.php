@@ -2965,6 +2965,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                     'image'             => pg_product_jsonld_images($item['id'], $item['image_name']),
                                     'category'          => pg_product_jsonld_category($item['id'], $jsonld_list_page ? $jsonld_list_page['root'] : 0),
                                     'price_valid_until' => $jsonld_price['valid_until'],
+                                    'meanings'          => pg_product_jsonld_meanings($item['id']),
                                 ));
 
                                 // A meta description the shop wrote stays as it wrote it.
