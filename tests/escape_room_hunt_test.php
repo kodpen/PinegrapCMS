@@ -55,7 +55,8 @@ function test_escape_room_bulk_cancel_names_each_untold_booking()
 function test_escape_room_cancel_asks_whether_a_message_was_made()
 {
 	$step = pg_test_function_source('pg_booking_deposit_order_cancelled');
-	pg_assert_contains("!pg_booking_message_made((int) \$booking['id'], 'cancelled', \$now)", $step);
+	pg_assert_contains("!pg_booking_message_ways_made(\$booking, 'cancelled', \$now)", $step);
+	pg_assert_true(function_exists('pg_booking_message_ways_made'));
 
 	$api = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/api/resources/orders.php');
 	pg_assert_contains("implode(' ', array_column(\$notices, 'text'))", $api, 'an application reads it too');

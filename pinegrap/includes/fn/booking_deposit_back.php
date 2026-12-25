@@ -380,8 +380,8 @@ function pg_booking_deposit_may_cancel($user_id, $booking)
  * @param int       $user_id      who cancelled the order
  * @param int|null  $now
  * @return array|null outcome (cancelled, kept, told, failed, passed), facts,
- *                    and untold: it was cancelled and no e-mail or text
- *                    message of it was made; null for an order without a
+ *                    and untold: it was cancelled and no e-mail, text
+ *                    message or flow tells the customer; null for an order without a
  *                    standing booking
  */
 function pg_booking_deposit_order_cancelled($order_id, $order_number, $cancel, $user_id, $now = null)
@@ -415,7 +415,7 @@ function pg_booking_deposit_order_cancelled($order_id, $order_number, $cancel, $
     return array(
         'outcome' => $outcome,
         'facts'   => pg_booking_deposit_of_order($order_id, $now, (int) $booking['id']),
-        'untold'  => ($outcome === 'cancelled') && !pg_booking_message_made((int) $booking['id'], 'cancelled', $now),
+        'untold'  => ($outcome === 'cancelled') && !pg_booking_message_ways_made($booking, 'cancelled', $now),
     );
 }
 

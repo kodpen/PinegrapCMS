@@ -14,7 +14,7 @@ description: Bug hunt of an escape room's autumn (2026-12-25): rooms booked by t
 
 ## What was fixed (#20585)?
 - The order of a deposit or a form's fee read "opted in" to mailings though nobody was asked (`core/opt-in-not-asked.md`).
-- Cancelling the deposit's order with its booking left the guest without a word of the game, and staff did not learn it, on a site with a mail profile for the confirmation alone (`booking-deposit-given-back.md`).
+- Cancelling the deposit's order with its booking did not say to staff when no message reached the guest (the Booking Cancelled e-mail switched off, a booking without an address): `booking-deposit-given-back.md`.
 
 ## What read clean?
 - Free times, the hold with its reset, the deposit paid on arrival, its receipt, Payment Received, the confirmation mails with day, time and zone; a game at 12:00 AM is dated right.
@@ -25,7 +25,7 @@ description: Bug hunt of an escape room's autumn (2026-12-25): rooms booked by t
 ## What was left?
 - Not in the product: a price by the size of the group or the day, a code for weekdays only, one booking of several rooms (four confirmations go to the class), how full each room was, what each game master did. A game master who is not the room is named nowhere on a booking.
 - A group that grows to another service: the booking is cancelled and written again; Move keeps the service.
-- A reminder needs a mail profile of its own: the template brings the confirmation's alone.
+- A reminder needs its own e-mail profile (`booking-mail-profiles.md`).
 - Payment Received was missed on a site installed the same day; its limit is #20495's.
 - Read in the notes of other hunts only, not walked here: the voucher on a dearer room, the consent form with a signature, a leaderboard as a results list, the bell for staff days off, the invoice, a card payment, SMS, the review request.
 

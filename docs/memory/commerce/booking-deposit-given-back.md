@@ -15,7 +15,7 @@ module: booking_deposit_back
 ## Can staff cancel the booking together with the order?
 - Yes, for a booking not yet begun: "Also cancel the booking", on at first, in View Order's cancel window, its refund window (only when the whole amount goes back), a row's Cancel Order and Cancel Selected on the orders list (one switch for all, with the count), and the Workspace (`cancel_booking` of the order kind: the drawer, and on a card when left out).
 - `process_order_cancellation()` takes the answer as its last argument and runs `pg_booking_deposit_order_cancelled()` once. The booking is cancelled through the agenda's own write and announcement, so its time, e-mails, events and calendar follow.
-- When no e-mail or text of that cancel was made (a design template brings a profile for the confirmation alone), staff read "No message about the cancelled booking was sent to the customer: …" (`untold` of `pg_booking_deposit_order_cancelled()`, also in the API's `booking_note`, #20585): the order's own cancellation e-mail names no booking.
+- When no e-mail or text of that cancel was made (its profile switched off, no address), staff read "No message about the cancelled booking was sent to the customer: …" (`untold` of `pg_booking_deposit_order_cancelled()`, also in the API's `booking_note`, #20585): the order's own cancellation e-mail names no booking.
 - A booking already begun is only named. Who may not open the booking gets no switch; a forged one is not obeyed.
 - The Site API and MCP keep the booking; `cancel_booking: true` needs `bookings:write`. The answer says what became of it (`booking`, `booking_note`).
 
