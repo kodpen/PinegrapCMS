@@ -10,6 +10,7 @@ module: calendar_event_orders, calendar_event_changed, calendar
 ## How does an agency sell a tour today?
 - A departure is a calendar event with a product; names, birth dates, room and food are the product's form, one per piece.
 - An event sells one product. A child's price is a second event with places of its own, so 30 places are split by hand, there are two guest lists and a move is made and mailed twice. The single-room supplement and the insurance are products beside it, tied to no traveller.
+- The guide's and the hotel's list (phone, room, food, no price) is a submitted form per traveller made by the product's "Submit Form": `two-day-conference-hunt.md`. The guest list on Ticket check-in has names only. This hunt did not try the submitted forms.
 - A deposit and the rest: two orders, or an ERP invoice with receipts (`erp/erp-order-part-payment.md`).
 - An event can be reserved until its end: a tour that has left is still sold unless Accept Reservations is switched off.
 
@@ -25,7 +26,7 @@ module: calendar_event_orders, calendar_event_changed, calendar
 - Reorder leaves a called-off date out and says so. No sideways scroll at 390 px.
 
 ## What was left?
-- Needs a decision: several products (prices) on one event's places; an end of booking before the start; the form's answers (phone, room, food) in the guest list and its file; the notice of a change by SMS; a message counted from an event's end (a profile knows only the start, so "after" a five-day tour begins on its first day).
+- Needs a decision: several products (prices) on one event's places; an end of booking before the start; the notice of a change by SMS; a message counted from an event's end (a profile knows only the start, so "after" a five-day tour begins on its first day).
 - A traveller's name corrected after the order (#19161); which of the four a refund means (#19160).
 - Not walked: a card payment, the deposit and the rest, an agent's commission, reviews and photos for travellers, erasure of birth dates, the year's figures, the designed event page.
 
