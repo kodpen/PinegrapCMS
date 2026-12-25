@@ -11,13 +11,14 @@ module: order_gift_cards_paid
 
 ## How does a line wait?
 - With the mark of `access-opens-when-paid.md` (`order_items.access_from` = `PG_ACCESS_WAITS_PAYMENT`), written at completion. An order completed before the rule has no mark, so its payment never makes a second card.
-- `pg_order_paid_access_line_open()` makes the cards (`pg_order_gift_cards_make()`), inside the claim, and only for units that have none and were not returned.
+- `pg_order_paid_access_line_open()` makes the cards (`pg_order_gift_cards_make()`), inside the claim, and only for units that have none and were not returned. An app connected by sign-in makes none (`docs/memory/api/api-sign-in-app-makes-no-gift-card.md`).
 - A line that sells access as well waits whole, whatever the product's "Open when the order is paid" says: View Order shows "Access: When the payment arrives" beside the card.
 
 ## How does the store send the cards without waiting?
 - View Order, "Send the cards now", on a waiting order whose cards are not made yet; the confirm names the amount and says that the order is not paid. The Site Log names who released them. It asks the right of Payment Received and of the gift cards. Panel only.
 - The release claims the line. A line that also sells access keeps waiting with that alone: its mark becomes `PG_ACCESS_WAITS_PAYMENT_CARDS_SENT` (9999-12-30). That mark, not the cards found, says that the store released it: a card deleted after the release is not made again at the payment.
-- Every reader knows both days through `pg_order_paid_access_waits_sql()`; never compare `access_from` with one of them.
+- A paid order whose cards wait for a person (`PG_ACCESS_WAITS_PERSON`, 9999-12-29) has the same button; its confirm says that the order is paid, and the line opens whole.
+- Every reader knows the three days through `pg_order_paid_access_waits_sql()`; never compare `access_from` with one of them.
 
 ## What of a cancelled order, or a payment taken back?
 - Cancelled or refunded before the money came: no card, nothing to void. Released first: `order-cancel-gift-cards.md`.

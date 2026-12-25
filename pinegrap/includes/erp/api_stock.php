@@ -480,7 +480,8 @@ function erp_api_waybills_invoice($params)
                 api_fail_validation(lang('Order not found.'), 'id');
             }
 
-            erp_api_order_invoice_check($order);
+            $total = erp_api_order_invoice_check($order);
+            erp_api_order_invoice_cards_gate($order_id, $total, 'id');
         }
     } elseif (!is_array(erp_account((int) $waybill['account_id']))) {
         api_fail_validation(lang('That account could not be found.'), 'id');

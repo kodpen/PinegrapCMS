@@ -2490,6 +2490,7 @@
     "Send the file once: as a form part, as content_base64 or as file_id.": "Dosyayı bir kez gönderin: form parçası, content_base64 ya da file_id olarak.",
     "Send the form": "Formu gönderin",
     "Send the form again whenever you want to change something: your newest profile is the one members see.": "Bir şeyi değiştirmek istediğinizde formu yeniden gönderin: üyeler en yeni profilinizi görür.",
+    "Send the gift cards of this order now, {var:1} in all? The order is paid. A card with a later send date goes on that day.": "Bu siparişin toplam {var:1} tutarındaki hediye kartları şimdi gönderilsin mi? Sipariş ödendi. Gönderim tarihi daha sonra olan kart o gün gider.",
     "Send the gift cards of this order now, {var:1} in all? This order is not paid: the cards can be spent before the money arrives. A card with a later send date goes on that day.": "Bu siparişin toplam {var:1} tutarındaki hediye kartları şimdi gönderilsin mi? Bu sipariş ödenmedi: kartlar para ulaşmadan harcanabilir. Gönderim tarihi daha ileride olan kart o gün gider.",
     "Send the hashes of the texts to change, or all.": "Değiştirilecek metinlerin hash'lerini ya da all gönderin.",
     "Send the invitation": "Daveti gönder",

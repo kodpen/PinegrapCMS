@@ -15,7 +15,7 @@ module: order_access_paid
 - A payment taken back leaves what was opened to the refund's rule.
 
 ## How is a waiting line kept?
-- `order_items.access_from` holds `PG_ACCESS_WAITS_PAYMENT` (9999-12-31), written when the order is completed unpaid: the sale keeps the rule it was made with. A second day, 9999-12-30, is the same wait of a line whose gift cards the store sent by hand.
+- `order_items.access_from` holds `PG_ACCESS_WAITS_PAYMENT` (9999-12-31), written when the order is completed unpaid: the sale keeps the rule it was made with. A second day, 9999-12-30, is the same wait of a line whose gift cards the store sent by hand; 9999-12-29 is a paid order's gift card line that a person sends.
 - No reader takes the mark for a day. The marks and their one condition, `pg_order_paid_access_waits_sql()`, are in `includes/fn/preorder_access.php`: what orders opened is read with `pg_preorder_access_open_sql()`, the moment with `pg_preorder_access_at_sql()` (NULL here: `UNIX_TIMESTAMP()` of that day is 0 or NULL on many servers), the API's `access_from` is null, and so is the personal data export's.
 - A pre-order that is unpaid too waits for both: the membership comes at the payment, the folder at the later of the two (`access_from` goes back to NULL at the payment and the pre-order opens it on its day).
 - A counter sale waits only when it is sold "later" or split, until its ERP invoice is paid; it has no `paid_at`.

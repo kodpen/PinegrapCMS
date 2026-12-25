@@ -114,6 +114,19 @@ function erp_cheque_for_cash($cash_id) { return $GLOBALS['l']['bounced'] ? array
 function erp_cheque_allocation_refusal($cheque) { return is_array($cheque) ? 'bounced' : ''; }
 function erp_lock_refusal($date) { return ($date <= $GLOBALS['l']['locked_until']) ? 'The books are closed.' : ''; }
 function erp_db_error() { return ''; }
+
+// The caller an app connected by sign-in is, and the gate as it is written.
+function pg_order_gift_cards_caller_closed() { return !empty($GLOBALS['l']['sign_in']); }
+function pg_order_gift_cards_waiting($order_id) { return $GLOBALS['l']['cards'][$order_id] ?? array(); }
+function pg_mcp_money_closed_refusal() { return array(403, 'moves_money_closed', 'closed', null); }
+function pg_order_gift_card_redeemed_sql($id) { return 'redeemed ' . $id; }
+foreach (array('includes/api/resources/order_payment_refund.php' => 'api_orders_payment_cards_gate', 'includes/erp/api_documents.php' => 'erp_api_order_invoice_cards_gate') as $path => $name) {
+	preg_match('/^function ' . $name . '\(.*?^\}/ms', str_replace("\r\n", "\n", (string) file_get_contents($pg_dir . '/' . $path)), $found);
+	eval($found[0] ?? '');
+}
+function run_return_gate($params) { erp_api_invoice_cards_gate($params['invoice_id'], 0, $params['returned'], 'id'); api_dry_run_stop('created', 'erp_invoice_return'); answer(201, 'returned'); }
+function run_order_gate($params) { erp_api_order_invoice_cards_gate(90, $params['total'], 'order_id'); answer(201, 'invoiced'); }
+
 function erp_tx_error() { return ''; }
 
 // A rollback gives the allocations back, as the database does.
@@ -130,6 +143,7 @@ function db_item($sql)
 	if (strpos($sql, 'AS cash_account_name') !== false) { return (strpos($sql, "c.id = '" . $l['receipt']['id'] . "'") !== false) ? $l['receipt'] : null; }
 	if (strpos($sql, 'FROM erp_account_transactions t') !== false) { return array('id' => 70) + $l['receipt']; }
 	if (preg_match("/FROM erp_invoices i WHERE i\.id = '(\d+)'/", $sql, $m)) { return $l['invoices'][(int) $m[1]] ?? null; }
+	if (preg_match("/SELECT order_id, grand_total, paid_total FROM erp_invoices WHERE id = '(\d+)'/", $sql, $m)) { return ($l['invoices'][(int) $m[1]] ?? array()) + array('order_id' => 0); }
 	if (preg_match("/live_account_title.*WHERE i\.id = '(\d+)'/s", $sql, $m)) { return $l['invoices'][(int) $m[1]] ?? null; }
 	if (preg_match("/FROM erp_settlements s.*s\.invoice_id = '(\d+)'/s", $sql, $m)) {
 		return held($m[1]) ? array('id' => 500 + $m[1], 'amount' => held($m[1]), 'doc_date' => $l['receipt']['doc_date'], 'status' => $l['invoices'][(int) $m[1]]['status']) : null;
@@ -142,6 +156,7 @@ function db_value($sql)
 	$l = $GLOBALS['l'];
 	if (preg_match("/FROM erp_settlements\s+WHERE account_txn_id = '70' AND invoice_id = '(\d+)'/", $sql, $m)) { return held($m[1]); }
 	if (strpos($sql, 'SUM(amount), 0) FROM erp_settlements WHERE account_txn_id') !== false) { return array_sum($l['settlements']); }
+	if (strpos($sql, 'redeemed ') !== false) { return $l['redeemed']; }
 	if (strpos($sql, 'SELECT doc_id FROM erp_account_transactions') !== false) { return 0; }
 	if (strpos($sql, 'SELECT amount FROM erp_account_transactions') !== false) { return $l['receipt']['amount']; }
 	if (strpos($sql, 'SELECT id FROM erp_account_transactions') !== false) { return (strpos($sql, "doc_id = '7'") !== false) ? 70 : 0; }
@@ -556,4 +571,75 @@ function test_erp_api_allocations_receipt_says_what_is_open()
 	pg_assert_same(0, erp_api_receipt_unallocated($row, array(array('amount' => 1000))));
 	pg_assert_same(0, erp_api_receipt_unallocated(array('reversal_id' => 9) + $row, array()));
 	pg_assert_same('integer', erp_api_receipt_schema()['unallocated']);
+}
+
+// Invoice 11 is the one of order 90, two of whose gift cards are not made.
+function erp_api_allocations_test_cards($change = array())
+{
+	return erp_api_allocations_test_ledger(array_replace_recursive(array('sign_in' => true, 'redeemed' => 0,
+		'cards' => array(90 => array(1 => array('cards' => 2, 'amount' => 10000, 'paid' => false))),
+		'invoices' => array(11 => array('order_id' => 90))), $change));
+}
+
+// The money that would pay an order's invoice while its gift cards are not
+// made is refused to an app connected by sign-in, on a dry run too, and
+// nothing of the list is written; the REST API goes on.
+function test_erp_api_allocations_a_sign_in_app_does_not_pay_an_order_with_gift_cards()
+{
+	$whole = array(array('invoice_id' => 12, 'amount' => 30000), array('invoice_id' => 11, 'amount' => 60000));
+
+	foreach (array(false, true) as $dry_run) {
+		$run = erp_api_allocations_test_allocate($whole, erp_api_allocations_test_cards(array('dry_run' => $dry_run)));
+
+		if ($run === null) {
+			pg_assert_true(true, 'PHP cannot be started again here');
+			return;
+		}
+
+		pg_assert_same('', $run['error'] ?? '');
+		pg_assert_same(array(403, 'moves_money_closed', 'allocations[1].invoice_id'), array($run['status'], $run['code'], $run['field']));
+		pg_assert_same(array(), erp_api_allocations_test_writes($run));
+	}
+
+	$passes = array(
+		'the REST API' => array($whole, array('sign_in' => false)),
+		'a part of it' => array(array(array('invoice_id' => 11, 'amount' => 59999)), array()),
+		'no card waits' => array($whole, array('cards' => array(90 => array(1 => array('paid' => true))))),
+		'no order' => array($whole, array('invoices' => array(11 => array('order_id' => 0)))),
+	);
+
+	foreach ($passes as $name => $case) {
+		$run = erp_api_allocations_test_allocate($case[0], erp_api_allocations_test_cards($case[1]));
+		pg_assert_same(200, $run['status'], $name . ': ' . ($run['error'] ?? $run['message']));
+	}
+
+	$rest = erp_api_allocations_test_allocate($whole, erp_api_allocations_test_cards(array('sign_in' => false, 'dry_run' => true)));
+	pg_assert_same(array(200, 'allocated'), array($rest['status'], $rest['body']['would']), 'its dry run too');
+}
+
+// A return leaves less to pay, and an invoice the redeemed gift cards cover
+// is paid as it is issued: both ask the same gate.
+function test_erp_api_allocations_a_return_and_an_issue_ask_the_same_gate()
+{
+	$gate = function ($handler, $params, $change = array()) {
+		$run = erp_api_allocations_test_run($handler, $params, erp_api_allocations_test_cards($change));
+
+		return ($run === null) ? null : (($run['error'] ?? '') . $run['status'] . ' ' . $run['code']);
+	};
+	$part = array('invoices' => array(11 => array('paid_total' => 40000, 'status' => 'partially_paid')));
+
+	if (($refused = $gate('run_return_gate', array('invoice_id' => 11, 'returned' => 20000), $part)) === null) {
+		pg_assert_true(true, 'PHP cannot be started again here');
+		return;
+	}
+
+	pg_assert_same('403 moves_money_closed', $refused, 'the part paid covers what is left');
+	pg_assert_same('403 moves_money_closed', $gate('run_return_gate', array('invoice_id' => 11, 'returned' => 20000), $part + array('dry_run' => true)), 'a dry run');
+	pg_assert_same('201 ', $gate('run_return_gate', array('invoice_id' => 11, 'returned' => 19999), $part), 'something is still owed');
+	pg_assert_same('201 ', $gate('run_return_gate', array('invoice_id' => 11, 'returned' => 60000)), 'returned in full and never paid is not paid');
+	pg_assert_same('201 ', $gate('run_return_gate', array('invoice_id' => 11, 'returned' => 20000), $part + array('sign_in' => false)), 'the REST API');
+
+	pg_assert_same('403 moves_money_closed', $gate('run_order_gate', array('total' => 60000), array('redeemed' => 60000)), 'covered by gift cards');
+	pg_assert_same('201 ', $gate('run_order_gate', array('total' => 60000), array('redeemed' => 59999)), 'not wholly');
+	pg_assert_same('201 ', $gate('run_order_gate', array('total' => 60000), array('redeemed' => 60000, 'sign_in' => false)), 'the REST API');
 }
