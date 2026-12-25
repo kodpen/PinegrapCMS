@@ -3271,7 +3271,7 @@ function pg_catalog_search_item_details(array $items)
         }
 
         foreach (array_chunk($places, 1000, true) as $chunk) {
-            foreach (db_items("SELECT id, " . implode(', ', $columns) . " FROM $table WHERE id IN (" . implode(',', array_keys($chunk)) . ")") as $row) {
+            foreach (db_items("SELECT id, " . str_replace('inventory_quantity', pg_stock_web_sql('products') . ' AS inventory_quantity', implode(', ', $columns)) . " FROM $table WHERE id IN (" . implode(',', array_keys($chunk)) . ")") as $row) {
                 $at = $chunk[(int) $row['id']];
 
                 foreach ($columns as $column) {
@@ -4000,7 +4000,7 @@ function get_catalog_item_from_url($forget = false)
                 products.mpn as mpn,
                 products.gtin as gtin,
                 inventory,
-                inventory_quantity,
+                " . pg_stock_web_sql('products') . " AS inventory_quantity,
                 backorder" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . "
             FROM products
 

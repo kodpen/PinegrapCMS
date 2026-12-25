@@ -195,6 +195,7 @@
 - api-seo-not-found.md: GET /seo/not-found (seo.not_found, scope seo:read): the 404 log over the external API and MCP, its sorts and keyset cursor, the fields, and how a client turns a row into a redirect
 - api-settings-hunt.md: Second bug hunt of Application Access (api_settings.php), 2026-12-18: subscriptions of an expired or switched-off application, Send again and samples for them, what read clean
 - api-settings-no-endpoint.md: Why settings, firewall, sessions, backups and updates have no external API endpoint (#5238), and the two doors that stay open
+- api-sign-in-app-makes-no-gift-card.md: An app connected by sign-in cannot make a gift card by any road that marks an order paid: the one gate its API routes ask, what a call that asked none leaves waiting, whose move makes the cards [decision: here]
 - api-single-value-fields.md: The external API refuses a JSON list or object in a field that takes one value (422), before any cast.
 - api-site-log-visitors-queue-hunt.md: Bug hunt of the Site API's visitor reports, GET /site-log and the walk-in queue routes (2026-12-22): what was fixed, what read clean, who is null in a site log entry
 - api-sms-campaign-write.md: POST /campaigns/sms makes an SMS campaign draft, /campaigns/sms/{id} changes, holds or cancels it, /schedule releases it with the money mark; what the dry run counts
@@ -297,6 +298,7 @@
 - figma-api-terms.md: Figma Developer Terms as far as readable (2026-11-24): licence to build an integration, no credential sharing, privacy policy, delete on termination
 - figma-canva-census.md: Figma and Canva API census for the designer's Figma and Canva starts (read 2026-11-24): what each gives, where it differed from the start plan, which file holds each topic [decision: decisions-made-product-107.md]
 - form-record-view-hunt.md: Bug hunt of GET /forms/{id}/record-view (2026-12-05): the frame's page, design, parts, live_when and lists; what was fixed and what read clean
+- form-submitted-source.md: The form.submitted event says where the record came from (source) and, for a record an order made, the order and its line; which doors announce it, which stay quiet, what an order-made record gives [decision: here]
 - forms-api-mcp-hunt.md: Bug hunt of the forms API and the MCP form tools (2026-12-02): five faults fixed (kind choices, update checks, removed, consent line), what read clean, the screens opened, what was left
 - forms-api-request-checks.md: get_forms / get_form panel actions refuse a malformed limit, offset, fields, filter or sort value with a JSON error before any query
 - ga4-mp-facts.md: GA4 Measurement Protocol as Google's own documents say it (read 2026-11-20): addresses, secret, body, client id, consent, 72-hour limit, user data hashing, validation endpoint, answers

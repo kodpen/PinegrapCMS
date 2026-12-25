@@ -463,7 +463,7 @@ function add_order_item($product_id, $quantity, $donation_amount, $ship_to, $add
             gift_card,
             maximum_quantity,
             inventory,
-            inventory_quantity,
+            " . pg_stock_web_sql('products') . " AS inventory_quantity,
             backorder
         FROM products
         WHERE
@@ -3181,6 +3181,12 @@ function pg_marketplace_product_changed($product_id, $priority = 5)
 
     require_once($connectors);
 
+    // The sets a marketplace's order can take may be others while the
+    // bundle's own figure, the most any place gives, stayed as it was.
+    foreach ((pg_bundles_ready() && (pg_stock_web_asked('channel') !== null)) ? pg_bundle_ids_containing($product_id) : array() as $bundle_id) {
+        mp_enqueue($bundle_id, 'stock_price', $priority);
+    }
+
     return mp_enqueue($product_id, 'stock_price', $priority);
 }
 
@@ -3497,6 +3503,12 @@ function pg_product_stock_changed($product_id, $before, $after, $source, $locati
         foreach ($events as $event) {
             pg_announce($event[0], $event[1]);
         }
+    }
+
+    // A location ran out, or has units again, while others kept the total up:
+    // the stored pages say the other.
+    if (pg_stock_web_place_flips($before, $after, $location) && (pg_stock_web_asked('public') !== null) && function_exists('pg_page_cache_mark_dirty')) {
+        pg_page_cache_mark_dirty();
     }
 
     pg_marketplace_product_changed($product_id);
@@ -10793,8 +10805,8 @@ function get_discounted_product_prices($for_member = true, &$offer_ends = null)
 // (erp_number_separators()). The software writes 1,234.56; a language file
 // that writes figures differently says so by translating the sample
 // "1,234.56" (tr.json: "1.234,56"), and the separators are read from that
-// translation. The currency symbol stands in front of the figure ($1,234.56,
-// -$10.00). Only display follows this: typed amounts are read with either
+// translation. The currency symbol stands where the language writes it
+// (pg_money_placed(): $1,234.56, 1.234,56 €). Only display follows this: typed amounts are read with either
 // separator (pg_parse_amount()), and form values, files and the API keep the
 // machine format 1234.56.
 
@@ -11046,7 +11058,8 @@ function pg_money_mask_html($separators = null, $decimals = 2)
 }
 
 /**
- * An amount of money for display: the minus sign, the symbol, the figure.
+ * An amount of money for display: the figure with its minus sign and symbol
+ * where the language writes them (pg_money_placed()).
  *
  * The amount is in major units (lira, not kuruş) and already in the currency
  * the symbol belongs to - no conversion happens here.
@@ -11074,7 +11087,7 @@ function pg_format_money($amount, $symbol = null, $suffix = '', $code = null)
         $negative = '-';
         $amount = abs($amount);
     }
-    return $negative . $symbol . pg_money_figure($amount, $code) . $suffix;
+    return pg_money_placed(pg_money_figure($amount, $code), $symbol, $suffix, $negative);
 }
 
 /**
@@ -11298,7 +11311,8 @@ function pg_normalize_amount($value)
 
 /**
  * What the storefront scripts need to write money the same way: a data
- * attribute value (JSON) with the separators, the visitor's symbol and how
+ * attribute value (JSON) with the separators, the place of the sign
+ * (pg_money_sign_pattern()), the visitor's symbol and how
  * many decimals a whole amount prints with (pg_currency_written_decimals()) in the
  * visitor's currency and in the base one. "whole" is true when a converted
  * amount is shown in whole units (pg_money_converted()).
@@ -11317,6 +11331,7 @@ function pg_money_format_json()
     return json_encode(array(
         'decimal'   => $s['decimal'],
         'thousands' => $s['thousands'],
+        'sign'      => pg_money_sign_pattern(),
         'symbol'    => $symbol,
         'suffix'    => defined('VISITOR_CURRENCY_CODE_FOR_OUTPUT') ? VISITOR_CURRENCY_CODE_FOR_OUTPUT : '',
         'rate'      => pg_visitor_amount(1),
@@ -11386,30 +11401,29 @@ function prepare_price_for_output($original_price, $discounted, $discounted_pric
         case 'html':
             // if the product is discounted by an offer, then prepare to show original price and discounted price
             if ($discounted == true) {
-                return '<span style="text-decoration: line-through; white-space: nowrap">' . $original_negative . $output_symbol . pg_money_figure($original_amount, $currency['code']) . $output_code . '</span> <span style="white-space: nowrap" class="software_discounted_price">' . $discounted_negative . $output_symbol . pg_money_figure($discounted_amount, $currency['code']) . $output_code . '</span>';
+                return '<span style="text-decoration: line-through; white-space: nowrap">' . pg_money_placed(pg_money_figure($original_amount, $currency['code']), $output_symbol, $output_code, $original_negative) . '</span> <span style="white-space: nowrap" class="software_discounted_price">' . pg_money_placed(pg_money_figure($discounted_amount, $currency['code']), $output_symbol, $output_code, $discounted_negative) . '</span>';
                 // else the product is not discounted by an offer, so prepare to just show the product price
             } else {
-                return '<span style="white-space: nowrap">' . $original_negative . $output_symbol . pg_money_figure($original_amount, $currency['code']) . $output_code . '</span>';
+                return '<span style="white-space: nowrap">' . pg_money_placed(pg_money_figure($original_amount, $currency['code']), $output_symbol, $output_code, $original_negative) . '</span>';
             }
             break;
         // if the format is plain text then prepare to show price with no styling
         case 'plain_text':
             // if the product is discounted by an offer, then prepare to show original price and discounted price
             if ($discounted == true) {
-                return lang(array('string' => '{var:1} (was {var:2})', 'vars' => array($discounted_negative . $output_symbol . pg_money_figure($discounted_amount, $currency['code']) . $output_code, $original_negative . $output_symbol . pg_money_figure($original_amount, $currency['code']) . $output_code)));
+                return lang(array('string' => '{var:1} (was {var:2})', 'vars' => array(pg_money_placed(pg_money_figure($discounted_amount, $currency['code']), $output_symbol, $output_code, $discounted_negative), pg_money_placed(pg_money_figure($original_amount, $currency['code']), $output_symbol, $output_code, $original_negative))));
                 // else the product is not discounted by an offer, so prepare to just show the product price
             } else {
-                return $original_negative . $output_symbol . pg_money_figure($original_amount, $currency['code']) . $output_code;
+                return pg_money_placed(pg_money_figure($original_amount, $currency['code']), $output_symbol, $output_code, $original_negative);
             }
             break;
     }
 }
 // Takes an amount in dollars (not cents) for base currency, and returns negative symbol,
-// if necessary, base currency symbol, and the amount (e.g. -$10.00).  This is used
+// if necessary, base currency symbol, and the amount (e.g. -$10.00), each where the
+// language writes it (pg_money_placed()).  This is used
 // by various screens where currency conversion is not necessary and
-// the amount is never discounted.  The purpose of this function is so that
-// the negative symbol will appear before the currency symbol instead of after
-// the currency symbol, which would look weird.
+// the amount is never discounted.
 function prepare_amount($amount)
 {
     // Remove any commas that might exist in amount, because number_format()
@@ -11427,7 +11441,7 @@ function prepare_amount($amount)
         $negative_symbol = '-';
         $amount = abs($amount);
     }
-    return $negative_symbol . BASE_CURRENCY_SYMBOL . pg_money_figure($amount, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '');
+    return pg_money_placed(pg_money_figure($amount, defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : ''), BASE_CURRENCY_SYMBOL, '', $negative_symbol);
 }
 // Create function that is responsible for checking minimum and maximum quantity for products
 // and adjusting order items as necessary.
@@ -11724,6 +11738,9 @@ function check_inventory($liveform)
     // cart (includes/fn/stock_holds.php): read once for every product and
     // taken off the stock at the location. With no holds nothing changes.
     $held = pg_stock_hold_held_for(array_column($products, 'id'), $stock_location_id, $cart_order_id);
+    // Where the cart can be collected whole on another day: read at the first
+    // line cut, while the cart is still whole.
+    $later = null;
     // loop through products in order to check inventory for order items
     foreach ($products as $product) {
         $at_location = pg_stock_quantity_at($product['id'], $stock_location_id, $product['inventory_quantity']);
@@ -11787,9 +11804,14 @@ function check_inventory($liveform)
                 $product_description = lang('an item');
             }
             $stock = pg_cart_line_stock_allowance($order_item['quantity'], $product['inventory_quantity'], $product['starting_inventory_quantity'], $product['minimum_quantity']);
+            if (($later === null) && ($stock['remove'] || ($stock['allowed'] < $order_item['quantity']))) {
+                $later = pg_stock_pickup_later($cart_order_id);
+            }
             if ($stock['remove']) {
                 remove_order_item($order_item['id']);
-                if ($stock['unavailable']) {
+                if ($later) {
+                    $liveform->add_notice(pg_stock_pickup_later_notice($later, h($product_description), true));
+                } elseif ($stock['unavailable']) {
                     $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because it is not currently available.', 'vars' => h($product_description))) . $product['out_of_stock_message'] . $held_words);
                 } else {
                     $liveform->add_notice(lang(array('string' => 'We\'re sorry, {var:1} has been removed from your order because the availabilty of the item is currently limited.', 'vars' => h($product_description))) . $held_words);
@@ -11809,7 +11831,8 @@ function check_inventory($liveform)
                     require_once(PG_FUNCTIONS_DIR . '/shipping.php');
                     update_shipping_cost_for_ship_to($order_item['ship_to_id']);
                 }
-                $liveform->add_notice(lang(array('string' => 'We\'re sorry, the quantity you entered for {var:1} has been reduced because the availabilty of the item is currently limited.', 'vars' => h($product_description))) . $held_words);
+                $liveform->add_notice($later ? pg_stock_pickup_later_notice($later, h($product_description), false)
+                    : lang(array('string' => 'We\'re sorry, the quantity you entered for {var:1} has been reduced because the availabilty of the item is currently limited.', 'vars' => h($product_description))) . $held_words);
             }
             // decrement the inventory quantity for the product,
             // so as we loop through these order items we can dynamically know how much inventory quantity is left

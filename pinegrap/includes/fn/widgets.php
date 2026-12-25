@@ -1012,6 +1012,7 @@ function pg_sw_raw_token_keys()
         '__product_line',
         '__product_lines_html',
         '__product_choice_options',
+        '__recipient_options_inner_html',
         '__keywords_html',
         // Renderer-built blocks.
         '__variant_picker',
@@ -10073,7 +10074,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 p.short_description, p.full_description,
                 p.form AS product_has_form, p.form_name, p.form_quantity_type,
                 p.gift_card AS product_is_gift_card,
-                p.inventory, p.inventory_quantity" . pg_preorder_select_sql('p', pg_product_preorder_ready()) . pg_preorder_line_select_sql('oi', $_ov_line_preorder) . $_ov_entity_sql . ",
+                p.inventory, " . pg_stock_web_sql('p', 'public') . " AS inventory_quantity" . pg_preorder_select_sql('p', pg_product_preorder_ready()) . pg_preorder_line_select_sql('oi', $_ov_line_preorder) . $_ov_entity_sql . ",
                 st.first_name AS st_first_name, st.last_name AS st_last_name,
                 st.address_1 AS st_address_1, st.city AS st_city,
                 st.state AS st_state, st.zip_code AS st_zip, st.country AS st_country" . (pg_ship_to_district_ready() ? ", st.district AS st_district" : "") . "

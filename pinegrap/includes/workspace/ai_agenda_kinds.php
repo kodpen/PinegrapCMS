@@ -836,6 +836,7 @@ function ws_ai_agenda_form_write($viewer, $action, $record, $values)
             'form_name'      => ((string) $form['form_name'] !== '') ? (string) $form['form_name'] : pg_row_own_name((string) $form['page_name'], $form_id),
             'reference_code' => $created['reference_code'],
             'contact_id'     => null,
+            'source'         => 'workspace',
         ));
 
         if (function_exists('pg_tr_records_saved')) {

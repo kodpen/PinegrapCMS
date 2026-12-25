@@ -9689,7 +9689,12 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                         name: suggested,
                         items: parts.map(function (each) { return { kind: each.kind, id: each.id }; })
                     }, function (response) {
-                        toast(response.message || L.request_failed, response.status !== 'error');
+                        // What was left out is told in a toast that stays.
+                        if (response.status === 'partial') {
+                            toast(response.message, true, null, { tone: 'warning', sticky: true });
+                        } else {
+                            toast(response.message || L.request_failed, response.status !== 'error');
+                        }
 
                         if ((response.status !== 'error') && response.created && response.created.length > 0) {
                             if (state.recycle.available) {

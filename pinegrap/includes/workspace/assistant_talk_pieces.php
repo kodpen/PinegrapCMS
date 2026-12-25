@@ -492,7 +492,8 @@ function ws_talk_video_make($asker, $row, $args)
     $file = db_item("SELECT id, name, folder FROM files WHERE id = '" . (int) ($args['file'] ?? 0) . "'");
     $person = array('signed_in' => true, 'id' => (int) $asker['id'], 'role' => (int) ($user['role'] ?? 3), 'member' => false, 'guest' => false);
 
-    if (!is_array($user) || !$file || pg_folder_binned((int) $file['folder']) || !pg_folder_view_access((int) $file['folder'], $person)) {
+    if (!is_array($user) || !$file || pg_folder_binned((int) $file['folder']) || !pg_folder_view_access((int) $file['folder'], $person)
+        || pg_file_refused((int) $file['id'], $asker)) {
         return array('error' => 'file is not a canvas the person may open. Nothing was made.');
     }
 

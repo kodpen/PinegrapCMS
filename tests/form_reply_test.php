@@ -117,7 +117,7 @@ function form_reply_test_classes()
 		'edit_comment.php'                               => 'leaves_out',
 		'edit_page.php'                                  => 'site',
 		'edit_pages.php'                                 => 'site',
-		'get_file.php'                                   => 'attachments',
+		'includes/fn/file_open.php'                      => 'attachments',
 		'get_form_item_view.php'                         => 'site',
 		'get_form_list_view.php'                         => 'site',
 		'get_form_view_directory_screen_content.php'     => 'site',

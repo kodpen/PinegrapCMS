@@ -484,13 +484,52 @@ function pg_booking_widget_rows($services)
 }
 
 /**
+ * The answers of the fields a design adds to the details form beside the
+ * widget's own five, as the lines the booking's notes begin with: "Animal's
+ * name: Rex". There is no column for them, and staff read the notes. A file
+ * does not go with the details: its line says so, so staff can ask for it. At
+ * most 30 answers, each label cut to 100 characters and each answer to 1000.
+ *
+ * @param mixed $answers list of array(label, value[, file])
+ * @return string[]
+ */
+function pg_booking_widget_answer_lines($answers)
+{
+    $lines = array();
+    $text = function ($value, $width) {
+        $value = trim((string) preg_replace('/[\s\x00-\x1F\x7F]+/u', ' ', is_scalar($value) ? (string) $value : ''));
+
+        // "<5 kg" is an answer, so nothing is stripped; a tag is broken instead.
+        return mb_substr((string) preg_replace('~<(?=[a-z/!?])~i', '< ', $value), 0, $width, 'UTF-8');
+    };
+
+    foreach (array_slice(is_array($answers) ? $answers : array(), 0, 30) as $answer) {
+        $label = $text($answer['label'] ?? '', 100);
+        $value = $text($answer['value'] ?? '', 1000);
+
+        if (!is_array($answer) || ($value === '')) {
+            continue;
+        }
+
+        if (!empty($answer['file'])) {
+            $value = lang(array('string' => '{var:1} (the file was not sent)', 'vars' => $value));
+        }
+
+        $lines[] = ($label !== '') ? $label . ': ' . $value : $value;
+    }
+
+    return $lines;
+}
+
+/**
  * The visitor's details from the widget's form, cleaned and checked: name
  * and e-mail are needed, the phone may hold digits, spaces, + ( ) . - only,
  * the notes keep their line ends. A consent value is checked only when the
  * form sent one (the page has the box): then it must be true. Each value is
- * cut to its column.
+ * cut to its column. The answers of fields a design adds to the form stand
+ * before the notes, a line each (pg_booking_widget_answer_lines()).
  *
- * @param array $input name, email, phone, notes, consent
+ * @param array $input name, email, phone, notes, consent, answers
  * @return array values (name, email, phone, notes), errors (field => sentence)
  */
 function pg_booking_widget_details_clean($input)
@@ -508,6 +547,12 @@ function pg_booking_widget_details_clean($input)
     $phone = pg_phone_number_pasted($text('phone'));
     $notes = str_replace(array("\r\n", "\r"), "\n", $text('notes'));
     $notes = $cut(trim((string) preg_replace('/[\x00-\x09\x0B-\x1F\x7F]/u', '', strip_tags($notes))), 1000);
+    $answers = pg_booking_widget_answer_lines($input['answers'] ?? null);
+
+    if ($answers) {
+        $notes = trim(implode("\n", $answers) . "\n\n" . $notes);
+    }
+
     $errors = array();
 
     if ($name === '') {

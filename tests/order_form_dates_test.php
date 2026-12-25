@@ -46,12 +46,13 @@ function db_value($sql) {
 	return '';
 }
 function db_values($sql) { return array(); }
-function db_item($sql) { return array('id' => '4', 'submitter_email' => 0, 'administrator_email' => 0, 'administrator_email_bcc_email_address' => '', 'administrator_email_to_email_address' => ''); }
+function db_item($sql) { return array('id' => '4', 'form_name' => 'F', 'submitter_email' => 0, 'administrator_email' => 0, 'administrator_email_bcc_email_address' => '', 'administrator_email_to_email_address' => ''); }
 function db_items($sql) { $rows = array(); foreach ($GLOBALS['given'][0] as $i => $f) { $rows[] = array('form_field_id' => $i + 1, 'value' => $f[1], 'name' => 'f', 'type' => $f[0], 'wysiwyg' => 0, 'upload_folder_id' => 0); } return $rows; }
 function db_q($sql, $params = array()) { return true; }
 function pg_form_page_sql($alias) { return '1'; }
 function pg_record_revisions_forget($id) {}
 function create_auto_email_campaigns($request) {}
+function pg_announce($event, $data = array(), $options = array()) { return 0; }
 PHP
 		. "\n" . <<<'PHP'
 require $pg_dir . '/includes/fn/forms.php';

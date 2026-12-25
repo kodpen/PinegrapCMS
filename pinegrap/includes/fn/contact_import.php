@@ -931,6 +931,7 @@ function pg_contact_import_update($contact_id, array $values, $refused, $user_id
     }
 
     pg_audit_record('update', 'contacts', $contact_id, $audit_before);
+    pg_contact_left_behind(array($contact_id => $audit_before));
 
     $after = pg_contact_import_stored($contact_id);
     pg_email_move_waiting_mail($before['email_address'], $after['email_address']);

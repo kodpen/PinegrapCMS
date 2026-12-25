@@ -74,7 +74,7 @@ function pg_abandoned_order_lines_sql($active_sql, $has_type = null)
                     AND (products.enabled = '1')
                     AND ((products.inventory <> '1')
                         OR (products.backorder = '1')
-                        OR (products.inventory_quantity >= GREATEST(1, products.minimum_quantity)))" . ($has_type ? "
+                        OR (" . pg_stock_web_sql('products', 'public') . " >= GREATEST(1, products.minimum_quantity)))" . ($has_type ? "
                     AND (orders.type <> 'local')" : '') . (string) $active_sql . "
                 LIMIT 1)";
 }

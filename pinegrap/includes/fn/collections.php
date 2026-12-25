@@ -719,6 +719,77 @@ function pg_coll_reference_ok($value, $codes)
 }
 
 /**
+ * What a posted value names that may not be named: neither one of the
+ * choices offered nor, where $label_of is given, one it knows. The choices
+ * are cut at the 500 most recent, so a record older than those is asked for
+ * by itself. A part that is no code at all counts as ''. Pure.
+ *
+ * @param mixed         $value    as pg_coll_reference_ok() reads it
+ * @param array         $choices  code => label
+ * @param callable|null $label_of code => its label, null for one that may
+ *                                not be named; null when $choices is all
+ * @return array the codes refused, none for a value that passes
+ */
+function pg_coll_choices_unknown($value, $choices, $label_of = null)
+{
+    $unknown = array();
+    foreach (is_array($value) ? $value : explode(',', (string)$value) as $part) {
+        $code = is_scalar($part) ? trim((string)$part) : null;
+        if ($code === '') continue;
+        if ($code === null) {
+            $unknown[] = '';
+        } elseif (!isset($choices[$code]) && ($label_of === null || call_user_func($label_of, $code) === null)) {
+            $unknown[] = $code;
+        }
+    }
+    return $unknown;
+}
+
+/**
+ * The choices offered with those the stored value names beside them: a
+ * record older than the 500 most recent stays chosen when its form is
+ * opened and saved again. One that is gone is no choice. Pure.
+ *
+ * @param array    $choices  code => label
+ * @param mixed    $held     the stored value, or a list of them
+ * @param callable $label_of as pg_coll_choices_unknown() takes it
+ * @return array
+ */
+function pg_coll_choices_with_held($choices, $held, $label_of)
+{
+    foreach (pg_coll_choices_unknown($held, $choices) as $code) {
+        $label = ($code === '') ? null : call_user_func($label_of, $code);
+        if ($label !== null) $choices[$code] = $label;
+    }
+    return $choices;
+}
+
+/**
+ * The label of one reference, product or page a field of $kind may name, by
+ * the rule of its choices without their 500 most recent
+ * (pg_submitted_form_import_choice_exists()); null when it may not.
+ *
+ * @param array  $kind pg_coll_field_kinds() entry
+ * @param string $code
+ * @return string|null
+ */
+function pg_coll_choice_label($kind, $code)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_import.php');
+    if (!pg_submitted_form_import_choice_exists($kind, $code)) return null;
+
+    if ($kind['kind'] === 'reference') {
+        $record = pg_coll_reference_lookup((int)$kind['reference_page_id'], $code);
+        return ($record !== null && $record['code'] === (string)$code) ? $record['label'] : null;
+    }
+
+    $label = trim((string)(($kind['kind'] === 'product')
+        ? db_value("SELECT IF(short_description != '', short_description, name) FROM products WHERE id = '" . (int)$code . "'")
+        : db_value("SELECT page_name FROM page WHERE page_id = '" . (int)$code . "'")));
+    return ($label !== '') ? $label : (string)$code;
+}
+
+/**
  * The attributes a control of a field's kind is drawn with: a number field
  * is a text box with the decimal keyboard (a number box drops the decimal
  * mark the browser's language does not use), whose data-pg-number is the
@@ -1002,8 +1073,13 @@ function pg_coll_check_field($liveform, $field, $kinds, $comma = null)
 
     // A reference, a product or a page names one of the listed choices; a
     // reference whose form is gone points nowhere and is not checked.
-    $choices = pg_coll_kind_options($kinds[$id]);
-    if ($choices !== null && !pg_coll_reference_ok($value, $choices)) {
+    // Choices handed in with the field are all there are; the kind's own list
+    // is cut, and a record it leaves out is asked for by itself.
+    $choices  = pg_coll_kind_options($kinds[$id]);
+    $label_of = isset($kinds[$id]['options']) ? null : function ($code) use ($kinds, $id) {
+        return pg_coll_choice_label($kinds[$id], $code);
+    };
+    if ($choices !== null && pg_coll_choices_unknown($value, $choices, $label_of)) {
         $liveform->mark_error($field['id'], lang(array('string' => 'Please choose one of the listed items for {var:1}', 'vars' => $label)));
     }
 }

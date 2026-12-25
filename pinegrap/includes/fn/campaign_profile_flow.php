@@ -68,7 +68,9 @@ function pg_profile_flow_start($profile)
         return array('start' => null, 'condition' => null);
     }
 
-    $start = array('event' => $event, 'page_id' => 0, 'status' => '', 'channel_id' => 0);
+    // A profile never told anybody of each e-mail it sent, so the flow tells
+    // its owner of failed runs alone; the start box's "Tell me" changes it.
+    $start = array('event' => $event, 'page_id' => 0, 'status' => '', 'channel_id' => 0, 'tell' => 'failures');
     $condition = null;
 
     if ($event === 'form.submitted') {

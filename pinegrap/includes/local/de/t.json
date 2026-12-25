@@ -12724,7 +12724,6 @@
     "This order has invoice {var:1}. Cancelling the order does not change it: afterwards the order's document card offers to cancel the invoice (if it has not been made official) or to issue a return invoice, and then to record the money going back.": "Diese Bestellung hat die Rechnung {var:1}. Das Stornieren der Bestellung ändert sie nicht: Danach bietet die Dokumentkarte der Bestellung an, die Rechnung zu stornieren (wenn sie noch nicht offiziell gemacht wurde) oder eine Retourenrechnung auszustellen und anschließend die Rückzahlung zu erfassen.",
     "This order has no bank transfer recorded as received.": "Für diese Bestellung ist keine Banküberweisung als eingegangen erfasst.",
     "This order has no customer account to give store credit to.": "Diese Bestellung hat kein Kundenkonto, dem Shop-Guthaben gutgeschrieben werden kann.",
-    "This order has no gift card that waits for its payment.": "Diese Bestellung hat keine Geschenkkarte, die auf ihre Zahlung wartet.",
     "This order has no items but does carry tax. Add the items before invoicing it.": "Diese Bestellung hat keine Artikel, enthält aber Steuer. Fügen Sie die Artikel hinzu, bevor Sie sie in Rechnung stellen.",
     "This order has no items.": "Diese Bestellung hat keine Positionen.",
     "This order has no shippable (stock-tracked) items. The e-waybill cannot be created.": "Diese Bestellung hat keine versandfähigen (bestandsgeführten) Artikel. Der E-Lieferschein kann nicht erstellt werden.",

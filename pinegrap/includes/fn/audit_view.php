@@ -669,6 +669,7 @@ function pg_audit_view_labels($kind)
             'refund'  => lang('Record refunded'),
             'export'  => lang('Record exported'),
             'erase'   => lang('Erased'),
+            'leave'   => lang('Marked as shared'),
             'merge'   => lang('Records merged'),
             'approve' => lang('Approved'),
             'run'     => lang('Rule run'),
