@@ -2192,6 +2192,9 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 				}
 				// get all products in the current product group
 				$products = get_products_in_product_group($product_group['id'], $multilevel);
+				// Without what only pages closed to the visitor list.
+				require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+				$products = pg_catalog_open_items((array) $products);
 				// Get prices for products that have been discounted by offers, so we can include sale price in RSS.
 				$discounted_product_prices = get_discounted_product_prices(false);
 				// The products' gallery pictures, read once (empty under the

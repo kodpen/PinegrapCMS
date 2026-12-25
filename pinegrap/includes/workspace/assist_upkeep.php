@@ -70,6 +70,10 @@ function ws_assist_up_types()
         'comment' => array(
             'label'   => lang('Comment'),
             'right'   => '',
+            // Read with the scope of GET /comments; proposed with the
+            // Workspace's own, since a person decides it.
+            'scope'   => 'comments:read',
+            'propose' => 'workspace:read',
             'tag'     => '',
             'table'   => 'comments',
             'actions' => array('update', 'delete'),

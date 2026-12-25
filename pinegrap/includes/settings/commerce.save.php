@@ -50,6 +50,19 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         }
     }
 
+    // The reminder of a proof (includes/fn/order_proofs_reminder.php): checked
+    // here too.
+    $order_proof_reminder_checked = null;
+
+    if (post_value('order_proof_reminder_card') && pg_schema_has('config_text')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs_reminder.php');
+        $order_proof_reminder_checked = pg_order_proof_reminder_settings_check($_POST);
+
+        foreach ($order_proof_reminder_checked['errors'] as $order_proof_reminder_field => $order_proof_reminder_error) {
+            $liveform->mark_error($order_proof_reminder_field, h($order_proof_reminder_error));
+        }
+    }
+
     // Stock locations (2026.11.0, includes/fn/stock_moves.php): checked here,
     // before anything on this screen is written, and stored after the card's
     // columns. Only when the card's fields were posted and the tables exist.
@@ -406,6 +419,11 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         pg_config_text_save('credit_points_per_unit', pg_credit_points_parse_rate(post_value('credit_points_per_unit')));
         $credit_points_smallest_minor = pg_credit_points_parse_smallest(post_value('credit_points_smallest'));
         pg_config_text_save('credit_points_smallest', ($credit_points_smallest_minor > 0) ? (string) $credit_points_smallest_minor : '');
+    }
+
+    // The reminder of a proof: a saved 0 is kept, as no row is the first value.
+    foreach (($order_proof_reminder_checked !== null) ? $order_proof_reminder_checked['rows'] : array() as $order_proof_reminder_name => $order_proof_reminder_value) {
+        pg_config_text_save($order_proof_reminder_name, $order_proof_reminder_value);
     }
 
     // Referral programme: config_text rows, read by pg_referral_settings().

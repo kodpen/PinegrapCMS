@@ -15,7 +15,7 @@ description: Bug hunt of a boutique that sells pieces for their owners (2026-12-
 - A buyer's return after the owner was paid: the sale's return invoice, then the purchase invoice's own return; the owner owes the shop until the bank line is recorded.
 
 ## What was fixed?
-- A purchase invoice cancelled while the piece stood in the shop left its price as the average cost: Stock and cost valued the piece as owned, and the right price entered next was averaged with the wrong one. When no other purchase stands and the average is that purchase's price, the cost row is removed (`erp_stock_cost_was_the_purchase()`). An opening cost comes back as before. A cost left by an earlier cancel is corrected under Opening costs.
+- A purchase invoice cancelled while the piece stood in the shop left its price as the average cost: Stock and cost valued the piece as owned, and the right price entered next was averaged with the wrong one. The cost row is removed now, for a return too (`erp/erp-purchase-undone-cost.md`). A cost left by an earlier cancel is corrected under Opening costs.
 - The letter to a supplier asked "what this money is for" about money the shop had paid (`erp/erp-held-money-named.md`).
 - The ERP dashboard showed a month of pieces sold before the owners' invoices as all profit; Net profit this month now says for how many lines no cost is known, as Profit and loss does (`erp_profit_month_note()`), and `GET /erp/dashboard` gives `month.uncosted_lines`.
 
@@ -26,7 +26,6 @@ description: Bug hunt of a boutique that sells pieces for their owners (2026-12-
 - Four sales of one piece sent at once over `POST /orders`: one is taken, three are refused as out of stock.
 
 ## What was left?
-- #20692: a purchase returned whole leaves its cost while documents do not change the count.
 - The letter lists document numbers, not the pieces sold; the purchase invoice names them.
 - Not walked: two buyers at the web checkout, the marketplace and an offer code (their own hunts read them), mail and card services.
 

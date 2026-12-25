@@ -420,7 +420,7 @@ function ws_webhook_event_payloads()
 				'thread'       => array('object?', 'For a discussion, its channel_id and message_id; null otherwise.'),
 				'parent_id'    => $thread,
 				'user_id'      => array('integer', 'Who typed it.'),
-				'text'         => array('string', 'The words after the command, as plain text.'),
+				'text'         => array('string', 'The words after the command, as plain text; a record is named with the scope that reads it, else by kind and number (Contact #12).'),
 				'body'         => array('string', 'The words after the command, as stored.')
 			),
 			'sample' => array('command' => '/stock', 'app_id' => 7, 'channel_id' => 14, 'channel' => 'orders', 'channel_kind' => 'public', 'thread' => null, 'parent_id' => 0, 'user_id' => 12, 'text' => 'mug', 'body' => 'mug')
@@ -438,7 +438,7 @@ function ws_webhook_event_payloads()
 				'app_id'           => array('integer', 'The application that wrote it, 0 for a person.'),
 				'mentioned_app_id' => array('integer', 'The application mentioned; only its subscriptions hear the event.'),
 				'kind'             => array('string', 'The kind of message.'),
-				'text'             => array('string', 'The message as plain text, as the application\'s owner reads it.'),
+				'text'             => array('string', 'The message as plain text, as the application\'s owner reads it; a record is named with the scope that reads it, else by kind and number (Contact #12).'),
 				'body'             => array('string', 'The message as stored.'),
 				'task_id'          => array('integer', 'The task it is about, 0 for none.'),
 				'edited'           => array('boolean', 'Whether an edit added the mention.')

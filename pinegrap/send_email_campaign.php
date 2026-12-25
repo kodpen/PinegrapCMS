@@ -138,7 +138,7 @@ if (($status == 'ready') && pg_email_campaign_close_begun(array('id' => $id) + $
 // already, or off sale by now.
 if (($status == 'ready') && ($action == 'order_review_request') && ((int) $email_campaign['order_id'] > 0) && pg_reviews_ready()
     && pg_review_request_close_reviewed($id, $email_campaign['order_id'])) {
-    output_error_in_popup(h(lang('Not sent: everything this message asks about is reviewed already or no longer on sale.')));
+    output_error_in_popup(h(lang('Not sent: everything this message asks about is reviewed already, refunded or no longer on sale.')));
 }
 
 // Only a ready campaign is sent: a paused or cancelled one stops here even
