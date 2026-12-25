@@ -369,6 +369,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_order_prices_with_tax();  // 11.0.380
 	upgrade_2026_11_0_returns_choices();        // 11.0.381
 	upgrade_2026_11_0_market_price_history();   // 11.0.382
+	upgrade_2026_11_0_campaign_base_text();     // 11.0.383
 
 }
 
@@ -13220,5 +13221,38 @@ function upgrade_2026_11_0_market_price_history() {
 	install_ran('product_price_history: ' . $started . ' fixed price(s) of the markets recorded as the start of their history');
 
 	install_note(lang('Markets: the price history of the fixed prices starts today. The lowest price of the last days is shown for them once those days have passed.'));
+
+}
+
+// 11.0.383 - What a campaign profile's schedule counts from is plain text:
+// email_campaign_profiles.schedule_base, VARCHAR(40) with the default it had.
+// The bases are the list of pg_email_campaign_profile_schedule_bases(), which
+// the form, the import and the API check, so a new base needs no step. No row
+// is written and the column keeps its collation. The change copies the table,
+// so a spent pass leaves it to the next one. A column that is not an ENUM is
+// left alone.
+function upgrade_2026_11_0_campaign_base_text() {
+
+	$base = install_table_exists('email_campaign_profiles') ? db_item("SHOW FULL COLUMNS FROM " . install_quote_name('email_campaign_profiles') . " WHERE Field = 'schedule_base'") : null;
+
+	if (!upgrade_2026_11_0_action_is_enum($base)) {
+
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'email_campaign_profiles.schedule_base VARCHAR')));
+
+		return;
+
+	}
+
+	if (install_pass_spent()) {
+
+		install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'email_campaign_profiles.schedule_base')));
+
+	}
+
+	$collation = (string) ($base['Collation'] ?? '');
+
+	install_modify_column('email_campaign_profiles', 'schedule_base', "VARCHAR(40)"
+		. ((preg_match('/^\w+$/', $collation) === 1) ? ' COLLATE ' . $collation : '')
+		. " NOT NULL DEFAULT 'action'");
 
 }
