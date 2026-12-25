@@ -5649,6 +5649,7 @@ function output_menu($properties = false)
         case 'add_submitted_form.php':
         case 'edit_submitted_form.php':
         case 'import_submitted_forms.php':
+        case 'ticked_consents.php':
         case 'view_application_programs.php':
         case 'edit_application_program.php':
             $active_menu = 5;

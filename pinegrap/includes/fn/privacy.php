@@ -183,6 +183,29 @@ function pg_consent_log_sources()
 }
 
 /**
+ * Whether a source may be recorded: one of the list, or "form:<number>", the
+ * stored submission a tick was read back from (lone_box_people.php).
+ *
+ * @param string $source
+ * @return bool
+ */
+function pg_consent_log_source_valid($source)
+{
+    return in_array($source, pg_consent_log_sources(), true) || (pg_consent_log_submission($source) > 0);
+}
+
+/**
+ * The submission a source "form:<number>" names, 0 for any other source.
+ *
+ * @param string $source
+ * @return int
+ */
+function pg_consent_log_submission($source)
+{
+    return preg_match('/^form:([1-9][0-9]{0,9})$/', (string) $source, $match) ? (int) $match[1] : 0;
+}
+
+/**
  * The row one consent event becomes, or the reason it is refused.
  *
  * The person is the token (given, or made from 'email'), the user and the
@@ -220,7 +243,7 @@ function pg_consent_log_row(array $event, $now = null)
 
     $source = isset($event['source']) ? (string) $event['source'] : '';
 
-    if (!in_array($source, pg_consent_log_sources(), true)) {
+    if (!pg_consent_log_source_valid($source)) {
         return 'source';
     }
 
@@ -2914,6 +2937,8 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
         // is through the consent log, or it would work on these rows too.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/consent_staff.php');
         pg_consent_log_erasure($scope, $marks);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/lone_box_people.php');
+        pg_lone_box_forget($scope);
         pg_audit('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, $result['tables'], $left, $marks), '');
     }
 
