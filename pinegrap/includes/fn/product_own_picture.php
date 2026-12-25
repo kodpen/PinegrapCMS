@@ -137,6 +137,19 @@ function pg_product_on_sale_no_picture_where()
 }
 
 /**
+ * The condition of the products list's view "Picture on another site": the
+ * main picture or one of the gallery is an address (pg_product_picture_outside()),
+ * on sale or not.
+ *
+ * @return string SQL condition on products
+ */
+function pg_product_outside_picture_where()
+{
+    return '(' . pg_product_picture_address_sql('products.image_name') . '
+        OR (products.id IN (SELECT gallery.product FROM products_images_xref AS gallery WHERE ' . pg_product_picture_address_sql('gallery.file_name') . ')))';
+}
+
+/**
  * Those of some products that have no picture of their own, on sale or not,
  * with what is wrong.
  *
@@ -225,6 +238,22 @@ function pg_product_pictures_missing($names, $read = null)
     }
 
     return $missing;
+}
+
+/**
+ * The picture a screen may draw for a name: the name itself, or '' when its
+ * file was deleted, so the screen shows its icon and no broken picture. A
+ * placeholder tile and an address on another site are drawn.
+ *
+ * @param mixed      $name products.image_name
+ * @param array|null $read pg_product_pictures_read() of this name or more
+ * @return string
+ */
+function pg_product_picture_shown($name, $read = null)
+{
+    $name = trim((string) $name);
+
+    return (($name !== '') && (pg_product_pictures_missing($name, $read) === 'gone')) ? '' : $name;
 }
 
 /**

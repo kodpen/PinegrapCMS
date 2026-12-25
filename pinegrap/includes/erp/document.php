@@ -301,35 +301,23 @@ function erp_document_logo($setting = null)
  */
 function erp_document_seller_kept($issued)
 {
-    $history = pg_config_text('company_history');
-
-    if ($history === '') {
+    if (pg_config_text('company_history') === '') {
         return null;
     }
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
 
-    $company = pg_company_history_at($history, $issued);
+    $company = pg_company_kept_at($issued);
 
     if ($company === null) {
         return null;
     }
 
-    $logo = erp_document_logo($company['organization_logo']);
+    $logo = erp_document_logo($company['logo']);
+    $seller = array('title' => $company['name'], 'vkn' => $company['tax_number'], 'logo_url' => trim($logo['url']), 'logo_data_uri' => trim($logo['data_uri'])) + $company;
+    unset($seller['name'], $seller['tax_number'], $seller['logo']);
 
-    return array_map('trim', array(
-        'title' => $company['organization_name'],
-        'address_1' => $company['organization_address_1'],
-        'address_2' => $company['organization_address_2'],
-        'city' => $company['organization_city'],
-        'state' => $company['organization_state'],
-        'zip_code' => $company['organization_zip_code'],
-        'country' => $company['organization_country'],
-        'vkn' => $company['erp_seller_vkn'],
-        'tax_office' => $company['erp_seller_tax_office'],
-        'logo_url' => $logo['url'],
-        'logo_data_uri' => $logo['data_uri'],
-    ));
+    return $seller;
 }
 
 /**

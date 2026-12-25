@@ -6,7 +6,7 @@ module: order_summary_sheet
 
 ## Why is the buyer's sheet an order summary?
 - `order_invoice_print.php` prints the order, not an invoice: it has no invoice number. Headed "Invoice", with "Status: Complete" on an order nobody had paid, it told the buyer two untrue things.
-- Architect (2026-12-23): the sheet and its button are "Order summary" (`lang('Order summary')`); the key `Invoice` keeps its other uses. It prints the organization's address under its name. Bank details are not on it.
+- Architect (2026-12-23): the sheet and its button are "Order summary" (`lang('Order summary')`); the key `Invoice` keeps its other uses. It prints the organization's address under its name, both as they were on the day of the order (`platform/company-of-the-papers-day.md`). Bank details are not on it.
 
 ## Which state does the sheet print?
 - `pg_order_customer_state()` gives the words and the badge stage to the order page (the order view widget) and the sheet alike: "Awaiting Payment" while `pg_order_awaiting_payment()` says so, else the order's status. A new kind of unpaid order goes into `pg_order_awaiting_payment()`, never into one of the two.

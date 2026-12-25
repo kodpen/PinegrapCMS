@@ -1540,19 +1540,26 @@ function pg_booking_settings_workweek()
 }
 
 /**
- * The Messages row of Settings > Bookings: which booking mails and texts go.
- * A mail goes for an event while a campaign profile with its action is
- * switched on; a text while its SMS event is switched on. Both are set on
- * their own screens; this row only shows them and writes nothing.
+ * The Messages row of Settings > Bookings: which booking mails and texts go,
+ * when and to whom. A mail goes for an event while a campaign profile with
+ * its action is switched on; a text while its SMS event is switched on. Both
+ * are set on their own screens; this row only shows them and writes nothing.
+ * An event is said to go out as it happens only by a profile that sends at
+ * once to every customer; any other profile gets a line of its own.
  *
- * @param string[] $mail_actions   actions of the switched-on campaign profiles
+ * @param array[]  $mail_profiles  the switched-on campaign profiles: action,
+ *                                 schedule_length, schedule_unit,
+ *                                 schedule_time, purpose
  * @param string[] $sms_events     the switched-on SMS events
  * @param int[]    $reminder_hours the policy's reminder_hours
- * @return array rows (mails, texts: name, line), line (the folded row's),
- *               warning (reminders set but nothing sends one), meta
+ * @return array rows (mails, texts: name, lines of text and late), line (the
+ *               folded row's), warning (reminders set but nothing sends one),
+ *               meta
  */
-function pg_booking_settings_messages($mail_actions, $sms_events, $reminder_hours)
+function pg_booking_settings_messages($mail_profiles, $sms_events, $reminder_hours)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_start.php');
+
     // In the order the profile form lists them (pg_booking_mail_actions()).
     $phrases = array(
         'booking_confirmed'   => lang('when confirmed'),
@@ -1560,41 +1567,84 @@ function pg_booking_settings_messages($mail_actions, $sms_events, $reminder_hour
         'booking_rescheduled' => lang('when moved'),
         'booking_cancelled'   => lang('when cancelled'),
     );
+    $names = array(
+        'booking_confirmed'   => lang('Booking Confirmed'),
+        'booking_reminder'    => lang('Booking Reminder'),
+        'booking_rescheduled' => lang('Booking Rescheduled'),
+        'booking_cancelled'   => lang('Booking Cancelled'),
+    );
 
     // With Reminders left empty no reminder goes, whatever is switched on.
     $reminding = count((array) $reminder_hours) > 0;
 
-    $sentence = function ($on) use ($phrases, $reminding) {
+    // $on: the events that go at once; $apart: the lines of those that go
+    // otherwise; $all: the events of both.
+    $lines = function ($on, $apart, $all) use ($phrases, $reminding) {
         if (!$reminding) {
             $on = array_values(array_diff($on, array('booking_reminder')));
         }
 
         $parts = array_values(array_intersect_key($phrases, array_flip($on)));
+        $unsent = $reminding && in_array('booking_reminder', $all, true) ? '' : lang('Reminder: Not sent');
 
-        if (!$parts) {
-            return lang('Nothing is sent');
+        if (!$parts && !$apart) {
+            return array(array('text' => lang('Nothing is sent'), 'late' => false));
         }
 
-        $last = array_pop($parts);
-        $list = $parts ? lang(array('string' => '{var:1} and {var:2}', 'vars' => array(implode(', ', $parts), $last))) : $last;
-        $line = lang(array('string' => 'Goes out {var:1}', 'vars' => $list));
-
-        if (!in_array('booking_reminder', $on, true)) {
-            $line .= ' · ' . lang('Reminder: Not sent');
+        if ($parts) {
+            $last = array_pop($parts);
+            $list = $parts ? lang(array('string' => '{var:1} and {var:2}', 'vars' => array(implode(', ', $parts), $last))) : $last;
+            $line = lang(array('string' => 'Goes out {var:1}', 'vars' => $list));
+            array_unshift($apart, array('text' => ($unsent === '') ? $line : $line . ' · ' . $unsent, 'late' => false));
+        } elseif ($unsent !== '') {
+            $apart[] = array('text' => $unsent, 'late' => false);
         }
 
-        return $line;
+        return $apart;
     };
 
-    $mails = array_values(array_intersect(array_keys($phrases), array_map('strval', (array) $mail_actions)));
+    $at_once = array();
+    $mails = array();
+    $apart = array();
+
+    foreach (array_keys($phrases) as $action) {
+        foreach ((array) $mail_profiles as $profile) {
+            if ((string) $profile['action'] !== $action) {
+                continue;
+            }
+
+            $mails[$action] = $action;
+
+            if (pg_campaign_profile_at_once($profile) && ((string) $profile['purpose'] === 'transactional')) {
+                $at_once[$action] = $action;
+                continue;
+            }
+
+            if (($action === 'booking_reminder') && !$reminding) {
+                continue;
+            }
+
+            $text = $names[$action] . ': ' . pg_campaign_profile_when_and_whom($profile);
+            $apart[$text] = array('text' => $text, 'late' => false);
+
+            $late = ($action === 'booking_reminder') ? pg_campaign_profile_reminders_late($profile, $reminder_hours) : array();
+
+            if ($late) {
+                $text = lang(array('string' => 'With this delay the reminder for {var:1} hours before arrives as the booking starts, or later.', 'vars' => array(implode(', ', $late))));
+                $apart[$text] = array('text' => $text, 'late' => true);
+            }
+        }
+    }
+
+    $mails = array_values($mails);
     $texts = array_values(array_intersect(array_keys($phrases), array_map('strval', (array) $sms_events)));
     $warning = (count((array) $reminder_hours) > 0)
         && !in_array('booking_reminder', $mails, true) && !in_array('booking_reminder', $texts, true);
 
     return array(
         'rows'    => array(
-            'mails' => array('name' => lang('Mails'), 'line' => $sentence($mails)),
-            'texts' => array('name' => lang('Text messages'), 'line' => $sentence($texts)),
+            'mails' => array('name' => lang('Mails'), 'lines' => $lines(array_values($at_once), array_values($apart), $mails)),
+            'texts' => array('name' => lang('Text messages'), 'lines' => $lines($texts, array(), $texts)),
         ),
         'line'    => lang(array('string' => '{var:1} of {var:2} mails · {var:3} of {var:2} texts', 'vars' => array(count($mails), count($phrases), count($texts)))),
         'warning' => $warning,

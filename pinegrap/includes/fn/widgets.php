@@ -9521,6 +9521,62 @@ function pg_ov_stamp_payment_card(&$node)
     unset($child);
 }
 
+// Order view trees saved while the starter's "Shipment Tracking" block stood
+// under has_tracking_link hid the number of a parcel whose carrier is not
+// known. That block is read as the starter's block of today: every parcel's
+// number under has_tracking_code, the link alone under has_tracking_link. A
+// block in any other shape is left alone, and so is a tree that already names
+// has_tracking_code or __tracking_codes. Pure.
+function pg_ov_stamp_tracking_block(&$tree)
+{
+    if (!is_array($tree) || preg_match('/\bhas_tracking_code\b|\b__tracking_codes\b/', (string)json_encode($tree))) return;
+    _pg_ov_stamp_tracking_node($tree);
+}
+
+// pg_ov_stamp_tracking_block() for one node and its children.
+function _pg_ov_stamp_tracking_node(&$node)
+{
+    if (!is_array($node) || empty($node['children']) || !is_array($node['children'])) return;
+    if (_pg_ov_is_old_tracking_block($node)) {
+        $last = count($node['children']) - 1;
+        $node['props']['_bindings']['eo_visible_if'] = 'has_tracking_code';
+        $node['children'][$last - 1]['props']['_bindings']['text'] = '__tracking_codes';
+        $node['children'][$last]['props']['_bindings']['eo_visible_if'] = 'has_tracking_link';
+        return;
+    }
+    foreach ($node['children'] as &$child) {
+        _pg_ov_stamp_tracking_node($child);
+    }
+    unset($child);
+}
+
+// Whether a node is the old default block: under has_tracking_link, unbound
+// paragraphs (the label), then the number's paragraph and the carrier's link,
+// whose text is the carrier's name or its own words.
+function _pg_ov_is_old_tracking_block($node)
+{
+    $bound = function ($part, $bindings) {
+        $props = isset($part['props']) && is_array($part['props']) ? $part['props'] : array();
+        return (isset($props['_bindings']) ? $props['_bindings'] : array()) == $bindings
+            && empty($props['_bindParams']) && empty($props['_bindFormats']);
+    };
+    $part = function ($child, $kind) {
+        return is_array($child) && isset($child['type'], $child['props']['contentType']) && $child['type'] === 'content'
+            && $child['props']['contentType'] === $kind && empty($child['children'])
+            && strpos((string)json_encode($child), '^^') === false;
+    };
+    $children = array_values($node['children']);
+    if ($children !== $node['children'] || count($children) < 2 || !$bound($node, array('eo_visible_if' => 'has_tracking_link'))) return false;
+    $link = array_pop($children);
+    $number = array_pop($children);
+    foreach ($children as $label) {
+        if (!$part($label, 'paragraph') || !$bound($label, array())) return false;
+    }
+    return $part($number, 'paragraph') && $bound($number, array('text' => '__tracking_code'))
+        && $part($link, 'link')
+        && ($bound($link, array('href' => '__tracking_link', 'text' => '__tracking_company_name')) || $bound($link, array('href' => '__tracking_link')));
+}
+
 // The order view's flags a classic view order layout reads once it is
 // converted (layout_convert.php): the billing address's optional lines,
 // the PO number, tax exemption and its note, gift card discount and custom fields of
@@ -10075,7 +10131,10 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 'ship_to_id'        => (int)$r['ship_to_id'],
                 // "Pre-order, ships from <date>" when the line was sold on
                 // pre-order (its stored date, includes/fn/preorder.php), else ''.
-                'preorder_label'    => pg_preorder_order_line_label($r, $_ov_today, $_ov_line_preorder),
+                'preorder_label'    => pg_order_gift_card_label_with(
+                    pg_preorder_order_line_label($r, $_ov_today, $_ov_line_preorder),
+                    $_ov_cards_waiting = $_ov_cards_waiting ?? pg_order_gift_card_waiting_labels((int) $order_id),
+                    $r['item_id']),
                 'entity'            => $item_entity,
             );
         }
@@ -10550,6 +10609,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // the buyer can open one, else the summary.
     pg_order_summary_button_stamp($tree_decoded, $can_print_invoice ? pg_order_customer_invoice_url((int)$order['id']) : '');
     pg_ov_stamp_payment_card($tree_decoded);
+    pg_ov_stamp_tracking_block($tree_decoded);
     pg_ov_stamp_surcharge_row($tree_decoded);
     if (function_exists('_eo_apply_visibility_bindings')) {
         _eo_apply_visibility_bindings($tree_decoded, $_ov_vis_ctx);
@@ -11269,7 +11329,8 @@ function _render_system_widget_custom_form($tree_json, $widget_id, $cfg = array(
                      // experiment's form goal (pg_experiment_form_event()).
                      (($rendered_page_id > 0 && $rendered_page_id !== $form_page_id) ? '<input type="hidden" name="drawn_page_id" value="' . (int) $rendered_page_id . '">' : '') .
                      ($cf_contact_off ? '<input type="hidden" name="connect_to_contact" value="false">' : '') .
-                     ($cf_staff ? '<input type="hidden" name="office_use_only" value="true">' : '');
+                     ($cf_staff ? '<input type="hidden" name="office_use_only" value="true">' : '') .
+                     pg_form_opt_in_undrawn_field($rendered, pg_cf_field_map($form_page_id));
 
         $rendered = $form_open . $rendered . pg_cf_validation_script()
                   . (strpos($rendered, 'data-pg-rating=') !== false ? pg_cf_rating_assets() : '')

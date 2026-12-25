@@ -9,7 +9,7 @@ module: order_list, order_page_list, store_lookups
 - `pg_order_list_no_ship_date_sql()` (`includes/fn/order_list.php`) sits in the list's period condition, so the figures, the exports and each batch follow it.
 
 ## How does Shipping Status read with it?
-- Of the undated address's goods alone, unit by unit as the report counts (`pg_order_line_shipped_units_sql()`): Unshipped has a unit left to send, Shipped a unit sent, so a partly sent order is under both. An order whose dated address waits and whose undated one is sent is not Unshipped here.
+- Of the undated address's goods alone, unit by unit as the report counts (`shipping-report.md`): Unshipped has a unit left to send (none refunded before sending), Shipped a unit sent, any other status one of the two, so a partly sent order is under both. An order whose dated address waits and whose undated one is sent is not Unshipped here.
 
 ## What does the report's "No date" heading open?
 - The orders its column counts, with the report's own status (Any, Unshipped, Shipped), from the first to the last order date among them (`pg_shipping_report_no_date_bounds()`). The column counts units, the list orders.

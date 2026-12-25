@@ -1095,6 +1095,7 @@ function api_openapi_objects()
         'OrderRefund'  => 'api_order_refund_schema',
         'OrderRefundOwed' => 'api_order_refund_owed_schema',
         'OrderRefundCredit' => 'api_order_refund_credit_schema',
+        'OrderRefundService' => 'api_order_refund_service_schema',
         'OrderShipmentLabel' => 'api_order_label_schema',
         'OrderDocument' => 'api_order_document_schema',
         'OrderReturn'  => 'api_order_return_schema',

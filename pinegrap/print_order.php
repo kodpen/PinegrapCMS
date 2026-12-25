@@ -61,6 +61,9 @@ $row = mysqli_fetch_assoc($result);
 $status = $row['status'];
 $order_number = $row['order_number'] ?? '';
 $order_date = get_absolute_time(array('timestamp' => $row['order_date']));
+// The company the order was placed with, as it was on that day.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
+$company = pg_company_at((int) $row['order_date']);
 $subtotal = $row['subtotal'] / 100;
 $discount = $row['discount'] / 100;
 $tax = $row['tax'] / 100;
@@ -1053,8 +1056,8 @@ if ($ship_to_exists == true) {
                         $output_code = '<a class="pg-link-secondary" href="edit_gift_card.php?id=' . $order_item_gift_card['id'] . '">' . output_gift_card_code($order_item_gift_card['code']) . '</a>';
                     }
                     $output_delivery_date = '';
-                    if ($order_item_gift_card['delivery_date'] == '0000-00-00') {
-                        $output_delivery_date = lang('Immediate');
+                    if (($delivery_word = pg_order_gift_card_delivery_word($order_item_id, $order_item_gift_card['delivery_date'])) !== '') {
+                        $output_delivery_date = $delivery_word;
                     } else {
                         $output_delivery_date = get_absolute_time(array('timestamp' => strtotime($order_item_gift_card['delivery_date']), 'type' => 'date'));
                     }
@@ -1426,8 +1429,8 @@ if ($ship_to_exists == true) {
                     $output_code = '<a class="pg-link-secondary" href="edit_gift_card.php?id=' . $order_item_gift_card['id'] . '">' . output_gift_card_code($order_item_gift_card['code']) . '</a>';
                 }
                 $output_delivery_date = '';
-                if ($order_item_gift_card['delivery_date'] == '0000-00-00') {
-                    $output_delivery_date = lang('Immediate');
+                if (($delivery_word = pg_order_gift_card_delivery_word($order_item_id, $order_item_gift_card['delivery_date'])) !== '') {
+                    $output_delivery_date = $delivery_word;
                 } else {
                     $output_delivery_date = get_absolute_time(array('timestamp' => strtotime($order_item_gift_card['delivery_date']), 'type' => 'date'));
                 }
@@ -1729,8 +1732,8 @@ legend { font-size: .9em; font-weight: bold; }
                 <div>' . lang('Status') . ': ' . lang(ucwords($status)) . $output_status_note . '</div>
             </td>
             <td style="text-align:right;vertical-align:top">
-                <strong>' . h(ORGANIZATION_NAME) . '</strong>
-                <div>' . pg_organization_address_html(pg_organization_address(), pg_order_view_country(ORGANIZATION_COUNTRY)) . '</div>
+                <strong>' . h($company['name']) . '</strong>
+                <div>' . pg_organization_address_html($company, pg_order_view_country($company['country'])) . '</div>
             </td>
         </tr>
     </table>

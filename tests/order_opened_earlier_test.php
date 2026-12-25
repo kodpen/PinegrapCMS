@@ -182,12 +182,15 @@ function test_order_refund_moved()
 function test_order_refund_moved_is_asked_under_the_lock()
 {
 	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
-	$lock = strpos($screen, "GET_LOCK('\" . e(\$refund_lock)");
-	$check = strpos($screen, "pg_order_refund_moved_error(\$_POST['refunded_was'] ?? null, \$order_row)");
+	$send = pg_test_function_source('pg_order_refund_send');
+	$lock = strpos($send, 'pg_payment_refund_locks_take(array($lock), 0)');
+	$plan = strpos($send, 'pg_order_refund_plan($order_id, $ask)');
 
 	pg_assert_contains('name="refunded_was"', $screen);
-	pg_assert_true(($lock !== false) && ($check > $lock), 'under the lock');
-	pg_assert_true($check < strpos($screen, "pg_payment_call(\$refund_driver, 'refund'"), 'before the money moves');
+	pg_assert_contains("'refunded_was'    => \$_POST['refunded_was'] ?? null", $screen);
+	pg_assert_contains("pg_order_refund_moved_error(\$ask['refunded_was'] ?? null, \$order)", pg_test_function_source('pg_order_refund_plan'));
+	pg_assert_true(($lock !== false) && ($plan > $lock), 'under the lock');
+	pg_assert_true($plan < strpos($send, 'pg_order_refund_send_locked($plan'), 'before the money moves');
 
 	$returns = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/returns.php');
 	$start = strpos($returns, 'function pg_return_refund(');

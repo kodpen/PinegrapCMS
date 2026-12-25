@@ -533,10 +533,12 @@ function pg_booking_widget_details_clean($input)
 }
 
 /**
- * Whether the customer's mail of a confirmed booking was made: with the
- * booking's id its own campaign, without it an enabled campaign profile that
- * makes one (pg_booking_message_send()). A design template with the widget
- * brings such a profile (pg_design_template_booking_mail_run()).
+ * Whether the customer's mail of a confirmed booking goes out now: with the
+ * booking's id its own campaign, due already, without it an enabled campaign
+ * profile that sends one to every customer at once (pg_booking_message_send()).
+ * One that waits, by a length or a time of day, is no mail to look for yet. A
+ * design template with the widget brings such a profile
+ * (pg_design_template_booking_mail_run()).
  *
  * @param int $id bookings.id, 0 when the caller does not know it
  * @return bool
@@ -548,10 +550,11 @@ function pg_booking_widget_mailed($id = 0)
     }
 
     if ((int) $id > 0) {
-        return (bool) db_value("SELECT id FROM email_campaigns WHERE action = 'booking_confirmed' AND action_item_id = '" . (int) $id . "' LIMIT 1");
+        return (bool) db_value("SELECT id FROM email_campaigns WHERE action = 'booking_confirmed' AND action_item_id = '" . (int) $id . "' AND start_time <= '" . date('Y-m-d H:i:s') . "' LIMIT 1");
     }
 
-    return (bool) db_value("SELECT id FROM email_campaign_profiles WHERE enabled = '1' AND action = 'booking_confirmed' AND action_item_id = '0' LIMIT 1");
+    return (bool) db_value("SELECT id FROM email_campaign_profiles WHERE enabled = '1' AND action = 'booking_confirmed' AND action_item_id = '0'
+        AND schedule_length = '0' AND schedule_time = '00:00:00' AND purpose = 'transactional' LIMIT 1");
 }
 
 /**
