@@ -548,7 +548,8 @@ function pg_profile_flow_switch_guard()
  * @param string $text
  * @return array|null status (due, running, done), ceiling, due_at,
  *                    done_at, switched (head => flow id), failed (head =>
- *                    reason), report (plan, profiles, stats; once done)
+ *                    reason), report (plan, profiles, stats; once done),
+ *                    new_site (true when the installer marked it)
  */
 function pg_profile_flow_switch_parse($text)
 {
@@ -631,6 +632,137 @@ function pg_profile_flow_switch_mark($now)
     }
 
     return array('marked' => true, 'profiles' => (int) db_value("SELECT COUNT(*) FROM email_campaign_profiles"), 'error' => '');
+}
+
+/**
+ * The state a new installation's conversion starts from: due for every
+ * profile there is, the chains a flow was already made of kept as switched.
+ * Nobody worked with these profiles, so no report and no bell line speaks
+ * of them (new_site). Pure.
+ *
+ * @param int   $ceiling  the highest profile id once the installer is done
+ * @param int   $now
+ * @param int[] $switched head id => flow id (pg_profile_flow_switched())
+ * @return array
+ */
+function pg_profile_flow_switch_new_site($ceiling, $now, $switched)
+{
+    return array('switched' => (array) $switched) + pg_profile_flow_switch_due($ceiling, $now) + array('new_site' => true);
+}
+
+/**
+ * The installer's part, once it wrote or enabled the "Order Shipped" e-mail:
+ * marks the conversion due for it and the starter's other profiles. It comes
+ * after the update steps, whose mark stops below the new profile, so a file
+ * that is there is written over: the flows are the record of what was
+ * switched, and a conversion already done goes on with what is new, never
+ * over again. A file an earlier installation left under the same database
+ * name goes the same way.
+ *
+ * @param int $now
+ * @return bool false when there is no profile or data/ cannot be written:
+ *              the profile then keeps sending as one
+ */
+function pg_profile_flow_switch_mark_new_site($now)
+{
+    $ceiling = (int) db_value("SELECT MAX(id) FROM email_campaign_profiles");
+
+    return ($ceiling > 0) && pg_profile_flow_switch_write(pg_profile_flow_switch_new_site($ceiling, $now, pg_profile_flow_switched()));
+}
+
+/**
+ * Whether a site is one installed from a beta whose installer wrote its
+ * shipping e-mail above the mark: a new installation, every profile made by
+ * the installer (within the hour a design template may take), and one of
+ * them above the mark and not yet a flow. Pure.
+ *
+ * @param int     $installed_at when the site was installed, 0 for a site
+ *                              that is not a new installation
+ * @param array[] $profiles     email_campaign_profiles rows: id,
+ *                              created_timestamp
+ * @param int     $ceiling      the mark's ceiling, 0 without a mark
+ * @param int[]   $switched     head id => flow id
+ * @return bool
+ */
+function pg_profile_flow_switch_beta_site($installed_at, $profiles, $ceiling, $switched)
+{
+    if ((int) $installed_at <= 0) {
+        return false;
+    }
+
+    $above = false;
+
+    foreach ((array) $profiles as $profile) {
+        if ((int) $profile['created_timestamp'] > (int) $installed_at + 3600) {
+            return false;
+        }
+
+        $above = $above || (((int) $profile['id'] > (int) $ceiling) && !isset($switched[(int) $profile['id']]));
+    }
+
+    return $above;
+}
+
+/**
+ * The update step's part for a site installed from a beta
+ * (pg_profile_flow_switch_beta_site()): the installer's mark, written late.
+ * Its people have seen the profile, so the report and the bell tell them
+ * where it went. A second run finds the profile under the mark.
+ *
+ * @param int $now
+ * @return array marked (bool), error ('' or why it could not be marked)
+ */
+function pg_profile_flow_switch_mark_beta_site($now)
+{
+    $state = pg_profile_flow_switch_state();
+    $switched = pg_profile_flow_switched();
+    $profiles = db_items("SELECT id, created_timestamp FROM email_campaign_profiles");
+    $installed_at = (int) db_value("SELECT value FROM config_text WHERE name = '" . e(pg_session_new_installation_name()) . "'");
+
+    if (!pg_profile_flow_switch_beta_site($installed_at, is_array($profiles) ? $profiles : array(), (int) ($state['ceiling'] ?? 0), $switched)) {
+        return array('marked' => false, 'error' => '');
+    }
+
+    $due = array('switched' => $switched) + pg_profile_flow_switch_due(max(array_map('intval', array_column($profiles, 'id'))), $now);
+
+    return pg_profile_flow_switch_write($due) ? array('marked' => true, 'error' => '')
+        : array('marked' => false, 'error' => 'data/ cannot be written');
+}
+
+/**
+ * What a tick writes when the installer marked again while it ran: its own
+ * work under the newer mark, still due, so the next tick takes the profiles
+ * the newer mark covers. Pure.
+ *
+ * @param array      $state the tick's state
+ * @param array|null $file  the state the file holds now
+ * @return array
+ */
+function pg_profile_flow_switch_marked_again($state, $file)
+{
+    $mark = function ($of) {
+        return array((int) ($of['ceiling'] ?? 0), (int) ($of['due_at'] ?? 0), !empty($of['new_site']));
+    };
+
+    if (!is_array($file) || ($mark($file) === $mark($state))) {
+        return $state;
+    }
+
+    return array('status' => 'due', 'ceiling' => $file['ceiling'], 'due_at' => $file['due_at'], 'done_at' => 0,
+        'report' => null, 'new_site' => !empty($file['new_site'])) + $state;
+}
+
+/**
+ * Writes a tick's state, under a mark made meanwhile if there is one.
+ *
+ * @param array $state changed to what was written
+ * @return bool
+ */
+function pg_profile_flow_switch_keep(&$state)
+{
+    $state = pg_profile_flow_switch_marked_again($state, pg_profile_flow_switch_state());
+
+    return pg_profile_flow_switch_write($state);
 }
 
 /**
@@ -726,7 +858,7 @@ function pg_profile_flow_switch_goes_on($started, $now, $budget, $tried)
 /**
  * A pass of the general job: switches the chains still to switch within the
  * budget, one Site Log line each; with none left, writes the result and
- * rings the administrators' bell once.
+ * rings the administrators' bell once (not on a new site).
  *
  * @param float $budget seconds
  * @return int chains switched in this pass
@@ -797,7 +929,7 @@ function pg_profile_flow_switch_tick($budget)
             pg_email_campaign_profile_texts_read($head);
             $state['switched'][$head] = (int) $run['plan']['done'][$head];
             log_activity(lang(array('string' => 'e-mail campaign profile ({var:1}) was turned into flow #{var:2}', 'vars' => array((string) $run['profiles'][$head]['name'], (int) $run['plan']['done'][$head]))), 'UNKNOWN');
-            pg_profile_flow_switch_write($state);
+            pg_profile_flow_switch_keep($state);
         }
     }
 
@@ -828,11 +960,11 @@ function pg_profile_flow_switch_tick($budget)
         }
 
         // Written after every chain: a pass cut short keeps what it did.
-        pg_profile_flow_switch_write($state);
+        pg_profile_flow_switch_keep($state);
     }
 
     if ($pending) {
-        pg_profile_flow_switch_write($state);
+        pg_profile_flow_switch_keep($state);
         pg_cron_release(PG_PROFILE_FLOW_SWITCH_LOCK);
 
         return $turned;
@@ -849,7 +981,7 @@ function pg_profile_flow_switch_tick($budget)
     $state['done_at'] = time();
     $state['report'] = array('plan' => pg_profile_flow_switch_final($final['plan'], $state['failed'], $profiles), 'profiles' => $profiles, 'stats' => $final['stats']);
 
-    if (pg_profile_flow_switch_write($state)) {
+    if (pg_profile_flow_switch_keep($state) && ($state['status'] === 'done') && empty($state['new_site'])) {
         create_notification(array('action' => 'profile_flows', 'type' => 'info', 'title' => (string) count($state['switched']), 'user' => 'UNKNOWN'));
     }
 
@@ -863,7 +995,8 @@ function pg_profile_flow_switch_tick($budget)
  * due or running, that it is under way; once done, "Profiles turned into
  * flows on <date>" opening to the report (the flows made, each linked; the
  * profiles left with their reasons), drawn in the reader's language. '' when
- * no conversion was marked here.
+ * no conversion was marked here, or the installer marked it: a new site has
+ * no profiles its people knew.
  *
  * @param array|null $state   pg_profile_flow_switch_state()
  * @param string     $date    the day it was done, as the reader reads it
@@ -880,7 +1013,7 @@ function pg_profile_flow_switch_tick($budget)
  */
 function pg_profile_flow_switch_notice($state, $date, $actions = array(), $quiet = false, $reader = null)
 {
-    if (!is_array($state)) {
+    if (!is_array($state) || !empty($state['new_site'])) {
         return '';
     }
 

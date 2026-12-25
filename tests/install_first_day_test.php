@@ -304,6 +304,21 @@ function test_install_new_site_installer_calls()
 	pg_assert_true(strpos($template, 'pg_install_order_shipped_mail(') > strpos($template, '$idt_removed = pg_idt_remove_starter('), 'once the starter\'s pages are gone');
 }
 
+// Both ways the installer writes the shipping e-mail mark it to become a
+// flow, after the write; a run again once it is a flow turns nothing on.
+function test_install_order_shipped_mail_marks_the_flow()
+{
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/install_first_day.php');
+	$mail = substr($source, strpos($source, 'function pg_install_order_shipped_mail('));
+	$mail = substr($mail, 0, strpos($mail, "\n}\n"));
+
+	$write = strpos($mail, 'pg_install_order_shipped_write(');
+	$mark = strpos($mail, 'pg_profile_flow_switch_mark_new_site(');
+
+	pg_assert_true($write !== false && $mark !== false && $mark > $write);
+	pg_assert_true(strpos($mail, 'pg_profile_flow_converted()') < $write, 'asked before anything is enabled');
+}
+
 function test_install_new_site_dashboard_default()
 {
 	pg_assert_same('new_installation', pg_session_new_installation_name());
