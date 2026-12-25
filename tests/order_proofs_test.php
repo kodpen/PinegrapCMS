@@ -37,6 +37,16 @@ function _order_proofs_run()
 	return $result;
 }
 
+// Each version sent and each answer is announced once, where it is written.
+function test_order_proofs_announced_once()
+{
+	pg_assert_same(array(
+		'order.proof.sent 1010 1 -', 'order.proof.changes_requested 1010 1 buyer',
+		'order.proof.sent 1010 2 -', 'order.proof.approved 1010 2 staff',
+		'order.proof.sent 1010 3 -', 'order.proof.sent 1010 4 -',
+	), _order_proofs_run()['told']);
+}
+
 function test_order_proofs_moves()
 {
 	$allowed = array();

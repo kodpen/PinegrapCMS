@@ -5268,6 +5268,7 @@
     "The file could not be deleted:": "Dosya silinemedi:",
     "The file could not be downloaded from {var:1}: {var:2}": "Dosya {var:1} üzerinden indirilemedi: {var:2}",
     "The file could not be fetched: {var:1}": "Dosya alınamadı: {var:1}",
+    "The file could not be found, or this application may not read it.": "Dosya bulunamadı ya da bu uygulamanın onu okuma izni yok.",
     "The file could not be found.": "Dosya bulunamadı.",
     "The file could not be kept on the server; check that the data folder is writable.": "Dosya sunucuda saklanamadı; data klasörünün yazılabilir olduğunu denetleyin.",
     "The file could not be kept.": "Dosya saklanamadı.",

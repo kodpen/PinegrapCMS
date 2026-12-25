@@ -748,6 +748,10 @@ function api_order_full($id) {
 
 	$components = pg_pick_pack_bundle_components(array_column($item_rows, 'id'));
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+
+	$proofs = pg_order_proofs_of_orders($id)[$id]['lines'] ?? array();
+
 	foreach ($item_rows as $item) {
 
 		$items[] = array(
@@ -772,7 +776,9 @@ function api_order_full($id) {
 			'answer_fields'  => isset($correctable[(int)$item['id']]) ? $correctable[(int)$item['id']]['fields'] : array(),
 			'answer_units'   => isset($correctable[(int)$item['id']]) ? $correctable[(int)$item['id']]['units'] : array(),
 			'components'     => api_order_item_components_present(
-				isset($components[(int)$item['id']]) ? $components[(int)$item['id']] : array(), $item['quantity'])
+				isset($components[(int)$item['id']]) ? $components[(int)$item['id']] : array(), $item['quantity']),
+			// Where the line's proof stands (GET /orders/{id}/proofs).
+			'proof'          => api_order_proof_state_present($proofs[(int)$item['id']] ?? null)
 		);
 
 	}
@@ -1623,6 +1629,10 @@ function api_orders_ship($params) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_ship.php');
 
+	// Goods whose proof is not approved go only with a reason, as "Ship it
+	// all the same" on the order screen, and in this call alone.
+	pg_order_proof_ship_release((int)$recipient['id'], (string)($params['proof_reason'] ?? ''), (string)$app['owner']['username']);
+
 	$proof_refusal = pg_order_proof_ship_check($id, array($request))['refusal'];
 
 	if ($proof_refusal !== '') {
@@ -1694,6 +1704,8 @@ function api_orders_ship($params) {
 	}
 
 	pg_order_ship_mark_unlock($id);
+
+	pg_order_proof_ship_release((int)$recipient['id'], '');
 
 	// A version was sent while the lock was waited for.
 	if (is_array($outcome) && (($outcome['code'] ?? '') === 'proof_waits')) {
@@ -2771,7 +2783,8 @@ function api_order_schema() {
 				'name'        => 'string?',
 				'description' => 'string?',
 				'quantity'    => 'integer'
-			))
+			)),
+			'proof'          => 'OrderProofState?'
 		)),
 		'shipments' => array(array(
 			'id'   => 'integer',
@@ -3035,6 +3048,15 @@ function api_orders_label_create($params) {
 	// left to send.
 	$confirmed_refunded = !$return && !empty($params['confirm_refunded']);
 
+	$app = api_current_app();
+
+	// As on the shipment: a reason lets goods whose proof is not approved go.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proof_ship.php');
+
+	pg_order_proof_ship_release($ship_to_id, $return ? '' : (string)($params['proof_reason'] ?? ''), (string)$app['owner']['username']);
+
+	$proof_lines = $return ? array() : pg_order_proof_ship_lines($id, $ship_to_id);
+
 	$check = pg_shipment_label_create_check($ship_to_id, $return, '', $confirmed, $confirmed_refunded);
 
 	if (!$check['ok']) {
@@ -3052,9 +3074,15 @@ function api_orders_label_create($params) {
 		'is_return'  => $return
 	));
 
-	$app = api_current_app();
-
 	$result = pg_shipment_label_create($ship_to_id, (int)$app['owner']['id'], $return, '', $confirmed, $confirmed_refunded);
+
+	if ($result['ok']) {
+
+		pg_order_proof_ship_log($id, $proof_lines);
+
+	}
+
+	pg_order_proof_ship_release($ship_to_id, '');
 
 	if (!$result['ok']) {
 
