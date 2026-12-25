@@ -16,7 +16,7 @@ description: What customer returns cover and leave out (no exchanges; any quanti
 - The money goes back through the order's payment driver, or is recorded when it went back another way; the ERP return invoice is offered to someone with ERP rights and never issued on its own (order-returns-refund.md).
 
 ## Who decided what?
-- Owner, 2026-10-19: customers ask for returns only where the shop switched it on, off by default as order cancellation is, so a running shop does not start taking requests on upgrade (order-returns-customer.md). Since 2026-12-23 the switch is on Site Settings (`workflow/decisions-made-schema-108.md`). Staff and the API record requests either way (order-returns-staff-request.md, order-returns-api.md).
+- Owner, 2026-10-19: customers ask for returns only where the shop switched it on, off by default as order cancellation is, so a running shop does not start taking requests on upgrade (order-returns-customer.md). Since 2026-12-23 the switch is on Site Settings (`workflow/decisions-made-schema-110.md`). Staff and the API record requests either way (order-returns-staff-request.md, order-returns-api.md).
 - 2026-10-24, chosen in the session the owner left the two questions to: the refund is kept on the return (order-returns-refund-columns.md); the API records a request as staff do, and `customer_rules: true` holds it to the customer's timing (order-returns-api-timing.md).
 - Statuses are strings checked in code, not an ENUM, so a status added later never turns into `''` on a server that has not run its step (order-returns.md).
 
