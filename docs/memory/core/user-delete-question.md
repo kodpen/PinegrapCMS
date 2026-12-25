@@ -9,7 +9,8 @@ module: user_left_behind
 - The switch "Also cancel the running subscriptions (2)", off at the start, posts `cancel_subscriptions=1`; `edit_user.php` and `delete_users.php` then call `pg_user_cancel_subscriptions()` before `pg_user_delete()`: `pg_subscription_store_move()`, the Subscriptions screen's own cancel (status, `operator:` line, mail, card forgotten).
 - A cancel that could not be written (a charge in progress, the row changed meanwhile) keeps the account: the notice names the person, the others go on. A card the payment service did not forget keeps none, as nothing is charged any more; the staff member reads it as a warning.
 - Edit User's Delete: `pg_user_still_has($id)` and `pg_user_still_has_text($has, 'delete')` (`includes/fn/user_left_behind.php`), after what is left behind (`workspace/gone-person-work.md`).
-- The users list's Delete Selected: one selected person by amount, several by how many of them have each (`pg_user_delete_selected_question()`). One's own account and a role the editor may not delete are not counted, as the deletion skips them.
+- The users list's Delete Selected: one selected person by amount, several by how many of them have each (`pg_user_delete_selected_question()`). One's own account and a role the editor may not delete are left out.
+- Architect (2026-12-25): it also says how many of the person's records the site still shows, with a link to them in Submitted Forms; nothing is taken down by itself, no switch.
 
 ## Where do the numbers come from?
 - Credit `pg_credit_balance()` (base currency), points `pg_credit_account_points()` (0 while the reward program is off): the readers My Account uses. No second formula.
@@ -28,7 +29,7 @@ module: user_left_behind
 - `edit_user.php` puts it on the Save button (`data-confirm-content`) only while "Account enabled" is switched off.
 
 ## How does the list know before it asks?
-- `view_users.php` answers a post of `ask_delete` (token, selection) with the sentences as JSON. The click on Delete Selected waits for it, at most five seconds, then the usual question opens (the page's own `pgConfirm()` when there is a switch, as the list's bulk click takes none); without an answer it opens without the sentence. The post never goes to `delete_users.php`, so a lost field cannot delete.
+- `view_users.php` answers a post of `ask_delete` (token, selection) with the sentences as JSON. The click on Delete Selected waits for it, at most five seconds, then the usual question opens (the page's own `pgConfirm()` when there is a switch, as the list's bulk click takes none); without an answer it opens without the sentence.
 
 ## What is not covered?
 - The save's notice after disabling, and the recipients in both: `user-disabled-notice.md`. The bookings of a leave entered on the Workspace calendar: #18994.
