@@ -35,7 +35,7 @@ $pg_doors_db = new PDO('sqlite::memory:');
 $pg_doors_db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 $pg_doors_db->sqliteCreateFunction('UNIX_TIMESTAMP', function () { return 500; }, 0);
 $pg_doors_db->exec("CREATE TABLE user (user_id INTEGER, user_username TEXT, user_role INTEGER, user_manage_forms TEXT, user_contact INTEGER);
-	CREATE TABLE contacts (id INTEGER PRIMARY KEY, email_address TEXT, first_name TEXT, last_name TEXT, company TEXT, business_country TEXT, mobile_phone TEXT, home_phone TEXT, business_phone TEXT, home_city TEXT, business_city TEXT);
+	CREATE TABLE contacts (id INTEGER PRIMARY KEY, email_address TEXT, first_name TEXT, last_name TEXT, company TEXT, business_country TEXT, mobile_phone TEXT, home_phone TEXT, business_phone TEXT, home_city TEXT, business_city TEXT, opt_in INTEGER DEFAULT 1);
 	CREATE TABLE contacts_contact_groups_xref (contact_id INTEGER, contact_group_id INTEGER);
 	CREATE TABLE users_contact_groups_xref (user_id INTEGER, contact_group_id INTEGER);
 	CREATE TABLE contact_groups (id INTEGER, name TEXT, kind TEXT);
@@ -199,6 +199,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/unspaced_text.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submission_customer.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_merged_into.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_subscription.php');
 
 // The doors, the write and the contact rights, out of the files they are in.
 foreach (array(
