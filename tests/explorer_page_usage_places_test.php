@@ -283,7 +283,8 @@ function test_explorer_page_link_found_on_this_site()
 // nor another number of the row.
 function test_explorer_page_usage_json_found()
 {
-	foreach (array('{"page_id":9}', '{"detail_page_id":"9","x":1}', '{"email_page": 9}', '{"recent_page_ids":["9"]}') as $text) {
+	foreach (array('{"page_id":9}', '{"detail_page_id":"9","x":1}', '{"email_page": 9}', '{"recent_page_ids":["9"]}',
+		'{"v":1,"nodes":[{"id":"mail_1","kind":"email","config":{"recipient":"record_person","subject":"On its way","body":"","page_id":9}}]}') as $text) {
 		pg_assert_true(pg_explorer_page_usage_json_found($text, 9), $text);
 	}
 

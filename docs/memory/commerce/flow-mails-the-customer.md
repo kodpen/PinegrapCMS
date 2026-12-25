@@ -6,7 +6,7 @@ module: order_ship_mark
 
 ## When does a live flow count as mailing the customer?
 - `pg_event_flow_mails($event)` (`includes/fn/order_ship_mark.php`): the published graph starts on the event and at least one Send an e-mail box to the record's person, or to an address read from the run, can send: a text body, or a page body whose page is there. One such box is enough.
-- The boxes' pages are gathered from every flow of the event first (`pg_event_flow_mail_pages()`, pure) and read in one query; `pg_event_flow_mails_of($graph, $event, $pages)` is told which are there.
+- `pg_event_flow_mail_pages($graph, $event)` (pure) names what the boxes send, 0 for a text. A flow with a text ends the search; else the pages of all the flows are read in one query. `pg_event_flow_mails_of($graph, $event, $there)` is the pure rule.
 
 ## Who asks?
 - The shipment card and "Mark Shipped Selected" (`order-mark-shipped.md`), the Workspace's ship change, `customer_notice` of the Site API (`api/api-order-shipment-notice.md`).
