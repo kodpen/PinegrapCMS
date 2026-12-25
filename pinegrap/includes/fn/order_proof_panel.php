@@ -405,19 +405,62 @@ function pg_order_proof_release_posted(array $post)
  * @param int $order_id
  * @param int $order_item_id
  * @param int $newest the newest version's id the person saw, 0 for none
- * @return string '' to go on, else a sentence for the person
+ * @return string '' to go on, else a code of pg_order_proof_refusal()
  */
 function pg_order_proof_panel_changed($order_id, $order_item_id, $newest)
 {
     $line = pg_order_proof_line($order_item_id);
 
     if (!$line || ((int) $line['order_id'] !== (int) $order_id)) {
-        return pg_order_proof_refusal('gone');
+        return 'gone';
     }
 
     $now = (int) db_value("SELECT id FROM order_item_proofs WHERE order_item_id = '" . (int) $order_item_id . "' ORDER BY version DESC LIMIT 1");
 
-    return ($now === (int) $newest) ? '' : lang('Somebody else sent a version of this proof meanwhile. Look at it first.');
+    return ($now === (int) $newest) ? '' : 'meanwhile';
+}
+
+/**
+ * Whether a file was uploaded with the form, or tried to be.
+ *
+ * @param mixed $upload $_FILES entry
+ * @return bool
+ */
+function pg_order_proof_panel_uploaded($upload)
+{
+    return is_array($upload) && isset($upload['error']) && !is_array($upload['error']) && ((int) $upload['error'] !== UPLOAD_ERR_NO_FILE);
+}
+
+/**
+ * Why the file given cannot be a proof's, '' for nothing. Writes nothing.
+ *
+ * @param mixed $upload  as pg_order_proof_panel_file()
+ * @param int   $file_id
+ * @param array $user
+ * @return string a sentence for the person
+ */
+function pg_order_proof_panel_file_refusal($upload, $file_id, array $user)
+{
+    if (pg_order_proof_panel_uploaded($upload)) {
+        return pg_pfu_file_refusal($upload, pg_pfu_rule_clean(array()), pg_upload_limits()['file_max']);
+    }
+
+    if ((int) $file_id <= 0) {
+        return pg_order_proof_refusal('file');
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_open.php');
+    $name = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $file_id . "'");
+
+    if ($name === '') {
+        return lang('This file is no longer in Files; choose another.');
+    }
+
+    if (pg_file_refused((int) $file_id, $user)) {
+        return lang('You may not open this file, so it cannot be sent.');
+    }
+
+    return pg_upload_name_blocked($name) ? lang(array('string' => '{var:1} cannot be uploaded: this type of file is not accepted.', 'vars' => array($name))) : '';
 }
 
 /**
@@ -434,32 +477,11 @@ function pg_order_proof_panel_file($upload, $file_id, array $user)
     $refused = function ($error) {
         return array('error' => $error, 'file' => null);
     };
-    $given = is_array($upload) && isset($upload['error']) && !is_array($upload['error']) && ((int) $upload['error'] !== UPLOAD_ERR_NO_FILE);
     $failed = lang('The file could not be saved. Try again.');
+    $error = pg_order_proof_panel_file_refusal($upload, $file_id, $user);
 
-    if ($given) {
-        $error = pg_pfu_file_refusal($upload, pg_pfu_rule_clean(array()), pg_upload_limits()['file_max']);
-
-        if ($error !== '') {
-            return $refused($error);
-        }
-    } elseif ((int) $file_id > 0) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/file_open.php');
-        $name = (string) db_value("SELECT name FROM files WHERE id = '" . (int) $file_id . "'");
-
-        if ($name === '') {
-            return $refused(lang('This file is no longer in Files; choose another.'));
-        }
-
-        if (pg_file_refused((int) $file_id, $user)) {
-            return $refused(lang('You may not open this file, so it cannot be sent.'));
-        }
-
-        if (pg_upload_name_blocked($name)) {
-            return $refused(lang(array('string' => '{var:1} cannot be uploaded: this type of file is not accepted.', 'vars' => array($name))));
-        }
-    } else {
-        return $refused(pg_order_proof_refusal('file'));
+    if ($error !== '') {
+        return $refused($error);
     }
 
     $folder_id = pg_cf_private_folder(pg_log_lang(array('string' => 'Order proofs')));
@@ -468,6 +490,7 @@ function pg_order_proof_panel_file($upload, $file_id, array $user)
         return $refused($failed);
     }
 
+    $given = pg_order_proof_panel_uploaded($upload);
     $file = $given ? pg_pfu_place($upload, $folder_id, (int) $user['id']) : pg_pfu_copy_file((int) $file_id, $folder_id, (int) $user['id']);
 
     return $file ? array('error' => '', 'file' => $file) : $refused($failed);
@@ -482,23 +505,24 @@ function pg_order_proof_panel_file($upload, $file_id, array $user)
  * @param mixed $upload  $_FILES entry
  * @param int   $file_id a file of Files, 0 for none
  * @param string $note
- * @param array $user    id, role
- * @return array ok, error, proof
+ * @param array $user    id, role; log_user: the username for the activity log
+ *                       where nobody is signed in (the API)
+ * @return array ok, code (file for a file refused), error, proof
  */
 function pg_order_proof_panel_send($order_id, $order_item_id, $newest, $upload, $file_id, $note, array $user)
 {
     // What would refuse the version is asked before a file is written.
-    $error = pg_order_proof_panel_changed($order_id, $order_item_id, $newest);
-    $problem = ($error === '') ? pg_order_proof_send_problem(pg_order_proof_line($order_item_id), 1, trim((string) $note)) : '';
+    $problem = pg_order_proof_panel_changed($order_id, $order_item_id, $newest);
+    $problem = ($problem === '') ? pg_order_proof_send_problem(pg_order_proof_line($order_item_id), 1, trim((string) $note)) : $problem;
 
-    if (($error !== '') || ($problem !== '')) {
-        return array('ok' => false, 'error' => ($error !== '') ? $error : pg_order_proof_refusal($problem), 'proof' => null);
+    if ($problem !== '') {
+        return pg_order_proof_refused($problem);
     }
 
     $kept = pg_order_proof_panel_file($upload, $file_id, $user);
 
     if ($kept['file'] === null) {
-        return array('ok' => false, 'error' => $kept['error'], 'proof' => null);
+        return array('error' => $kept['error']) + pg_order_proof_refused('file');
     }
 
     $sent = pg_order_proof_send($order_item_id, $kept['file']['id'], $note, (int) $user['id']);
@@ -512,7 +536,7 @@ function pg_order_proof_panel_send($order_id, $order_item_id, $newest, $upload, 
     log_activity(lang(array(
         'string' => 'Version {var:1} of a proof was sent for order ({var:2}).',
         'vars' => array((int) $sent['proof']['version'], db_value("SELECT order_number FROM orders WHERE id = '" . (int) $order_id . "'")),
-    )));
+    )), (string) ($user['log_user'] ?? ''));
 
     return $sent;
 }
@@ -525,15 +549,15 @@ function pg_order_proof_panel_send($order_id, $order_item_id, $newest, $upload, 
  * @param int    $order_item_id
  * @param int    $newest the version the person saw and approves
  * @param string $note
- * @param array  $user   id
- * @return array ok, error, proof
+ * @param array  $user   id; log_user as pg_order_proof_panel_send()
+ * @return array ok, code, error, proof
  */
 function pg_order_proof_panel_approve($order_id, $order_item_id, $newest, $note, array $user)
 {
-    $error = pg_order_proof_panel_changed($order_id, $order_item_id, $newest);
+    $changed = pg_order_proof_panel_changed($order_id, $order_item_id, $newest);
 
-    if ($error !== '') {
-        return array('ok' => false, 'error' => $error, 'proof' => null);
+    if ($changed !== '') {
+        return pg_order_proof_refused($changed);
     }
 
     $person = db_item("SELECT user.user_username, contacts.first_name, contacts.last_name FROM user LEFT JOIN contacts ON contacts.id = user.user_contact WHERE user.user_id = '" . (int) $user['id'] . "'");
@@ -544,7 +568,7 @@ function pg_order_proof_panel_approve($order_id, $order_item_id, $newest, $note,
         log_activity(lang(array(
             'string' => 'Version {var:1} of a proof of order ({var:2}) was approved for the buyer: {var:3}',
             'vars' => array((int) $answer['proof']['version'], db_value("SELECT order_number FROM orders WHERE id = '" . (int) $order_id . "'"), (string) $answer['proof']['answer_note']),
-        )));
+        )), (string) ($user['log_user'] ?? ''));
     }
 
     return $answer;

@@ -7,7 +7,10 @@
  * holds the site and the kept answer, so two runs are two requests of one
  * site. The answer is one JSON object.
  *
- * catalog_reach_run.php <folder> <visitor>
+ * catalog_reach_run.php <folder> <visitor> [notice]
+ *
+ * With "notice" the answer is what the panel tells this person of each group
+ * (g3) and product (p21), and the queries the last one took.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -64,7 +67,21 @@ namespace {
 
 	function e($value) { return str_replace("'", "''", (string) $value); }
 	function escape($value) { return e($value); }
-	function lang($text) { return $text; }
+	function h($value) { return htmlspecialchars((string) $value, ENT_QUOTES); }
+
+	function lang($text)
+	{
+		if (!is_array($text)) {
+			return $text;
+		}
+
+		foreach ($text['vars'] as $index => $value) {
+			$text['string'] = str_replace('{var:' . ($index + 1) . '}', $value, $text['string']);
+		}
+
+		return $text['string'];
+	}
+
 
 	// LIKE has no escape character in SQLite until one is named.
 	function db_items($sql)
@@ -89,6 +106,11 @@ namespace {
 	function pg_page_off_site_folder_ids() { return array_merge(pg_recycle_bin_folder_ids(), array(91)); }
 	function pg_recycle_bin_folder_ids() { return array_map('intval', db_values('SELECT folder_id FROM folder WHERE folder_id = 90 OR folder_parent = 90')); }
 	function pg_designer_not_binned_sql($column) { return ' AND ' . $column . ' NOT IN (' . implode(',', pg_recycle_bin_folder_ids()) . ')'; }
+	function pg_recycle_bin_folder_id() { return 90; }
+	function pg_multi_page_design_ready() { return true; }
+	function pg_page_edit_url($page) { return 'edit_page.php?id=' . $page['page_id']; }
+	function pg_row_shown_name($name, $id, $folder_id, $bin_id) { return ((int) $folder_id === $bin_id) ? str_replace('-parked', '', $name) : $name; }
+	function get_folders_that_user_has_access_to($user_id) { return CatalogReachDoors\get_folders_that_user_has_access_to($user_id); }
 	function pg_page_tree_sql_expr() { return "COALESCE(NULLIF(page.page_tree_json, ''), style.style_tree_json)"; }
 
 	/** The source of the named functions, as the file declares them. */
@@ -127,6 +149,9 @@ namespace CatalogReachDoors {
 		return new \ArrayIterator($statement->fetchAll(\PDO::FETCH_ASSOC));
 	}
 
+	class db { public static $con = null; }
+
+	function mysqli_query($con, $sql) { return db_q($sql, array()); }
 	function mysqli_num_rows($rows) { return count($rows); }
 	function mysqli_fetch_assoc($rows) { $row = $rows->current(); $rows->next(); return $row; }
 	function output_error($text) { throw new \Exception($text); }
@@ -146,6 +171,29 @@ namespace CatalogReachDoors {
 		. \catalog_reach_run_source($fn . 'widgets_catalog.php', array('_pg_catalog_listing_resolve_active_group', '_pg_catalog_item_resolve_product', '_civ_select_group_id'))
 		. \catalog_reach_run_source($fn . 'classic_catalog_pages.php', array('pg_catalog_browse_sources'))
 		. \catalog_reach_run_source($fn . 'wishlist.php', array('pg_wishlist_product_live_sql', 'pg_wishlist_product_ok', 'pg_wishlist_ids')));
+
+	if (isset($argv[3]) && ($argv[3] === 'notice')) {
+		eval('namespace CatalogReachDoors;' . \catalog_reach_run_source($fn . 'auth.php', array('get_folders_that_user_has_access_to', 'get_child_folders')));
+		require_once \PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php';
+		$person = array('id' => $visitors[$argv[2]][0], 'role' => $visitors[$argv[2]][1]);
+		$answer = array();
+
+		foreach (array('g' => 'product group', 'p' => 'product') as $letter => $type) {
+			foreach (\db_values('SELECT id FROM ' . (($letter === 'g') ? 'product_groups' : 'products')) as $id) {
+				$asked = array();
+				$text = \pg_catalog_reach_notice($type, $id, $person);
+
+				if ($text !== '') {
+					$answer[$letter . $id] = $text;
+				}
+
+				$answer['asked'] = count($asked);
+			}
+		}
+
+		echo json_encode($answer);
+		exit;
+	}
 
 	$answer = array('listing' => array(), 'view' => array(), 'classic' => array(), 'wish' => array());
 	$sort = function (array $ids) {
