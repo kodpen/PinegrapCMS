@@ -22352,7 +22352,7 @@ const StyleDesigner = (function () {
             // drawn here so it can be placed and styled.
             __passkey_count: '1', __passkey_notice: _sdT('Passkeys work at {var:1} only. Open the site there and try again.', ['www.example.com']),
             // Account invoices: the open invoice is the loop's card.
-            __account_title: bill[2], __document_count: '2',
+            __account_title: bill[2], __document_count: '180', __documents_note: _sdT('Showing the newest {var:1} of {var:2} documents.', ['50', '180']),
             __balance: _sdMoney(m.open), __overdue_total: _sdMoney(m.open), __held_money: _sdT('Your account holds money that is not yet matched to an invoice. Please let us know what this money is for.'),
             __invoice_number: 'INV-2026-0042', __invoice_kind: _sdT('Invoice'), __invoice_date: day, __invoice_due_date: day,
             __invoice_total: _sdMoney(m.open), __invoice_open: _sdMoney(m.open),
@@ -47995,7 +47995,7 @@ const StyleDesigner = (function () {
                 systemSection += sect('bi-receipt-cutoff', _sdT('My Invoices Settings'),
                     row(_sdT('Documents to list'),
                         '<input type="number" class="form-control form-control-sm" data-sw-id="' + sid + '" data-sw-cfg="max_results" data-sw-cfg-kind="int" min="1" max="500" value="' + _aiMax + '">' +
-                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('The newest documents first. The statement covers the whole year whatever the list shows.')) + '</div>'
+                        '<div style="font-size:.66rem;color:#888;margin-top:3px">' + esc(_sdT('The newest documents first; when there are more, the list says so. The statement covers the whole year whatever the list shows.')) + '</div>'
                     )
                 );
             }
@@ -53898,7 +53898,8 @@ const StyleDesigner = (function () {
             ['__balance',              _sdT('Balance (what is owed today, or the credit in the customer\'s favour)')],
             ['__overdue_total',        _sdT('Overdue total')],
             ['__held_money',           _sdT('Money the account holds that no invoice has taken (a sentence)')],
-            ['__document_count',       _sdT('Number of documents listed')]
+            ['__document_count',       _sdT('Number of all documents, listed or not')],
+            ['__documents_note',       _sdT('How many of the documents are listed (a sentence; empty when all are)')]
         ]},
         { label: _sdT('Document (loop_area)'), tokens: [
             ['__invoice_number',       _sdT('Document number')],
@@ -59463,6 +59464,7 @@ const StyleDesigner = (function () {
         account_invoices: [
             ['has_documents',      _sdT('There are documents to list')],
             ['no_documents',       _sdT('There are no documents yet')],
+            ['has_more_documents', _sdT('Only the newest documents are listed')],
             ['has_balance',        _sdT('The customer owes a balance')],
             ['has_credit',         _sdT('The balance is in the customer\'s favour')],
             ['no_balance',         _sdT('The balance is zero')],
@@ -84509,6 +84511,8 @@ const StyleDesigner = (function () {
                         _bindings: { text: '__held_money', eo_visible_if: 'has_held_money' } }),
                     createNode('content', { contentType: 'paragraph', text: _sdT('You have no invoices yet.'), cssClass: 'text-muted mb-0',
                         _bindings: { eo_visible_if: 'no_documents' } }),
+                    createNode('semantic', { tag: 'div', cssClass: 'small text-muted mb-2', text: _sdT('Showing the newest {var:1} of {var:2} documents.', ['50', '180']), customName: _sdT('Newest Documents Only'),
+                        _bindings: { text: '__documents_note', eo_visible_if: 'has_more_documents' } }),
                     createNode('semantic', { tag: 'div', cssClass: 'list-group', customName: _sdT('Documents'),
                         _bindings: { eo_visible_if: 'has_documents' } }, [aiLoop])
                 ], true);

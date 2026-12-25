@@ -2063,7 +2063,10 @@ function _pg_acct_invoices_returned_badge($row_tree)
 // note above its documents (_pg_acct_invoices_held_note()).
 // Errors: none - nothing posts from this widget; its Messages node is named
 // for it so it leaves the page's other alerts alone.
-// cfg: max_results (default 50, at most 500).
+// cfg: max_results (default 50, at most 500). ^^__document_count^^ counts
+// every document of the account; while the list holds only the newest of them
+// the flag has_more_documents is on and ^^__documents_note^^ says so, in a tree
+// without it as a line above the documents (_pg_acct_invoices_more_note()).
 function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = array(), $mode = 'preview')
 {
     $widget_id = (int)$widget_id;
@@ -2079,6 +2082,7 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
 
     $limit     = (isset($cfg['max_results']) && (int)$cfg['max_results'] > 0) ? min(500, (int)$cfg['max_results']) : 50;
     $documents = erp_storefront_documents($account['id'], $limit);
+    $total     = erp_storefront_document_count($account['id'], count($documents), $limit);
     $figures   = erp_storefront_account_figures($account['id']);
     $title     = (string)db_value("SELECT title FROM erp_accounts WHERE id = '" . (int)$account['id'] . "' LIMIT 1");
     $endpoint  = _pg_acct_software_path() . '/get_account_document.php';
@@ -2086,10 +2090,13 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
     _pg_inject_messages_node($tree, 'account_invoices');
     if ($figures['held']) $tree = _pg_acct_invoices_held_note($tree);
 
+    // After the notes above it, so that it stands right over the documents.
+    if ($total > count($documents)) $tree = _pg_acct_invoices_more_note($tree);
     $split = _split_widget_tree($tree);
     _eo_apply_visibility_bindings($split['static_tree'], array(
         'has_documents' => count($documents) > 0,
         'no_documents'  => count($documents) === 0,
+        'has_more_documents' => $total > count($documents),
         'has_balance'   => $figures['balance'] > 0,
         'has_credit'    => $figures['balance'] < 0,
         'no_balance'    => $figures['balance'] === 0,
@@ -2148,7 +2155,8 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
         '__account_title'  => $title,
         '__balance'        => erp_money_out_currency(abs($figures['balance']), $figures['currency']),
         '__overdue_total'  => ($figures['overdue'] > 0) ? erp_money_out($figures['overdue']) : '',
-        '__document_count' => (string)count($documents),
+        '__document_count' => (string)$total,
+        '__documents_note' => erp_storefront_documents_note(count($documents), $total),
         '__statement_url'  => $endpoint . '?statement=1&download=1',
         '__held_money'     => implode(' ', erp_held_money_texts($figures['held'])),
     )));
@@ -2172,6 +2180,37 @@ function _pg_acct_invoices_held_note($tree)
         '_bindings' => array('text' => '__held_money', 'eo_visible_if' => 'has_held_money'),
     ), 'children' => array());
 
+    return _pg_acct_invoices_note_above($tree, $note);
+}
+
+/**
+ * Gives a My Invoices widget without an element for __documents_note a line
+ * that shows it right above its documents: a widget saved before the token
+ * would pass the newest documents off as all of them. Pure.
+ *
+ * @param array $tree the widget's tree
+ * @return array
+ */
+function _pg_acct_invoices_more_note($tree)
+{
+    if (strpos((string)json_encode($tree), '__documents_note') !== false) return $tree;
+
+    return _pg_acct_invoices_note_above($tree, array('type' => 'semantic', 'props' => array(
+        'tag' => 'div', 'cssClass' => 'small text-muted mb-2', 'text' => '',
+        '_bindings' => array('text' => '__documents_note', 'eo_visible_if' => 'has_more_documents'),
+    ), 'children' => array()));
+}
+
+/**
+ * Puts an element above the first one of a My Invoices widget that is drawn
+ * with or without documents, or at the end of a widget that lists none. Pure.
+ *
+ * @param array $tree the widget's tree
+ * @param array $note the element
+ * @return array
+ */
+function _pg_acct_invoices_note_above($tree, $note)
+{
     $lists = function ($node) {
         $flag = isset($node['props']['_bindings']['eo_visible_if']) ? (string)$node['props']['_bindings']['eo_visible_if'] : '';
         return ($flag === 'has_documents') || ($flag === 'no_documents') || (isset($node['type']) && $node['type'] === 'loop_area');
