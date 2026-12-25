@@ -187,7 +187,7 @@ function pg_course_certificate_html(array $view, $site, $logo)
 
     return '<article class="pg-certificate">'
         . (($logo !== '') ? '<img class="pg-certificate-logo" src="' . h($logo) . '" alt="' . h($site) . '">' : '')
-        . (($site !== '') ? '<div class="pg-certificate-site">' . h($site) . '</div>' : '')
+        . (($site !== '') ? '<div class="pg-certificate-site">' . pg_rtl_isolate(h($site)) . '</div>' : '')
         . '<h1 class="pg-certificate-title">' . h(lang('Certificate of Completion')) . '</h1>'
         . '<p class="pg-certificate-lead">' . h(lang('This certifies that')) . '</p>'
         . '<p class="pg-certificate-name" dir="auto">' . h($view['name']) . '</p>'
@@ -196,8 +196,8 @@ function pg_course_certificate_html(array $view, $site, $logo)
         . '<p class="pg-certificate-day">' . h(lang(array('string' => 'Completed on {var:1}', 'vars' => pg_course_certificate_day($view['completed_at'])))) . '</p>'
         . '<footer class="pg-certificate-foot">'
         . (($qr !== '') ? '<img class="pg-certificate-qr" src="' . h($qr) . '" alt="' . h(lang('Check this certificate')) . '">' : '')
-        . '<div><div class="pg-certificate-code">' . h(lang('Certificate code')) . ': <strong>' . h($view['code']) . '</strong></div>'
-        . '<div class="pg-certificate-check">' . h(lang('Check it at')) . ' ' . h(pg_course_certificate_check_url()) . '</div></div>'
+        . '<div><div class="pg-certificate-code">' . h(lang('Certificate code')) . ': <strong>' . pg_rtl_isolate(h($view['code'])) . '</strong></div>'
+        . '<div class="pg-certificate-check">' . h(lang('Check it at')) . ' ' . pg_rtl_isolate(h(pg_course_certificate_check_url())) . '</div></div>'
         . '</footer>'
         . '</article>';
 }

@@ -166,7 +166,7 @@ function pg_volunteer_poster_qr_html($url)
     $qr = pg_qr_svg_data_uri((string) $url);
 
     if ($qr === '') {
-        return '<p class="mb-0 text-break" style="font-size:1.25rem">' . h((string) $url) . '</p>';
+        return '<p class="mb-0 text-break" style="font-size:1.25rem">' . pg_rtl_isolate(h((string) $url)) . '</p>';
     }
 
     return '<img src="' . h($qr) . '" alt="' . h(lang('QR code')) . '" style="width:min(80vw,22rem);height:auto">';
@@ -183,22 +183,23 @@ function pg_volunteer_poster_qr_html($url)
 function pg_volunteer_poster_page(array $programme, $place)
 {
     $software = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY;
+    $language = (string) lang(array('info' => ''));
 
     return '<!DOCTYPE html>
-<html lang="' . h(lang(array('info' => ''))) . '">
+<html lang="' . h($language) . '"' . pg_tr_dir_attr($language) . '>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>' . h($programme['name'] . ' · ' . $place) . '</title>
-<style>@media print { .pg-poster-tools { display: none; } }</style>
+<style>@media print { .pg-poster-tools { display: none; } }' . pg_rtl_paper_css('main > p') . '</style>
 <link rel="stylesheet" href="' . $software . '/assets/lib/bootstrap-6/css/bootstrap.min.css?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/lib/bootstrap-6/css/bootstrap.min.css') . '">
 </head>
 <body>
 <main class="container text-center py-7" style="max-width:40rem">
     <p class="pg-poster-tools"><button type="button" onclick="window.print()">' . h(lang('Print or save as PDF')) . '</button></p>
-    <h1 class="mb-2">' . h($place) . '</h1>
-    <p class="mb-5" style="font-size:1.25rem">' . h($programme['name']) . '</p>
+    <h1 class="mb-2">' . pg_rtl_isolate(h($place)) . '</h1>
+    <p class="mb-5" style="font-size:1.25rem">' . pg_rtl_isolate(h($programme['name'])) . '</p>
     ' . pg_volunteer_poster_qr_html(pg_volunteer_poster_url((int) $programme['id'], $place)) . '
     <p class="fw-semibold mt-5 mb-2" style="font-size:1.5rem">' . h(lang('Volunteers: scan to check in and out')) . '</p>
     <p class="mb-0">' . h(lang('Open your phone\'s camera and point it at the code. Open the link from the coordinator\'s e-mail once first.')) . '</p>

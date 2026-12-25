@@ -158,6 +158,14 @@ body.pg-certificate-page {
   overflow-wrap: anywhere;
 }
 
+/* The page's own words may be English on a paper read from right to left:
+   each line takes the direction of its first letter and keeps its side. */
+[dir="rtl"] :is(.pg-certificate-lead, .pg-certificate-day, .pg-certificate-code, .pg-certificate-check, .pg-certificate-box p, .pg-certificate-box .alert) {
+  text-align: -webkit-match-parent;
+  text-align: match-parent;
+  unicode-bidi: plaintext;
+}
+
 /* Printed: one landscape page, black on white, without the button. */
 @media print {
   @page {

@@ -94,16 +94,16 @@ $output_ship_to_phone_number = '';
 
 // If there is a ship to phone number, then output it.
 if ($ship_to['phone_number'] != '') {
-    $output_ship_to_phone_number = '<br />' . lang('Phone') . ': ' . h($ship_to['phone_number']);
+    $output_ship_to_phone_number = '<br />' . lang('Phone') . ': ' . pg_rtl_isolate(h($ship_to['phone_number']));
 }
 
 $output_shipping_method = '';
 
 if ($ship_to['shipping_method_name'] != '') {
-    $output_shipping_method = h($ship_to['shipping_method_name']);
+    $output_shipping_method = pg_rtl_isolate(h($ship_to['shipping_method_name']));
 
 } else {
-    $output_shipping_method = h($ship_to['shipping_method_code']);
+    $output_shipping_method = pg_rtl_isolate(h($ship_to['shipping_method_code']));
 }
 
 // The day the goods are awaited: whoever packs or drives reads it here.
@@ -229,35 +229,35 @@ foreach ($order_items as $order_item) {
 
     // If the first custom product field is active, then output cell for it.
     if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_1_LABEL != '') {
-        $output_custom_field_1_cell = '<td>' . h($order_item['custom_field_1']) . '</td>';
+        $output_custom_field_1_cell = '<td>' . pg_rtl_isolate(h($order_item['custom_field_1'])) . '</td>';
     }
 
     $output_custom_field_2_cell = '';
 
     // If the second custom product field is active, then output cell for it.
     if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_2_LABEL != '') {
-        $output_custom_field_2_cell = '<td>' . h($order_item['custom_field_2']) . '</td>';
+        $output_custom_field_2_cell = '<td>' . pg_rtl_isolate(h($order_item['custom_field_2'])) . '</td>';
     }
 
     $output_custom_field_3_cell = '';
 
     // If the third custom product field is active, then output cell for it.
     if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_3_LABEL != '') {
-        $output_custom_field_3_cell = '<td>' . h($order_item['custom_field_3']) . '</td>';
+        $output_custom_field_3_cell = '<td>' . pg_rtl_isolate(h($order_item['custom_field_3'])) . '</td>';
     }
 
     $output_custom_field_4_cell = '';
 
     // If the fourth custom product field is active, then output cell for it.
     if (ECOMMERCE_CUSTOM_PRODUCT_FIELD_4_LABEL != '') {
-        $output_custom_field_4_cell = '<td>' . h($order_item['custom_field_4']) . '</td>';
+        $output_custom_field_4_cell = '<td>' . pg_rtl_isolate(h($order_item['custom_field_4'])) . '</td>';
     }
 
     $output_contents = '';
 
     foreach (pg_pick_bundle_contents($bundle_components[(int) $order_item['id']] ?? array(), $order_item['quantity']) as $content) {
         $output_contents .= '<li>' . pg_format_number($content['units'], 0) . ' × '
-            . h(implode(' · ', array_filter(array($content['code'], $content['name']), 'strlen')) ?: lang('A removed product')) . '</li>';
+            . pg_rtl_isolate(h(implode(' · ', array_filter(array($content['code'], $content['name']), 'strlen')) ?: lang('A removed product'))) . '</li>';
     }
 
     if ($output_contents !== '') {
@@ -266,8 +266,8 @@ foreach ($order_items as $order_item) {
 
     $output_order_item_rows .=
         '<tr>
-            <td>' . h($order_item['name']) . '</td>
-            <td>' . h($order_item['short_description']) . $output_contents . '</td>
+            <td>' . pg_rtl_isolate(h($order_item['name'])) . '</td>
+            <td>' . pg_rtl_isolate(h($order_item['short_description'])) . $output_contents . '</td>
             <td class="item-quantity">' . pg_format_number($order_item['quantity'], 0) . '</td>
             ' . $output_custom_field_1_cell . '
             ' . $output_custom_field_2_cell . '
@@ -475,7 +475,14 @@ foreach ($order_items as $order_item) {
             tr, fieldset { break-inside: avoid; }
             tr.item-answers { break-inside: auto; }
         }
-    }</style>
+' . pg_rtl_paper_css('.ship_to_answers td,.product_form td', $output_ship_to_answers . $output_order_item_rows)
+    . (pg_tr_language_rtl(lang(array('info' => ''))) ? '
+        /* Read from right to left: what the rules above place by a side is
+           turned round. */
+        td, th { text-align: right; }
+        .slip_contents ul { padding-left: 0; padding-right: 1.5em; }
+        .slip_addresses td:first-child { padding-left: 1em; padding-right: 0 !important; }
+' : '') . '    }</style>
 
 
             <div id="content">
@@ -489,7 +496,7 @@ foreach ($order_items as $order_item) {
                        <div><svg class="order-code" data-pg-order-code="' . h($order['order_number']) . '" role="img" aria-label="' . h(lang('Order code')) . ' ' . h($order['order_number']) . '"></svg></div>
                     </td>
                     <td>
-                        <h2>' . h($company['name']) . '</h2>
+                        <h2>' . pg_rtl_isolate(h($company['name'])) . '</h2>
                         <div>
                             ' . pg_organization_address_html($company, pg_order_view_country($company['country'])) . '
                         </div>
