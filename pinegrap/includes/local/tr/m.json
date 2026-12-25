@@ -1903,6 +1903,7 @@
     "More than twenty cafés and restaurants serve our bread and pastries, delivered every morning before they open.": "Yirmiden fazla kafe ve restoran, her sabah açılmadan önce teslim ettiğimiz ekmek ve hamur işlerimizi sunuyor.",
     "More than twenty people": "Yirmiden fazla kişi",
     "More than two weeks": "İki haftadan uzun",
+    "More than {var:1} contacts hold this member number, so nobody is named.": "Bu üye numarası {var:1} kişiden fazlasında kayıtlı olduğundan ad gösterilmiyor.",
     "More than {var:1} other submitted forms name it in a Reference field: they are not deleted, but they no longer show this name.": "{var:1} adetten fazla başka gönderilen form, bir Referans alanında bu kaydı gösteriyor: o formlar silinmez, ama bu adı artık göstermez.",
     "More than {var:1} other submitted forms name one of them in a Reference field: they are not deleted, but they no longer show that name.": "{var:1} adetten fazla başka gönderilen form, bir Referans alanında bunlardan birini gösteriyor: o formlar silinmez, ama o adı artık göstermez.",
     "More things": "Daha fazla nesne",
