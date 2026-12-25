@@ -363,15 +363,19 @@ function pg_contact_import_columns($headings, $field)
  *
  * @param string $path the file on disk
  * @param string $name its name
+ * @param string     $encoding the character set picked for a CSV file
+ * @param array|null $read     set to what a CSV file was read as
+ *                             (pg_csv_read_state()), null for a workbook
  * @return array[] rows of headings, by the sheet's number (0 for a CSV file)
  */
-function pg_contact_import_headings($path, $name)
+function pg_contact_import_headings($path, $name, $encoding = '', &$read = null)
 {
     $kind = pg_sheet_import_content_kind($path, $name);
     $headings = array();
+    $read = null;
 
     if ($kind === '') {
-        $handle = pg_csv_open($path);
+        $handle = pg_csv_open($path, $error, $encoding, $read);
 
         if (!$handle) {
             return $headings;

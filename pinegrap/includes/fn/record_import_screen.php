@@ -178,6 +178,7 @@ function pg_record_import_screen_preview($user, $liveform, $page_id, $path)
         'key'         => is_string($_POST['correct_key'] ?? null) ? $_POST['correct_key'] : '',
         'empty_cells' => !empty($_POST['correct_empty']),
         'add_new'     => !empty($_POST['correct_new']),
+        'encoding'    => pg_csv_set_posted(),
     ));
 
     if (!$preview['ok']) {
@@ -458,6 +459,11 @@ function pg_record_import_screen_summary($state, $form_name)
 {
     $rows = array(array(lang('Custom Form'), $form_name));
 
+    // Which character set the plan's texts were read in.
+    if (pg_csv_read_text($state['set'] ?? null) !== '') {
+        $rows[] = array(lang('File'), pg_csv_read_text($state['set']));
+    }
+
     if ($state['restore'] === '') {
         $keys = pg_record_import_key_options($state['page_id']);
         $rows[] = array(lang('A record is named by'), (string) ($keys[$state['key'] ?? ''] ?? ''));
@@ -469,7 +475,7 @@ function pg_record_import_screen_summary($state, $form_name)
 
     foreach ($rows as $index => $row) {
         $html .= '
-                                    <div class="d-flex justify-content-between gap-3 py-2' . (($index === count($rows) - 1) ? '' : ' border-bottom') . '"><dt class="fw-normal">' . h($row[0]) . '</dt><dd class="mb-0 fw-bold text-end ' . (($index < 2) ? 'text-break' : 'text-nowrap') . '">' . h($row[1]) . '</dd></div>';
+                                    <div class="d-flex justify-content-between gap-3 py-2' . (($index === count($rows) - 1) ? '' : ' border-bottom') . '"><dt class="fw-normal">' . h($row[0]) . '</dt><dd class="mb-0 fw-bold text-end ' . (($index < count($rows) - 2) ? 'text-break' : 'text-nowrap') . '">' . h($row[1]) . '</dd></div>';
     }
 
     return '
