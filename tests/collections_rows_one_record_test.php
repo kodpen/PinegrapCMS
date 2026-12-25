@@ -6,7 +6,8 @@
  * panel's saves: the text box of codes and the rows editor refuse a row
  * another record lists, on Edit and on Add Submitted Form, in the API's
  * words; a free row and the record's own rows pass; two records that list
- * one row already both still save; a content import fills no rows field.
+ * one row already both still save, and a row another record still lists is
+ * taken off, not deleted; a content import fills no rows field.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -127,4 +128,35 @@ function test_collections_rows_one_record_import_fills_no_rows_field()
 	if (!($out = _collections_rows_one_record())) return;
 
 	pg_assert_same(array(31), $out['import fields'], 'not written');
+}
+
+// A row another record still lists is taken off, not deleted; the last record
+// that lists it deletes it. One read finds them, however many go.
+function test_collections_rows_one_record_shared_row_is_taken_off()
+{
+	if (!($out = _collections_rows_one_record())) return;
+
+	pg_assert_same(array(true, '', array('OWN1'), array()), array_slice($out['write']['11 all off'], 0, 4), 'the first record');
+	pg_assert_same(array(true, '', array('OWN2'), array()), array_slice($out['write']['12 all off'], 0, 4), 'the second record');
+	pg_assert_same(array(true, 'OWN1', array(), array()), array_slice($out['write']['11 shared off'], 0, 4), 'the shared row alone');
+	pg_assert_same(array(true, 'SHARED', array('OWN1'), array()), array_slice($out['write']['11 own off'], 0, 4), 'a row of its own');
+	pg_assert_same(array(true, '', array('OWN2', 'SHARED'), array()), array_slice($out['write']['12 last'], 0, 4), 'the last record that lists it');
+	pg_assert_same($out['write']['nothing off'][4] + 1, $out['write']['11 all off'][4], 'one read for two rows');
+	pg_assert_same($out['write']['nothing off'][4] + 1, $out['write']['11 own off'][4], 'one read for one');
+}
+
+// So with a deleted record: the row stays while another record lists it, and
+// goes with a selection that holds both.
+function test_collections_rows_one_record_delete_keeps_a_shared_row()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
+	pg_assert_true(strpos($source, 'pg_coll_rows_held_ids(array($form_id), true)') !== false, 'the record delete asks for the rows that go');
+
+	if (!($out = _collections_rows_one_record())) return;
+
+	pg_assert_same(array(1), $out['delete']['11'], 'the first record');
+	pg_assert_same(array(2), $out['delete']['12'], 'the second record');
+	pg_assert_same(array(1, 2, 3), $out['delete']['both'], 'both at once');
+	pg_assert_same(array(2, 3), $out['delete']['12 last'], 'the last record that lists it');
+	pg_assert_same(array(1, 3), $out['delete']['all'], 'every row listed');
 }

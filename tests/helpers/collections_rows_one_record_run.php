@@ -50,6 +50,13 @@ function db_items($sql)
 function db_item($sql) { $rows = db_items($sql); return $rows ? $rows[0] : null; }
 function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : null; }
 function db_values($sql) { return array_map(function ($row) { return reset($row); }, db_items($sql)); }
+function db_q($sql, $params = array())
+{
+	global $run_db;
+
+	return $run_db->prepare($sql)->execute($params);
+}
+
 function e($value) { return str_replace("'", "''", (string) $value); }
 function h($value) { return htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8'); }
 function pg_schema_has($table, $column) { return true; }
@@ -184,5 +191,52 @@ foreach (array(1, 99) as $run_many) {
 }
 
 $run_out['import fields'] = array_map('intval', array_keys(pg_import_record_form_fields(30)));
+
+// The rows a written list drops, as the real writer deletes them: a log
+// stands in for the record's delete.
+function run_write($form_id, $codes, $visitor = false)
+{
+	global $run_db, $run_count;
+
+	$run_db->beginTransaction();
+
+	$fields = pg_coll_rows_fields(30);
+	$gone = array();
+	$ops = pg_coll_rows_db_ops($fields[32]['spec'], $form_id, $fields[32]['field'], 0);
+	$ops['delete'] = function ($code) use (&$gone) { $gone[] = $code; return true; };
+	$ops['update'] = function ($code, $values) { return true; };
+	$posted = array();
+
+	foreach ($codes as $code) {
+		$posted[] = array('code' => $code, 'values' => array('41' => 'Text'));
+	}
+
+	$run_count = 0;
+	$result = pg_coll_rows_write($fields[32]['spec'], pg_coll_rows_stored($form_id, 32), $posted, true, $ops);
+	$out = array($result['ok'], pg_coll_rows_stored($form_id, 32), $gone, $result['left'] ?? null, $run_count);
+	$run_db->rollBack();
+
+	return $out;
+}
+
+$run_out['write'] = array(
+	'11 all off'    => run_write(11, array()),
+	'12 all off'    => run_write(12, array()),
+	'11 shared off' => run_write(11, array('OWN1')),
+	'11 own off'    => run_write(11, array('SHARED')),
+	'nothing off'   => run_write(11, array('SHARED', 'OWN1')),
+);
+
+// The rows that go with a deleted record, then with the pair together, then
+// with the second once the first is gone.
+$run_out['delete'] = array(
+	'11'   => pg_coll_rows_held_ids(array(11), true),
+	'12'   => pg_coll_rows_held_ids(array(12), true),
+	'both' => pg_coll_rows_held_ids(array(11, 12), true),
+	'all'  => pg_coll_rows_held_ids(array(11)),
+);
+$run_db->exec('DELETE FROM form_data WHERE form_id = 11');
+$run_out['delete']['12 last'] = pg_coll_rows_held_ids(array(12), true);
+$run_out['write']['12 last'] = run_write(12, array());
 
 echo json_encode($run_out);

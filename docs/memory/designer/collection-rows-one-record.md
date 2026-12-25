@@ -15,9 +15,13 @@ module: collection_rows
 ## What does a record do whose stored list shares a row with another?
 - It opens and saves. Only the codes a save adds are asked; the ones the record lists already may stay, also when their record is gone. Nothing repairs such a pair.
 
+## What happens to a shared row taken off one list?
+- A row another record still lists is taken off, not deleted (`pg_coll_rows_held_elsewhere()`; staff, a visitor, the API's restore and a record's delete alike).
+
 ## What does the check cost?
 - Three queries whatever the number of rows: the stored list, the child form's records, the other lists.
-- 99 rows added at once beside 10,000 child records and 2,000 other lists: about 125 ms more; one row: a few ms (sandbox, MariaDB 10.11).
+- 99 rows added at once beside 10,000 child records and 2,000 other lists: about 15 ms more; one row: a few ms (sandbox, MariaDB 10.11). Up to 20 codes the query matches them; over 20 it reads the lists whole and PHP compares, since a match a code on every list took 2.4 s for 2,500 codes (31 ms now).
+- Rows taken off cost one read for the whole save.
 
 ## Who may change the rows?
 - Who may change the parent: the right on the child form is not asked in the panel. Architect (2026-12-25): the rows are part of the parent's record.
