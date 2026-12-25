@@ -720,6 +720,24 @@ function erp_profit_margin_text($margin)
 }
 
 /**
+ * The line under the dashboard's net profit: the margin, and how many lines
+ * have no known cost, as Profit and loss says in its own note. Without it a
+ * month of goods sold before their purchase invoice reads as all profit. Pure.
+ *
+ * @param float|null $margin          erp_profit_margin()
+ * @param int        $uncosted_lines  erp_profit_report()['uncosted_lines']
+ * @return string
+ */
+function erp_profit_month_note($margin, $uncosted_lines)
+{
+    $text = erp_profit_margin_text($margin);
+
+    return ((int) $uncosted_lines > 0)
+        ? lang(array('string' => 'Margin {var:1}, too high: no cost known for {var:2} line(s)', 'vars' => array($text, (int) $uncosted_lines)))
+        : lang(array('string' => 'Margin {var:1}', 'vars' => $text));
+}
+
+/**
  * The ERP accounts among the By account rows. Pure.
  *
  * @param array $accounts  rows with account_id, 0 for a customer without an account

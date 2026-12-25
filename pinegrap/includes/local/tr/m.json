@@ -486,6 +486,7 @@
     "Margin Start": "Başlangıç Dış Boşluğu",
     "Margin Top": "Üst Dış Boşluk",
     "Margin {var:1}": "Marj {var:1}",
+    "Margin {var:1}, too high: no cost known for {var:2} line(s)": "Marj {var:1}, olduğundan yüksek: {var:2} satırın maliyeti bilinmiyor",
     "Marina": "Marina",
     "Marina (Arrival by Sea)": "Marina (Denizden Varış)",
     "Marina (Pontoon Plan)": "Marina (İskele Planı)",

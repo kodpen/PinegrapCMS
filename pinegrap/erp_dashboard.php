@@ -80,7 +80,7 @@ if (function_exists('erp_profit_report')) {
             lang(array('string' => 'Gross profit {var:1}', 'vars' => erp_money_out((int) $month_report['totals']['gross']))),
             'bi-bar-chart', 'erp_profit.php?range=month&month=' . substr($month_from, 0, 7), '', 'teal');
     $cards_month[] = $card(lang('Net profit this month'), erp_money_out($month_net),
-            lang(array('string' => 'Margin {var:1}', 'vars' => erp_profit_margin_text($month_margin))),
+            erp_profit_month_note($month_margin, $month_report['uncosted_lines']),
             'bi-graph-up', 'erp_profit.php?range=month&month=' . substr($month_from, 0, 7),
             ($month_net < 0) ? 'fg-danger' : '', 'violet');
 
