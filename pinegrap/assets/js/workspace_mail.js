@@ -107,6 +107,11 @@
         body.appendChild(form);
         form.appendChild(el('div', 'small fg-secondary mb-3', t('mail_reply_to', data.name ? data.name + ' <' + data.to + '>' : data.to)));
 
+        // The address is one its account has not confirmed.
+        if (data.sender_note) {
+            form.appendChild(el('div', 'small fg-secondary mb-3 ws-mail-sender-note', data.sender_note));
+        }
+
         function addresses(name, label) {
             var field = el('input', 'pg-input pg-input-sm');
 

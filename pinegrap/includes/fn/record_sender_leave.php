@@ -27,7 +27,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * @param array $given  answers about to be stored, by field id; left out for
  *                      the stored ones
  * @return array kept (the address is the sender's own, so nothing moves),
- *               user_id, username, contact_id (0 and '' for none)
+ *               user_id, username, contact_id (0 and '' for none), address
+ *               (the one the record carries)
  */
 function pg_record_sender_target(array $sender, array $given = array())
 {
@@ -42,7 +43,7 @@ function pg_record_sender_target(array $sender, array $given = array())
         }
     }
 
-    $target = array('kept' => false, 'user_id' => 0, 'username' => '', 'contact_id' => 0);
+    $target = array('kept' => false, 'user_id' => 0, 'username' => '', 'contact_id' => 0, 'address' => $address);
 
     if (pg_email_address_matches(pg_proven_email_address((int) $sender['user_id'], $sender['user_email']), $address)) {
         return array('kept' => true) + $target;
@@ -52,7 +53,7 @@ function pg_record_sender_target(array $sender, array $given = array())
     $account = ($user_id > 0) ? db_item("SELECT user_username, user_contact FROM user WHERE user_id = '" . $user_id . "'") : null;
 
     return is_array($account)
-        ? array('kept' => false, 'user_id' => $user_id, 'username' => (string) $account['user_username'], 'contact_id' => (int) $account['user_contact'])
+        ? array('kept' => false, 'user_id' => $user_id, 'username' => (string) $account['user_username'], 'contact_id' => (int) $account['user_contact'], 'address' => $address)
         : $target;
 }
 
@@ -62,7 +63,8 @@ function pg_record_sender_target(array $sender, array $given = array())
  * @param array $sender pg_record_sender()
  * @return array contact (bool: the record names the sender's own contact),
  *               followers (watchers rows), requests (ws_mail_conversations
- *               rows: id, channel_id, user_id, contact_id), fee
+ *               rows: id, channel_id, customer_email, user_id, contact_id; own:
+ *               made with an address the sender's account has proven), fee
  *               (pg_record_sender_fee()), ip (bool)
  */
 function pg_record_sender_effects(array $sender)
@@ -80,10 +82,19 @@ function pg_record_sender_effects(array $sender)
     $requests = array();
 
     if (pg_schema_has('ws_mail_conversations', 'source')) {
-        $requests = db_items("SELECT id, channel_id, user_id, contact_id FROM ws_mail_conversations
+        $requests = db_items("SELECT id, channel_id, customer_email, user_id, contact_id FROM ws_mail_conversations
             WHERE (source = 'form') AND (source_id = '" . $form_id . "')
                 AND ((user_id = '" . $user_id . "')" . (((int) $sender['user_contact'] > 0) ? " OR (contact_id = '" . (int) $sender['user_contact'] . "')" : '') . ")
             ORDER BY id");
+    }
+
+    if ($requests) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/support_requests.php');
+        $addresses = pg_support_request_account_addresses($user_id);
+
+        foreach ($requests as $key => $request) {
+            $requests[$key]['own'] = pg_support_request_address_proven($request, $addresses);
+        }
     }
 
     return array(
@@ -93,6 +104,31 @@ function pg_record_sender_effects(array $sender)
         'fee'       => pg_record_sender_fee($sender),
         'ip'        => ((int) $sender['ip_address'] !== 0),
     );
+}
+
+/**
+ * Whom a support request made from the record belongs to once the sender's
+ * account leaves it. One made with an address that account has proven is its
+ * own conversation and stays; one made with the new account's address goes
+ * along; any other, and one both accounts have proven the address of, is
+ * tied to nobody. Pure.
+ *
+ * @param array      $request pg_record_sender_effects() requests entry
+ * @param array|null $target  pg_record_sender_target(), null while the new
+ *                            address is not known
+ * @return array|null user_id, contact_id; null when the request stays
+ */
+function pg_record_sender_request_goes(array $request, $target)
+{
+    $new = is_array($target) && pg_email_address_matches((string) ($request['customer_email'] ?? ''), (string) ($target['address'] ?? ''));
+
+    if (!empty($request['own'])) {
+        return $new ? array('user_id' => 0, 'contact_id' => 0) : null;
+    }
+
+    return $new
+        ? array('user_id' => (int) $target['user_id'], 'contact_id' => (int) $target['contact_id'])
+        : array('user_id' => 0, 'contact_id' => 0);
 }
 
 /**
@@ -151,7 +187,9 @@ function pg_record_sender_fee(array $sender)
  * Takes the account that sent a record off it, once the record's changed
  * address is stored. The record goes to the account whose proven address it
  * now carries, else to none; an account that is the owner of the new address
- * keeps the record. What the account wrote stays, and nobody is told.
+ * keeps the record. Its support request follows
+ * pg_record_sender_request_goes() and stays in its box. What the account
+ * wrote stays, and nobody is told.
  *
  * All of it is one transaction, and the fee order comes last in it: the
  * payment service cannot be asked back. The order's locks are taken before
@@ -276,8 +314,14 @@ function pg_record_sender_steps(array $sender, array $target, array $was, $actor
     return array(
         'support_request' => function () use ($sender, $target, $was) {
             foreach ($was['requests'] as $request) {
-                $user_id = ((int) $request['user_id'] === (int) $sender['user_id']) ? $target['user_id'] : $request['user_id'];
-                $contact_id = (((int) $request['contact_id'] > 0) && ((int) $request['contact_id'] === (int) $sender['user_contact'])) ? $target['contact_id'] : $request['contact_id'];
+                $goes = pg_record_sender_request_goes($request, $target);
+
+                if ($goes === null) {
+                    continue;
+                }
+
+                $user_id = ((int) $request['user_id'] === (int) $sender['user_id']) ? $goes['user_id'] : $request['user_id'];
+                $contact_id = (((int) $request['contact_id'] > 0) && ((int) $request['contact_id'] === (int) $sender['user_contact'])) ? $goes['contact_id'] : $request['contact_id'];
 
                 if (!db_q('UPDATE ws_mail_conversations SET user_id = ?, contact_id = ? WHERE id = ?', array((int) $user_id, (int) $contact_id, (int) $request['id']))) {
                     return false;
@@ -446,6 +490,9 @@ function pg_record_sender_part_words()
 function pg_record_sender_lines(array $effects, $target, $complete, array $viewer = array())
 {
     $lines = array();
+    $requests = array_filter($effects['requests'], function ($request) use ($target) {
+        return pg_record_sender_request_goes($request, $target) !== null;
+    });
 
     if (($target !== null) && $target['kept']) {
         $lines['sender'] = lang('The account goes on seeing the record: the new e-mail address is its own.');
@@ -466,8 +513,8 @@ function pg_record_sender_lines(array $effects, $target, $complete, array $viewe
             $lines['followers'] = lang('The account stops following the record\'s comments.');
         }
 
-        if ($effects['requests']) {
-            $lines['support_request'] = lang('The support request made from it goes with the record. Its answers still go to the address it was sent from.');
+        if ($requests) {
+            $lines['support_request'] = lang('The account no longer sees the support request made from it. Its answers still go to the address it was sent from.');
         }
 
         if (($effects['fee'] !== null) && !in_array($effects['fee']['kind'], array('ended', 'closed'), true)) {
@@ -484,7 +531,7 @@ function pg_record_sender_lines(array $effects, $target, $complete, array $viewe
     }
 
     if (isset($lines['support_request']) && isset($viewer['may_open'])) {
-        foreach ($effects['requests'] as $request) {
+        foreach ($requests as $request) {
             if (call_user_func($viewer['may_open'], (int) $request['channel_id'])) {
                 $lines['support_request']['html'] .= ' <a class="pg-link-secondary" href="messages_mail.php?conversation=' . (int) $request['id'] . '">#T' . (int) $request['id'] . '</a>';
             }
