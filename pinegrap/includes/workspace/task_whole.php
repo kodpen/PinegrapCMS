@@ -1395,7 +1395,7 @@ function ws_ai_task_whole_propose($row, &$state, $args)
     }
 
     $fields = ws_ai_task_whole_fields($args, (int) $row['requested_by']);
-    $channel = ws_channel((int) $row['channel_id']);
+    $channel = ws_channel(ws_ai_request_channel_id($row));
 
     // A talk with an assistant is no place for a team's task.
     if ($channel && !ws_channel_is_assistant_talk($channel)) {

@@ -3751,7 +3751,8 @@ function ws_change_delete_blocked($type, $record)
  *
  * On a task handed to an assistant (delegation.php) the changes wait on the
  * task: a note proposed for it goes on that task unless it names another,
- * and nothing is proposed for a channel or for many records at once.
+ * and nothing is proposed for a channel. An application proposes neither a
+ * flow nor many records at once there.
  *
  * @param mixed $changes      the answer's changes, as sent
  * @param int   $asker_id     the person who asked, who will apply them
@@ -3760,8 +3761,8 @@ function ws_change_delete_blocked($type, $record)
  * @param bool  $for_proposal an application's proposal (proposals.php):
  *                            nobody asked, so a refusal speaks of the person
  *                            it is proposed to, not of an answer
- * @param bool  $drafts       an answer that may hold a flow draft (Claude's in
- *                            a channel), as a proposal may
+ * @param bool  $drafts       an answer that may hold a flow draft (Claude's),
+ *                            as a proposal may
  * @param array $named        name => kind of the new records proposed beside
  *                            these changes, which they may name
  * @return array ok, error, rows (type, action, record_id, fields, reason,
@@ -3817,12 +3818,11 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
             continue;
         }
 
-        // A flow an application proposes, or Claude drafts in its answer in a
-        // channel (flow_draft.php): a draft the person opens as a new flow of
-        // their own and publishes there. A task's drawer has no canvas to
-        // open it on.
+        // A flow an application proposes, or Claude drafts in its answer
+        // (flow_draft.php): a draft the person opens as a new flow of their
+        // own and publishes there. An application proposes one in a channel.
         if (($type === 'flow') && ($for_proposal || $drafts) && function_exists('ws_flow_draft_proposal_row')) {
-            if ((int) $task_id > 0) {
+            if (((int) $task_id > 0) && $for_proposal) {
                 return $refuse(lang('A flow is proposed in a channel, not on a task.'));
             }
 
@@ -3861,7 +3861,7 @@ function ws_changes_input($changes, $asker_id, $channel_id = 0, $task_id = 0, $f
 
         $action = (string) ($change['action'] ?? 'update');
 
-        if (((int) $task_id > 0) && (($action === 'bulk') || ($type === 'channel'))) {
+        if (((int) $task_id > 0) && ((($action === 'bulk') && $for_proposal) || ($type === 'channel'))) {
             return $refuse(($action === 'bulk')
                 ? lang('Many records at once are proposed in a channel, not on a task.')
                 : lang('A summary is proposed for the channel the request came from.'));
