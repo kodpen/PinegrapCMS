@@ -302,6 +302,34 @@ function test_event_tickets_page_one_ticket_is_singular()
 
 // A ticket a refunded return voided said "its order was cancelled" while
 // the order stood: only a cancelled order's ticket says so.
+function test_event_tickets_page_names_the_child_and_not_the_parent_who_filled_the_form_in()
+{
+	foreach (array(
+		array('parent_name' => 'Mary Jones', 'child_name' => 'Tom Jones'),
+		array('Name of the mother' => 'Mary Jones', 'doctor_name' => 'Dr Ellis', 'child_name' => 'Tom Jones'),
+		array('guardian_first_name' => 'Mary', 'guardian_last_name' => 'Jones', 'first_name' => 'Tom', 'last_name' => 'Jones'),
+		array('veli_ad_soyad' => 'Mary Jones', 'ad_soyad' => 'Tom Jones'),
+		array('child_name' => 'Tom Jones', 'parent_first_name' => 'Mary', 'parent_last_name' => 'Jones'),
+		array('contact_name' => 'Mary Jones', 'name' => 'Tom Jones'),
+	) as $answers) {
+		pg_assert_same('Tom Jones', pg_event_ticket_guest_name(_event_tickets_page_answers($answers)), implode(', ', array_keys($answers)));
+	}
+
+	// Two brothers in two groups, one parent: their tickets differ.
+	$rows = array();
+
+	foreach (array(1 => 'Tom Jones', 2 => 'Sam Jones') as $item_id => $child) {
+		foreach (array('parent_name' => 'Mary Jones', 'child_name' => $child) as $name => $data) {
+			$rows[] = array('order_item_id' => $item_id, 'quantity_number' => 1, 'name' => $name, 'data' => $data, 'contact_field' => null);
+		}
+	}
+
+	pg_assert_same(array(1 => array(1 => 'Tom Jones'), 2 => array(1 => 'Sam Jones')), pg_event_tickets_guest_names_from_rows($rows));
+
+	// The only name the form asked for still says more than the buyer's.
+	pg_assert_same('Mary Jones', pg_event_ticket_guest_name(_event_tickets_page_answers(array('parent_name' => 'Mary Jones', 'diet' => 'None'))));
+}
+
 function test_event_tickets_page_void_says_why()
 {
 	$key = event_tickets_page_test_key();
