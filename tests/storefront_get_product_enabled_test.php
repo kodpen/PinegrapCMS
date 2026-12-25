@@ -64,6 +64,8 @@ function get_discounted_product_prices() { return $GLOBALS['discounts']; }
 function pg_product_oos_notice($product) { return ''; }
 function pg_product_store_name($short_description, $name) { return trim((string) $short_description) !== '' ? $short_description : $name; }
 function encode_json($value) { return json_encode($value); }
+// Staff: no page is closed to them, so the pages are not asked for.
+function pg_session_view_person() { return array('signed_in' => true, 'id' => 1, 'role' => 0, 'member' => false, 'guest' => false); }
 function pg_product_preorder_ready() { return false; }
 function pg_product_price_shown($id, $base, $offer = null) { return $GLOBALS['shown'] ?: array('list' => $base, 'price' => ($offer === null) ? $base : $offer, 'market' => false); }
 function pg_shown_money($minor, $symbol) { return pg_visitor_money($minor / 100, $symbol); }

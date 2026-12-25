@@ -79,6 +79,13 @@ function add_to_cart($request) {
         FROM products
         WHERE (id = '" . e($product_id) . "') AND (enabled = '1')") : null;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+
+    // What only pages closed to the visitor list is not there.
+    if ($stock_row && pg_catalog_product_closed($product_id)) {
+        return error_response(lang('Sorry, that product could not be added. The product might no longer exist or might have recently been disabled.'));
+    }
+
     if ($stock_row) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_pieces.php');
         $form_refusal = pg_product_form_add_refusal($product_id, $quantity);

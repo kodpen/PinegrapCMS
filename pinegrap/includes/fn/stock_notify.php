@@ -384,6 +384,12 @@ function pg_stock_notify_request($product_id, $email, $user_id, $phone = '', $pu
 
     if (($email !== '') && ($product_id > 0)) {
         $product = db_item("SELECT enabled, inventory, " . pg_stock_web_sql('products') . " AS inventory_quantity, backorder FROM products WHERE id = '" . $product_id . "' LIMIT 1");
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+
+        // What only pages closed to the visitor list is not there.
+        if ($product && pg_catalog_product_closed($product_id)) {
+            $product = null;
+        }
 
         // The address typed, or the account's own requests whatever address
         // it typed then.
