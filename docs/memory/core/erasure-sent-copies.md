@@ -15,4 +15,7 @@ module: privacy_sent_copies
 - Architect (2026-12-25): `erp_reconciliation_log.sent_to` is an address the system copied: it becomes the person token, on the letters of the person's accounts and on any other sent to their address. Every reader shows it through `pg_privacy_shown_address()`.
 - The kept letter stays and is listed, as the invoice PDFs are.
 
-Related: docs/memory/core/privacy-copied-texts.md, docs/memory/core/erased-person-shown.md
+## What happens to an outside approver's note?
+- Architect (2026-12-25): `ws_approval_guests.note` is emptied as `prototype_verdicts.note` is; the decision and its day stay.
+
+Related: docs/memory/core/erasure-order-texts.md, docs/memory/core/privacy-copied-texts.md, docs/memory/core/erased-person-shown.md

@@ -199,6 +199,9 @@ function pg_privacy_inventory()
             'purpose' => 'Orders, carts, their payment and delivery', 'ground' => 'contract', 'retention' => array('orders', 'incomplete_carts', 'amazon_orders', 'tiktok_shop_orders'), 'person' => array('billing_email_address', 'text')),
         'ship_tos' => array('categories' => array('identity', 'contact', 'address'), 'subjects' => array('customer'),
             'purpose' => 'Delivery addresses of orders', 'ground' => 'contract', 'retention' => array('orders', 'incomplete_carts', 'amazon_orders', 'tiktok_shop_orders')),
+        'order_items' => array('categories' => array('contact'), 'subjects' => array('customer', 'staff'),
+            'purpose' => 'Watchers named on order lines', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => array('add_watcher', 'text'),
+            'where' => "`add_watcher` <> ''"),
         // No retention rule reaches the accepted documents
         // (pg_privacy_rules_never_entries()).
         'order_documents' => array('categories' => array('ip_cookie'), 'subjects' => array('customer'),
@@ -215,6 +218,10 @@ function pg_privacy_inventory()
             'purpose' => 'Gift cards and store credit', 'ground' => 'contract', 'retention' => 'until_erased', 'person' => array('recipient_email_address', 'text')),
         'order_item_gift_cards' => array('categories' => array('identity', 'contact', 'messages'), 'subjects' => array('customer'),
             'purpose' => 'Gift card details on order lines', 'ground' => 'contract', 'retention' => 'until_erased', 'person' => array('recipient_email_address', 'text')),
+        'subscription_events' => array('categories' => array('order_payment'), 'subjects' => array('customer'),
+            'purpose' => 'What happened to a subscription, with the checks of a VAT id', 'ground' => 'contract', 'retention' => 'until_erased'),
+        'order_refunds' => array('categories' => array('messages'), 'subjects' => array('customer'),
+            'purpose' => 'Refunds and their notes', 'ground' => 'contract', 'retention' => 'until_erased'),
         'subscriptions' => array('categories' => array('order_payment'), 'subjects' => array('customer'),
             'purpose' => 'Subscriptions charged from a stored card', 'ground' => 'contract', 'retention' => 'until_erased', 'person' => $user),
         'customer_rhythm' => array('categories' => array('order_payment'), 'subjects' => array('customer'),
@@ -346,7 +353,7 @@ function pg_privacy_inventory()
             'purpose' => 'Messages of site chats', 'ground' => 'legitimate_interest', 'retention' => 'site_chats'),
 
         // Workspace.
-        'ws_approval_guests' => array('categories' => array('identity', 'contact', 'ip_cookie'), 'subjects' => array('customer'),
+        'ws_approval_guests' => array('categories' => array('identity', 'contact', 'messages', 'ip_cookie'), 'subjects' => array('customer'),
             'purpose' => 'Guests who approve Workspace items', 'ground' => 'contract', 'retention' => 'until_erased', 'person' => array('email', 'text')),
         'ws_events' => array('categories' => array('identity'), 'subjects' => array('customer'),
             'purpose' => 'Customer visits on the Work Calendar', 'ground' => 'legitimate_interest', 'retention' => 'until_erased', 'person' => $contact),

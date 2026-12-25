@@ -20,6 +20,7 @@ if (PHP_SAPI !== 'cli') {
 
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
 define('ENCRYPTION_KEY', 'a key of the test');
+define('PG_VAT_ID_ERASED', '*erased*');
 
 $pdo = new PDO('sqlite::memory:');
 $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);

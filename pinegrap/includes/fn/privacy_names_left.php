@@ -419,11 +419,15 @@ function pg_privacy_names_left_html(array $left, array $scope, $role, array $not
 
     $said = array_merge($said, $notes);
 
+    // Before it runs also what cannot be shown any more afterwards.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_vat_ids.php');
+    $unshown = $done ? '' : pg_privacy_vat_unshown_html($scope);
+
     if (!$said) {
-        return '';
+        return $unshown;
     }
 
-    return ($rows === '' ? '' : '
+    return $unshown . ($rows === '' ? '' : '
                 <div class="table-responsive">
                     <table class="table table-hover mb-0 pg-card-table pg-card-table-fit">
                         <thead>

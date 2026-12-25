@@ -1047,7 +1047,11 @@ function pg_privacy_erase_tables()
         )),
         'order_returns' => array('find' => array('order_id' => 'order_ids'), 'action' => 'anonymise', 'fields' => array(
             'customer_note' => '',
+            'decision_note' => '',
             'requested_by'  => 0,
+        )),
+        'order_refunds' => array('find' => array('order_id' => 'order_ids'), 'action' => 'anonymise', 'fields' => array(
+            'notes' => '',
         )),
         // A label's document holds the recipient's address: the files go
         // (_pg_privacy_erase_apply_shipment_labels()), the rows stay with
@@ -1123,6 +1127,22 @@ function pg_privacy_erase_tables()
         )),
         'erp_reconciliation_log' => array('find' => array('id' => 'reconciliation_letter_ids'), 'action' => 'anonymise', 'fields' => array(
             'sent_to' => '{token}',
+        )),
+        // The number of a confirmed EU VAT id goes in every case, with its
+        // copies (includes/fn/privacy_vat_ids.php).
+        'order_vat_ids' => array('table' => 'orders', 'find' => array('id' => 'order_ids'), 'where' => "((vat_id NOT IN ('', '" . PG_VAT_ID_ERASED . "')) OR (vat_request_id <> ''))", 'action' => 'anonymise', 'categories' => array('order_payment'), 'fields' => array(
+            'vat_id'         => PG_VAT_ID_ERASED,
+            'vat_request_id' => '',
+        )),
+        'subscription_vat_checks' => array('table' => 'subscription_events', 'find' => array('id' => 'vat_check_ids'), 'action' => 'anonymise', 'categories' => array('order_payment'), 'fields' => array(
+            'detail' => PG_VAT_ID_ERASED,
+        )),
+        'invoice_vat_notes' => array('table' => 'erp_invoices', 'find' => array('id' => 'vat_note_ids'), 'action' => 'anonymise', 'categories' => array('order_payment'), 'fields' => array(
+            'notes' => '',
+        )),
+        // An order line of anybody that names the person as its watcher.
+        'order_line_watchers' => array('table' => 'order_items', 'find' => array('id' => 'line_watcher_ids'), 'action' => 'anonymise', 'categories' => array('contact'), 'fields' => array(
+            'add_watcher' => '',
         )),
         // The events about them an application or a chat service has not been
         // sent yet go out without them (includes/fn/privacy_webhook_queue.php).
@@ -1250,6 +1270,7 @@ function pg_privacy_erase_tables()
         'ws_approval_guests' => array('find' => array('email' => 'emails'), 'action' => 'anonymise', 'fields' => array(
             'name'          => '',
             'email'         => '{token}',
+            'note'          => '',
             'decided_ip'    => '',
             'decided_agent' => '',
         )),
@@ -1465,6 +1486,8 @@ function pg_privacy_erase_tables()
             'card_number'              => '',
             'expiration_month'         => '',
             'expiration_year'          => '',
+            'cancellation_reason'      => '',
+            'po_number'                => '',
             'card_verification_number' => '',
             'custom_field_1'           => '',
             'custom_field_2'           => '',
@@ -1611,6 +1634,7 @@ function pg_privacy_erase_labels()
         'ship_tos'                     => lang('Shipping addresses'),
         'order_documents'              => lang('Accepted documents'),
         'order_returns'                => lang('Returns'),
+        'order_refunds'                => lang('Refunds'),
         'shipment_labels'              => lang('Shipping labels'),
         'ad_conversion_events'         => lang('Ad service events'),
         'gift_cards'                   => lang('Gift cards'),
@@ -1625,6 +1649,10 @@ function pg_privacy_erase_labels()
         'import_files'                 => lang('Uploaded files of finished imports'),
         'key_code_notes'               => lang('Notes of key codes'),
         'erp_reconciliation_log'       => lang('Addresses reconciliation letters were sent to'),
+        'order_vat_ids'                => lang('EU VAT ids of orders'),
+        'subscription_vat_checks'      => lang('VAT id checks of subscriptions'),
+        'invoice_vat_notes'            => lang('VAT ids in the notes of invoices'),
+        'order_line_watchers'          => lang('Watchers named on order lines'),
         'webhook_queue'                => lang('Events waiting to be sent to applications'),
         'erp_audit_log'                => lang('ERP audit trail'),
         'erp_bank_ledger'              => lang('Account movements described by a bank line'),
@@ -2799,7 +2827,7 @@ function pg_privacy_erase_audit_fields()
         ),
         // With the order's own columns, the product form answers corrected on
         // View Order (pg_order_line_answers_audit()).
-        'order'        => $tables['orders']['fields'] + array('line_answers' => ''),
+        'order'        => $tables['orders']['fields'] + $tables['order_vat_ids']['fields'] + array('line_answers' => ''),
         'order_return' => $tables['order_returns']['fields'],
         'contact'      => array(
             'salutation'         => '',
@@ -3115,6 +3143,10 @@ function pg_privacy_erase(array $input, array $operator, $apply = false, $let_th
     $scope = pg_privacy_import_scope($scope);
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_sent_copies.php');
     $scope = pg_privacy_sent_copies_scope($scope);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_order_texts.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_vat_ids.php');
+    $scope = pg_privacy_vat_scope($scope);
+    $scope['line_watcher_ids'] = pg_privacy_line_watcher_ids(array_merge(pg_email_spellings($scope['plain_emails']), $scope['usernames']));
 
     // So is what the flows hold of them.
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_flows.php');
@@ -3599,6 +3631,13 @@ function _pg_privacy_erase_apply_orders($where, array $fields, array $scope, $na
 {
     foreach (array_chunk((array) db_values("SELECT id FROM orders WHERE " . $where), 500) as $chunk) {
         db("UPDATE notifications SET user = '' WHERE (action = 'new_order') AND " . _pg_privacy_export_in('order_id', array_map('strval', $chunk)));
+    }
+
+    // The software's own sentence on an unpaid transfer stays.
+    if (isset($fields['cancellation_reason'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_order_texts.php');
+        db("UPDATE orders SET cancellation_reason = '' WHERE (" . $where . ") AND " . pg_privacy_reason_goes());
+        unset($fields['cancellation_reason']);
     }
 
     _pg_privacy_erase_write('orders', $where, $fields, $name);
