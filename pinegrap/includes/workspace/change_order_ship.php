@@ -6,7 +6,7 @@
  * "Mark as shipped" for one shipping address of an order, proposed on a card
  * and written as View Order's button writes it (pg_order_ship_mark_read(),
  * pg_order_ship_mark_request(), update_order()): every line of the address
- * shipped in full, the ship date, and the tracking numbers with a carrier
+ * shipped in full, less what a pack closed short left out, the ship date, and the tracking numbers with a carrier
  * for each. update_order() mails the customer where the shop does on
  * shipping, so the action is tier 3 (agent_tiers.php) and its card says so.
  *
@@ -299,7 +299,9 @@ function ws_order_ship_fill($record, $list)
 /**
  * Why the ship action cannot be proposed or applied now, or '': its own
  * rules, then View Order's (the address still has a line to ship and the
- * order has no tracking number yet), read again.
+ * order has no tracking number yet), read again. The rest of a pack closed
+ * short is left to that screen: a card proposed for its box and applied after
+ * the box was marked would mail the customer about it twice.
  *
  * @param array $record the order
  * @param array $values address_id, parcels, ship_date
@@ -318,7 +320,7 @@ function ws_order_ship_check($record, $values)
 
     $mark = pg_order_ship_mark_read((int) $record['id'], ws_order_ship_address_id($values, $addresses));
 
-    if (!is_array($mark) || !$mark['offered']) {
+    if (!is_array($mark) || !$mark['offered'] || $mark['rest']) {
         return lang('This shipment can no longer be marked shipped.');
     }
 

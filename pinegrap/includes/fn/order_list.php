@@ -1208,7 +1208,7 @@ function pg_order_list_delivered_sql($start, $stop)
  */
 function pg_order_list_no_ship_date_sql($shipping_status, $status_ready = null, $refunds_known = null)
 {
-    $sent = '(' . pg_order_line_shipped_units_sql($status_ready) . ' > 0)';
+    $sent = '(' . pg_order_line_shipped_units_sql($status_ready, $refunds_known) . ' > 0)';
     $waits = '(' . pg_order_item_units_to_send_sql($status_ready, $refunds_known) . ' > 0)';
 
     if ($shipping_status === 'unshipped') {
@@ -1480,18 +1480,57 @@ function pg_order_list_quick_state_sql($status_ready, $left, $gone, $end = 'deli
 /**
  * What pg_units_to_send() calls sent, in SQL over the order_items row of the
  * query, for the Shipping Report: the shipped quantity where one was typed,
- * else the whole line once its address has a parcel that left.
+ * else the whole line once its address has a parcel that left, less the units
+ * refunded before it did.
  *
- * @param bool|null $status_ready the parcel columns exist; null asks the schema
+ * @param bool|null $status_ready  the parcel columns exist; null asks the schema
+ * @param bool|null $refunds_known the refunds' notes and the returns can be
+ *                                 read; null asks the schema, false counts the
+ *                                 whole line
  * @return string
  */
-function pg_order_line_shipped_units_sql($status_ready = null)
+function pg_order_line_shipped_units_sql($status_ready = null, $refunds_known = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
 
+    $stayed = pg_order_line_stayed_units_sql($status_ready, $refunds_known);
+
     return "(CASE WHEN order_items.show_shipped_quantity = 0 AND order_items.shipped_quantity = 0 AND EXISTS (SELECT 1 FROM shipping_tracking_numbers AS sent_parcel"
         . " WHERE sent_parcel.order_id = order_items.order_id AND sent_parcel.ship_to_id = order_items.ship_to_id AND " . pg_shipment_left_shop_sql('sent_parcel', $status_ready) . ")"
-        . " THEN order_items.quantity ELSE order_items.shipped_quantity END)";
+        . " THEN order_items.quantity" . (($stayed === '0') ? '' : ' - ' . $stayed) . " ELSE order_items.shipped_quantity END)";
+}
+
+/**
+ * The units of the order_items row of the query refunded before the first
+ * parcel of its address left, as pg_units_to_send() takes them off a line
+ * that has only a tracking number.
+ *
+ * @param bool|null $status_ready  as for pg_order_line_shipped_units_sql()
+ * @param bool|null $refunds_known
+ * @return string '0' when it cannot be read
+ */
+function pg_order_line_stayed_units_sql($status_ready = null, $refunds_known = null)
+{
+    $asks = ($refunds_known === null);
+
+    if (!(($status_ready === null) ? pg_shipment_rows_ready() : $status_ready)
+        || !($asks ? pg_schema_has('order_refunds', 'notes') : $refunds_known)) {
+        return '0';
+    }
+
+    $first_left = "(SELECT MIN(" . pg_shipment_left_time_sql('first_parcel') . ") FROM shipping_tracking_numbers AS first_parcel"
+        . " WHERE first_parcel.order_id = order_items.order_id AND first_parcel.ship_to_id = order_items.ship_to_id AND " . pg_shipment_left_shop_sql('first_parcel', $status_ready) . ")";
+    $before = str_replace("r.notes LIKE '%lines:%'", "r.notes LIKE '%lines:%' AND UNIX_TIMESTAMP(r.created_at) < " . $first_left, pg_order_line_refunded_sql('order_items'));
+
+    $returns = $asks ? pg_returns_ready() : true;
+    $returned = $returns ? pg_order_line_returned_sql('order_items') : '0';
+    $recorded = ($returns && (!$asks || pg_schema_has('order_returns', 'refund_amount')))
+        ? str_replace('rt.refunded_at > 0', 'rt.refunded_at > 0 AND rt.refund_amount = 0', $returned)
+        : '0';
+
+    return "(CASE WHEN " . $before . " <= " . $recorded . " OR order_items.quantity <= " . $returned . " THEN 0"
+        . " WHEN " . $before . " - " . $recorded . " < order_items.quantity - " . $returned . " THEN " . $before . " - " . $recorded
+        . " ELSE order_items.quantity - " . $returned . " END)";
 }
 
 /**
@@ -1506,7 +1545,9 @@ function pg_order_line_shipped_units_sql($status_ready = null)
  */
 function pg_order_line_units_to_send_sql($status_ready = null, $refunds_known = null)
 {
-    $sent = str_replace('order_items.', 'l.', pg_order_line_shipped_units_sql($status_ready));
+    // A line with only a tracking number has nothing left to send, whatever
+    // was refunded: the refunds need not be read for it.
+    $sent = str_replace('order_items.', 'l.', pg_order_line_shipped_units_sql($status_ready, false));
     $notes_known = ($refunds_known === null) ? pg_schema_has('order_refunds', 'notes') : (bool) $refunds_known;
     $returns_known = ($refunds_known === null) ? pg_returns_ready() : (bool) $refunds_known;
 

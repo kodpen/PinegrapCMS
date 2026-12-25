@@ -23,6 +23,6 @@ module: order_ship_mark
 - "Mark Shipped Selected" (`view_orders.php`): ready keeps the question that promises the e-mail; none says the order(s) are marked and the warning, with the "Set it up" link (`data-confirm-link-href`/`-text`, `pgConfirm()`'s `link`); flow says neither.
 
 ## Why `flow` says nothing?
-- The flow's own conditions decide whether this customer is mailed, so the screen neither promises nor warns. A paused or deleted flow mails nobody: `none`, and the warning is back (`new-site-shipping-mail-flow.md`).
+- The flow's own conditions decide whether this customer is mailed, so the screen neither promises nor warns. A paused/deleted flow is `none` (`new-site-shipping-mail-flow.md`).
 
-Test: `tests/order_ship_mark_test.php`.
+Short pack: `left-the-shop-counted-once.md`. Test: `tests/order_ship_mark_test.php`.

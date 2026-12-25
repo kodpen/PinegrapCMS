@@ -152,7 +152,7 @@ function test_order_ship_mark_is_checked_and_written_under_one_lock()
 
 	foreach (array(
 		'/view_order.php' => array("get_field_value('submit_mark_shipped') !== ''", 'pg_order_ship_mark_read(', 'update_order(array('),
-		'/edit_orders.php' => array("case 'mark_shipped':", 'SELECT id, order_number, status FROM orders', 'update_order(array('),
+		'/edit_orders.php' => array("case 'mark_shipped':", 'SELECT id, order_number, status, last_modified_timestamp FROM orders', 'update_order(array('),
 		'/includes/workspace/change_order_ship.php' => array('function ws_order_ship_write(', 'ws_order_ship_check(', 'update_order(array('),
 	) as $file => $marks) {
 		$source = file_get_contents(PG_FUNCTIONS_DIR . $file);
