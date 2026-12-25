@@ -1652,6 +1652,7 @@
     "Money refunded": "Ücret iade edildi",
     "Money stays local": "Para yerelde kalır",
     "Money the account holds that no invoice has taken (a sentence)": "Hesapta duran ve hiçbir faturaya tahsis edilmemiş para (cümle)",
+    "Money was already taken from the gift card {var:1}, so it cannot be refunded. Leave it out of the refund.": "{var:1} numaralı hediye kartından harcama yapılmış, bu yüzden bedeli iade edilemez. Bu kartı iadenin dışında bırakın.",
     "Mongolia": "Moğolistan",
     "Mongolian Tugrik": "Moğolistan Tugriki",
     "Monitor": "İzle",

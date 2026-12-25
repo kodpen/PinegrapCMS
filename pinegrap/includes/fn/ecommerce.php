@@ -16015,7 +16015,14 @@ function pg_order_restore_gift_cards($order_id, $order_number, $cancelled_at)
            AND expiration_date = '" . e($expired_on) . "'"
     );
 
+    // A card whose line was refunded stays stopped.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_rights.php');
+    $refunded_gift_cards = $expired_gift_cards ? pg_order_refund_cards_stopped_ids($order_id) : array();
+
     foreach ((array) $expired_gift_cards as $expired_gift_card) {
+        if (in_array((int) $expired_gift_card['id'], $refunded_gift_cards, true)) {
+            continue;
+        }
         $expiration_before = pg_gift_card_expiration_before_cancel($expired_gift_card['notes'], $order_number);
         if ($expiration_before === null) {
             continue;

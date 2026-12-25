@@ -24,6 +24,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/refund_money_elsewhere.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_mail.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_mail_address.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/payment_earlier.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_rights.php');
 
 /** Seconds a refund that got no clear answer holds back the next one. */
 if (!defined('PG_ORDER_REFUND_UNCLEAR_WAIT')) {
@@ -128,12 +129,13 @@ function pg_order_refund_closed(array $order)
  * @return array ok, code, field ('amount', 'lines' or ''), error (plain
  *               text); then order (the row), cents, remaining (what is left
  *               before it), driver, elsewhere, by_lines
- *               (erp_order_refund_amount() or null), source
+ *               (erp_order_refund_amount() or null), source, cards (the gift
+ *               cards the lines take along, pg_order_refund_cards())
  */
 function pg_order_refund_plan($order_id, array $ask)
 {
     $plan = array('ok' => false, 'code' => '', 'field' => '', 'error' => '', 'order' => null, 'cents' => 0, 'remaining' => 0,
-        'driver' => '', 'elsewhere' => array('amount' => 0, 'currency' => '', 'invoices' => array()), 'by_lines' => null, 'source' => null);
+        'driver' => '', 'elsewhere' => array('amount' => 0, 'currency' => '', 'invoices' => array()), 'by_lines' => null, 'source' => null, 'cards' => array());
     $refuse = function ($code, $error, $field = '') use (&$plan) {
         return array('code' => $code, 'error' => (string) $error, 'field' => $field) + $plan;
     };
@@ -182,6 +184,16 @@ function pg_order_refund_plan($order_id, array $ask)
         if ($plan['by_lines']['error'] !== '') {
             return $refuse('lines_refused', $plan['by_lines']['error'], 'lines');
         }
+
+        // The gift cards these lines sold stop with the refund; one that
+        // was used keeps its line from being refunded.
+        $cards = pg_order_refund_cards((int) $order_id, pg_credit_points_erp_quantities((int) $order_id, $plan['source'], (array) $plan['by_lines']['quantities']));
+
+        if ($cards['used'] !== null) {
+            return $refuse('gift_card_spent', pg_order_refund_card_used_text($cards['used']), 'lines');
+        }
+
+        $plan['cards'] = $cards['stop'];
 
         // A part paid another way (a gift card) is not on the card to give
         // back; the card refund stops at what is left on it.
@@ -257,9 +269,19 @@ function pg_order_refund_send($order_id, array $ask, $log_user = '')
     }
 
     try {
-        $plan = pg_order_refund_plan($order_id, $ask) + $none;
+        $make = function () use ($order_id, $ask, $none) {
+            return pg_order_refund_plan($order_id, $ask) + $none;
+        };
+        $send = function (array $plan) use ($log_user) {
+            return pg_order_refund_send_locked($plan, $log_user);
+        };
+        $plan = $make();
 
-        return $plan['ok'] ? pg_order_refund_send_locked($plan, $log_user) : $plan;
+        if (!$plan['ok']) {
+            return $plan;
+        }
+
+        return $plan['cards'] ? pg_order_refund_cards_send($plan, $make, $send) : $send($plan);
     } finally {
         pg_payment_refund_locks_release(array($lock));
     }
@@ -315,7 +337,7 @@ function pg_order_refund_send_locked(array $plan, $log_user)
         $quantities = (array) $plan['by_lines']['quantities'];
         $points_lines = pg_credit_points_erp_quantities($order_id, $plan['source'], $quantities);
         $points = pg_credit_points_lines_refunded($order_id, $points_lines);
-        $note = trim(pg_credit_points_marker($points['total']) . ' '
+        $note = trim(trim(pg_credit_points_marker($points['total']) . ' ' . pg_order_refund_cards_marker($plan['cards'] ?? array())) . ' '
             . ((($plan['source']['source'] ?? '') === 'order')
                 ? erp_order_refund_lines_note($quantities)
                 : trim(erp_order_refund_lines_note($quantities, (int) $plan['source']['invoice_id']) . ' ' . pg_credit_points_lines_marker($points_lines))));
@@ -329,6 +351,11 @@ function pg_order_refund_send_locked(array $plan, $log_user)
     // makes the cancellation that may follow free only the rest; an amount
     // without lines names no line and frees nothing.
     pg_event_tickets_return_refunded($order_id, $points_lines);
+
+    // And so do the folder access and the membership days they gave, and the
+    // gift cards they sold.
+    pg_order_refund_rights_back($order_id, $points_lines);
+    pg_order_refund_cards_stopped($plan['order'], $plan['cards'] ?? array(), $log_user);
 
     // A referral's reward, when what is left of the order no longer counts;
     // read after the refund row above, so it is counted.

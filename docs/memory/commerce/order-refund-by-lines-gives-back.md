@@ -1,6 +1,7 @@
 ---
 name: order-refund-by-lines-gives-back
 description: What View Order's refund by lines takes back, as a return's refund does: folder access, membership days, gift cards of the lines; the refusal for a used card, the box's lines, what is noted
+module: order_refund_rights
 ---
 
 ## What goes back with the money of a line?

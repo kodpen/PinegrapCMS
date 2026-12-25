@@ -6479,12 +6479,9 @@ function pg_return_refund($return_id, $options, $user_id = 0)
         pg_booking_deposit_order_refunded($return['order_id']);
     }
 
-    // And the folder access those lines granted.
-    pg_order_folder_access_lines_refunded($return['order_id'], $returned_quantities);
-
-    // And the membership days they sold.
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_membership_back.php');
-    pg_order_membership_take_back($return['order_id'], $returned_quantities);
+    // And the folder access and the membership days those lines gave.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_refund_rights.php');
+    pg_order_refund_rights_back($return['order_id'], $returned_quantities, array('id' => (int) $return['id'], 'amount' => (int) $amount));
 
     // The returned units' event tickets become void and their places come
     // back; a return reopened later does not give them back.

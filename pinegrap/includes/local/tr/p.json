@@ -3231,6 +3231,7 @@
     "Private events": "Özel etkinlikler",
     "Private folder": "Özel klasör",
     "Private folder access granted by order #{var:1} given again.": "#{var:1} numaralı siparişin verdiği özel klasör erişimi yeniden verildi.",
+    "Private folder access granted by order #{var:1} taken back for the refunded lines.": "#{var:1} numaralı siparişin verdiği özel klasör erişimi, iade edilen satırlar için geri alındı.",
     "Private folder access granted by order #{var:1} taken back for the refunded return.": "#{var:1} numaralı siparişin verdiği özel klasör erişimi, iadesi ödenen ürünler için geri alındı.",
     "Private folder access granted by order #{var:1} taken back.": "#{var:1} numaralı siparişin verdiği özel klasör erişimi geri alındı.",
     "Private folders sold as courses: their lessons, who is learning and who has completed.": "Kurs olarak satılan özel klasörler: dersleri, kimlerin öğrendiği ve kimlerin bitirdiği.",
