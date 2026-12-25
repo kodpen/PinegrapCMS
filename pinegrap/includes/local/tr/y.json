@@ -495,6 +495,7 @@
     "You do not have to schedule every one of them separately. Turn on \"Run Cron Jobs Automatically\" in the Cron Jobs card and the general job runs the ones you select, one per run - then the general job is the only one that needs a scheduled task of its own.": "Hepsini ayrı ayrı zamanlamak zorunda değilsiniz. Cron işleri kartındaki \"Cron İşlerini Otomatik Yürüt\" ayarını açarsanız genel görev seçtiklerinizi her çalışmada bir tane olmak üzere yürütür; o zaman yalnızca genel görevin kendi zamanlanmış görevine ihtiyacı olur.",
     "You do not need the newsletter for that: replies to the topics you follow, your own included, come to you by e-mail at once.": "Bunun için bültene ihtiyacınız yok: kendi konularınız dahil, takip ettiğiniz konulara gelen yanıtlar size hemen e-postayla gelir.",
     "You do not need to order again.": "Yeniden sipariş vermeniz gerekmiyor.",
+    "You do not need to send anything back. The refund is made without the goods.": "Hiçbir şeyi geri göndermeniz gerekmiyor. Ücret iadesi ürünler geri istenmeden yapılır.",
     "You do not read that channel.": "Bu kanalı okumuyorsunuz.",
     "You do not read the linked table, so its columns cannot be shown.": "Bağlı tabloyu okumuyorsunuz, bu yüzden sütunları gösterilemez.",
     "You do not read the linked table, so you cannot choose its row.": "Bağlı tabloyu okuyamıyorsunuz, bu yüzden satırını seçemezsiniz.",

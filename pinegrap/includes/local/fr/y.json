@@ -491,6 +491,7 @@
     "You do not have to schedule every one of them separately. Turn on \"Run Cron Jobs Automatically\" in the Cron Jobs card and the general job runs the ones you select, one per run - then the general job is the only one that needs a scheduled task of its own.": "Inutile de planifier chacune d’elles séparément. Activez « Exécuter automatiquement les tâches cron » dans la carte Tâches cron et la tâche générale exécute celles que vous sélectionnez, une par exécution ; seule la tâche générale a alors besoin de sa propre tâche planifiée.",
     "You do not need the newsletter for that: replies to the topics you follow, your own included, come to you by e-mail at once.": "Pas besoin de la newsletter pour cela : les réponses aux sujets que vous suivez, les vôtres compris, vous arrivent aussitôt par e-mail.",
     "You do not need to order again.": "Vous n’avez pas besoin de commander à nouveau.",
+    "You do not need to send anything back. The refund is made without the goods.": "Vous n'avez rien à renvoyer. Le remboursement se fait sans les marchandises.",
     "You do not read that channel.": "Vous ne lisez pas ce canal.",
     "You do not read the linked table, so its columns cannot be shown.": "Vous ne lisez pas le tableau lié ; ses colonnes ne peuvent donc pas être affichées.",
     "You do not read the linked table, so you cannot choose its row.": "Vous ne lisez pas le tableau lié ; vous ne pouvez donc pas choisir sa ligne.",

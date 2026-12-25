@@ -184,7 +184,8 @@ function pg_return_status_label($status)
  * received, or from a return closed before anybody said so, as far as its
  * row allows it (pg_return_can_give_back()). A parcel that arrives after its
  * return was closed takes the return up again, as received
- * (pg_return_can_take_up()). The customer may only withdraw a request nobody
+ * (pg_return_can_take_up()). An approved return goes straight to refunded only
+ * when its goods are not wanted back (pg_return_can_refund()). The customer may only withdraw a request nobody
  * has answered yet and say the parcel is on its way.
  *
  * @param string $by 'customer', or anything else for staff
@@ -201,7 +202,7 @@ function pg_return_moves($by = 'staff')
 
     return array(
         'requested' => array('approved', 'rejected', 'closed'),
-        'approved'  => array('shipped', 'received', 'closed'),
+        'approved'  => array('shipped', 'received', 'refunded', 'closed'),
         'shipped'   => array('received', 'closed'),
         'received'  => array('refunded', 'closed', 'given_back'),
         'refunded'  => array('closed'),
@@ -269,6 +270,16 @@ function pg_return_can_take_up($return)
 }
 
 /**
+ * Why the money of a return cannot go back yet (pg_return_can_refund()).
+ *
+ * @return string
+ */
+function pg_return_not_refundable_text()
+{
+    return lang('Only a return whose goods are back, or one approved without the goods, can be refunded.');
+}
+
+/**
  * Why a return cannot be taken up (pg_return_can_take_up()).
  *
  * @return string
@@ -276,6 +287,151 @@ function pg_return_can_take_up($return)
 function pg_return_take_up_text()
 {
     return lang('Only a closed return whose parcel was on its way and has not arrived can be changed this way.');
+}
+
+/**
+ * The lines of the audit trail that say that the goods of a return are not
+ * wanted back, as a condition over audit_log. Pure.
+ *
+ * @param string $which what entity_id is compared with ('= 12')
+ * @return string
+ */
+function pg_return_goods_waived_sql($which)
+{
+    return "(entity_type = 'order_return') AND (entity_id " . $which . ") AND (after_json LIKE '%\"goods\":\"not_wanted\"%')";
+}
+
+/**
+ * When staff said that the goods of these returns are not wanted back
+ * (pg_return_waive_goods()): the line of the audit trail that says so, written
+ * with the move in one transaction. Asked only of approved returns; once the
+ * money went back, the return's own stamps say it (pg_return_without_goods()).
+ *
+ * @param int[] $return_ids
+ * @return array return id => unix time, the ones without such a line left out
+ */
+function pg_return_goods_waived_at($return_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $return_ids))));
+    $out = array();
+
+    if (!$ids || !pg_audit_ready()) {
+        return $out;
+    }
+
+    foreach (db_items("SELECT entity_id, MAX(created_at) AS waived_at
+        FROM audit_log
+        WHERE " . pg_return_goods_waived_sql('IN (' . implode(',', $ids) . ')') . "
+        GROUP BY entity_id") as $row) {
+        $out[(int) $row['entity_id']] = (int) $row['waived_at'];
+    }
+
+    return $out;
+}
+
+/**
+ * Rows of order_returns with goods_waived_at on each (0 for none), read in one
+ * query for the approved ones.
+ *
+ * @param array $rows
+ * @return array the same rows
+ */
+function pg_return_rows_waived($rows)
+{
+    $ids = array();
+
+    foreach ((array) $rows as $row) {
+        if ((string) ($row['status'] ?? '') === 'approved') {
+            $ids[] = (int) ($row['id'] ?? 0);
+        }
+    }
+
+    $waived = $ids ? pg_return_goods_waived_at($ids) : array();
+
+    foreach ((array) $rows as $index => $row) {
+        $rows[$index]['goods_waived_at'] = $waived[(int) ($row['id'] ?? 0)] ?? 0;
+    }
+
+    return $rows;
+}
+
+/**
+ * Is this a return whose goods are not wanted back: approved and staff said
+ * so, or refunded although they never arrived. Goods that arrived all the same
+ * make it a return like any other.
+ *
+ * @param array $return a row of order_returns; goods_waived_at
+ *                      (pg_return_rows_waived()) is read when it is not there
+ * @return bool
+ */
+function pg_return_without_goods($return)
+{
+    if (!is_array($return) || ((int) ($return['received_at'] ?? 0) > 0)) {
+        return false;
+    }
+
+    if ((int) ($return['refunded_at'] ?? 0) > 0) {
+        return true;
+    }
+
+    if ((string) ($return['status'] ?? '') !== 'approved') {
+        return false;
+    }
+
+    if (!array_key_exists('goods_waived_at', $return)) {
+        $return = pg_return_rows_waived(array($return))[0];
+    }
+
+    return (int) $return['goods_waived_at'] > 0;
+}
+
+/**
+ * May the money of this return go back now: its goods are here, or it is
+ * approved and they are not wanted back.
+ *
+ * @param array $return a row of order_returns
+ * @return bool
+ */
+function pg_return_can_refund($return)
+{
+    $status = (string) ($return['status'] ?? '');
+
+    return ($status === 'received') || (($status === 'approved') && pg_return_without_goods($return));
+}
+
+/**
+ * May staff say that the goods of this return are not wanted back: it is still
+ * a request, or approved with nothing sent yet and nobody said so before.
+ *
+ * @param array $return a row of order_returns
+ * @return bool
+ */
+function pg_return_can_waive_goods($return)
+{
+    $status = (string) ($return['status'] ?? '');
+
+    return ($status === 'requested') || (($status === 'approved') && !pg_return_without_goods($return));
+}
+
+/**
+ * Why the goods of a return cannot be waived (pg_return_can_waive_goods()).
+ *
+ * @return string
+ */
+function pg_return_waive_text()
+{
+    return lang('Only a request, or an approved return whose goods were not sent yet, can go on without the goods.');
+}
+
+/**
+ * What a customer reads of a return whose goods are not wanted back: in the
+ * e-mail and on the order page.
+ *
+ * @return string
+ */
+function pg_return_nothing_to_send_text()
+{
+    return lang('You do not need to send anything back. The refund is made without the goods.');
 }
 
 /**
@@ -1494,6 +1650,7 @@ function pg_return_load($return_id)
         return null;
     }
 
+    $return = pg_return_rows_waived(array($return))[0];
     $items = pg_return_items_of(array($return['id']));
     $return['items'] = isset($items[(int) $return['id']]) ? $items[(int) $return['id']] : array();
 
@@ -1518,6 +1675,7 @@ function pg_returns_of_order($order_id)
         return array();
     }
 
+    $returns = pg_return_rows_waived($returns);
     $items = pg_return_items_of(array_map(function ($row) { return (int) $row['id']; }, $returns));
 
     foreach ($returns as $index => $return) {
@@ -1911,8 +2069,8 @@ function pg_return_create($order_id, $ship_to_id, $quantities, $reason, $note, $
  *                             refund_method and unclear); never one of the
  *                             fields above
  * @return array id, order_number, return_id, ship_to_id, status (after the
- *               move), source, reason, items (order_item_id, quantity), then
- *               $extra
+ *               move), source, reason, without_goods (they are not wanted
+ *               back), items (order_item_id, quantity), then $extra
  */
 function pg_return_event_payload($return, $order_number, $extra = array())
 {
@@ -1933,6 +2091,7 @@ function pg_return_event_payload($return, $order_number, $extra = array())
         'status'       => (string) $return['status'],
         'source'       => (string) $return['source'],
         'reason'       => (string) $return['reason'],
+        'without_goods' => pg_return_without_goods($return),
         'items'        => $items,
     );
 
@@ -2025,6 +2184,15 @@ function pg_return_move($return_id, $to, $options = array())
         return $refuse(lang('Only goods that were received and not refunded can go back to the customer.'));
     }
 
+    if (($from === 'approved') && ($to === 'refunded') && !pg_return_can_refund($return)) {
+        return $refuse(pg_return_not_refundable_text());
+    }
+
+    // A page opened before staff said so may still offer it.
+    if (($to === 'shipped') && pg_return_without_goods($return)) {
+        return $refuse(lang('Nothing has to be sent back for this return.'));
+    }
+
     $taken_up = ($from === 'closed') && ($to === 'received');
 
     if ($taken_up && !pg_return_can_take_up($return)) {
@@ -2060,7 +2228,9 @@ function pg_return_move($return_id, $to, $options = array())
     }
 
     db("UPDATE order_returns SET " . implode(', ', $set) . pg_return_touch_sql() . "
-        WHERE (id = '" . (int) $return['id'] . "') AND (status = '" . e($from) . "')" . ($taken_up ? " AND (shipped_at > 0)" : ""));
+        WHERE (id = '" . (int) $return['id'] . "') AND (status = '" . e($from) . "')" . ($taken_up ? " AND (shipped_at > 0)" : "")
+        // The customer's move takes no lock: asked again on the row itself.
+        . ((($to === 'shipped') && pg_audit_ready()) ? " AND NOT EXISTS (SELECT 1 FROM audit_log WHERE " . pg_return_goods_waived_sql("= '" . (int) $return['id'] . "'") . ")" : ""));
 
     if ((int) mysqli_affected_rows(db::$con) !== 1) {
         return $refuse(lang('The return was changed in the meantime. Open it again.'));
@@ -2206,8 +2376,10 @@ function pg_return_present($return, $enabled, $format_date)
     $carrier = pg_return_carrier_label((string) $return['carrier']);
 
     // The refund is due once the goods are on their way back, until it is paid.
-    $refund = in_array($status, array('shipped', 'received'), true)
-        ? pg_return_refund_deadline($day($return['shipped_at']), $day($return['received_at']))
+    // One without the goods waits for nothing but the money.
+    $waived = ($status === 'approved') && pg_return_without_goods($return);
+    $refund = (in_array($status, array('shipped', 'received'), true) || $waived)
+        ? pg_return_refund_deadline($day($return['shipped_at']), $day($waived ? ($return['goods_waived_at'] ?? 0) : $return['received_at']))
         : '';
 
     $lines = array();
@@ -2233,12 +2405,14 @@ function pg_return_present($return, $enabled, $format_date)
         'reason_label'    => isset($reasons[(string) $return['reason']]) ? $reasons[(string) $return['reason']] : '',
         'customer_note'   => (string) $return['customer_note'],
         'decision_note'   => (string) $return['decision_note'],
-        'carrier'         => $carrier,
-        'carrier_code'    => (string) $return['carrier_code'],
+        // How to send the goods is told only while they are wanted.
+        'without_goods'   => $waived,
+        'carrier'         => $waived ? '' : $carrier,
+        'carrier_code'    => $waived ? '' : (string) $return['carrier_code'],
         'tracking_number' => (string) $return['tracking_number'],
         'refund_deadline' => ($refund !== '') ? $format($refund) : '',
         'can_withdraw'    => $enabled && pg_return_can_move($status, 'closed', 'customer'),
-        'can_mark_sent'   => $enabled && pg_return_can_move($status, 'shipped', 'customer'),
+        'can_mark_sent'   => $enabled && !$waived && pg_return_can_move($status, 'shipped', 'customer'),
         'label_url'       => '',
     );
 }
@@ -2308,13 +2482,13 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
         $shown = pg_return_present($return, $enabled, $format);
 
         // Read once, and only for a return without a code.
-        if (($shown['status'] === 'approved') && pg_return_needs_address($shown['carrier_code'])) {
+        if (($shown['status'] === 'approved') && !$shown['without_goods'] && pg_return_needs_address($shown['carrier_code'])) {
             $send_address = ($send_address === null) ? pg_return_send_address() : $send_address;
             $shown['send_to'] = $send_address;
         }
 
         // Who pays for sending the goods back, until they are on their way.
-        if (in_array($shown['status'], array('requested', 'approved'), true)) {
+        if (in_array($shown['status'], array('requested', 'approved'), true) && !$shown['without_goods']) {
             $state = pg_return_delivery_state($order_id, $return['ship_to_id']);
             $shipping = pg_return_shipping_of($return, $state ? $state['window'] : null);
             $shown['shipping'] = pg_return_shipping_text($shipping['payer'], $shipping['carrier']);
@@ -2326,7 +2500,7 @@ function pg_return_customer_view($order_id, $format_date = null, $today = '')
             $shown['refund_deadline'] = '';
         }
 
-        if (pg_shipment_label_customer_offered($shown['status'], in_array($shown['id'], $labelled, true))) {
+        if (!$shown['without_goods'] && pg_shipment_label_customer_offered($shown['status'], in_array($shown['id'], $labelled, true))) {
             $shown['label_url'] = pg_return_label_url($order_id, $shown['id']);
         }
 
@@ -2665,6 +2839,10 @@ function pg_return_approval_note_text()
  */
 function pg_return_how($return)
 {
+    if (!empty($return['without_goods'])) {
+        return array('text' => pg_return_nothing_to_send_text(), 'code' => '');
+    }
+
     $carrier = (string) $return['carrier'];
     $code = (string) $return['carrier_code'];
 
@@ -3272,6 +3450,7 @@ function pg_returns_panel_rows($statuses, $limit = PG_RETURN_PANEL_LIMIT)
         return array();
     }
 
+    $rows = pg_return_rows_waived($rows);
     $items = pg_return_items_of(array_map(function ($row) { return (int) $row['id']; }, $rows));
 
     foreach ($rows as $index => $row) {
@@ -3326,7 +3505,8 @@ function pg_return_time_text($stamp)
 
 /**
  * The refund due date of a return, while it is due: from the moment the
- * goods are on their way back until the money is. A return of an order that
+ * goods are on their way back, or staff said that they are not wanted, until
+ * the money is. A return of an order that
  * is no longer complete or exported is never refunded (its money goes back
  * with the cancellation, pg_return_refund_order_open()), so nothing falls
  * due for it; neither does it for an order that took no money.
@@ -3341,7 +3521,9 @@ function pg_return_time_text($stamp)
  */
 function pg_return_refund_due($return, $order_status = null, $order_money = null)
 {
-    if (!in_array((string) $return['status'], array('shipped', 'received'), true)) {
+    $waived = ((string) $return['status'] === 'approved') && pg_return_without_goods($return);
+
+    if (!$waived && !in_array((string) $return['status'], array('shipped', 'received'), true)) {
         return '';
     }
 
@@ -3355,7 +3537,7 @@ function pg_return_refund_due($return, $order_status = null, $order_money = null
 
     $day = function ($stamp) { return ((int) $stamp > 0) ? date('Y-m-d', (int) $stamp) : ''; };
 
-    return pg_return_refund_deadline($day($return['shipped_at']), $day($return['received_at']));
+    return pg_return_refund_deadline($day($return['shipped_at']), $day($waived ? ($return['goods_waived_at'] ?? 0) : $return['received_at']));
 }
 
 /**
@@ -3510,6 +3692,11 @@ function pg_return_staff_actions($status, $return = null)
 
     if (($status === 'closed') && (!is_array($return) || !pg_return_can_take_up($return))) {
         $left_out[] = 'received';
+    }
+
+    // Nothing is to be sent back; a parcel that comes all the same is received.
+    if (($status === 'approved') && is_array($return) && pg_return_without_goods($return)) {
+        $left_out[] = 'shipped';
     }
 
     return array_values(array_diff(pg_return_next_statuses($status, 'staff'), $left_out));
@@ -3793,18 +3980,133 @@ function pg_return_not_sent($return_id, $options = array())
 }
 
 /**
+ * Says that the goods of a return are not wanted back (they arrived dead or
+ * broken, or are not worth the way): the refund goes on without them
+ * (pg_return_can_refund()). A request is approved by it; a return approved the
+ * usual way before stays approved, as long as nothing was sent. It counts for
+ * every line of the return.
+ *
+ * No status or column keeps it: it is a line of the audit trail, written in
+ * the transaction of the move, so both stand or neither does. Made under the
+ * order's return lock, on the row read there. The customer is told by e-mail
+ * that nothing has to be sent back; only an approval is announced.
+ *
+ * The caller has checked the person's commerce rights.
+ *
+ * @param int   $return_id
+ * @param array $options note (to the customer; left out, an approved return
+ *                       keeps the one it has), status_was, log_user (as
+ *                       pg_return_staff_move() takes them)
+ * @param int   $user_id the person who says so
+ * @return array ok, error, code (not_installed, not_found, order_cancelled,
+ *               busy, changed; '' when ok), return (the row as it is now),
+ *               mailed, mail_error
+ */
+function pg_return_waive_goods($return_id, $options = array(), $user_id = 0)
+{
+    $refuse = function ($error, $code) {
+        return array('ok' => false, 'error' => $error, 'code' => $code, 'return' => null, 'mailed' => false, 'mail_error' => '');
+    };
+
+    if (!pg_returns_ready() || !pg_audit_ready()) {
+        return $refuse(lang('Returns are not installed yet: the database has to be updated first.'), 'not_installed');
+    }
+
+    $return = pg_return_load($return_id);
+
+    if (!$return) {
+        return $refuse(lang('The return could not be found.'), 'not_found');
+    }
+
+    $options = is_array($options) ? $options : array();
+    $order_number = (string) db_value("SELECT order_number FROM orders WHERE id = '" . (int) $return['order_id'] . "'");
+    $vars = array((int) $return['id'], ($order_number !== '') ? $order_number : (string) (int) $return['order_id']);
+    $lock = pg_return_lock_name($return['order_id']);
+
+    // It promises a refund, and one of a cancelled order is never made here.
+    if (!pg_return_refund_order_open((string) db_value("SELECT status FROM orders WHERE id = '" . (int) $return['order_id'] . "'"))) {
+        return $refuse(lang('The order was cancelled: its money goes back with the cancellation, not with the return.'), 'order_cancelled');
+    }
+
+    if ((int) db_value("SELECT GET_LOCK('" . e($lock) . "', 5)") !== 1) {
+        return $refuse(lang('Another return is being saved for this order. Try again in a moment.'), 'busy');
+    }
+
+    // The customer's own moves take no lock: the row is held until the line
+    // stands, so a parcel said to be sent meanwhile is either seen here or
+    // refused there.
+    db("START TRANSACTION");
+    $before = db_item("SELECT * FROM order_returns WHERE id = '" . (int) $return['id'] . "' FOR UPDATE");
+    $approves = is_array($before) && ((string) $before['status'] === 'requested');
+    $error = '';
+
+    if (!is_array($before) || (array_key_exists('status_was', $options) && !pg_return_status_seen($options['status_was'], (string) $before['status']))) {
+        $error = lang('The return was changed in the meantime. Open it again.');
+    } elseif (pg_return_without_goods($before)) {
+        $error = lang('The return was changed in the meantime. Open it again.');
+    } elseif (!pg_return_can_waive_goods($before)) {
+        $error = pg_return_waive_text();
+    } elseif ($approves) {
+        $moved = pg_return_move($return['id'], 'approved', array(
+            'by' => 'staff', 'user_id' => (int) $user_id, 'announce' => false,
+            'note' => $options['note'] ?? '', 'carrier' => '', 'carrier_code' => ''));
+        $error = $moved['error'];
+    } else {
+        db("UPDATE order_returns SET id = id" . (array_key_exists('note', $options)
+                ? ", decision_note = '" . e(pg_return_text($options['note'], PG_RETURN_NOTE_MAX)) . "'" : "") . pg_return_touch_sql() . "
+            WHERE id = '" . (int) $return['id'] . "'");
+    }
+
+    if ($error === '') {
+        $after = db_item("SELECT * FROM order_returns WHERE id = '" . (int) $return['id'] . "'");
+        $written = pg_audit('update', 'order_return', (int) $return['id'],
+            pg_return_audit_fields($before) + array('goods' => 'wanted'), pg_return_audit_fields($after) + array('goods' => 'not_wanted'),
+            lang(array('string' => 'Return {var:1} of order {var:2}', 'vars' => $vars)));
+
+        if (!$written) {
+            $error = lang('The change could not be saved.');
+        }
+    }
+
+    db(($error === '') ? "COMMIT" : "ROLLBACK");
+    db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
+
+    if ($error !== '') {
+        return $refuse($error, 'changed');
+    }
+
+    // The refund falls due from here on, and the daily reminder has to run.
+    pg_return_reminder_job_switch_on();
+    $return = pg_return_load($return['id']);
+
+    if ($approves) {
+        pg_return_announce('order.return.approved', $return);
+    }
+
+    log_activity($approves
+        ? lang(array('string' => 'Return request {var:1} of order {var:2} was approved without the goods: nothing is to be sent back.', 'vars' => $vars))
+        : lang(array('string' => 'The goods of return request {var:1} of order {var:2} are no longer wanted back.', 'vars' => $vars)),
+        isset($options['log_user']) ? (string) $options['log_user'] : '');
+
+    pg_mail_last_error('');
+    $mailed = pg_return_send_decision_mail($return['id'], !$approves);
+
+    return array('ok' => true, 'error' => '', 'code' => '', 'return' => $return, 'mailed' => $mailed, 'mail_error' => $mailed ? '' : trim(pg_mail_last_error()));
+}
+
+/**
  * What the audit trail of a return says that its stamps do not: when a
- * return taken up again had been closed and who took it up, and when somebody
- * said that nothing was sent. Pure.
+ * return taken up again had been closed and who took it up, when somebody
+ * said that nothing was sent, and when that the goods are not wanted. Pure.
  *
  * @param array $rows the return's audit_log rows, oldest first: created_at,
  *                    user_id, username, before_json, after_json
- * @return array closed_before, taken_up, not_sent: each at, user_id and
- *               username, or null
+ * @return array closed_before, taken_up, not_sent, waived: each at, user_id
+ *               and username, or null
  */
 function pg_return_timeline_of($rows)
 {
-    $facts = array('closed_before' => null, 'taken_up' => null, 'not_sent' => null);
+    $facts = array('closed_before' => null, 'taken_up' => null, 'not_sent' => null, 'waived' => null);
     $closed = null;
 
     foreach ((array) $rows as $row) {
@@ -3814,6 +4116,10 @@ function pg_return_timeline_of($rows)
 
         if (($after['parcel'] ?? '') === 'not_sent') {
             $facts['not_sent'] = $said;
+        }
+
+        if (($after['goods'] ?? '') === 'not_wanted') {
+            $facts['waived'] = $said;
         }
 
         if ((($before['status'] ?? '') === 'closed') && (($after['status'] ?? '') === 'received')) {
@@ -3888,7 +4194,9 @@ function pg_returns_bulk_approve($return_ids, $user_id = 0)
  *                    for sending them: pg_return_shipping_text()),
  *                    decision_note,
  *                    can_mark_sent (the customer may say on the order page
- *                    that the parcel left), from_name
+ *                    that the parcel left), without_goods (nothing is to be
+ *                    sent back), changed (said after the approval went out),
+ *                    from_name
  * @return string HTML
  */
 function pg_return_decision_mail_body($data)
@@ -3910,10 +4218,12 @@ function pg_return_decision_mail_body($data)
     };
 
     if ($approved) {
-        $title = lang('Your return was approved');
+        $title = !empty($data['changed']) ? lang('Nothing to send back') : lang('Your return was approved');
         $intro = lang(array('string' => 'Your request to return items from order #{var:1} was approved.', 'vars' => array($order_number)));
 
-        if (($carrier !== '') && ($code !== '')) {
+        if (!empty($data['without_goods'])) {
+            $how = h(pg_return_nothing_to_send_text());
+        } elseif (($carrier !== '') && ($code !== '')) {
             $how = h(lang(array('string' => 'Send the parcel with {var:1} and give them this return code:', 'vars' => array($carrier)))) . ' <strong>' . h($code) . '</strong>';
         } elseif ($carrier !== '') {
             $how = h(lang(array('string' => 'Send the parcel with {var:1}.', 'vars' => array($carrier))));
@@ -3923,8 +4233,9 @@ function pg_return_decision_mail_body($data)
             $how = h(lang('You can send the goods back now.'));
         }
 
-        $how .= h(pg_return_address_text($code, $data['send_to'] ?? ''));
-        $shipping = (string) ($data['shipping'] ?? '');
+        // Nobody pays for a way back that is not made.
+        $how .= empty($data['without_goods']) ? h(pg_return_address_text($code, $data['send_to'] ?? '')) : '';
+        $shipping = empty($data['without_goods']) ? (string) ($data['shipping'] ?? '') : '';
         $how .= ($shipping !== '') ? '<br>' . h($shipping) : '';
     } else {
         $title = lang('About your return request');
@@ -3940,7 +4251,7 @@ function pg_return_decision_mail_body($data)
         . (($items !== '') ? '<ul style="margin:0 0 12px;padding-left:20px;">' . $items . '</ul>' : '')
         . (($note !== '') ? $paragraph('<strong>' . h(lang('Note from the shop')) . ':</strong> ' . nl2br(h($note))) : '')
         . (($how !== '') ? '<p style="margin:0 0 12px;padding:12px;background:#eef6fb;border-radius:4px;">' . $how . '</p>' : '')
-        . (($approved && !empty($data['can_mark_sent'])) ? $paragraph(h(lang('Once the parcel is on its way, you can tell us so on your order page.'))) : '')
+        . (($approved && !empty($data['can_mark_sent']) && empty($data['without_goods'])) ? $paragraph(h(lang('Once the parcel is on its way, you can tell us so on your order page.'))) : '')
         . (!$approved ? $paragraph(h(lang('Please contact us if you have any questions.'))) : '')
         . '<p style="margin:16px 0 0;color:#666;font-size:12px;">' . h(isset($data['from_name']) ? (string) $data['from_name'] : '') . '</p>'
         . '</div></body></html>';
@@ -3965,11 +4276,13 @@ function pg_return_mail_can_mark_sent($enabled, $order_user_id)
  * Tells the customer what the shop decided about a request, at
  * pg_order_mail_address(), through the mail queue when the general job runs.
  *
- * @param int $return_id
+ * @param int  $return_id
+ * @param bool $changed   the approval went out before, and the goods are not
+ *                        wanted any more
  * @return bool sent or queued; false when the return is neither approved nor
  *              rejected, there is no address or the site has no sender
  */
-function pg_return_send_decision_mail($return_id)
+function pg_return_send_decision_mail($return_id, $changed = false)
 {
     $context = pg_return_mail_context($return_id);
 
@@ -3989,11 +4302,15 @@ function pg_return_send_decision_mail($return_id)
 
     // Staff or an application may be sending: the mail speaks the customer's
     // language, not theirs.
-    $mail = pg_order_mail_lang($context['language'], function () use ($context, $return, $status, $shipping) {
+    $without_goods = pg_return_without_goods($return);
+    $changed = $changed && $without_goods;
+    $mail = pg_order_mail_lang($context['language'], function () use ($context, $return, $status, $shipping, $without_goods, $changed) {
         return array(
-            'subject' => ($status === 'approved')
+            'subject' => $changed
+                ? lang(array('string' => 'Nothing to send back for order #{var:1}', 'vars' => array($context['order_number'])))
+                : (($status === 'approved')
                 ? lang(array('string' => 'Your return request for order #{var:1} was approved', 'vars' => array($context['order_number'])))
-                : lang(array('string' => 'About your return request for order #{var:1}', 'vars' => array($context['order_number']))),
+                : lang(array('string' => 'About your return request for order #{var:1}', 'vars' => array($context['order_number'])))),
             'body'    => pg_return_decision_mail_body(array(
                 'status'        => $status,
                 'customer'      => $context['customer'],
@@ -4004,6 +4321,8 @@ function pg_return_send_decision_mail($return_id)
                 'send_to'       => pg_return_send_address(),
                 'shipping'      => pg_return_shipping_text($shipping['payer'], $shipping['carrier']),
                 'decision_note' => (string) $return['decision_note'],
+                'without_goods' => $without_goods,
+                'changed'       => $changed,
                 'can_mark_sent' => pg_return_mail_can_mark_sent(pg_returns_customer_enabled(), $context['user_id']),
                 'from_name'     => $context['from_name'],
             )),
@@ -4143,6 +4462,11 @@ function pg_return_create_label($return_id, $user_id = 0)
         return $out;
     }
 
+    if (pg_return_without_goods($before)) {
+        $out['error'] = lang('Nothing has to be sent back for this return.');
+        return $out;
+    }
+
     $label = pg_shipment_label_create_for_return($before, $user_id);
 
     if (!$label['ok']) {
@@ -4241,7 +4565,8 @@ function pg_returns_panel_card_html($rows, $add_url = '')
         $lines .= '<div class="row align-items-center mb-1">
                         <span class="col"><a class="pg-link-secondary" href="view_return.php?id=' . (int) $row['id'] . '">' . h(lang(array('string' => 'Return request #{var:1}', 'vars' => array((int) $row['id'])))) . '</a>'
                         . '<span class="d-block small fg-secondary">' . h(pg_return_time_text($row['requested_at'])) . ' · ' . h(lang(array('string' => '{var:1} item(s)', 'vars' => array($quantity)))) . '</span></span>
-                        <span class="col-auto text-end"><span class="' . h(pg_return_panel_badge_class($status)) . '">' . h(pg_return_status_label($status)) . '</span></span>
+                        <span class="col-auto text-end"><span class="' . h(pg_return_panel_badge_class($status)) . '">' . h(pg_return_status_label($status)) . '</span>'
+                        . (pg_return_without_goods($row) ? '<span class="d-block small fg-secondary">' . h(lang('Without the goods')) . '</span>' : '') . '</span>
                     </div>';
     }
 
@@ -5447,7 +5772,8 @@ function pg_return_commission_line($order_number, $voided, $stopped)
 }
 
 /**
- * Gives the money of a received return back and marks it refunded.
+ * Gives the money of a received return back and marks it refunded, or of an
+ * approved one whose goods are not wanted (pg_return_can_refund()).
  *
  * Through the payment's driver ('driver': the one that took the order's
  * payment, pg_payment_refund_driver()), or as a record of a refund made
@@ -5546,11 +5872,14 @@ function pg_return_refund($return_id, $options, $user_id = 0)
     // money left is read by pg_return_refund_plan() below.
     $return = pg_return_load($return['id']);
 
-    if (!$return || ((string) $return['status'] !== 'received')) {
+    if (!$return || !pg_return_can_refund($return)) {
         $release();
 
-        return $fail(lang('Only a return whose goods are back can be refunded.'), 'not_received');
+        return $fail(pg_return_not_refundable_text(), 'not_received');
     }
+
+    // A refused refund puts the return back where it was.
+    $status_before = (string) $return['status'];
 
     $plan = pg_return_refund_plan($return);
 
@@ -5672,8 +6001,8 @@ function pg_return_refund($return_id, $options, $user_id = 0)
     $kept = pg_schema_has('order_returns', 'refund_method');
     $credit = 0;
 
-    $unmove = function () use ($return) {
-        db("UPDATE order_returns SET status = 'received', refunded_at = 0" . pg_return_touch_sql() . "
+    $unmove = function () use ($return, $status_before) {
+        db("UPDATE order_returns SET status = '" . e($status_before) . "', refunded_at = 0" . pg_return_touch_sql() . "
             WHERE (id = '" . (int) $return['id'] . "') AND (status = 'refunded')");
     };
 
@@ -5765,13 +6094,13 @@ function pg_return_refund($return_id, $options, $user_id = 0)
 
             log_activity($unclear['log'], $log_user);
         } elseif (!$answer['success']) {
-            db("UPDATE order_returns SET status = 'received', refunded_at = 0"
+            db("UPDATE order_returns SET status = '" . e($status_before) . "', refunded_at = 0"
                 . ($kept ? ", refund_amount = 0, refund_method = '', refund_reference = '', refund_unclear = 0" : "") . pg_return_touch_sql() . "
                 WHERE (id = '" . (int) $return['id'] . "') AND (status = 'refunded')");
 
             $release();
 
-            log_activity(pg_return_refund_refused_line($return['id'], $plan['order'], $amount, $plan['driver_label'], ($service_detail !== '') ? $service_detail : (string) $answer['error']), $log_user);
+            log_activity(pg_return_refund_refused_line($return['id'], $plan['order'], $amount, $plan['driver_label'], ($service_detail !== '') ? $service_detail : (string) $answer['error'], $status_before === 'approved'), $log_user);
 
             return $fail(((string) $answer['error'] !== '') ? (string) $answer['error'] : lang('The refund could not be made.'), 'refused');
         } else {
@@ -6083,13 +6412,17 @@ function pg_return_refund_unclear_lines($return_id, $order, $amount, $service, $
  * @param int    $amount  minor units of the order's currency asked back
  * @param string $service the driver's label
  * @param string $message the service's words
+ * @param bool   $without_goods the return is one without the goods, which is
+ *                              approved again
  * @return string
  */
-function pg_return_refund_refused_line($return_id, $order, $amount, $service, $message)
+function pg_return_refund_refused_line($return_id, $order, $amount, $service, $message, $without_goods = false)
 {
-    return lang(array(
-        'string' => 'Return request {var:1} of order {var:2}: {var:4} refused the refund of {var:3} ({var:5}). The return is back to received.',
-        'vars'   => array((int) $return_id, (string) $order['order_number'], pg_return_money_text($amount, $order), (string) $service, ((string) $message !== '') ? (string) $message : lang('no message'))));
+    $vars = array((int) $return_id, (string) $order['order_number'], pg_return_money_text($amount, $order), (string) $service, ((string) $message !== '') ? (string) $message : lang('no message'));
+
+    return $without_goods
+        ? lang(array('string' => 'Return request {var:1} of order {var:2}: {var:4} refused the refund of {var:3} ({var:5}). The return is still approved.', 'vars' => $vars))
+        : lang(array('string' => 'Return request {var:1} of order {var:2}: {var:4} refused the refund of {var:3} ({var:5}). The return is back to received.', 'vars' => $vars));
 }
 
 /**
@@ -6168,7 +6501,8 @@ function pg_return_refund_backfill_values($audit_after, $refund_rows, $return_id
  *
  * @param array $data customer, order_number, lines (name, quantity), amount
  *                    (plain text), by_payment (the money went back the way it
- *                    was paid), from_name
+ *                    was paid), without_goods (nothing was sent back),
+ *                    from_name
  * @return string HTML
  */
 function pg_return_refund_mail_body($data)
@@ -6184,13 +6518,16 @@ function pg_return_refund_mail_body($data)
         return '<p style="margin:0 0 12px;">' . $html . '</p>';
     };
 
+    $vars = array(isset($data['order_number']) ? (string) $data['order_number'] : '', isset($data['amount']) ? (string) $data['amount'] : '');
+    $intro = !empty($data['without_goods'])
+        ? lang(array('string' => 'We refunded {var:2} for these items from order #{var:1}. You do not need to send anything back.', 'vars' => $vars))
+        : lang(array('string' => 'We received the items you returned from order #{var:1} and refunded {var:2}.', 'vars' => $vars));
+
     return '<!doctype html><html><body style="font-family:Arial,Helvetica,sans-serif;font-size:14px;color:#222;background:#f7f7f7;padding:20px;">'
         . '<div style="max-width:560px;margin:0 auto;background:#fff;padding:24px;border-radius:6px;border:1px solid #e5e5e5;">'
         . '<h2 style="margin:0 0 16px;font-size:18px;">' . h(lang('Your refund was made')) . '</h2>'
         . $paragraph(h(lang('Hello')) . (($customer !== '') ? ' ' . h($customer) : '') . ',')
-        . $paragraph(h(lang(array(
-            'string' => 'We received the items you returned from order #{var:1} and refunded {var:2}.',
-            'vars'   => array(isset($data['order_number']) ? (string) $data['order_number'] : '', isset($data['amount']) ? (string) $data['amount'] : '')))))
+        . $paragraph(h($intro))
         . (($items !== '') ? '<ul style="margin:0 0 12px;padding-left:20px;">' . $items . '</ul>' : '')
         . (!empty($data['by_payment']) ? $paragraph(h(lang('The money goes back the way you paid. Your bank may take a few days to show it.'))) : '')
         . ((isset($data['credit']) && ((string) $data['credit'] !== '')) ? $paragraph(h(lang(array(
@@ -6230,6 +6567,7 @@ function pg_return_send_refund_mail($return_id, $amount, $method, $credit = 0)
                 // In the order's currency; the store credit stays in base.
                 'amount'       => pg_return_money_text($amount, $context['currency']),
                 'by_payment'   => ($method === 'driver'),
+                'without_goods' => pg_return_without_goods($context['return']),
                 'credit'       => ($method === 'credit') ? pg_return_money_text($credit) : '',
                 'from_name'    => $context['from_name'],
             )),
@@ -6323,9 +6661,9 @@ function pg_return_remind_refunds($today = '')
         "SELECT order_returns.*, orders.status AS order_status, (orders.total + orders.gift_card_discount) AS order_money
         FROM order_returns
         LEFT JOIN orders ON orders.id = order_returns.order_id
-        WHERE order_returns.status IN ('shipped', 'received')");
+        WHERE order_returns.status IN ('approved', 'shipped', 'received')");
 
-    foreach ($rows as $row) {
+    foreach (pg_return_rows_waived($rows) as $row) {
         $stage = pg_return_reminder_stage(pg_return_refund_due($row, (string) $row['order_status'], $row['order_money']), $today);
         $column = pg_return_reminder_stamp_column($stage);
 

@@ -164,6 +164,8 @@ function erp_api_profit_report_present($report, $limit)
         'goods_lost_parts' => array(
             'returns' => api_money($report['goods_lost']['returns']['amount']),
             'returns_in_cogs' => api_money($report['goods_lost']['returns']['held']),
+            'without_goods' => api_money($report['goods_lost']['not_back']['amount']),
+            'without_goods_in_cogs' => api_money($report['goods_lost']['not_back']['held']),
             'stock_counts' => api_money($report['goods_lost']['counts']['amount']),
             'short_picks' => api_money($report['goods_lost']['picks']['amount']),
         ),
@@ -228,6 +230,8 @@ function erp_api_profit_report_schema()
         'goods_lost_parts' => array(
             'returns' => 'integer',
             'returns_in_cogs' => 'integer',
+            'without_goods' => 'integer',
+            'without_goods_in_cogs' => 'integer',
             'stock_counts' => 'integer',
             'short_picks' => 'integer',
         ),

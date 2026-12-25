@@ -81,6 +81,7 @@ function test_returns_events_payload_shape()
 		'status'       => 'requested',
 		'source'       => 'customer',
 		'reason'       => 'damaged',
+		'without_goods' => false,
 		'items'        => array(
 			array('order_item_id' => 9201, 'quantity' => 2),
 			array('order_item_id' => 9202, 'quantity' => 1),
@@ -100,7 +101,7 @@ function test_returns_events_payload_refunded_extras()
 	pg_assert_same(12500, $payload['amount']);
 	pg_assert_same('driver', $payload['refund_method']);
 	pg_assert_same(true, $payload['unclear']);
-	pg_assert_same(array('id', 'order_number', 'return_id', 'ship_to_id', 'status', 'source', 'reason', 'items', 'amount', 'refund_method', 'unclear'),
+	pg_assert_same(array('id', 'order_number', 'return_id', 'ship_to_id', 'status', 'source', 'reason', 'without_goods', 'items', 'amount', 'refund_method', 'unclear'),
 		array_keys($payload), 'the extras come after the return');
 }
 

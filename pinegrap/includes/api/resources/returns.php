@@ -24,11 +24,14 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 // return to: the buttons of view_return.php but the return label, which may
 // cost money at the carrier and stays on the screen. stock moves no status: it
 // says where the goods of a received return went, or puts that right. Nor does
-// not_sent: a closed return stays closed and gives its goods free.
+// not_sent: a closed return stays closed and gives its goods free. without_goods
+// approves a request, or leaves an approved return approved, and says that its
+// goods are not wanted back.
 function api_return_actions() {
 
 	return array(
 		'approve' => 'approved',
+		'without_goods' => 'without_goods',
 		'reject'  => 'rejected',
 		'ship'    => 'shipped',
 		'receive' => 'received',
@@ -53,6 +56,7 @@ function api_return_action_fields() {
 		'stock'   => array('items'),
 		'close'   => array(),
 		'not_sent' => array(),
+		'without_goods' => array('note'),
 		'give_back' => array(),
 		'refund'  => array('amount', 'method', 'reference', 'confirm_money_elsewhere')
 	);
@@ -274,7 +278,7 @@ function api_returns_list($params) {
 	$limit = (int)$params['limit'];
 
 	$rows = pg_returns_ready()
-		? api_rows(api_returns_list_sql($where, $order, $cursor, $limit))
+		? pg_return_rows_waived(api_rows(api_returns_list_sql($where, $order, $cursor, $limit)))
 		: array();
 
 	$next = null;
@@ -445,7 +449,26 @@ function api_return_action_check($row, $params, $context = array()) {
 
 	}
 
-	$allowed = in_array($to, array('stock', 'not_sent'), true) ? true : (($to === 'refunded') ? ($status === 'received') : in_array($to, pg_return_staff_actions($status, $row), true));
+	if (($to === 'without_goods') && !pg_return_can_waive_goods($row)) {
+
+		return $refuse(409, 'return_not_movable', pg_return_waive_text(), 'action');
+
+	}
+
+	// It promises a refund: a cancelled order's money went back already.
+	if (($to === 'without_goods') && isset($context['order_open']) && !$context['order_open']) {
+
+		return $refuse(409, 'refund_order_cancelled', lang('The order was cancelled: its money goes back with the cancellation, not with the return.'));
+
+	}
+
+	if (($to === 'refunded') && ($status === 'approved') && !pg_return_can_refund($row)) {
+
+		return $refuse(409, 'return_not_movable', pg_return_not_refundable_text(), 'action');
+
+	}
+
+	$allowed = in_array($to, array('stock', 'not_sent', 'without_goods'), true) ? true : (($to === 'refunded') ? pg_return_can_refund($row) : in_array($to, pg_return_staff_actions($status, $row), true));
 
 	if (!$allowed) {
 
@@ -478,6 +501,17 @@ function api_return_action_check($row, $params, $context = array()) {
 				}
 
 				$options['stock'] = $goods['said'];
+
+			}
+
+			break;
+
+		case 'without_goods':
+
+			// Left out, an approved return keeps the note it has.
+			if (array_key_exists('note', $params)) {
+
+				$options['note'] = $note;
 
 			}
 
@@ -705,7 +739,13 @@ function api_returns_update($params) {
 
 	if ($action === 'refund') {
 
-		$context['plan'] = ((string)$row['status'] === 'received') ? pg_return_refund_plan($row) : array('driver' => '', 'remaining' => 0);
+		$context['plan'] = pg_return_can_refund($row) ? pg_return_refund_plan($row) : array('driver' => '', 'remaining' => 0);
+
+	}
+
+	if ($action === 'without_goods') {
+
+		$context['order_open'] = pg_return_refund_order_open((string)db_value("SELECT status FROM orders WHERE id = '" . (int)$row['order_id'] . "'"));
 
 	}
 
@@ -786,7 +826,7 @@ function api_returns_update($params) {
 	api_dry_run_stop('updated', 'order_return', array(
 		'id'              => (int)$row['id'],
 		'action'          => $action,
-		'status'          => in_array($checked['to'], array('stock', 'not_sent'), true) ? (string)$row['status'] : $checked['to'],
+		'status'          => in_array($checked['to'], array('stock', 'not_sent'), true) ? (string)$row['status'] : (($checked['to'] === 'without_goods') ? 'approved' : $checked['to']),
 		'previous_status' => (string)$row['status']
 	) + (isset($context['goods']) ? array('stock_moves' => api_return_stock_moves_present($context['goods']['changes'])) : array()));
 
@@ -822,9 +862,9 @@ function api_returns_update($params) {
 
 		$done['stock'] = array('done' => $done['done']);
 
-	} elseif ($checked['to'] === 'not_sent') {
+	} elseif (in_array($checked['to'], array('not_sent', 'without_goods'), true)) {
 
-		$done = pg_return_not_sent((int)$row['id'], $options);
+		$done = ($checked['to'] === 'not_sent') ? pg_return_not_sent((int)$row['id'], $options) : pg_return_waive_goods((int)$row['id'], $options, $user_id);
 
 		if (!$done['ok']) {
 
