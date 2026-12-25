@@ -30,6 +30,7 @@
 include('init.php');
 include_once('product_builder.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_attribute_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php');
 
 
 /**

@@ -14018,6 +14018,7 @@ function duplicate_product($id)
 
                 '" . escape($submit_form_field['value']) . "')");
     }
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php');
     // Get product attributes in order to duplicate them.
     $attributes = db_items("SELECT
 

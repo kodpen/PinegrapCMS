@@ -33,6 +33,7 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM product_attributes WHERE 
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_attribute_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php');
 $liveform = new liveform('edit_product_attribute');
 
 $product_attribute = db_item(

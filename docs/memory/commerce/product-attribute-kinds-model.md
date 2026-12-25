@@ -1,15 +1,15 @@
 ---
 name: product-attribute-kinds-model
 description: The model of a product attribute's kind, use (choice, quality, view) and meaning: the functions of product_attribute_kinds.php, what is refused, an option's color, picture and amount
-module: product_attribute_kinds
+module: product_attribute_kinds, product_attribute_kinds_write
 ---
 
 ## Where are the kinds, uses and meanings held?
-- `includes/fn/product_attribute_kinds.php` alone: constants `PG_ATTRIBUTE_KIND_…`, `_ROLE_…`, `_VIEW_…`; lists `pg_product_attribute_kinds()`, `_roles()`, `_meanings()`, `_view_lists()`; `_words()` for a screen. No reader compares a literal.
-- Columns (owner poll 519, step 11.0.391): `workflow/decisions-made-schema-116.md`. `pg_product_attribute_kinds_ready()` asks for `view_product`, added last. Without them an attribute is a `text` choice, or a quality where it has the mark.
+- `includes/fn/product_attribute_kinds.php` (lists and readers, on every page) and `product_attribute_kinds_write.php` (checks, refusals, writes, words: `require_once` by its callers): constants `PG_ATTRIBUTE_KIND_…`, `_ROLE_…`, `_VIEW_…`; `pg_product_attribute_kinds()`, `_roles()`, `_meanings()`, `_view_lists()`; `_words()` for a screen. No reader compares a literal.
+- Columns (owner poll 519, step 11.0.391): `workflow/decisions-made-schema-116.md`. `pg_product_attribute_kinds_ready()` asks for `view_product`, added last. Without them: a `text` choice, or a quality where marked.
 
 ## What does a reader call?
-- `pg_product_attribute_setting($id)`: kind, role, meaning, unit, view_list, view_product, several of one attribute; `pg_product_attribute_settings()` of all, read once a request.
+- `pg_product_attribute_setting($id)`: kind, role, meaning, unit, view_list, view_product, several of one attribute; `pg_product_attribute_settings()` of all.
 - `pg_product_attribute_role_ids($role)`; `pg_product_attribute_without_views($by_attribute)` for a filter.
 - `pg_product_attribute_option_drawn($kind, $option)`: the kind an option is drawn as; a button where its color or picture is missing.
 - An option row has `color`, `color2` (six hex digits in capitals, no `#`), `image_name` (a file), `amount` (kind `number` only).
@@ -34,7 +34,7 @@ module: product_attribute_kinds
 - A label that did not change is not read again: a person whose language writes numbers another way would change its amount by saving.
 
 ## Who writes an option's fields?
-- `pg_product_attribute_option_fields_write($option_id, $option, $kind)`, called by all four writers. It sets only what it is given, so a form that knows no color empties none.
+- `pg_product_attribute_option_fields_write($option_id, $option, $kind)`, called by all four writers. It sets only what it is given.
 
 ## Who keeps a product's picture of an option (`products_attributes_xref.image_name`)?
 - `pg_product_options_write()` keeps it for an option that stays; `pg_product_options_screen_write()` leaves a view's rows alone. Copies: `pg_product_option_picture_copy()`, not for an option chosen in its place.

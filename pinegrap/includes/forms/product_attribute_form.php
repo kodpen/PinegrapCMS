@@ -19,6 +19,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php');
+
 /**
  * The options the options card starts with: the posted or stored JSON
  * list, or two empty options when there is none. The list is decoded and

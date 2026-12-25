@@ -4447,6 +4447,7 @@ function ws_change_enum_label($type, $value)
     // An attribute's kind, use and meaning in the words of its screens; the
     // plain color, size and off read alike in each.
     if ($type === 'product_attribute') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php');
         $labels = pg_product_attribute_words();
     }
 

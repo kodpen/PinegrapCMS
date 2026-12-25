@@ -366,6 +366,8 @@ function pg_product_attribute_several_save($attribute_id, $on)
         return '';
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php');
+
     $problem = pg_product_attribute_settings_save($attribute_id, array('several' => (bool) $on));
 
     return ($problem === null) ? '' : $problem['text'];

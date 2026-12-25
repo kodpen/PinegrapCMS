@@ -34,6 +34,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_kinds_write.php');
+
 /**
  * Why the writer will not make a product item, '' when it will: the store
  * is off, the row has an error, the type is not simple or variable, or the
