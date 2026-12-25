@@ -112,3 +112,89 @@ echo json_encode($out);
 		pg_assert_true(($renew !== false) && ($renew < strpos($source, 'pg_email_campaign_skip_suppressed(')), $file . ' asks first');
 	}
 }
+
+// A run cut off while it queues an SMS campaign (3 of 5 numbers done) is
+// finished by the next one. $status is the campaign's by then, $lock what
+// the database answers for its lock.
+function _campaign_month_resume($status, $lock, $now)
+{
+	$functions = '';
+
+	foreach (array('pg_sms_campaigns_resume', 'pg_sms_campaign_queueing_name', 'pg_sms_campaign_queueing_lock', 'pg_sms_campaign_queueing_unlock', 'pg_sms_campaign_queue_all', 'pg_sms_campaign_take_back', 'pg_sms_campaign_unqueue', 'pg_sms_campaign_queue', 'pg_sms_campaign_reference', 'pg_sms_campaign_reference_like', 'pg_sms_campaign_expiry') as $name) {
+		$functions .= pg_test_function_source($name) . "\n";
+	}
+
+	return pg_test_php_run('
+$pdo = new PDO("sqlite::memory:");
+$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$pdo->exec("CREATE TABLE config_text (name TEXT, value TEXT)");
+$pdo->exec("INSERT INTO config_text VALUES (\'sms_campaign_queueing_7\', \'1000\'), (\'smsXcampaignXqueueingX8\', \'x\')");
+$pdo->exec("CREATE TABLE sms_campaigns (id INTEGER, body TEXT, status TEXT, queued_at INTEGER, queued_count INTEGER, refused_count INTEGER)");
+$pdo->exec("INSERT INTO sms_campaigns VALUES (7, \'Hi\', \'' . $status . '\', 1000, 0, 0)");
+$pdo->exec("CREATE TABLE sms_outbox (recipient TEXT, status TEXT, reference TEXT UNIQUE, expires_at INTEGER)");
+$pdo->exec("INSERT INTO sms_outbox VALUES (\'4911\', \'sent\', \'smscampaign:7:1\', 22600), (\'4912\', \'queued\', \'smscampaign:7:2\', 22600), (\'4913\', \'queued\', \'smscampaign:7:3\', 22600)");
+function e($value) { return $value; }
+function lang($text) { return is_array($text) ? $text["string"] : $text; }
+function db_q($sql, $params = array()) { $s = $GLOBALS["pdo"]->prepare($sql); $s->execute($params); $GLOBALS["changed"] = $s->rowCount(); return true; }
+function db_value($sql) { return (strpos($sql, "_LOCK(") !== false) ? ' . (int) $lock . ' : $GLOBALS["pdo"]->query($sql)->fetchColumn(); }
+function db_values($sql) { return $GLOBALS["pdo"]->query($sql)->fetchAll(PDO::FETCH_COLUMN); }
+function db_item($sql) { return $GLOBALS["pdo"]->query($sql)->fetch(PDO::FETCH_ASSOC); }
+function pg_sms_campaign_changed_rows() { return $GLOBALS["changed"]; }
+function pg_config_text_save($name, $value) { return db_q("DELETE FROM config_text WHERE name = ?", array($name)); }
+function pg_sms_dial($number) { return "+" . $number; }
+function pg_sms_campaign_saved_groups($id) { return array(); }
+function pg_sms_campaign_group_contacts($groups) { return array("included" => array(), "excluded" => array()); }
+function pg_sms_campaign_unreadable_pick($in, $out) { return array(); }
+// The first number belongs to another contact by now: its reference is new.
+function pg_sms_campaign_audience_pick($in, $out) { return array(4911 => 9, 4912 => 2, 4913 => 3, 4914 => 4, 4915 => 5); }
+function pg_sms_enqueue($to, $text, $kind, $options) {
+	if ($to === "+4915") { return array("ok" => false); }
+	db_q("INSERT INTO sms_outbox VALUES (?, ?, ?, ?)", array(substr($to, 1), "queued", $options["reference"], $options["expires_at"]));
+	return array("ok" => true);
+}
+function pg_campaign_sent_event($channel, $id, $type) { return array(); }
+function pg_announce($event, $payload) { }
+function log_activity($text, $user) { }
+' . $functions . '
+$done = pg_sms_campaigns_resume(' . (int) $now . ');
+echo json_encode(array("done" => $done,
+	"campaign" => array_map("strval", $pdo->query("SELECT status, queued_count, refused_count FROM sms_campaigns")->fetch(PDO::FETCH_NUM)),
+	"outbox" => $pdo->query("SELECT recipient || \' \' || expires_at FROM sms_outbox ORDER BY recipient")->fetchAll(PDO::FETCH_COLUMN),
+	"marks" => (int) db_value("SELECT COUNT(*) FROM config_text WHERE name = \'sms_campaign_queueing_7\'")));
+');
+}
+
+function test_an_sms_campaign_cut_off_while_it_is_queued_is_finished()
+{
+	if (!_campaign_month_sqlite()) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'done'     => 1,
+		'campaign' => array('queued', '4', '1'),
+		'outbox'   => array('4911 22600', '4912 22600', '4913 22600', '4914 22600'),
+		'marks'    => 0,
+	), _campaign_month_resume('queued', 1, 1300), 'who was left out gets one, nobody gets two, and it expires with the others');
+
+	$waits = _campaign_month_resume('queued', 0, 1300);
+	pg_assert_same(array(0, 1, 3), array($waits['done'], $waits['marks'], count($waits['outbox'])), 'a run still at work is left alone');
+
+	$late = _campaign_month_resume('queued', 1, 1000 + 21600);
+	pg_assert_same(array(array('queued', '3', '0'), 3), array($late['campaign'], count($late['outbox'])), 'nothing is added past the expiry');
+
+	$stopped = _campaign_month_resume('cancelled', 1, 1300);
+	pg_assert_same(array(array('cancelled', '1', '0'), array('4911 22600'), 0), array($stopped['campaign'], $stopped['outbox'], $stopped['marks']), 'one stopped meanwhile sends no more');
+}
+
+function test_an_sms_campaign_is_marked_before_it_is_claimed()
+{
+	$source = pg_test_function_source('pg_sms_campaigns_run_due');
+	$places = array_map(function ($text) use ($source) { return strpos($source, $text); }, array(
+		'pg_sms_campaigns_resume(', 'pg_sms_campaign_queueing_lock(', 'pg_config_text_save(', "SET status = 'queued'", 'pg_sms_campaign_queue_all(', 'pg_sms_campaign_queueing_unlock(',
+	));
+	$sorted = $places;
+	sort($sorted);
+
+	pg_assert_true(!in_array(false, $places, true) && ($places === $sorted), 'a run cut off at any point leaves its mark');
+}

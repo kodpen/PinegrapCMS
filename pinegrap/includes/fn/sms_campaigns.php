@@ -645,11 +645,11 @@ function pg_sms_campaign_unreadable_html(array $contact_ids, $user)
 /**
  * Queues every due campaign; the general job calls it before it sends the
  * SMS queue. A campaign is claimed by moving it from ready to queued first,
- * so two runs at once never queue it twice; a run that dies half way leaves
- * it queued with the messages it reached (each reference is unique).
+ * so two runs at once never queue it twice; one a run was cut off in is
+ * finished by the next (pg_sms_campaigns_resume()).
  *
  * @param int $now
- * @return int campaigns queued
+ * @return int campaigns queued or finished
  */
 function pg_sms_campaigns_run_due($now = null)
 {
@@ -665,9 +665,12 @@ function pg_sms_campaigns_run_due($now = null)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
     pg_campaign_held_reasons_prune('sms');
 
+    // Before anything new: these were on their way already.
+    $done = pg_sms_campaigns_resume($now);
+
     if (!pg_sms_campaigns_hold_without_right($now, 'UNKNOWN')) {
         error_log('sms_campaigns: the right of a campaign\'s scheduler could not be read; the next run tries again');
-        return 0;
+        return $done;
     }
 
     // After a standstill: one more than a day late waits for a person.
@@ -678,7 +681,7 @@ function pg_sms_campaigns_run_due($now = null)
         array((string) $now));
 
     if ($result === false) {
-        return 0;
+        return $done;
     }
 
     $campaigns = array();
@@ -687,48 +690,160 @@ function pg_sms_campaigns_run_due($now = null)
         $campaigns[] = $row;
     }
 
-    $done = 0;
-
     foreach ($campaigns as $campaign) {
         if (!pg_sms_campaign_due($campaign, $now)) {
             continue;
         }
 
+        // Whoever queues a campaign holds its lock and leaves a mark until all
+        // its numbers were asked: a mark without the lock is a run cut off.
+        if (!pg_sms_campaign_queueing_lock($campaign['id'])) {
+            continue;
+        }
+
+        pg_config_text_save(pg_sms_campaign_queueing_name($campaign['id']), (string) $now);
+
         $claim = db_q(
             "UPDATE sms_campaigns SET status = 'queued', queued_at = ? WHERE id = ? AND status = 'ready'",
             array((string) $now, (string) (int) $campaign['id']));
 
-        if (($claim === false) || (mysqli_affected_rows(db::$con) !== 1)) {
-            continue;
+        if (($claim !== false) && (pg_sms_campaign_changed_rows() === 1)) {
+            pg_sms_campaign_queue_all($campaign, $now);
+            $done++;
         }
 
-        $contacts = pg_sms_campaign_group_contacts(pg_sms_campaign_saved_groups($campaign['id']));
-        $counts = pg_sms_campaign_queue($campaign, pg_sms_campaign_audience_pick($contacts['included'], $contacts['excluded']), $now);
-        $unreadable = count(pg_sms_campaign_unreadable_pick($contacts['included'], $contacts['excluded']));
-
-        db_q(
-            "UPDATE sms_campaigns SET queued_count = ?, refused_count = ? WHERE id = ?",
-            array((string) $counts['queued'], (string) $counts['refused'], (string) (int) $campaign['id']));
-
-        // Stopped while its texts were still being queued: those queued after
-        // the stop go as well, and the count is what is left of it.
-        if ((string) db_value("SELECT status FROM sms_campaigns WHERE id = '" . (int) $campaign['id'] . "'") === 'cancelled') {
-            pg_sms_campaign_unqueue($campaign['id']);
-            db_q("UPDATE sms_campaigns SET queued_count = (SELECT COUNT(*) FROM sms_outbox WHERE reference LIKE ?) WHERE id = ?",
-                array(pg_sms_campaign_reference_like($campaign['id']), (string) (int) $campaign['id']));
-        }
-
-        pg_announce('campaign.sent', pg_campaign_sent_event('sms', $campaign['id'], 'manual'));
-
-        log_activity(lang(array(
-            'string' => 'SMS campaign queued: {var:1} messages, {var:2} numbers refused by the SMS checks',
-            'vars'   => array($counts['queued'], $counts['refused']),
-        )) . ($unreadable ? '; ' . lang(array('string' => '{var:1} contacts with a mobile number that cannot be read', 'vars' => array($unreadable))) : ''), 'UNKNOWN');
-
-        $done++;
+        pg_config_text_save(pg_sms_campaign_queueing_name($campaign['id']), '');
+        pg_sms_campaign_queueing_unlock($campaign['id']);
     }
 
     return $done;
+}
+
+/**
+ * The config_text name that stands while a campaign's messages are being put
+ * into the SMS queue. Pure.
+ *
+ * @param int $campaign_id
+ * @return string
+ */
+function pg_sms_campaign_queueing_name($campaign_id)
+{
+    return 'sms_campaign_queueing_' . (int) $campaign_id;
+}
+
+/**
+ * Takes the named lock of the run that queues a campaign. The database gives
+ * it back by itself when that run's connection ends, however it ended.
+ *
+ * @param int $campaign_id
+ * @return bool false while another run holds it
+ */
+function pg_sms_campaign_queueing_lock($campaign_id)
+{
+    return (int) db_value("SELECT GET_LOCK(CONCAT('pg_sms_campaign_', MD5(CONCAT(DATABASE(), ':', " . (int) $campaign_id . "))), 0)") === 1;
+}
+
+/**
+ * @param int $campaign_id
+ * @return void
+ */
+function pg_sms_campaign_queueing_unlock($campaign_id)
+{
+    db_value("SELECT RELEASE_LOCK(CONCAT('pg_sms_campaign_', MD5(CONCAT(DATABASE(), ':', " . (int) $campaign_id . "))))");
+}
+
+/**
+ * Finishes the campaigns a run was cut off in (the host's time limit, a
+ * restart): it had moved them to queued, so no later run took them, the
+ * numbers it had not reached got nothing and the result read "0 queued".
+ *
+ * @param int $now
+ * @return int campaigns finished
+ */
+function pg_sms_campaigns_resume($now)
+{
+    $done = 0;
+
+    foreach ((array) db_values("SELECT name FROM config_text WHERE name LIKE 'sms!_campaign!_queueing!_%' ESCAPE '!'") as $name) {
+        $id = (int) substr((string) $name, strlen(pg_sms_campaign_queueing_name(0)) - 1);
+
+        if (!pg_sms_campaign_queueing_lock($id)) {
+            continue;
+        }
+
+        // Read under the lock: the run that held it may have finished.
+        $campaign = ((int) db_value("SELECT COUNT(*) FROM config_text WHERE name = '" . e($name) . "'") === 1)
+            ? db_item("SELECT id, body, status, queued_at FROM sms_campaigns WHERE id = '" . $id . "'")
+            : null;
+
+        if ($campaign && ((string) $campaign['status'] === 'queued')) {
+            pg_sms_campaign_queue_all($campaign, $now);
+            $done++;
+        } elseif ($campaign && ((string) $campaign['status'] === 'cancelled')) {
+            pg_sms_campaign_take_back($id);
+        }
+
+        pg_config_text_save($name, '');
+        pg_sms_campaign_queueing_unlock($id);
+    }
+
+    return $done;
+}
+
+/**
+ * Takes back what was queued after a campaign was stopped; its count is what
+ * is left of it.
+ *
+ * @param int $campaign_id
+ * @return void
+ */
+function pg_sms_campaign_take_back($campaign_id)
+{
+    pg_sms_campaign_unqueue($campaign_id);
+    db_q("UPDATE sms_campaigns SET queued_count = (SELECT COUNT(*) FROM sms_outbox WHERE reference LIKE ?) WHERE id = ?",
+        array(pg_sms_campaign_reference_like($campaign_id), (string) (int) $campaign_id));
+}
+
+/**
+ * Puts a claimed campaign's messages into the SMS queue and writes the
+ * counts. Numbers that have a message of it already are counted, not written
+ * to again, so a run that was cut off is finished here as well; past the
+ * messages' expiry nothing is added any more. Called with the campaign's
+ * lock held.
+ *
+ * @param array $campaign id, body, queued_at (when it was cut off before)
+ * @param int   $now
+ * @return void
+ */
+function pg_sms_campaign_queue_all($campaign, $now)
+{
+    $id = (int) $campaign['id'];
+    $queued_at = (int) ($campaign['queued_at'] ?? 0);
+    $queued_at = ($queued_at > 0) ? $queued_at : (int) $now;
+    $contacts = pg_sms_campaign_group_contacts(pg_sms_campaign_saved_groups($id));
+    $unreadable = count(pg_sms_campaign_unreadable_pick($contacts['included'], $contacts['excluded']));
+    $audience = pg_sms_campaign_audience_pick($contacts['included'], $contacts['excluded']);
+    $there = array_flip((array) db_values("SELECT recipient FROM sms_outbox WHERE reference LIKE '" . e(pg_sms_campaign_reference_like($id)) . "'"));
+    $late = ($queued_at + pg_sms_campaign_expiry()) <= (int) $now;
+
+    $counts = pg_sms_campaign_queue($campaign, $late ? array() : array_diff_key($audience, $there), $queued_at);
+    $counts['queued'] += count($there);
+
+    db_q(
+        "UPDATE sms_campaigns SET queued_count = ?, refused_count = ? WHERE id = ?",
+        array((string) $counts['queued'], (string) $counts['refused'], (string) $id));
+
+    // Stopped while its texts were still being queued.
+    if ((string) db_value("SELECT status FROM sms_campaigns WHERE id = '" . $id . "'") === 'cancelled') {
+        pg_sms_campaign_take_back($id);
+    }
+
+    pg_announce('campaign.sent', pg_campaign_sent_event('sms', $id, 'manual'));
+
+    log_activity(lang(array(
+        'string' => 'SMS campaign queued: {var:1} messages, {var:2} numbers refused by the SMS checks',
+        'vars'   => array($counts['queued'], $counts['refused']),
+    )) . ($unreadable ? '; ' . lang(array('string' => '{var:1} contacts with a mobile number that cannot be read', 'vars' => array($unreadable))) : ''), 'UNKNOWN');
 }
 
 /**
