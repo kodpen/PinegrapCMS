@@ -10,7 +10,7 @@ description: Customer side of returns in My Account's order view: the switch, __
 - Scope: order-returns-scope.md. Staff answer the requests on the panel (PR #808): commerce/order-returns-panel.md.
 
 ## What does the order view widget give?
-- `__returns`: every request of the order with its status badge, lines, reason, both notes, the carrier and return code once approved, the tracking number, the refund due date ([[return-payment-not-recorded]]: none before a payment) and the customer's moves. `__return_form`: one form per delivery, a quantity box per line up to what is left, the reason, a note. Pre-built HTML from `pg_returns_list_html()` / `pg_return_form_html()` (pure, `tests/returns_test.php`).
+- `__returns`: every request of the order with its status badge, lines, reason, both notes, the carrier and return code once approved, the tracking number, the refund due date ([[return-payment-not-recorded]]: none before a payment) and the customer's moves. `__return_form`: one form per delivery, a quantity box per line up to what is left of those sent ([[order-returns-only-what-was-sent]]), the reason, a note. HTML from `pg_returns_list_html()` / `pg_return_form_html()` (pure, `tests/returns_test.php`).
 - Flags `show_returns` (list or form), `can_request_return`, `has_returns`. The starter tree has a "Returns Card" in the left column after the notes.
 - The list shows whatever the setting says; the form and the moves need it. Guests who just ordered and the receipt e-mail see nothing.
 - A layout that places neither token (every design made before) is given the returns card at its end, shown while the setting is on (flag `show_returns_card`, [[widget-default-parts-order]]).
@@ -30,4 +30,4 @@ description: Customer side of returns in My Account's order view: the switch, __
 - Activity log lines for the request, the withdrawal and the parcel sent back.
 
 ## And the classic order view?
-- The legacy `view order` page shows the same list and form (PR #1617): commerce/order-returns-classic-view.md.
+- The same list and form (PR #1617): [[order-returns-classic-view]].
