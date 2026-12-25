@@ -5,12 +5,12 @@ module: widgets_lists_order
 ---
 
 ## Which lists exist?
-- `pg_sw_list_order_sources()` (`includes/fn/widgets_lists_order.php`, engine [[widget-lists]]). Family `order` in `order_view` (the order receipt e-mail renders the same widget): `order.shipments` (ship_tos, `complete = 1`), `order.items`, `order.parcels` (`shipping_tracking_numbers`), `order.steps` (the order's steps; the timeline part draws them, [[widget-default-parts]]), `order.offers` ([[order-page-names-offers]]).
+- `pg_sw_list_order_sources()` (`includes/fn/widgets_lists_order.php`, engine [[widget-lists]]). Family `order` in `order_view` (the order receipt e-mail renders the same widget): `order.shipments` (ship_tos, `complete = 1`), `order.items`, `order.parcels` (`shipping_tracking_numbers`), `order.steps` (the order's steps; the timeline part draws them, [[widget-default-parts]]), `order.offers` ([[order-page-names-offers]]), `order.proofs` ([[order-line-proofs-widget]]).
 - Family `account` in `my_account`: `account.orders` (the order history's rows: complete, exported, cancelled, at most 50, newest first). None takes a field.
 - Opt-in: a tree without these lists renders byte-identical; `__tracking_codes` and the `order_history` section stay.
 
 ## Which key does each read?
-- The order lists read `__ship_to_key`: the static value `0` (the whole order), a recipient's id inside a recipients list, so an items or parcels list there lists that recipient's. Recipients, steps and offers have rows under 0 only: inside a recipient they draw nothing. An item or parcel without a recipient (digital) is under 0 only.
+- The order lists read `__ship_to_key`: the static value `0` (the whole order), a recipient's id inside a recipients list, so an items or parcels list there lists that recipient's. Recipients, steps, offers and proofs have rows under 0 only: inside a recipient they draw nothing. An item or parcel without a recipient (digital) is under 0 only.
 - `account.orders` reads `account_id`; a list in a submission row lists the same orders.
 
 ## Which tokens does a row carry?

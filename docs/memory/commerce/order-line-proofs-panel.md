@@ -8,7 +8,7 @@ module: order_proof_panel, order_proof_ship
 - Under each line of a placed order the block "Proof" (`pg_order_proof_block()`): folded, "Not asked for", while the line has neither mark nor version; else open, a row a version, newest first. A cancelled order shows only the versions it has, with no buttons.
 - "Send a proof" and "Approve for the buyer" open windows outside the screen's form; both post to `order_proof.php` (commerce right, token, the order's ship mark lock). The form names the newest version the person saw: a newer one refuses the press.
 - The file: an upload (any type the upload blocklist lets through, the server's limit) or a copy of a file of Files the person may open. It lies in the private folder "Order proofs" (`pg_cf_private_folder()`).
-- `pg_order_proof_tell_buyer()` is the one place for the mail of a version sent or approved by staff. It answers false until a mail goes out, and the screen then says "No e-mail went to the buyer: tell them yourself."
+- `pg_order_proof_tell_buyer()` is the one place for the mail of a version sent or approved by staff; `order_proof.php` is the only door that does either. It answers '' when a mail went, else why not, as the screen warns: no e-mail address, no way to the page (no key of the site's own and no account), or only that none went.
 
 ## When does a line stop waiting?
 - Approved, or nothing of it is left to send: `pg_order_proof_line_done_sql()`. Sent in full (a typed quantity, or a parcel that left), or refunded or returned whole.

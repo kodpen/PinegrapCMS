@@ -65,9 +65,9 @@ function pg_agent_guide_workspace_sections() {
 			'heading' => 'Before a write',
 			'lines'   => array(
 				'Every write takes dry_run: true first, then without it.',
-				'What a key or a connection writes, readers see as written by the application; tell the person before writing in their name.',
+				'Readers see what a key or a connection writes as the application\'s; tell the person before writing in their name.',
 				'Propose rather than write: at most 10 changes a proposal, 30 proposals an hour (429 rate_limited). The person applies it at the answer\'s url unless an agent key\'s channel tier covers every change: then it is applied at once.',
-				'Name records and people as tags: <#order:1045>, <@user:12>. A person mentioned is told.',
+				'Name records and people as tags: <#order:1045>, <@user:12>. A person mentioned is told; a record\'s name needs its read scope.',
 				'A canvas or a live page is posted only by an agent of the channel; anyone else is refused.'
 			)
 		),

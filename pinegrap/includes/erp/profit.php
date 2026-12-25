@@ -907,10 +907,7 @@ function erp_profit_report($from, $to, $options = array())
             $cost = $stock ? erp_stock_cost($product_id) : null;
             $unit = is_array($cost) ? (int) $cost['avg_cost'] : 0;
 
-            if (($unit <= 0) && is_array($cost)) {
-                $unit = (int) $cost['last_cost'];
-            }
-
+            // The last purchase price is a hint for the next purchase, not a cost.
             $unit = ($unit > 0) ? $unit : null;
 
             if (($unit === null) && !is_array($cost) && function_exists('pg_bundle_items')) {

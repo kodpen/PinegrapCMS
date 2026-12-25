@@ -6,7 +6,7 @@ description: Pinegrap AI draws in 3D on the open Artifact Canvas: read_3d_guide,
 ## What can a person ask? (#20696)
 - In the Assistant tab of the Artifact Canvas: "a cover with a coffee cup in 3D, the title on the left". Pinegrap AI reads the guide, draws drafts, looks at them and lays the good one on the canvas; the full size follows by itself. "Undo" under the answer takes all of it back.
 - Photo > 3D > "Ask the assistant for a scene" opens the tab with "Draw a 3D scene on this canvas:" begun in an empty field (`drawing3dAskScene()`, `begin` of `pgAssistantTalk.mount()`).
-- Not yet: Claude, a talk's design, a channel's canvas (`plans/canvas-3d-drawings.md`, TH5b, TH6).
+- Claude does the same over its routes: `assistant-claude-3d-drawings.md`. Not yet: a talk's design, a channel's canvas (`plans/canvas-3d-drawings.md`, TH6).
 
 ## Where is the code?
 - `includes/workspace/canvas_ai_drawing3d.php`, required where it is used: `functions.php` and the Workspace's `bootstrap.php` never load it (`platform/request-memory-limit.md`).
@@ -14,7 +14,7 @@ description: Pinegrap AI draws in 3D on the open Artifact Canvas: read_3d_guide,
 - When and in which order they are used stands in `draw_3d`'s description alone, so nothing of 3D is told where it is not offered.
 
 ## What does draw_3d do?
-- `as` ground (the site writes `size`: the board's shape, long side 1600) or thing (see-through, 1200 x 1200 unless the recipe has a size) with `scene`; or `from` (d1, or a layer) with `change`. Always a draft, waited for 10 seconds twice; still running, it is asked for again with `from` and no change. `turning` true, for a cut-out: its first thing gets "Turning object" once placed.
+- `as` ground (the site writes `size`: the board's shape, long side 1600) or thing (see-through, 1200 x 1200 unless the recipe has a size) with `scene`; or `from` (d1, or a layer) with `change`. Always a draft, waited for 10 seconds twice; still running: again with `from` alone. `turning` true, for a cut-out: "Turning object" on its first thing.
 - The answer: name, places in percent, `room` (the empty side in the board's pixels, from 20 % free), notes; a refusal's reason word for word.
 - Names d1, d2 … stand in the request's work file (`drawings3d`: id, as); everything else is read from `pg_drawing_3d_kept()`. The same recipe keeps its name and counts once.
 - The look goes with the next turn (`images_asked` with `drawing3d`); only the last two are sent, beside a request's four pictures. A model that reads no pictures is told that it did not see the draft.

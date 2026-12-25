@@ -2466,7 +2466,7 @@ function pg_record_schema_sections($form_page_id, $submitted_form_id)
     $kinds = pg_coll_field_kinds($form_page_id);
     $spec = isset($kinds[$field_id]) ? $kinds[$field_id] : array();
 
-    return pg_sw_feed_categories(array_column((array) $values, 'data'), $spec['kind'] ?? '', function ($code) use ($spec) {
+    return pg_sw_feed_categories(pg_sw_category_values_today($form_page_id, $field_id, array_column((array) $values, 'data')), $spec['kind'] ?? '', function ($code) use ($spec) {
         return pg_reference_told_label($spec, $code);
     });
 }
@@ -7631,6 +7631,12 @@ function pg_sw_page_item($page_id, $page_name, $home = false)
         $group = (($address !== '') && (strlen($address) <= 200))
             ? db_item("SELECT $group_columns FROM product_groups WHERE address_name = '" . e($address) . "' AND enabled = 1 LIMIT 1")
             : null;
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
+
+        // A group that only pages closed to the visitor list is not there.
+        if (is_array($group) && pg_catalog_group_closed($group['id'])) {
+            $group = null;
+        }
 
         // The widget's own group is what the bare page already shows.
         if (is_array($group) && ((int) $group['id'] !== (int) $listing['product_group_id'])) {

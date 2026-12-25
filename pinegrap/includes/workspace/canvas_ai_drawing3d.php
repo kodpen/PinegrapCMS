@@ -9,7 +9,8 @@
  * to the model with its next turn (ai_images.php). change_canvas lays a draft
  * on the canvas (an add of type drawing3d) and a text or a picture on one of
  * its things (on); the canvas orders the full size itself
- * (pg_image_editor_drawing3d.js).
+ * (pg_image_editor_drawing3d.js). Claude's three routes
+ * (api_claude_drawing3d.php) run the same functions.
  *
  * The drawings of an answer are named d1, d2 …; its request's work file keeps
  * each name with the drawing's id (drawings3d), the rest is read from what the
@@ -102,6 +103,19 @@ function ws_canvas_ai_drawing_closed(array $context = array())
 }
 
 /**
+ * In how many seconds the day's drafts start again; 0 when it is not known.
+ *
+ * @param array $context
+ * @return int
+ */
+function ws_canvas_ai_drawing_used_wait(array $context = array())
+{
+    $state = pg_drawing_3d_state($context);
+
+    return max(0, max($state['used_until']['draft'], $state['resets_at']) - (int) ($context['now'] ?? time()));
+}
+
+/**
  * Whether words name a 3D drawing itself, in Turkish, English or German: only
  * then is the reason above told. Pure.
  *
@@ -175,28 +189,52 @@ function ws_canvas_ai_drawing_tools($tool)
 }
 
 /**
- * Runs one of the two tools for a request asked from an open canvas.
+ * Runs one of the two tools for Pinegrap AI.
  *
  * @param array  $row     the request
  * @param array  $state   the conversation, by reference: images_asked
  * @param string $name
  * @param array  $args
  * @param array  $context pg_drawing_3d_call()'s
- * @return array|string what the model is told; the guide as it is, so that
- *                      no letter of it is spent on JSON
+ * @return array|string ws_canvas_ai_drawing_answer()'s, without what is for
+ *                      a route alone
  */
 function ws_canvas_ai_drawing_run($row, &$state, $name, $args, array $context = array())
+{
+    $told = ws_canvas_ai_drawing_answer($row, $state, $name, $args, $context);
+
+    return is_array($told) ? array_diff_key($told, array('code' => 1, 'field' => 1, 'wait' => 1)) : $told;
+}
+
+/**
+ * One of the two tools for a request asked from an open canvas, for either
+ * assistant.
+ *
+ * @param array  $row     the request
+ * @param array  $state   by reference: request (its words), images_asked
+ * @param string $name
+ * @param array  $args
+ * @param array  $context pg_drawing_3d_call()'s; sees: whether the assistant
+ *                        can look at a draft, ws_ai_vision() without it
+ * @return array|string what the assistant is told; the guide as it is, so
+ *                      that no letter of it is spent on JSON. A refusal has
+ *                      error and code: not_canvas, off, used, busy, away,
+ *                      invalid, refused, missing, limit or failed; wait: in
+ *                      how many seconds it can be tried again, 0 unknown
+ */
+function ws_canvas_ai_drawing_answer($row, &$state, $name, $args, array $context = array())
 {
     $file = ws_talk_work_file((int) ($row['id'] ?? 0));
 
     if (!is_array($file['canvas_asked'] ?? null)) {
-        return array('error' => $name . ' works only on a request asked from an open Artifact Canvas.');
+        return array('error' => $name . ' works only on a request asked from an open Artifact Canvas.', 'code' => 'not_canvas');
     }
 
     $closed = ws_canvas_ai_drawing_closed($context);
 
     if ($closed !== '') {
-        return array('error' => 'No 3D drawing can be made now: ' . $closed . '. Tell the person so in a plain sentence. A draft you have already can still be placed.');
+        return array('error' => 'No 3D drawing can be made now: ' . $closed . '. Tell the person so in a plain sentence. A draft you have already can still be placed.')
+            + (pg_drawing_3d_offered($context) ? array('code' => 'used', 'wait' => ws_canvas_ai_drawing_used_wait($context)) : array('code' => 'off'));
     }
 
     // Nothing here holds the session while the address is waited for.
@@ -207,6 +245,66 @@ function ws_canvas_ai_drawing_run($row, &$state, $name, $args, array $context = 
     return ($name === 'draw_3d')
         ? ws_canvas_ai_drawing_draw($row, $state, $args, $file, $context)
         : ws_canvas_ai_drawing_guide($args, $file, (string) ($state['request'] ?? ''), $context);
+}
+
+// ── Claude, over its request's routes (api_claude_drawing3d.php) ─────────────
+
+/**
+ * What names a tool of Pinegrap AI said with the request's route that does
+ * the same: the tools' own words and every refusal of the functions here are
+ * told to both assistants. Pure.
+ *
+ * @param string $text
+ * @param int    $request_id
+ * @return string
+ */
+function ws_canvas_ai_drawing_routed($text, $request_id)
+{
+    $base = ' /workspace/claude/requests/' . (int) $request_id;
+
+    return strtr((string) $text, array(
+        'read_3d_guide'                            => 'GET' . $base . '/3d-guide',
+        'draw_3d'                                  => 'POST' . $base . '/3d-drafts',
+        'change_canvas'                            => 'POST' . $base . '/canvas-steps',
+        'it is shown to you with the next turn'    => 'GET' . $base . '/3d-drafts/{n}/picture, n the number in its name',
+    ));
+}
+
+/**
+ * What the brief of a request asked from an open canvas says of 3D drawings:
+ * the two tools' own descriptions, with the routes in place of the tools;
+ * nothing while 3D is not offered, the reason while the day's drafts are
+ * used up.
+ *
+ * @param int        $request_id
+ * @param array|null $tools   ws_canvas_ai_drawing_tools()'s name => description
+ * @param array      $context pg_drawing_3d_call()'s
+ * @return string[]
+ */
+function ws_canvas_ai_drawing_brief($request_id, $tools = null, array $context = array())
+{
+    if (!pg_drawing_3d_offered($context)) {
+        return array();
+    }
+
+    $closed = ws_canvas_ai_drawing_closed($context);
+
+    if ($closed !== '') {
+        return array('A 3D drawing cannot be made now: ' . $closed . '. When one is asked for, say so in one plain sentence; never pass a flat drawing off as a 3D one.');
+    }
+
+    $tools = $tools ?? array_column(ws_canvas_ai_drawing_tools(function ($name, $description) {
+        return array($name, $description);
+    }), 1, 0);
+    $lines = array();
+
+    foreach ($tools as $name => $description) {
+        $lines[] = $name . ': ' . $description;
+    }
+
+    $lines[] = 'scene and change are sent as a JSON object written as a text. read_3d_guide with layer (a [3D drawing] layer\'s id or name, or d1) gives that drawing\'s recipe. turning true, only when the person asked for something that turns, has the first thing of a cut-out drawn from all sides.';
+
+    return array(ws_canvas_ai_drawing_routed(implode("\n", $lines), $request_id));
 }
 
 // ── The guide ────────────────────────────────────────────────────────────────
@@ -308,20 +406,20 @@ function ws_canvas_ai_drawing_guide($args, $file, $words, array $context)
     if ($layer !== '') {
         $from = ws_canvas_ai_drawing_from($layer, $file, $context);
 
-        return is_string($from) ? array('error' => $from) : array('drawing' => $layer, 'scene' => $from['scene']) + ws_canvas_ai_drawing_places($from['result'])
+        return is_string($from) ? array('error' => $from, 'code' => 'missing', 'field' => 'layer') : array('drawing' => $layer, 'scene' => $from['scene']) + ws_canvas_ai_drawing_places($from['result'])
             + array('note' => 'Change it with draw_3d: from "' . $layer . '" and a small change.');
     }
 
     $catalogue = pg_drawing_3d_catalogue($context);
 
     if ($catalogue['result'] !== 'ok') {
-        return array('error' => 'The guide to 3D drawings cannot be read for now. Tell the person that no 3D drawing can be made at the moment, and to try again later.');
+        return array('error' => 'The guide to 3D drawings cannot be read for now. Tell the person that no 3D drawing can be made at the moment, and to try again later.', 'code' => 'away', 'wait' => max(0, (int) $catalogue['wait']));
     }
 
     $movement = $catalogue['body']->guide->movement ?? null;
 
     if (($args['part'] ?? '') === 'movement') {
-        return is_string($movement) ? $movement : array('error' => 'The guide has no part on movement.');
+        return is_string($movement) ? $movement : array('error' => 'The guide has no part on movement.', 'code' => 'missing', 'field' => 'part');
     }
 
     return ws_canvas_ai_drawing_guide_text($catalogue['body'], $words);
@@ -543,7 +641,7 @@ function ws_canvas_ai_drawing_draw($row, &$state, $args, $file, array $context)
     $more = array();
 
     if ($given['scene'] === ($from !== '')) {
-        return array('error' => 'draw_3d takes scene with as, or from with change: one of the two. Nothing was drawn.');
+        return array('error' => 'draw_3d takes scene with as, or from with change: one of the two. Nothing was drawn.', 'code' => 'invalid', 'field' => ($from !== '') ? 'from' : 'scene');
     }
 
     // Asked for again: the same bytes are the same drawing.
@@ -554,14 +652,14 @@ function ws_canvas_ai_drawing_draw($row, &$state, $args, $file, array $context)
         $read = pg_drawing_3d_read($drafts[$from]['id'], 10, $context);
     } else {
         if (count($drafts) >= WS_CANVAS_AI_DRAFTS) {
-            return array('error' => 'An answer draws at most ' . WS_CANVAS_AI_DRAFTS . ' drafts and this one has drawn them. Place the best of them with change_canvas, or say what is still wrong.');
+            return ws_canvas_ai_drawing_full();
         }
 
         if ($from !== '') {
             $base = ws_canvas_ai_drawing_from($from, $file, $context);
 
             if (is_string($base)) {
-                return array('error' => $base);
+                return array('error' => $base, 'code' => 'missing', 'field' => 'from');
             }
 
             $scene = json_decode($base['scene']);
@@ -570,18 +668,18 @@ function ws_canvas_ai_drawing_draw($row, &$state, $args, $file, array $context)
             $scene = ws_canvas_ai_drawing_json($args['scene']);
 
             if ($as === '') {
-                return array('error' => 'as is ground for a picture that fills the board, or thing for a cut-out. Nothing was drawn.');
+                return array('error' => 'as is ground for a picture that fills the board, or thing for a cut-out. Nothing was drawn.', 'code' => 'invalid', 'field' => 'as');
             }
         }
 
         $change = $given['change'] ? ws_canvas_ai_drawing_json($args['change']) : new stdClass();
 
         if (!($scene instanceof stdClass) || ($change === null)) {
-            return array('error' => ($change === null ? 'change' : 'scene') . ' is one JSON object of at most ' . PG_DRAWING_3D_SCENE_BYTES . ' bytes, written as a text: it could not be read. Nothing was drawn.');
+            return array('error' => ($change === null ? 'change' : 'scene') . ' is one JSON object of at most ' . PG_DRAWING_3D_SCENE_BYTES . ' bytes, written as a text: it could not be read. Nothing was drawn.', 'code' => 'invalid', 'field' => ($change === null) ? 'change' : 'scene');
         }
 
         if ($turning && ($as === 'ground')) {
-            return array('error' => 'turning is for a cut-out: as thing. Nothing was drawn.');
+            return array('error' => 'turning is for a cut-out: as thing. Nothing was drawn.', 'code' => 'invalid', 'field' => 'turning');
         }
 
         if ($as !== '') {
@@ -600,7 +698,7 @@ function ws_canvas_ai_drawing_draw($row, &$state, $args, $file, array $context)
         $rate = $context['rate'] ?? 'waf_rate_exceeded';
 
         if (is_callable($rate) && call_user_func($rate, 'drawing_3d|' . (int) ($row['requested_by'] ?? 0), 'drawing_3d', PG_DRAWING_3D_PER_MINUTE, 60)) {
-            return array('error' => 'Too many 3D drawings were asked for in a minute. Place what you have, or tell the person to ask again in a minute.');
+            return array('error' => 'Too many 3D drawings were asked for in a minute. Place what you have, or tell the person to ask again in a minute.', 'code' => 'busy', 'wait' => 60);
         }
 
         $read = pg_drawing_3d_order('draft', $scene, $more, 10, $context);
@@ -613,17 +711,22 @@ function ws_canvas_ai_drawing_draw($row, &$state, $args, $file, array $context)
     $told = pg_drawing_3d_told($read, $context);
 
     if ($told['state'] === 'refused') {
-        return array('error' => 'The recipe was refused: ' . (($told['details'] !== '') ? $told['details'] : 'it cannot be drawn') . '. Mend that place alone and send it again.');
+        return array('error' => 'The recipe was refused: ' . (($told['details'] !== '') ? $told['details'] : 'it cannot be drawn') . '. Mend that place alone and send it again.', 'code' => 'refused', 'field' => ($from !== '') ? 'change' : 'scene');
     }
 
     if (!in_array($told['state'], array('done', 'running'), true)) {
-        return array('error' => 'Not drawn: ' . $told['message'] . ' Tell the person so in a plain sentence and do not try again in this answer.' . ($drafts ? ' A draft you have already can still be placed.' : ''));
+        return array('error' => 'Not drawn: ' . $told['message'] . ' Tell the person so in a plain sentence and do not try again in this answer.' . ($drafts ? ' A draft you have already can still be placed.' : ''),
+            'code' => in_array($told['state'], array('off', 'used', 'busy', 'failed'), true) ? $told['state'] : 'away', 'wait' => $told['wait']);
     }
 
     $name = ws_canvas_ai_drawing_keep((int) $row['id'], $told['id'], $as, $turning);
 
+    if ($name === null) {
+        return ws_canvas_ai_drawing_full();
+    }
+
     if ($name === '') {
-        return array('error' => 'The draft was drawn but could not be kept for this answer. Tell the person that it did not work.');
+        return array('error' => 'The draft was drawn but could not be kept for this answer. Tell the person that it did not work.', 'code' => 'failed');
     }
 
     if ($told['state'] === 'running') {
@@ -649,14 +752,25 @@ function ws_canvas_ai_drawing_draw($row, &$state, $args, $file, array $context)
 }
 
 /**
+ * The refusal of a draft past the answer's last. Pure.
+ *
+ * @return array error, code
+ */
+function ws_canvas_ai_drawing_full()
+{
+    return array('error' => 'An answer draws at most ' . WS_CANVAS_AI_DRAFTS . ' drafts and this one has drawn them. Place the best of them with change_canvas, or say what is still wrong.', 'code' => 'limit');
+}
+
+/**
  * A draft's name in the answer, d1, d2 …: its old one for a drawing that has
- * one, else the next, kept in the request's work file.
+ * one, else the next, kept in the request's work file. Drafts asked for at
+ * once are counted here, under the file's lock.
  *
  * @param int    $request_id
  * @param string $id
  * @param string $as ground, thing or '' when it is not known
  * @param bool   $turning the person asked for something that turns
- * @return string '' when it could not be kept
+ * @return string|null '' when it could not be kept, null past the last draft
  */
 function ws_canvas_ai_drawing_keep($request_id, $id, $as, $turning = false)
 {
@@ -665,6 +779,13 @@ function ws_canvas_ai_drawing_keep($request_id, $id, $as, $turning = false)
     $written = ws_talk_work_file_change($request_id, function ($file) use ($id, $as, $turning, &$name) {
         $drafts = (array) ($file['drawings3d'] ?? array());
         $name = (string) array_search($id, array_combine(array_keys($drafts), array_column($drafts, 'id')), true);
+
+        if (($name === '') && (count($drafts) >= WS_CANVAS_AI_DRAFTS)) {
+            $name = null;
+
+            return $file;
+        }
+
         $name = ($name !== '') ? $name : 'd' . (count($drafts) + 1);
         $drafts[$name] = array('id' => $id, 'as' => $as) + ($turning ? array('turning' => true) : array());
         $file['drawings3d'] = $drafts;
@@ -672,7 +793,7 @@ function ws_canvas_ai_drawing_keep($request_id, $id, $as, $turning = false)
         return $file;
     });
 
-    return $written ? $name : '';
+    return ($written || ($name === null)) ? $name : '';
 }
 
 /**
@@ -686,13 +807,25 @@ function ws_canvas_ai_drawing_keep($request_id, $id, $as, $turning = false)
  */
 function ws_canvas_ai_drawing_look($id, $result, array $context)
 {
-    foreach (ws_ai_vision() && is_array($result->files ?? null) ? $result->files : array() as $file) {
+    foreach (($context['sees'] ?? ws_ai_vision()) && is_array($result->files ?? null) ? $result->files : array() as $file) {
         if (($file instanceof stdClass) && (($file->what ?? '') === 'look')) {
             return pg_drawing_3d_file($id, $file, $context)['result'] === 'ok';
         }
     }
 
     return false;
+}
+
+/**
+ * Where a drawing's look is kept; '' for no drawing's id. Pure.
+ *
+ * @param string $id
+ * @param array  $context
+ * @return string
+ */
+function ws_canvas_ai_drawing_look_path($id, array $context = array())
+{
+    return (preg_match('/\A[0-9a-f]{32}\z/', (string) $id) === 1) ? pg_drawing_3d_folder($context) . '/' . $id . '.jpg' : '';
 }
 
 /**
@@ -704,7 +837,7 @@ function ws_canvas_ai_drawing_look($id, $result, array $context)
  */
 function ws_canvas_ai_drawing_look_url($id, array $context = array())
 {
-    $path = (preg_match('/\A[0-9a-f]{32}\z/', (string) $id) === 1) ? pg_drawing_3d_folder($context) . '/' . $id . '.jpg' : '';
+    $path = ws_canvas_ai_drawing_look_path($id, $context);
     $bytes = (($path !== '') && is_file($path)) ? (string) @file_get_contents($path) : '';
 
     return pg_drawing_3d_file_fits($bytes, 'image/jpeg') ? 'data:image/jpeg;base64,' . base64_encode($bytes) : '';

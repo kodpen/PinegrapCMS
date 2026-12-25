@@ -15,7 +15,7 @@ description: An order sold before its product had a cost, or its feed price an e
 
 ## Which cost does the order take?
 - The first one the job meets after it is known, the average of that moment; it is kept, so a later purchase never rewrites a costed line. The Profit card then says "taken after the sale, on <date>" beside the source, when the cost was taken more than a day after the order (`erp_order_profit_cost_taken_later()`).
-- An average of 0 with a last price paid takes the last price, as Profit and loss does.
+- Never the last price paid: it is a hint for the next purchase. An average of 0 is no cost, as in Profit and loss (`erp-purchase-undone-cost.md`).
 - A cost of 0.00 (a purchase at no price) is no cost: the order stays Incomplete and Profit and loss counts the line in "no cost known".
 - With one of two products costed the order stays Incomplete and counts the known part. A bundle needs every part's cost.
 

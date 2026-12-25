@@ -327,6 +327,7 @@ function ws_channel_file_rows($channel_id, $before = 0, $limit = 300, $after = 0
 }
 function ws_tokens($text) { return array(); }
 function ws_refs_resolve($viewer, $tokens) { return array(); }
+function ws_rows_as_read($viewer, $rows) { return $rows; }
 require $pg_dir . "/includes/workspace/channel_export.php";
 $range = ws_channel_export_range("' . $from . '", "' . $to . '");
 $export = ws_channel_export_collect(array("id" => 7), array("id" => 1), $range);

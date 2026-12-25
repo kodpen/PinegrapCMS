@@ -685,6 +685,7 @@ function ws_channel_export_payloads($viewer, $rows)
 
     foreach (array_chunk((array) $rows, WS_CHANNEL_EXPORT_PAGE) as $chunk) {
         $by_id = array();
+        $chunk = ws_rows_as_read($viewer, $chunk);
 
         foreach ($chunk as $row) {
             $by_id[(int) $row['id']] = $row;
@@ -875,7 +876,7 @@ function ws_channel_export_collect($viewer, $channel, &$range)
 
     // Oldest first, as the messages.
     $decisions = array_reverse(ws_channel_export_keep(ws_channel_decisions($viewer, (int) $channel['id'], null, WS_CHANNEL_EXPORT_MAX, $floor), $range['from'], $range['to']));
-    $bodies = ws_channel_export_bodies(array_map(function ($decision) { return (int) $decision['id']; }, $decisions));
+    $bodies = ws_rows_as_read($viewer, ws_channel_export_bodies(array_map(function ($decision) { return (int) $decision['id']; }, $decisions)));
 
     foreach ($decisions as $index => $decision) {
         $decisions[$index]['body'] = isset($bodies[(int) $decision['id']]) ? ws_channel_export_row_body($bodies[(int) $decision['id']], $decision) : '';
