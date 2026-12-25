@@ -24,6 +24,9 @@
  * question is asked of that place, found through recycle_bin, not of the
  * bin's own folder (pg_file_open_bin_place()).
  *
+ * A file whose note or conversation was deleted opens for the note's author
+ * and a role-0 administrator alone (pg_file_open_left()).
+ *
  * CONTRACT: get_file.php never loads functions.php, so nothing here may need
  * it. What is used: db_item(), db_items(), db_value() and escape(), which
  * both sides define, includes/authentication.php, and the files loaded below
@@ -40,6 +43,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The end date of the view right a deleted note's author keeps on its folder:
+// it never comes, and no other writer gives it, so it tells the author.
+if (!defined('PG_FILE_AUTHOR_KEPT')) {
+    define('PG_FILE_AUTHOR_KEPT', '9999-12-31');
+}
+
 /**
  * Whether a person may open a file.
  *
@@ -51,8 +60,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *                          workspace, note, note_lock, chat, product_form,
  *                          volunteer, private_ended, private, guest,
  *                          registration, membership, membership_none,
- *                          membership_ended, attachment or bin (in the
- *                          Recycle Bin, and the place it came from is gone)
+ *                          membership_ended, attachment, left (the note or
+ *                          the conversation it belonged to was deleted) or
+ *                          bin (in the Recycle Bin, and the place it came
+ *                          from is gone)
  *               doors      what the file belongs to beside its folder: erp,
  *                          workspace, chat, product_form, volunteer
  *               access     the folder's access control type, 'public' where
@@ -166,7 +177,60 @@ function pg_file_refused($id, $person = null)
  */
 function pg_files_held_ids($ids, $person = null)
 {
-    return pg_files_refused_ids($ids, $person, array('erp', 'workspace', 'note', 'note_lock', 'bin'));
+    return pg_files_refused_ids($ids, $person, array('erp', 'workspace', 'note', 'note_lock', 'left', 'bin'));
+}
+
+/**
+ * The folders among these that belonged to a deleted note or conversation:
+ * nothing in them is public, whatever access they were given since.
+ *
+ * @param int[] $folder_ids
+ * @return int[]
+ */
+function pg_folders_left_ids($folder_ids)
+{
+    $ask = new stdClass();
+    $ask->facts = array();
+    $ask->files = array_map(function ($id) {
+        return array('id' => 0, 'name' => '', 'folder_id' => (int) $id);
+    }, array_values((array) $folder_ids));
+
+    return array_keys(pg_file_open_facts($ask, 'left'));
+}
+
+/**
+ * Whether a folder holds, at any depth, a file whose note or conversation was
+ * deleted and that this person may not open. Only the folder's place tells
+ * such a file, so a door that moves a folder asks this first.
+ *
+ * @param int        $folder_id
+ * @param array|null $person
+ * @return bool
+ */
+function pg_folder_left_refused($folder_id, $person = null)
+{
+    $rows = pg_folder_access_tree()['rows'];
+    $roots = pg_file_open_roots();
+
+    if (!$roots || (pg_file_open_owned($rows, $folder_id, $roots) === 0)) {
+        return false;
+    }
+
+    $children = array();
+
+    foreach ($rows as $id => $row) {
+        $children[(int) $row['folder_parent']][] = (int) $id;
+    }
+
+    $under = array((int) $folder_id);
+
+    for ($at = 0; $at < count($under); $at++) {
+        $under = array_merge($under, array_diff($children[$under[$at]] ?? array(), $under));
+    }
+
+    $ids = (array) db_values("SELECT id FROM files WHERE folder IN (" . implode(',', $under) . ")");
+
+    return pg_files_refused_ids($ids, $person, array('left')) !== array();
 }
 
 /**
@@ -194,6 +258,7 @@ function pg_files_beyond_folder($files)
                 || isset(pg_file_open_facts($ask, 'erp')[$id])
                 || isset(pg_file_open_facts($ask, 'channels')[$folder])
                 || isset(pg_file_open_facts($ask, 'notes')[$folder])
+                || isset(pg_file_open_facts($ask, 'left')[$folder])
                 || isset(pg_file_open_facts($ask, 'channel_names')[$id])
                 || isset(pg_file_open_facts($ask, 'chat')[$id])) {
                 $beyond[$id] = true;
@@ -265,17 +330,14 @@ function pg_file_open_binned($files)
 
     // A folder's record speaks for every file in it.
     $records = array('file' => array(), 'folder' => array());
-    $rows = pg_file_open_rows("SELECT item_type, item_id, original_parent_id, deleted_by FROM recycle_bin
+    $rows = pg_file_open_rows("SELECT item_type, item_id, original_parent_id FROM recycle_bin
         WHERE item_type = 'folder' OR (item_type = 'file' AND item_id IN (" . implode(',', array_keys($in_bin)) . ")) ORDER BY id");
 
     foreach ($rows ? $rows : array() as $row) {
         $records[$row['item_type']][(int) $row['item_id']] = $row;
     }
 
-    // The folders the Workspace keeps a conversation's or a note's folder in.
-    $config = function_exists('waf_config_row') ? waf_config_row() : null;
-    $config = is_array($config) ? $config : db_item("SELECT * FROM config LIMIT 1");
-    $roots = array_values(array_filter(array((int) ($config['ws_folder_id'] ?? 0), (int) ($config['ws_notes_folder_id'] ?? 0))));
+    $roots = pg_file_open_roots();
     $places = array();
     $owned = array();
 
@@ -289,23 +351,85 @@ function pg_file_open_binned($files)
 
     // The conversation or the note may be deleted meanwhile: its folder
     // stands, but nothing says any more who read it.
-    if ($owned) {
-        $list = implode(',', $owned);
-        $kept = array();
+    $left = pg_file_open_left($owned);
 
-        foreach (array('ws_channels', 'ws_notes') as $table) {
-            $rows = pg_file_open_rows("SELECT folder_id FROM " . $table . " WHERE folder_id IN (" . $list . ")");
-            $kept = array_merge($kept, array_map('intval', array_column($rows ? $rows : array(), 'folder_id')));
-        }
-
-        foreach ($places as $id => $place) {
-            if (($place['owned'] > 0) && !in_array($place['owned'], $kept, true)) {
-                $places[$id]['known'] = false;
-            }
+    foreach ($places as $id => $place) {
+        if (isset($left[$place['owned']])) {
+            $places[$id]['known'] = false;
+            $places[$id]['author'] = $left[$place['owned']];
         }
     }
 
     return $places;
+}
+
+// The folders the Workspace keeps a conversation's or a note's folder in.
+function pg_file_open_roots()
+{
+    $config = function_exists('waf_config_row') ? waf_config_row() : null;
+    $config = is_array($config) ? $config : db_item("SELECT * FROM config LIMIT 1");
+
+    return array_filter(array('workspace' => (int) ($config['ws_folder_id'] ?? 0), 'notes' => (int) ($config['ws_notes_folder_id'] ?? 0)));
+}
+
+/**
+ * The folder on the way up from a folder, itself included, that lies right in
+ * one of the Workspace's own folders: a conversation's or a note's. Pure.
+ *
+ * @param array $rows   folder id => folder_parent
+ * @param int   $folder
+ * @param int[] $roots  pg_file_open_roots()
+ * @return int 0 when there is none
+ */
+function pg_file_open_owned($rows, $folder, $roots)
+{
+    $current = (int) $folder;
+    $seen = array();
+
+    while (isset($rows[$current]) && !isset($seen[$current])) {
+        $seen[$current] = true;
+        $parent = (int) $rows[$current]['folder_parent'];
+
+        if (in_array($parent, $roots, true) && !in_array($current, $roots, true)) {
+            return $current;
+        }
+
+        $current = $parent;
+    }
+
+    return 0;
+}
+
+/**
+ * The folders among these whose conversation or note was deleted, each with
+ * the note's author: who holds the right ws_note_folder_keep_author() left
+ * there. 0 where the author cannot be told.
+ *
+ * @param int[] $owned pg_file_open_owned()'s folders
+ * @return array folder id => user id
+ */
+function pg_file_open_left($owned)
+{
+    if (!$owned) {
+        return array();
+    }
+
+    $left = array_fill_keys(array_map('intval', $owned), 0);
+
+    foreach (array('ws_channels', 'ws_notes') as $table) {
+        $rows = $left ? pg_file_open_rows("SELECT folder_id FROM " . $table . " WHERE folder_id IN (" . implode(',', array_keys($left)) . ")") : array();
+        $left = array_diff_key($left, array_flip(array_map('intval', array_column($rows ? $rows : array(), 'folder_id'))));
+    }
+
+    $rows = $left ? pg_file_open_rows("SELECT aclfolder_folder, aclfolder_user FROM aclfolder
+        WHERE aclfolder_folder IN (" . implode(',', array_keys($left)) . ") AND aclfolder_rights > 0
+            AND expiration_date = '" . PG_FILE_AUTHOR_KEPT . "'") : array();
+
+    foreach ($rows ? $rows : array() as $row) {
+        $left[(int) $row['aclfolder_folder']] = (int) $row['aclfolder_user'];
+    }
+
+    return $left;
 }
 
 /**
@@ -322,26 +446,22 @@ function pg_file_open_binned($files)
  * @param int[]      $roots   the folders holding conversations' and notes' folders
  * @return array place       folder id, 0 when none can be told
  *               known       the way up from it is whole
- *               deleted_by  who deleted the file, or the folder it went with
  *               chain       the place and the folders above it
  *               owned       the folder on the way that is a conversation's or
  *                           a note's, 0 when there is none
  */
 function pg_file_open_bin_place($rows, $bin_id, $folder, $record, $folders, $roots = array())
 {
-    $answer = array('place' => 0, 'known' => false, 'deleted_by' => 0, 'chain' => array(), 'owned' => 0);
+    $answer = array('place' => 0, 'known' => false, 'chain' => array(), 'owned' => 0);
     $bin_id = (int) $bin_id;
     $current = (int) $folder;
 
     if ($current === $bin_id) {
-        $answer['deleted_by'] = (int) ($record['deleted_by'] ?? 0);
         $current = (int) ($record['original_parent_id'] ?? 0);
 
         if (($current === $bin_id) || !isset($rows[$current])) {
             return $answer;
         }
-    } else {
-        $record = null;
     }
 
     $answer['place'] = $current;
@@ -352,12 +472,6 @@ function pg_file_open_bin_place($rows, $bin_id, $folder, $record, $folders, $roo
 
         if ($parent === $bin_id) {
             $parent = (int) ($folders[$current]['original_parent_id'] ?? 0);
-
-            // The first record on the way is the one the file went with.
-            if ($record === null) {
-                $record = $folders[$current] ?? array();
-                $answer['deleted_by'] = (int) ($record['deleted_by'] ?? 0);
-            }
 
             if (($parent <= 0) || ($parent === $bin_id)) {
                 return $answer;
@@ -552,6 +666,8 @@ function pg_file_open_inspects($ask, $channel_id)
  *   channel_names  file id => channel_id, kind, deleted_at: an attachment
  *                  from before the channels had folders
  *   notes          folder id => id, user_id, owner_channel_id
+ *   left           folder id => the author's user id or 0: in the folder of a
+ *                  deleted note or conversation (pg_file_open_left())
  *   note_locks     folder id => true: a note's, on a site with a notes lock
  *   chat           file id => the team conversations carrying it
  *   product_form   file id => pg_pfu_files_lines()
@@ -661,6 +777,33 @@ function pg_file_open_facts($ask, $kind)
 
             break;
 
+        case 'left':
+            $roots = $folders ? pg_file_open_roots() : array();
+            $rows = $roots ? pg_folder_access_tree()['rows'] : array();
+            $owned = array();
+
+            foreach ($roots ? $folders : array() as $folder) {
+                $at = pg_file_open_owned($rows, $folder, $roots);
+
+                // A folder made by hand beside the conversations' and opened
+                // to visitors is the site's own; none is in the notes' folder.
+                $own = (string) ($rows[$at]['folder_access_control_type'] ?? '');
+
+                if (($at > 0) && (in_array($own, array('', 'private'), true) || ((int) $rows[$at]['folder_parent'] === ($roots['notes'] ?? 0)))) {
+                    $owned[$folder] = $at;
+                }
+            }
+
+            $left = pg_file_open_left(array_unique($owned));
+
+            foreach ($owned as $folder => $at) {
+                if (isset($left[$at])) {
+                    $facts[$folder] = $left[$at];
+                }
+            }
+
+            break;
+
         case 'note_locks':
             $rows = $folders ? pg_file_open_rows("SELECT n.folder_id FROM ws_notes n
                 WHERE n.folder_id IN (" . implode(',', $folders) . ") AND EXISTS (SELECT 1 FROM ws_note_locks l LIMIT 1)") : array();
@@ -737,11 +880,6 @@ function pg_file_open_answer($file, $ask)
         return $refuse('withheld');
     }
 
-    // Who threw the file away opens it, though they left the place since. What
-    // the file belongs to beside its place (an ERP document, a team chat, an
-    // order, a volunteer, a closed notes lock) still asks its own question.
-    $deleter = $bin && ($bin['deleted_by'] > 0) && (pg_file_open_viewer($ask)['id'] === $bin['deleted_by']);
-
     // A document the ERP keeps (an issued invoice, a delivery note, an
     // e-document, a reconciliation letter) sits in the file directory with no
     // folder, and a file with no folder is otherwise public. It is personal
@@ -786,11 +924,11 @@ function pg_file_open_answer($file, $ask)
             $verdict = pg_ws_channel_file_verdict((string) $channel['kind'], $viewer['role'], $team, $in,
                 !$public && !$in && pg_file_open_inspects($ask, $channel['channel_id']));
 
-            if (($verdict === 'refuse') && !$deleter) {
+            if ($verdict === 'refuse') {
                 return $refuse('workspace');
             }
 
-            $workspace = ($verdict === 'open') || $deleter;
+            $workspace = ($verdict === 'open');
         } elseif ($old) {
             if (!pg_file_open_team($ask) || ((string) $old['kind'] === '') || ((int) $old['deleted_at'] !== 0)
                 || (($old['kind'] !== 'public') && !pg_file_open_in_channel($ask, $old['channel_id']) && !pg_file_open_inspects($ask, $old['channel_id']))) {
@@ -830,11 +968,11 @@ function pg_file_open_answer($file, $ask)
 
         $refused = (pg_ws_note_file_verdict($viewer['role'], $reader, pg_file_open_team($ask)) === 'refuse');
 
-        if ($refused && !$deleter) {
+        if ($refused) {
             return $refuse('note');
         }
 
-        $note_reader = $reader && !$refused;
+        $note_reader = $reader;
     }
 
     // A file of a note behind its reader's closed notes lock stays closed,
@@ -850,6 +988,22 @@ function pg_file_open_answer($file, $ask)
         if ($closed) {
             return $refuse('note_lock');
         }
+    }
+
+    // The note or the conversation was deleted: what let its readers in is
+    // gone, and the folder's own access, which staff pass, is wider than it
+    // was. The note's author keeps the file while in the team; else it is a
+    // role-0 administrator's alone.
+    $left = $erp ? null : ($bin ? ($bin['author'] ?? null) : (pg_file_open_facts($ask, 'left')[$folder] ?? null));
+
+    if ($left !== null) {
+        $viewer = pg_file_open_viewer($ask);
+
+        if (!$viewer['signed_in'] || (($viewer['role'] !== 0) && (($left !== $viewer['id']) || !pg_file_open_team($ask)))) {
+            return $refuse($bin ? 'bin' : 'left');
+        }
+
+        $answer['access'] = 'private';
     }
 
     // A file a team chat message carries opens only for a side of that
@@ -916,21 +1070,21 @@ function pg_file_open_answer($file, $ask)
 
     // An ERP document or a Workspace file has no folder to ask or was decided
     // above, as a product form's and a volunteer's file were.
-    $decided = $erp || $workspace || $lines || $holders;
+    $decided = $erp || $workspace || ($left !== null) || $lines || $holders;
     $own_record = false;
 
     if (!$decided && $bin) {
         // Offline for visitors whatever the place was, so a view right opens
-        // nothing: who edits the place, who reads the note, who deleted the
-        // file, who sent it with a record of theirs.
+        // nothing: who edits the place, who reads the note, who sent the file
+        // with a record of theirs. Who deleted it gains nothing by that.
         $answer['access'] = 'private';
         $viewer = pg_file_open_viewer($ask);
 
-        if (!$bin['known'] && !$deleter && !$note_reader && !($viewer['signed_in'] && ($viewer['role'] === 0))) {
+        if (!$bin['known'] && !$note_reader && !($viewer['signed_in'] && ($viewer['role'] === 0))) {
             return $refuse('bin');
         }
 
-        if ($bin['known'] && !$deleter && !$note_reader && !pg_file_open_can_edit_place($ask, $bin)) {
+        if ($bin['known'] && !$note_reader && !pg_file_open_can_edit_place($ask, $bin)) {
             $own_record = pg_file_open_own_record($ask, $id);
 
             if (!$own_record) {
@@ -952,7 +1106,7 @@ function pg_file_open_answer($file, $ask)
     if ($attachment && !$lines && !$holders) {
         $answer['signed_in'] = pg_file_open_viewer($ask)['signed_in'];
 
-        if (!$own_record && !$deleter
+        if (!$own_record
             && !($bin ? pg_file_open_can_edit_place($ask, $bin) : pg_file_open_can_edit($ask, $file['folder_id'] ?? $file['folder'] ?? 0))
             && !pg_file_open_attachment_shown($ask, $id, $answer['designed'])
             && !pg_file_open_own_record($ask, $id)) {

@@ -1007,6 +1007,13 @@ function pg_explorer_handle_move($type, $request, $user)
                     break;
                 }
 
+                // Files of a deleted note or conversation are told by where
+                // their folder lies: it is moved only by who may open them.
+                if (((int) $folder['folder_parent'] != $target_id) && pg_folder_left_refused($item_id, $user)) {
+                    $errors[] = pg_folder_left_message(pg_explorer_own_name($folder['folder_name'], $item_id));
+                    break;
+                }
+
                 // Two folders of one name side by side cannot be told apart,
                 // so a folder whose name a child of the target already has
                 // stays where it is, compared as Rename compares. Asked per

@@ -925,7 +925,7 @@ function api_files_delete($params) {
 	}
 
 	// A conversation's or a note's file is binned only by who may open it, as
-	// in the file manager: who deletes a file opens it in the bin.
+	// in the file manager.
 	if (pg_files_held_ids(array($id), array('id' => (int)$app['owner']['id']))) {
 
 		api_fail(403, 'forbidden', pg_file_held_message($file['name']));

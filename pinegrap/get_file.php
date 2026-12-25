@@ -216,7 +216,7 @@ $access_control_type = $file_open['access'];
 $designed_attachment = $file_open['designed'];
 
 // To whoever may not open these, the file does not exist.
-if (in_array($file_open['reason'], array('withheld', 'erp', 'workspace', 'note', 'note_lock', 'bin'), true)) {
+if (in_array($file_open['reason'], array('withheld', 'erp', 'workspace', 'note', 'note_lock', 'left', 'bin'), true)) {
     if (!in_array($file_open['reason'], array('withheld', 'erp'), true)) {
         header('Cache-Control: no-store');
     }
