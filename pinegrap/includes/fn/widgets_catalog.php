@@ -9415,6 +9415,7 @@ function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = fals
     return pg_product_jsonld_apply_parts($data, array(
         'image'             => pg_product_jsonld_images($product_id, isset($product['image_name']) ? $product['image_name'] : ''),
         'category'          => pg_product_jsonld_category($product_id, $category_root),
+        'meanings'          => pg_product_jsonld_meanings($product_id),
         'price_valid_until' => $price['valid_until'],
     ));
 }
