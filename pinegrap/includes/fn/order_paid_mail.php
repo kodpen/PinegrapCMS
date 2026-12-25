@@ -133,13 +133,15 @@ function pg_order_paid_mail_line(array $order)
  * The body of the mail. Pure but for lang().
  *
  * @param array $data customer, order_number, amount (plain text), order_url
- *                    ('' for no link), from_name
+ *                    ('' for no link), member_line (HTML, '' or absent for
+ *                    none), from_name
  * @return string HTML
  */
 function pg_order_paid_mail_body(array $data)
 {
     $customer = (string) ($data['customer'] ?? '');
     $url = (string) ($data['order_url'] ?? '');
+    $member_line = (string) ($data['member_line'] ?? '');
 
     $paragraph = function ($html) {
         return '<p style="margin:0 0 12px;">' . $html . '</p>';
@@ -153,6 +155,7 @@ function pg_order_paid_mail_body(array $data)
             'string' => 'The payment of your order #{var:1} has been received.',
             'vars'   => array((string) ($data['order_number'] ?? ''))))))
         . $paragraph('<strong>' . h(lang('Amount')) . ':</strong> ' . h((string) ($data['amount'] ?? '')))
+        . (($member_line !== '') ? $paragraph($member_line) : '')
         . (($url !== '') ? $paragraph('<a href="' . h($url) . '" style="color:#0b57d0;">' . h(lang('View your order')) . '</a>') : '')
         . '<p style="margin:16px 0 0;color:#666;font-size:12px;">' . h((string) ($data['from_name'] ?? '')) . '</p>'
         . '</div></body></html>';
@@ -177,6 +180,34 @@ function pg_order_paid_mail_url(array $order)
     $page = (string) get_page_type_url('view order');
 
     return ($page === '') ? '' : URL_SCHEME . HOSTNAME_SETTING . $page . '?id=' . (int) $order['id'];
+}
+
+/**
+ * The membership the payment opened, as the order's receipt says it: the
+ * member number and where the membership is opened. The receipt went out while
+ * the membership waited for this payment, and could not name it.
+ *
+ * @param int $order_id
+ * @return string HTML, '' for an order that opened none
+ */
+function pg_order_paid_mail_member_line($order_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_receipt_notes.php');
+
+    // Whether the number is written is the rule of an e-mail to the buyer.
+    $audience = pg_order_receipt_audience();
+    pg_order_receipt_audience('customer');
+
+    try {
+        $notes = pg_order_receipt_notes($order_id);
+    } finally {
+        pg_order_receipt_audience($audience);
+    }
+
+    // Every line of one order holds the same membership.
+    $note = reset($notes['members']);
+
+    return is_array($note) ? pg_order_receipt_member_words($note) : '';
 }
 
 /**
@@ -368,6 +399,7 @@ function pg_order_paid_mail_send($order_id, $short = 0)
                     'order_number' => $order_number,
                     'amount'       => pg_order_money($order, $amount),
                     'order_url'    => pg_order_paid_mail_url($order),
+                    'member_line'  => pg_order_paid_mail_member_line((int) $order['id']),
                     'from_name'    => $from_name,
                 )),
             );
