@@ -11,7 +11,7 @@ module: subscription_renewal
 - Not told when the last payment comes before that date: `monthly-box-year-hunt.md`.
 - Written under the renewal's lock and checked again inside it: event kind `price_notice`, `amount` = the new charge amount (minor units, tax included), `detail` = the date `Y-m-d`, and a VAT id's reason (`subscriptions-renewal-vat-id.md`). No column.
 - A donation is never compared: its amount is the giver's (`supporter-gives-hunt.md`).
-- Only a subscription kept in the base currency is compared (`pg_subscription_price_comparable()`); one of a market's order, or older than a move of the base currency, keeps its amount (`subscriptions-market-currency.md`).
+- Only one kept in the base currency is compared with the product's price; in another, only its tax moves (`subscriptions-own-currency-tax.md`).
 - A line sold below the product's price (a first-order discount) is told the product's price on the first run: the rule compares the product's price, as decided.
 
 ## How is it applied?

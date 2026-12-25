@@ -1282,7 +1282,8 @@ function get_form_item_view($properties) {
                 $output_auto_registration = pg_cf_new_account_html(
                     pg_cf_new_account_email($submitted_form['id']),
                     pg_cf_new_account_link($submitted_form['id']),
-                    pg_cf_new_account_for_submitter());
+                    pg_cf_new_account_for_submitter(),
+                    pg_cf_new_account_link_mailed($submitted_form['id']));
                 
                 $output_buttons = '';
                 
@@ -1354,7 +1355,7 @@ function get_form_item_view($properties) {
                 $auto_registration = ($auto_registration_email_address !== '');
                 $auto_registration_for_submitter = pg_cf_new_account_for_submitter();
                 $auto_registration_set_password_url = $auto_registration ? pg_cf_new_account_link($submitted_form['id']) : '';
-                $auto_registration_password = $auto_registration ? pg_cf_new_account_password_note($auto_registration_set_password_url, $auto_registration_for_submitter) : '';
+                $auto_registration_password = $auto_registration ? pg_cf_new_account_password_note($auto_registration_set_password_url, $auto_registration_for_submitter, pg_cf_new_account_link_mailed($submitted_form['id'])) : '';
 
                 $output = $output_application_result . render_layout(array(
                     'page_id' => $page_id,

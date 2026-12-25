@@ -470,7 +470,7 @@ function erp_reconciliation_data($account_id, $options)
         'label' => array_merge(erp_reconciliation_labels(), array('account_tax_id' => erp_tax_id_label((string) ($account['country'] ?? '')))),
         'language' => defined('SOFTWARE_LANGUAGE') ? (string) SOFTWARE_LANGUAGE : 'en',
         'paper' => erp_paper_size(),
-        'generated_at' => (string) prepare_form_data_for_output(date('Y-m-d H:i:s'), 'date and time', false),
+        'generated_at' => erp_document_date(date('Y-m-d H:i:s'), 'date and time'),
     );
 }
 

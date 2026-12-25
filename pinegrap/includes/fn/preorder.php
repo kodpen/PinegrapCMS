@@ -22,6 +22,13 @@
  * live as preorder_parts_date (pg_preorder_parts_date_sql()), so a product
  * put on pre-order later moves the bundle too. A placed line keeps its date.
  *
+ * products.preorder_limit (11.0.366) is how many may be pre-ordered; NULL is
+ * no limit. What is sold is counted from the placed lines that keep their
+ * pre-order date (pg_preorder_sold_sql()), never stored, and
+ * pg_preorder_left_now() says how many are left: the catalogue, the adds, the
+ * cart, the counter sale, the API and the stock hold a submit places before
+ * the payment all ask it. A bundle draws on the limits of its products too.
+ *
  * Every reader asks pg_product_preorder_ready() first: files land before
  * the upgrade adds the columns.
  *
@@ -56,6 +63,17 @@ function pg_product_preorder_ready()
 }
 
 /**
+ * Whether the upgrade has added products.preorder_limit (11.0.366) and the
+ * line's own date the sold units are counted by.
+ *
+ * @return bool
+ */
+function pg_preorder_limit_ready()
+{
+    return pg_product_preorder_ready() && pg_order_item_preorder_ready() && pg_schema_has('products', 'preorder_limit');
+}
+
+/**
  * The columns for a SELECT on the products table (or its alias), with a
  * comma in front: the product's two and, once there are bundles,
  * preorder_parts_date. Before the upgrade the same names with "no
@@ -64,9 +82,12 @@ function pg_product_preorder_ready()
  * @param  string    $table   The products table's name or alias in the query.
  * @param  bool      $ready   pg_product_preorder_ready()
  * @param  bool|null $bundles null reads pg_bundles_ready()
+ * @param  bool|null $limits  null reads pg_preorder_limit_ready(); with it come
+ *                            preorder_limit and preorder_product_id, which
+ *                            pg_preorder_full() reads
  * @return string
  */
-function pg_preorder_select_sql($table, $ready, $bundles = null)
+function pg_preorder_select_sql($table, $ready, $bundles = null, $limits = null)
 {
     $table = preg_replace('/[^a-z0-9_]/', '', strtolower((string) $table));
 
@@ -75,8 +96,10 @@ function pg_preorder_select_sql($table, $ready, $bundles = null)
     }
 
     $bundles = ($bundles === null) ? pg_bundles_ready() : $bundles;
+    $limits = ($limits === null) ? pg_preorder_limit_ready() : $limits;
 
-    return ', ' . $table . '.preorder, ' . $table . '.preorder_date' . ($bundles ? ', ' . pg_preorder_parts_date_sql($table) . ' AS preorder_parts_date' : '');
+    return ', ' . $table . '.preorder, ' . $table . '.preorder_date'
+        . ($limits ? ', ' . $table . '.preorder_limit, ' . $table . '.id AS preorder_product_id' : '') . ($bundles ? ', ' . pg_preorder_parts_date_sql($table) . ' AS preorder_parts_date' : '');
 }
 
 /**
@@ -156,14 +179,16 @@ function pg_preorder_date_parse($value)
 /**
  * What is wrong with a pre-order as posted, as an English sentence for
  * lang(), or '' when it can be stored. Turned on, it needs a date after
- * today; turned off, the date is not read.
+ * today, and its limit is empty or a whole number; turned off, neither is
+ * read.
  *
  * @param  bool   $on
  * @param  mixed  $date
  * @param  string $today YYYY-MM-DD in the site's time zone.
+ * @param  mixed  $limit How many may be pre-ordered; null or '' for no limit.
  * @return string
  */
-function pg_preorder_problem($on, $date, $today)
+function pg_preorder_problem($on, $date, $today, $limit = null)
 {
     if (!$on) {
         return '';
@@ -183,28 +208,71 @@ function pg_preorder_problem($on, $date, $today)
         return 'The pre-order date must be after today.';
     }
 
+    if (pg_preorder_limit_parse($limit) === false) {
+        return 'The pre-order limit must be a whole number of at least 1; leave it empty for no limit.';
+    }
+
     return '';
+}
+
+/**
+ * A pre-order limit as typed or sent: null for none (empty), the number when
+ * it is a whole number of at least 1, false for anything else.
+ *
+ * @param  mixed $value
+ * @return int|null|false
+ */
+function pg_preorder_limit_parse($value)
+{
+    if ($value === null) {
+        return null;
+    }
+
+    if (!is_string($value) && !is_int($value)) {
+        return false;
+    }
+
+    $value = trim((string) $value);
+
+    if ($value === '') {
+        return null;
+    }
+
+    return ((preg_match('/^[0-9]{1,9}$/', $value) === 1) && ((int) $value >= 1)) ? (int) $value : false;
 }
 
 /**
  * The columns the product screen stores from its form. Turning pre-order on
  * turns the back order on with it: that is the path that sells the product
  * before its stock arrives. A date that cannot be read is never stored;
- * pg_preorder_problem() refused the form before this runs.
+ * pg_preorder_problem() refused the form before this runs. The limit goes
+ * with the pre-order: off clears it, a form without the box leaves it alone.
  *
- * @param  array $post
+ * @param  array     $post
+ * @param  bool|null $limits null reads pg_preorder_limit_ready()
  * @return array
  */
-function pg_preorder_from_post($post)
+function pg_preorder_from_post($post, $limits = null)
 {
+    $limits = ($limits === null) ? pg_preorder_limit_ready() : $limits;
     $on = !empty($post['preorder']);
     $date = pg_preorder_date_parse(isset($post['preorder_date']) ? $post['preorder_date'] : '');
 
     if (!$on || ($date === false) || ($date === '')) {
-        return array('preorder' => 0, 'preorder_date' => null);
+        return array('preorder' => 0, 'preorder_date' => null) + ($limits ? array('preorder_limit' => null) : array());
     }
 
-    return array('preorder' => 1, 'preorder_date' => $date, 'backorder' => 1);
+    $columns = array('preorder' => 1, 'preorder_date' => $date, 'backorder' => 1);
+
+    if ($limits && array_key_exists('preorder_limit', $post)) {
+        $limit = pg_preorder_limit_parse($post['preorder_limit']);
+
+        if ($limit !== false) {
+            $columns['preorder_limit'] = $limit;
+        }
+    }
+
+    return $columns;
 }
 
 /**
@@ -300,6 +368,7 @@ function pg_preorder_label($product, $today)
  * The catalog widgets' pre-order tokens of a product row, next to the
  * __out_of_stock family: __preorder ('1' or '0'), __preorder_date (the date
  * as the site prints it) and __preorder_label; both texts '' when none runs.
+ * Once its limit is reached the label says the pre-order is full.
  *
  * @param  array  $product
  * @param  string $today
@@ -312,7 +381,7 @@ function pg_preorder_tokens($product, $today)
     return array(
         '__preorder'       => ($date !== '') ? '1' : '0',
         '__preorder_date'  => ($date !== '') ? pg_preorder_date_text($date) : '',
-        '__preorder_label' => pg_preorder_label($product, $today),
+        '__preorder_label' => pg_preorder_full($product, $today) ? pg_preorder_full_label() : pg_preorder_label($product, $today),
     );
 }
 
@@ -429,13 +498,15 @@ function pg_preorder_arrival_problem($date, $earliest)
 
 /**
  * The statement the general job runs to end pre-orders: the date has come
- * or the stock is in. The flag is cleared, the date and the back order stay.
+ * or the stock is in. The flag and the limit are cleared, the date and the
+ * back order stay.
  *
- * @param  string $today
- * @param  int    $limit
+ * @param  string    $today
+ * @param  int       $limit  rows at most
+ * @param  bool|null $limits null reads pg_preorder_limit_ready()
  * @return string
  */
-function pg_preorder_end_sql($today, $limit)
+function pg_preorder_end_sql($today, $limit, $limits = null)
 {
     $today = pg_preorder_date_parse((string) $today);
 
@@ -443,7 +514,9 @@ function pg_preorder_end_sql($today, $limit)
         $today = '1970-01-01';
     }
 
-    return "UPDATE products SET preorder = 0
+    $limits = ($limits === null) ? pg_preorder_limit_ready() : $limits;
+
+    return "UPDATE products SET preorder = 0" . ($limits ? ', preorder_limit = NULL' : '') . "
         WHERE preorder = 1
         AND (preorder_date IS NULL OR preorder_date <= '" . $today . "'
             OR (inventory = 1 AND " . pg_stock_web_sql('products', 'public') . " > 0))
@@ -732,12 +805,15 @@ function pg_preorder_order_days($days, $ready_days, $now)
  * The pre-order notes of products by their ids, for the classic shop pages
  * (catalog, catalog detail, order form, cart, express order, order preview):
  * product id => pg_preorder_label(), only the products whose pre-order runs.
- * One query for a whole list, none before the upgrade. Plain text.
+ * One query for a whole list, none before the upgrade. Plain text. A product
+ * for sale whose limit is reached says so; a line already in the cart keeps
+ * its day ($for_sale false).
  *
  * @param  array $product_ids
+ * @param  bool  $for_sale
  * @return array
  */
-function pg_preorder_labels($product_ids)
+function pg_preorder_labels($product_ids, $for_sale = true)
 {
     $ids = array_values(array_unique(array_filter(array_map('intval', (array) $product_ids), function ($id) {
         return $id > 0;
@@ -748,8 +824,18 @@ function pg_preorder_labels($product_ids)
     }
 
     $rows = db_items(pg_preorder_labels_sql($ids, pg_bundles_ready()));
+    $rows = is_array($rows) ? $rows : array();
+    $labels = pg_preorder_labels_of($rows, pg_preorder_today());
 
-    return pg_preorder_labels_of(is_array($rows) ? $rows : array(), pg_preorder_today());
+    if ($for_sale) {
+        foreach ($rows as $row) {
+            if (pg_preorder_full($row, pg_preorder_today())) {
+                $labels[(int) $row['id']] = pg_preorder_full_label();
+            }
+        }
+    }
+
+    return $labels;
 }
 
 /**
@@ -877,7 +963,7 @@ function pg_preorder_label_rows($rows, $id_key = 'id')
         }
     }
 
-    return pg_preorder_rows_labelled($rows, $id_key, pg_preorder_labels($ids));
+    return pg_preorder_rows_labelled($rows, $id_key, pg_preorder_labels($ids, $id_key !== 'product_id'));
 }
 
 /**
@@ -896,4 +982,540 @@ function pg_preorder_rows_labelled($rows, $id_key, $labels)
     }
 
     return $rows;
+}
+
+/**
+ * The queries that count the units of a product sold on pre-order, one
+ * number each: the placed lines of the product that keep a pre-order date,
+ * and the units of it inside the bundles sold that way, less what those took
+ * from stock. A cancelled order and a returned unit give their place back. A
+ * line whose day has come and that was sent, or whose access opened, belongs
+ * to an earlier pre-order and is left out.
+ *
+ * @param  int    $product_id
+ * @param  string $today YYYY-MM-DD in the site's time zone.
+ * @param  array  $has   array(returns, parts, access => bool): what the
+ *                       database has
+ * @return array SQL strings
+ */
+function pg_preorder_sold_sql($product_id, $today, array $has)
+{
+    $product_id = (int) $product_id;
+    $today = pg_preorder_date_parse((string) $today);
+    $today = $today ? $today : '1970-01-01';
+
+    $units = 'CAST(order_items.quantity AS SIGNED)';
+
+    if (!empty($has['returns'])) {
+        $units = "GREATEST(0, " . $units . " - IFNULL((SELECT SUM(order_return_items.quantity)
+                FROM order_return_items
+                INNER JOIN order_returns ON order_returns.id = order_return_items.return_id
+                WHERE order_return_items.order_item_id = order_items.id
+                    AND (order_returns.received_at > 0 OR order_returns.refunded_at > 0)
+                    AND order_returns.status <> 'given_back'), 0))";
+    }
+
+    $where = "order_items.preorder_date IS NOT NULL
+            AND orders.status IN ('complete', 'exported')
+            AND NOT (order_items.preorder_date <= '" . $today . "'
+                AND (order_items.shipped_quantity >= order_items.quantity" . (empty($has['access']) ? '' : ' OR order_items.access_from IS NOT NULL') . "))";
+
+    $sql = array("SELECT IFNULL(SUM(" . $units . "), 0)
+        FROM order_items
+        INNER JOIN orders ON orders.id = order_items.order_id
+        WHERE order_items.product_id = '" . $product_id . "'
+            AND " . $where);
+
+    // Through the bundles' lines, which have an index on the product;
+    // order_item_components has none.
+    if (!empty($has['parts'])) {
+        $sql[] = "SELECT IFNULL(SUM(GREATEST(0, CAST(order_item_components.quantity AS SIGNED) * " . $units . " - CAST(IFNULL(order_item_components.stock_taken, 0) AS SIGNED))), 0)
+        FROM order_items
+        INNER JOIN orders ON orders.id = order_items.order_id
+        INNER JOIN order_item_components ON order_item_components.order_item_id = order_items.id
+        WHERE order_items.product_id IN (SELECT id FROM products WHERE bundle = 1)
+            AND order_item_components.product_id = '" . $product_id . "'
+            AND " . $where;
+    }
+
+    return $sql;
+}
+
+/**
+ * Units of a product sold on the pre-order that runs now.
+ *
+ * @param  int $product_id
+ * @return int
+ */
+function pg_preorder_sold($product_id)
+{
+    if (((int) $product_id <= 0) || !pg_preorder_limit_ready()) {
+        return 0;
+    }
+
+    $sold = 0;
+
+    foreach (pg_preorder_sold_sql($product_id, pg_preorder_today(), array(
+        'returns' => pg_returns_ready(),
+        'parts'   => pg_bundles_ready() && pg_schema_has('order_item_components', 'stock_taken'),
+        'access'  => pg_preorder_access_ready(),
+    )) as $query) {
+        $sold += (int) db_value($query);
+    }
+
+    return $sold;
+}
+
+/**
+ * How many of a limit are left once what is sold and what other checkouts
+ * are paying for came off, never below 0. Pure.
+ *
+ * @param  int $limit
+ * @param  int $sold
+ * @param  int $claimed
+ * @return int
+ */
+function pg_preorder_units_left($limit, $sold, $claimed)
+{
+    return max(0, (int) $limit - max(0, (int) $sold) - max(0, (int) $claimed));
+}
+
+/**
+ * How many units of a product can still be pre-ordered by an order, or null
+ * when nothing limits it: no limit set, no pre-order running, before the
+ * upgrade. Read afresh on every call: the checkout asks under the product's
+ * lock (pg_stock_hold_place()).
+ *
+ * @param  int $product_id
+ * @param  int $order_id   the order asking, whose own claim is not counted
+ * @return int|null
+ */
+function pg_preorder_left_now($product_id, $order_id = 0)
+{
+    $product_id = (int) $product_id;
+
+    if (($product_id <= 0) || !pg_preorder_limit_ready()) {
+        return null;
+    }
+
+    $row = pg_preorder_product_row($product_id);
+
+    if (!isset($row['preorder_limit']) || !pg_preorder_active($row, pg_preorder_today())) {
+        return null;
+    }
+
+    return pg_preorder_units_left($row['preorder_limit'], pg_preorder_sold($product_id), pg_preorder_claimed($product_id, $order_id));
+}
+
+/**
+ * Units other checkouts claim while their payment runs: the rows without a
+ * stock location, which pg_stock_hold_place() writes for a limited pre-order.
+ *
+ * @param  int $product_id
+ * @param  int $order_id
+ * @return int
+ */
+function pg_preorder_claimed($product_id, $order_id)
+{
+    $held = pg_stock_hold_held_for(array((int) $product_id), 0, (int) $order_id);
+
+    return isset($held[(int) $product_id]) ? (int) $held[(int) $product_id] : 0;
+}
+
+/**
+ * The limits each product draws on: product id => (limited product id =>
+ * units a piece takes). A product with a limit draws on its own, a bundle on
+ * those of its products too. A product nothing limits is left out.
+ *
+ * @param  array $product_ids
+ * @return array
+ */
+function pg_preorder_draws($product_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', (array) $product_ids), function ($id) {
+        return $id > 0;
+    })));
+
+    if (!$ids || !pg_preorder_limit_ready()) {
+        return array();
+    }
+
+    $today = pg_preorder_today();
+    $columns = "limited.inventory, limited.inventory_quantity, limited.preorder, limited.preorder_date";
+    $limited = "limited.preorder = 1 AND limited.preorder_limit IS NOT NULL AND limited.preorder_date > '" . e($today) . "'";
+
+    $rows = db_items("SELECT limited.id AS product_id, limited.id AS limited_id, 1 AS units, " . $columns . "
+        FROM products AS limited
+        WHERE limited.id IN (" . implode(', ', $ids) . ") AND " . $limited);
+    $rows = is_array($rows) ? $rows : array();
+
+    if (pg_bundles_ready()) {
+        $parts = db_items("SELECT product_bundle_items.bundle_id AS product_id, limited.id AS limited_id, product_bundle_items.quantity AS units, " . $columns . "
+            FROM product_bundle_items
+            INNER JOIN products AS bundle ON bundle.id = product_bundle_items.bundle_id AND bundle.bundle = 1
+            INNER JOIN products AS limited ON limited.id = product_bundle_items.product_id
+            WHERE product_bundle_items.bundle_id IN (" . implode(', ', $ids) . ") AND " . $limited);
+        $rows = array_merge($rows, is_array($parts) ? $parts : array());
+    }
+
+    $draws = array();
+
+    foreach ($rows as $row) {
+        if (pg_preorder_active($row, $today)) {
+            $product_id = (int) $row['product_id'];
+            $limited_id = (int) $row['limited_id'];
+            $draws[$product_id][$limited_id] = ($draws[$product_id][$limited_id] ?? 0) + max(1, (int) $row['units']);
+        }
+    }
+
+    return $draws;
+}
+
+/**
+ * What is left of every limit the products draw on, limited product id =>
+ * units.
+ *
+ * @param  array $draws    pg_preorder_draws()
+ * @param  int   $order_id
+ * @return array
+ */
+function pg_preorder_draws_left(array $draws, $order_id)
+{
+    $left = array();
+
+    foreach ($draws as $units) {
+        foreach (array_keys($units) as $limited_id) {
+            if (!array_key_exists($limited_id, $left)) {
+                $left[$limited_id] = pg_preorder_left_now($limited_id, $order_id);
+            }
+        }
+    }
+
+    return array_filter($left, 'is_int');
+}
+
+/**
+ * The most pieces of a product the limits allow, null when none limits it.
+ * Pure.
+ *
+ * @param  array $units limited product id => units a piece takes
+ * @param  array $left  limited product id => units left
+ * @return int|null
+ */
+function pg_preorder_most(array $units, array $left)
+{
+    $most = null;
+
+    foreach ($units as $limited_id => $per_piece) {
+        if (isset($left[$limited_id])) {
+            $pieces = (int) floor(max(0, (int) $left[$limited_id]) / max(1, (int) $per_piece));
+            $most = ($most === null) ? $pieces : min($most, $pieces);
+        }
+    }
+
+    return $most;
+}
+
+/**
+ * How many each line of a cart may have: the lines share what is left in
+ * their order. A line left with fewer than its product's minimum quantity
+ * gets none. Pure.
+ *
+ * @param  array $lines rows with id, quantity, minimum and units (limited
+ *                      product id => units a piece takes)
+ * @param  array $left  limited product id => units left
+ * @return array line id => pieces
+ */
+function pg_preorder_cart_allowance(array $lines, array $left)
+{
+    $allowance = array();
+
+    foreach ($lines as $line) {
+        $quantity = (int) $line['quantity'];
+        $most = pg_preorder_most($line['units'], $left);
+        $allowed = ($most === null) ? $quantity : min($quantity, $most);
+
+        if (($allowed < $quantity) && ($allowed < (int) $line['minimum'])) {
+            $allowed = 0;
+        }
+
+        foreach ($line['units'] as $limited_id => $per_piece) {
+            if (isset($left[$limited_id])) {
+                $left[$limited_id] -= $allowed * max(1, (int) $per_piece);
+            }
+        }
+
+        $allowance[$line['id']] = $allowed;
+    }
+
+    return $allowance;
+}
+
+/**
+ * Whether nobody can pre-order a product any more: it is on pre-order and a
+ * limit it draws on is reached. The row comes with pg_preorder_select_sql();
+ * one without its preorder_product_id is never full. Each product is counted
+ * once a request, and only when its row can have a limit.
+ *
+ * @param  array  $product
+ * @param  string $today
+ * @return bool
+ */
+function pg_preorder_full($product, $today)
+{
+    static $full = array();
+
+    $product_id = is_array($product) ? (int) ($product['preorder_product_id'] ?? 0) : 0;
+
+    if (($product_id <= 0)
+        || (!isset($product['preorder_limit']) && empty($product['preorder_parts_date']))
+        || (pg_preorder_active_date($product, $today) === '')) {
+        return false;
+    }
+
+    if (!isset($full[$product_id])) {
+        $draws = pg_preorder_draws(array($product_id));
+        $left = pg_preorder_draws_left($draws, (int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+        $full[$product_id] = (pg_preorder_most($draws[$product_id] ?? array(), $left) === 0);
+    }
+
+    return $full[$product_id];
+}
+
+/**
+ * What a product whose pre-order is full says in place of its day. Plain text.
+ *
+ * @return string
+ */
+function pg_preorder_full_label()
+{
+    return (string) lang('The pre-order is full');
+}
+
+/**
+ * Why a quantity cannot be pre-ordered, '' when it can. Plain text.
+ *
+ * @param  int|null $most    the most the limits allow, the cart's included
+ * @param  int      $wanted  pieces asked for now
+ * @param  int      $in_cart pieces of the product already in the cart
+ * @return string
+ */
+function pg_preorder_wanted_text($most, $wanted, $in_cart)
+{
+    if (($most === null) || (((int) $wanted + (int) $in_cart) <= (int) $most)) {
+        return '';
+    }
+
+    if ((int) $most <= 0) {
+        return (string) lang('The pre-order of this product is full.');
+    }
+
+    if ((int) $in_cart > 0) {
+        return (string) lang(array('string' => 'Only {var:1} can still be pre-ordered, and your cart holds {var:2}.', 'vars' => array((int) $most, (int) $in_cart)));
+    }
+
+    return (string) lang(array('string' => 'Only {var:1} can still be pre-ordered; please lower the quantity.', 'vars' => array((int) $most)));
+}
+
+/**
+ * pg_preorder_wanted_text() for a quantity of a product outside a cart (the
+ * counter sale).
+ *
+ * @param  int $product_id
+ * @param  int $wanted
+ * @return string
+ */
+function pg_preorder_wanted_refusal($product_id, $wanted)
+{
+    $draws = pg_preorder_draws(array($product_id));
+
+    return $draws ? pg_preorder_wanted_text(pg_preorder_most($draws[(int) $product_id], pg_preorder_draws_left($draws, 0)), $wanted, 0) : '';
+}
+
+/**
+ * An order's active lines that draw on a limit, for the cart check and the
+ * claim before the payment.
+ *
+ * @param  int $order_id
+ * @return array array(lines => rows with units, draws)
+ */
+function pg_preorder_order_lines($order_id)
+{
+    if (((int) $order_id <= 0) || !pg_preorder_limit_ready()) {
+        return array('lines' => array(), 'draws' => array());
+    }
+
+    $rows = db_items("SELECT order_items.id, order_items.product_id, order_items.quantity,
+            products.name, products.short_description, products.minimum_quantity AS minimum,
+            ship_tos.id AS ship_to_id, ship_tos.complete AS ship_to_complete
+        FROM order_items
+        INNER JOIN products ON products.id = order_items.product_id
+        LEFT JOIN ship_tos ON ship_tos.id = order_items.ship_to_id
+        WHERE (order_items.order_id = '" . (int) $order_id . "')" . pg_order_item_active_sql() . "
+        ORDER BY order_items.id ASC");
+    $rows = is_array($rows) ? $rows : array();
+    $draws = pg_preorder_draws(array_column($rows, 'product_id'));
+    $lines = array();
+
+    foreach ($rows as $row) {
+        if (isset($draws[(int) $row['product_id']])) {
+            $lines[] = array('units' => $draws[(int) $row['product_id']]) + $row;
+        }
+    }
+
+    return array('lines' => $lines, 'draws' => $draws);
+}
+
+/**
+ * The units an order takes of each limited pre-order, limited product id =>
+ * units: what pg_stock_hold_place() claims.
+ *
+ * @param  int $order_id
+ * @return array
+ */
+function pg_preorder_order_needs($order_id)
+{
+    $needs = array();
+    $order = pg_preorder_order_lines($order_id);
+
+    foreach ($order['lines'] as $line) {
+        foreach ($line['units'] as $limited_id => $per_piece) {
+            $needs[$limited_id] = ($needs[$limited_id] ?? 0) + max(0, (int) $line['quantity']) * (int) $per_piece;
+        }
+    }
+
+    return array_filter($needs);
+}
+
+/**
+ * Why a quantity of a product cannot join the visitor's cart, '' when it can:
+ * the cart's other lines draw on the same limits first.
+ *
+ * @param  int $product_id
+ * @param  int $quantity
+ * @return string
+ */
+function pg_preorder_add_refusal($product_id, $quantity)
+{
+    $product_id = (int) $product_id;
+    $draws = pg_preorder_draws(array($product_id));
+
+    if (!$draws) {
+        return '';
+    }
+
+    $order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
+    $left = pg_preorder_draws_left($draws, $order_id);
+    $in_cart = 0;
+    $order = pg_preorder_order_lines($order_id);
+
+    foreach ($order['lines'] as $line) {
+        if ((int) $line['product_id'] === $product_id) {
+            $in_cart += (int) $line['quantity'];
+            continue;
+        }
+
+        foreach ($line['units'] as $limited_id => $per_piece) {
+            if (isset($left[$limited_id])) {
+                $left[$limited_id] -= (int) $line['quantity'] * (int) $per_piece;
+            }
+        }
+    }
+
+    return pg_preorder_wanted_text(pg_preorder_most($draws[$product_id], $left), $quantity, $in_cart);
+}
+
+/**
+ * The refusals of a counter sale's or an API order's lines, line id =>
+ * sentence: the lines share what is left.
+ *
+ * @param  array $lines rows with id, product_id, quantity
+ * @return array
+ */
+function pg_preorder_line_errors(array $lines)
+{
+    $draws = pg_preorder_draws(array_column($lines, 'product_id'));
+
+    if (!$draws) {
+        return array();
+    }
+
+    $asked = array();
+
+    foreach ($lines as $line) {
+        if (isset($draws[(int) $line['product_id']])) {
+            $asked[] = array('id' => $line['id'], 'quantity' => (int) $line['quantity'], 'minimum' => 0, 'units' => $draws[(int) $line['product_id']]);
+        }
+    }
+
+    $allowance = pg_preorder_cart_allowance($asked, pg_preorder_draws_left($draws, 0));
+    $errors = array();
+
+    foreach ($asked as $line) {
+        $text = pg_preorder_wanted_text($allowance[$line['id']], $line['quantity'], 0);
+
+        if ($text !== '') {
+            $errors[$line['id']] = $text;
+        }
+    }
+
+    return $errors;
+}
+
+/**
+ * The cart's lines against the limits, for check_inventory(): a line past
+ * what is left is shortened, or removed when none is left for it, with a
+ * notice that says how many can still be had.
+ *
+ * @param  object $liveform
+ * @return void
+ */
+function pg_preorder_cart_check($liveform)
+{
+    $order_id = (int) ($_SESSION['ecommerce']['order_id'] ?? 0);
+    $order = pg_preorder_order_lines($order_id);
+
+    if (!$order['lines']) {
+        return;
+    }
+
+    $left = pg_preorder_draws_left($order['draws'], $order_id);
+    $allowance = pg_preorder_cart_allowance($order['lines'], $left);
+
+    foreach ($order['lines'] as $line) {
+        $allowed = $allowance[$line['id']];
+
+        if ($allowed >= (int) $line['quantity']) {
+            continue;
+        }
+
+        $name = h(pg_product_store_name($line['short_description'], $line['name']));
+        $claimed = false;
+
+        foreach (array_keys($line['units']) as $limited_id) {
+            $claimed = $claimed || (pg_preorder_claimed($limited_id, $order_id) > 0);
+        }
+
+        $held_words = pg_stock_hold_notice_words($claimed);
+
+        if ($allowed <= 0) {
+            $most = (int) pg_preorder_most($line['units'], $left);
+            remove_order_item($line['id']);
+            $liveform->add_notice((($most > 0)
+                ? lang(array('string' => '{var:1} has been removed from your order: only {var:2} can still be pre-ordered.', 'vars' => array($name, $most)))
+                : lang(array('string' => '{var:1} has been removed from your order because its pre-order is full.', 'vars' => array($name)))) . $held_words);
+            continue;
+        }
+
+        db("UPDATE order_items SET quantity = '" . (int) $allowed . "' WHERE id = '" . (int) $line['id'] . "'");
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_form_uploads.php');
+        pg_pfu_quantity_lowered($line['id'], $line['quantity'], $allowed);
+
+        if (($line['ship_to_id'] != '') && ($line['ship_to_complete'] == 1)) {
+            require_once(PG_FUNCTIONS_DIR . '/shipping.php');
+            update_shipping_cost_for_ship_to($line['ship_to_id']);
+        }
+
+        $liveform->add_notice(lang(array('string' => 'The quantity of {var:1} has been lowered to {var:2}: no more can be pre-ordered.', 'vars' => array($name, (int) $allowed))) . $held_words);
+    }
 }

@@ -210,14 +210,18 @@ window.pgLicenseKeyMask = function () {
     };
 };
 
-// Folds text for the panel's live filters: lowercase, then the dot that
-// toLowerCase() leaves on a capital İ (i + U+0307) removed and ı, ğ, ü, ş, ö,
-// ç folded to their plain letters, so "ist" finds "İstanbul" and "cerez"
-// finds "Çerez". String() first: a stray number must not stop a filter.
+// Folds text for the panel's live filters: lowercase, the marks of every
+// alphabet off (with the dot that toLowerCase() leaves on a capital İ, i +
+// U+0307), so "ist" finds "İstanbul", "cerez" finds "Çerez", "reznik" finds
+// "Řezník" and "αννα" finds "Άννα". String() first: a stray number must not stop a filter.
 window.pgFoldTR = function (s) {
-    return String(s).toLowerCase().replace(/\u0307/g, '')
-        .replace(/\u011f/g, 'g').replace(/\u00fc/g, 'u').replace(/\u015f/g, 's')
-        .replace(/\u0131/g, 'i').replace(/\u00f6/g, 'o').replace(/\u00e7/g, 'c');
+    s = String(s).toLowerCase();
+    // The marks off (NFD), then composed again so that a Korean syllable,
+    // which NFD takes apart, is one letter as before.
+    s = s.normalize ? s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC') : s;
+
+    // The dotless i is no letter with a mark.
+    return s.replace(/\u0131/g, 'i');
 };
 
 // The line a search box shows when a request fails (assets/js/
@@ -5021,6 +5025,7 @@ function get_notifications(keep_place) {
 
         // Four skeleton rows under a heading stand where the list will be.
         pgBellState = 'loading';
+        pgBellOpening = true;
         pg_bell_filter_apply();
         notifications_body.prepend(pg_bell_skeleton());
     }
@@ -5123,6 +5128,12 @@ function get_notifications(keep_place) {
                     restore_place();
                 } else {
                     scroll_area.scrollTop(0);
+                }
+                // The unread poll can redraw the list while the opening's
+                // own load is on its way, and only the later one is drawn.
+                if (pgBellOpening) {
+                    pgBellOpening = false;
+                    pg_bell_chip_in_sight();
                 }
             } else {
                 // No row at all: pg_bell_filter_apply() shows the empty state.
@@ -5397,6 +5408,9 @@ var pgBellFilters = ['all', 'shop', 'erp', 'content', 'team', 'system'];
 var pgBellViews = ['all', 'unread', 'ask'];
 pg_bell_kept_upgrade();
 var pgBellFilter = pg_bell_filter_kept();
+// A list the reader opened is not drawn yet; its chosen chip is then put in
+// sight (pg_bell_chip_in_sight()).
+var pgBellOpening = false;
 var pgBellView = pg_bell_view_kept();
 var pgBellSearch = '';
 // The folded runs the reader opened, kept across the unread poll's redraw.
@@ -5468,6 +5482,29 @@ function pg_bell_view_kept() {
     var kept = String(pg_bell_store_get('pg-bell-view') || 'all');
 
     return (pgBellViews.indexOf(kept) > -1) ? kept : 'all';
+}
+
+// How far a line that scrolls sideways has to be scrolled for one of its
+// items to stand whole in it: 0 while it does, the start of an item wider
+// than the line first. Pure; the edges are those of the screen, so it holds
+// for a line that runs from right to left too.
+function pg_bell_scroll_by(line, item) {
+    if (item.left < line.left) {
+        return Math.floor(item.left - line.left);
+    }
+
+    return (item.right > line.right) ? Math.ceil(Math.min(item.right - line.right, item.left - line.left)) : 0;
+}
+
+// The chosen module chip stands in sight when the drawer opens: a chip kept
+// from the last visit can be past the end of the line on a phone.
+function pg_bell_chip_in_sight() {
+    var line = document.querySelector('#notifications .pg-bell-chips');
+    var chip = line ? line.querySelector('[data-pg-bell-filter][aria-pressed="true"]') : null;
+
+    if (chip) {
+        line.scrollLeft += pg_bell_scroll_by(line.getBoundingClientRect(), chip.getBoundingClientRect());
+    }
 }
 
 // Text made comparable for the search: lower case, with the dotted and

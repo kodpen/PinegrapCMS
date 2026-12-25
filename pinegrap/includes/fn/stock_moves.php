@@ -44,7 +44,7 @@ function pg_stock_move_reason_labels()
         'checkout'    => lang('Order'),
         'local_sale'  => lang('Store sale'),
         'cancel'      => lang('Cancellation'),
-        'return'      => lang('Return'),
+        'return'      => lang('Customer return'),
         'barcode'     => lang('Barcode scan'),
         'api'         => lang('API'),
         'transfer'    => lang('Stock transfer'),
@@ -1069,8 +1069,9 @@ function pg_stock_move_ref_ids(array $refs)
 }
 
 /**
- * What the ERP marks among the references stand for. A user without the
- * right to the ERP reads what kind of record it is, not its name.
+ * What the marks of the ERP and of a return (pg_return_stock_ref()) among the
+ * references stand for. A user without the right to the ERP reads what kind
+ * of record it is, not its name.
  *
  * @param array $refs
  * @param array $user
@@ -1081,6 +1082,25 @@ function pg_stock_move_refs(array $refs, $user)
     $ids = pg_stock_move_ref_ids($refs);
     $may = defined('ERP_ENABLED') && ERP_ENABLED && (((int) $user['role'] < 3) || !empty($user['manage_erp']));
     $out = array();
+    $returns = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/returns_stock.php');
+
+    foreach ($refs as $ref) {
+        $return = pg_return_stock_ref_read($ref);
+
+        if ($return !== null) {
+            $returns[(string) $ref] = $return['return_id'];
+        }
+    }
+
+    // A return goes with its order when that is deleted: then no link.
+    $there = $returns ? db_values("SELECT id FROM order_returns WHERE id IN (" . implode(',', array_unique($returns)) . ")") : array();
+
+    foreach ($returns as $ref => $return_id) {
+        $out[$ref] = array(
+            'text' => lang(array('string' => 'Return request #{var:1}', 'vars' => array($return_id))),
+            'url'  => in_array($return_id, array_map('intval', $there), true) ? 'view_return.php?id=' . $return_id : '');
+    }
 
     if ($ids['counts']) {
         foreach ((array) db_items("SELECT id, title FROM erp_stock_counts WHERE id IN (" . implode(',', $ids['counts']) . ")") as $row) {

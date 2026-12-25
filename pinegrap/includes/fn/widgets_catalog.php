@@ -1683,9 +1683,11 @@ function pg_catalog_group_card_price($prices, $discounted)
  * @param int $active_group_id 0 without a group
  * @param bool $spans_subtree the join covers the group's whole subtree
  * @param string $price_sql pg_catalog_listing_price_sql()
+ * @param string $name_collation pg_language_collation(): the alphabet the
+ *               names stand in; '' for the column's own
  * @return array|null array('sql' => …, 'xref' => bool); null for an unknown field
  */
-function pg_catalog_listing_sort_sql($field, $dir, $active_group_id, $spans_subtree, $price_sql = 'products.price')
+function pg_catalog_listing_sort_sql($field, $dir, $active_group_id, $spans_subtree, $price_sql = 'products.price', $name_collation = '')
 {
     $dir = (strtoupper((string) $dir) === 'ASC') ? 'ASC' : 'DESC';
 
@@ -1693,7 +1695,13 @@ function pg_catalog_listing_sort_sql($field, $dir, $active_group_id, $spans_subt
         case 'id':
             return array('sql' => 'products.id ' . $dir, 'xref' => false);
         case 'name':
-            return array('sql' => 'products.short_description ' . $dir, 'xref' => false);
+            $name_sql = 'products.short_description';
+
+            if ($name_collation !== '') {
+                $name_sql = 'CONVERT(' . $name_sql . ' USING ' . strtok($name_collation, '_') . ') COLLATE ' . $name_collation;
+            }
+
+            return array('sql' => $name_sql . ' ' . $dir, 'xref' => false);
         case 'price':
             return array('sql' => $price_sql . ' ' . $dir, 'xref' => false);
         case 'created_at':
@@ -2113,7 +2121,8 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
     $order_join_xref = false;
     $_resolve_order = function ($field, $dir) use (&$order_join_xref, $active_group_id, $_pg_spans_subtree) {
         $price_sql = ($field === 'price') ? pg_catalog_listing_price_sql(_pg_catalog_listing_offer_prices()) : 'products.price';
-        $sort = pg_catalog_listing_sort_sql($field, $dir, $active_group_id, $_pg_spans_subtree, $price_sql);
+        $sort = pg_catalog_listing_sort_sql($field, $dir, $active_group_id, $_pg_spans_subtree, $price_sql,
+            pg_language_collation(pg_tr_source_language(), pg_list_search_connection_charset()));
         if ($sort === null) return null;
         if ($sort['xref']) $order_join_xref = true;
         return $sort['sql'];
@@ -6808,6 +6817,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                         'preorder'           => $_vr['preorder'],
                         'preorder_date'      => $_vr['preorder_date'],
                         'preorder_parts_date' => $_vr['preorder_parts_date'] ?? '',
+                        'preorder_limit'      => $_vr['preorder_limit'] ?? null,
+                        'preorder_product_id' => $_vr['preorder_product_id'] ?? 0,
                         'inventory'          => $_p_inv,
                         'inventory_quantity' => $_p_inv_qty,
                     ), $_civ_preorder_today);

@@ -121,13 +121,8 @@ function get_shipping_method_content($properties) {
     if ($layout_type == 'system') {
 
         $ship_to_name = h($recipient['ship_to_name']);
-        $salutation = h($recipient['salutation']);
-        $first_name = h($recipient['first_name']);
-        $last_name = h($recipient['last_name']);
-        $company = h($recipient['company']);
+        $salutation = $recipient['salutation'];
         $address_1 = h($recipient['address_1']);
-        $address_2 = h($recipient['address_2']);
-        $city = h($recipient['city']);
         $state = h($recipient['state']);
         $state_code = $recipient['state'];
         $zip_code = $recipient['zip_code'];
@@ -138,7 +133,7 @@ function get_shipping_method_content($properties) {
         
         // Named in the visitor's language from the stored code, also when
         // the country was deleted meanwhile.
-        $country = h(pg_geo_country_label_site($country_code));
+        $country = pg_geo_country_label_site($country_code);
         
         // If this address is verified, then convert values that might not be upper-case to upper-case,
         // in order to match the other values.
@@ -154,38 +149,10 @@ function get_shipping_method_content($properties) {
             $for_ship_to_name = '';
         }
 
-        // if there is a salutation, prepare full name with salutation
-        if ($salutation) {
-           $full_name = $salutation . ' ' . $first_name . ' ' . $last_name;
-
-        // else there is not a salutation, so prepare full name
-        } else {
-           $full_name = $first_name . ' ' . $last_name;
-        }
-
-        $address = '';
-
-        // If there is a company, then output it.
-        if ($company != '') {
-            $address .= $company . '<br />';
-        }
-
-        $address .= $address_1 . '<br />';
-
-        if ($address_2) {
-            $address .= $address_2 . '<br />';
-        }
-
-        // "zip district city state", the district and the state left out when
-        // they repeat the city, as the Shipping Method widget and the order
-        // documents print it.
-        $city_line = _pg_sw_list_order_city_line($zip_code, $recipient['city'], $recipient['state'], $recipient['district'] ?? '');
-
-        if ($city_line !== '') {
-            $address .= h($city_line) . '<br />';
-        }
-
-        $address .= $country;
+        $full_name = h(pg_person_name($recipient['first_name'], $recipient['last_name'], $country_code, $salutation));
+        $address = pg_address_html(array(
+            'name' => '', 'country' => $country_code, 'country_label' => $country,
+        ) + $recipient);
 
         // get arrival date information
         $query = "SELECT name, custom FROM arrival_dates WHERE id = ?";
