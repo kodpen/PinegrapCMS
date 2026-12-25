@@ -14,13 +14,14 @@
  * certificate. Every other call of the vendor API gets a 404 from it.
  *
  * Usage:  php tools/drawing_3d_stand_in.php [--port=8443] [--slow=<seconds>]
- *             [--away | --off | --used | --refuse]
+ *             [--away | --off | --used | --site-used | --refuse]
  *
  *   --slow    seconds until a drawing is done (without it a draft takes 1,
  *             a final 3, a turn or a loop 12)
  *   --away    nobody draws
  *   --off     the licence has no 3D drawings
- *   --used    the day's drawings are used up
+ *   --used    the licence's drawings of the day are used up
+ *   --site-used  this site's share of them is
  *   --refuse  every recipe is refused
  *
  * @author      Erdal Güral (Kodpen)
@@ -36,7 +37,7 @@ if (PHP_SAPI !== 'cli') {
 /**
  * A fresh stand-in.
  *
- * @param array $options slow, away, off, used, refuse
+ * @param array $options slow, away, off, used, site-used, refuse
  * @return array
  */
 function drawing_3d_stand_in_new(array $options = array())
@@ -83,6 +84,13 @@ function drawing_3d_stand_in_answer(array &$server, $method, $path, array $heade
 		return $kept('no 3D drawings in the licence');
 	}
 
+	// The status and an order take the site's mark.
+	$order = ($method === 'POST') && (substr($path, -7) !== '/delete');
+
+	if ((($path === '/3d/status') || $order) && (preg_match('/^[0-9a-f]{32}$/D', (string) ($headers['x-pinegrap-install'] ?? '')) !== 1)) {
+		return $kept('no site mark');
+	}
+
 	if ($path === '/3d/status') {
 		if (!empty($options['off'])) {
 			return $kept('status, not included');
@@ -93,7 +101,13 @@ function drawing_3d_stand_in_answer(array &$server, $method, $path, array $heade
 		$status->daily = array();
 
 		foreach (array('draft' => 100, 'final' => 30, 'long' => 5) as $group => $most) {
-			$status->daily[$group] = array('used' => !empty($options['used']) ? $most : $server['used'][$group], 'most' => $most);
+			$share = (int) ceil($most / 2);
+			$status->daily[$group] = array(
+				'used'      => !empty($options['used']) ? $most : (!empty($options['site-used']) ? $share : $server['used'][$group]),
+				'most'      => $most,
+				'site_used' => !empty($options['site-used']) ? $share : min($share, $server['used'][$group]),
+				'site_most' => $share,
+			);
 		}
 
 		$status->resets_at = gmdate('Y-m-d\T00:00:00+00:00', $now + 86400);
@@ -117,7 +131,12 @@ function drawing_3d_stand_in_answer(array &$server, $method, $path, array $heade
 		$thing = $server['kept']->catalogue->things->{$match[2]} ?? null;
 
 		if (($match[1] === 'things') && ($thing === null)) {
-			return $kept('no such drawing');
+			return $kept('no such picture');
+		}
+
+		// An example's picture has another name than the example.
+		if (($match[1] === 'examples') && !in_array('/v1' . $path, array_column($server['kept']->catalogue->examples->list, 'picture'), true)) {
+			return $kept('no such picture');
 		}
 
 		$scene = (object) array('stage' => (object) array('transparent' => true), 'items' => array((object) array('id' => $match[2], 'object' => $match[2])));
@@ -139,9 +158,10 @@ function drawing_3d_stand_in_answer(array &$server, $method, $path, array $heade
 		}
 
 		$kind = $server['drawings'][$id]['order']->kind;
+		$runs = ($server['drawings'][$id]['ended'] === null) && ($now < $server['drawings'][$id]['done']);
 		unset($server['drawings'][$id]);
 
-		return $json(200, array('id' => $id, 'kind' => $kind, 'state' => 'stopped'));
+		return $json($runs ? 202 : 200, array('id' => $id, 'kind' => $kind, 'state' => $runs ? 'stopping' : 'gone'));
 	}
 
 	if ($method === 'POST') {
@@ -168,6 +188,10 @@ function drawing_3d_stand_in_answer(array &$server, $method, $path, array $heade
 
 			if (!empty($options['used'])) {
 				return $kept("today's drawings are used up");
+			}
+
+			if (!empty($options['site-used'])) {
+				return $kept("this site's share is used up");
 			}
 
 			$group = in_array($order->kind, array('draft', 'final'), true) ? $order->kind : 'long';
@@ -470,8 +494,8 @@ function drawing_3d_stand_in_serve($port, array $options)
 }
 
 if (isset($argv[0]) && (realpath($argv[0]) === __FILE__)) {
-	$given = getopt('', array('port:', 'slow:', 'away', 'off', 'used', 'refuse'));
-	$options = array_fill_keys(array_intersect(array('away', 'off', 'used', 'refuse'), array_keys($given)), true);
+	$given = getopt('', array('port:', 'slow:', 'away', 'off', 'used', 'site-used', 'refuse'));
+	$options = array_fill_keys(array_intersect(array('away', 'off', 'used', 'site-used', 'refuse'), array_keys($given)), true);
 
 	if (isset($given['slow'])) {
 		$options['slow'] = max(0, (int) $given['slow']);

@@ -165,7 +165,9 @@ function pg_drawing_3d_told(array $read, array $context = array())
     if ($state === 'used') {
         $clock = $context['clock'] ?? 'pg_drawing_3d_clock';
 
-        return array('message' => lang(array('string' => 'Today\'s 3D drawings are used up. They start again at {var:1}.', 'vars' => array(call_user_func($clock, (int) ($context['now'] ?? time()) + $told['wait']))))) + $told;
+        $by = (($body->reason ?? '') === 'daily_site_drawings_used') ? 'site' : 'licence';
+
+        return array('message' => pg_drawing_3d_used_text($by, (string) call_user_func($clock, (int) ($context['now'] ?? time()) + $told['wait']))) + $told;
     }
 
     // A call built wrong is a drawing that failed: asking again changes
