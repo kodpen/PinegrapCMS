@@ -12,7 +12,7 @@ module: order_view, order_list
 - Architect (2026-12-24): a date alone makes nothing. `ship_tos.ship_date` and `delivery_date` start as checkout's estimates, staff type real days into the same columns, and nothing tells the two apart.
 
 ## What of units refunded before they were sent?
-- They are not left to ship, as `pg_units_to_send()` says (`units-to-send.md`): a refund by lines on View Order (`order_refunds.notes`) takes the unsent units; one that also came back as a return had been sent. An order with every unit refunded unsent leaves "To ship".
+- They are not left to ship, as `pg_units_to_send()` says (`units-to-send.md`): a refund by lines on View Order (`order_refunds.notes`) takes the unsent units; a refunded return takes sent ones first. An order with every unit refunded unsent leaves "To ship".
 - A refund typed as an amount names no line and takes nothing off. With 1 of 2 sent and 1 refunded, the unsent one is taken.
 
 ## Which symptom did it fix?

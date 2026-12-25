@@ -6131,6 +6131,11 @@ function ws_handle_action($action, $request)
                 'title'            => (string) ($fields['title'] ?? ''),
             );
 
+            // A repeat gives a task with no date its day.
+            if (isset($request['recurrence']) && function_exists('ws_recurrence_task_after')) {
+                $task = ws_recurrence_task_after($task, $request['recurrence'], ($task['id'] > 0) ? ws_task($task['id']) : null);
+            }
+
             return ws_action_ok(array('check' => ws_task_handover($viewer, $task, $fields['assignees'] ?? array())));
 
         case 'ws_task_save':
@@ -6198,6 +6203,12 @@ function ws_handle_action($action, $request)
                 'title'            => (string) ($fields['title'] ?? ($current['title'] ?? '')),
                 'status'           => (string) ($fields['status'] ?? ($current['status'] ?? 'todo')),
             );
+
+            // A repeat gives a task with no date its day.
+            if ($recurrence !== null) {
+                $after = ws_recurrence_task_after($after, $recurrence, $current);
+            }
+
             $people = array_key_exists('assignees', $fields) ? $fields['assignees'] : ($current ? ws_task_assignee_ids($task_id) : array());
             $check = ws_task_handover($viewer, $after, $people);
 

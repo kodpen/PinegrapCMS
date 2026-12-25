@@ -31,7 +31,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/import_dates.php');
  *
  * @param mixed         $cell
  * @param array         $field  'type', 'multiple', 'kind' (pg_coll_field_kinds()' kind or ''),
- *                              'options' (the option values, pg_submitted_form_option_values())
+ *                              'options' (the option values, pg_submitted_form_option_values()),
+ *                              'labels' (option value => label, pg_submitted_form_import_choices())
  * @param callable|null $code_of code => the code or id as its record has it, null for one the field may not
  *                              name (pg_submitted_form_import_choice_code()); null for a field that names nothing
  * @return array 'values' => list of strings, 'problem' => '' | 'date' | 'number' | 'duration' | 'choice'
@@ -74,8 +75,14 @@ function pg_submitted_form_import_values($cell, $field, $code_of = null)
         ((($type === 'pick list') && ((int) ($field['multiple'] ?? 0) === 1)) || ($type === 'check box'))
         && (mb_strpos($data, ',') !== false)
     ) {
-        $values = pg_submitted_form_import_split($data, (array) ($field['options'] ?? array()));
+        // A label that holds a comma, typed in another case, is one option.
+        $whole = pg_submitted_form_import_choices($values, $field);
+        $values = ($whole !== $values) ? $whole : pg_submitted_form_import_split($data, array_merge(
+            (array) ($field['options'] ?? array()),
+            array_map('pg_submitted_form_import_label_text', array_values((array) ($field['labels'] ?? array())))));
     }
+
+    $values = pg_submitted_form_import_choices($values, $field);
 
     // A reference, product or page field names a record, product or page
     // by its code: one that is not there, or one of another form, is not
@@ -311,6 +318,97 @@ function pg_submitted_form_import_split($cell, $options)
     }
 
     return $values;
+}
+
+/**
+ * The option values a cell's items name: an item that is an option's value
+ * stays, else the one option whose value or label it is, written just so,
+ * then in another case, then without accents. For a check box that stands
+ * alone a written yes is its tick and a no an empty box
+ * (pg_opt_in_answer()): "no" was stored as an answer and showed as ticked.
+ * An item that names no option, or two, stays as written. Pure.
+ *
+ * @param string[] $values
+ * @param array    $field  type, kind, options and labels (option value => label)
+ * @return string[]
+ */
+function pg_submitted_form_import_choices($values, $field)
+{
+    $labels = (array) ($field['labels'] ?? array());
+
+    if (!$labels || in_array((string) ($field['kind'] ?? ''), array('reference', 'product', 'page'), true)) {
+        return $values;
+    }
+
+    $known = array_map('trim', array_merge(array_map('strval', (array) ($field['options'] ?? array())), array_map('strval', array_keys($labels))));
+    $ways = array(
+        'strval',
+        function ($text) {
+            return mb_strtolower($text, 'UTF-8');
+        },
+        'pg_submitted_form_import_label_fold',
+    );
+    $out = array();
+
+    foreach ($values as $value) {
+        $text = pg_submitted_form_import_label_text($value, false);
+
+        if ((trim($value) === '') || in_array(trim($value), $known, true)) {
+            $out[] = $value;
+            continue;
+        }
+
+        $found = array();
+
+        foreach ($ways as $way) {
+            foreach ($labels as $option => $label) {
+                if (($text !== '') && in_array($way($text), array($way((string) $option), $way(pg_submitted_form_import_label_text($label))), true)) {
+                    $found[] = (string) $option;
+                }
+            }
+
+            if ($found) {
+                break;
+            }
+        }
+
+        if (!$found && (count($labels) === 1) && ((string) ($field['type'] ?? '') === 'check box')) {
+            $answer = pg_opt_in_answer($value, true);
+            $found = ($answer === null) ? array() : array($answer ? (string) key($labels) : '');
+        }
+
+        $out[] = (count($found) === 1) ? $found[0] : $value;
+    }
+
+    return array_values(array_unique($out));
+}
+
+/**
+ * The first of a cell's values that is no option of its field, for the
+ * import's list of problems; '' when there is none, or the field stores no
+ * options. An answer of the field's "Other" is one. Pure.
+ *
+ * @param string[] $values what pg_submitted_form_import_values() read
+ * @param array    $field  type, kind, options, labels, rules
+ * @return string
+ */
+function pg_submitted_form_import_unlisted($values, $field)
+{
+    $labels = (array) ($field['labels'] ?? array());
+
+    if (!$labels || in_array((string) ($field['kind'] ?? ''), array('reference', 'product', 'page'), true)) {
+        return '';
+    }
+
+    $known = array_map('trim', array_merge(array_map('strval', (array) ($field['options'] ?? array())), array_map('strval', array_keys($labels))));
+
+    foreach ($values as $value) {
+        if ((trim($value) !== '') && !in_array(trim($value), $known, true) && (pg_cf_other_text($field, trim($value)) === null)) {
+            return trim($value);
+        }
+    }
+
+    return '';
 }
 
 /**
@@ -640,7 +738,8 @@ function pg_submitted_form_import_columns($named, $all, $is_rows, $labels = true
  * @param bool  $labels     whether a heading may be a field's label; not
  *                          where it is a stored name
  * @return array 'fields' => list of id, name, type, wysiwyg, multiple,
- *               options and key (the column's index), 'labels', 'unknown',
+ *               options, labels (option value => label), rules, kind and key
+ *               (the column's index), 'labels', 'unknown',
  *               'double', 'repeated' and 'rows' => lists of headings
  *               (pg_submitted_form_import_columns()), 'status_key' => the
  *               export's status column or false
@@ -710,13 +809,25 @@ function pg_submitted_form_import_map($page_id, $columns, $rows_kinds, $labels =
         // A check box group's or multiple pick list's option values
         // keep an option holding a comma one item, one an earlier export
         // holds under a value it had too.
+        $rules = pg_schema_has('form_fields', 'rules') ? (array) db_item("SELECT type, rules FROM form_fields WHERE id = '" . (int) $field_id . "'") : array();
         $options = (($row['type'] == 'check box') || ($row['type'] == 'pick list'))
-            ? array_merge(pg_submitted_form_option_values($field_id), array_map('strval', array_keys(pg_cf_option_earlier(
-                pg_schema_has('form_fields', 'rules') ? db_item("SELECT type, rules FROM form_fields WHERE id = '" . (int) $field_id . "'") : array())))) : array();
+            ? array_merge(pg_submitted_form_option_values($field_id), array_map('strval', array_keys(pg_cf_option_earlier($rules)))) : array();
+        $option_labels = array();
+
+        if (in_array($row['type'], array('check box', 'pick list', 'radio button'), true)) {
+            foreach ((array) db_items("SELECT value, label FROM form_field_options WHERE form_field_id = '" . (int) $field_id . "' ORDER BY sort_order, id") as $option) {
+                if (trim((string) $option['value']) !== '') {
+                    $option_labels[(string) $option['value']] = (string) $option['label'];
+                }
+            }
+        }
 
         $fields[] =
             array(
                 'options' => $options,
+                'labels' => $option_labels,
+                'rules' => (string) ($rules['rules'] ?? ''),
+                'kind' => (string) ($rows_kinds[(int) $field_id]['kind'] ?? ''),
                 'id' => $field_id,
                 'name' => $row['name'],
                 'type' => $row['type'],

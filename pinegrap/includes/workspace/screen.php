@@ -1091,6 +1091,11 @@ function ws_screen_ai_rewrite($mode, $viewer)
  */
 function ws_screen_config($viewer, $mode, $extra = array())
 {
+    // Whether a note can be brought in from Notion or OneNote: two files that
+    // bootstrap.php leaves to the screens that ask.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes_notion.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notes_onenote.php');
+
     $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
 
     // The estimate hint quotes the default the board counts for a task
@@ -1473,6 +1478,7 @@ function ws_screen_assets($viewer, $mode, $extra = array())
     // script builds. A record's screen fetches it with the script, unless the
     // screen has its own.
     if ($mode === 'record') {
+        ws_ai_cards_load();
         $output .= ws_ai_made_script();
 
         // "Convert to text" under a voice message (pg_voice_text.js), small
@@ -1500,6 +1506,7 @@ function ws_screen_assets($viewer, $mode, $extra = array())
 
     // The cards under an assistant's answer, for every reader: in a channel
     // and on a task, whose drawer opens on every screen.
+    ws_ai_cards_load();
     $output .= ws_ai_made_script();
 
     // "Convert to text" under a voice message (pg_voice_text.js), which the

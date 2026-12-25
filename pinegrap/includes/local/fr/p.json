@@ -2705,6 +2705,7 @@
     "Pre-information form": "Formulaire d’information préalable",
     "Pre-order": "Précommande",
     "Pre-order Note": "Note de précommande",
+    "Pre-order in this order: {var:1}.": "Précommande dans cette commande : {var:1}.",
     "Pre-order note": "Note de précommande",
     "Pre-order ships from (date)": "Précommande expédiée à partir du (date)",
     "Pre-order, ships from {var:1}": "Précommande, expédition à partir du {var:1}",

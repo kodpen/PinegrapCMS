@@ -13,6 +13,7 @@ module: collection_rows
 - No shown record, no rows field named, no such record or field, an empty field: the list shows no record (not "left out", unlike `shown record`).
 - A code that names no record matches nothing; the others keep their order. A malformed code or a repeat is dropped by `pg_coll_rows_codes()`.
 - On another field or operator it is counted in `invalid`, so the list closes. A fixed value wins over it. Without an address (sitemap, record view) it is counted in `address`, so a record view closes. `pg_record_file_filter_sql()` (the twin in `includes/record_files.php`) treats it as the other address values.
+- In the search index the list draws nothing (`pg_coll_rows_lists_shown()`): its empty words were stored for every record (#20685).
 
 ## What does the editor offer?
 - `_swFilterDynamicOptions(type, withUrl, field)` offers "Rows of the shown record" on a list's Reference Code only; the row shows a text input for the rows field's name (`.sd-sw-filter-rows`, saved as the attribute) and a warning while it is empty.
