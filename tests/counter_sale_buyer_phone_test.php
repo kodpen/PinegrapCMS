@@ -88,7 +88,8 @@ function test_counter_sale_completion_writes_the_phone()
 {
 	$source = pg_test_function_source('pg_local_order_complete');
 
-	pg_assert_contains("billing_phone_number = '\" . e(pg_counter_sale_phone(\$customer)) . \"'", $source);
+	pg_assert_contains("billing_phone_number = '\" . e(pg_counter_sale_phone(\$phone_of)) . \"'", $source);
+	pg_assert_contains('$phone_of = $account_open ? $customer', $source, 'of the picked customer');
 }
 
 function test_counter_sale_buyer_gets_no_sms_survey()

@@ -724,6 +724,7 @@
     "Bill it to the existing account": "Mevcut hesaba faturalayın",
     "Billable": "Faturalanabilir",
     "Billed monthly or yearly, with an extra discount on yearly.": "Aylık veya yıllık faturalandırma; yıllıkta ek indirim.",
+    "Billed to {var:1}, which already has this tax number.": "Satış, bu vergi numarasını zaten taşıyan {var:1} hesabına faturalanır.",
     "Billed to {var:1}, which already has this tax number. Payment term: {var:2}.": "Satış, bu vergi numarasını zaten taşıyan {var:1} hesabına faturalanır. Ödeme vadesi: {var:2}.",
     "Billing": "Faturalandırma",
     "Billing / Mailing Address": "Fatura / Posta Adresi",

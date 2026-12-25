@@ -11,6 +11,7 @@ description: Start file of the counter sale notes (Create Order, add_order.php, 
 - A sale completed whose answer was lost on the line, told again: `sales-reps-hunt.md`.
 - Cash rounded to the smallest coin: `counter-sale-cash-rounding.md`.
 - Cash received short of the total, the next product's quantity: `counter-sale-cash-and-add-quantity.md`.
+- Which contacts a sale may be made to: `counter-sale-contact-rule.md`.
 - Currency (the store's base, never the operator's market): `counter-sale-base-currency.md`.
 - A currency without decimals (whole yen): `counter-sale-whole-units.md`.
 - Back orders sold past the stock: `counter-sale-back-orders.md`.
