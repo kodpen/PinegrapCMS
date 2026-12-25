@@ -317,8 +317,8 @@ function get_order_receipt_in_plain_text_content($order_id)
                 // assume that we don't need to output a recurring schedule, until we find out otherwise
                 $output_recurring_schedule = '';
                 
-                // if the product is a recurring product and the recurring schedule is editable by the customer, then output recurring schedule
-                if (($recurring == 1) && ($recurring_schedule_editable_by_customer == 1)) {
+                // if the line's payment schedule is to be told, then output recurring schedule
+                if (pg_order_view_schedule_told($recurring, $recurring_schedule_editable_by_customer, $recurring_number_of_payments)) {
                     $output_recurring_number_of_payments = '';
 
                     // if the number of payments is not 0, then show the number of payments

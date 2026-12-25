@@ -1616,6 +1616,23 @@ function pg_order_view_kv($label, $value_html)
 }
 
 /**
+ * Whether a line's payment schedule (frequency, number of payments, start
+ * date) is printed on the order preview, the receipts and My Account's order
+ * page: the one the buyer set, and one the product fixes that ends after a
+ * number of payments, or "Monthly" alone reads as a charge without an end.
+ * Pure.
+ *
+ * @param mixed $recurring products.recurring
+ * @param mixed $editable  products.recurring_schedule_editable_by_customer
+ * @param mixed $payments  order_items.recurring_number_of_payments, 0 for no limit
+ * @return bool
+ */
+function pg_order_view_schedule_told($recurring, $editable, $payments)
+{
+    return ((int) $recurring === 1) && (((int) $editable === 1) || ((int) $payments > 0));
+}
+
+/**
  * A recurring line's amounts added to its payment period's sums on My
  * Account's order page. A recurring product may be saved without a payment
  * period, and an older order may hold a name no longer offered: such a
