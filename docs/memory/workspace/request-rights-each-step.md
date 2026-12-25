@@ -19,7 +19,7 @@ description: An assistant's request asks its rights anew before each step (a mod
 
 ## What must a new cache do?
 - A `static` that keeps a right by person uses `ws_person_key()`; one that keeps a record's openness reads `ws_person_asks`. Add it to `tests/workspace_request_steps_test.php`.
-- Left as they are: what only names or offers (the menus, `ws_ai_permission_reach()`, `ws_ai_posts_writable()`: the tool asks its own), and the role of somebody else who shared a flow (`ws_flow_share_owner_kind()`).
+- Left as they are: what only names or offers (the menus, `ws_ai_permission_reach()`, `ws_ai_posts_writable()`: the tool asks its own).
 
 ## What ends the request, and what only waits?
 - Ends: the person out of the team, off or deleted; the place closed or gone; the assistant no longer let into the channel or the task's channel. A job and the digest ask their person alone, their own gates the rest.
@@ -27,6 +27,6 @@ description: An assistant's request asks its rights anew before each step (a mod
 - An archived channel is still read; the answer cannot be posted and the request ends there.
 
 ## What does it cost?
-- 2026-12-25, sandbox, a channel request: one tool round 289 queries before, 325 after; twelve rounds 1,036 and 1,261; about 18 queries and 3 ms a round (confirmed 1, 2026-12-25).
+- Sandbox, a channel request, queries before and after: one tool round 289 and 325; twelve rounds 1,036 and 1,261; about 18 queries and 3 ms a round (confirmed 1, 2026-12-25).
 
 Related: request-place-by-access.md, workspace-note-lock-readers.md, workspace-ai-overview.md
