@@ -52,7 +52,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `product-form-*`: 8 files.
 - `product-group-*`: 7 files.
 - `product-price-*`: 7 files.
-- `product-review-*`: 8 files.
+- `product-review-*`: 9 files.
 - `sales-watch-*`: 6 files; start at `sales-watch.md`.
 - `shipment-label-*`: 10 files; start at `shipment-labels.md`.
 - `shop-off-*`: 6 files.
