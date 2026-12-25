@@ -79,7 +79,7 @@ $self_url = 'erp_invoices.php' . (!empty($self_query) ? ('?' . http_build_query(
 // failure, and uses no place of the cap. The number per click is capped
 // because each document is at least one call to the provider, and a request
 // has to finish. The action is one value; one posted as an array is no action.
-pg_request_single_values(array('erp_action'));
+pg_request_single_values(array('erp_action', 'counter_invoice_id'));
 
 if ($_POST && $edoc_bulk && in_array((string) ($_POST['erp_action'] ?? ''), array('edoc_bulk_send', 'edoc_bulk_submit', 'edoc_bulk_poll'), true)) {
     validate_token_field();
@@ -200,7 +200,7 @@ if ($_POST && ((string) ($_POST['erp_action'] ?? '') === 'counter_not_taken')) {
 
     if (!$can_record_counter) {
         $liveform->mark_error('_error', lang('Access denied.'));
-    } elseif (erp_counter_payment_not_taken(is_scalar($_POST['counter_invoice_id'] ?? null) ? (int) $_POST['counter_invoice_id'] : 0)) {
+    } elseif (erp_counter_payment_not_taken((int) ($_POST['counter_invoice_id'] ?? 0))) {
         $liveform->add_notice(lang('The invoice is owed again: the money was not taken at the counter.'));
     } else {
         $liveform->mark_error('_error', lang('Nothing was changed: the invoice is no longer waiting for a counter payment to be recorded.'));
