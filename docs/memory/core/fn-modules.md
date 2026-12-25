@@ -615,6 +615,7 @@ description: Generated from the module field of the memory files: each includes/
 - `office_sheets`: [[office-sheets]], [[office-sheets-hunt]]
 - `office_shift`: [[office-sheet-frozen-pane-shift]], [[office-sheet-rows-columns]], [[office-sheet-rows-columns-hunt]]
 - `office_size`: [[office-sheet-freeze-locked-windows]], [[office-sheet-sizes]], [[office-size-hunt]]
+- `offline_payment_offer`: [[offline-payment-offered]]
 - `older_waiting`: [[dashboard-older-waiting]]
 - `open_cart_tax`: [[open-cart-tax-switches]]
 - `ops_alerts`: [[certificate-chain-key-check]], [[maintenance-scan-hunt]], [[ops-alerts-bell]], [[ops-alerts-hunt]], [[ops-alerts-status-chip]], [[ops-alerts-wording]], [[post-quantum-key-exchange-check]]
