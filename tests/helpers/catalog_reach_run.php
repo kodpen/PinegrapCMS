@@ -82,8 +82,10 @@ namespace {
 
 	function pg_schema_has($table, $column = '') { return true; }
 	function pg_page_cache_generation() { return (int) db_value('SELECT page_cache_generation FROM config'); }
-	function pg_page_off_site_folder_ids() { return array(90, 91); }
-	function pg_designer_not_binned_sql($column) { return ' AND ' . $column . ' NOT IN (90)'; }
+	function pg_page_revision_settings_kept($id) { return db_values('SELECT settings_json FROM page_revisions WHERE page_id = ' . (int) $id); }
+	function pg_page_off_site_folder_ids() { return array_merge(pg_recycle_bin_folder_ids(), array(91)); }
+	function pg_recycle_bin_folder_ids() { return array_map('intval', db_values('SELECT folder_id FROM folder WHERE folder_id = 90 OR folder_parent = 90')); }
+	function pg_designer_not_binned_sql($column) { return ' AND ' . $column . ' NOT IN (' . implode(',', pg_recycle_bin_folder_ids()) . ')'; }
 	function pg_page_tree_sql_expr() { return "COALESCE(NULLIF(page.page_tree_json, ''), style.style_tree_json)"; }
 
 	/** The source of the named functions, as the file declares them. */

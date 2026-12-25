@@ -23,6 +23,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/catalog_reach.php');
 /**
  * A site of its own. Folders: 1 public, 10 private (member 7 may view), 12
  * guest, 13 registration, 14 membership, 90 the Recycle Bin, 91 Drafts.
+ * 106 is in the bin from the private folder.
  * Groups below the top one: 2 on a public page; 3 on a private page's widget,
  * with 4 and the set 5 below it; 6 on a public and a private page; 7 on none,
  * with 8 below it, which a private page's order form lists. Products, by their
@@ -66,6 +67,10 @@ function _catalog_reach_site()
 		'INSERT INTO wishlist_items VALUES (1, 20, 1), (2, 21, 2), (3, 23, 3), (4, 26, 4)',
 		'CREATE TABLE experiments (id INTEGER, page_id INTEGER, status TEXT)',
 		'CREATE TABLE experiment_variants (experiment_id INTEGER, draft_page_id INTEGER)',
+		'CREATE TABLE recycle_bin (id INTEGER PRIMARY KEY, item_type TEXT, item_id INTEGER, original_parent_id INTEGER)',
+		"INSERT INTO recycle_bin VALUES (1, 'page', 106, 10)",
+		'CREATE TABLE page_drafts (page_id INTEGER, folder_id INTEGER)',
+		'CREATE TABLE page_revisions (page_id INTEGER, settings_json TEXT)',
 		'CREATE TABLE style (style_id INTEGER PRIMARY KEY, style_tree_json TEXT)',
 		"INSERT INTO style VALUES (1, '')",
 		'CREATE TABLE page (page_id INTEGER PRIMARY KEY, page_name TEXT, page_title TEXT, page_folder INTEGER, page_type TEXT, page_style INTEGER, page_tree_json TEXT)',
@@ -191,6 +196,7 @@ function test_catalog_reach_answer_is_renewed_by_the_saves()
 		$pdo->exec('UPDATE config SET page_cache_generation = page_cache_generation + 1');
 	};
 
+	$pdo->exec('DELETE FROM page WHERE page_id = 106');
 	pg_assert_true(_catalog_reach_ask($site, 'guest')['trees_read'] > 0, 'the first request reads the pages');
 	pg_assert_same(0, _catalog_reach_ask($site, 'guest')['trees_read'], 'the next one does not');
 	pg_assert_same(0, _catalog_reach_ask($site, 'member')['trees_read'], 'nor does another visitor\'s');
@@ -212,6 +218,106 @@ function test_catalog_reach_answer_is_renewed_by_the_saves()
 	$save('UPDATE product_groups SET parent_id = 3 WHERE id = 4');
 	$save("UPDATE shared_components SET system_region_config = '" . json_encode(array('regionType' => 'catalog_listing', 'product_group_id' => 4)) . "' WHERE id = 50");
 	pg_assert_same(array(22, 28), $closed(), 'the widget\'s group changed');
+}
+
+// 28 stands in the group the private order form 104 lists, 20 in the group the
+// public page 100 lists; no other page lists them.
+function test_catalog_reach_a_page_put_away()
+{
+	$site = _catalog_reach_site();
+	list(, $pdo) = $site;
+	$save = function (array $statements) use ($pdo) {
+		foreach ($statements as $sql) {
+			$pdo->exec($sql);
+		}
+
+		$pdo->exec('UPDATE config SET page_cache_generation = page_cache_generation + 1');
+	};
+	// Of $product: whether it is closed to the guest and the stranger, and to
+	// the member who may open the private folder.
+	$check = function ($product, $closed, $when, $to_member = false) use ($site) {
+		foreach (array('guest' => $closed, 'stranger' => $closed, 'member' => $to_member, 'staff' => false) as $visitor => $expected) {
+			pg_assert_same($expected, in_array($product, _catalog_reach_ask($site, $visitor)['closed'], true), $when . ': ' . $visitor);
+		}
+	};
+	$revision = function ($page_id, $folder_id) {
+		return 'INSERT INTO page_revisions VALUES (' . $page_id . ", '" . json_encode(array('page_folder' => $folder_id)) . "')";
+	};
+	$check(28, true, 'the only page is private');
+
+	$save(array('INSERT INTO page_drafts VALUES (104, 10)', 'UPDATE page SET page_folder = 91 WHERE page_id = 104'));
+	$check(28, true, 'the only page private and in Drafts');
+
+	$save(array("INSERT INTO recycle_bin VALUES (2, 'page', 104, 91)", 'UPDATE page SET page_folder = 90 WHERE page_id = 104'));
+	$check(28, true, 'a draft in the bin');
+
+	$save(array('DELETE FROM page_drafts', "UPDATE recycle_bin SET original_parent_id = 10 WHERE id = 2"));
+	$check(28, true, 'the only page private and in the bin');
+
+	$save(array('DELETE FROM recycle_bin WHERE id = 2'));
+	$check(28, true, 'where it came from is not known', true);
+
+	$save(array('UPDATE page SET page_folder = 10 WHERE page_id = 104'));
+	$check(28, true, 'taken back');
+
+	$save(array("INSERT INTO recycle_bin VALUES (2, 'page', 104, 10)", 'UPDATE page SET page_folder = 90 WHERE page_id = 104', 'UPDATE order_form_pages SET product_group_id = 0'));
+	$check(28, false, 'the group taken off it');
+
+	$save(array('UPDATE order_form_pages SET product_group_id = 8'));
+	$check(28, true, 'and put on it again');
+
+	$save(array('DELETE FROM recycle_bin WHERE id = 2', 'UPDATE page SET page_folder = 1 WHERE page_id = 104'));
+	$check(28, false, 'made open');
+
+	$save(array('UPDATE page SET page_folder = 10 WHERE page_id = 104', 'DELETE FROM page WHERE page_id = 104'));
+	$check(28, false, 'erased');
+
+	// 105 is private and lists the public page's group too.
+	$save(array("INSERT INTO recycle_bin VALUES (3, 'page', 100, 1)", 'UPDATE page SET page_folder = 90 WHERE page_id = 100'));
+	$check(20, false, 'an open page in the bin');
+	pg_assert_same(array(6), _catalog_reach_ask($site, 'guest')['feeds'], 'which is in no feed');
+
+	$save(array('INSERT INTO catalog_pages VALUES (105, 2)', "UPDATE page SET page_type = 'catalog', page_folder = 10 WHERE page_id = 105"));
+	$check(20, false, 'an open page in the bin beside a private one');
+
+	$save(array('DELETE FROM recycle_bin WHERE id = 3', 'INSERT INTO page_drafts VALUES (100, 1)', 'UPDATE page SET page_folder = 91 WHERE page_id = 100'));
+	$check(20, true, 'a draft never seen on the site beside a private page');
+
+	$save(array($revision(100, 91), $revision(100, 1)));
+	$check(20, false, 'an open page in Drafts beside a private one');
+
+	$save(array('DELETE FROM page_revisions', "UPDATE page SET page_type = 'standard' WHERE page_id = 105"));
+	$check(20, false, 'an open page in Drafts alone');
+}
+
+// A designed page in the bin, which the index of the pages leaves out: 21, 22
+// and 23 stand in what 101 lists.
+function test_catalog_reach_a_designed_page_in_the_bin()
+{
+	$site = _catalog_reach_site();
+	$site[1]->exec('DELETE FROM page WHERE page_id = 106');
+	$site[1]->exec("INSERT INTO recycle_bin VALUES (2, 'page', 101, 10)");
+	$site[1]->exec('UPDATE page SET page_folder = 90 WHERE page_id = 101');
+	pg_assert_same(array(21, 22, 23, 28, 29), _catalog_reach_ask($site, 'guest')['closed']);
+	pg_assert_same(array(), _catalog_reach_ask($site, 'member')['closed'], 'as it was for the member');
+}
+
+// A folder goes to the bin with its pages, and keeps its own access or that of
+// the folder it hung in. 20 stands on its page alone, 24 on the private page
+// too.
+function test_catalog_reach_a_folder_in_the_bin()
+{
+	$with_20 = array(20, 21, 22, 23, 24, 28, 29);
+	$without_20 = array(21, 22, 23, 28, 29);
+
+	foreach (array(array('private', 1, $with_20), array('', 10, $with_20), array('public', 1, $without_20), array('', 1, $without_20)) as $case) {
+		list($access, $parent, $expected) = $case;
+		$site = _catalog_reach_site();
+		$site[1]->exec("INSERT INTO folder VALUES (20, 90, '" . $access . "')");
+		$site[1]->exec("INSERT INTO recycle_bin VALUES (2, 'folder', 20, " . $parent . ')');
+		$site[1]->exec('UPDATE page SET page_folder = 20 WHERE page_id = 100');
+		pg_assert_same($expected, _catalog_reach_ask($site, 'guest')['closed'], '"' . $access . '" under ' . $parent);
+	}
 }
 
 // Who may open a folder and the groups a product is in are asked in the
@@ -258,7 +364,7 @@ function test_catalog_reach_saves_raise_the_generation()
 
 function test_catalog_reach_kept_answer_is_whole_and_of_this_content()
 {
-	$entry = array('created' => 1000, 'generation' => 4, 'version' => '1', 'map' => array('listers' => array(), 'all' => array(), 'sets' => array(), 'groups' => array()));
+	$entry = array('created' => 1000, 'generation' => 4, 'version' => '1', 'map' => array('listers' => array(), 'all' => array(), 'sets' => array(), 'groups' => array(), 'drafts' => array(), 'parents' => array()));
 
 	pg_assert_true(pg_catalog_reach_fresh($entry, 4, '1', 1001));
 	pg_assert_false(pg_catalog_reach_fresh($entry, 5, '1', 1001), 'content saved since');
@@ -275,7 +381,8 @@ function test_catalog_reach_kept_answer_is_whole_and_of_this_content()
 function test_catalog_reach_whole_catalog_page()
 {
 	$rows = array(array('id' => 1, 'parent_id' => 0), array('id' => 2, 'parent_id' => 1), array('id' => 3, 'parent_id' => 2), array('id' => 4, 'parent_id' => 3), array('id' => 3, 'parent_id' => 4));
-	$map = pg_catalog_reach_groups(array(array(0, 10, 'catalog', 1), array(2, 1, 'catalog', 1)), $rows);
+	$map = pg_catalog_reach_groups(array(array(0, 10, 'catalog', 1), array(2, 1, 'catalog', 1)), $rows) + array('drafts' => pg_catalog_reach_groups(array(), $rows));
+	$none = pg_catalog_reach_groups(array(), $rows);
 	$only = function ($open) {
 		return function ($folder_id) use ($open) {
 			return in_array($folder_id, $open, true);
@@ -284,7 +391,12 @@ function test_catalog_reach_whole_catalog_page()
 
 	pg_assert_same(array('any' => false, 'all' => false, 'groups' => array()), pg_catalog_reach_state($map, $only(array(10))));
 	pg_assert_same(array('any' => true, 'all' => true, 'groups' => array(2 => true, 3 => true, 4 => true)), pg_catalog_reach_state($map, $only(array(1))), 'groups in a ring are walked once');
-	pg_assert_same(array('any' => false, 'all' => false, 'groups' => array()), pg_catalog_reach_state(pg_catalog_reach_groups(array(), $rows), $only(array())), 'no page lists anything');
+	pg_assert_same(array('any' => false, 'all' => false, 'groups' => array()), pg_catalog_reach_state($none + array('drafts' => $none), $only(array())), 'no page lists anything');
+	pg_assert_same(array('any' => true, 'all' => true, 'groups' => array(2 => true, 3 => true, 4 => true)), pg_catalog_reach_state($none + array('drafts' => $map), $only(array(1))), 'the page is a draft');
+	pg_assert_same(array('any' => false, 'all' => false, 'groups' => array()), pg_catalog_reach_state($none + array('drafts' => $map), $only(array(10))), 'and its folder open to the visitor');
+
+	$two = pg_catalog_reach_groups(array(array(2, 10, 'catalog', 1), array(2, 11, 'catalog', 1)), $rows);
+	pg_assert_same(array('any' => false, 'all' => false, 'groups' => array()), pg_catalog_reach_state($none + array('drafts' => $two), $only(array(11))), 'one of two drafts is enough');
 
 	pg_assert_same(array('type' => 'shopping_cart', 'group' => 6), pg_catalog_reach_widget(array('regionType' => 'shopping_cart', 'quick_add_product_group_id' => '6')));
 	pg_assert_same(null, pg_catalog_reach_widget(array('regionType' => 'shopping_cart')));

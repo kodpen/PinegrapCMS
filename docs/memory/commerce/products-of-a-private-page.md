@@ -1,6 +1,6 @@
 ---
 name: products-of-a-private-page
-description: Who may open a product group, product or set: what only a private page lists opens for those who may open that page; the doors that ask, how guest folders count, when the kept answer is renewed
+description: What only a private page lists opens for those who may open that page: products, sets and groups, a page in Drafts or the bin, guest folders, when the kept answer is renewed
 module: catalog_reach
 ---
 
@@ -12,7 +12,12 @@ module: catalog_reach
 
 ## What lists a group?
 - A Catalog page or Catalog widget: its group and every enabled group below it (no group chosen = the whole catalog). An order form and the quick add of a cart or an express order: that group alone.
-- A product view, a search and a tag cloud only narrow what they show. A page in Drafts or the Recycle Bin lists nothing; a running experiment's page counts at the folder of the page it stands in for.
+- A product view, a search and a tag cloud only narrow what they show. A running experiment's page counts at the folder of the page it stands in for.
+
+## What of a page in Drafts or the Recycle Bin?
+- It counts in the folder it came from, a page in a binned folder by the access that folder had: what only a private page lists stays closed, what an open page listed stays open, also beside a private page that lists the same. Architect (2026-12-25): a doubt is settled towards closed.
+- It ends when the page is erased, made open, or the group is taken off it. A page whose old folder is not known or is erased counts as closed.
+- A draft that no revision shows in the folder it is meant for (`pg_catalog_reach_was_in()`) opens nothing. The product feeds leave every page off the site out.
 
 ## Which doors ask?
 - One rule, `pg_catalog_group_closed()` and `pg_catalog_closed_products()` in `includes/fn/catalog_reach.php`, loaded by each door where it is needed, never by `functions.php`.

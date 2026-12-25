@@ -10,7 +10,8 @@
  * every enabled group below it), an order form, or the quick add of a cart or
  * an express order. A product view, a search and a tag cloud only narrow what
  * they show and list nothing. A page in the Recycle Bin or the Drafts folder
- * is not on the site and lists nothing.
+ * counts in the folder it came from, until it is erased or lists the group no
+ * more: putting a page away neither opens nor closes what it listed.
  *
  * What the pages list is read once and kept in data/cache/ under the page
  * cache's generation, which every save of a page, a design, a folder, a group
@@ -38,10 +39,12 @@ define('PG_CATALOG_REACH_TTL', 3600);
 /**
  * What the pages of the site list: 'listers', one row for each page and group
  * (group, folder, kind, deep), and what pg_catalog_reach_groups() makes of
- * them. Kind is 'catalog' for a Catalog page and the first Catalog widget of a
+ * them and the pages put away; 'drafts', the same three for the drafts not
+ * known to have been on the site; 'parents', where each folder in the bin hung
+ * (folder => parent). Kind is 'catalog' for a Catalog page and the first Catalog widget of a
  * page, which is what the product feeds follow, and 'other' for the rest.
  *
- * @return array listers, all, sets, groups
+ * @return array listers, all, sets, groups, drafts, parents
  */
 function pg_catalog_reach_map()
 {
@@ -62,11 +65,10 @@ function pg_catalog_reach_map()
         return $map = $entry['map'];
     }
 
-    $listers = pg_catalog_reach_listers();
-    $map = array('listers' => $listers) + pg_catalog_reach_groups(
-        $listers,
-        (array) db_items('SELECT id, parent_id FROM product_groups WHERE enabled = 1')
-    );
+    $read = pg_catalog_reach_listers();
+    $rows = (array) db_items('SELECT id, parent_id FROM product_groups WHERE enabled = 1');
+    $map = array('listers' => $read['on'], 'parents' => $read['parents'], 'drafts' => pg_catalog_reach_groups($read['drafts'], $rows))
+        + pg_catalog_reach_groups(array_merge($read['on'], $read['away']), $rows);
 
     if (!is_dir(dirname($file))) {
         @mkdir(dirname($file), 0775, true);
@@ -101,7 +103,7 @@ function pg_catalog_reach_map()
 function pg_catalog_reach_fresh($entry, $generation, $version, $now)
 {
     if (!is_array($entry) || !isset($entry['created'], $entry['generation'], $entry['version'], $entry['map'])
-        || !isset($entry['map']['listers'], $entry['map']['all'], $entry['map']['sets'], $entry['map']['groups'])) {
+        || !isset($entry['map']['listers'], $entry['map']['all'], $entry['map']['sets'], $entry['map']['groups'], $entry['map']['drafts'], $entry['map']['parents'])) {
         return false;
     }
 
@@ -114,7 +116,10 @@ function pg_catalog_reach_fresh($entry, $generation, $version, $now)
 /**
  * The pages that list a product group, read from the content.
  *
- * @return array rows of group (0 for the whole catalog), folder, kind, deep
+ * @return array on (the pages on the site), away (those in Drafts and the
+ *               Recycle Bin, at the folder they came from) and drafts (those
+ *               not known to have been in that folder): rows of group (0 for
+ *               the whole catalog), folder, kind, deep; parents
  */
 function pg_catalog_reach_listers()
 {
@@ -134,14 +139,28 @@ function pg_catalog_reach_listers()
         }
     }
 
-    $listers = array();
-    $add = function ($page_id, $folder_id, $group_id, $kind, $deep) use (&$listers, $off_site, $variants) {
-        $folder_id = isset($variants[(int) $page_id]) ? $variants[(int) $page_id] : (int) $folder_id;
+    $came_from = pg_catalog_reach_came_from();
+    $listers = array('on' => array(), 'away' => array(), 'drafts' => array());
+    $add = function ($page_id, $folder_id, $group_id, $kind, $deep) use (&$listers, $off_site, $variants, $came_from) {
+        $page_id = (int) $page_id;
+        $folder_id = isset($variants[$page_id]) ? $variants[$page_id] : (int) $folder_id;
+        $place = isset($off_site[$folder_id]) ? 'away' : 'on';
 
-        if (!isset($off_site[$folder_id])) {
-            $row = array((int) $group_id, $folder_id, $kind, $deep);
-            $listers[implode(':', $row)] = $row;
+        // A draft sent to the bin came from Drafts, and there from its folder.
+        if (isset($off_site[$folder_id], $came_from['binned'][$page_id])) {
+            $folder_id = $came_from['binned'][$page_id];
         }
+
+        if (isset($off_site[$folder_id], $came_from['drafted'][$page_id])) {
+            $folder_id = $came_from['drafted'][$page_id];
+            $place = pg_catalog_reach_was_in($page_id, $folder_id) ? 'away' : 'drafts';
+        }
+
+        $row = array((int) $group_id, $folder_id, $kind, $deep);
+        $listers[$place][implode(':', $row)] = $row;
+    };
+    $answer = function () use (&$listers, $came_from) {
+        return array_map('array_values', $listers) + array('parents' => $came_from['folders']);
     };
 
     foreach ((array) db_items(
@@ -187,10 +206,10 @@ function pg_catalog_reach_listers()
     }
 
     if (!$widgets) {
-        return array_values($listers);
+        return $answer();
     }
 
-    $index = pg_sw_widget_page_index();
+    $index = pg_catalog_reach_with_binned(pg_sw_widget_page_index());
     $holders = pg_catalog_reach_holders(array_keys($widgets));
 
     foreach ($widgets as $sid => $widget) {
@@ -215,7 +234,99 @@ function pg_catalog_reach_listers()
         }
     }
 
-    return array_values($listers);
+    return $answer();
+}
+
+/**
+ * Where the pages in Drafts and the Recycle Bin, and the folders in the bin,
+ * came from. One whose folder is erased is left out: it counts where it is,
+ * closed to visitors.
+ *
+ * @return array binned and drafted (page => folder), folders (folder => parent)
+ */
+function pg_catalog_reach_came_from()
+{
+    $came_from = array('binned' => array(), 'drafted' => array(), 'folders' => array());
+
+    if (pg_schema_has('recycle_bin')) {
+        foreach ((array) db_items(
+            "SELECT recycle_bin.item_type, recycle_bin.item_id, recycle_bin.original_parent_id
+            FROM recycle_bin
+            INNER JOIN folder ON folder.folder_id = recycle_bin.original_parent_id
+            WHERE recycle_bin.item_type IN ('page', 'folder')
+            ORDER BY recycle_bin.id") as $row) {
+            $came_from[($row['item_type'] === 'page') ? 'binned' : 'folders'][(int) $row['item_id']] = (int) $row['original_parent_id'];
+        }
+    }
+
+    if (pg_schema_has('page_drafts')) {
+        foreach ((array) db_items(
+            'SELECT page_drafts.page_id, page_drafts.folder_id
+            FROM page_drafts
+            INNER JOIN folder ON folder.folder_id = page_drafts.folder_id') as $row) {
+            $came_from['drafted'][(int) $row['page_id']] = (int) $row['folder_id'];
+        }
+    }
+
+    return $came_from;
+}
+
+/**
+ * Whether a revision of the page was saved in the folder: a draft may name a
+ * folder it has never been in.
+ *
+ * @param int $page_id
+ * @param int $folder_id
+ * @return bool
+ */
+function pg_catalog_reach_was_in($page_id, $folder_id)
+{
+    static $kept = array();
+
+    $key = (int) $page_id . ':' . (int) $folder_id;
+
+    if (!isset($kept[$key])) {
+        $kept[$key] = false;
+
+        foreach (pg_page_revision_settings_kept($page_id) as $json) {
+            $settings = json_decode((string) $json, true);
+
+            if (is_array($settings) && isset($settings['page_folder']) && ((int) $settings['page_folder'] === (int) $folder_id)) {
+                $kept[$key] = true;
+                break;
+            }
+        }
+    }
+
+    return $kept[$key];
+}
+
+/**
+ * pg_sw_widget_page_index() with the pages in the Recycle Bin, which it leaves
+ * out.
+ *
+ * @param array $index pages, by_sid
+ * @return array the same
+ */
+function pg_catalog_reach_with_binned(array $index)
+{
+    $bin = array_map('intval', pg_recycle_bin_folder_ids());
+
+    foreach ($bin ? (array) db_items(
+        'SELECT page.page_id, page.page_folder, ' . pg_page_tree_sql_expr() . ' AS tree
+        FROM page
+        INNER JOIN style ON page.page_style = style.style_id
+        WHERE page.page_folder IN (' . implode(',', $bin) . ')
+            AND ' . pg_page_tree_sql_expr() . " LIKE '%\"sharedId\":%'") : array() as $row) {
+        $position = count($index['pages']);
+        $index['pages'][$position] = array('page_id' => (int) $row['page_id'], 'page_folder' => (int) $row['page_folder']);
+
+        foreach (pg_sw_tree_shared_ids((string) $row['tree']) as $sid) {
+            $index['by_sid'][$sid][] = $position;
+        }
+    }
+
+    return $index;
 }
 
 /**
@@ -366,16 +477,21 @@ function pg_catalog_reach_groups(array $listers, array $rows)
 /**
  * What of the map opens for a visitor. Pure.
  *
+ * A draft not known to have been on the site opens nothing: it only keeps
+ * closed what no other page lists, to those who may not open its folder. One
+ * meant for a folder open to everyone does not count.
+ *
  * @param array    $map  pg_catalog_reach_map()
- * @param callable $open folder id => whether the visitor may open its pages
- * @return array any (false when nothing is closed), all (whether pages list
- *               the whole catalog, none of them open), groups (id => open)
+ * @param callable $open folder id => whether the visitor may open its pages,
+ *                       null when everyone may
+ * @return array any (false when nothing is closed), all (whether what 'groups'
+ *               does not name is closed), groups (id => open)
  */
 function pg_catalog_reach_state(array $map, $open)
 {
     $may = function (array $folders) use ($open) {
         foreach ($folders as $folder_id) {
-            if (call_user_func($open, (int) $folder_id)) {
+            if (call_user_func($open, (int) $folder_id) !== false) {
                 return true;
             }
         }
@@ -389,25 +505,76 @@ function pg_catalog_reach_state(array $map, $open)
         return $nothing_closed;
     }
 
-    $sets = array_map($may, $map['sets']);
-
-    if (!$map['all'] && !in_array(false, $sets, true)) {
-        return $nothing_closed;
-    }
-
+    $all = (bool) $map['all'];
     $groups = array();
+    $sets = array();
+
+    foreach ($map['sets'] as $set => $folders) {
+        $sets[$set] = $may($folders);
+    }
 
     foreach ($map['groups'] as $id => $set) {
         $groups[(int) $id] = $sets[$set];
     }
 
-    return array('any' => true, 'all' => (bool) $map['all'], 'groups' => $groups);
+    // A page that lists the whole catalog leaves no group to the drafts.
+    if (!$all) {
+        $drafts = $map['drafts'];
+        $may_draft = function (array $folders) use ($open) {
+            $answers = array_map($open, $folders);
+
+            return in_array(true, $answers, true) || !in_array(false, $answers, true);
+        };
+        $all = !$may_draft($drafts['all']);
+        $sets = array();
+
+        foreach ($drafts['sets'] as $set => $folders) {
+            $sets[$set] = $may_draft(array_merge($drafts['all'], $folders));
+        }
+
+        foreach ($drafts['groups'] as $id => $set) {
+            if (!isset($groups[(int) $id]) && (!$sets[$set] || $all)) {
+                $groups[(int) $id] = $sets[$set];
+            }
+        }
+    }
+
+    if (!$all && !in_array(false, $groups, true)) {
+        return $nothing_closed;
+    }
+
+    return array('any' => true, 'all' => $all, 'groups' => $groups);
 }
 
 /**
- * pg_catalog_reach_state() for the visitor of the request. A folder open to
- * guests or to everyone who registers counts as open, as it does in the
- * search.
+ * Whether the visitor may open the pages of a folder. One in the Recycle Bin
+ * answers by the access it had where it hung: its own, or that of the folder
+ * above it.
+ *
+ * @param int   $folder_id
+ * @param array $parents where the folders in the bin hung, folder => parent
+ * @return bool|null null when everyone may; a folder open to guests or to
+ *                   everyone who registers counts as that, as in the search
+ */
+function pg_catalog_reach_open($folder_id, array $parents)
+{
+    $rows = pg_folder_access_tree()['rows'];
+
+    foreach ($parents as $id => $parent_id) {
+        if (isset($rows[$id])) {
+            $rows[$id]['folder_parent'] = $parent_id;
+        }
+    }
+
+    if (in_array(pg_folder_access_resolve($rows, $folder_id, 0), array('public', 'guest', 'registration'), true)) {
+        return null;
+    }
+
+    return (bool) check_view_access($folder_id, true);
+}
+
+/**
+ * pg_catalog_reach_state() for the visitor of the request.
  *
  * @return array
  */
@@ -426,8 +593,9 @@ function pg_catalog_reach_visitor()
     $key = $person['id'] . ':' . (int) $person['member'];
 
     if (!isset($states[$key])) {
-        $states[$key] = pg_catalog_reach_state(pg_catalog_reach_map(), function ($folder_id) {
-            return check_view_access($folder_id, true);
+        $map = pg_catalog_reach_map();
+        $states[$key] = pg_catalog_reach_state($map, function ($folder_id) use ($map) {
+            return pg_catalog_reach_open($folder_id, $map['parents']);
         });
     }
 
