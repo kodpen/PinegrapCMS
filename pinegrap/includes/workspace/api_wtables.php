@@ -137,9 +137,10 @@ function ws_wtable_api_routes()
             'returns'     => 'WorkspaceTableImport',
             'summary'     => 'Import rows into a workflow table',
             'description' => 'Brings the rows of a file or of a table inside a note into a workflow table. Source: file_id (needs files:read too) or note_id with note_table (a note the owner reads). Its first row names the columns; at most ' . $limits['columns'] . ' columns and ' . $limits['rows'] . ' rows. Target: table_id (a table the owner may change) or name (a new table). A refused row is reported (line counts the header as 1), the others are written. A dry run writes nothing. No rows or no column to fill: 422 validation_failed (no_rows, map_empty).',
-            'details'     => 'As the Data screen does. Files: CSV, Excel (xlsx, xls) or OpenDocument; only the files GET /files lists are reached. note_table is the table\'s number in the note counted from 0. Into a table, source columns are paired with its columns by name, case and spaces aside, a formula column never; Price (EUR), as a download heads a money column, is the money column Price in EUR and no other currency\'s. map pairs them instead (source column name => column id, 0 leaving it out). A new table gets a column per source column in the type its values suggest, amounts under Price (EUR) making a money column Price in EUR; types names another (source column name => text, number, money, date, status, checkbox or list, a list read one item a line, or split at a comma and a space when the value has no line break, or empty to leave it out). Rows are checked as POST /workspace/tables/{id}/rows checks them; no workspace.wtable.row.* event is sent. The dry run tells the columns it would make or fill, the source columns left out (unmatched, with the reason when a currency differs), the rows it would add and every row refused.' . $errors,
+            'details'     => 'As the Data screen does. Files: CSV, Excel (xlsx, xls) or OpenDocument; only the files GET /files lists are reached. encoding names the character set of a CSV file whose letters come out wrong, and the answer the one it was read in. note_table is the table\'s number in the note counted from 0. Into a table, source columns are paired with its columns by name, case and spaces aside, a formula column never; Price (EUR), as a download heads a money column, is the money column Price in EUR and no other currency\'s. map pairs them instead (source column name => column id, 0 leaving it out). A new table gets a column per source column in the type its values suggest, amounts under Price (EUR) making a money column Price in EUR; types names another (source column name => text, number, money, date, status, checkbox or list, a list read one item a line, or split at a comma and a space when the value has no line break, or empty to leave it out). Rows are checked as POST /workspace/tables/{id}/rows checks them; no workspace.wtable.row.* event is sent. The dry run tells the columns it would make or fill, the source columns left out (unmatched, with the reason when a currency differs), the rows it would add and every row refused.' . $errors,
             'params'      => array(
                 array('name' => 'file_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'A file of the site to read: csv, xlsx, xlsm, xls or ods.'),
+                ws_api_file_set_param('body', ' Goes with file_id.'),
                 array('name' => 'note_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'A note holding the table to read, instead of a file.'),
                 array('name' => 'note_table', 'in' => 'body', 'type' => 'int', 'min' => 0, 'default' => 0, 'description' => 'Which table of the note, counted from 0.'),
                 array('name' => 'table_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The table the rows are added to.'),
@@ -829,6 +830,8 @@ function ws_api_wtable_import_schema()
         'refused_count' => 'integer',
         'refused'       => 'WorkspaceTableImportRefusal[]',
         'more'          => 'boolean',
+        // The character set a CSV file was read in, null for a workbook or a note.
+        'encoding'      => 'string?',
     );
 }
 
@@ -1320,11 +1323,12 @@ function ws_api_wtable_card_refused($result)
  * The table of a site file the application may read (one GET /files
  * lists), read as the panel reads an upload, or the API's refusal.
  *
- * @param int $file_id
- * @param int $max lines to keep, header included
+ * @param int    $file_id
+ * @param int    $max      lines to keep, header included
+ * @param string $encoding the set to read a CSV file in, '' to find it
  * @return array ws_wtable_import_file_table()
  */
-function ws_api_wtable_import_file($file_id, $max)
+function ws_api_wtable_import_file($file_id, $max, $encoding = '')
 {
     api_require_scope('files:read');
 
@@ -1341,7 +1345,7 @@ function ws_api_wtable_import_file($file_id, $max)
         api_fail_validation(lang('The file is larger than an upload may be.'), 'file_id');
     }
 
-    return ws_wtable_import_file_table($path, $name, $max);
+    return ws_wtable_import_file_table($path, $name, $max, 0, $encoding);
 }
 
 /**
@@ -1493,18 +1497,24 @@ function ws_api_wtables_import($params)
         api_fail_validation(lang('map goes with table_id, an existing table.'), 'map');
     }
 
+    if (($note_id > 0) && isset($params['encoding'])) {
+        api_fail_validation(lang('encoding goes with file_id, a file.'), 'encoding');
+    }
+
+    $encoding = ws_api_file_set_picked($params);
     $table = ($table_id > 0) ? ws_api_wtable_writable($viewer, $table_id) : null;
     $limits = ws_wtable_limits();
 
     if ($file_id > 0) {
-        $read = ws_api_wtable_import_file($file_id, $limits['rows'] + 1);
+        $read = ws_api_wtable_import_file($file_id, $limits['rows'] + 1, $encoding);
     } else {
         ws_api_note_or_404($viewer, $note_id);
         $read = ws_wtable_import_note_read($viewer, $note_id, (int) ($params['note_table'] ?? 0), $limits['rows'] + 1);
     }
 
     if (!$read['ok']) {
-        api_fail_validation($read['error'], ($file_id > 0) ? 'file_id' : 'note_table');
+        $field = (($read['set']['error'] ?? '') === 'letters') ? 'encoding' : 'file_id';
+        api_fail_validation($read['error'], ($file_id > 0) ? $field : 'note_table');
     }
 
     if (count($read['table']) < 2) {
@@ -1552,6 +1562,7 @@ function ws_api_wtables_import($params)
         'refused_count' => $checked['refused_count'],
         'refused'       => ws_api_wtable_import_refused($checked['refused']),
         'more'          => !empty($read['more']),
+        'encoding'      => ws_api_file_set_read($read['set'] ?? null),
     );
 
     api_dry_run_stop($table ? 'updated' : 'created', 'workspace_table', $detail);
@@ -1579,6 +1590,7 @@ function ws_api_wtables_import($params)
         'refused_count' => (int) $result['report']['refused_count'],
         'refused'       => ws_api_wtable_import_refused($result['report']['refused']),
         'more'          => !empty($read['more']),
+        'encoding'      => ws_api_file_set_read($read['set'] ?? null),
     ), $table ? 200 : 201);
 }
 

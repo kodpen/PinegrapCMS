@@ -27,7 +27,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_commerce_fold_order()
 {
-    return array('store', 'payments', 'shipping', 'address-autocomplete', 'stock-locations', 'giftcards', 'rewards', 'reference-price', 'affiliate', 'referral', 'feeds');
+    return array('store', 'payments', 'shipping', 'address-autocomplete', 'stock-locations', 'giftcards', 'rewards', 'reference-price', 'proofs', 'affiliate', 'referral', 'feeds');
 }
 
 /**
@@ -55,6 +55,8 @@ function pg_commerce_fold_face($key)
             return array('name' => lang('Rewards'), 'icon' => 'bi-award', 'tone' => 'pg-tone-violet');
         case 'reference-price':
             return array('name' => lang('Reference price'), 'icon' => 'bi-tag', 'tone' => 'pg-tone-blue');
+        case 'proofs':
+            return array('name' => lang('Proofs'), 'icon' => 'bi-check2-square', 'tone' => 'pg-tone-amber');
         case 'affiliate':
             return array('name' => lang('Affiliate programme'), 'icon' => 'bi-people', 'tone' => 'pg-tone-shop');
         case 'referral':

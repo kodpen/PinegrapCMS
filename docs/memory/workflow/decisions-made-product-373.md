@@ -32,6 +32,7 @@ description: Decisions made, product part 373 (2026-12-25, architect): a return 
 - Staff see the address on the card before sending. An API call without an address changes; the upgrade notes and the API reference say so.
 
 ## How does Stock Planning read the weeks after a closed season? (architect, 2026-12-25, #20704)
-- The season's earlier window is read as units per day in stock, as the speed is by the owner's rule of poll 163 (`erp/erp-stock-planning.md`). The end of a season stays as #20701 left it.
+- Both windows are read as units per day in stock, as the speed is by the owner's rule of poll 163 (`erp/erp-stock-planning.md`). Inside the coming window a day without stock is left out when the product came back later in it; the days after its last day in stock stay counted, so the end of a season falls as #20701 left it.
+- A window with fewer than 7 days in stock gives no season (factor 1); the cap of 2 stays.
 
 Related: docs/memory/workflow/decisions-made-product-296.md, docs/memory/commerce/supplier-feed.md

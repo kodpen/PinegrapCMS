@@ -54,6 +54,29 @@ function test_shipping_method_choice_sentences()
 	pg_assert_same(lang('The shipping method you chose is not offered any more.') . ' ' . lang('The only one left has been selected.'), pg_shipping_method_gone_text('', true));
 }
 
+// After a refused order the error above the page and the list below it say the same.
+function test_shipping_method_choice_the_refused_orders_error_says_what_the_list_says()
+{
+	$check = array('status' => 'error', 'code' => 'arrival_date', 'message' => pg_shipping_method_gone_text('arrival_date'));
+	$offer = function ($left, $state, $notice) {
+		return array('status' => 'success', 'shipping_methods' => $left, 'choice' => array('state' => $state, 'notice' => $notice));
+	};
+	$left = pg_shipping_method_gone_text('arrival_date', true);
+
+	pg_assert_same($left, pg_shipping_method_refused_text($check, $offer(array(array('id' => 2)), 'left', $left)), 'the only one left was ticked');
+	pg_assert_same($check['message'], pg_shipping_method_refused_text($check, $offer(array(array('id' => 2), array('id' => 3)), 'gone', $check['message'])), 'the buyer picks');
+	pg_assert_same($check['message'], pg_shipping_method_refused_text($check, $offer(array(array('id' => 1)), '', '')), 'refused though it is listed');
+
+	$none = lang('The shipping method you chose is not offered for this arrival date.');
+	pg_assert_same($none, pg_shipping_method_refused_text($check, $offer(array(), 'gone', $check['message'])), 'none left to choose');
+	pg_assert_same($none, pg_shipping_method_refused_text($check, array('status' => 'error', 'message' => 'x')), 'the list has no answer');
+	pg_assert_same(lang('The shipping method you chose is not offered any more.'), pg_shipping_method_refused_text(array('status' => 'error', 'message' => 'x'), array()), 'no reason known');
+
+	$order = (string) file_get_contents(PG_FUNCTIONS_DIR . '/express_order.php');
+	pg_assert_true(strpos($order, "pg_shipping_method_refused_text(\$response, get_shipping_methods(array('chosen_method_id' => \$shipping_method_id) + \$request))") !== false, 'the order asks for the list the page draws');
+	pg_assert_true(strpos($order, "h(\$response['message']) . \$output_message_ship_to_name") === false, 'and does not print the check\'s own sentence');
+}
+
 // The submit refuses with the page's own sentence, and a refused method's cost
 // leaves the recipient: the order's totals add up every recipient's.
 function test_shipping_method_choice_is_the_submits_answer_too()

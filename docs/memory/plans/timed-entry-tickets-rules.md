@@ -8,7 +8,7 @@ description: Plan timed-entry-tickets, the rules every step keeps: an event's ki
 - A piece that takes no place is sold only beside a piece of the same date that takes one.
 - One ticket a piece: it names its kind and how many people it admits. The door counts people, the report pieces.
 - Places back on a cancel, a refund or a return, and the waiting list's mail, count places. A date is "full" for a kind when fewer places are left than one piece takes.
-- A kind with a most per date is refused past it in the same transaction and reads "Full" while the others sell; a cancel frees it. A date whose sale has closed reads "Closed", never "Full"; the closing binds the site, the storefront API and the waiting list, not staff.
+- A kind with a most per date is refused past it when the order is written (no lock is held across a payment) and reads "Full" while the others sell; a cancel frees it. A date whose sale has closed reads "Closed", never "Full"; the closing binds the site, the storefront API and the waiting list, not staff.
 - A product may be a kind of several events; deleting it or switching it off takes it off the form and leaves sold tickets valid.
 
 ## How is a date moved?

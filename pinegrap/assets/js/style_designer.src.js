@@ -17832,7 +17832,7 @@ const StyleDesigner = (function () {
         'order.item_forms': 1, 'cart.item_forms': 1, 'order.shipments': 1, 'checkout.recipients': 1,
         'checkout.ship_tos': 1, 'checkout.line_gift_cards': 1,
         'order.item_gift_cards': 1, 'cart.item_gift_cards': 1, 'cart.item_schedule': 1, 'cart.periods': 1,
-        'order.returns': 1, 'order.return_lines': 1, 'order.return_deliveries': 1, 'order.offers': 1
+        'order.returns': 1, 'order.return_lines': 1, 'order.return_deliveries': 1, 'order.offers': 1, 'order.proofs': 1
     };
     var _SD_ORDER_LINE_LISTS = { 'order.items': 1, 'cart.items': 1 };
 
@@ -22242,6 +22242,13 @@ const StyleDesigner = (function () {
             __return_code: 'RT-4821', __return_tracking_number: 'TRK-000456', __return_refund_deadline: day,
             __return_can_mark_sent: '1', __return_can_withdraw: '1', __return_label_url: '#', __return_has_label: '1',
             __return_line_name: _sdT('Linen Shirt'), __return_line_qty: '1',
+            // A proof of one of its lines (order.proofs).
+            __proof_id: '3', __proof_product: _sdT('Linen Shirt'), __proof_version: '2', __proof_version_label: _sdT('Version {var:1}', '2'),
+            __proof_sent: day, __proof_newest: '1', __proof_status: 'sent', __proof_status_label: _sdT('Waiting for proof approval'),
+            __proof_file_name: 'proof.pdf', __proof_file_url: '#', __proof_file_gone: '',
+            __proof_note: _sdT('The monogram stands on the left cuff now.'), __proof_note_html: _sdT('The monogram stands on the left cuff now.'),
+            __proof_answer: '', __proof_answer_note: '', __proof_answer_note_html: '',
+            __proof_page_url: '#', __proof_page_label: _sdT('Look at the proof and answer'),
             __return_delivery_id: '1', __return_delivery_label: _sdT('Delivery 1'), __return_delivery_several: '',
             __return_delivery_deadline: day, __return_delivery_shipping: _sdT('You pay nothing for sending the goods back.'), __return_item_id: '1', __return_item_name: _sdT('Linen Shirt'),
             __return_item_ordered: '2', __return_item_left: '2', __return_item_gift_card: '',
@@ -33317,6 +33324,7 @@ const StyleDesigner = (function () {
                 { label: _sdT('Parcels of the order'), type: 'loop_area', icon: 'bi-truck', extra: { listSource: 'order.parcels' } },
                 { label: _sdT('Steps of the order'), type: 'loop_area', icon: 'bi-signpost-split', extra: { listSource: 'order.steps' } },
                 { label: _sdT('Offers applied to the order'), type: 'loop_area', icon: 'bi-tag', extra: { listSource: 'order.offers' } },
+                { label: _sdT('Proofs of the order'), type: 'loop_area', icon: 'bi-check2-square', extra: { listSource: 'order.proofs' } },
                 { label: _sdT('Orders of the member'), type: 'loop_area', icon: 'bi-receipt', extra: { listSource: 'account.orders' } },
                 { label: _sdT('Upcoming bookings of the member'), type: 'loop_area', icon: 'bi-calendar-check', extra: { listSource: 'account.upcoming_bookings' } },
                 { label: _sdT('Past bookings of the member'), type: 'loop_area', icon: 'bi-calendar', extra: { listSource: 'account.past_bookings' } },
@@ -46563,6 +46571,7 @@ const StyleDesigner = (function () {
             'order.parcels':      _sdT('One row for every tracking number of the order; inside a list of the recipients, that recipient\'s. A parcel whose carrier is not known has no tracking link: a condition on "Shipment tracking link" shows the number without one.'),
             'order.steps':        _sdT('One row for every step of the order: created, paid, shipped, delivered, cancelled. A shipping or delivery date still to come is estimated; a condition on "Estimated" marks it.'),
             'order.offers':       _sdT('One row for every offer applied to the order, as its receipt names them: also an offer that has ended since. An offer without a message shows its code.'),
+            'order.proofs':       _sdT('One row for every version of a proof of the order, for its owner signed in: line by line, the newest first. An item that waits for its first proof is one row without a version.'),
             'order.item_forms':   _sdT('One row for every product form of the item the row stands in: one per unit when the product asks for a form per quantity. Put a list of the form\'s fields inside the row.'),
             'order.item_form_fields': _sdT('One row for every field of the product form the row stands in, with the buyer\'s answer; an information field gives its text. A condition on "Information field" tells them apart.'),
             'order.item_gift_cards': _sdT('One row for every gift card of the item the row stands in that was filled in: its amount, recipient, sender, message and delivery date.'),
@@ -52517,6 +52526,7 @@ const StyleDesigner = (function () {
         '__comment_message_html', '__comment_seller_reply_html',
         '__field_value_html', '__field_info_html', '__gift_card_message_html',
         '__return_customer_note_html', '__return_decision_note_html', '__return_actions_html',
+        '__proof_note_html', '__proof_answer_note_html',
         '__volunteer_shift_actions_html', '__volunteer_offer_actions_html', '__volunteer_hours_form_html',
         '__volunteer_document_form_html', '__volunteer_calls_form_html', '__volunteer_moves_html',
         '__subscription_actions_html', '__schedule_period_options_html', '__field_options_html', '__return_reason_options_html',
@@ -59037,6 +59047,68 @@ const StyleDesigner = (function () {
         ])];
     }
 
+    // The proofs card (pg_sw_part_order_proofs()), in a new order view and
+    // from the palette's lists.
+    var SD_PROOF_BADGE_CLASSES = {
+        to_send: 'badge text-bg-secondary',
+        sent: 'badge text-bg-warning',
+        changes: 'badge text-bg-info',
+        approved: 'badge text-bg-success',
+        replaced: 'badge text-bg-light border'
+    };
+    /* @pg-site-output */
+    function _sdPartOrderProofs() {
+        var badges = Object.keys(SD_PROOF_BADGE_CLASSES).map(function (status) {
+            return _sdPartEl('span', SD_PROOF_BADGE_CLASSES[status], _sdT('Status') + ': ' + status, {
+                text: _sdT('Waiting for proof approval'),
+                _bindings: { text: '__proof_status_label', show_if: '__proof_status' },
+                _bindParams: { show_if: { op: 'eq', value: status } }
+            });
+        });
+        var version = _sdPartWhen('__proof_version', 'not_empty');
+        version.text = '^^__proof_version_label^^ · ^^__proof_sent^^';
+        var file = _sdPartValue('__proof_file_name', 'proof.pdf', 'not_empty');
+        file._bindings.href = '__proof_file_url';
+        file.href = '#';
+        file.target = '_blank';
+        file.rel = 'noopener';
+        var button = _sdPartWhen('__proof_page_url', 'not_empty');
+        button._bindings.href = '__proof_page_url';
+        button._bindings.text = '__proof_page_label';
+        button.text = _sdT('Look at the proof and answer');
+        button.href = '#';
+        return [_sdPartEl('div', 'card mb-3 pg-ov-proofs', _sdT('Proofs'), { _bindings: { eo_visible_if: 'has_proofs' } }, [
+            _sdPartEl('div', 'card-header', _sdT('Card header'), {}, [
+                _sdPartEl('h6', 'mb-0 fw-semibold', _sdT('Heading'), { text: _sdT('Proofs') })
+            ]),
+            _sdPartEl('div', 'card-body', _sdT('Card body'), {}, [
+                createNode('loop_area', { source: 'order.proofs' }, [
+                    _sdPartEl('div', 'pg-ov-proof border rounded p-3 mb-3', _sdT('Proof'), {}, [
+                        _sdPartEl('div', 'd-flex flex-wrap justify-content-between align-items-start gap-2 mb-2', _sdT('Heading'), {}, [
+                            _sdPartEl('div', '', _sdT('Heading'), {}, [
+                                _sdPartEl('div', 'fw-semibold', _sdT('Product'), _sdPartValue('__proof_product', _sdT('Example product'))),
+                                _sdPartEl('div', 'small text-muted', _sdT('Version'), version)
+                            ])
+                        ].concat(badges)),
+                        _sdPartEl('div', 'small mb-1', _sdT('File'), {}, [
+                            _sdPartEl('a', '', _sdT('File'), file),
+                            _sdPartEl('span', 'text-muted', _sdT('File gone'), _sdPartValue('__proof_file_gone', '', 'not_empty'))
+                        ]),
+                        _sdPartEl('div', 'small mb-1', _sdT('Note from the shop'), _sdPartWhen('__proof_note', 'not_empty'), [
+                            _sdPartEl('span', 'text-muted', _sdT('Label'), { text: _sdT('Note from the shop') + ':' }),
+                            _sdPartEl('span', '', _sdT('Note from the shop'), _sdPartValue('__proof_note_html', ''))
+                        ]),
+                        _sdPartEl('div', 'small mb-1', _sdT('Answer'), _sdPartWhen('__proof_answer', 'not_empty'), [
+                            _sdPartEl('div', 'fw-semibold', _sdT('Who answered and when'), _sdPartValue('__proof_answer', '')),
+                            _sdPartEl('div', '', _sdT('The buyer\'s words'), _sdPartValue('__proof_answer_note_html', ''))
+                        ]),
+                        _sdPartEl('a', 'btn btn-sm btn-primary mt-2', _sdT('Proof page'), button)
+                    ])
+                ])
+            ])
+        ])];
+    }
+
     // One line of the legal documents card (pg_sw_part_order_legal_link()).
     function _sdPartOrderLegalLink(label, token, flag) {
         return _sdPartEl('li', '', label, { _bindings: { eo_visible_if: flag } }, [
@@ -59268,6 +59340,7 @@ const StyleDesigner = (function () {
             ['show_returns_card',       _sdT('Returns are on, and there is a return to follow or one can be requested')],
             ['can_request_return',      _sdT('A return can be requested')],
             ['has_returns',             _sdT('The order has return requests')],
+            ['has_proofs',              _sdT('The order has proofs, or waits for one')],
             ['has_gift_card_discount',  _sdT('Gift cards pay part of the order')],
             ['has_po_number',           _sdT('A PO number was given')],
             ['is_tax_exempt',           _sdT('The order is tax-exempt')],
@@ -78311,6 +78384,31 @@ const StyleDesigner = (function () {
                 ['__offer_text', _sdT('Offer text')]
             ]
         },
+        'order.proofs': {
+            label: _sdT('Proofs of the order'),
+            arg: '', argRequired: false,
+            kinds: ['order_view'],
+            rows: [
+                ['__proof_id',                  _sdT('Proof version ID')],
+                ['__proof_product',             _sdT('Product name')],
+                ['__proof_version',             _sdT('Number of the version, empty while none was sent')],
+                ['__proof_version_label',       _sdT('Version (Version 2)')],
+                ['__proof_sent',                _sdT('Date sent')],
+                ['__proof_newest',              _sdT('The newest version of its item (1 or empty)')],
+                ['__proof_status',              _sdT('Status code (to_send, sent, changes, approved, replaced)')],
+                ['__proof_status_label',        _sdT('Status')],
+                ['__proof_file_name',           _sdT('File name')],
+                ['__proof_file_url',            _sdT('File address')],
+                ['__proof_file_gone',           _sdT('Text for a file that is no longer there')],
+                ['__proof_note',                _sdT('Note from the shop')],
+                ['__proof_note_html',           _sdT('Note from the shop (HTML)')],
+                ['__proof_answer',              _sdT('Who answered and when')],
+                ['__proof_answer_note',         _sdT('The buyer\'s words')],
+                ['__proof_answer_note_html',    _sdT('The buyer\'s words (HTML)')],
+                ['__proof_page_url',            _sdT('Address of the page that shows and answers the proof')],
+                ['__proof_page_label',          _sdT('Label of the button to that page')]
+            ]
+        },
         'order.item_forms': {
             label: _sdT('Product forms of the item'),
             arg: '', argRequired: false,
@@ -79389,6 +79487,8 @@ const StyleDesigner = (function () {
         if (source === 'account.volunteering') return _sdAccountVolunteeringList(bs);
         // The offers of a placed order as the checkout draws its own.
         if (source === 'order.offers') return _sdCheckoutListStarter(source, bs);
+        // The proofs as the order view's own card.
+        if (source === 'order.proofs') return _sdPartOrderProofs()[0];
         if (source.indexOf('order.') === 0 || source.indexOf('account.') === 0 || source === 'cart.items') return _sdOrderListStarter(source, bs);
         if (source.indexOf('checkout.') === 0) return _sdCheckoutListStarter(source, bs);
         // The offers and the recurring totals as the cart's parts draw them.
@@ -79662,7 +79762,7 @@ const StyleDesigner = (function () {
             return !_sdListsAbove(node).some(function (l) { return l.props.source === key; })
                 && ((key !== 'order.items' && key !== 'cart.items') || !_sdInMainLoopAt(node));
         }
-        if (source !== 'order.shipments' && source !== 'order.steps' && source !== 'order.offers' && source !== 'order.returns' && source !== 'order.return_deliveries') return false;
+        if (source !== 'order.shipments' && source !== 'order.steps' && source !== 'order.offers' && source !== 'order.proofs' && source !== 'order.returns' && source !== 'order.return_deliveries') return false;
         return _sdListsAbove(node).some(function (l) { return l.props.source === 'order.shipments'; });
     }
 
@@ -83478,7 +83578,10 @@ const StyleDesigner = (function () {
                                                 customName: _sdT('Return request form') }, _sdPartOrderReturnForm())
                                         ])
                                     ])
-                                ])
+                                ]),
+
+                                // ── Proofs — only on an order with one ───
+                                createNode('semantic', { tag: 'div', cssClass: 'mt-3', customName: _sdT('Proofs') }, _sdPartOrderProofs())
                             ]),
 
                             // RIGHT COL: totals + payment + shipping summary
@@ -108343,6 +108446,8 @@ const StyleDesigner = (function () {
                                     d: _sdT('Repeats its row for each step of the order, from placed to delivered.') },
             'l:order.offers': { v: 'l-offers', k: 'applied offers discounts order receipt list repeat loop',
                                     d: _sdT('Repeats its row for each applied offer of the order, in the words the offer shows.') },
+            'l:order.proofs': { v: 'l-steps', k: 'proofs proof approval versions made to order print list repeat loop',
+                                    d: _sdT('Repeats its row for each version of a proof of the order, with its file and answer.') },
             'l:account.orders': { v: 'l-account-orders', k: 'member orders history account list repeat loop',
                                     d: _sdT('Repeats its row for each order of the signed-in member.') },
             'l:account.upcoming_bookings': { v: 'l-steps', k: 'member bookings appointments upcoming account list repeat loop',

@@ -3,9 +3,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Whom the review request e-mail leaves alone (includes/fn/reviews.php): an
- * item its buyer has reviewed, an order with nothing left to ask about or
- * whose goods went off sale, and a renewal of a subscription that was asked. Runs on SQLite in a process of
- * its own.
+ * item its buyer has reviewed or was refunded for, an order with nothing left
+ * to ask about or whose goods went off sale, and a renewal of a subscription
+ * that was asked. Runs on SQLite in a process of its own.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -27,7 +27,8 @@ require_once(__DIR__ . '/helpers/php_run.php');
  * order($id, $products, $user, $type, $contact) places a paid order,
  * review($order, $type, $item, $published) writes a review from it,
  * ask($order) starts its request and says what the e-mail asks about, null
- * for no e-mail; subscription($id, $first, $renewals) ties orders together.
+ * for no e-mail; subscription($id, $first, $renewals) ties orders together,
+ * refund($order, $product, $units) gives units of a line back.
  *
  * @param string $script fills $out
  * @return mixed pg_test_php_run(), null without SQLite
@@ -51,6 +52,7 @@ $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
 foreach (array(
 	'orders (id INTEGER, order_number INTEGER, user_id INTEGER, contact_id INTEGER, type TEXT, status TEXT, billing_email_address TEXT, order_date INTEGER)',
 	'order_items (id INTEGER PRIMARY KEY, order_id INTEGER, product_id INTEGER, quantity INTEGER, saved_for_later INTEGER)',
+	'given_back (order_item_id INTEGER, units INTEGER)',
 	'products (id INTEGER, name TEXT, short_description TEXT, address_name TEXT, enabled TEXT, selection_type TEXT)',
 	'product_groups (id INTEGER, name TEXT, short_description TEXT, address_name TEXT, display_type TEXT, enabled TEXT)',
 	'products_groups_xref (product INTEGER, product_group INTEGER)',
@@ -91,8 +93,9 @@ function pg_order_item_active_sql() { return ' AND (order_items.saved_for_later 
 function pg_sw_catalog_detail_page_name($id) { return 'product'; }
 function pg_auto_campaign_translated() { return false; }
 function pg_tr_data_text($text) { return $text; }
-// So have the units a refund gave back (refunded_units_reviews_test.php).
-function pg_order_line_given_back_sql() { return ''; }
+// How the units a refund gave back are read has its own tests
+// (refunded_units_reviews_test.php).
+function pg_order_line_given_back_sql($line = 'l') { return '(SELECT COALESCE(SUM(given_back.units), 0) FROM given_back WHERE given_back.order_item_id = ' . $line . '.id)'; }
 // The rule of what is bought has its own tests.
 function pg_test_bought_sql() { return "(orders.status = 'complete')"; }
 
@@ -110,12 +113,16 @@ function create_auto_email_campaigns($properties)
 	$pdo->exec("INSERT INTO email_recipients (email_campaign_id, complete) VALUES (" . (int) $pdo->lastInsertId() . ", '0')");
 }
 
-function order($id, $products, $user = 5, $type = 'online', $contact = 50)
+function order($id, $products, $user = 5, $type = 'online', $contact = 50, $units = 1)
 {
 	db("INSERT INTO orders VALUES ($id, " . (1000 + $id) . ", $user, $contact, '$type', 'complete', 'a@example.test', $id)");
 	foreach ($products as $product) {
-		db("INSERT INTO order_items (order_id, product_id, quantity, saved_for_later) VALUES ($id, $product, 1, 0)");
+		db("INSERT INTO order_items (order_id, product_id, quantity, saved_for_later) VALUES ($id, $product, $units, 0)");
 	}
+}
+function refund($order, $product, $units = 1)
+{
+	db("INSERT INTO given_back SELECT id, $units FROM order_items WHERE (order_id = $order) AND (product_id = $product)");
 }
 function review($order, $type, $item, $published = '1')
 {
@@ -298,6 +305,59 @@ $out[] = status(1);
 $out[] = status(2);
 PHP
 	, 'nothing left on sale');
+}
+
+// Refunded before the shipment that starts the request.
+function test_review_request_left_out_refunded_items()
+{
+	review_request_left_out_assert(array(null, 'Mug', "Coffee\nMug", 'Mug', 'Shirt', null), <<<'PHP'
+order(1, array(1, 2));
+refund(1, 1);
+refund(1, 2);
+$out[] = ask(1);
+order(2, array(1, 2));
+refund(2, 1);
+$out[] = ask(2);
+
+// One unit of two stands; the other goes back too.
+order(3, array(1, 2), 5, 'online', 50, 2);
+refund(3, 1);
+$out[] = ask(3);
+order(4, array(1, 2), 5, 'online', 50, 2);
+refund(4, 1);
+refund(4, 1);
+$out[] = ask(4);
+
+// The small shirt went back, the large one of the same page did not.
+order(5, array(3, 4));
+refund(5, 3);
+$out[] = ask(5);
+order(6, array(3, 4));
+refund(6, 3);
+refund(6, 4);
+$out[] = ask(6);
+PHP
+	, 'whole order, one item, one unit, both units, one variant, both variants');
+}
+
+// Refunded while the e-mail waits: what stands is reviewed, or nothing stands.
+function test_review_request_left_out_refunded_at_sending()
+{
+	review_request_left_out_assert(array('ready', 'cancelled', 'cancelled'), <<<'PHP'
+order(1, array(1, 2));
+order(2, array(1), 6, 'online', 60);
+ask(1);
+ask(2);
+refund(1, 1);
+refund(2, 1);
+send_pass();
+$out[] = status(1);
+$out[] = status(2);
+review(1, 'product', 2);
+send_pass();
+$out[] = status(1);
+PHP
+	, 'closed once nothing that stands is left to ask about');
 }
 
 function test_review_request_left_out_places()

@@ -12359,10 +12359,18 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
                 if (response.status !== 'success') { toast(response.message || L.request_failed, false); restore(); return; }
 
-                undoToast(response.message || L.updated, pushUndo({
+                var entry = pushUndo({
                     undo: { type: 'catalog_field', id: item.id, field: field, value: original },
                     redo: { type: 'catalog_field', id: item.id, field: field, value: value }
-                }));
+                });
+
+                // A new price that subscriptions follow: the server's own
+                // markup with the links, kept until closed.
+                if (response.message_html) {
+                    toast(response.message_html, true, { label: L.undo, run: function () { undoEntry(entry); } }, { html: true, tone: 'warning', sticky: true, stacked: true });
+                } else {
+                    undoToast(response.message || L.updated, entry);
+                }
 
                 reload();
             });
@@ -15971,7 +15979,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     function openBulkProductsPanel(products) {
         if (products.length === 0) { return; }
 
-        api({ type: 'explorer_bulk_product_options' }, function (response) {
+        api({ type: 'explorer_bulk_product_options', items: products.map(function (product) { return product.id; }) }, function (response) {
             if (response.status !== 'success') { toast(response.message || L.request_failed, false); return; }
 
             var body = document.getElementById('bulk_products_offcanvas_body');
@@ -16041,8 +16049,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 ], L.bulk_price_note) +
                 bulkCompanion('bulk_price_wrap',
                     '<label class="form-label" for="bulk_price_value">' + esc(L.amount) + '</label>' +
-                    '<input type="text" inputmode="decimal" id="bulk_price_value" class="form-control" aria-describedby="bulk_price_value_hint" />' +
-                    '<div class="form-text" id="bulk_price_value_hint">' + L.bulk_price_hint_html + '</div>') +
+                    '<input type="text" inputmode="decimal" id="bulk_price_value" class="form-control" aria-describedby="bulk_price_value_hint' + (response.price_subscriptions_html ? ' bulk_price_subscriptions' : '') + '" />' +
+                    '<div class="form-text" id="bulk_price_value_hint">' + L.bulk_price_hint_html + '</div>' +
+                    (response.price_subscriptions_html ? '<div class="form-text mt-3" id="bulk_price_subscriptions">' + response.price_subscriptions_html + '</div>' : '')) +
                 '<hr />' +
                 bulkSelect('bulk_inventory', L.bulk_inventory_label, [['1', L.yes], ['0', L.no]]) +
                 bulkSelect('bulk_quantity_mode', L.bulk_quantity_label, [
@@ -16148,8 +16157,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     set: set
                 }, function (saveResponse) {
 
-                    // A product switched off that is still sold elsewhere: the
-                    // server's own markup with the links, kept until closed.
+                    // A product switched off that is still sold elsewhere, or
+                    // a new price that subscriptions follow: the server's own
+                    // markup with the links, kept until closed.
                     if (saveResponse.message_html) {
                         toast(saveResponse.message_html, saveResponse.status !== 'error', null, { html: true, tone: 'warning', sticky: true });
                     } else {

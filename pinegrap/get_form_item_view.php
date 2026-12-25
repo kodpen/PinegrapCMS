@@ -155,10 +155,16 @@ function get_form_item_view($properties) {
 
         // Get folder id that custom form is in, in order to check if user has edit access to custom form.
         // We will use this in several places below.
-        $query = "SELECT page_folder FROM page WHERE page_id = ?";
+        // Whether the form is switched on decides who may still change a sent answer.
+        $query =
+            "SELECT page.page_folder, custom_form_pages.enabled
+            FROM page
+            LEFT JOIN custom_form_pages ON custom_form_pages.page_id = page.page_id
+            WHERE page.page_id = ?";
         $result = db_q($query, array((string) $custom_form_page_id)) or output_error('Query failed.');
         $row = mysqli_fetch_assoc($result);
         $folder_id = $row['page_folder'];
+        $form_enabled = $row['enabled'] ?? null;
 
         // If submitter security is enabled, then determine if visitor has access to view this submitted form.
         // Edit Submitted Form asks the same rule before it saves an edit posted from this page.
@@ -218,6 +224,31 @@ function get_form_item_view($properties) {
             // else if the user is the form editor, then the user has access to edit the submitted form, but not delete it
             } else if ($user['id'] == $submitted_form['form_editor_user_id']) {
                 $edit_access = true;
+            }
+        }
+
+        // A form that is switched off keeps its sent answers from everybody but
+        // staff; Edit Submitted Form refuses the post by the same rule.
+        $output_answers_closed = '';
+
+        if (
+            $edit_access
+            && !(isset($user['id']) && (($user['role'] < 3) || ($user['manage_forms'] && check_edit_access($folder_id))))
+        ) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_answers_closed.php');
+
+            $answer = array(
+                'complete'            => $submitted_form['complete'] ?? 0,
+                'form_editor_user_id' => $submitted_form['form_editor_user_id'] ?? 0,
+            );
+
+            if (pg_form_answers_closed($form_enabled, $answer, $user['id'] ?? 0, true)) {
+                $delete_access = false;
+            }
+
+            if (pg_form_answers_closed($form_enabled, $answer, $user['id'] ?? 0)) {
+                $edit_access = false;
+                $output_answers_closed = '<p class="software_answers_closed">' . h(pg_form_answers_closed_sentence()) . '</p>';
             }
         }
         
@@ -1326,7 +1357,7 @@ function get_form_item_view($properties) {
                         $output_edit_button = '<a href="' . h($edit_url) . '" class="software_button_primary">' . lang('Edit') . '</a>';
                     }
                     
-                    $output_buttons = '<div>' . $output_back_button . $output_edit_button . '<br />&nbsp;</div>';
+                    $output_buttons = $output_answers_closed . '<div>' . $output_back_button . $output_edit_button . '<br />&nbsp;</div>';
                 }
                 
                 $liveform = new liveform('form_item_view');
@@ -1390,6 +1421,12 @@ function get_form_item_view($properties) {
                     'auto_registration_for_submitter' => $auto_registration_for_submitter,
                     'back_button_url' => $back_button_url,
                     'edit_button_url' => $edit_button_url));
+
+                // Beside the layout, not through it: one written by hand prints
+                // only what it knows.
+                if (!$form_id) {
+                    $output .= $output_answers_closed;
+                }
 
                 $liveform->remove_form();
             }
