@@ -10571,11 +10571,13 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // This widget is the CUSTOMER's view, so it asks what the cancellation
     // asks: the page never offers what the post would refuse, and says why.
     $_ov_cancel_closed = '';
+    $_ov_cancel_refund = false;
     if ($_ov_can_cancel) {
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/customer_order_cancel.php');
         $_ov_cancel_answer = pg_customer_order_cancel_answer($order_id);
         $_ov_can_cancel = $_ov_cancel_answer['can'];
         $_ov_cancel_closed = pg_customer_order_cancel_block($_ov_cancel_answer);
+        $_ov_cancel_refund = $_ov_can_cancel && pg_order_cancel_leaves_refund($order_id, $_ov_cancel_answer['unread']);
     }
 
     // URL query flag set by cancel_order.php redirect — drives the
@@ -10645,10 +10647,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         'has_surcharge'            => (int)$order['surcharge'] > 0,
         // Cancellation gates
         'can_cancel'               => $_ov_can_cancel,
-        // The cancel form's refund warning: paid through a payment
-        // provider, so the money comes back by hand.
-        'cancel_needs_refund'      => (int)$order['total'] > 0 && (string)$order['payment_method'] !== ''
-                                      && (string)$order['payment_method'] !== 'Offline Payment',
+        // The cancel form's refund warning: the cancel would leave the
+        // payment for staff to give back.
+        'cancel_needs_refund'      => $_ov_cancel_refund,
         'is_cancelled'             => $_ov_already_cancelled,
         // Flash-style notice from cancel_order.php redirect
         'cancel_flash_success'     => $_ov_cancel_flash === '1',
@@ -10910,8 +10911,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         // inside a longer text that no can_cancel binding hides.
         '__cancel_form'           => $_ov_can_cancel ? _eo_render_cancel_order_form(
             (int)$order['id'],
-            (string)$order['payment_method'],
-            (int)$order['total']
+            $_ov_cancel_refund
         ) : '',
         '__cancel_status'         => _eo_render_cancel_status_alert($_ov_cancel_flash, $_ov_cancel_closed),
 

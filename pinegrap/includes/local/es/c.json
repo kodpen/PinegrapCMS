@@ -663,6 +663,7 @@
     "Cancelling": "Cancelando",
     "Cancelling a paid expense needs the right to the tills.": "Para cancelar un gasto pagado se necesita el derecho sobre las cajas.",
     "Cancelling subscription {var:1} with its order met an error: {var:2}": "Al cancelar la suscripción {var:1} con su pedido se produjo un error: {var:2}",
+    "Cancelling the order leaves staff a payment to refund by hand": "Al cancelar el pedido, el personal debe reembolsar el pago a mano",
     "Cancelling this order:": "Al cancelar este pedido:",
     "Cancelling tries to refund the payment and e-mails the customer.": "La cancelación intenta reembolsar el pago y envía un correo al cliente.",
     "Candidate": "Candidato",

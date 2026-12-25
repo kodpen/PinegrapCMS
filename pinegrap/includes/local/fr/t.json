@@ -7376,7 +7376,6 @@
     "The order was invoiced outside Pinegrap; this document is not made for it.": "La commande a été facturée hors de Pinegrap ; ce document n’est pas créé pour elle.",
     "The order was never completed.": "La commande n’a jamais été terminée.",
     "The order was not cancelled. Cancel it on its own screen, which asks you to confirm.": "La commande n’a pas été annulée. Annulez-la sur son propre écran, qui vous demande de confirmer.",
-    "The order was paid through a payment provider (refund by hand)": "La commande a été payée par un prestataire de paiement (remboursement à la main)",
     "The order was sent.": "La commande a été envoyée.",
     "The order will be deleted.": "La commande sera supprimée.",
     "The order's customer, the form's sender, the booking's guest or the e-mail's sender. Marketing goes only to a person who agreed to marketing e-mail, with an unsubscribe link; otherwise the box sends nothing and the run says why.": "Le client de la commande, l’expéditeur du formulaire, le client de la réservation ou l’expéditeur de l’e-mail. Le marketing ne va qu’à une personne qui a accepté les e-mails marketing, avec un lien de désabonnement ; sinon le bloc n’envoie rien et l’exécution dit pourquoi.",

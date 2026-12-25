@@ -4032,19 +4032,15 @@ function _eo_render_terms_section($lf)
 // optional reason textarea, and a destructive submit button. The form's
 // outer div carries `eo_visible_if='can_cancel'` so the visibility walker
 // removes it from the tree when site policy / order state disallows cancel.
-function _eo_render_cancel_order_form($order_id, $payment_method, $total_cents)
+// $needs_refund is pg_order_cancel_leaves_refund(): staff will have to give
+// the payment back, and the form says so.
+function _eo_render_cancel_order_form($order_id, $needs_refund)
 {
     $base_path = defined('PATH') ? PATH : '/';
     $sw_dir    = defined('SOFTWARE_DIRECTORY') ? SOFTWARE_DIRECTORY : 'software';
     $action    = $base_path . $sw_dir . '/cancel_order.php';
     $send_to   = isset($_SERVER['REQUEST_URI']) ? (string)$_SERVER['REQUEST_URI'] : $base_path;
     $token_field = function_exists('get_token_field') ? get_token_field() : '';
-    // Show refund-required warning only when payment is via a real gateway
-    // (Iyzipay / PayPal / Stripe). Offline payments don\'t need a refund —
-    // operator returns funds via bank transfer, no automation needed.
-    $needs_refund = ($total_cents > 0
-                    && $payment_method !== ''
-                    && $payment_method !== 'Offline Payment');
     $warning_html = $needs_refund
         ? '<div class="alert alert-warning small mb-3" role="alert">'
         .   '<i class="bi bi-exclamation-triangle me-1"></i>'
