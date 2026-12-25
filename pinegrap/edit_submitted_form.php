@@ -904,7 +904,7 @@ if (!$_POST) {
             $stored_answers[(int) $stored_row['form_field_id']][] = (string) $stored_row['data'];
         }
 
-        $site_rule_kinds = $submitted_forms_manager ? array() : pg_reference_visitor_kinds(pg_coll_field_kinds((int) $page_id), $stored_answers);
+        $site_rule_kinds = $submitted_forms_manager ? array() : pg_reference_visitor_kinds(pg_coll_field_kinds((int) $page_id), $stored_answers, $liveform);
 
         // Who the save loop below lets write an office use only field.
         $office_use_only_access = (

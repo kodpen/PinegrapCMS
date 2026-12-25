@@ -2950,7 +2950,8 @@ function pg_cf_match_option($value, array $option_values)
  * values: a consent box is never ticked from a link).
  *
  * A radio or check-box group keeps only a value one of its boxes carries
- * (pg_cf_match_option()). A pick list is matched later, in
+ * (pg_cf_match_option()); the boxes of a reference are drawn from the records
+ * later, so its value is matched there. A pick list is matched later, in
  * pg_cf_apply_field_bindings(), against the options it actually draws.
  *
  * @param array $controls _pg_cf_controls() of the widget tree, names as drawn
@@ -2988,7 +2989,8 @@ function pg_cf_url_prefill_values($controls, $map, $request)
             $option_value = (string)$option['value'];
             if ($option_value !== '' && !in_array($option_value, $options, true)) $options[] = $option_value;
         }
-        if (in_array('check box', $types, true) && count($options) < 2) continue;
+        $reference = pg_coll_field_kind(isset($row['collection_kind']) ? $row['collection_kind'] : '', $types[0]) === 'reference';
+        if (in_array('check box', $types, true) && count($options) < 2 && !$reference) continue;
 
         $max = 1000;
         $maxlength = isset($row['maxlength']) ? (int)$row['maxlength'] : 0;
@@ -2998,7 +3000,7 @@ function pg_cf_url_prefill_values($controls, $map, $request)
         $value = pg_cf_url_prefill_value($request, $name, $multiline, $max);
         if ($value === '') continue;
 
-        if (in_array('radio button', $types, true) || in_array('check box', $types, true)) {
+        if (!$reference && (in_array('radio button', $types, true) || in_array('check box', $types, true))) {
             $value = pg_cf_match_option($value, $options);
             if ($value === '') continue;
         }
@@ -3629,8 +3631,9 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
  * (pg_coll_kind_options()), or null when its choices stay the drawn ones:
  * the field has none of those kinds, or the form a reference points into
  * is gone. A reference offers the records the site shows the visitor
- * (pg_reference_visitor_options()). The row's reference_options, when given,
- * stand for that read.
+ * (pg_reference_visitor_options()), and the one the field starts with
+ * (reference_asked, pg_cf_reference_ask()). The row's reference_options, when
+ * given, stand for that read.
  *
  * @param array $row form_fields row (pg_cf_field_map())
  * @return array|null value => label
@@ -3640,8 +3643,27 @@ function pg_cf_reference_choices_for($row)
     $kind = pg_coll_field_kind(isset($row['collection_kind']) ? $row['collection_kind'] : '', isset($row['type']) ? (string)$row['type'] : '');
     $field = array('kind' => $kind, 'reference_page_id' => isset($row['reference_page_id']) ? (int)$row['reference_page_id'] : 0);
     if (isset($row['reference_options']) && is_array($row['reference_options'])) $field['options'] = $row['reference_options'];
-    elseif ($kind === 'reference' && $field['reference_page_id'] > 0) $field['options'] = pg_reference_visitor_options($field['reference_page_id']);
+    elseif ($kind === 'reference' && $field['reference_page_id'] > 0) $field['options'] = pg_reference_visitor_options($field['reference_page_id'], array(), isset($row['reference_asked']) ? $row['reference_asked'] : array());
     return pg_coll_kind_options($field);
+}
+
+/**
+ * $map with the value each reference field starts with (what was typed before
+ * a refusal, or an address gives) as reference_asked, so a record older than
+ * the list is drawn when the visitor may choose it.
+ *
+ * @param array       $map        pg_cf_field_map()
+ * @param object|null $lf         the form's liveform
+ * @param array       $url_values pg_cf_url_prefill_values()
+ * @return array
+ */
+function pg_cf_reference_ask($map, $lf, $url_values)
+{
+    foreach ((array)$map as $key => $row) {
+        if (pg_coll_field_kind(isset($row['collection_kind']) ? $row['collection_kind'] : '', isset($row['type']) ? (string)$row['type'] : '') !== 'reference') continue;
+        $map[$key]['reference_asked'] = pg_cf_field_initial_value($row, $lf, 0, isset($url_values[$key]) ? $url_values[$key] : '');
+    }
+    return $map;
 }
 
 /**

@@ -306,16 +306,22 @@ function pg_reference_shown_sql($form_page_id, $for_everyone = null)
 
 /**
  * The records a reference field offers a visitor, reference code => label:
- * the 500 newest they are shown (pg_coll_reference_options()).
+ * the 500 newest they are shown (pg_coll_reference_options()), and an older
+ * one that is asked for by itself.
  *
  * @param int   $form_page_id
  * @param array $stored codes the record holds already: each stays a choice,
  *                      named by its code where the visitor is not shown it
+ * @param mixed $asked  the value a visitor sends, or an address gives: a
+ *                      record it names is a choice when they are shown it
  * @return array
  */
-function pg_reference_visitor_options($form_page_id, $stored = array())
+function pg_reference_visitor_options($form_page_id, $stored = array(), $asked = array())
 {
     $options = pg_coll_reference_options($form_page_id, pg_reference_shown_sql($form_page_id));
+    $options = pg_reference_with_asked($options, $asked, function ($codes) use ($form_page_id) {
+        return pg_reference_offered($form_page_id, $codes);
+    });
 
     return pg_reference_with_stored($options, $stored, function ($code) use ($form_page_id) {
         return pg_reference_told($form_page_id, $code) ? (pg_coll_reference_lookup($form_page_id, $code)['label'] ?? $code) : $code;
@@ -365,6 +371,76 @@ function pg_reference_sign_in_hint($form_page_id, $choices)
 }
 
 /**
+ * Choices with the records a value names that they lack, as far as those are
+ * offered. Pure.
+ *
+ * @param array    $options    code => label
+ * @param mixed    $asked      one value or a list of them, each one code or
+ *                             several with commas
+ * @param callable $offered_of codes => code => label of those offered
+ * @return array
+ */
+function pg_reference_with_asked($options, $asked, $offered_of)
+{
+    $codes = array();
+
+    foreach (is_array($asked) ? $asked : array($asked) as $value) {
+        foreach (is_scalar($value) ? explode(',', (string) $value) : array() as $code) {
+            $code = trim($code);
+
+            if (($code !== '') && !isset($options[$code])) {
+                $codes[$code] = $code;
+            }
+        }
+    }
+
+    return $codes ? $options + call_user_func($offered_of, array_values(array_map('strval', $codes))) : $options;
+}
+
+/**
+ * The records among $codes the visitor is offered, reference code => label,
+ * by the condition of the list without its limit. At most 500 are asked for.
+ *
+ * @param int      $form_page_id
+ * @param string[] $codes
+ * @return array
+ */
+function pg_reference_offered($form_page_id, $codes)
+{
+    // Ten characters are the column's width: a longer text is no code.
+    $codes = array_slice(array_filter($codes, function ($code) {
+        return strlen($code) <= 10;
+    }), 0, 500);
+
+    if (!$codes) {
+        return array();
+    }
+
+    return pg_coll_reference_options($form_page_id, implode(' AND ', array_filter(array(
+        "forms.reference_code IN ('" . implode("','", array_map('e', $codes)) . "')",
+        (string) pg_reference_shown_sql($form_page_id),
+    ), 'strlen')));
+}
+
+/**
+ * Choices as form_field_options rows, for a form drawn from those. Pure.
+ *
+ * @param int|string $field_id
+ * @param array      $options  code => label
+ * @return array rows: id, label, value, default_selected
+ */
+function pg_reference_option_rows($field_id, $options)
+{
+    $rows = array();
+
+    foreach ($options as $code => $label) {
+        $rows[] = array('id' => $field_id . '_ref' . count($rows), 'label' => (string) $label, 'value' => (string) $code, 'default_selected' => 0);
+    }
+
+    return $rows;
+}
+
+/**
  * Choices with the stored codes they lack after them. Pure.
  *
  * @param array    $options  code => label
@@ -393,13 +469,16 @@ function pg_reference_with_stored($options, $stored, $label_of)
  *
  * @param array $kinds  field id => array('kind', 'reference_page_id')
  * @param array $stored field id => values the record holds already
+ * @param liveform|null $liveform holds the values sent, which are asked for
+ *                      by themselves (pg_reference_visitor_options())
  * @return array
  */
-function pg_reference_visitor_kinds($kinds, $stored = array())
+function pg_reference_visitor_kinds($kinds, $stored = array(), $liveform = null)
 {
     foreach ((array) $kinds as $id => $kind) {
         if (($kind['kind'] === 'reference') && ((int) $kind['reference_page_id'] > 0)) {
-            $kinds[$id]['options'] = pg_reference_visitor_options($kind['reference_page_id'], $stored[$id] ?? array());
+            $kinds[$id]['options'] = pg_reference_visitor_options($kind['reference_page_id'], $stored[$id] ?? array(),
+                $liveform ? $liveform->get_field_value($id) : array());
         }
     }
 
@@ -413,19 +492,25 @@ function pg_reference_visitor_kinds($kinds, $stored = array())
  * @param array $spec
  * @param array $kept the stored rows, code => field id => value
  *                    (pg_coll_rows_kept_values())
+ * @param array|null $posted the rows sent, 'values' => field id => value each
  * @return array
  */
-function pg_reference_visitor_rows_spec($spec, $kept = array())
+function pg_reference_visitor_rows_spec($spec, $kept = array(), $posted = array())
 {
     foreach (empty($spec['ok']) ? array() : $spec['fields'] as $i => $field) {
         if (isset($field['choices']) && (($field['collection_kind'] ?? '') === 'reference')) {
-            $stored = array();
+            $stored = $asked = array();
 
             foreach ((array) $kept as $row) {
                 $stored = array_merge($stored, array_values((array) ($row[(int) $field['id']] ?? array())));
             }
 
-            $spec['fields'][$i]['choices'] = pg_reference_visitor_options($field['reference_page_id'], $stored);
+            foreach ((array) $posted as $row) {
+                $value = (is_array($row) && is_array($row['values'] ?? null)) ? ($row['values'][(int) $field['id']] ?? '') : '';
+                $asked = array_merge($asked, array_values((array) $value));
+            }
+
+            $spec['fields'][$i]['choices'] = pg_reference_visitor_options($field['reference_page_id'], $stored, $asked);
         }
     }
 

@@ -1242,7 +1242,7 @@ function pg_coll_rows_screen_check($liveform, $page_id, $form_id, $complete, $of
         }
         if ($posted === null) continue;
         $kept = pg_coll_rows_kept_values(pg_coll_rows_of((int)$form_id, (int)$field_id, $item['spec']['page_id']));
-        if ($visitor) $item['spec'] = pg_reference_visitor_rows_spec($item['spec'], $kept);
+        if ($visitor) $item['spec'] = pg_reference_visitor_rows_spec($item['spec'], $kept, $posted);
         $check = pg_coll_rows_check($item['spec'], pg_coll_rows_stored($form_id, $field_id), $posted, $complete, $kept);
         if (!$check['ok']) {
             $message = (count($check['errors']) === 1 && $check['errors'][0]['row'] === null)
@@ -1405,13 +1405,14 @@ function pg_coll_rows_site_editor($row, $lf, $staff = false)
             'kind' => 'rows',
             'reference_page_id' => isset($row['reference_page_id']) ? (int)$row['reference_page_id'] : 0,
         ));
-    $spec = pg_reference_visitor_rows_spec(pg_coll_rows_spec_shown($spec, $staff));
+    $spec = pg_coll_rows_spec_shown($spec, $staff);
     if (empty($spec['ok'])) return '';
 
     $name = 'rows_' . (int)$row['id'];
     $json = ($lf && $lf->field_in_session($name)) ? $lf->get_field_value($name) : '';
     $json = (is_string($json) && strlen($json) <= pg_coll_rows_posted_max_bytes()) ? $json : '';
     $posted = pg_coll_rows_posted($json);
+    $spec = pg_reference_visitor_rows_spec($spec, array(), $posted);
 
     $rows = array();
     $errors = array();
@@ -1466,7 +1467,7 @@ function pg_coll_rows_site_check($liveform, $page_id, $complete, $office_use_onl
         $ids[] = (int)$field_id;
         $liveform->assign_field_value($field_id, '');
         if (!empty($item['field']['office_use_only']) && !$office_use_only_access) continue;
-        $item['spec'] = pg_reference_visitor_rows_spec(pg_coll_rows_spec_shown($item['spec'], $office_use_only_access));
+        $item['spec'] = pg_coll_rows_spec_shown($item['spec'], $office_use_only_access);
         if (!$item['spec']['ok']) continue;
 
         $name = 'rows_' . $field_id;
@@ -1484,6 +1485,7 @@ function pg_coll_rows_site_check($liveform, $page_id, $complete, $office_use_onl
         }
         if ($posted === null) continue;
 
+        $item['spec'] = pg_reference_visitor_rows_spec($item['spec'], array(), $posted);
         $check = pg_coll_rows_check($item['spec'], '', $posted, $complete);
         if (!$check['ok']) {
             $message = (count($check['errors']) === 1 && $check['errors'][0]['row'] === null)

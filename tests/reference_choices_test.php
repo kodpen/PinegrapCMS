@@ -197,7 +197,7 @@ function test_the_visitor_doors_ask_what_the_visitor_is_shown()
 	};
 	pg_assert_contains('$collection_kinds = pg_reference_visitor_kinds(', $read('custom_form.php'), 'the send');
 	pg_assert_contains('pg_reference_visitor_options(', $read('includes/fn/custom_form.php'), 'the form');
-	pg_assert_contains('pg_reference_visitor_kinds(pg_coll_field_kinds((int) $page_id), $stored_answers)', $read('edit_submitted_form.php'), 'an edit from a form item view page');
+	pg_assert_contains('pg_reference_visitor_kinds(pg_coll_field_kinds((int) $page_id), $stored_answers', $read('edit_submitted_form.php'), 'an edit from a form item view page');
 	pg_assert_same(2, substr_count($read('includes/fn/record_edit.php'), '= pg_reference_visitor_options(') + substr_count($read('includes/fn/record_edit.php'), '? pg_reference_visitor_options('), 'record edit in place');
 	pg_assert_same(3, substr_count($read('includes/fn/collection_rows.php'), 'pg_reference_visitor_rows_spec('), 'the rows of a record');
 	pg_assert_contains('pg_reference_told_loaded(', $read('includes/fn/collections.php'), 'a referenced record printed on a page');
@@ -205,4 +205,47 @@ function test_the_visitor_doors_ask_what_the_visitor_is_shown()
 	foreach (array('includes/forms/submitted_form_form.php', 'includes/import/write_record.php', 'includes/api/resources/forms.php') as $panel) {
 		pg_assert_false(strpos($read($panel), 'pg_reference_visitor_options('), 'the panel offers every record: ' . $panel);
 	}
+}
+
+// The list is cut at the newest; what a send or an address names is asked
+// for by itself, under the condition the list has.
+function test_a_record_older_than_the_list_is_asked_for_by_itself()
+{
+	$asked = array();
+	$offered = function ($codes) use (&$asked) {
+		$asked[] = $codes;
+		return array_intersect_key(array('OLD' => 'Old flat'), array_flip($codes));
+	};
+	$list = array('NEW' => 'New flat');
+
+	pg_assert_same(array('NEW' => 'New flat', 'OLD' => 'Old flat'), pg_reference_with_asked($list, 'OLD', $offered));
+	pg_assert_same($list, pg_reference_with_asked($list, 'HIDDEN', $offered), 'one the site does not show is no choice');
+	pg_assert_same(array('NEW' => 'New flat', 'OLD' => 'Old flat'), pg_reference_with_asked($list, array('NEW, OLD', 'HIDDEN'), $offered), 'several');
+	pg_assert_same(array(array('OLD'), array('HIDDEN'), array('OLD', 'HIDDEN')), $asked, 'a listed one is not asked again');
+
+	$asked = array();
+	pg_assert_same($list, pg_reference_with_asked($list, array('NEW', '', null, array('x')), $offered));
+	pg_assert_same(array(), $asked, 'nothing to ask');
+}
+
+function test_every_visitor_door_asks_for_the_value_sent()
+{
+	$read = function ($file) {
+		return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+	};
+	pg_assert_contains(', array(), $liveform);', $read('custom_form.php'), 'the send');
+	pg_assert_contains('pg_reference_visitor_kinds(pg_coll_field_kinds((int) $page_id), $stored_answers, $liveform)', $read('edit_submitted_form.php'), 'an edit from a form item view page');
+	pg_assert_same(3, preg_match_all('/pg_reference_visitor_rows_spec\\(.*\\$posted\\);/', $read('includes/fn/collection_rows.php')), 'the rows');
+	pg_assert_contains('pg_cf_reference_ask($cf_field_map', $read('includes/fn/widgets.php'), 'a value an address gives');
+	pg_assert_contains('pg_reference_option_rows(', $read('get_form_item_view.php'), 'the edit form of a form item view page');
+}
+
+function test_the_edit_form_of_a_record_page_draws_the_records()
+{
+	pg_assert_same(
+		array(
+			array('id' => '5_ref0', 'label' => 'Flat', 'value' => 'AAA', 'default_selected' => 0),
+			array('id' => '5_ref1', 'label' => 'House', 'value' => '123', 'default_selected' => 0),
+		),
+		pg_reference_option_rows(5, array('AAA' => 'Flat', '123' => 'House')));
 }

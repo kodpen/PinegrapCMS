@@ -360,7 +360,7 @@ if (
 $pretty_urls = check_if_pretty_urls_are_enabled($_POST['page_id']);
 
 // A reference takes the records the form offered this visitor.
-$collection_kinds = pg_reference_visitor_kinds(pg_coll_field_kinds(is_string($_POST['page_id'] ?? null) ? (int) $_POST['page_id'] : 0));
+$collection_kinds = pg_reference_visitor_kinds(pg_coll_field_kinds(is_string($_POST['page_id'] ?? null) ? (int) $_POST['page_id'] : 0), array(), $liveform);
 
 // The query of the address the form was drawn on: ?show_<field id>=false
 // there draws the field hidden, and it still posts its default
