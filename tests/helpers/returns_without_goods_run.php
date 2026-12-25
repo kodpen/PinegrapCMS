@@ -183,6 +183,7 @@ function db_value($sql) { $row = db_item($sql); return $row ? reset($row) : ''; 
 
 // The modules ask function_exists(), which names the global one.
 eval('function pg_announce() {}');
+eval('function pg_schema_has($table, $column = "") { return PgReturnsWithoutGoods\\pg_schema_has($table, $column); }');
 // return_payment.php is loaded as it is: with no order read, the payment
 // counts as recorded.
 eval('function pg_order_list_ids($ids) { return array(); }');
@@ -206,7 +207,7 @@ function shop(array $return = array(), array $items = array(11 => 2), $status = 
 	db::$meanwhile = null;
 
 	db::$con->exec("CREATE TABLE orders (id INT, order_number TEXT, status TEXT, user_id INT, billing_first_name TEXT, billing_last_name TEXT, billing_country TEXT, total INT, gift_card_discount INT, refunded_amount INT, legal_acceptance TEXT)");
-	db::$con->exec("CREATE TABLE order_items (id INT, order_id INT, product_id INT, product_name TEXT, quantity INT, saved_for_later INT DEFAULT 0)");
+	db::$con->exec("CREATE TABLE order_items (id INT, order_id INT, product_id INT, product_name TEXT, product_title TEXT DEFAULT '', quantity INT, saved_for_later INT DEFAULT 0)");
 	db::$con->exec("CREATE TABLE products (id INT, short_description TEXT)");
 	db::$con->exec("CREATE TABLE order_refunds (order_id INT, amount_cents INT, refund_type TEXT, transaction_id TEXT, notes TEXT, created_at TEXT)");
 	db::$con->exec("CREATE TABLE audit_log (id INTEGER PRIMARY KEY, created_at INT, user_id INT, username TEXT, entity_type TEXT, entity_id INT, before_json TEXT, after_json TEXT)");
