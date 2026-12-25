@@ -13,4 +13,7 @@ module: product_label
 ## How is the price written on a label?
 - As the panel writes the shop's own prices: the shop's currency with its sign, its decimals and the site's separators (`pg_product_label_price()`), never a visitor's currency.
 
+## How does the Label Designer name an element's place and size?
+- "Left (mm)", "Top (mm)", "Width (mm)", "Height (mm)", never one letter: "Y" stood twice in Turkish, for the place from the top and for Yükseklik. The words are also in the `pgLang()` list of `includes/fn/output.php`.
+
 Related: docs/memory/commerce/product-picture-deleted.md, docs/memory/commerce/barcode-label-print-escaping.md, docs/memory/ui/panel-money-base-currency.md
