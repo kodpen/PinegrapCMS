@@ -560,6 +560,9 @@ function _eo_compute_static_tokens($state)
         '^^__cart_shipping^^'           => $shipping_label,
         '^^__cart_discount^^'           => '-' . $fmt($disc),
         '^^__cart_gift_card_discount^^' => '-' . $fmt($gdsc),
+        // The part of the gift cards that is the customer's store credit; the
+        // line above is then the plain cards' alone.
+        '^^__cart_store_credit^^'       => '-' . $fmt((int)($state['store_credit_cents'] ?? 0)),
         '^^__cart_surcharge^^'          => $fmt($surc),
         '^^__cart_total^^'              => $fmt($tot),
         '^^__cart_total_with_surcharge^^' => $fmt($tws),
@@ -999,6 +1002,7 @@ function _eo_mark_summary_figures($html)
         '__cart_tax'                  => 'pg-eo-tax-formatted',
         '__cart_shipping'             => 'pg-eo-shipping-formatted',
         '__cart_gift_card_discount'   => 'pg-eo-gift-card-formatted',
+        '__cart_store_credit'         => 'pg-eo-store-credit-formatted',
         '__cart_surcharge'            => 'pg-eo-surcharge-formatted',
         '__cart_total'                => 'pg-eo-total-base-formatted',
         '__cart_total_with_surcharge' => 'pg-eo-total-formatted',
@@ -1049,6 +1053,9 @@ function _eo_keep_live_rows(&$tree, $context, $possible)
     if (!is_array($tree) || empty($tree['children']) || !is_array($tree['children'])) return;
     $rows = array(
         'has_gift_card'     => 'pg-eo-gift-card-row',
+        // The credit and the plain cards, where each has a line.
+        'has_store_credit_line' => 'pg-eo-store-credit-row',
+        'has_gift_card_line' => 'pg-eo-plain-gift-card-row',
         'has_surcharge'     => 'pg-eo-surcharge-row',
         'has_subtotal_line' => 'pg-eo-subtotal-row',
     );
@@ -4551,8 +4558,16 @@ function _eo_render_order_totals($sub, $disc, $tax, $ship, $gc_disc, $total, $su
             '<span class="pg-eo-shipping-formatted">' . ($ship > 0 ? $fmt($ship) : '—') . '</span>');
     }
     if ($gc_disc > 0 || !empty($live['gift_card'])) {
-        $html .= $row(lang('Gift card'), '<span class="pg-eo-gift-card-formatted">-' . $fmt($gc_disc) . '</span>', false,
-            ' class="pg-eo-gift-card-row"' . ($gc_disc > 0 ? '' : $hidden));
+        $kinds = $live['gift_kinds'] ?? array('credit' => 0, 'cards' => 1);
+        $parts = $live['gift_parts'] ?? array('credit' => 0, 'cards' => $gc_disc);
+        if ($kinds['credit'] > 0) {
+            $html .= $row(lang('Store credit'), '<span class="pg-eo-store-credit-formatted">-' . $fmt($parts['credit']) . '</span>', false,
+                ' class="pg-eo-store-credit-row"' . ($parts['credit'] > 0 ? '' : $hidden));
+        }
+        if ($kinds['cards'] > 0 || $kinds['credit'] === 0) {
+            $html .= $row(lang('Gift card'), '<span class="pg-eo-gift-card-formatted">-' . $fmt($parts['cards']) . '</span>', false,
+                ' class="pg-eo-plain-gift-card-row"' . ($parts['cards'] > 0 ? '' : $hidden));
+        }
     }
     // Surcharge — only on a site that takes one. The script hides the row
     // while a payment method other than the card is picked.
@@ -5349,7 +5364,8 @@ function _eo_render_shipping_section($recipients, $lf, $form_id, $widget_id, $in
 // rates need it: pg_order_charges_reachable()), the total shown ('total'),
 // what the applied gift cards pay ('gift_card_discount') and what they could
 // ('gift_card_credit', 'gift_card_cards', 'gift_card_lines':
-// pg_express_order_live_totals()).
+// pg_express_order_live_totals()), and the applied cards in the order they
+// pay ('gift_card_rows': pg_credit_applied_cards()).
 function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients, $base_path, $totals = array())
 {
     // Always emit at minimum the gift-card delivery-date converter — gift
@@ -5400,6 +5416,9 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     $_eo_gift_credit  = (int)($totals['gift_card_credit'] ?? 0);
     $_eo_gift_cards   = (int)($totals['gift_card_cards'] ?? 0);
     $_eo_gift_lines   = (int)($totals['gift_card_lines'] ?? 0);
+    $_eo_gift_rows    = json_encode(array_map(function ($card) {
+        return array(!empty($card['credit']) ? 1 : 0, (int)$card['amount']);
+    }, (array)($totals['gift_card_rows'] ?? array())));
     $_eo_other_lines  = (int)($totals['discount'] ?? 0) + (int)($totals['tax'] ?? 0);
     // The "amount charged" row is written in the base currency with its code.
     $_eo_base_symbol  = json_encode(pg_plain_text_currency_symbol(defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : ''), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
@@ -5432,7 +5451,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     var TOTAL_SHOWN  = {$_eo_total_shown};
     // What the applied gift cards pay of the drawn total, what they hold
     // (store credit apart) and the part of the total credit cannot pay.
-    var GIFT_DRAWN = {$_eo_gift_drawn}, GIFT_CREDIT = {$_eo_gift_credit}, GIFT_CARDS = {$_eo_gift_cards}, GIFT_LINES = {$_eo_gift_lines};
+    var GIFT_DRAWN = {$_eo_gift_drawn}, GIFT_CREDIT = {$_eo_gift_credit}, GIFT_CARDS = {$_eo_gift_cards}, GIFT_LINES = {$_eo_gift_lines}, GIFT_ROWS = {$_eo_gift_rows};
     var SURCHARGE_UNITS = {$_eo_surcharge_units};
     var MONEY_STEP = {$_eo_money_step};
     var AS_KEPT = {$_eo_as_kept};
@@ -5733,6 +5752,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         if (hTws) hTws.value = (json.total_with_surcharge / 100).toFixed(2);
         // The renewals' amounts hold the tax too.
         if (json.card_saved) form.querySelectorAll('[data-pg-eo-card-saved]').forEach(function (el) { el.textContent = json.card_saved; });
+        if (json.renewals) form.querySelectorAll('[data-pg-renewal]').forEach(function (el) { el.innerHTML = json.renewals; });
         syncPayment();
         // A method picked on the page is not stored yet: it is counted
         // again on the new baselines.
@@ -6067,6 +6087,17 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         drawUntaxedNote(SHIP_UNTAXED !== '' && shipCents > 0);
         recomputeSidebarTotal(shipCents);
     }
+    // The store credit in what the applied cards pay, each paying in its turn
+    // (pg_credit_discount_split()).
+    function creditPart(gift) {
+        var left = gift, credit = 0, plain = false;
+        GIFT_ROWS.forEach(function (row) {
+            var take = Math.min(left, row[1]);
+            if (row[0]) credit += take; else plain = true;
+            left -= take;
+        });
+        return plain ? credit : gift;
+    }
     function recomputeSidebarTotal(shipCents) {
         // A page that shows no total keeps the posted one as drawn, so
         // submit_order() still asks the visitor to confirm a higher total.
@@ -6095,8 +6126,13 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
                 cents += Math.round(base * SURCHARGE_UNITS / 100000 / MONEY_STEP) * MONEY_STEP;
             }
         }
-        drawFigure('gift-card', '-' + visitorMoney(gift));
+        // Store credit on a line of its own: the plain cards' line is the rest.
+        var ofCredit = document.querySelector('.pg-eo-store-credit-formatted') ? creditPart(gift) : 0;
+        drawFigure('store-credit', '-' + visitorMoney(ofCredit));
+        showRow('.pg-eo-store-credit-row', creditPart(gift) > 0);
+        drawFigure('gift-card', '-' + visitorMoney(gift - ofCredit));
         showRow('.pg-eo-gift-card-row', gift > 0);
+        showRow('.pg-eo-plain-gift-card-row', gift - creditPart(gift) > 0);
         // A classic layout's subtotal line, hidden while it repeats the total.
         showRow('.pg-eo-subtotal-row', OTHER_LINES + shipCents + gift > 0);
         drawFigure('total-base', visitorMoney(base));

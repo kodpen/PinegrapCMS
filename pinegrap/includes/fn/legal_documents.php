@@ -179,7 +179,8 @@ function pg_legal_document_render($template, array $text, array $html = array())
 /**
  * The table of ordered items printed for ^^order_lines^^.
  *
- * @param array    $lines  each: name, quantity, unit_price, line_total (minor units)
+ * @param array    $lines  each: name, quantity, unit_price, line_total (minor units),
+ *                         repeat (what a subscription charges again, plain text)
  * @param callable $money  minor units => display text
  * @return string
  */
@@ -189,7 +190,8 @@ function pg_legal_document_lines_html(array $lines, $money)
 
     foreach ($lines as $line) {
         $rows .= '<tr>'
-            . '<td>' . h((string) ($line['name'] ?? '')) . '</td>'
+            . '<td>' . h((string) ($line['name'] ?? ''))
+            . ((string) ($line['repeat'] ?? '') !== '' ? '<br><small>' . h((string) $line['repeat']) . '</small>' : '') . '</td>'
             . '<td style="text-align: end">' . h((string) ($line['quantity'] ?? '')) . '</td>'
             . '<td style="text-align: end; white-space: nowrap">' . h((string) $money((int) round($line['unit_price'] ?? 0))) . '</td>'
             . '<td style="text-align: end; white-space: nowrap">' . h((string) $money((int) round($line['line_total'] ?? 0))) . '</td>'
@@ -1321,6 +1323,15 @@ function pg_legal_documents_for_order($order_id, array $seen = array())
             'title'      => pg_legal_document_item_name($item['short_description'], $item['product_name']),
             'product_id' => (int) $item['product_id'],
         );
+    }
+
+    // What each subscription charges after this order, how much and how often.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/renewal_words.php');
+
+    foreach (pg_renewal_order_lines($order_id) as $renewal) {
+        if (isset($lines[(int) $renewal['item']])) {
+            $lines[(int) $renewal['item']]['repeat'] = $renewal['words'];
+        }
     }
 
     // The same day apart from the note, for ^^preorder_delivery^^.

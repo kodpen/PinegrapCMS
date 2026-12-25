@@ -484,6 +484,7 @@ function pg_panel_get_product($request, $action)
     $product_id = $request['product']['id'] ?? '';
     $product_id = is_scalar($product_id) ? (int) $product_id : 0;
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/renewal_words.php');
     $product_raw = ($product_id > 0) ? db_item(
         "SELECT
                 id,
@@ -515,7 +516,7 @@ function pg_panel_get_product($request, $action)
                 custom_field_3,
                 custom_field_4,
                 timestamp,
-                enabled" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . "
+                enabled" . pg_preorder_select_sql('products', pg_product_preorder_ready()) . pg_renewal_product_select_sql('products') . "
             FROM products
             WHERE id = '" . $product_id . "'"
     ) : false;
@@ -677,6 +678,8 @@ function pg_panel_get_product($request, $action)
     // ('1' while it runs), preorder_date (as the site prints it) and
     // preorder_label, empty while it ships now (includes/fn/preorder.php).
     $product = array_merge($product, pg_preorder_variant_fields($product, pg_preorder_today()));
+    // The variant's payment schedule in words, '' for a product sold once.
+    $product['renewal_words'] = pg_renewal_product_words($product);
 
     // The page's script writes these in: their pictures get their versions
     // here, as the page's own output gives them.
@@ -761,11 +764,14 @@ function pg_panel_eo_tax_totals($request, $action)
         }
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/subscription_card_saved.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/renewal_words.php');
 
     respond(pg_express_order_live_tax_answer(
         pg_express_order_live_totals($order_id, pg_express_order_total_lines($items), $needs_shipping)
-    ) + array('card_saved' => pg_subscription_checkout_card_text($order_id, 'widget')));
+    ) + array(
+        'card_saved' => pg_subscription_checkout_card_text($order_id, 'widget'),
+        'renewals'   => array_filter(array_column($items, 'recurring')) ? pg_renewal_notice_html(pg_renewal_order_lines($order_id)) : '',
+    ));
 }
 
 function pg_panel_update_order($request, $action)

@@ -515,10 +515,16 @@ if (!defined('PG_INIT_LOADED')) {
                     </tr>
                 <?php endif ?>
 
-                <?php if ($gift_card_discount_info): ?>
+                <?php if ($store_credit_info): ?>
                     <tr>
-                        <th scope="row" class="text-right"><?=h($number_of_applied_gift_cards > 1 ? lang('Gift Cards') : lang('Gift Card'))?>:</th>
-                        <td class="text-right">-<?=$gift_card_discount_info?></td>
+                        <th scope="row" class="text-right"><?=h(lang('Store credit'))?>:</th>
+                        <td class="text-right">-<?=$store_credit_info?></td>
+                    </tr>
+                <?php endif ?>
+                <?php if ($plain_gift_card_info): ?>
+                    <tr>
+                        <th scope="row" class="text-right"><?=h($gift_card_label)?>:</th>
+                        <td class="text-right">-<?=$plain_gift_card_info?></td>
                     </tr>
                 <?php endif ?>
 
@@ -1153,7 +1159,7 @@ if (!defined('PG_INIT_LOADED')) {
         <?php if ($applied_gift_cards): ?>
 
             <h2>
-                <?=h($number_of_applied_gift_cards > 1 ? lang('Applied Gift Cards') : lang('Applied Gift Card'))?>
+                <?=h($applied_gift_cards_label)?>
             </h2>
 
             <?php if ($number_of_applied_gift_cards > 1): ?>

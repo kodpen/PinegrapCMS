@@ -10102,7 +10102,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 billing_city, billing_state, billing_zip_code, billing_country,
                 subtotal, discount, tax, shipping, surcharge, total,
                 payment_method, transaction_id, special_offer_code,
-                payment_installment, installment_charges,
+                gift_card_discount, payment_installment, installment_charges,
                 reference_code, tracking_code,
                 card_type, card_number,
                 user_id, contact_id
@@ -10887,6 +10887,16 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     }
     // A gift card's line above the total, where the design has none.
     pg_ov_add_gift_card_row($tree_decoded);
+    // It names the store credit that paid it; where plain cards paid too,
+    // each has a line.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/credit_in_totals.php');
+    $_ov_gift = array('credit' => 0, 'cards' => 0);
+    foreach (((int)$order['gift_card_discount'] > 0) ? pg_credit_order_totals_lines((int)$order['id'], (int)$order['gift_card_discount']) : array() as $_ov_gift_line) {
+        $_ov_gift[$_ov_gift_line['key']] = $_ov_gift_line['amount'];
+    }
+    $_ov_gift_split = pg_credit_name_line($tree_decoded, '__order_gift_card_discount', '__order_store_credit', $_ov_gift['credit'] > 0, $_ov_gift['cards'] > 0);
+    $_ov_vis_ctx['has_store_credit_line'] = $_ov_gift['credit'] > 0;
+    $_ov_vis_ctx['has_gift_card_line'] = $_ov_gift['cards'] > 0;
     // A converted classic layout's flags: the order's further columns and
     // the shipped quantities read only when the tree names one.
     $_ov_tree_json = json_encode($tree_decoded);
@@ -11180,6 +11190,9 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
         // whole order.
         '__ship_to_key'             => '0',
     ) + pg_order_view_told_values($_ov_told);
+    // Where the credit has a line of its own the other is the plain cards'.
+    $static_values['__order_store_credit'] = $fmt_money($_ov_gift['credit']);
+    if ($_ov_gift_split) $static_values['__order_gift_card_discount'] = $fmt_money($_ov_gift['cards']);
     // The order's allow-listed values (pg_sw_entity_fields('order')), read
     // in one more query only when the tree names one; dates as the widget's
     // other dates read.
