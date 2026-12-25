@@ -326,7 +326,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // ---------------------------------------------------------------------------
 
 $order = db_item(
-    "SELECT id, order_number, status, payment_method, order_date, user_id, contact_id,
+    "SELECT id, order_number, status, (total + gift_card_discount) AS order_money, payment_method, order_date, user_id, contact_id,
         billing_first_name, billing_last_name, billing_company, billing_email_address, billing_phone_number"
         . (pg_order_charged_ready() ? ', charged_currency' : '')
         . (pg_schema_has('orders', 'erp_on_account') ? ', erp_on_account' : '') . ", refunded_amount
@@ -814,7 +814,7 @@ if (!empty($state['counter'])) {
                         <p class="small fg-secondary mb-0">' . h(lang('No delivery date is known for this delivery, so the return period cannot be worked out.')) . '</p>';
 }
 
-$refund_due = pg_return_refund_due($return, $order ? (string) $order['status'] : '');
+$refund_due = pg_return_refund_due($return, $order ? (string) $order['status'] : '', $order ? $order['order_money'] : null);
 
 // The refund the return keeps (11.0.34), once it was refunded: how much, how
 // it was made, the reference and a warning when the payment service gave no
