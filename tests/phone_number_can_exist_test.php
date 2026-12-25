@@ -52,6 +52,15 @@ function test_phone_number_field_is_found_by_its_posted_name()
 	}
 }
 
+// The sentence names a box as the forms label it, so a buyer whose number was
+// filled in from an earlier order finds the one that is meant.
+function test_phone_number_is_named_by_the_label_of_its_box()
+{
+	foreach (array('billing_phone_number' => 'Phone', 'shipping_7_phone_number' => 'Phone', 'business_phone' => 'Main Phone', 'mobile_phone' => 'Mobile Phone', 'home_phone' => 'Home Phone') as $name => $label) {
+		pg_assert_same(lang($label), pg_address_text_field($name)[1], $name);
+	}
+}
+
 function test_phone_number_is_marked_and_kept_on_the_form()
 {
 	$session = isset($_SESSION) ? $_SESSION : null;

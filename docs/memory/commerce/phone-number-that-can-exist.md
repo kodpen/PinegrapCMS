@@ -20,6 +20,9 @@ module: address_lengths
 - The storefront API judges a changed address as it is left behind, so an old bad `phone` is 422 on `phone` until it is sent too; the profile judges the sent fields only.
 - "Update" on the express order still writes a new quantity while the number is refused; the order is not placed and the contact not written.
 
+- Architect (2026-12-25): a number that does not fit is refused wherever its box is on the form that is sent, typed or filled in from an earlier order. Not asked: a gateway's return, an order past the billing step, a renewal, a form without the box, an order staff enter in the panel, one a marketplace or the Site API sends.
+- The sentence names the box by the label the forms draw ("Phone", "Main Phone"), so a buyer who did not type the number finds it.
+
 ## Which boxes?
 - `type="tel"` with `autocomplete="tel"`: the classic screens write both; a designed form gets them from `pg_address_lengths_tree_stamp()`. An `autocomplete` the design set is kept.
 - A refused box of a design is marked with its text beside it: `pg_address_phone_errors_tree_mark()`, and `pg_address_phone_box_marks()` for the parts of the express order drawn as markup. The other address fields of these designs still only have the alert's sentence ([[form-field-errors]]).
