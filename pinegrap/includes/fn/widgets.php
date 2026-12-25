@@ -6846,8 +6846,8 @@ function pg_sw_feed_category_xml($form_page_id, $field_id, $values)
 }
 
 // The records a form feed lists, as rows, picked as the feed picks them:
-// the record page's own filters, or the list's together with its detail
-// page's, complete records only, the newest first by the moment each was
+// the record page's own filters, or the list's (and its newest record per
+// submitter) together with its detail page's, complete records only, the newest first by the moment each was
 // made, or first shown where the filters hold one date field to now
 // (`feed_timestamp`, ws_flow_records_date()), 50 at most. The feed and the
 // flows' list box (flow_records.php) read through it; $extra widens the
@@ -6896,6 +6896,7 @@ function pg_sw_form_feed_pick($page_id, $page_name, $feed, $extra = array())
         // The list's URL filters read the feed's own address
         // (/tag?tag=climate&rss=true lists that tag's records).
         $filter_clause = pg_sw_list_record_filter_clause($form_page_id, $cfg, $detail_view ? $detail_view['cfg'] : array(), $filter_detail_id, pg_sw_filter_request());
+        $filter_clause['where'] .= pg_sw_form_list_one_per_submitter_sql($cfg);
     }
 
     if (is_callable($extra)) $extra = (array)$extra($filters, $form_page_id);
