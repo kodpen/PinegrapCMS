@@ -1379,6 +1379,8 @@
     "Do you deliver?": "Teslimat yapıyor musunuz?",
     "Do you give interviews?": "Röportaj veriyor musunuz?",
     "Do you have a logo and colours?": "Logonuz ve renkleriniz var mı?",
+    "Do you have a question about this quote? Call {var:1}.": "Bu teklifle ilgili bir sorunuz mu var? {var:1} numarasını arayın.",
+    "Do you have a question about this quote? Write to {var:1} or call {var:2}.": "Bu teklifle ilgili bir sorunuz mu var? {var:1} adresine yazın veya {var:2} numarasını arayın.",
     "Do you have a question about this quote? Write to {var:1}.": "Bu teklifle ilgili bir sorunuz mu var? {var:1} adresine yazın.",
     "Do you have boats to charter?": "Kiralık tekneniz var mı?",
     "Do you have vegan and gluten-free dishes?": "Vegan ve glütensiz ürünleriniz var mı?",

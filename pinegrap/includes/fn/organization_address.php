@@ -6,7 +6,8 @@
  * seller's address on contracts, slips, documents and mails: whether somebody
  * typed it. The country alone is no address, an installation chooses it; and
  * a site set up before new sites started without one may still hold the
- * sample address its region file carried.
+ * sample address its region file carried. Beside it the organization's phone
+ * number: its one reader, and when it is a link that dials.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -218,4 +219,113 @@ function pg_invoice_seller_gaps_text(array $gaps)
     }
 
     return ($gaps === array('number')) ? lang('The invoice would not show your tax number, and an issued invoice cannot take it later.') : '';
+}
+
+/**
+ * The organization's phone number as it is stored: as it was typed, the
+ * blanks drawn together, at most 100 characters. Pure.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function pg_organization_phone_clean($value)
+{
+    $text = is_scalar($value) ? (string) $value : '';
+
+    return trim(mb_substr(trim((string) preg_replace('/[\s\p{Z}\x00-\x1F\x7F]+/u', ' ', $text)), 0, 100, 'UTF-8'));
+}
+
+/**
+ * The organization's phone number (Site Settings > General > Organization),
+ * kept in config_text; the only reader of it.
+ *
+ * @param bool $stored  true reads the table again: what a save of this
+ *                      request wrote, not what the request began with
+ * @return string plain text, '' when none is given
+ */
+function pg_organization_phone($stored = false)
+{
+    if (!$stored) {
+        return trim(pg_config_text('organization_phone'));
+    }
+
+    return pg_schema_has('config_text') ? trim((string) db_value("SELECT value FROM config_text WHERE name = 'organization_phone'")) : '';
+}
+
+/**
+ * The tel: address of the organization's phone number, '' where the number to
+ * dial is not certain: the text then stands without a link. Dialled is what
+ * comes before an extension ("ext. 5"), a comma, semicolon or slash and a
+ * note in brackets after the number. No link: letters in place of digits
+ * (1-800-FLOWERS), two numbers with only a blank or a dash between them, a
+ * plus or 00 and then a zero, more digits than a number has. The 00 before a
+ * country code is written as the plus. Pure.
+ *
+ * @param mixed $phone
+ * @return string
+ */
+function pg_organization_phone_call($phone)
+{
+    $text = trim(pg_phone_number_pasted(is_scalar($phone) ? (string) $phone : ''));
+
+    if (preg_match('/^((?:[^0-9(]*(?:\([0-9\s]*\))?[0-9]){7,}[^0-9(]*)\(/', $text, $before)) {
+        $text = trim($before[1]);
+    }
+
+    if (!preg_match('/^([^\p{L},;\/]*)(\p{L}?)(.*)$/us', $text, $parts)) {
+        return '';
+    }
+
+    $number = $parts[1];
+    $digits = strlen((string) preg_replace('/[^0-9]/', '', $number));
+
+    // Letters after the number are an extension's: a word apart from it, with
+    // digits of its own. "x5" may touch it.
+    if (($parts[2] !== '') && (($digits < 7) || !preg_match('/[0-9]/', $parts[3])
+        || (preg_match('/[0-9\-]$/', $number) && !preg_match('/^x\.?\s*[0-9]+$/iD', $parts[2] . $parts[3])))) {
+        return '';
+    }
+
+    $foreign = preg_match('/^[\s(]*(?:\+|00)/', $number);
+
+    if (!preg_match('/^[\s(]*\+?[0-9\s().\-]+$/D', $number) || ($digits > ($foreign ? 15 : 13))
+        || preg_match('/^[\s(]*(?:\+|00)[\s.\-]*0/', $number)
+        || preg_match('/^[\s(]*(?:\+|00)[\s.\-]*(?!39|37[89]|22[59]|24[12])[1-9][0-9]{0,2}[\s.\-)]+0/', $number)
+        || preg_match('/^(?:[^0-9]*[0-9]){7,}[^0-9]*\s-+\s(?:[^0-9]*[0-9]){7}/', $number)) {
+        return '';
+    }
+
+    return (string) preg_replace('/^tel:00(?=(?:[2-9]|1[2-9])[0-9]{6})/', 'tel:+', pg_phone_call_address($number));
+}
+
+/**
+ * The number for a printed line: its blanks do not break, so it moves to the
+ * next line whole. A text longer than a number or two may break. Pure.
+ *
+ * @param string $phone pg_organization_phone()
+ * @return string plain text
+ */
+function pg_organization_phone_unbroken($phone)
+{
+    return (mb_strlen((string) $phone, 'UTF-8') <= 40) ? str_replace(' ', "\xC2\xA0", (string) $phone) : (string) $phone;
+}
+
+/**
+ * The organization's phone number for a page a visitor or staff reads: a link
+ * that dials where the number is certain, left to right in any language.
+ *
+ * @param string $phone pg_organization_phone()
+ * @param bool   $link  false for the text alone
+ * @return string HTML, '' without a number
+ */
+function pg_organization_phone_html($phone, $link = true)
+{
+    if ((string) $phone === '') {
+        return '';
+    }
+
+    $text = '<bdi dir="ltr">' . h($phone) . '</bdi>';
+    $call = $link ? pg_organization_phone_call($phone) : '';
+
+    return ($call !== '') ? '<a href="' . h($call) . '">' . $text . '</a>' : $text;
 }

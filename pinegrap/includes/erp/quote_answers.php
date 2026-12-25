@@ -387,24 +387,41 @@ function erp_quote_change_limit_text()
 }
 
 /**
- * The line that says how to reach the shop, '' without an address.
+ * The line that says how to reach the shop, '' with neither an address nor a
+ * phone number.
  *
  * @param string $email
  * @param string $number  The quote's number, the subject of the message
+ * @param string $phone   The organization's phone number
  * @return string HTML
  */
-function erp_quote_contact_html($email, $number)
+function erp_quote_contact_html($email, $number, $phone = '')
 {
-    if ((string) $email === '') {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/organization_address.php');
+
+    $ways = array();
+
+    if ((string) $email !== '') {
+        $ways['{address}'] = '<a href="mailto:' . h(str_replace('%40', '@', rawurlencode($email)) . '?subject=' . rawurlencode($number)) . '"><bdi dir="ltr">' . h($email) . '</bdi></a>';
+    }
+
+    if ((string) $phone !== '') {
+        $ways['{phone}'] = pg_organization_phone_html($phone);
+    }
+
+    if (!$ways) {
         return '';
     }
 
-    $address = '<a href="mailto:' . h(str_replace('%40', '@', rawurlencode($email)) . '?subject=' . rawurlencode($number)) . '"><bdi dir="ltr">' . h($email) . '</bdi></a>';
+    if (count($ways) === 2) {
+        $text = lang(array('string' => 'Do you have a question about this quote? Write to {var:1} or call {var:2}.', 'vars' => array_keys($ways)));
+    } elseif (isset($ways['{phone}'])) {
+        $text = lang(array('string' => 'Do you have a question about this quote? Call {var:1}.', 'vars' => '{phone}'));
+    } else {
+        $text = lang(array('string' => 'Do you have a question about this quote? Write to {var:1}.', 'vars' => '{address}'));
+    }
 
-    return '<p class="pg-cart-quote-meta mt-5 mb-0">' . str_replace('{address}', $address, h(lang(array(
-        'string' => 'Do you have a question about this quote? Write to {var:1}.',
-        'vars' => '{address}',
-    )))) . '</p>';
+    return '<p class="pg-cart-quote-meta mt-5 mb-0">' . strtr(h($text), $ways) . '</p>';
 }
 
 /**

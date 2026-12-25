@@ -6,7 +6,7 @@ module: company_renamed
 
 ## Which company does a paper name when it is printed again after the company changed?
 
-- The one of the paper's own day. `pg_company_at($time)` (`includes/fn/company_renamed.php`) gives the name, address, country, tax number, tax office and logo in force at a moment, from `company_history` in `config_text`; its address keys are those of `pg_organization_address()`, so `pg_organization_address_html()` draws either.
+- The one of the paper's own day. `pg_company_at($time)` (`includes/fn/company_renamed.php`) gives the name, address, country, phone, tax number, tax office and logo in force at a moment, from `company_history` in `config_text`; its address keys are those of `pg_organization_address()`, so `pg_organization_address_html()` draws either.
 - The order's invoice sheet (`order_invoice_print.php`) and the order printed from the panel (`print_order.php`): the moment of the order (`orders.order_date`).
 - The packing slip (`print_packing_slip.php`): today's company while something of the address is still to send, for the parcel leaves under today's name. Once all of it was sent, the company at the end of the day it left, by the ERP's own rule for that day (`erp_order_shipment_read()`, `erp/erp-shipment-date-from-facts.md`). Where no day is known, today's.
 - An ERP invoice, a delivery note and a volunteer's certificate did so already (`company-renamed-hunt.md`).
