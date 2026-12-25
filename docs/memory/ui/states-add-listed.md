@@ -18,7 +18,7 @@ module: country_states_add
 - Not rewritten. `pg_state_is()` finds a typed state by code or either name, case and accents ignored: the address forms choose it in the list, and `pg_zone_address_zone_ids()` prices it (before, by the code alone). A text that names none leaves the pick list empty, so the buyer picks once.
 
 ## Where else is it offered?
-- API and MCP: `POST /store/countries/{id}/states` (`store:write`, dry run), answers `added`, `states`, `zones`.
+- API and MCP: `POST /store/countries/{id}/states` (`store:write`, dry run), answers `added`, `states`, `zones`. The Workspace assistant has no card for it yet (`ws_ai_parity_writes()`, owed).
 - Edit Shipping Zone and Edit Tax Zone: one line under States with a link, when the zone lists a country with a ready list the site has nothing of; more than three are one link with their number.
 
 ## Tests?

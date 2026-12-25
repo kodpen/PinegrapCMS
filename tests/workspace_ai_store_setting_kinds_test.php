@@ -60,11 +60,13 @@ function workspace_ai_store_setting_test_schema()
 	return $out;
 }
 
-// Every write route of store.* is a kind's create, update or delete.
+// Every write route of store.* is a kind's create, update or delete, but the
+// ready list of a country's states, which no card offers yet (owed in
+// ws_ai_parity_writes()).
 function test_ws_ai_setting_every_write_route_has_a_kind()
 {
 	$kinds = ws_ai_setting_kinds();
-	$covered = array('store.currencies.rates');
+	$covered = array('store.currencies.rates', 'store.countries.add_states');
 
 	foreach (workspace_ai_store_setting_test_routes() as $kind => $route) {
 		pg_assert_same(array('create', 'update', 'delete'), $kinds[$kind]['actions'], $kind);

@@ -369,6 +369,7 @@ function get_help_url($properties = array())
         'view_states'                      => 'commerce-cont#states',
         'add_state'                        => 'commerce-cont#create-edit-state',
         'edit_state'                       => 'commerce-cont#create-edit-state',
+        'add_country_states'               => 'commerce-cont#states',
 
         // Ads
         'view_ads' => 'ads',

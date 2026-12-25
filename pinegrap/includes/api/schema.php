@@ -2216,7 +2216,8 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => array('country_id' => 'integer', 'country_code' => 'string', 'added' => 'integer', 'states' => array(array('code' => 'string', 'name' => 'string')), 'zones' => array('shipping' => array(array('id' => 'integer', 'name' => 'string', 'reach' => 'string')), 'tax' => array(array('id' => 'integer', 'name' => 'string', 'reach' => 'string')))),
 			'summary' => 'Add the states of a country from the ready list',
-			'description' => 'Adds the states, provinces or prefectures of the country the site does not have yet, from the list that comes with the software. added is 0 when the country has no such list or the site has it all. From then on the state is required at the checkout for that country. zones says, for shipping and tax, what each zone that lists the country does: whole covers the whole country, all took the new states along, some holds only some states and stays as it is. Saved addresses and orders are not changed. Send a dry run first: it answers the same without writing.',
+			'description' => 'Adds the states, provinces or prefectures the site lacks of the country, from the list that comes with the software. added is 0 when there is no such list or nothing is missing. The state then becomes required at the checkout for that country. Send a dry run first: it answers the same without writing.',
+			'details' => 'zones says what each shipping and tax zone that lists the country does: whole covers the whole country, all took the new states along, some holds only some states and stays as it is. Saved addresses and orders are not changed.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)
