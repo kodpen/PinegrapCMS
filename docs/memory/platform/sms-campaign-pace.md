@@ -21,7 +21,8 @@ module: sms_campaigns
 ## How does the Result count expired messages?
 - `pg_sms_campaign_outbox_counts()` returns an `expired` bucket: a queued row past `expires_at`, or a failed row with no provider (the run records none for an expired one).
 - `pg_sms_campaign_result_counts()` (pure) subtracts it from `queued_count`; the line reads "N queued, R refused, E expired" (the E part only when there are some), and expired rows are neither waiting nor failed. Campaigns list and read-only campaign alike.
-- Before #15138 expired messages read as queued and failed.
+- A week after the campaign its sent messages have left the queue while failed ones stay a month: from then on `pg_sms_campaign_queue_words()` tells only the lasting counts and the failed ones, with no bar. Before #20563 it read "0 / 35".
+- The Site API counts by the same rule (`pg_sms_campaign_outbox_state_sql()`).
 
 ## Tests?
 - `tests/sms_queue_pace_test.php`: the pass's lanes, the reach estimate, the result counts, the callers' budgets.

@@ -11,6 +11,7 @@ description: Bug hunt of a person who leaves the team (2026-12-22): what is let 
 - E-mail conversations they hold go back to nobody (`ws_gone_mail_release()`): open and waiting ones; of a deleted account the closed ones too. Before, the customer's next mail notified only the person who had left.
 - A conversation still in their name (closed when they left, or held since before this rule) goes back to nobody when its customer writes again: `conversation-of-gone-holder.md`.
 - An open approval request only they could still settle (rule "all", or nobody of the team, customer or agent still to answer: `ws_gone_approval_stuck()`, pure) gets a line in its channel, and its asker the inbox kind `approval_answered` with the gone person as actor, which reads "Somebody you asked to approve is no longer on the team". The request stays open; asker or staff take it back. No vote is dropped.
+- Their running task timer stops (`ws_gone_timer_stop()`), and a task or plan item keeps naming them until a save takes them off: `employee-leaves-hunt.md`.
 
 ## What else was fixed?
 - A check-in does not wait for one (`ws_status_cards_map()`), a direct message with one is read only (`ws_direct_reachable()`), and their Send later mail is held as a draft (`mail-send-later.md`).

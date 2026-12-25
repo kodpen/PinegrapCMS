@@ -268,3 +268,52 @@ function test_campaign_pick_words()
 	pg_assert_true(strlen(pg_email_campaign_pick_mark('typed', 4294967295)) <= 32, 'a mark fits the column');
 	pg_assert_same(null, pg_email_campaign_pick_mark_read(str_repeat('a', 32)));
 }
+
+// The check right before each e-mail reads the members a group filled by
+// rules has stored, so the pick brings those up to date as well.
+function test_campaign_pick_and_the_send_agree_on_a_rule_groups_members()
+{
+	// c and d leave the list of group 2; c has just met the rules of group 1,
+	// a does not meet them any more.
+	$seen = _campaign_pick_run(array(
+		array('sql' => 'UPDATE contact_groups SET email_subscription = 1 WHERE id = 2'),
+		array('sql' => 'INSERT INTO opt_in VALUES (3, 2, 0), (4, 2, 0)'),
+		array('sql' => "INSERT INTO rule_people VALUES ('r1', 3)"),
+		array('sql' => "DELETE FROM rule_people WHERE rule = 'r1' AND contact_id = 1"),
+		_campaign_pick_send(),
+		array('call' => 'send_check', 'args' => array()),
+	), array(1 => 'included', 2 => 'included'), array('a@x.test' => 1, 'b@x.test' => 2, 'c@x.test' => 3, 'd@x.test' => 4));
+
+	if ($seen === null) {
+		return;
+	}
+
+	pg_assert_same(array('b@x.test', 'c@x.test'), $seen['rows'], 'c gets it through the rules, d left every list, a does not meet the rules');
+	pg_assert_same(array(1), $seen['worked_out'], 'the group of the campaign');
+}
+
+function test_campaign_pick_works_a_group_out_once_a_run()
+{
+	$rows = array('a@x.test' => 1, 'b@x.test' => 2);
+	$again = array(
+		array('sql' => "INSERT INTO email_campaigns (id, status) VALUES (10, 'ready')"),
+		array('sql' => "INSERT INTO contact_groups_email_campaigns_xref VALUES (1, 10, 'included')"),
+		array('sql' => "INSERT INTO email_recipients (email_campaign_id, email_address, contact_id, claim_token) VALUES (10, 'a@x.test', 1, 'pick_rule_0')"),
+		_campaign_pick_send(),
+		array('call' => 'pg_email_campaign_pick_at_send', 'args' => array(10, 'job')),
+	);
+	$seen = _campaign_pick_run($again, array(1 => 'included', 3 => 'excluded'), $rows);
+
+	if ($seen === null) {
+		return;
+	}
+
+	pg_assert_same(array('done', 'done'), $seen['answers'], 'two campaigns to one group');
+	pg_assert_same(array(1), $seen['worked_out'], 'worked out once; an excluded group is read by its rules alone');
+
+	$fresh = _campaign_pick_run(array(
+		array('sql' => 'UPDATE contact_groups SET computed_at = ' . (time() - PG_CAMPAIGN_PICK_NAMED_AGE + 60)),
+		_campaign_pick_send(),
+	), array(1 => 'included'), $rows);
+	pg_assert_same(array(), $fresh['worked_out'], 'not one worked out within the quarter of an hour');
+}

@@ -33,6 +33,7 @@ if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM orders WHERE id = '" . $i
 
 // Opening the order reads its bell rows for the person who opened it.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_picker.php');
 pg_notification_record_opened('order_id', $id, $user);
 
 include_once('liveform.class.php');
@@ -347,7 +348,7 @@ if (!$_POST) {
     if ($status == 'cancelled') {
         $order_cancelled_by = (int) ($row['cancelled_by'] ?? 0);
         $order_cancelled_by_name = ($order_cancelled_by > 0)
-            ? (string) db_value("SELECT user_username FROM user WHERE user_id = '" . $order_cancelled_by . "' LIMIT 1")
+            ? ((string) db_value("SELECT user_username FROM user WHERE user_id = '" . $order_cancelled_by . "' LIMIT 1") ?: pg_user_picker_label($order_cancelled_by))
             : '';
         $order_cancelled_when = ($order_cancelled_at > 0) ? get_absolute_time(array('timestamp' => $order_cancelled_at)) : '';
         $order_cancelled_who = ($order_cancelled_by_name !== '') ? h(lang(array('string' => 'By {var:1}', 'vars' => array($order_cancelled_by_name)))) : '';
@@ -737,10 +738,11 @@ if (!$_POST) {
     }
 
     // The order's user: the customer's account, or for a counter sale the
-    // operator, named on the Order Information card as "Sold by".
+    // operator, named on the Order Information card as "Sold by", a deleted
+    // operator's account by its number.
     $output_order_user = ($username != '')
         ? (pg_can_open_user($user, $username_role) ? '<a class="pg-link-secondary" href="edit_user.php?id=' . (int) $user_id . '">' . h($username) . '</a>' : h($username))
-        : '';
+        : ($order_is_local ? h(pg_user_picker_label($user_id)) : '');
 
     $output_customer_rows = pg_order_view_kv(lang('Email'), ((string) $billing_email_address !== '') ? '<span id="pg_order_email">' . h($billing_email_address) . '</span> <span class="pg-copy">' . pg_copy_button($billing_email_address, lang('Copy the e-mail address'), 'pg_order_email') . '</span>' : '')
         . pg_order_view_kv(lang('Phone'), pg_phone_call_link($billing_phone_number))
