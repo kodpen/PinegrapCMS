@@ -91,6 +91,19 @@ function test_designer_widget_fixes_hide_empty_judges_field_value()
 	pg_assert_same($full, pg_sw_hide_empty_fields($full));
 }
 
+// A value that carries the mark itself takes its row along: the label of an
+// answer left blank is not left standing.
+function test_designer_widget_fixes_hide_empty_value_with_its_own_mark()
+{
+	$row = function ($value) { return '<div class="row pg-hide-if-empty"><dt>Guest rooms</dt><dd class="col-sm-8 pg-hide-if-empty pg-field-value">' . $value . '</dd></div>'; };
+	pg_assert_same('<dl></dl>', pg_sw_hide_empty_fields('<dl>' . $row('') . '</dl>'));
+	pg_assert_same('<dl>' . $row('20') . '</dl>', pg_sw_hide_empty_fields('<dl>' . $row('') . $row('20') . '</dl>'), 'the filled row stays');
+	$two = '<div class="pg-hide-if-empty"><p class="pg-hide-if-empty pg-field-value"></p><p class="pg-field-value">Library</p></div>';
+	pg_assert_same('<div class="pg-hide-if-empty"><p class="pg-field-value">Library</p></div>', pg_sw_hide_empty_fields($two), 'a second value keeps the box');
+	pg_assert_same('<div class="row"><dt>Label</dt></div>', pg_sw_hide_empty_fields('<div class="row"><dt>Label</dt><dd class="pg-hide-if-empty pg-field-value"></dd></div>'), 'a box without the mark stays, with nothing left in it');
+	pg_assert_same('<!--cut-->', pg_sw_hide_empty_fields($row('<!--cut-->'), '<!--cut-->'), 'around a cut too');
+}
+
 // A picture counts as content only with an address.
 function test_designer_widget_fixes_hide_empty_image()
 {
