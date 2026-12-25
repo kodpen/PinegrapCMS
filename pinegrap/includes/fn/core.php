@@ -2704,6 +2704,11 @@ function output_error($error_message, $response_code = 0)
         if (function_exists('pg_sw_error_context')) {
             pg_sw_error_context($error_message, $response_code);
         }
+        // While the site's pages are held there is no error page to draw it
+        // in (get_error_screen()): the notice stands under the site's name.
+        if (((int) $response_code === 503) && pg_page_type_screen_kept_to_panel()) {
+            $content = pg_maintenance_card($error_message, _pg_member_site_name());
+        }
         $screen = get_error_screen($content);
         // The screen leaves the way a page does (get_page.php): the language
         // of the site, or of the language the address was asked in with the
@@ -3355,7 +3360,7 @@ function pg_date_day_month($timestamp, $year = false, $language = null)
  * punctuation. The names it writes are English; the callers put in the
  * panel language's names after.
  *
- *   'long'  'l, j F, Y'  'l, F j, Y'  German 'l, j. F Y', Spanish 'l, j \d\e F \d\e Y',
+ *   'long'  'l, j F Y'   'l, F j, Y'  German 'l, j. F Y', Spanish 'l, j \d\e F \d\e Y',
  *                                     French 'l j F Y'
  *   'short' 'D j M Y'    'D M j Y'    German 'D., j. M Y'
  *   'plain' 'j M Y'      'M j Y'      German 'j. M Y'
@@ -3385,7 +3390,9 @@ function pg_date_pattern($size, $date_format = null, $year = true, $language = n
     if ($year && ($of !== '')) {
         $year_format = ' ' . $of . ' Y';
     } elseif ($year) {
-        $year_format = (($size === 'long') && !$dot && !$bare) ? ', Y' : ' Y';
+        // The comma before the year belongs to the month-first order alone:
+        // "December 25, 2026", but "25 December 2026".
+        $year_format = (($size === 'long') && ($date_format === 'month_day')) ? ', Y' : ' Y';
     }
     if ($size === 'long') {
         return ($bare ? 'l ' : 'l, ') . $day_and_month . $year_format;

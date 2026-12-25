@@ -366,6 +366,87 @@ function pg_course_folder_pages(array $folder_ids, array $page_ids = array())
 }
 
 /**
+ * The columns that name the page an e-mail is drawn from, table => columns.
+ * No column says so of the page itself.
+ *
+ * @return array
+ */
+function pg_course_mail_page_columns()
+{
+    return array(
+        'custom_form_pages'   => array('submitter_email_page_id', 'administrator_email_page_id'),
+        'order_preview_pages' => array('order_receipt_email_page_id'),
+        'express_order_pages' => array('order_receipt_email_page_id'),
+        'products'            => array('email_page', 'gift_card_email_page_id', 'recurring_profile_disabled_email_page_id'),
+        'page'                => array('comments_submitter_email_page_id', 'comments_watcher_email_page_id'),
+        'config'              => array('membership_expiration_warning_email_page_id', 'ecommerce_reward_program_email_page_id'),
+        'email_campaigns'     => array('page_id'),
+    );
+}
+
+/**
+ * The pages a widget's stored settings name as its e-mail pages: the
+ * settings that end in "_email_page_id". Pure.
+ *
+ * @param string $config shared_components.system_region_config
+ * @return array page ids
+ */
+function pg_course_mail_page_ids_of_config($config)
+{
+    $ids = array();
+
+    foreach ((array) json_decode((string) $config, true) as $key => $value) {
+        if ((substr((string) $key, -14) === '_email_page_id') && is_scalar($value) && ((int) $value > 0)) {
+            $ids[] = (int) $value;
+        }
+    }
+
+    return $ids;
+}
+
+/**
+ * The pages an e-mail is drawn from, as forms, orders, products, comments,
+ * the site's settings, campaigns and widgets name them.
+ *
+ * @return array page ids
+ */
+function pg_course_mail_page_ids()
+{
+    $reads = array();
+
+    foreach (pg_course_mail_page_columns() as $table => $columns) {
+        foreach ($columns as $column) {
+            $reads[] = "SELECT " . $column . " AS page_id FROM " . $table . " WHERE " . $column . " > 0";
+        }
+    }
+
+    $ids = array_map('intval', (array) db_values(implode(' UNION ', $reads)));
+
+    foreach ((array) db_values("SELECT system_region_config FROM shared_components WHERE system_region_config LIKE '%\\_email\\_page\\_id%'") as $config) {
+        $ids = array_merge($ids, pg_course_mail_page_ids_of_config($config));
+    }
+
+    return array_values(array_unique($ids));
+}
+
+/**
+ * The pages offered as a course's classroom page: those of
+ * pg_course_folder_pages() without the pages an e-mail is drawn from; the
+ * one already chosen stays. Pure.
+ *
+ * @param array $pages    rows with page_id
+ * @param array $mail_ids pg_course_mail_page_ids()
+ * @param int   $chosen
+ * @return array rows
+ */
+function pg_course_classroom_pages(array $pages, array $mail_ids, $chosen)
+{
+    return array_values(array_filter($pages, function ($page) use ($mail_ids, $chosen) {
+        return ((int) $page['page_id'] === (int) $chosen) || !in_array((int) $page['page_id'], $mail_ids, true);
+    }));
+}
+
+/**
  * The quiz form pages a lesson can ask to pass: pages whose custom form has
  * quiz on, those in the Recycle Bin left out.
  *

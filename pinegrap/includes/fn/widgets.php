@@ -11726,20 +11726,14 @@ function _pg_sw_date_order($format)
 // format of the language a translated page is served in (pg_tr_locale()), ''
 // on the site's own: its order wins over the site's $date_format. The
 // punctuation is the language's (pg_date_pattern()), so the text matches the
-// one the booking widget takes from the browser. Two languages differ from
-// that pattern here, day first: Turkish writes the weekday last, without a
-// comma, and a language the software has no pattern for has no comma before
-// the year. Pure.
+// one the booking widget takes from the browser. Turkish differs from that
+// pattern here, day first: it writes the weekday last, without a comma. Pure.
 function _pg_sw_long_date_pattern($language, $date_format, $locale = '')
 {
     $order = _pg_sw_date_order($locale);
     if ($order === '') $order = ($date_format === 'month_day') ? 'month_day' : 'day_month';
     $language = (string)$language;
-    if ($order === 'day_month') {
-        if ($language === 'tr') return 'j F Y l';
-        $catalog = pg_software_language_catalog();
-        if (!isset($catalog[$language])) return 'l, j F Y';
-    }
+    if ($order === 'day_month' && $language === 'tr') return 'j F Y l';
     return pg_date_pattern('long', $order, true, $language);
 }
 

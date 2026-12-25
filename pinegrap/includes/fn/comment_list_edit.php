@@ -41,8 +41,8 @@ function pg_comment_quick_edit_columns()
         'message' => array('type' => 'textarea', 'label' => lang('Message'), 'required' => true),
         'published' => array('type' => 'select', 'label' => lang('Published'), 'options' => $yes_no),
         'featured' => array('type' => 'select', 'label' => lang('Featured'), 'options' => $yes_no),
-        'scheduled' => array('type' => 'text', 'label' => lang('At a Scheduled Time'), 'max' => 19),
-        'publish_cancel' => array('type' => 'select', 'label' => lang('Cancel if Added First'), 'options' => $yes_no),
+        'scheduled' => array('type' => 'text', 'label' => lang('Scheduled for'), 'max' => 19),
+        'publish_cancel' => array('type' => 'select', 'label' => lang('Cancel on a new comment'), 'options' => $yes_no),
         'rating' => array('type' => 'select', 'label' => lang('Rating'), 'options' => $ratings),
     );
 }
@@ -67,8 +67,8 @@ function pg_comment_list_columns($edit)
         'published' => array('heading' => lang('Published'), 'kind' => 'check', 'editable' => 'select'),
         'rating' => array('heading' => lang('Rating'), 'editable' => 'select'),
         'featured' => array('heading' => lang('Featured'), 'kind' => 'check', 'editable' => 'select'),
-        'scheduled' => array('heading' => lang('At a Scheduled Time'), 'kind' => 'date', 'editable' => 'text'),
-        'publish_cancel' => array('heading' => lang('Cancel if Added First'), 'kind' => 'check', 'editable' => 'select'),
+        'scheduled' => array('heading' => lang('Scheduled for'), 'kind' => 'date', 'editable' => 'text'),
+        'publish_cancel' => array('heading' => lang('Cancel on a new comment'), 'kind' => 'check', 'editable' => 'select'),
         'go' => array('heading' => lang('Go To Comment'), 'kind' => 'actions'),
     );
 

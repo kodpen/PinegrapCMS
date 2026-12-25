@@ -7,7 +7,7 @@ module: core
 ## Where does a date's pattern come from?
 - `pg_date_pattern($size, $date_format, $year, $language)` in `includes/fn/core.php` gives the `date()` pattern; `get_absolute_time()` ('long', 'short') and the month-or-older fallback of `get_relative_time()` ('plain') read it. The day and month names it writes are English and are swapped for the panel language's names after (`strtr()`, `pg_short_month_names()`).
 - `pg_list_period_date()` / `pg_list_period_heading()` (`includes/fn/list_period.php`) and `pg_a11y_statement_date_text()` (`includes/fn/widgets_accessibility.php`, a visitor page) build their text by hand and ask `pg_date_day_dot()` for the full stop, `pg_date_of_word()` for the word.
-- `ws_written_day_pattern()` (`includes/workspace/recurrence.php`) heads the Workspace's Today page and the Decision Timeline, always day first: German, Spanish and French take the long pattern ("mardi 22 décembre"), English and Turkish keep "22 December, Tuesday" (#17867; French read "22 décembre, mardi").
+- `ws_written_day_pattern()` (`includes/workspace/recurrence.php`) heads the Workspace's Today page and the Decision Timeline, always day first: German, Spanish and French take the long pattern ("mardi 22 décembre"), English keeps "22 December, Tuesday", Turkish writes "22 Aralık Salı" without a comma (#17867; French read "22 décembre, mardi").
 - A task's yearly repeat ("Jedes Jahr am 24. Dezember", "el 24 de diciembre") takes `ws_written_day_month_pattern()`: the same pattern without its weekday. The repeat menu (`workspace_recurrence.js`) gets it as the text `repeat_day_month` ("{1}. {2}"), so the script has no rule of its own (#17913; German read "24 Dezember").
 - No JavaScript twin: `pg_datetime.js` only reads the numeric input order.
 

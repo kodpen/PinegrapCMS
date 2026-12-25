@@ -790,6 +790,7 @@
     "Scheduled actions": "Geplante Aktionen",
     "Scheduled actions Pinegrap AI drafts": "Von Pinegrap AI entworfene geplante Aktionen",
     "Scheduled flow": "Geplanter Ablauf",
+    "Scheduled for": "Geplant für",
     "Scheduled for {var:1}. Only you see it until then.": "Geplant für {var:1}. Bis dahin sehen nur Sie sie.",
     "Scheduled for {var:1}: “{var:2}”. Only you see it until it is posted.": "Geplant für {var:1}: „{var:2}“. Bis sie gepostet wird, sehen nur Sie sie.",
     "Scheduled job": "Geplanter Job",
