@@ -388,3 +388,26 @@ function pg_order_opened_shipped_request(array $post, array $items)
 
     return array('items' => $request, 'field' => '', 'error' => '');
 }
+
+/**
+ * Whether a line's shipped quantity was recorded since the order screen was
+ * opened: its box was drawn with another figure than the one stored now.
+ * Pure.
+ *
+ * @param array $post  the posted fields
+ * @param array $items order_items rows: id, shipped_quantity,
+ *                     show_shipped_quantity
+ * @return bool
+ */
+function pg_order_opened_shipped_older(array $post, array $items)
+{
+    foreach ($items as $item) {
+        $was = $post['order_item_id_' . (int) $item['id'] . '_shipped_quantity_was'] ?? null;
+
+        if (is_scalar($was) && (trim((string) $was) !== pg_order_opened_quantity($item))) {
+            return true;
+        }
+    }
+
+    return false;
+}

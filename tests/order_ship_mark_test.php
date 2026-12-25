@@ -171,6 +171,26 @@ function test_order_ship_mark_keeps_a_typed_quantity()
 	pg_assert_same(array(9 => 60, 10 => 19), $sent($items, $post('', '36')), 'an emptied box says nothing');
 }
 
+// A part marked by one person leaves the address offered: the press of a
+// second one, or a double click, from a screen that shows less than what is
+// stored would write over it and send the e-mail again.
+function test_order_ship_mark_knows_an_older_screen()
+{
+	$items = array(array('id' => '9', 'quantity' => '60', 'shipped_quantity' => '36', 'show_shipped_quantity' => '1'));
+	$post = function ($was) {
+		return array('order_item_id_9_shipped_quantity' => '36', 'order_item_id_9_shipped_quantity_was' => $was);
+	};
+
+	pg_assert_true(pg_order_opened_shipped_older($post(''), $items));
+	pg_assert_true(pg_order_opened_shipped_older($post('20'), $items));
+	pg_assert_false(pg_order_opened_shipped_older($post('36'), $items), 'the rest, pressed from a fresh screen');
+	pg_assert_false(pg_order_opened_shipped_older(array(), $items), 'a card without the boxes says nothing');
+
+	$order = file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+
+	pg_assert_true(strpos($order, "pg_order_opened_shipped_older(\$_POST, \$ship_mark['items'])") > strpos($order, 'pg_order_ship_mark_read($order_id, $ship_to_id)'), 'asked of what is read under the lock');
+}
+
 // A quantity Save refuses is refused by the mark too, on its own box.
 function test_order_ship_mark_refuses_a_quantity_out_of_range()
 {

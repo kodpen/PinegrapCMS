@@ -3723,6 +3723,16 @@ if (!$_POST) {
             go($back);
         }
 
+        // An address sent in part stays offered: a second press from a screen
+        // opened before the first one would write over its quantities and
+        // tell the customer again. The order opens with what is stored.
+        if (pg_order_opened_shipped_older($_POST, $ship_mark['items'])) {
+            pg_order_ship_mark_unlock($order_id);
+            $liveform->remove_form();
+            $liveform->mark_error('_error', h(lang('This shipment can no longer be marked shipped.')));
+            go($back);
+        }
+
         // The numbers typed on the card with the carriers chosen in their
         // selects, as Save sends them: a parcel recorded since the screen was
         // opened stays.
