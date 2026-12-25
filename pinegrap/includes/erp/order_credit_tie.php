@@ -138,7 +138,7 @@ function erp_order_credit_untied($order_id)
     }
 
     $balance = (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount_base ELSE -amount_base END), 0)
-        FROM erp_account_transactions WHERE account_id = '" . $account_id . "'");
+        FROM erp_account_transactions WHERE account_id = '" . $account_id . "'") - erp_held_deposit_position($account_id);
     $stays = erp_order_credit_stays($balance, $worth, erp_home_value($gap, $rate, array($balance, $worth)));
 
     if ($stays <= 0) {
@@ -149,13 +149,16 @@ function erp_order_credit_untied($order_id)
     // or as store credit: what its receipts came to.
     $missing = max($gap, (int) ($order['refunded_amount'] ?? 0) - $tied);
 
+    $no_deposit = erp_held_deposit_ready()
+        ? " AND NOT EXISTS (SELECT 1 FROM erp_account_transactions h WHERE h.doc_type = 'collection' AND h.doc_id = c.id AND h.held_deposit > 0)" : '';
+
     $receipts = (array) db_items("SELECT c.id, c.cash_account_id, c.doc_date, c.amount, c.currency, c.amount_base, c.description
         FROM erp_cash_transactions c
         WHERE c.account_id = '" . $account_id . "' AND c.direction = 'in' AND c.doc_type = 'collection' AND c.order_id = 0
           AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = c.id)
           AND NOT EXISTS (SELECT 1 FROM erp_account_transactions t
               INNER JOIN erp_settlements s ON s.account_txn_id = t.id
-              WHERE t.doc_type = 'collection' AND t.doc_id = c.id)
+              WHERE t.doc_type = 'collection' AND t.doc_id = c.id)" . $no_deposit . "
         ORDER BY c.doc_date DESC, c.id DESC LIMIT 200");
 
     $receipts = array_filter(erp_order_credit_fitting($receipts, $missing, $gap, $document['currency'], $rate), function ($receipt) {

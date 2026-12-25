@@ -141,6 +141,11 @@ function erp_api_allocations_check($row, $lines)
         return $refuse($refusal, 'id');
     }
 
+    // A deposit goes on an invoice only by the step a person makes in the panel.
+    if (($refusal = erp_held_deposit_allocation_refusal(array('held_deposit' => $row['held_deposit'] ?? 0))) !== '') {
+        return $refuse($refusal, 'id');
+    }
+
     $currency = erp_fx_money_currency($ledger);
     $left = erp_txn_unallocated((int) $ledger['id']);
 

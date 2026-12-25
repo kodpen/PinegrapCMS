@@ -408,6 +408,24 @@ function erp_mail_invoice_held($invoice)
 }
 
 /**
+ * The deposit the account is to get back, in the invoice's currency, said
+ * where the mail names held money: it pays no part of the invoice.
+ *
+ * @param array $invoice  From erp_mail_invoice()
+ * @return array  erp_held_deposit_amounts()
+ */
+function erp_mail_invoice_deposits($invoice)
+{
+    if (((string) $invoice['doc_type'] !== 'invoice') || (erp_mail_invoice_amount_due($invoice) <= 0)) {
+        return array();
+    }
+
+    $currency = erp_fx_money_currency($invoice);
+
+    return array_intersect_key(erp_held_deposit_amounts((int) $invoice['account_id']), array((($currency === '') ? erp_base_currency() : $currency) => true));
+}
+
+/**
  * The held money as the customer reads it under the amount due. Pure.
  *
  * @param array $invoice  From erp_mail_invoice(), with held from erp_mail_invoice_held()
@@ -440,6 +458,12 @@ function erp_mail_invoice_html($invoice, $message)
     $open = erp_mail_invoice_amount_due($invoice);
     $date = 'erp_document_date';
     $held_text = erp_mail_invoice_held_text($invoice);
+    $output_deposit = '';
+
+    foreach (erp_held_deposit_texts((array) ($invoice['held_deposits'] ?? array())) as $text) {
+        $output_deposit .= '
+        <p style="' . $paragraph . '">' . h($text) . '</p>';
+    }
 
     $rows = array(
         array(erp_mail_invoice_kind($invoice), (string) $invoice['full_number']),
@@ -480,7 +504,7 @@ function erp_mail_invoice_html($invoice, $message)
         ' . (($title !== '') ? '<p style="' . $paragraph . '">' . h(lang(array('string' => 'Dear {var:1},', 'vars' => $title))) . '</p>' : '') . '
         <p style="' . $paragraph . '">' . nl2br(h(trim((string) $message))) . '</p>
         <table style="border-collapse: collapse; margin: 8px 0 16px 0;">' . $output_rows . '</table>' . (($held_text !== '') ? '
-        <p style="' . $paragraph . '">' . h($held_text) . '</p>' : '') . '
+        <p style="' . $paragraph . '">' . h($held_text) . '</p>' : '') . $output_deposit . '
         <p style="' . $paragraph . '">' . h(lang('If you have a question about this invoice, simply reply to this e-mail.')) . '</p>
         <p style="' . $paragraph . '">' . h(ORGANIZATION_NAME) . (($sender !== '') ? '<br>' . h($sender) : '') . '</p>
     </div>
@@ -598,6 +622,7 @@ function erp_mail_invoice_send($invoice_id, $to, $subject, $message, $user_id = 
     }
 
     $invoice['held'] = erp_mail_invoice_held($invoice);
+    $invoice['held_deposits'] = erp_mail_invoice_deposits($invoice);
 
     $body = erp_mail_invoice_lang($invoice, function () use ($invoice, $message) {
         return erp_mail_invoice_html($invoice, $message);

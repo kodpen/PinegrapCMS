@@ -298,6 +298,17 @@ if ($preset_refusal !== '') {
         }
     }
 
+    // Money to be given back pays no invoice, so the box is not offered where
+    // the form came to close one or to refund an order.
+    $output_held_deposit = (erp_held_deposit_ready() && ($preset_invoice === null) && ($back_order_id <= 0)) ? '
+                        <div class="form-field my-3">
+                            <div class="switch">' . $liveform->output_field(array('type' => 'checkbox', 'id' => 'held_deposit', 'name' => 'held_deposit', 'value' => '1', 'class' => 'no-bs', 'aria-describedby' => 'held_deposit_help')) . '</div>
+                            <label for="held_deposit">' . lang('Deposit, to be given back') . '</label>
+                        </div>
+                        <div class="form-text" id="held_deposit_help">' . ($is_collection
+                            ? lang('It pays no invoice and stops no reminder until you give it back or set it against a document.')
+                            : lang('The supplier will give it back: it pays none of their invoices until you say so.')) . '</div>' : '';
+
     echo
     pg_page_shell([
         'title' => $page_title,
@@ -409,7 +420,7 @@ if ($preset_refusal !== '') {
                                     'type' => 'text', 'id' => 'description', 'name' => 'description',
                                     'class' => 'form-control', 'maxlength' => '255', 'autocomplete' => 'off')) . '
                             </div>
-                        </div>
+                        </div>' . $output_held_deposit . '
                     </div>
                 </div>
                 </div>
@@ -540,6 +551,7 @@ if ($preset_refusal !== '') {
     if (invoice && map && window.jQuery) {
         var owners = JSON.parse(map.textContent || "{}");
         var all = Array.prototype.slice.call(invoice.options);
+        var deposit = document.getElementById("held_deposit");
         var filter = function () {
             var account = document.getElementById("account_id");
             var chosen = account ? String(account.value) : "";
@@ -553,12 +565,16 @@ if ($preset_refusal !== '') {
                 }
             });
             invoice.value = (owners[keep] !== undefined && String(owners[keep]) === chosen) ? keep : "";
-            invoice.disabled = (invoice.options.length < 2);
+            // A deposit to be given back pays no invoice.
+            if (deposit && deposit.checked) {
+                invoice.value = "";
+            }
+            invoice.disabled = (invoice.options.length < 2) || !!(deposit && deposit.checked);
             follow();
         };
         // Delegated through jQuery: the account box is a combobox whose
         // change is a jQuery event, which a native listener never hears.
-        window.jQuery(document).on("change", "#account_id", filter);
+        window.jQuery(document).on("change", "#account_id, #held_deposit", filter);
         window.jQuery(document).on("change", "#invoice_id", follow);
         filter();
     }
@@ -577,7 +593,7 @@ if ($preset_refusal !== '') {
     // Every field of the form is one value. One posted as an array counts as
     // not given: (int) read an array account, till or invoice as record 1 and
     // posted the money there, (string) wrote "Array" into the description.
-    pg_request_single_values(array('account_id', 'cash_account_id', 'invoice_id', 'amount', 'doc_date', 'currency', 'exchange_rate', 'payment_method', 'description', 'cash_exact'));
+    pg_request_single_values(array('account_id', 'cash_account_id', 'invoice_id', 'amount', 'doc_date', 'currency', 'exchange_rate', 'payment_method', 'description', 'cash_exact', 'held_deposit'));
 
     $liveform->add_fields_to_session();
 
@@ -724,6 +740,7 @@ if ($preset_refusal !== '') {
         'description' => trim((string) $liveform->get_field_value('description')),
         'invoice_id' => (int) $liveform->get_field_value('invoice_id'),
         'order_id' => $back_order_id,
+        'held_deposit' => ((string) $liveform->get_field_value('held_deposit') === '1'),
         // A refund paid in coins names what it was rounded from.
         'rounded_from' => (!$is_collection && ($back_order_id > 0)) ? (int) $liveform->get_field_value('cash_exact') : 0,
         'created_by' => (int) $user['id'],

@@ -864,7 +864,8 @@ function erp_order_flow_money($order, $invoice)
     // to the order says what came in, the account's credit stands in for it
     // until a refund has been recorded from here. An invoice of 0.00 took
     // no money, so a credit on the account belongs to other sales. A
-    // cancelled order given back as store credit owes nothing more: paying
+    // cancelled order given back as store credit owes nothing more, and a
+    // deposit to be given back is no order's money: paying
     // the account's credit out as well would refund it twice.
     if ($cancelled && ($money['in'] === 0) && empty($refunds) && ((int) $invoice['grand_total'] !== 0)
         && !(pg_schema_has('order_refunds', 'refund_type') && ((int) db_value("SELECT COUNT(*) FROM order_refunds
@@ -876,7 +877,7 @@ function erp_order_flow_money($order, $invoice)
         if ($currency !== $base) {
             $balance = (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount ELSE -amount END), 0)
                 FROM erp_account_transactions WHERE account_id = '" . (int) $invoice['account_id'] . "'
-                  AND currency = '" . escape($currency) . "' AND kind <> 'fx_diff'");
+                  AND currency = '" . escape($currency) . "' AND kind <> 'fx_diff'") - erp_held_deposit_position((int) $invoice['account_id'], $currency);
             $owed = erp_order_flow_guessed_owed($balance, (int) $invoice['grand_total'] - $store_credit['amount']);
         }
 
@@ -884,7 +885,7 @@ function erp_order_flow_money($order, $invoice)
             $money['currency'] = $currency;
         } else {
             $balance = (int) db_value("SELECT COALESCE(SUM(CASE WHEN direction = 'debit' THEN amount_base ELSE -amount_base END), 0)
-                FROM erp_account_transactions WHERE account_id = '" . (int) $invoice['account_id'] . "'");
+                FROM erp_account_transactions WHERE account_id = '" . (int) $invoice['account_id'] . "'") - erp_held_deposit_position((int) $invoice['account_id']);
             $owed = erp_order_flow_guessed_owed($balance, (int) $invoice['grand_total_base'] - $store_credit['base']);
             $money['currency'] = ($owed > 0) ? $base : $currency;
         }

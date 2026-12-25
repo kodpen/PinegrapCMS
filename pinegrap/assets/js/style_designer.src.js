@@ -22178,6 +22178,7 @@ const StyleDesigner = (function () {
             // Account invoices: the open invoice is the loop's card.
             __account_title: bill[2], __document_count: '2',
             __balance: _sdMoney(m.open), __overdue_total: _sdMoney(m.open), __held_money: _sdT('Your account holds money that is not yet matched to an invoice. Please let us know what this money is for.'),
+            __held_deposit: _sdT('We hold a deposit from you. It is to be given back and is not set against your invoices.'),
             __invoice_number: 'INV-2026-0042', __invoice_kind: _sdT('Invoice'), __invoice_date: day, __invoice_due_date: day,
             __invoice_total: _sdMoney(m.open), __invoice_open: _sdMoney(m.open),
             __invoice_status: _sdT('{var:1} days overdue', [String(m.overdue_days)]),
@@ -53677,6 +53678,7 @@ const StyleDesigner = (function () {
             ['__balance',              _sdT('Balance (what is owed today, or the credit in the customer\'s favour)')],
             ['__overdue_total',        _sdT('Overdue total')],
             ['__held_money',           _sdT('Money the account holds that no invoice has taken (a sentence)')],
+            ['__held_deposit',         _sdT('The deposit that is to be given back (a sentence)')],
             ['__document_count',       _sdT('Number of documents listed')]
         ]},
         { label: _sdT('Document (loop_area)'), tokens: [
@@ -59046,6 +59048,7 @@ const StyleDesigner = (function () {
             ['no_balance',         _sdT('The balance is zero')],
             ['has_overdue',        _sdT('Something is overdue')],
             ['has_held_money',     _sdT('The account holds money no invoice has taken')],
+            ['has_held_deposit',   _sdT('The account holds a deposit to be given back')],
             ['invoice_is_invoice', _sdT('Row: an invoice')],
             ['invoice_is_return',  _sdT('Row: a return')],
             ['invoice_is_paid',    _sdT('Row: paid')],

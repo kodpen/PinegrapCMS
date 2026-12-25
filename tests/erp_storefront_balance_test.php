@@ -55,6 +55,9 @@ function erp_held_money() { return array(); }
 function db_value($sql) { return $GLOBALS['pdo']->query($sql)->fetchColumn(); }
 
 require $pg_dir . '/includes/erp/reconciliation.php';
+// The deposit's mark is not in this schema.
+function erp_overdue_column_exists($table, $column) { return false; }
+require $pg_dir . '/includes/erp/held_deposit.php';
 require $pg_dir . '/includes/erp/storefront.php';
 
 $figures = erp_storefront_account_figures(7);

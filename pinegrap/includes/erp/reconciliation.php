@@ -217,12 +217,15 @@ function erp_reconciliation_fc_sentence($balance_fc, $balance_base, $currency_co
  * account cannot tell an open invoice it has paid from one it has not. An
  * account that is both a customer and a supplier can be told of both sides.
  *
+ * A deposit to be given back is in the balance too and covers nothing: it has a
+ * sentence of its own, also when nothing is open.
+ *
  * It is part of letter.sentence, so a letter template saved by the shop says
  * it too.
  *
  * @param int    $account_id
  * @param string $as_of  Y-m-d
- * @return string  '' when the account holds none, or has nothing open
+ * @return string  '' when there is neither
  */
 function erp_reconciliation_held_sentence($account_id, $as_of)
 {
@@ -230,7 +233,8 @@ function erp_reconciliation_held_sentence($account_id, $as_of)
     $texts = array();
 
     foreach (array('sales', 'purchase') as $direction) {
-        $texts = array_merge($texts, erp_held_money_texts(erp_held_money($account_id, $as_of, $direction, $open_rows), $direction));
+        $texts = array_merge($texts, erp_held_money_texts(erp_held_money($account_id, $as_of, $direction, $open_rows), $direction),
+            erp_held_deposit_texts(erp_held_deposit_amounts($account_id, $direction, $as_of), $direction));
     }
 
     return implode(' ', $texts);

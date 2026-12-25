@@ -2047,11 +2047,13 @@ function _pg_acct_invoices_returned_badge($row_tree)
 //
 // Visibility flags: has_documents, no_documents, has_balance (the member
 // owes), has_credit (the store owes the member), no_balance, has_overdue,
-// has_held_money (the account holds money no invoice has taken).
+// has_held_money (the account holds money no invoice has taken),
+// has_held_deposit (it holds a deposit to be given back).
 // Tokens: ^^__account_title^^, ^^__balance^^, ^^__overdue_total^^,
 // ^^__document_count^^, ^^__statement_url^^, ^^__held_money^^ (the sentence
 // on that money, one per currency). A tree without it gets the sentence as a
-// note above its documents (_pg_acct_invoices_held_note()).
+// note above its documents (_pg_acct_invoices_held_note()), and so it does for
+// ^^__held_deposit^^: a deposit the store will give back, which pays nothing.
 // Errors: none - nothing posts from this widget; its Messages node is named
 // for it so it leaves the page's other alerts alone.
 // cfg: max_results (default 50, at most 500).
@@ -2076,6 +2078,7 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
 
     _pg_inject_messages_node($tree, 'account_invoices');
     if ($figures['held']) $tree = _pg_acct_invoices_held_note($tree);
+    if ($figures['deposits']) $tree = _pg_acct_invoices_held_note($tree, 'held_deposit');
 
     $split = _split_widget_tree($tree);
     _eo_apply_visibility_bindings($split['static_tree'], array(
@@ -2086,6 +2089,7 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
         'no_balance'    => $figures['balance'] === 0,
         'has_overdue'   => $figures['overdue_count'] > 0,
         'has_held_money' => count($figures['held']) > 0,
+        'has_held_deposit' => count($figures['deposits']) > 0,
     ));
 
     $status_text = array(
@@ -2142,6 +2146,7 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
         '__document_count' => (string)count($documents),
         '__statement_url'  => $endpoint . '?statement=1&download=1',
         '__held_money'     => implode(' ', erp_held_money_texts($figures['held'])),
+        '__held_deposit'   => implode(' ', erp_held_deposit_texts($figures['deposits'])),
     )));
 }
 
@@ -2151,16 +2156,17 @@ function _render_system_widget_account_invoices($tree_json, $widget_id, $cfg = a
  * a widget saved before the token would ask for its invoices and keep quiet
  * about money the account holds. Pure.
  *
- * @param array $tree the widget's tree, its Messages node in place
+ * @param array  $tree the widget's tree, its Messages node in place
+ * @param string $name held_money, or held_deposit for a deposit to be given back
  * @return array
  */
-function _pg_acct_invoices_held_note($tree)
+function _pg_acct_invoices_held_note($tree, $name = 'held_money')
 {
-    if (strpos((string)json_encode($tree), '__held_money') !== false) return $tree;
+    if (strpos((string)json_encode($tree), '__' . $name) !== false) return $tree;
 
     $note = array('type' => 'semantic', 'props' => array(
         'tag' => 'div', 'cssClass' => 'alert alert-info', 'text' => '',
-        '_bindings' => array('text' => '__held_money', 'eo_visible_if' => 'has_held_money'),
+        '_bindings' => array('text' => '__' . $name, 'eo_visible_if' => 'has_' . $name),
     ), 'children' => array());
 
     $lists = function ($node) {

@@ -52,8 +52,8 @@ function test_message_values_erp_are_escaped()
 		array('edit_erp_waybill.php', '$liveform_draft->add_notice(lang(array(\'string\' => \'The lines of delivery note {var:1} are on this draft. Fill in the prices and issue the invoice.\', \'vars\' => h($waybill[\'full_number\']))));', 1),
 		array('erp_inbox.php', '$liveform->mark_error(\'_error\', h($result[\'error\']));', 1),
 		array('erp_inbox_document.php', '$liveform->mark_error(\'_error\', h($result[\'error\']));', 4),
-		array('erp_receipt.php', '$liveform->mark_error(\'_error\', h($error));', 1),
-		array('erp_receipt.php', '$liveform->mark_error(\'_error\', h($result[\'error\']));', 3),
+		array('erp_receipt.php', '$liveform->mark_error(\'_error\', h($error));', 2),
+		array('erp_receipt.php', '$liveform->mark_error(\'_error\', h($result[\'error\']));', 4),
 		array('erp_reconciliation.php', '$liveform->add_notice(lang(array(\'string\' => \'The reconciliation letter was e-mailed to {var:1}.\', \'vars\' => h($to))));', 1),
 	);
 

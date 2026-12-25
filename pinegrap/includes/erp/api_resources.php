@@ -242,6 +242,7 @@ function erp_api_account_present($row)
         'currency' => (string) $row['currency'],
         'balance' => api_money($row['balance']),
         'balance_fc' => api_money(erp_api_account_balance_fc($row, erp_base_currency())),
+        'held_deposits' => $row['held_deposits'] ?? (erp_api_accounts_deposits(array((int) $row['id']))[(int) $row['id']] ?? array()),
         'contact_id' => (int) $row['contact_id'],
         // An erased person's column holds a token in place of the address.
         'contact_email' => isset($row['contact_email']) ? ((strpos((string) $row['contact_email'], '@') === false) ? '' : trim((string) $row['contact_email'])) : null,
@@ -256,6 +257,29 @@ function erp_api_account_present($row)
         'created_at' => api_time($row['created_at']),
         'updated_at' => api_time($row['updated_at']),
     );
+}
+
+/**
+ * The deposits to be given back that accounts hold: direction collection for
+ * money of the account, payment for money left with it. They are inside
+ * balance and cover no document.
+ *
+ * @param int[] $account_ids
+ * @return array  account id => [{direction, currency, amount}]
+ */
+function erp_api_accounts_deposits(array $account_ids)
+{
+    $out = array();
+
+    foreach (array('sales' => 'collection', 'purchase' => 'payment') as $side => $direction) {
+        foreach (erp_held_deposit_sums(erp_held_deposit_rows($account_ids, $side)) as $account_id => $currencies) {
+            foreach ($currencies as $code => $sum) {
+                $out[$account_id][] = array('direction' => $direction, 'currency' => (string) $code, 'amount' => api_money($sum['amount']));
+            }
+        }
+    }
+
+    return $out;
 }
 
 /**
@@ -301,6 +325,11 @@ function erp_api_account_schema()
         'currency' => 'string',
         'balance' => 'integer',
         'balance_fc' => 'integer',
+        'held_deposits' => array(array(
+            'direction' => 'string',
+            'currency' => 'string',
+            'amount' => 'integer',
+        )),
         'contact_id' => 'integer',
         'contact_email' => 'string?',
         'payment_days' => 'integer',
@@ -361,8 +390,10 @@ function erp_api_accounts_list_for($owner, $params)
 
     $out = array();
 
+    $deposits = erp_api_accounts_deposits(array_column($page['rows'], 'id'));
+
     foreach ($page['rows'] as $row) {
-        $out[] = erp_api_account_present($row);
+        $out[] = erp_api_account_present($row + array('held_deposits' => $deposits[(int) $row['id']] ?? array()));
     }
 
     api_ok_list($out, $page['limit'], $page['next_cursor'], $page['total']);
@@ -399,6 +430,7 @@ function erp_api_account_transaction_present($row)
         'amount_base' => api_money($row['amount_base']),
         'doc_type' => (string) $row['doc_type'],
         'doc_id' => (int) $row['doc_id'],
+        'held_deposit' => ((int) ($row['held_deposit'] ?? 0) === 1),
         'description' => (string) $row['description'],
         'created_at' => api_time($row['created_at']),
     );
@@ -419,6 +451,7 @@ function erp_api_account_transaction_schema()
         'amount_base' => 'integer',
         'doc_type' => 'string',
         'doc_id' => 'integer',
+        'held_deposit' => 'boolean',
         'description' => 'string',
         'created_at' => 'datetime?',
     );
@@ -1367,6 +1400,7 @@ function erp_api_receipt_select()
     return "SELECT c.*, c.id AS _sort, t.name AS cash_account_name, a.title AS account_title,
             (SELECT l.id FROM erp_account_transactions l WHERE l.doc_type = c.doc_type AND l.doc_id = c.id LIMIT 1) AS ledger_id,
             (SELECT r.id FROM erp_cash_transactions r WHERE r.doc_type = 'cancel' AND r.doc_id = c.id LIMIT 1) AS reversal_id,
+            " . (erp_held_deposit_ready() ? "(SELECT h.held_deposit FROM erp_account_transactions h WHERE h.doc_type = c.doc_type AND h.doc_id = c.id LIMIT 1)" : '0') . " AS held_deposit,
             (SELECT COALESCE(SUM(IF((l.direction = 'credit') = (c.direction = 'in'), l.amount, -l.amount)), 0)
                 FROM erp_account_transactions l WHERE l.doc_type = 'cash_rounding' AND l.doc_id = c.id) AS cash_rounding
         FROM erp_cash_transactions c
@@ -1413,7 +1447,8 @@ function erp_api_receipt_settlements($ledger_ids)
 /**
  * What a receipt still holds that no invoice took, as its screen shows it: 0
  * for a cancelled one and for a bounced cheque's, whose movements cancel each
- * other out. The cheque is looked up only where one can stand.
+ * other out. The cheque is looked up only where one can stand. Of a deposit it
+ * is what is still held (held_deposit.php); erp_api_receipt_present() names it.
  *
  * @param array $row          erp_api_receipt_row()
  * @param array $settlements  Its rows from erp_api_receipt_settlements()
@@ -1423,6 +1458,10 @@ function erp_api_receipt_unallocated($row, $settlements)
 {
     // What cash was rounded up by is in the till and on no account.
     $open = (int) $row['amount'] + min(0, (int) ($row['cash_rounding'] ?? 0)) - array_sum(array_column($settlements, 'amount'));
+
+    if ((int) ($row['held_deposit'] ?? 0) > 0) {
+        $open -= erp_held_deposit_gone(array('doc_id' => $row['id']) + $row);
+    }
 
     if (((int) ($row['reversal_id'] ?? 0) > 0) || ((int) ($row['ledger_id'] ?? 0) <= 0) || ($open <= 0)) {
         return 0;
@@ -1438,6 +1477,9 @@ function erp_api_receipt_unallocated($row, $settlements)
 
 function erp_api_receipt_present($row, $settlements)
 {
+    $mark = (int) ($row['held_deposit'] ?? 0);
+    $left = erp_api_receipt_unallocated($row, $settlements);
+
     return array(
         'id' => (int) $row['id'],
         'direction' => (string) $row['doc_type'],
@@ -1454,7 +1496,11 @@ function erp_api_receipt_present($row, $settlements)
         'description' => (string) $row['description'],
         'cancelled' => ((int) ($row['reversal_id'] ?? 0) > 0),
         'settlements' => $settlements,
-        'unallocated' => api_money(erp_api_receipt_unallocated($row, $settlements)),
+        'unallocated' => api_money(($mark === 0) ? $left : 0),
+        // Money to be given back is no money to allocate, so it is named apart.
+        'held_deposit' => ($mark === 1),
+        'deposit_left' => api_money(($mark === 1) ? $left : 0),
+        'gives_back_receipt_id' => (($mark === 2) && ((int) $row['transfer_pair_id'] > 0)) ? (int) $row['transfer_pair_id'] : null,
         // What the money stands for less the cash that moved.
         'cash_rounding' => api_money($row['cash_rounding'] ?? 0),
         'created_at' => api_time($row['created_at']),
@@ -1486,6 +1532,9 @@ function erp_api_receipt_schema()
             'over_allocated' => 'integer',
         )),
         'unallocated' => 'integer',
+        'held_deposit' => 'boolean',
+        'deposit_left' => 'integer',
+        'gives_back_receipt_id' => 'integer?',
         'cash_rounding' => 'integer',
         'created_at' => 'datetime?',
     );
@@ -1620,8 +1669,13 @@ function erp_api_receipts_create($params)
         'payment_method' => (string) ($params['payment_method'] ?? 'transfer'),
         'description' => mb_substr((string) ($params['description'] ?? ''), 0, 255),
         'invoice_id' => $invoice_id,
+        'held_deposit' => !empty($params['held_deposit']),
         'created_by' => $owner['id'],
     );
+
+    if (($refusal = erp_held_deposit_post_refusal($data)) !== '') {
+        api_fail_validation($refusal, 'held_deposit');
+    }
 
     if (isset($params['currency']) && (trim((string) $params['currency']) !== '')) {
         $data['currency'] = strtoupper(trim((string) $params['currency']));
@@ -1644,6 +1698,7 @@ function erp_api_receipts_create($params)
         'amount' => (int) $data['amount'],
         'date' => $data['doc_date'],
         'invoice_id' => ($invoice_id > 0) ? $invoice_id : null,
+        'held_deposit' => $data['held_deposit'],
     ));
 
     $posted = erp_post_receipt($data);
@@ -3716,6 +3771,7 @@ function erp_api_aging_account_present($account)
         'oldest_days' => (int) $account['oldest_days'],
         'total' => api_money($account['total']),
         'unallocated' => api_money($account['unallocated']),
+        'held_deposit' => api_money($account['held_deposit']),
         'buckets' => erp_api_aging_buckets_present($account['buckets']),
     );
 }
@@ -3735,6 +3791,7 @@ function erp_api_aging_report_present($direction, $as_of, $folded)
         'count' => (int) $folded['totals']['count'],
         'total' => api_money($folded['totals']['total']),
         'unallocated' => api_money($folded['totals']['unallocated']),
+        'held_deposit' => api_money($folded['totals']['held_deposit']),
         'buckets' => erp_api_aging_buckets_present($folded['totals']['buckets']),
         'accounts' => array_values(array_map('erp_api_aging_account_present', $folded['accounts'])),
     );
@@ -3750,6 +3807,7 @@ function erp_api_aging_report_schema()
         'count' => 'integer',
         'total' => 'integer',
         'unallocated' => 'integer',
+        'held_deposit' => 'integer',
         'buckets' => erp_api_aging_buckets_schema(),
         'accounts' => array(array(
             'account_id' => 'integer',
@@ -3758,6 +3816,7 @@ function erp_api_aging_report_schema()
             'oldest_days' => 'integer',
             'total' => 'integer',
             'unallocated' => 'integer',
+            'held_deposit' => 'integer',
             'buckets' => erp_api_aging_buckets_schema(),
         )),
     );

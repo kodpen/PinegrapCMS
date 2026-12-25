@@ -163,6 +163,11 @@ if (!$_POST) {
     // the invoices some of it still stands on after a return.
     $output_held = erp_over_allocated_account_html(erp_over_allocated_account($account_id));
 
+    // Deposits to be given back, a line of their own each currency.
+    foreach (array('sales', 'purchase') as $deposit_direction) {
+        $output_held .= erp_held_deposit_html(erp_held_deposit_rows(array($account_id), $deposit_direction), $deposit_direction);
+    }
+
     // The refunds whose money still pays one of its invoices.
     require_once(PG_FUNCTIONS_DIR . '/includes/erp/refund_elsewhere.php');
     $may_free = !$readonly && erp_can_record_receipt();

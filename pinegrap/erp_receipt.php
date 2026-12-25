@@ -26,6 +26,7 @@ if (!validate_erp_access($user, 'cash')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
 include_once('liveform.class.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_saved_once.php');
 $liveform = new liveform('erp_receipt');
 
 $list_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/erp_cash.php';
@@ -144,7 +145,55 @@ if ($_POST) {
         go($self_url);
     }
 
-    if ($action === 'allocate') {
+    // The mark of a deposit put on or taken off a movement no document used.
+    if (($action === 'deposit_mark') || ($action === 'deposit_unmark')) {
+        $result = erp_can_record_receipt() ? erp_held_deposit_mark($cash_id, $action === 'deposit_mark') : array('success' => false, 'error' => lang('Access denied'));
+
+        if ($result['success']) {
+            $liveform->add_notice(($action === 'deposit_mark') ? lang('The money is held as a deposit to be given back.') : lang('The money is no longer held as a deposit.'));
+        } else {
+            $liveform->mark_error('_error', h($result['error']));
+        }
+
+        go($self_url);
+    }
+
+    if ($action === 'deposit_back') {
+        pg_form_saved_once_open('erp_receipt');
+        pg_request_single_values(array('back_amount', 'back_till', 'back_date', 'back_method', 'back_description'));
+
+        $currency = strtoupper(trim((string) $receipt['currency']));
+        $amount_text = (string) ($_POST['back_amount'] ?? '');
+        $day_text = trim((string) ($_POST['back_date'] ?? ''));
+        $error = erp_can_record_receipt() ? pg_money_thousandth_refusal(lang('Amount'), $amount_text, $currency) : lang('Access denied');
+
+        if (($error === '') && ($day_text !== '') && (validate_date($day_text) == false)) {
+            $error = lang('Please enter a valid date.');
+        }
+
+        if ($error === '') {
+            $result = erp_held_deposit_give_back($cash_id, array(
+                'amount' => erp_kurus($amount_text, $currency),
+                'cash_account_id' => (int) ($_POST['back_till'] ?? 0),
+                'doc_date' => ($day_text !== '') ? prepare_form_data_for_input($day_text, 'date') : date('Y-m-d'),
+                'payment_method' => (string) ($_POST['back_method'] ?? ''),
+                'description' => (string) ($_POST['back_description'] ?? ''),
+                'created_by' => (int) $user['id'],
+            ));
+            $error = (string) $result['error'];
+        }
+
+        if ($error !== '') {
+            $liveform->mark_error('_error', h($error));
+        } else {
+            $liveform->add_notice(lang(array('string' => 'Given back: {var:1}.', 'vars' => h(erp_money_out_currency(erp_kurus($amount_text, $currency), $currency)))));
+            pg_form_saved_once_remember('erp_receipt', $self_url, 'erp_receipt');
+        }
+
+        go($self_url);
+    }
+
+    if (($action === 'allocate') || ($action === 'deposit_set')) {
         $amounts = isset($_POST['allocate']) && is_array($_POST['allocate']) ? $_POST['allocate'] : array();
         $done = 0;
         $errors = array();
@@ -168,15 +217,23 @@ if ($_POST) {
                 continue;
             }
 
-            $held = (int) db_value("SELECT COALESCE(SUM(amount), 0) FROM erp_settlements
-                WHERE account_txn_id = '" . $ledger_id . "' AND invoice_id = '" . (int) $invoice_id . "'");
+            if ($action === 'deposit_set') {
+                // The step adds what the invoice has of the deposit, and writes
+                // its own line of the log.
+                $result = erp_can_record_receipt()
+                    ? erp_held_deposit_set_against($cash_id, (int) $invoice_id, $amount, (int) $user['id'])
+                    : array('success' => false, 'error' => lang('Access denied'));
+            } else {
+                $held = (int) db_value("SELECT COALESCE(SUM(amount), 0) FROM erp_settlements
+                    WHERE account_txn_id = '" . $ledger_id . "' AND invoice_id = '" . (int) $invoice_id . "'");
 
-            $result = erp_settlement_allocate(array(
-                'invoice_id' => (int) $invoice_id,
-                'account_txn_id' => $ledger_id,
-                'amount' => $amount + $held,
-                'created_by' => (int) $user['id'],
-            ));
+                $result = erp_settlement_allocate(array(
+                    'invoice_id' => (int) $invoice_id,
+                    'account_txn_id' => $ledger_id,
+                    'amount' => $amount + $held,
+                    'created_by' => (int) $user['id'],
+                ));
+            }
 
             if ($result['success']) {
                 $done++;
@@ -186,7 +243,9 @@ if ($_POST) {
             }
         }
 
-        if ($done > 0) {
+        if (($done > 0) && ($action === 'deposit_set')) {
+            $liveform->add_notice(lang('The deposit was set against the document.'));
+        } elseif ($done > 0) {
             log_activity(lang(array('string' => $is_collection ? 'erp receipt (#{var:1}) was allocated to {var:2} invoice(s)' : 'erp payment (#{var:1}) was allocated to {var:2} invoice(s)', 'vars' => array($cash_id, $done))), $_SESSION['sessionusername']);
             $liveform->add_notice(lang(array('string' => '{var:1} allocation(s) saved.', 'vars' => $done)));
         } elseif (empty($errors)) {
@@ -214,6 +273,7 @@ $money = function ($kurus, $show_sign = true) use ($currency) {
 
 $settlements = erp_txn_settlements($ledger_id);
 $unallocated = erp_txn_unallocated($ledger_id);
+$deposit = erp_held_deposit_state($receipt);
 $cash_rounding = (int) (pg_cash_rounding_of(array($cash_id))[$cash_id]['amount'] ?? 0);
 $reversal = $is_cancelled ? db_item("SELECT * FROM erp_cash_transactions WHERE id = '" . (int) $receipt['reversal_id'] . "' LIMIT 1") : null;
 
@@ -233,6 +293,42 @@ $method_labels = array(
 );
 
 $title = $is_collection ? lang('Receipt') : lang('Payment');
+
+// A deposit to be given back: what is still held, and what went back.
+$output_deposit_facts = '';
+
+if ($deposit['mark'] === 1) {
+    $deposit_back = array();
+
+    foreach ($deposit['given'] as $given) {
+        $deposit_back[] = erp_receipt_link_html((int) $given['id'], '#' . (int) $given['id'], 'pg-link-body-emphasis') . ' ' . $money((int) $given['amount']);
+    }
+
+    $output_deposit_facts = '<dt>' . lang('Held deposit') . '</dt>
+                        <dd>' . ($no_allocation ? lang('Nothing is held.') : lang(array('string' => 'To be given back: {var:1}', 'vars' => $money($deposit['left'])))) . '</dd>
+                        ' . ($deposit_back ? '<dt>' . lang('Given back') . '</dt>
+                        <dd>' . implode('<br>', $deposit_back) . '</dd>' : '');
+} elseif ($deposit['gives_back'] > 0) {
+    $output_deposit_facts = '<dt>' . lang('Held deposit') . '</dt>
+                        <dd>' . lang(array('string' => 'Gives back the deposit of {var:1}', 'vars' => erp_receipt_link_html($deposit['gives_back'], '#' . $deposit['gives_back'], 'pg-link-body-emphasis'))) . '</dd>';
+}
+
+// The mark, while it can still be changed: an old receipt was a deposit, or
+// this one was marked by mistake.
+$output_deposit_mark = '';
+
+if (erp_can_record_receipt() && !$no_allocation && ($deposit['mark'] !== 2) && (erp_held_deposit_mark_refusal($receipt, $deposit['mark'] === 0) === '')) {
+    $output_deposit_mark = '
+                    <form method="post" action="erp_receipt.php" class="mt-5">
+                        ' . get_token_field() . '
+                        <input type="hidden" name="id" value="' . $cash_id . '" />
+                        ' . $send_to_field . '
+                        <input type="hidden" name="erp_action" value="' . (($deposit['mark'] === 0) ? 'deposit_mark' : 'deposit_unmark') . '" />
+                        <button type="submit" class="pg-button pg-button-quiet pg-button-sm" data-confirm-content="' . h(($deposit['mark'] === 0)
+                            ? lang('Hold this money as a deposit to be given back? It then pays no invoice, and reminders and late fees count the debt whole.')
+                            : lang('Stop holding this money as a deposit? It then counts as money on the account that can pay an invoice.')) . '">' . (($deposit['mark'] === 0) ? lang('Hold as a deposit') : lang('Not a deposit')) . '</button>
+                    </form>';
+}
 
 // The receipt itself.
 $output_header = '
@@ -262,7 +358,8 @@ $output_header = '
                         <dd>' . lang(array('string' => '{var:1}; it stands for {var:2}', 'vars' => array($money($cash_rounding), $money((int) $receipt['amount'] + $cash_rounding)))) . '</dd>' : '') . '
                         <dt>' . lang('Description') . '</dt>
                         <dd>' . h($receipt['description']) . '</dd>
-                    </dl>
+                        ' . $output_deposit_facts . '
+                    </dl>' . $output_deposit_mark . '
                     ' . (is_array($reversal) ? '
                     <div class="alert theme-secondary mt-5 mb-0"><i class="bi bi-arrow-counterclockwise me-3" aria-hidden="true"></i>' . h(lang(array('string' => 'Cancelled on {var:1}', 'vars' => prepare_form_data_for_output($reversal['doc_date'], 'date', false)))) . ' &middot; ' . h($reversal['description']) . '</div>' : '') . '
                 </div>
@@ -290,9 +387,9 @@ foreach ($settlements as $settlement) {
                                         ' . $send_to_field . '
                                         <input type="hidden" name="erp_action" value="unsettle" />
                                         <input type="hidden" name="settlement_id" value="' . (int) $settlement['id'] . '" />
-                                        <button type="submit" class="btn btn-sm btn-outline theme-warning" title="' . lang('Remove allocation') . '"' . (($remove_locked !== '')
+                                        <button type="submit" class="pg-button pg-button-danger pg-button-sm" title="' . lang('Remove allocation') . '"' . (($remove_locked !== '')
                                             ? ' disabled aria-describedby="erp_unsettle_locked"'
-                                            : ' data-confirm-content="' . h(lang('Remove this allocation? The money stays on the account; the invoice will ask for it again.')) . (($remove_orders !== '') ? ' ' . $remove_orders : '') . '"') . '><i class="bi bi-x-circle me-1"></i>' . lang('Remove') . '</button>
+                                            : ' data-confirm-content="' . h(lang('Remove this allocation? The money stays on the account; the invoice will ask for it again.')) . (($remove_orders !== '') ? ' ' . $remove_orders : '') . '"') . '><i class="bi bi-x-circle" aria-hidden="true"></i>' . lang('Remove') . '</button>
                                     </form>';
 
         if ($remove_locked !== '') {
@@ -334,7 +431,7 @@ $output_allocations = '
             <div class="card my-7">
                 <div class="card-header bg-reset border-0 d-flex flex-wrap justify-content-between align-items-center gap-3">
                     <h2 class="pg-title-section mb-0">' . lang('Allocations') . '</h2>
-                    <span class="small fw-normal fg-secondary">' . lang('Unallocated') . ': <span class="fw-bold ' . (($unallocated > 0 && !$no_allocation) ? 'fg-warning' : '') . '" id="unallocated_amount">' . $money($no_allocation ? 0 : $unallocated) . '</span></span>
+                    <span class="small fw-normal fg-secondary">' . (($deposit['mark'] === 1) ? lang('Deposit held') : lang('Unallocated')) . ': <span class="fw-bold ' . (($unallocated > 0 && !$no_allocation) ? 'fg-warning' : '') . '" id="unallocated_amount">' . $money($no_allocation ? 0 : $unallocated) . '</span></span>
                 </div>
                 <div class="card-body">
                     <div class="table-responsive">
@@ -356,11 +453,88 @@ $output_allocations = '
             </div>';
 
 // Allocating what is left: the account's open invoices in this currency, the
-// oldest first, with a proposal already typed in.
+// oldest first, with a proposal already typed in. A deposit is set against
+// one by hand, so nothing is proposed for it.
 $output_allocate = '';
+$output_deposit = '';
+$is_deposit = ($deposit['mark'] === 1);
+
+if (!$readonly && !$no_allocation && $is_deposit && ($deposit['left'] > 0)) {
+    $back_cheque_refusal = erp_held_deposit_give_back_refusal($receipt, $deposit['left'], date('Y-m-d'));
+    $back_tills = '';
+
+    foreach ((array) db_items("SELECT id, name, currency FROM erp_cash_accounts WHERE is_active = 1 ORDER BY sort_order ASC, name ASC") as $till) {
+        if ((!erp_fx_enabled() && !$is_foreign) || (erp_receipt_till_currency_refusal($till['currency'], $currency, erp_base_currency()) === '')) {
+            $back_tills .= '<option value="' . (int) $till['id'] . '"' . (((int) $till['id'] === (int) $receipt['cash_account_id']) ? ' selected' : '') . '>' . h(erp_till_option_label($till['name'], $till['currency'], erp_base_currency(), erp_fx_enabled())) . '</option>';
+        }
+    }
+
+    $back_methods = '';
+
+    foreach ($method_labels as $method => $label) {
+        $back_methods .= '<option value="' . h($method) . '"' . (($method === (string) $receipt['payment_method']) ? ' selected' : '') . '>' . h($label) . '</option>';
+    }
+
+    $back_title = $is_collection ? lang('Give back the deposit') : lang('Record the deposit given back');
+    $output_deposit = '
+            <div class="card my-7" id="erp_deposit">
+                <h2 class="card-header bg-reset border-0 pg-title-section">' . lang('Deposit, to be given back') . '</h2>
+                <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-5">
+                    <div class="flex-grow-1 min-w-0" style="flex-basis:18rem">
+                        <div class="pg-figure-value">' . $money($deposit['left']) . '</div>
+                        <div class="fg-secondary">' . h(($back_cheque_refusal !== '') ? $back_cheque_refusal : ($is_collection
+                            ? lang('It covers no invoice. Give it back, or set it against a document below.')
+                            : lang('It covers no invoice. Record it when it comes back, or set it against a document below.'))) . '</div>
+                    </div>
+                    ' . (($back_cheque_refusal === '') ? '<button type="button" class="pg-button pg-button-fill" data-bs-toggle="dialog" data-bs-target="#deposit_back_modal"><i class="bi bi-arrow-return-left" aria-hidden="true"></i>' . ($is_collection ? lang('Give back') : lang('Record it given back')) . '</button>' : '') . '
+                </div>
+            </div>' . (($back_cheque_refusal !== '') ? '' : '
+            <dialog class="dialog" id="deposit_back_modal" aria-labelledby="deposit_back_modal_label">
+                    <form class="d-contents" method="post" action="erp_receipt.php">
+                        ' . get_token_field() . pg_form_saved_once_field() . '
+                        <input type="hidden" name="id" value="' . $cash_id . '" />
+                        ' . $send_to_field . '
+                        <input type="hidden" name="erp_action" value="deposit_back" />
+                            <div class="dialog-header">
+                                <h5 class="dialog-title" id="deposit_back_modal_label">' . $back_title . '</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . lang('Close') . '"></button>
+                            </div>
+                            <div class="dialog-body d-flex flex-column gap-5">
+                                <div>
+                                    <label for="back_amount" class="form-label">' . lang('Amount') . '</label>
+                                    <label class="form-control form-adorn form-adorn-end">
+                                        <span class="form-adorn-text" aria-hidden="true">' . h($currency) . '</span>
+                                        <input type="text" name="back_amount" id="back_amount" class="form-ghost text-end" inputmode="decimal" autocomplete="off" maxlength="15" required value="' . h(erp_money_input($deposit['left'], $currency)) . '" />
+                                    </label>
+                                </div>
+                                <div>
+                                    <label for="back_till" class="form-label">' . ($is_collection ? lang('Paid from') : lang('Till it goes into')) . '</label>
+                                    <select name="back_till" id="back_till" class="form-control" required>' . $back_tills . '</select>
+                                </div>
+                                <div>
+                                    <label for="back_date" class="form-label">' . lang('Date') . '</label>
+                                    <input type="text" name="back_date" id="back_date" data-pg-date class="form-control" maxlength="10" autocomplete="off" value="' . h(prepare_form_data_for_output(date('Y-m-d'), 'date', false)) . '" />
+                                    ' . get_date_picker_format() . pg_fields_script() . '
+                                </div>
+                                <div>
+                                    <label for="back_method" class="form-label">' . lang('Payment Method') . '</label>
+                                    <select name="back_method" id="back_method" class="form-control">' . $back_methods . '</select>
+                                </div>
+                                <div>
+                                    <label for="back_description" class="form-label">' . lang('Description') . '</label>
+                                    <input type="text" name="back_description" id="back_description" class="form-control" maxlength="255" autocomplete="off" />
+                                </div>
+                            </div>
+                            <div class="dialog-footer">
+                                <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="dialog">' . lang('Close') . '</button>
+                                <button type="submit" class="pg-button pg-button-fill"><span class="pg-btn-label">' . ($is_collection ? lang('Give back') : lang('Record it given back')) . '</span></button>
+                            </div>
+                    </form>
+            </dialog>');
+}
 
 if (!$readonly && !$no_allocation && ($unallocated > 0)) {
-    $suggestion = erp_settlement_suggest($ledger_id);
+    $suggestion = $is_deposit ? array() : erp_settlement_suggest($ledger_id);
     $open_invoices = erp_open_invoices((int) $receipt['account_id'], 200, $is_collection ? 'sales' : 'purchase');
 
     $output_open_rows = '';
@@ -377,7 +551,7 @@ if (!$readonly && !$no_allocation && ($unallocated > 0)) {
                                     <td><a href="edit_erp_invoice.php?id=' . $invoice_id . '" class="pg-link-body-emphasis">' . h($invoice['full_number']) . '</a></td>
                                     <td class="text-nowrap" data-sort="' . h(str_replace('-', '', (string) $invoice['issue_date'])) . '">' . h(prepare_form_data_for_output($invoice['issue_date'], 'date')) . '</td>
                                     <td class="text-end" data-sort="' . (int) $invoice['open_amount'] . '">' . $money((int) $invoice['open_amount']) . '</td>
-                                    <td class="text-end" style="width:12rem">
+                                    <td class="text-end" style="width:12rem; min-width:7rem">
                                         <input type="text" name="allocate[' . $invoice_id . ']" id="allocate_' . $invoice_id . '" aria-label="' . h(lang(array('string' => 'Allocate to {var:1}', 'vars' => $invoice['full_number']))) . '" class="form-control form-control-sm text-end" inputmode="decimal" autocomplete="off" value="' . (($proposed > 0) ? h(number_format($proposed / 100, 2, '.', '')) : '') . '" />
                                     </td>
                                 </tr>';
@@ -385,17 +559,19 @@ if (!$readonly && !$no_allocation && ($unallocated > 0)) {
 
     if ($output_open_rows !== '') {
         $output_allocate = '
-            <form name="allocate_form" action="erp_receipt.php" method="post">
-                ' . get_token_field() . '
-                <input type="hidden" name="id" value="' . $cash_id . '" />
-                ' . $send_to_field . '
-                <input type="hidden" name="erp_action" value="allocate" />
                 <div class="card my-7">
+                    <form name="allocate_form" action="erp_receipt.php" method="post">
+                    ' . get_token_field() . '
+                    <input type="hidden" name="id" value="' . $cash_id . '" />
+                    ' . $send_to_field . '
+                    <input type="hidden" name="erp_action" value="' . ($is_deposit ? 'deposit_set' : 'allocate') . '" />
                     <h2 class="card-header bg-reset border-0 pg-title-section">
-                        ' . lang('Allocate to open invoices') . '
+                        ' . ($is_deposit ? lang('Set against a document') : lang('Allocate to open invoices')) . '
                     </h2>
                     <div class="card-body">
-                        <div class="form-text mb-3">' . lang('The amounts are suggested oldest first; change them before saving. Nothing is written until you save.') . '</div>
+                        <div class="form-text mb-3">' . ($is_deposit
+                            ? lang('For damage or a last rent: type how much of the deposit pays which invoice. It counts from today; the rest stays held.')
+                            : lang('The amounts are suggested oldest first; change them before saving. Nothing is written until you save.')) . '</div>
                         <div class="table-responsive">
                             <table class="table table-sm align-middle mb-0" id="open_invoices_table" data-pg-sort>
                                 <thead>
@@ -411,11 +587,11 @@ if (!$readonly && !$no_allocation && ($unallocated > 0)) {
                             </table>
                         </div>
                         <div class="text-end mt-5">
-                            <button type="submit" name="submit_allocate" value="Allocate" class="btn btn-solid theme-primary"><i class="bi bi-link-45deg me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Save the allocations') . '</span></button>
+                            <button type="submit" name="submit_allocate" value="Allocate" class="pg-button pg-button-fill"' . ($is_deposit ? ' data-confirm-content="' . h(lang('Set this part of the deposit against the invoice? It is then no longer held to be given back.')) . '"' : '') . '><i class="bi bi-link-45deg" aria-hidden="true"></i><span class="pg-btn-label">' . ($is_deposit ? lang('Set against') : lang('Save the allocations')) . '</span></button>
                         </div>
                     </div>
-                </div>
-            </form>';
+                    </form>
+                </div>';
     } else {
         $output_allocate = '
             <div class="card my-7">
@@ -489,8 +665,8 @@ if ($receipt_cheque !== null) {
                                 <textarea name="reason" id="reason" class="form-control" rows="3" maxlength="200" required></textarea>
                             </div>
                             <div class="dialog-footer">
-                                <button type="button" class="btn btn-solid theme-secondary" data-bs-dismiss="dialog">' . lang('Close') . '</button>
-                                <button type="submit" name="submit_cancel" value="Cancel" class="btn btn-outline theme-warning"><i class="bi bi-arrow-counterclockwise me-3" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Confirm the cancellation') . '</span></button>
+                                <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="dialog">' . lang('Close') . '</button>
+                                <button type="submit" name="submit_cancel" value="Cancel" class="pg-button pg-button-danger"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Confirm the cancellation') . '</span></button>
                             </div>
                     </form>
             </dialog>';
@@ -533,6 +709,7 @@ pg_page_shell([
 
         <!-- The work column: what the money closed and what is left to allocate. -->
         <div class="col-12 lg:col-8 2xl:col-9 order-1">
+            ' . $output_deposit . '
             ' . $output_allocations . '
             ' . $output_allocate . '
             ' . $output_cheque_note . '

@@ -2244,6 +2244,7 @@ CREATE TABLE `erp_account_transactions` (
   `description` varchar(255) NOT NULL DEFAULT '',
   `created_by` int(10) unsigned NOT NULL DEFAULT 0,
   `created_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `held_deposit` tinyint(3) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `idx_statement` (`account_id`,`doc_date`,`id`),
   KEY `idx_document` (`doc_type`,`doc_id`)

@@ -167,7 +167,8 @@ function erp_open_deposits_answer($credit, array $named)
  * @return array  erp_account_open_deposits(), with invoices, those some of it
  *                stands on (erp_over_allocated_invoices()), and refunded,
  *                the refunds whose money still pays this invoice, a paid one
- *                included (erp_refund_elsewhere_notes())
+ *                included (erp_refund_elsewhere_notes()), and held_deposits,
+ *                erp_held_deposit_rows() of the account: they cover nothing
  */
 function erp_open_deposits($invoice)
 {
@@ -185,7 +186,7 @@ function erp_open_deposits($invoice)
 
     // Some of it may stand on another invoice that asks for less after a
     // return, where it can be freed (over_allocated.php).
-    return $held + array('refunded' => $refunded, 'invoices' => erp_over_allocated_invoices((int) ($invoice['account_id'] ?? 0), $currency, $is_sales, $held['total'] - $held['named']));
+    return $held + array('refunded' => $refunded, 'held_deposits' => erp_held_deposit_rows(array((int) ($invoice['account_id'] ?? 0)), (string) $invoice['direction']), 'invoices' => erp_over_allocated_invoices((int) ($invoice['account_id'] ?? 0), $currency, $is_sales, $held['total'] - $held['named']));
 }
 
 /**
@@ -198,6 +199,7 @@ function erp_open_deposits($invoice)
  * opening balance or another entry, and has nothing to allocate.
  *
  * What does not:
+ * - a deposit to be given back (held_deposit.php);
  * - a cancelled receipt or payment;
  * - both movements of a bounced cheque or note, which take no allocation;
  * - fx_diff rows, which square the base value of a document in another
@@ -226,7 +228,7 @@ function erp_account_open_deposits($account_id, $currency, $is_sales)
     $base = erp_base_currency();
     $fx_on = erp_fx_enabled();
 
-    $position = (int) db_value("SELECT COALESCE(SUM(IF(t.direction = 'debit', t.amount, -t.amount)), 0)
+    $position = (int) db_value("SELECT COALESCE(SUM(IF(t.direction = 'debit', 1, -1) * " . erp_held_deposit_free_sql('t') . "), 0)
         FROM erp_account_transactions t
         WHERE t.account_id = '" . $account_id . "'
           AND t.kind <> 'fx_diff'
@@ -265,7 +267,7 @@ function erp_account_open_deposits($account_id, $currency, $is_sales)
                     WHERE r.doc_type = 'cash_rounding' AND r.doc_id = t.doc_id), 0)) AS left_amount
         FROM erp_account_transactions t
         WHERE t.account_id = '" . $account_id . "'
-          AND t.doc_type IN ('collection', 'payment')
+          AND t.doc_type IN ('collection', 'payment')" . erp_held_deposit_ordinary_sql('t') . "
           AND " . erp_open_deposit_currency_sql('t', $currency, $base, $fx_on) . "
           AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions c WHERE c.doc_type = 'cancel' AND c.doc_id = t.doc_id)" . $bounced . "
         HAVING left_amount > 0") as $row) {
@@ -330,6 +332,14 @@ function erp_open_deposits_html(array $held, $invoice, $currency, $can_open = nu
                         </div>
                     </div>' . ($may_free ? erp_refund_elsewhere_form((int) $invoice['account_id'], 'invoice') : '');
     }
+
+    // A deposit to be given back stands in a note of its own.
+    $output_deposit = erp_held_deposit_html((array) ($held['held_deposits'] ?? array()), (string) $invoice['direction'], $can_open);
+    $output_refunded .= ($output_deposit !== '') ? '
+                    <div class="alert theme-secondary d-flex align-items-start gap-3 mt-3 mb-0" id="erp_held_deposit">
+                        <i class="bi bi-safe" aria-hidden="true"></i>
+                        <div class="flex-grow-1 min-w-0">' . $output_deposit . '</div>
+                    </div>' : '';
 
     if ((int) $held['total'] <= 0) {
         return $output_refunded;

@@ -574,6 +574,7 @@
     "You have {var:1} with this account that is not tied to an invoice yet.": "Bu hesapta sizin henüz bir faturaya bağlanmamış {var:1} alacağınız var.",
     "You hear what happened": "Sonucu öğrenirsiniz",
     "You hear what it built": "Neye dönüştüğünü duyarsınız",
+    "You hold a deposit of {var:1} from us. It is to be given back and is not set against your invoices.": "Sizde {var:1} tutarında depozitomuz bulunuyor. Geri verilecektir ve faturalarınıza sayılmaz.",
     "You joined the discussion.": "Tartışmaya katıldınız.",
     "You keep at most {var:1} e-mail drafts; send or delete some first.": "En fazla {var:1} e-posta taslağı tutabilirsiniz; önce bazılarını gönderin ya da silin.",
     "You keep making": "Siz üretmeye devam edersiniz",

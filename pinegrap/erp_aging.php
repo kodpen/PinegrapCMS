@@ -59,6 +59,7 @@ $direction_titles = array(
 );
 
 $output_rows = '';
+$output_deposits = '';
 $base_currency = erp_base_currency();
 
 foreach ($folded['accounts'] as $account) {
@@ -82,6 +83,11 @@ foreach ($folded['accounts'] as $account) {
         if ($code !== $base_currency) {
             $output_unallocated_in .= '<div class="pg-text-meta fg-secondary text-nowrap">' . h(erp_money_out_currency($amount, $code)) . '</div>';
         }
+    }
+
+    // A deposit to be given back is named under the table, in no column.
+    foreach (erp_held_deposit_staff_texts($account['held_deposit_in'], $direction) as $deposit_text) {
+        $output_deposits .= '<li>' . h($account['title'] . ': ' . $deposit_text) . '</li>';
     }
 
     $output_rows .=
@@ -119,6 +125,10 @@ $output_fx_note = erp_fx_enabled()
 // table was lowered by it.
 $output_unallocated_note = ($folded['totals']['unallocated'] > 0)
     ? '<p class="pg-report-frame-note px-7 py-5 mb-0">' . lang('Unallocated is the money on the account that is not matched to a document yet. It is not taken off the total.') . '</p>'
+    : '';
+
+$output_deposit_note = ($output_deposits !== '')
+    ? '<ul class="pg-report-frame-note list-unstyled px-7 py-5 mb-0" id="erp_aging_deposits">' . $output_deposits . '</ul>'
     : '';
 
 $openings = erp_openings_side_total($direction, $as_of);
@@ -198,7 +208,7 @@ pg_page_shell(array(
                     <span class="pg-report-frame-note">' . h(prepare_form_data_for_output($as_of, 'date', false)) . '</span>
                 </div>
                 <div class="pg-report-frame-body">' . $output_table . '</div>
-                ' . erp_on_road_line_html(($is_today && ($direction === 'sales')) ? $folded['totals']['on_road'] : 0) . $output_unallocated_note . $output_openings_note . $output_fx_note . '
+                ' . erp_on_road_line_html(($is_today && ($direction === 'sales')) ? $folded['totals']['on_road'] : 0) . $output_unallocated_note . $output_deposit_note . $output_openings_note . $output_fx_note . '
             </section>
         </div>
     </div>

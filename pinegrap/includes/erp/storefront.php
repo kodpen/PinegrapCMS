@@ -508,7 +508,7 @@ function erp_storefront_balance($position, $base, $fx_on)
  * @param int $account_id
  * @return array  balance (kurus, signed: positive = the customer owes),
  *                currency, overdue (kurus, base currency), overdue_count,
- *                held (erp_held_money())
+ *                held (erp_held_money()), deposits (erp_held_deposit_amounts())
  */
 function erp_storefront_account_figures($account_id)
 {
@@ -547,6 +547,7 @@ function erp_storefront_account_figures($account_id)
         'held' => erp_held_money($account_id, $today, 'sales', array_values(array_filter($open_rows, function ($row) use ($paid_ids) {
             return !isset($paid_ids[(int) $row['id']]);
         }))),
+        'deposits' => erp_held_deposit_amounts($account_id, 'sales', $today),
     );
 }
 

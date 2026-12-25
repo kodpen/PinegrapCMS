@@ -368,6 +368,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_order_item_access_gap();  // 11.0.379
 	upgrade_2026_11_0_order_prices_with_tax();  // 11.0.380
 	upgrade_2026_11_0_returns_choices();        // 11.0.381
+	upgrade_2026_11_0_held_deposit();           // 11.0.382
 
 }
 
@@ -13106,5 +13107,18 @@ function upgrade_2026_11_0_returns_choices() {
 	}
 
 	install_note(lang('Returns: whether customers can ask for a return or cancel an order is now set on Site Settings, E-Commerce, as it was until now. A return can name which personalised pieces come back.'));
+
+}
+
+// 11.0.382 - Money held as a deposit: erp_account_transactions.held_deposit.
+// 0 is ordinary money, as every movement there is reads until somebody marks
+// it; 1 is a receipt or a payment that is to be given back, 2 the movement
+// that closes one (includes/erp/held_deposit.php). Nothing guesses which older
+// receipts were deposits.
+function upgrade_2026_11_0_held_deposit() {
+
+	install_add_column('erp_account_transactions', 'held_deposit', "TINYINT(3) UNSIGNED NOT NULL DEFAULT 0");
+
+	install_note(lang('ERP: a receipt or a payment can be marked as a deposit that is to be given back; it then covers no open invoice.'));
 
 }

@@ -1514,6 +1514,7 @@ function erp_txn_settlements($account_txn_id)
 
 /**
  * How much of a movement has not been tied to an invoice, in its own currency.
+ * Of a deposit it is what is still held (held_deposit.php).
  *
  * @param int $account_txn_id
  * @return int  Kurus, never negative
@@ -1522,7 +1523,8 @@ function erp_txn_unallocated($account_txn_id)
 {
     $account_txn_id = (int) $account_txn_id;
 
-    $amount = (int) db_value("SELECT amount FROM erp_account_transactions WHERE id = '" . $account_txn_id . "' LIMIT 1");
+    $txn = db_item("SELECT * FROM erp_account_transactions WHERE id = '" . $account_txn_id . "' LIMIT 1");
+    $amount = is_array($txn) ? (int) $txn['amount'] - erp_held_deposit_gone($txn) : 0;
     $allocated = (int) db_value("SELECT COALESCE(SUM(amount), 0) FROM erp_settlements WHERE account_txn_id = '" . $account_txn_id . "'");
 
     // What cash was rounded up by is in the till and on no account.
@@ -1736,7 +1738,11 @@ function erp_settlement_amount_refusal($invoice, $txn_id, $amount, $is_payment)
  * receipt has left unallocated. The base figure is taken at the receipt's own
  * rate, as it would have been on the day.
  *
- * @param array $data  invoice_id, account_txn_id, amount (kurus), created_by
+ * A deposit to be given back goes on an invoice only when from_deposit says a
+ * person asked for it (erp_held_deposit_set_against()), and from that day.
+ *
+ * @param array $data  invoice_id, account_txn_id, amount (kurus), created_by,
+ *                     from_deposit
  * @return array ['success' => bool, 'allocated' => int, 'error' => string]
  */
 function erp_settlement_allocate($data)
@@ -1772,6 +1778,8 @@ function erp_settlement_allocate($data)
     // (erp_cheque_allocation_refusal()).
     $cheque = function_exists('erp_cheque_for_cash') ? erp_cheque_for_cash((int) $txn['doc_id']) : null;
     $refusal = function_exists('erp_cheque_allocation_refusal') ? erp_cheque_allocation_refusal($cheque) : '';
+
+    $refusal = ($refusal !== '') ? $refusal : erp_held_deposit_allocation_refusal($txn, !empty($data['from_deposit']));
 
     if ($refusal !== '') {
         return $fail($refusal);
@@ -1852,7 +1860,7 @@ function erp_settlement_allocate($data)
         return $fail($is_payment ? lang('That payment has been cancelled.') : lang('That receipt has been cancelled.'));
     }
 
-    $locked_txn = db_item("SELECT id FROM erp_account_transactions WHERE id = '" . $txn_id . "' LIMIT 1 FOR UPDATE");
+    $locked_txn = db_item("SELECT * FROM erp_account_transactions WHERE id = '" . $txn_id . "' LIMIT 1 FOR UPDATE");
     $invoice = db_item("SELECT id, account_id, direction, doc_type, currency, exchange_rate, full_number, grand_total, grand_total_base, paid_total, status
         FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1 FOR UPDATE");
 
@@ -1861,7 +1869,16 @@ function erp_settlement_allocate($data)
         return $fail(is_array($invoice) ? lang('The receipt could not be found.') : lang('The invoice could not be found.'));
     }
 
-    if (($refusal = erp_settlement_amount_refusal($invoice, $txn_id, $amount, $is_payment)) !== '') {
+    // The mark may have been put on or taken off since it was first asked.
+    if ((($refusal = erp_held_deposit_allocation_refusal($locked_txn, !empty($data['from_deposit']))) !== '')
+        || (($refusal = erp_settlement_amount_refusal($invoice, $txn_id, $amount, $is_payment)) !== '')) {
+        erp_tx_rollback();
+        return $fail($refusal);
+    }
+
+    $day = empty($data['from_deposit']) ? (string) $txn['doc_date'] : erp_held_deposit_allocation_day($txn_id, $invoice_id);
+
+    if (!empty($data['from_deposit']) && (($refusal = erp_lock_refusal($day)) !== '')) {
         erp_tx_rollback();
         return $fail($refusal);
     }
@@ -1872,7 +1889,7 @@ function erp_settlement_allocate($data)
         'account_id' => (int) $txn['account_id'],
         'amount' => $amount,
         'amount_base' => ($currency === $base) ? $amount : erp_home_allocation_read($invoice_id, $amount, (float) $txn['exchange_rate'], $txn_id)['base'],
-        'doc_date' => (string) $txn['doc_date'],
+        'doc_date' => $day,
         'created_by' => $created_by,
     ));
 

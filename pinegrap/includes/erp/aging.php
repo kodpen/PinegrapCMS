@@ -340,7 +340,8 @@ function erp_on_road_line_html($count, $account_id = 0)
  * it: a customer who owes 4,260 and has left 1,000 has a balance of 3,260.
  * It is what the open documents ask for, less where the ledger stands, so
  * money that covers a debt written without a document (an opening balance)
- * is not free, and neither is money that went back or a cheque that bounced.
+ * is not free, and neither is money that went back or a cheque that bounced,
+ * nor a deposit that is to be given back (held_deposit.php).
  *
  * Currencies are kept apart, as a receipt closes only a document in its own
  * currency (erp_settlement_allocate()).
@@ -399,14 +400,15 @@ function erp_aging_unallocated_sql($account_ids, $direction, $as_of)
 {
     $day = escape($as_of);
     $side = ((string) $direction === 'purchase') ? 'debit' : 'credit';
-    $received = "t.direction = '" . $side . "' AND t.kind IN ('collection', 'payment', 'opening')";
+    $ordinary = erp_held_deposit_ordinary_sql('t');
+    $received = "t.direction = '" . $side . "'" . $ordinary . " AND t.kind IN ('collection', 'payment', 'opening')";
 
     return "SELECT t.account_id, t.currency, (t.exchange_rate = 1) AS at_par,
-            SUM(IF(t.direction = 'debit', t.amount, -t.amount)) AS position,
+            SUM(IF(t.direction = 'debit', 1, -1) * " . erp_held_deposit_free_sql('t', $as_of) . ") AS position,
             SUM(IF(" . $received . ", t.amount, 0)) AS money,
             SUM(IF(" . $received . ", t.amount_base, 0)) AS money_base,
-            SUM(IF(t.direction = '" . $side . "', t.amount, 0)) AS side,
-            SUM(IF(t.direction = '" . $side . "', t.amount_base, 0)) AS side_base
+            SUM(IF(t.direction = '" . $side . "'" . $ordinary . ", t.amount, 0)) AS side,
+            SUM(IF(t.direction = '" . $side . "'" . $ordinary . ", t.amount_base, 0)) AS side_base
         FROM erp_account_transactions t
         WHERE t.account_id IN (" . implode(',', array_map('intval', $account_ids)) . ")
           AND t.doc_date <= '" . $day . "'
@@ -504,7 +506,8 @@ function erp_aging_report($direction, $as_of, $account_id = 0)
         }
     }
 
-    return erp_aging_by_account($rows, erp_aging_unallocated($all, $direction, $as_of));
+    return erp_aging_by_account($rows, erp_aging_unallocated($all, $direction, $as_of),
+        erp_held_deposit_sums(erp_held_deposit_rows(array_column($rows, 'account_id'), $direction, erp_aging_as_of($as_of))));
 }
 
 /**
@@ -514,17 +517,20 @@ function erp_aging_report($direction, $as_of, $account_id = 0)
  *
  * @param array $rows         From erp_aging_invoices()
  * @param array $unallocated  From erp_aging_unallocated()
+ * @param array $deposits     From erp_held_deposit_sums(): money to be given
+ *                            back, which covers nothing
  * @return array  ['accounts' => [account_id => [id, title, count, oldest_days,
  *                buckets => [key => kurus], total, unallocated (base currency),
- *                unallocated_in (currency => kurus)]],
- *                'totals' => [buckets, total, count, unallocated, on_road (how many are
+ *                unallocated_in (currency => kurus), held_deposit (base
+ *                currency), held_deposit_in (currency => kurus)]],
+ *                'totals' => [buckets, total, count, unallocated, held_deposit, on_road (how many are
  *                kept from overdue)]]
  */
-function erp_aging_by_account($rows, $unallocated = array())
+function erp_aging_by_account($rows, $unallocated = array(), $deposits = array())
 {
     $empty = array_fill_keys(array_keys(erp_aging_buckets()), 0);
     $accounts = array();
-    $totals = array('buckets' => $empty, 'total' => 0, 'count' => 0, 'unallocated' => 0, 'on_road' => 0);
+    $totals = array('buckets' => $empty, 'total' => 0, 'count' => 0, 'unallocated' => 0, 'held_deposit' => 0, 'on_road' => 0);
 
     foreach ($rows as $row) {
         $account_id = (int) $row['account_id'];
@@ -539,12 +545,20 @@ function erp_aging_by_account($rows, $unallocated = array())
                 'total' => 0,
                 'unallocated' => 0,
                 'unallocated_in' => array(),
+                'held_deposit' => 0,
+                'held_deposit_in' => array(),
             );
 
             foreach (($unallocated[$account_id] ?? array()) as $code => $money) {
                 $accounts[$account_id]['unallocated'] += (int) $money['amount_base'];
                 $accounts[$account_id]['unallocated_in'][$code] = (int) $money['amount'];
                 $totals['unallocated'] += (int) $money['amount_base'];
+            }
+
+            foreach (($deposits[$account_id] ?? array()) as $code => $money) {
+                $accounts[$account_id]['held_deposit'] += (int) $money['amount_base'];
+                $accounts[$account_id]['held_deposit_in'][$code] = (int) $money['amount'];
+                $totals['held_deposit'] += (int) $money['amount_base'];
             }
         }
 
@@ -701,7 +715,7 @@ function erp_aging_csv($folded)
     $profile = erp_export_profile('csv_invoices');
     $buckets = erp_aging_buckets();
 
-    $columns = array_merge(array(lang('Account'), lang('Documents')), array_values($buckets), array(lang('Total'), lang('Unallocated')));
+    $columns = array_merge(array(lang('Account'), lang('Documents')), array_values($buckets), array(lang('Total'), lang('Unallocated'), lang('Deposits held')));
     $rows = array();
 
     foreach ($folded['accounts'] as $account) {
@@ -713,6 +727,7 @@ function erp_aging_csv($folded)
         }
         $row[] = erp_export_amount($account['total'], $profile);
         $row[] = erp_export_amount($account['unallocated'], $profile);
+        $row[] = erp_export_amount($account['held_deposit'], $profile);
         $rows[] = $row;
     }
 
@@ -722,6 +737,7 @@ function erp_aging_csv($folded)
     }
     $row[] = erp_export_amount($folded['totals']['total'], $profile);
     $row[] = erp_export_amount($folded['totals']['unallocated'], $profile);
+    $row[] = erp_export_amount($folded['totals']['held_deposit'], $profile);
     $rows[] = $row;
 
     return array('columns' => $columns, 'rows' => $rows);

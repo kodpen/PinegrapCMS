@@ -879,7 +879,7 @@ function erp_api_routes()
             'handler' => 'erp_api_receipts_list',
             'returns' => array('list' => 'ErpReceipt'),
             'summary' => 'List receipts and payments',
-            'description' => 'Money taken in from customers (direction collection) and paid out to suppliers (direction payment), each with the till it moved through and the invoices it was allocated to. A cancelled receipt stays in the list with cancelled true; the reversal that cancelled it is a till movement of its own and is not a receipt. Cursor paged by id, oldest first.',
+            'description' => 'Money taken in from customers (direction collection) and paid out to suppliers (direction payment), each with the till it moved through and the invoices it was allocated to. A cancelled receipt stays in the list with cancelled true; the reversal that cancelled it is a till movement of its own and is not a receipt. held_deposit marks money that is to be given back: deposit_left is what is still held, unallocated is 0, and /allocate refuses it. Cursor paged by id, oldest first.',
             'params' => array_merge(array(
                 array('name' => 'account_id', 'in' => 'query', 'type' => 'int', 'min' => 1),
                 array('name' => 'cash_account_id', 'in' => 'query', 'type' => 'int', 'min' => 1, 'description' => 'The till or bank account, see /erp/cash-accounts.'),
@@ -926,6 +926,7 @@ function erp_api_routes()
                 array('name' => 'payment_method', 'in' => 'body', 'type' => 'enum', 'values' => array('cash', 'transfer', 'card', 'cheque', 'other'), 'description' => 'transfer when left out.'),
                 array('name' => 'description', 'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'What the bank line or the report said. Shows on the statement.'),
                 array('name' => 'invoice_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'The invoice to close with this money.'),
+                array('name' => 'held_deposit', 'in' => 'body', 'type' => 'bool', 'description' => 'true for a deposit that is to be given back: it covers no invoice, so invoice_id is refused with it. It is given back or set against an invoice in the panel.'),
                 array('name' => 'currency', 'in' => 'body', 'type' => 'string', 'max_length' => 3, 'description' => 'The till currency, with exchange_rate against the store currency. With foreign currency switched off only the currency of the invoice named by invoice_id is taken; left out, the money is in that currency.'),
                 array('name' => 'exchange_rate', 'in' => 'body', 'type' => 'decimal', 'min' => 0, 'description' => 'Store currency per one unit of currency. Required when currency is not the store currency; with foreign currency switched off the rate of the invoice is used when left out.'),
             ),

@@ -17,6 +17,7 @@ description: Money an ERP account holds that no document has taken: how it is me
 - An opening debt is covered first, so money for it is not free. Money given back, a cancelled receipt and a bounced cheque cancel out in the ledger. Exchange differences (`fx_diff`) are left out.
 - The credit of a return on a paid invoice and an opening credit count, though no receipt stands for them: that customer owes nothing.
 - On a supplier it is what the firm has paid ahead.
+- A receipt marked "Deposit, to be given back" is left out of both, so it stops no reminder (`erp-held-deposit.md`).
 
 ## Why are currencies kept apart?
 - A receipt closes only a document in its own currency (`erp_settlement_allocate()`), so 300 EUR stops no reminder for 200 GBP.
@@ -29,4 +30,4 @@ description: Money an ERP account holds that no document has taken: how it is me
 
 Tests: `tests/erp_money_on_account_test.php`, `tests/erp_overdue_money_held_test.php`.
 
-Related: docs/memory/erp/erp-overdue-reminders.md, docs/memory/erp/erp-aging-and-due-date.md, docs/memory/erp/erp-open-deposit-note.md
+Related: docs/memory/erp/erp-overdue-reminders.md, docs/memory/erp/erp-aging-and-due-date.md, docs/memory/erp/erp-open-deposit-note.md, docs/memory/erp/erp-held-deposit.md

@@ -982,6 +982,7 @@ function erp_cheque_step($id, $step, $options, $user_id)
             // A cheque keeps the dates written on it and its steps.
             'allow_future_date' => true,
             'allow_inactive_till' => true,
+            'closes_deposit' => is_array($opened) && (erp_held_deposit_state($opened)['mark'] === 1),
         ));
 
         if (empty($posted['success'])) {

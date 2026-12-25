@@ -1641,6 +1641,7 @@
     "Money received": "Tahsilat alındı",
     "Money refunded": "Ücret iade edildi",
     "Money stays local": "Para yerelde kalır",
+    "Money taken for an order pays that order's invoice; it is not held as a deposit.": "Bir sipariş için alınan para o siparişin faturasını öder; depozito olarak tutulmaz.",
     "Money the account holds that no invoice has taken (a sentence)": "Hesapta duran ve hiçbir faturaya tahsis edilmemiş para (cümle)",
     "Mongolia": "Moğolistan",
     "Mongolian Tugrik": "Moğolistan Tugriki",

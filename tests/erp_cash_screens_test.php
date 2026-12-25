@@ -83,7 +83,7 @@ function test_erp_cash_receipt_invoice_list_follows_the_account()
 
 	pg_assert_true(strpos($source, 'LIMIT 200") ') === false && strpos($source, ">= 200") !== false, 'the 200 cap is per account');
 	pg_assert_true(strpos($source, 'id="erp_receipt_invoice_accounts"') !== false, 'the invoice owners reach the page script');
-	pg_assert_true(strpos($source, 'window.jQuery(document).on("change", "#account_id", filter);') !== false, 'the list is filtered when the account changes');
+	pg_assert_true(strpos($source, 'window.jQuery(document).on("change", "#account_id, #held_deposit", filter);') !== false, 'the list is filtered when the account changes');
 }
 
 function test_erp_cash_screen_wording()

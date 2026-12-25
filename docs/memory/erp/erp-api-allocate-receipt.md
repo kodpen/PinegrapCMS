@@ -25,7 +25,7 @@ description: The Site API and MCP put a receipt's open money on invoices, take a
 - The figure that can be freed now. It is `over_allocated`, less the part standing on a receipt of the closed period; any other amount is refused and the refusal names the figure, as the screen's question carries the one it showed.
 
 ## What is refused?
-- A draft, a return, another account's invoice, another currency, a closed invoice, a cancelled receipt, a bounced cheque, more than is open on either side: the screen's sentences.
+- A draft, a return, another account's invoice, another currency, a closed invoice, a cancelled receipt, a bounced cheque, a deposit to be given back (`erp-held-deposit.md`), more than is open on either side: the screen's sentences.
 - Unallocate and free: a receipt dated in the closed period (422 `period_locked`). Allocating one is not refused, as on the screen: its money may pay an invoice of the open period.
 - A gift card's allocation stands on no receipt, so no route reaches it; it goes with its invoice.
 

@@ -238,6 +238,9 @@ function erp_held_money_paid_credits($docs, $orders, $as_of)
 /**
  * erp_held_money_days() of one account up to a day.
  *
+ * A deposit to be given back (held_deposit.php) covers no day: its own row is
+ * left out, and what was set against an invoice counts from that day on.
+ *
  * An invoice or a return cancelled later is left out until the day it was
  * cancelled, as erp_aging_unallocated_sql() does: its entry is counted from
  * the day of its reversal, where the two come to nothing. A cancelled receipt
@@ -261,6 +264,12 @@ function erp_held_money_history($account_id, $as_of)
                     WHERE t.doc_type IN ('collection', 'payment') AND q.account_id = t.account_id AND q.status = 'bounced' AND q.open_cash_id = t.doc_id), t.doc_date)"
         : 't.doc_date';
 
+    $set_against = erp_held_deposit_ready()
+        ? " UNION ALL SELECT s.doc_date, t.currency, (t.exchange_rate = 1), IF(t.direction = 'debit', s.amount, -s.amount)
+            FROM erp_settlements s INNER JOIN erp_account_transactions t ON t.id = s.account_txn_id
+            WHERE t.account_id = '" . $account_id . "' AND t.held_deposit > 0"
+        : '';
+
     $moves = (array) db_items("SELECT m.day, m.currency, m.at_par, SUM(m.position) AS position FROM (
             SELECT GREATEST(t.doc_date, " . $bounced . ", COALESCE((SELECT MAX(x.doc_date) FROM erp_cash_transactions x
                     WHERE t.doc_type IN ('collection', 'payment', 'cash_rounding') AND x.doc_type = 'cancel' AND x.doc_id = t.doc_id), t.doc_date), COALESCE((SELECT MAX(c.doc_date) FROM erp_account_transactions c
@@ -269,7 +278,7 @@ function erp_held_money_history($account_id, $as_of)
                       AND c.direction <> t.direction AND c.amount = t.amount), t.doc_date)) AS day,
                 t.currency, (t.exchange_rate = 1) AS at_par, IF(t.direction = 'debit', t.amount, -t.amount) AS position
             FROM erp_account_transactions t
-            WHERE t.account_id = '" . $account_id . "' AND t.doc_date <= '" . $day . "' AND t.kind <> 'fx_diff') m
+            WHERE t.account_id = '" . $account_id . "' AND t.doc_date <= '" . $day . "' AND t.kind <> 'fx_diff'" . erp_held_deposit_ordinary_sql('t') . $set_against . ") m
         WHERE m.day <= '" . $day . "'
         GROUP BY m.day, m.currency, m.at_par");
 

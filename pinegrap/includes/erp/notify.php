@@ -319,7 +319,8 @@ function erp_overdue_notify_threshold($account_days)
  *
  * Each row is what erp_aging_invoices() returns, plus 'threshold', the
  * stamps, and the account's customer-mail choice, address, phone and its
- * contact's mobile number, and what erp_overdue_notify_sort() adds.
+ * contact's mobile number, held_deposits (erp_held_deposit_amounts(): they cover
+ * no document), and what erp_overdue_notify_sort() adds.
  *
  * @param int $now
  * @param int $account_id  one account's documents only; 0 = every account
@@ -378,8 +379,12 @@ function erp_overdue_notify_candidates($now = 0, $account_id = 0)
     }
 
     $second_after = erp_overdue_second_notice_days();
+    $deposits = erp_held_deposit_sums(erp_held_deposit_rows($account_ids, 'sales', $today));
 
     foreach ($rows as $row) {
+        $row['held_deposits'] = array_map(function ($sum) {
+            return $sum['amount'];
+        }, $deposits[(int) $row['account_id']] ?? array());
         $account = isset($accounts[(int) $row['account_id']]) ? $accounts[(int) $row['account_id']] : array();
         $stamp = isset($stamps[(int) $row['id']]) ? $stamps[(int) $row['id']] : array();
 
@@ -727,6 +732,17 @@ function erp_overdue_notify_digest_html($new, $second, $known, $customers = 0, $
         <p style="' . $paragraph . ' margin: 0 0 4px 0;">' . h(lang(array('string' => '{var:1}: {var:2} on the account is matched to no document.', 'vars' => array($account['title'], implode(', ', $amounts))))) . '</p>';
     }
 
+    // A deposit is no reason to leave a reminder out; it is named beside it.
+    $told = array();
+
+    foreach (array_merge($new, $second, $covered) as $row) {
+        if (!empty($row['held_deposits']) && !isset($told[(int) $row['account_id']])) {
+            $told[(int) $row['account_id']] = true;
+            $output_money .= '
+        <p style="' . $paragraph . ' margin: 0 0 4px 0;">' . h($row['title'] . ': ' . implode(' ', erp_held_deposit_staff_texts($row['held_deposits']))) . '</p>';
+        }
+    }
+
     $output_customers = '';
 
     if ((int) $customers > 0) {
@@ -796,6 +812,13 @@ function erp_overdue_customer_mail_html($account_title, $rows, $has_second)
         <p style="' . $paragraph . '">' . h(lang(array(
             'string' => 'Your account holds {var:1} that is not yet matched to a document. Set against the oldest document first, it leaves {var:2} to pay on the documents above.',
             'vars'   => array(erp_money_out_currency($line['held'], $line['currency'], false), erp_money_out_currency($line['left'], $line['currency'], false))))) . '</p>';
+    }
+
+    $first = reset($rows);
+
+    foreach (erp_held_deposit_texts(is_array($first) ? (array) ($first['held_deposits'] ?? array()) : array()) as $text) {
+        $output_money .= '
+        <p style="' . $paragraph . '">' . h($text) . '</p>';
     }
 
     $output_second = '';

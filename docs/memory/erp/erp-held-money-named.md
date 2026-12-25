@@ -7,6 +7,7 @@ description: Money an ERP account holds that no invoice has taken, named to the 
 - My Invoices and the reconciliation letter: per currency the amount held, what the open invoices of that currency come to and what is left after it, then once "Please let us know what this money is for." The open invoices and their sums stay as they are; nothing is allocated by itself.
 - The invoice's e-mail says it under Amount due, by hand and automatic (`erp_mail_invoice_held()`, #20195): only money in the invoice's currency, not on the invoice of a paid order, a paid invoice or a return. Before, a customer who had paid a deposit was asked for the whole sum.
 - Before, My Invoices and the letter asked for the open invoices, and the late fee ran on, though the money was there.
+- A deposit that is to be given back is no such money: it is named in a sentence of its own and lowers no fee (`erp-held-deposit.md`).
 - Only while something is open; money in a currency no open invoice has is named with that reason. Currencies are never added together.
 - What counts is `erp_aging_unallocated()` alone (`erp-money-on-account.md`), so a deposit for an order not invoiced yet counts too, and a refund given as store credit does not.
 - Code: `includes/erp/held_money.php`: `erp_held_money()` the figures, `erp_held_money_texts()` the words (a supplier's letter: "We have paid you ...").

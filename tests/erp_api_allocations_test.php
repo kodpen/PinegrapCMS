@@ -134,6 +134,7 @@ function db_item($sql)
 	if (preg_match("/FROM erp_settlements s.*s\.invoice_id = '(\d+)'/s", $sql, $m)) {
 		return held($m[1]) ? array('id' => 500 + $m[1], 'amount' => held($m[1]), 'doc_date' => $l['receipt']['doc_date'], 'status' => $l['invoices'][(int) $m[1]]['status']) : null;
 	}
+	if (strpos($sql, 'SELECT * FROM erp_account_transactions') === 0) { return array('id' => 70) + $l['receipt']; }
 	throw new Exception('unexpected db_item: ' . $sql);
 }
 
@@ -162,6 +163,9 @@ function db_items($sql)
 	}
 	throw new Exception('unexpected db_items: ' . $sql);
 }
+
+// The deposit's mark is not in this schema.
+function erp_overdue_column_exists($table, $column) { return false; }
 
 // What the writes leave behind, without their own locks and events.
 function put($invoice_id, $amount)
@@ -202,7 +206,7 @@ function erp_over_allocated_free($invoice_id, $seen, $by, $txn_id)
 }
 
 // The real checks: only the functions stubbed above are left out.
-foreach (array('settlement.php', 'cash.php', 'over_allocated.php', 'api_resources.php') as $name) {
+foreach (array('held_deposit.php', 'settlement.php', 'cash.php', 'over_allocated.php', 'api_resources.php') as $name) {
 	$code = (string) file_get_contents($pg_dir . '/includes/erp/' . $name);
 	$code = preg_replace_callback('/^function (\w+)\(/m', function ($m) {
 		return 'function ' . (function_exists($m[1]) ? 'real_' : '') . $m[1] . '(';
