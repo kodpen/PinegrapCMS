@@ -1736,12 +1736,12 @@ table { width: 100%; border-collapse: collapse; margin: .5rem 0 1rem; }
 th, td { padding: .35rem .5rem; border-bottom: 1px solid #dee2e6; vertical-align: top; }
 th { font-weight: 600; }
 .pg-legal-empty, .pg-legal-note { padding: 1rem; border: 1px solid #dee2e6; border-radius: .375rem; }
-.pg-legal-note { margin-top: 2rem; color: #495057; }
+.pg-legal-note { margin-top: 2rem; color: #495057; overflow-wrap: anywhere; }
 @media print { body { padding: 0; } }
 </style>
 </head>
 <body>
-<main dir="auto">' . $body . ((trim((string) $note) !== '') ? '<p class="pg-legal-note">' . h((string) $note) . '</p>' : '') . '</main>
+<main dir="auto">' . $body . ((trim((string) $note) !== '') ? '<p class="pg-legal-note">' . nl2br(h((string) $note)) . '</p>' : '') . '</main>
 </body>
 </html>';
 }
@@ -1801,6 +1801,32 @@ function pg_legal_document_acceptance_note(array $row)
     }
 
     return lang(array('string' => 'Accepted by the customer on {var:1}.', 'vars' => array(pg_legal_document_time_text($accepted))));
+}
+
+/**
+ * The acceptance note as the store's staff read it: with the address and the
+ * browser the document was accepted from, which is what the shop shows when a
+ * buyer says they never ordered. The buyer's own page and e-mail carry the
+ * note alone.
+ *
+ * @param array $row  order_documents row
+ * @return string
+ */
+function pg_legal_document_acceptance_proof(array $row)
+{
+    $parts = array(pg_legal_document_acceptance_note($row));
+
+    if ((int) ($row['accepted_at'] ?? 0) > 0) {
+        foreach (array('ip' => lang('IP Address'), 'user_agent' => lang('Browser')) as $name => $label) {
+            $value = trim((string) ($row[$name] ?? ''));
+
+            if ($value !== '') {
+                $parts[] = $label . ': ' . $value;
+            }
+        }
+    }
+
+    return implode("\n", $parts);
 }
 
 /**
@@ -2076,7 +2102,7 @@ function pg_legal_documents_panel_card($order_id)
 
         $rows .= '<div class="row">
                         <span class="col fg-secondary"><a class="pg-link-secondary" href="' . h(pg_legal_document_copy_url($order_id, $type)) . '" target="_blank" rel="noopener">' . h($types[$type]) . '</a>:</span>
-                        <span class="col text-end" title="' . h((string) $row['ip']) . '">' . $status . '</span>
+                        <span class="col text-end">' . $status . ((($accepted > 0) && (trim((string) $row['ip']) !== '')) ? '<span class="d-block small fg-secondary">' . h((string) $row['ip']) . '</span>' : '') . '</span>
                     </div>';
     }
 
