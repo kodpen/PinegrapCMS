@@ -36,4 +36,4 @@ description: Order view timeline events/sources, readonly form/gift-card blocks,
 ## Which status badge classes are used?
 - `_pg_order_status_stage()` reduces status to 6 stages (complete / pending / shipped / cancelled / refunded / default), token `__order_status_stage`; the status badge part draws one badge per stage, its classes from cfg `status_class_<stage>` or `_pg_order_status_badge_class()`'s defaults when the part is made ([[widget-default-parts]]). JS twin `SD_OV_STATUS_CLASS_DEFAULTS`: update in lockstep.
 
-Related: docs/memory/commerce/order-cancellation-flow.md, docs/memory/commerce/order-invoice-print.md
+Related: `order-cancellation-flow.md`, `order-invoice-print.md`
