@@ -70,7 +70,7 @@ function api_order_present($row, $items = null, $shipments = null) {
 			'member_id'  => isset($row['member_id']) ? $row['member_id'] : null,
 			'first_name' => $row['billing_first_name'],
 			'last_name'  => $row['billing_last_name'],
-			'email'      => $row['billing_email_address'],
+			'email'      => pg_privacy_shown_address($row['billing_email_address'], 'api'),
 			'company'    => $row['billing_company'],
 			'phone'      => $row['billing_phone_number']
 		),
