@@ -127,6 +127,7 @@
 - erp-fx-square-home-account.md: An ERP account kept in the home currency whose EUR (or other foreign) movements come to zero: what the rates left is written as an exchange difference, each currency on its own [decision: here]
 - erp-goods-bought-in-parts-hunt.md: Goods bought from a supplier that arrive in parts, from the order to the profit report (bug hunt, 2026-12-24, PR #19447): how it is entered, what was fixed, read clean, left
 - erp-held-money-named.md: Money an ERP account holds that no invoice has taken, named to the customer on My Invoices, in the invoice's e-mail and in the reconciliation letter, and set against the late payment fee
+- erp-home-figures-whole-units.md: The home-currency figures of an ERP document in a foreign currency count in the home currency's smallest unit: total first, VAT per rate, net the rest; which step an older document keeps [decision: here]
 - erp-import-vat-report-hunt.md: The bug hunt of the ERP Import Accounts screen and the VAT report (2026-12-17): files read, what it fixed, what read clean, what was left
 - erp-input-keyboards.md: Phone keyboards of ERP boxes: liveform's opt-in autocapitalize, the till IBAN, the expense VKN/TCKN, the send-by-e-mail recipient list and the account card's e-mail, phone and postcode
 - erp-internal-waybill.md: Internal ERP waybill (irsaliye; no driver sends e-Irsaliye): files, series, one open waybill per address of an order, derived invoiced state, editor reuse, units and templates. [decision: decisions-made-schema-83.md]

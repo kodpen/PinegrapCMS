@@ -127,6 +127,9 @@
 
                 <?php endif ?>
 
+                <?php // What the product is, such as the models it fits (do not remove). ?>
+                <?=$qualities ?>
+
                 <?php
                     // If there are products that are allowed to be added to the cart,
                     // then output recipient & quantity rows, buttons, and close form.

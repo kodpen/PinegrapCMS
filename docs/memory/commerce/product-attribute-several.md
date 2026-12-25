@@ -34,4 +34,4 @@ module: product_attribute_several
 ## Test?
 - `tests/product_attribute_several_test.php`.
 
-Related: docs/memory/commerce/products-variant-model.md, docs/memory/commerce/variant-set-axis-change.md
+Related: docs/memory/commerce/product-attribute-several-on-product.md, docs/memory/commerce/products-variant-model.md, docs/memory/commerce/variant-set-axis-change.md

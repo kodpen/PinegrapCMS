@@ -699,7 +699,7 @@ function erp_order_refund_dialog($source, $order_id, $refunded_cents, $remaining
                                     if (marks.decimals === 0 && kurus % 100 === 0) {
                                         return whole + marks.suffix;
                                     }
-                                    return whole + separators.decimal + parts[1] + marks.suffix;
+                                    return whole + separators.decimal + parts[1] + (marks.decimals === 3 ? "0" : "") + marks.suffix;
                                 };
                                 var line = function (id, count) {
                                     var list = prices[id] || {};

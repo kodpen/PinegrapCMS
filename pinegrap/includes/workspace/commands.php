@@ -4752,7 +4752,9 @@ function ws_command_plan($viewer, $text)
  * currency sign or code beside it ignored. The last separator is the decimal
  * point when one or two digits follow it; a separator followed by three
  * digits groups thousands. The preview shows the amount back before anything
- * is written, so a misread is seen.
+ * is written, so a misread is seen. In a shop whose currency is counted in
+ * thousandths, three digits after the mark are read as the panel's boxes
+ * read them (pg_amount_typed_figure()), and the third must be 0.
  *
  * @param string $text
  * @return int|null minor units, or null when the text is not an amount
@@ -4764,6 +4766,15 @@ function ws_command_parse_amount($text)
 
     if (!preg_match('/^[0-9][0-9.,]*$/', $text) || preg_match('/[.,][.,]|[.,]$/', $text)) {
         return null;
+    }
+
+    if (preg_match('/[.,][0-9]{3}$/', $text) && pg_currency_thousandths(pg_shop_currency_code())
+        && (strpos(pg_amount_typed_figure($text), '.') !== false)) {
+        if (substr($text, -1) !== '0') {
+            return null;
+        }
+
+        $text = substr($text, 0, -1);
     }
 
     $whole = $text;
@@ -4902,7 +4913,9 @@ function ws_command_record_change($viewer, $channel, $command, $text, $options)
         $value = ws_command_parse_amount($value_text);
 
         if ($value === null) {
-            return $error(lang('Write the new price after the product, like 149,90.'));
+            $limit = pg_money_thousandth_refusal((string) $field[2], $value_text, pg_shop_currency_code());
+
+            return $error(($limit !== '') ? $limit : lang('Write the new price after the product, like 149,90.'));
         }
     }
 

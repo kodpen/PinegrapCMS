@@ -376,7 +376,7 @@ function pg_shipping_method_quick_change($method, $field, $value, array $ready)
                 return $refuse(lang(array('string' => '{var:1} is too large.', 'vars' => array($label))));
             }
 
-            $refusal = pg_money_fraction_refusal($label, $cents, pg_shop_currency_code(), $method[$field] ?? null);
+            $refusal = pg_money_fraction_refusal($label, $cents, pg_shop_currency_code(), $method[$field] ?? null, $value);
 
             if ($refusal !== '') {
                 return $refuse($refusal);

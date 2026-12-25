@@ -3618,6 +3618,7 @@
     "only show Menu Item if Visitor has access to view Page": "Yalnızca ziyaretçi sayfayı görebiliyorsa menü öğesini göster",
     "only the tax that is taken back": "yalnız indirilebilen vergi",
     "only used if offer action adds a product": "yalnızca teklif eylemi bir ürün eklerse kullanılır",
+    "only when tracked": "yalnızca takipli",
     "only where {var:1} is empty": "yalnız {var:1} boş olanlar",
     "only_empty names a text field the records must have empty.": "only_empty kayıtlarda boş olması gereken bir metin alanını adlandırır.",
     "op must be set or adjust.": "op değeri set veya adjust olmalıdır.",
