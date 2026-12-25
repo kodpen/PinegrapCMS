@@ -1177,6 +1177,7 @@ function api_openapi_objects()
         'StoreCreditCard'   => 'api_store_credit_card_schema',
         'User'              => 'api_user_schema',
         'UserCreated'       => 'api_user_created_schema',
+        'UserUpdated'       => 'api_user_updated_schema',
         'UserPermissions'   => 'api_user_permissions_schema',
         'UserTwoStep'       => 'api_user_two_step_schema',
         'ProductMarketplace' => 'api_product_marketplace_schema',
