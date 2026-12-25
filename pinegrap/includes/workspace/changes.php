@@ -2599,14 +2599,15 @@ function ws_change_person($user_id)
     static $cache = array();
 
     $user_id = (int) $user_id;
+    $key = ws_person_key($user_id);
 
-    if (!isset($cache[$user_id])) {
+    if (!isset($cache[$key])) {
         $row = db_item("SELECT user_role, user_username, user_delete_pages, user_publish_calendar_events FROM user WHERE user_id = '" . $user_id . "'");
         $yes = function ($value) {
             return in_array($value, array(1, '1', 'yes', true), true);
         };
 
-        $cache[$user_id] = array(
+        $cache[$key] = array(
             'role'           => is_array($row) ? (int) $row['user_role'] : 3,
             'username'       => is_array($row) ? (string) $row['user_username'] : '',
             'delete_pages'   => is_array($row) && $yes($row['user_delete_pages']),
@@ -2614,7 +2615,7 @@ function ws_change_person($user_id)
         );
     }
 
-    return $cache[$user_id];
+    return $cache[$key];
 }
 
 /**

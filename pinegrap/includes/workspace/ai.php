@@ -830,6 +830,28 @@ function ws_ai_ready($fresh = false)
 }
 
 /**
+ * Whether the assistant that runs was switched off, or left without its
+ * application or key, since the run began: read anew. Its requests wait, as
+ * those not begun do (ws_ai_kick(), ws_model_kick()).
+ *
+ * @return bool
+ */
+function ws_ai_switched_off()
+{
+    $running = function_exists('ws_model_running') ? ws_model_running() : null;
+
+    if ($running) {
+        $agent = ws_model_agent_row((int) $running['id']);
+
+        return !$agent || (ws_model_agent_missing($agent) !== '');
+    }
+
+    ws_ai_config(true);
+
+    return !ws_ai_ready(true);
+}
+
+/**
  * May Pinegrap AI be asked in this channel? A manager's choice when there is
  * one, otherwise public channels yes and private ones no: what is said in a
  * private channel leaves the site only when its people want it to.
@@ -1456,6 +1478,12 @@ function ws_ai_kick($budget = WS_AI_BUDGET)
             $status = 'held';
             break;
         }
+
+        // Switched off meanwhile: no further step, as above.
+        if (ws_ai_switched_off()) {
+            $status = 'idle';
+            break;
+        }
     } while (((time() - $started) < $budget) && (++$guard < 20));
 
     db_value("SELECT RELEASE_LOCK(CONCAT('pg_ws_ai_run_', MD5(DATABASE())))");
@@ -1624,13 +1652,11 @@ function ws_ai_step($row)
         return 'done';
     }
 
-    // Asked again before every call: a run stops working for somebody who
-    // can no longer open the place they asked in.
+    // Asked anew before every call of the model and of a tool: a run stops
+    // working for somebody who can no longer open the place they asked in.
     require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
-    $place = ws_request_place($row);
 
-    if (!$place['ok']) {
-        ws_ai_finish_fail($row, $place['reason']);
+    if (ws_request_step_ends($row)) {
         return 'done';
     }
 
@@ -1707,6 +1733,18 @@ function ws_ai_step($row)
     ), ws_ai_call_timeout());
 
     $problem = ws_ai_response_problem($response);
+
+    // The model may have written for a minute: asked anew before anything it
+    // asked for is read, made or written, and before it is called again.
+    if (ws_request_step_ends($row)) {
+        return 'done';
+    }
+
+    // Switched off meanwhile: the request waits as one not begun does, and
+    // the model is asked again once the assistant is back.
+    if (in_array($problem, array('', 'format'), true) && ws_ai_switched_off()) {
+        return 'step';
+    }
 
     // A tool call the model server could not read. Asked again with the same
     // conversation, the model tends to go wrong the same way: it answers in
@@ -1838,8 +1876,14 @@ function ws_ai_step($row)
     // change or a drawing that is not there.
     $held = false;
 
-    foreach ($kept as $call) {
+    foreach ($kept as $index => $call) {
         $name = $call['function']['name'];
+
+        // The call before may have taken long (a drawing, a photo search, a
+        // file read): each reads on a fresh answer.
+        if (($index > 0) && ws_request_step_ends($row)) {
+            return 'done';
+        }
 
         if (!$call['valid']) {
             $state['messages'][] = ws_ai_tool_message($call['id'], null, 'The arguments were not valid JSON. Call the tool again with valid JSON.');
@@ -1893,6 +1937,10 @@ function ws_ai_step($row)
                 $ran = array();
 
                 foreach ($inside as $written) {
+                    if ($ran && ws_request_step_ends($row)) {
+                        return 'done';
+                    }
+
                     $ran[] = array('tool' => $written['name'], 'result' => ws_ai_permission_tool_run($row, $state, $written['name'], $written['args']));
                 }
 
@@ -2353,6 +2401,12 @@ function ws_ai_final($row, $state, $model)
     ), ws_ai_call_timeout());
 
     $problem = ws_ai_response_problem($response);
+
+    // Switched off while the model wrote (ws_ai_step()); the person and the
+    // place are asked anew by ws_ai_deliver().
+    if (in_array($problem, array('', 'format'), true) && ws_ai_switched_off()) {
+        return 'step';
+    }
 
     if ($problem === 'format') {
         ws_ai_finish_fail($row, ws_ai_loop_sentence('unfinished'));

@@ -69,19 +69,22 @@ function api_calendar_ids_visible($owner = null) {
 
 	$id = (int)$owner['id'];
 
-	if (!isset($ids[$id])) {
+	// Read anew once the person is asked again (ws_person_ask_again()).
+	$key = $id . '.' . (int)($GLOBALS['ws_person_rounds'][$id] ?? 0);
 
-		$ids[$id] = array();
+	if (!isset($ids[$key])) {
+
+		$ids[$key] = array();
 
 		foreach (api_rows("SELECT calendar_id FROM users_calendars_xref WHERE user_id = '" . $id . "'") as $row) {
 
-			$ids[$id][] = (int)$row['calendar_id'];
+			$ids[$key][] = (int)$row['calendar_id'];
 
 		}
 
 	}
 
-	return $ids[$id];
+	return $ids[$key];
 
 }
 
