@@ -3017,6 +3017,7 @@
     "A product was changed": "Un produit a été modifié",
     "A product was deleted, or moved to the Recycle Bin (recycled: true)": "Un produit a été supprimé, ou mis à la corbeille (recycled: true)",
     "A product whose order the visitor pays when sending the form. The record is kept as unpaid until the payment arrives.": "Un produit dont le visiteur paie la commande en envoyant le formulaire. L’enregistrement reste impayé jusqu’à l’arrivée du paiement.",
+    "A product whose own price is 0, a sample for example, can then be shipped with no paid product beside it. The delivery method's price still applies. What an offer gives free still needs a paid product.": "Un produit dont le propre prix est 0, un échantillon par exemple, peut alors être expédié sans produit payant à ses côtés. Le prix du mode de livraison s’applique toujours. Ce qu’une offre donne gratuitement nécessite toujours un produit payant.",
     "A product whose price the change would take to zero or below is left alone.": "Un produit dont le changement ramènerait le prix à zéro ou moins est laissé tel quel.",
     "A product with the name {var:1} already exists (id {var:2}).": "Un produit nommé {var:1} existe déjà (id {var:2}).",
     "A product's picture, name, price and a button to its page, written in by hand.": "L’image, le nom et le prix d’un produit et un bouton vers sa page, écrits à la main.",

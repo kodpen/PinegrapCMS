@@ -336,12 +336,14 @@ function pg_payment_paytr_oid_valid($oid)
 
 /**
  * The basket PayTR shows: [name, unit price as decimal text, quantity] per
- * order line with a price, base64 of the JSON.
+ * order line with a price, base64 of the JSON. Where no line has one, what is
+ * charged is the delivery, the basket's only row.
  *
- * @param array $lines order lines as submit_order.php reads them
+ * @param array $lines  order lines as submit_order.php reads them
+ * @param int   $amount hundredths: what is charged
  * @return string
  */
-function pg_payment_paytr_basket($lines)
+function pg_payment_paytr_basket($lines, $amount = 0)
 {
     $items = array();
 
@@ -360,6 +362,10 @@ function pg_payment_paytr_basket($lines)
         }
 
         $items[] = array(($name !== '') ? $name : '-', pg_payment_decimal($price), $quantity);
+    }
+
+    if (empty($items) && ((int) $amount > 0)) {
+        $items[] = array(lang('Shipping'), pg_payment_decimal((int) $amount), 1);
     }
 
     return base64_encode((string) json_encode($items));
@@ -481,7 +487,7 @@ function pg_payment_paytr_token_fields($order, $amount, $payment, $settings, $oi
         'merchant_oid'      => $oid,
         'email'             => $value('billing_email_address'),
         'payment_amount'    => pg_payment_paytr_amount($amount),
-        'user_basket'       => pg_payment_paytr_basket(is_array($payment) && isset($payment['lines']) ? $payment['lines'] : array()),
+        'user_basket'       => pg_payment_paytr_basket(is_array($payment) && isset($payment['lines']) ? $payment['lines'] : array(), $amount),
         // A single payment unless the store allows instalments; the token
         // hash covers both fields.
         'no_installment'    => ($installments > 0) ? '0' : '1',

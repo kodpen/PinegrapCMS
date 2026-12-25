@@ -91,6 +91,19 @@ if (pg_schema_has('config_text')) {
     );
 }
 
+// Free products ordered on their own (pg_free_products_alone_on()): a
+// config_text row, drawn and saved the same way.
+$free_products_alone_row = pg_schema_has('config_text')
+    ? pg_commerce_settings_switch(
+        'ecommerce_free_products_alone',
+        pg_free_products_alone_on(),
+        lang('Free products can be ordered on their own'),
+        lang('A product whose own price is 0, a sample for example, can then be shipped with no paid product beside it. The delivery method\'s price still applies. What an offer gives free still needs a paid product.'),
+        '',
+        '
+                        <input type="hidden" name="ecommerce_free_products_alone_card" value="1"/>')
+    : '';
+
 // What a customer may do with an order from their account
 // (includes/fn/customer_order_switches.php): two config_text rows, saved only
 // when drawn (customer_order_switches_card). The return period
@@ -152,6 +165,7 @@ $commerce_parts['store'] = array('html' => '
                     </div>' . pg_commerce_settings_group(lang('Products'))
                     . pg_commerce_settings_switch('ecommerce_show_product_images', $ecommerce_show_product_images_checked !== '', lang('Show product images in tables'))
                     . ($review_photos_ready ? pg_commerce_settings_switch('review_photos', $review_photos_checked !== '', lang('Photo reviews'), lang('A customer may add one image (JPG, PNG, GIF or WebP) to a product review. Other files are never taken on a review, whatever the page allows.')) : '')
+                    . $free_products_alone_row
                     . pg_commerce_settings_switch('barcode_enabled', $barcode_enabled_checked !== '', lang('Barcodes')) . '
                     <div class="pg-f-sm">
                         <label class="form-label" for="barcode_default_type">' . lang('Default barcode type') . '</label>

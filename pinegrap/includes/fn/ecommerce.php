@@ -851,8 +851,13 @@ function pg_ship_to_has_paid_line($ship_to_id, $except_item_id = 0)
 // (pg_offer_action_target()) does not: the pieces that earned it are paid for,
 // and "3 for 2" sent to three addresses could not be ordered. $lines hold
 // ship_to_id, price, added_by_offer, discounted_by_offer and
-// discount_product_target. Pure.
-function pg_free_lines_alone($lines)
+// discount_product_target. $own_free_alone is the shop's switch
+// (pg_free_products_alone_on()): a product whose own price is 0 may then go
+// alone, never a line an offer added or made free, and never one a price list,
+// a market's price or an empty donation took to 0. The lines then hold the
+// product's price (product_price, null for a deleted one) and selection_type
+// too. Pure.
+function pg_free_lines_alone($lines, $own_free_alone = false)
 {
     $paid = array();
     foreach ($lines as $line) {
@@ -860,10 +865,19 @@ function pg_free_lines_alone($lines)
             $paid[(int) $line['ship_to_id']] = true;
         }
     }
-    return array_values(array_filter($lines, function ($line) use ($paid) {
+    return array_values(array_filter($lines, function ($line) use ($paid, $own_free_alone) {
         $freed = ((int) $line['added_by_offer'] === 0) && ((int) $line['discounted_by_offer'] === 1) && (pg_offer_action_target($line) === 'cheapest');
+        if ($own_free_alone && ((int) $line['added_by_offer'] === 0) && isset($line['product_price']) && ((int) $line['product_price'] === 0) && ($line['selection_type'] !== 'donation')) {
+            return false;
+        }
         return ((int) $line['ship_to_id'] > 0) && ((int) $line['price'] <= 0) && !$freed && !isset($paid[(int) $line['ship_to_id']]);
     }));
+}
+// Whether the shop lets products whose own price is 0 be shipped with no paid
+// line beside them: a config_text row, '1' on, none off.
+function pg_free_products_alone_on()
+{
+    return function_exists('pg_config_text') && (pg_config_text('ecommerce_free_products_alone') === '1');
 }
 // pg_free_lines_alone() of an order's active lines, each with the product's
 // name (product_name, the item code) and short_description.
@@ -878,6 +892,8 @@ function pg_cart_free_lines_alone($order_id)
             order_items.discounted_by_offer,
             order_items.product_name,
             products.short_description,
+            products.price AS product_price,
+            products.selection_type,
             offer_actions.discount_product_target
 
         FROM order_items
@@ -888,7 +904,7 @@ function pg_cart_free_lines_alone($order_id)
 
         WHERE (order_items.order_id = '" . e($order_id) . "') AND (order_items.ship_to_id > 0)" . pg_order_item_active_sql() . "
 
-        ORDER BY order_items.id"));
+        ORDER BY order_items.id"), pg_free_products_alone_on());
 }
 // The recipient the cart gives every shippable product when the site ships
 // to one address: the buyer's own, the one create_or_get_ship_to('', '')

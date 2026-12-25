@@ -3032,6 +3032,7 @@
     "A product was changed": "Bir ürün değiştirildi",
     "A product was deleted, or moved to the Recycle Bin (recycled: true)": "Bir ürün silindi ya da Geri Dönüşüm Kutusu'na taşındı (recycled: true)",
     "A product whose order the visitor pays when sending the form. The record is kept as unpaid until the payment arrives.": "Ziyaretçinin formu gönderirken siparişini ödediği ürün. Kayıt, ödeme gelene kadar ödenmemiş olarak tutulur.",
+    "A product whose own price is 0, a sample for example, can then be shipped with no paid product beside it. The delivery method's price still applies. What an offer gives free still needs a paid product.": "Kendi fiyatı 0 olan bir ürün, örneğin bir numune, yanında ücretli ürün olmadan gönderilebilir. Teslimat yönteminin ücreti yine alınır. Bir kampanyanın ücretsiz verdiği ürün için yine ücretli bir ürün gerekir.",
     "A product whose price the change would take to zero or below is left alone.": "Fiyatı sıfıra veya altına düşecek ürüne dokunulmaz.",
     "A product with the name {var:1} already exists (id {var:2}).": "{var:1} adında bir ürün zaten var (kimlik {var:2}).",
     "A product's picture, name, price and a button to its page, written in by hand.": "Bir ürünün resmi, adı, fiyatı ve sayfasına giden bir düğme; elle yazılır.",
