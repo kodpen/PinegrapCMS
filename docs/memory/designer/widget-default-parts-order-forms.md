@@ -11,7 +11,7 @@ module: widgets_parts_forms
 - Its products table: an `order.return_delivery_lines` list of `tr` (name, ordered, a quantity box bound `return_qty` when `__return_item_left gt 0`; "Gift cards cannot be returned" when `__return_item_gift_card` is set; else "Already in a return" (`__return_item_left eq 0`, `show_if_2` gift card empty); the system puts `__return_item_none` ("Not sent yet") beside it).
 - A return's moves (`pg_sw_part_order_return_moves()`, `_sdPartOrderReturnMoves()`), in each `order.returns` row: `form.mt-2` (`order_return_shipped_form`, shown by `__return_can_mark_sent`) with the label and an `input-group input-group-sm` of the box bound `return_tracking` and "I have sent it"; `form.mt-2` (`order_return_withdraw_form`, `__return_can_withdraw`) with "Withdraw the request". Both buttons bound `order_return_submit`.
 - `__return_item_gift_card` is '1' from the line's `gift_card` (`pg_return_customer_view()`) (#10681).
-- Same words, classes, names and hidden fields as `_eo_render_cancel_order_form()` and `pg_return_form_html()` (kept for the classic page).
+- Words, classes, names and hidden fields as `_eo_render_cancel_order_form()` and `pg_return_form_html()` (classic page).
 
 ## Who owns what?
 - Owner (2026-10-27): every part is designable; the system owns what a control sends and whether it is required ([[widget-designability-decisions-2]]).

@@ -15,7 +15,7 @@ description: Customer return model (includes/fn/returns.php; order_returns, orde
 - `pg_return_move()` updates `WHERE status = <the status it read>`, so of two people at once one wins. Approve/reject write `decided_at`, `decided_by` and `decision_note`; the other statuses their own column.
 
 ## How much of a line can still be asked for?
-- Its quantity less what the order's returns hold; a customer at most what was sent of it ([[order-returns-only-what-was-sent]]). Every open status holds; rejected frees; closed frees only when nothing was sent, received or refunded, given_back always (`pg_return_holds_goods()`, [[order-returns-after-a-repair]]). One rule, in PHP (`pg_return_held()`).
+- Its quantity less what the order's returns hold; for a customer, of the pieces sent ([[order-returns-only-what-was-sent]]). Every open status holds; rejected frees; closed frees only when nothing was sent, received or refunded, given_back always (`pg_return_holds_goods()`, [[order-returns-after-a-repair]]). One rule: `pg_return_held()`.
 - `pg_return_create()` takes `GET_LOCK('pg_return_<database hash>_<order id>', 5)` around the quantity check (re-run there after `pg_return_create_check()`) and the insert.
 
 ## How is the withdrawal window worked out?
