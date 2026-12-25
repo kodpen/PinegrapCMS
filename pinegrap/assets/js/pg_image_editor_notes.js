@@ -168,6 +168,15 @@
         return { x: Math.round(Math.max(edge, Math.min(x, room.w - size.w - edge))), y: Math.round(Math.max(edge, Math.min(y, room.h - size.h - edge))) };
     }
 
+    // A place [x, y] or [x, y, w, h] of the canvas in the pixels of its
+    // picture: box is the part of the canvas drawn (M.saveBox()), size the
+    // picture's (M.assistPictureSize()).
+    function pictured(place, box, size) {
+        var kx = size.w / Math.max(1, box.w), ky = size.h / Math.max(1, box.h);
+
+        return { x: (place[0] - (box.x || 0)) * kx, y: (place[1] - (box.y || 0)) * ky, w: (place[2] || 0) * kx, h: (place[3] || 0) * ky };
+    }
+
     function numbers(list, count) {
         return Array.isArray(list) && (list.length === count) && list.every(function (v) { return (typeof v === 'number') && isFinite(v); });
     }
@@ -209,7 +218,7 @@
     }
 
     X.notes = { MOST: MOST, TEXT_MAX: TEXT_MAX, text: text, length: length, said: said, board: board, point: point, area: area, moved: moved, sized: sized, next: next,
-        refusal: refusal, boxPlace: boxPlace, kept: kept };
+        refusal: refusal, boxPlace: boxPlace, pictured: pictured, kept: kept };
 
     // ---- the words on the screen ----
 

@@ -448,3 +448,23 @@ function test_image_editor_notes_limits()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_notes.js');
 	pg_assert_contains('MOST = ' . WS_TALK_CANVAS_NOTES . ', TEXT_MAX = ' . WS_TALK_CANVAS_NOTE_TEXT . ', NUMBER_MAX = ' . WS_TALK_CANVAS_NOTE_NUMBER . ';', $source);
 }
+
+// Where a place of the canvas stands in the picture an assistant gets: its
+// pixels are the canvas's through the picture's size, from the corner of the
+// part drawn (a cropped photo's starts past 0, 0).
+function test_image_editor_notes_place_in_the_picture()
+{
+	$got = image_editor_notes_test_node(<<<'JS'
+var box = { x: 1000, y: 400, w: 2048, h: 1024 };
+out = [N.pictured([1000, 400], box, M.assistPictureSize(box)), N.pictured([2024, 912, 512, 256], box, M.assistPictureSize(box)), N.pictured([30, 40], { x: 0, y: 0, w: 640, h: 480 }, { w: 640, h: 480 })];
+JS
+	);
+
+	if ($got === null) {
+		pg_assert_true(true, 'node is not available');
+
+		return;
+	}
+
+	pg_assert_same(array(array('x' => 0, 'y' => 0, 'w' => 0, 'h' => 0), array('x' => 512, 'y' => 256, 'w' => 256, 'h' => 128), array('x' => 30, 'y' => 40, 'w' => 0, 'h' => 0)), $got);
+}
