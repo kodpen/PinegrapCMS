@@ -13,7 +13,7 @@ description: Columns and one index that 2026.11.0 adds before the code that read
 
 ## Why are they in one PR?
 - Every step is appended at the same place of `includes/migrations/2026.11.0.php`, so PRs with a step wait for each other (`workflow/schema-step-prs-one-at-a-time.md`). With the columns in place the jobs run side by side.
-- The copies of an account's name and tax number come empty, and an empty copy reads the account (`erp/erp-receipt-cheque-customer-kept.md`). `order_items.access_from` is the exception: its step gives lines already sold on pre-order the day of their order, as their files are open since then.
+- The copies of an account's name and tax number come empty; a later data step fills the rows from before (`erp/erp-receipt-cheque-customer-kept.md`). `order_items.access_from` is the exception: its step gives lines already sold on pre-order the day of their order, as their files are open since then.
 - Until its job lands no code names a column: every screen, document, API answer and list export shows what it showed before. Only the export of a person's data, which writes whole rows, gains `access_from` (empty).
 
 ## Which test holds them?
