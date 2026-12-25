@@ -13,6 +13,9 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+// The file does not come with the module.
+ws_ai_cards_load();
+
 /**
  * The gates copied beside a site of their own: acc_ in front of each name.
  */

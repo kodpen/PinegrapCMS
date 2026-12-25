@@ -32,6 +32,6 @@ description: What an assistant draws on a task (picture, canvas, free photos, vi
 - "Files" named a channel's file "File" to a basic member who reads the channel and opens it by its address: `ws_task_files_resolve()` asks the file's own gate too; the description's tags follow.
 - The part "Assistant" was hidden on a task nobody handed over: an answer asked for in a note, or after "Take back", now shows.
 
-Code: `includes/workspace/assistant_task_cards.php`. Tests: `tests/assistant_task_cards_test.php`, `assistant_windows_test.php`.
+Code: `includes/workspace/assistant_task_cards.php`; it and `assistant_channel_cards.php` do not come with `bootstrap.php`: a caller runs `ws_ai_cards_load()` first (`tests/assistant_cards_load_test.php` finds one that does not). Tests: `tests/assistant_task_cards_test.php`.
 
 Related: assistant-channel-made-cards.md, assistant-task-note-proposals.md, agent-tasks.md, ../plans/assistant-windows-same-tools.md
