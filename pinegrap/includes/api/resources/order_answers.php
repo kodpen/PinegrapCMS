@@ -37,7 +37,7 @@ function api_order_answers_refusal($refusal, $order_status) {
 
 		case 'busy':
 
-			return array(409, 'order_busy', $text, null);
+			return array(409, 'order_busy', lang('Somebody else is sending this order at the moment. Nothing was saved, send the call again.'), null);
 
 		case 'failed':
 
