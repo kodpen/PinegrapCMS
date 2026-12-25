@@ -5016,12 +5016,17 @@ function _civ_variant_attr_order($vattrs, $attribute_sort, $option_sort)
  * as attribute_<id> (attribute_<id>_2, … from a later copy), so the choice
  * reaches the cart without scripts (pg_catalog_designed_options_product()).
  *
+ * A marker of the list style, which is what a node says until its designer
+ * picks another, draws an attribute of $looks by its kind: a radio group of
+ * dots, small pictures or buttons, the chosen option's name beside the title.
+ *
  * @param string $html       The rendered HTML containing markers.
  * @param array  $vattrs     [attr_id => ['label'=>..., 'options'=>[oid=>label, …]]]
  * @param array  $defaults   Selected option per attr — [attr_id => option_id]
+ * @param array  $looks      pg_product_attribute_looks(); none for attributes that are lists
  * @return string            $html with all markers expanded.
  */
-function _civ_expand_variant_attr_markers($html, $vattrs, $defaults = array())
+function _civ_expand_variant_attr_markers($html, $vattrs, $defaults = array(), $looks = array())
 {
     if ($html === '' || empty($vattrs)) {
         // No attributes (or no markers) — strip any markers so they don't
@@ -5033,7 +5038,7 @@ function _civ_expand_variant_attr_markers($html, $vattrs, $defaults = array())
 
     return preg_replace_callback(
         '/<!--pg-variant-attr:([A-Za-z0-9+\/=]+)-->/',
-        function ($m) use ($vattrs, $defaults, &$copy) {
+        function ($m) use ($vattrs, $defaults, $looks, &$copy) {
             $copy++;
             $cfg = json_decode(base64_decode($m[1]), true);
             if (!is_array($cfg)) $cfg = array();
@@ -5062,6 +5067,12 @@ function _civ_expand_variant_attr_markers($html, $vattrs, $defaults = array())
                 $post_name  = 'attribute_' . $aid_int . $copy_end;
 
                 $out .= '<div class="pg-civ-variant-attr-wrap ' . h($rootCls) . '" data-pg-civ-attr-wrap="' . $aid_int . '">';
+
+                if (($style === 'select') && isset($looks[$aid_int])) {
+                    $out .= _civ_variant_attr_by_kind($aid_int, $label, $options, $sel_oid, $looks[$aid_int], $copy_end, array($lblCls, $ctlCls, $itmCls)) . '</div>';
+                    continue;
+                }
+
                 $out .= '<label class="' . h($lblCls) . '" '
                       . ($style === 'select' ? 'for="' . $list_id . '"' : 'id="' . $label_id . '"')
                       . '>' . h($label) . '</label>';
@@ -5151,6 +5162,47 @@ function _civ_expand_variant_attr_markers($html, $vattrs, $defaults = array())
         },
         $html
     );
+}
+
+/**
+ * One attribute of a Variant Attribute node drawn by its kind: its title, the
+ * chosen option's name beside it, and the options as a radio group. The
+ * hidden list and the radios are those of the other styles, for the variant
+ * script and for a page without scripts.
+ *
+ * @param int    $aid      attribute id
+ * @param string $title
+ * @param array  $options  option id => label
+ * @param int    $picked   the chosen option, 0 for none
+ * @param array  $look     the attribute's of pg_product_attribute_looks()
+ * @param string $copy_end '' or _2, _3 … for a later copy of the template
+ * @param array  $classes  the node's label, control and option classes
+ * @return string HTML
+ */
+function _civ_variant_attr_by_kind($aid, $title, $options, $picked, $look, $copy_end, $classes)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_choice.php');
+
+    $id_base  = 'pg_civ_attr_' . $aid;
+    $label_id = $id_base . '_label' . $copy_end;
+    // The copy of the template read out when the choice changes is the first.
+    $chosen = '<span class="pg-attr-chosen' . (preg_match('/[:：]\s*$/u', $title) ? '' : ' pg-attr-colon') . '" data-pg-civ-attr-chosen="' . $aid . '"'
+        . (($copy_end === '') ? ' aria-live="polite"' : '') . '>' . h(isset($options[$picked]) ? (string)$options[$picked] : '') . '</span>';
+    $mirror = '<select class="pg-civ-variant-attr d-none" data-pg-civ-attr="' . $aid . '"><option value="">' . h(lang('Select...')) . '</option>';
+    $items  = '';
+
+    foreach ($options as $oid => $label) {
+        $oid = (int)$oid;
+        $row = array('label' => (string)$label) + (isset($look['options'][$oid]) ? $look['options'][$oid] : array());
+        $rid = $id_base . '_' . $oid . $copy_end;
+        $mirror .= '<option value="' . $oid . '"' . (($oid === $picked) ? ' selected' : '') . '>' . h((string)$label) . '</option>';
+        $items  .= '<input class="pg-attr-input pg-civ-variant-attr-radio" type="radio" name="attribute_' . $aid . $copy_end . '" id="' . h($rid) . '"'
+            . ' value="' . $oid . '" data-pg-civ-attr-mirror="' . $aid . '" autocomplete="off"' . (($oid === $picked) ? ' checked' : '') . '>'
+            . pg_product_attribute_option_label($look['kind'], $row, $rid, $classes[2], defined('OUTPUT_PATH') ? OUTPUT_PATH : '/');
+    }
+
+    return '<label class="' . h($classes[0]) . '" id="' . $label_id . '">' . h($title) . '</label>' . $chosen . $mirror . '</select>'
+        . '<div class="' . h(trim('pg-attr-options ' . $classes[1])) . '" role="radiogroup" aria-labelledby="' . $label_id . '" data-pg-civ-attr-control="' . $aid . '">' . $items . '</div>';
 }
 
 /**
@@ -7237,6 +7289,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         //   $vattrs[attr_id] = ['label'=>…, 'options'=>[option_id=>label, …]]
         $vproducts = array();
         $vattrs    = array();
+        $_civ_looks = array();
         $_civ_option_sort = array();
         // The variants' pictures whose file was not deleted, main and gallery,
         // asked once for all of them.
@@ -7417,6 +7470,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
                 $_civ_attr_sort[(int)$_ga['attribute_id']] = (int)$_ga['sort_order'];
             }
             $vattrs = _civ_variant_attr_order($vattrs, $_civ_attr_sort, $_civ_option_sort);
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_attribute_choice.php');
+            $_civ_looks = pg_product_attribute_looks($vattrs);
         }
 
         // Gallery URLs per product, in the order the shop saved — one batched
@@ -7462,7 +7517,10 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         // widget-level cfg['variant_render_style'] setting (select / radio
         // / button_group / button_list) controls the auto-injected picker
         // identically to a designer-placed variant_attr template.
-        $_civ_va_style = isset($cfg['variant_render_style']) ? (string)$cfg['variant_render_style'] : 'select';
+        // Without that setting each attribute is drawn by its kind; with it,
+        // the list included, all are drawn in the one style.
+        $_civ_va_style = isset($cfg['variant_render_style']) ? (string)$cfg['variant_render_style'] : '';
+        $_civ_va_looks = ($_civ_va_style === '') ? $_civ_looks : array();
         if (!in_array($_civ_va_style, array('select','radio','button_group','button_list'), true)) {
             $_civ_va_style = 'select';
         }
@@ -7485,7 +7543,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             // Wrap in pg-civ-variant-picker so the JS anchor lookup AND the
             // styling stay consistent with the legacy marker.
             $variant_picker_html = '<div class="pg-civ-variant-picker mb-3" data-pg-civ-group-id="' . (int)$select_group_id . '">'
-                . _civ_expand_variant_attr_markers($_civ_synth_marker, $vattrs, $default_selection)
+                . _civ_expand_variant_attr_markers($_civ_synth_marker, $vattrs, $default_selection, $_civ_va_looks)
                 . '</div>';
         }
         // The price before the discount of every variant, in one read for
@@ -7527,6 +7585,9 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             'labels'            => array(
                 'no_match'           => lang('No products match this selection.'),
                 'out_of_stock'       => lang('Out of stock'),
+                // After the name of an option no variant has with those
+                // chosen before it; the script fills their names in.
+                'not_available_with' => lang(array('string' => 'Not available with {var:1}', 'vars' => array('{option}'))),
                 // The words of pg_carousel_image_label(), numbers filled in
                 // by the script when it rebuilds the gallery.
                 'image_of'           => lang(array('string' => 'Image {var:1} of {var:2}', 'vars' => array('{n}', '{total}'))),
@@ -8223,7 +8284,8 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $_civ_html = _civ_expand_variant_attr_markers(
             $_civ_html,
             $vattrs,
-            isset($default_selection) ? $default_selection : array()
+            isset($default_selection) ? $default_selection : array(),
+            $_civ_looks
         );
     } else {
         // Strip stray markers (no attrs available, e.g. direct-product URL
@@ -8330,7 +8392,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
         $_civ_v_base = (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/')
                      . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software')
                      . '/assets/js/';
-        $_civ_v_v   = '22';  // bump on pg_civ_variants.js source changes
+        $_civ_v_v   = '23';  // bump on pg_civ_variants.js source changes
         $_civ_variant_script = pg_civ_variants_script($variant_data)
             . '<script src="' . h($_civ_v_base) . 'pg_civ_variants.js?v=' . $_civ_v_v . '" defer></script>';
     }
@@ -8343,6 +8405,14 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     $_civ_flag_css = $_civ_switched
         ? '<style>[data-pg-variant-flag][hidden]{display:none!important}</style>'
         : '';
+
+    // The styles of the options drawn by their kind, once a page.
+    $_civ_choice_css = '';
+    if (!empty($_civ_looks) && (strpos($_civ_html, 'pg-attr-options') !== false)) {
+        $_civ_once = &_pg_once_state();
+        if (empty($_civ_once['attribute_options'])) $_civ_choice_css = pg_product_attribute_option_styles();
+        $_civ_once['attribute_options'] = true;
+    }
 
     // A set drawn at an address of its own or of one variant: stock_notify.php
     // sends the visitor back to the variant asked for. Not where the widget's
@@ -8375,6 +8445,7 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
     // via a Messages content node inside the widget tree.
     return _pg_widget_layout_css_once()
          . $_civ_flag_css
+         . $_civ_choice_css
          . '<form action="' . h($_civ_action) . '" method="post" data-pg-civ-form="1"'
          . ($_civ_notify_html !== '' ? ' data-pg-stock-notify="' . h($_civ_notify_form) . '"' : '') . '>'
          . $_civ_hidden
