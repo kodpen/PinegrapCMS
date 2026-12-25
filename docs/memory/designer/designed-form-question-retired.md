@@ -17,7 +17,7 @@ module: form_answers, custom_form
 - Kept without a word (API, assistant, a content editor's save): the row stays unmarked and the next full save asks. No API or assistant write of an existing page calls the writer.
 
 ## Who still sees it?
-- No visitor: `pg_cf_asked_fields()` takes it out of the form, the submission, the classic layout, the mail lists and the rules. A "Show this field if" naming it is skipped, as for a field that is gone; before, it hid the other question for good. A new reader of a form's fields for visitors calls it too.
+- No visitor: `pg_cf_asked_fields()` takes it out of the form, the submission, the classic layout, the mail lists and the rules. A "Show this field if" naming it is skipped, as for a field that is gone; read as an empty answer it would hide the other question for good. A new reader of a form's fields for visitors calls it too.
 - Staff: filters, answer columns and the Summary tab say "(no longer asked)" when no page of the form name asks it; the submission's screen shows it only where it was answered. The CSV heading stays the plain label, since the import matches it.
 - API and MCP: `asked` false on the field (`api-form-field-facts.md`). Pinegrap AI's posts leave it out.
 - Flows, list views, scores and `^^name^^` keep finding the row; new submissions have no answer there.
