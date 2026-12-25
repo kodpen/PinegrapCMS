@@ -1,6 +1,6 @@
 ---
 name: offer-every-n-cheapest
-description: The "cheapest item" result of an offer can repeat for every N pieces and look only at the products the conditions name: stored target values, how the free pieces are picked and charged, the editor's and the API's switches
+description: The "cheapest item" result of an offer: once for every N pieces, only among the products the conditions name; stored target values, how the pieces are picked and charged
 module: ecommerce
 ---
 

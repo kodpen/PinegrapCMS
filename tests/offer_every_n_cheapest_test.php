@@ -243,3 +243,22 @@ function test_every_n_switches_need_a_counting_condition()
 	pg_assert_true(_pg_offer_cheapest_switch_error(array('repeat' => true, 'group' => false), array(array('type' => 'subtotal', 'amount' => 5000))) !== '', 'no quantity');
 	pg_assert_same('', _pg_offer_cheapest_switch_error(array('repeat' => false, 'group' => false), array()), 'both off: nothing asked');
 }
+
+function test_every_n_api_fields()
+{
+	require_once(PG_FUNCTIONS_DIR . '/edit_offer_f.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/offers.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/offers_create.php');
+
+	$row = array('type' => 'discount_product', 'target' => 'cheapest', 'percentage' => 100);
+	list($action, $error) = api_offer_action_in($row + array('repeat' => true, 'from_condition' => true));
+	pg_assert_same('', $error);
+	pg_assert_true($action['repeat'] && $action['group'], 'both switches are read');
+
+	list($action, $error) = api_offer_action_in($row);
+	pg_assert_same('', $error);
+	pg_assert_true(empty($action['repeat']) && empty($action['group']), 'left out: off');
+
+	pg_assert_true(api_offer_action_in(array('repeat' => 'maybe') + $row)[1] !== '', 'not a switch');
+	pg_assert_true(api_offer_action_in(array('target' => 'product', 'product_id' => 1, 'repeat' => true) + $row)[1] !== '', 'only with cheapest');
+}
