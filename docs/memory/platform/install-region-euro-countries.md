@@ -17,7 +17,6 @@ module: install_region
 ## Which states are listed?
 - Spain: the 50 provinces, Ceuta and Melilla from INE's list; the file keeps INE's number (the first two digits of the postal code) beside each. Germany and France: none, so their address asks for no state (`commerce/checkout-state-list.md`).
 - The code written to `states` is the province's name, as in `tr.php`: an address prints the code, and "28013 Madrid, 28" is no address. INE's "Palmas, Las" is "Las Palmas". `plate_code` stays empty: its reader takes every filled row as a Turkish province.
-- The United States' states come from `default.php`, as on every site.
 
 ## Which places of the country are outside its VAT area?
 - Spain: the Canary Islands (Las Palmas, Santa Cruz de Tenerife), Ceuta and Melilla. The tax zone names the other 48 provinces, so an address there pays 0. With "Rates by the buyer's country" on they would take 21 %: the shop then needs a zone of 0 for them.

@@ -3303,6 +3303,8 @@ function erp_api_stock_level_present($row)
         'name' => erp_stock_product_label($row),
         'enabled' => ((int) $row['enabled'] === 1),
         'quantity' => $quantity,
+        // Units at locations closed to sale: in neither quantity nor low.
+        'closed_quantity' => (int) ($row['closed_quantity'] ?? 0),
         'minimum' => $minimum,
         // The Minimum stock screen's rule: on sale and at or under a minimum.
         'low' => erp_stock_level_low($row),
@@ -3318,6 +3320,7 @@ function erp_api_stock_level_schema()
         'name' => 'string',
         'enabled' => 'boolean',
         'quantity' => 'integer',
+        'closed_quantity' => 'integer',
         'minimum' => 'integer',
         'low' => 'boolean',
     );
@@ -3346,8 +3349,9 @@ function erp_api_stock_levels($params)
         $where, '', 'p.id', $params, $from);
 
     $out = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/stock_closed_report.php');
 
-    foreach ($page['rows'] as $row) {
+    foreach (pg_stock_closed_attach($page['rows'], 'id') as $row) {
         $out[] = erp_api_stock_level_present($row);
     }
 

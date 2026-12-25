@@ -1,6 +1,6 @@
 ---
 name: account-email-changed-by-staff
-description: Edit User gives somebody else's account another e-mail: the save's notice names its other sign-in methods and offers to remove them; nothing goes by itself; the API answers a warning
+description: Edit User gives somebody else's account another e-mail: the save's notice names its other sign-in methods and offers to remove them; nothing goes by itself; the API and the Workspace say the same
 module: user_ways_in
 ---
 
@@ -17,10 +17,17 @@ module: user_ways_in
 
 ## Which other ways change an account's address?
 - `POST /users/{id}` answers the same sentence in `warning` and removes nothing.
-- An assistant's key holds no `users:write`; the Workspace's change of a user's e-mail (`includes/workspace/changes.php`) is a write of its own and does not carry the notice.
+- An assistant's key holds no `users:write`. The Workspace's change of a user's e-mail (a proposed change a person applies, a scheduled change or a flow) says the same sentence and removes nothing.
+- No other Workspace door writes an account: the record drawer and a bulk change take no account, and an account's change has no Undo.
+
+## Where does the Workspace say it?
+- On the change's card, to whoever may change the account: before Apply ("The account ada keeps its other ways in when its e-mail address changes: Google, 2 passkeys.") and after it, as long as the account has that address. The card carries a link to Edit User, where "Sign-in and Sessions" has the buttons, and no button of its own: the cards have none that acts on the account.
+- In `warnings` of the answer to who applied it (a task's card shows them, `POST /workspace/changes/{id}/apply` answers them).
+- In a decision only in the person's own talk with an assistant, which is what the assistant reads back. Every member reads a channel's decision, so there it is left out.
+- A scheduled change: the Site Log, the run's line of a flow without a channel, and the person's own talk.
 
 ## Where is it built?
-- `includes/fn/user_ways_in.php`, loaded with `require_once`. Test: `tests/user_ways_in_test.php`.
+- `includes/fn/user_ways_in.php`, loaded with `require_once`; the Workspace's part is `includes/workspace/user_ways_in_line.php`. Tests: `tests/user_ways_in_test.php`, `tests/workspace_user_ways_in_test.php`.
 - A liveform message with a form in it: the form ends the message's paragraph, so `.alert p.warning:has(+ form)` in `backend.src.css` takes the line between them away.
 
 Related: docs/memory/core/account-email-proven-reset-link.md, docs/memory/core/email-address-moved.md, docs/memory/api/api-users-write.md

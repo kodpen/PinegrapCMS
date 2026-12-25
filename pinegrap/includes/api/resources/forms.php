@@ -3623,7 +3623,8 @@ function api_form_submission_create($params) {
 			'form_id'        => $id,
 			'form_name'      => $form_name,
 			'reference_code' => $created['reference_code'],
-			'contact_id'     => null
+			'contact_id'     => null,
+			'source'         => 'api'
 		));
 
 		// A key with forms:write over this form: the record's texts go to

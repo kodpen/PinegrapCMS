@@ -194,12 +194,11 @@ function pg_explorer_handle_file_get($type, $request, $user)
     // The signing key is shown as a file with no preview: its
     // content never leaves the server (pg_file_withheld()).
     $payload['editable'] = in_array($extension, pg_explorer_editable_formats(), true);
-    // A team chat attachment is listed, its text is not
-    // (pg_file_panel_content_verdict()); the folder edit check above
-    // already covers a form attachment.
+    // A file this person may not open is listed, its text is not
+    // (pg_file_open()).
     $payload['viewable'] = in_array($extension, pg_explorer_viewable_formats(), true)
         && (pg_file_withheld($file['name']) == false)
-        && pg_file_panel_content_verdict($file['attachment'], true, $user['id'], $user['role'], pg_file_chat_conversations($file['id']));
+        && !pg_file_refused($file['id'], $user);
     $payload['editor_language'] = pg_explorer_editor_language($extension);
     $payload['content'] = null;
     $payload['content_too_large'] = false;
@@ -345,6 +344,11 @@ function pg_explorer_handle_file_save($type, $request, $user)
         }
     }
 
+    // What closes a file to this person may go by its folder or its name.
+    if ((($folder_id != (int) $file['folder']) || ($name != $file['name'])) && pg_files_held_ids(array($file_id), $user)) {
+        respond(array('status' => 'error', 'message' => pg_file_held_message($file['name'])));
+    }
+
     $description = isset($request['description']) ? (string) $request['description'] : (string) $file['description'];
 
     $design = pg_explorer_file_save_design($request, $user, $file);
@@ -426,7 +430,7 @@ function pg_explorer_handle_file_save($type, $request, $user)
         }
 
         // A large sheet takes a few seconds to rewrite.
-        @set_time_limit(120);
+        pg_time_limit(120);
 
         $office_version = isset($request['office_version']) ? (string) $request['office_version'] : '';
         $office_saved = ($office_kind === 'xlsx')

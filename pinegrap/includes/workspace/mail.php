@@ -836,7 +836,7 @@ function ws_mail_find_conversation($box, $parsed, $from_email)
 
     if ($tag > 0) {
         $row = db_item("SELECT * FROM ws_mail_conversations
-            WHERE id = '" . $tag . "' AND box_id = '" . (int) $box['id'] . "' AND customer_email = '" . e($from_email) . "'");
+            WHERE id = '" . $tag . "' AND box_id = '" . (int) $box['id'] . "' AND " . pg_email_address_sql('customer_email', $from_email));
 
         if (is_array($row) && $row) {
             return $row;

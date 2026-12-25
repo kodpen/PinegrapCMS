@@ -121,7 +121,7 @@ if ($form_ids) {
 
     // Hundreds of forms, each with its files, comments and bell rows.
     if (function_exists('set_time_limit')) {
-        @set_time_limit(0);
+        pg_time_limit(0);
     }
 
     // The contacts the forms name, read while the forms are there.

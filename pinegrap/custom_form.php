@@ -195,8 +195,8 @@ if (USER_LOGGED_IN == true) {
                 contacts.business_country
              FROM user
              LEFT JOIN contacts ON user.user_contact = contacts.id
-             WHERE user.user_username = ?";
-    $result = db_q($query, array((string) $_SESSION['sessionusername'])) or output_error('Query failed.');
+             WHERE " . pg_email_address_sql('user.user_username', $_SESSION['sessionusername']);
+    $result = db_q($query, array()) or output_error('Query failed.');
     $row = mysqli_fetch_assoc($result);
     $user_id = $row['user_id'];
     $contact_id = $row['contact_id'];
@@ -1650,6 +1650,7 @@ if ($liveform->check_form_errors() == false) {
         'form_name'      => $form_name,
         'reference_code' => $reference_code,
         'contact_id'     => ((int) $contact_id > 0) ? (int) $contact_id : null,
+        'source'         => 'site',
         // Whoever listens writes nothing to the sender either; a flow's
         // boxes ask ws_flow_address_held_line().
         'address_held'   => ($form_address_outcome !== '')

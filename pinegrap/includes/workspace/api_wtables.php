@@ -1556,7 +1556,7 @@ function ws_api_wtables_import($params)
 
     api_dry_run_stop($table ? 'updated' : 'created', 'workspace_table', $detail);
 
-    @set_time_limit(300);
+    pg_time_limit(300);
 
     $result = ws_api_as_owner(function () use ($viewer, $table, $kept, $choice) {
         if ($table !== null) {

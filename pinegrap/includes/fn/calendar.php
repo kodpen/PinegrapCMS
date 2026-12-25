@@ -2459,7 +2459,7 @@ function get_calendar_event($event_id, $recurrence_number)
 
             products.inventory,
 
-            products.inventory_quantity,
+            " . pg_stock_web_sql('products') . " AS inventory_quantity,
 
             products.backorder,
 

@@ -448,7 +448,7 @@ function pg_sketch_ai_request($request, $user)
     }
 
     if (function_exists('set_time_limit') && function_exists('ws_ai_call_timeout')) {
-        @set_time_limit(ws_ai_call_timeout() + 30);
+        pg_time_limit(ws_ai_call_timeout() + 30);
     }
 
     $reply = pg_ai_chat(pg_sketch_ai_messages($in, pg_ai_write_site_language()['name']), array(

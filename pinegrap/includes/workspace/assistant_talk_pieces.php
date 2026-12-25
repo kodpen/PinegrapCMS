@@ -492,7 +492,8 @@ function ws_talk_video_make($asker, $row, $args)
     $file = db_item("SELECT id, name, folder FROM files WHERE id = '" . (int) ($args['file'] ?? 0) . "'");
     $person = array('signed_in' => true, 'id' => (int) $asker['id'], 'role' => (int) ($user['role'] ?? 3), 'member' => false, 'guest' => false);
 
-    if (!is_array($user) || !$file || pg_folder_binned((int) $file['folder']) || !pg_folder_view_access((int) $file['folder'], $person)) {
+    if (!is_array($user) || !$file || pg_folder_binned((int) $file['folder']) || !pg_folder_view_access((int) $file['folder'], $person)
+        || pg_file_refused((int) $file['id'], $asker)) {
         return array('error' => 'file is not a canvas the person may open. Nothing was made.');
     }
 
@@ -802,10 +803,10 @@ function ws_talk_pieces_poll_run($user_id)
     }
 
     if (function_exists('ignore_user_abort')) {
-        @ignore_user_abort(true);
+        pg_ignore_user_abort(true);
     }
 
-    @set_time_limit(120);
+    pg_time_limit(120);
     ws_talk_pieces_server_run($user_id, microtime(true) + 6);
 }
 

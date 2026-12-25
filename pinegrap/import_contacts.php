@@ -16,12 +16,12 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
+include('init.php');
+
 // The file is written a row at a time, several queries a row: a file of
 // tens of thousands of rows stopped at PHP's default 30 seconds part way
 // through, with no result screen.
-ini_set('max_execution_time', '9999');
-
-include('init.php');
+pg_ini_set('max_execution_time', '9999');
 
 // A file over post_max_size empties the whole request; say so instead of
 // drawing the form again as if nothing had been sent.
@@ -435,6 +435,9 @@ if (!$_POST) {
     // The group rows written, announced once a group after the file.
     $joins = array();
 
+    // Contacts corrected by the file are asked about once, after it.
+    pg_contact_left_behind_batch(true);
+
     $next_line = 1 + pg_csv_row_lines($columns);
 
     // loops through all rows of data in CSV file
@@ -580,8 +583,8 @@ if (!$_POST) {
                     // if e-mail address exists
                     if (isset($email_address_key) && ($row[$email_address_key] != '')) {
                         // check to see if contact should be opted out
-                        $query = "SELECT id FROM contacts WHERE " . pg_contact_refused_sql() . " AND (email_address = ?) AND (id != ?)";
-                        $result = db_q($query, array((string) $row[$email_address_key], (string) $contact_id)) or output_error('Query failed.');
+                        $query = "SELECT id FROM contacts WHERE " . pg_contact_refused_sql() . " AND (" . pg_email_address_sql('email_address', $row[$email_address_key]) . ") AND (id != ?)";
+                        $result = db_q($query, array((string) $contact_id)) or output_error('Query failed.');
                         
                         // if a contact was found
                         if (mysqli_num_rows($result) > 0) {
@@ -606,7 +609,7 @@ if (!$_POST) {
                         // if e-mail address is not empty
                         if ($row[$email_address_key] != '') {
                             // the contacts that have the e-mail address already
-                            $address_ids = pg_contact_import_ids("SELECT id FROM contacts WHERE email_address = ? ORDER BY id", array((string) $row[$email_address_key]));
+                            $address_ids = pg_contact_import_ids("SELECT id FROM contacts WHERE " . pg_email_address_sql('email_address', $row[$email_address_key]) . " ORDER BY id", array());
                             $unique = !$address_ids;
 
                             if (!$unique) {
@@ -740,6 +743,7 @@ if (!$_POST) {
     }
 
     pg_audit_record_many('create', 'contacts', pg_audit_created_rows($audit_created));
+    pg_contact_left_behind_batch(false);
 
     // After every row and its opt_in rows: "joined a group" campaign profiles
     // and flows start for the imported contacts, as for every other door.

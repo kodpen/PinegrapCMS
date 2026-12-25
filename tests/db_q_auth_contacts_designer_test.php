@@ -191,7 +191,7 @@ function test_db_q_auth_contacts_designer_values_fit_placeholders()
 
 			$tokens = token_get_all('<?php ' . $call['values'] . ';');
 			$depth = 0;
-			$elements = 1;
+			$elements = ($call['values'] === 'array()') ? 0 : 1;
 
 			foreach ($tokens as $token) {
 				$piece = is_array($token) ? $token[1] : $token;

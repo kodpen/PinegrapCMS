@@ -174,7 +174,8 @@ function pg_cart_list_prices_look($order_id)
     }
 
     foreach (pg_cart_list_price_moves($before['prices'], $lines) as $id => $move) {
-        pg_cart_price_change_keep($order_id, $id, $lines[$id], $move['from'], $move['to']);
+        pg_cart_price_change_keep($order_id, $id, $lines[$id],
+            pg_cart_line_price($id, $move['from']), pg_cart_line_price($id, $move['to']));
     }
 }
 

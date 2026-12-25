@@ -308,6 +308,7 @@ define('ERP_ENABLED', 1);
 $switch = ''; $depth = 0; $out = array();
 function pg_config_text($name) { return $GLOBALS['switch']; }
 function erp_tx_depth() { return $GLOBALS['depth']; }
+function pg_ignore_user_abort($on = true) { return true; }
 function pg_staff_lang($build) { return $build(); }
 function erp_auto_receipt_for_order($id) { $GLOBALS['out'][] = $id; return array('done' => true); }
 eval('?>' . str_replace("require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');", '', file_get_contents($pg_dir . '/includes/fn/order_auto_receipt.php')));

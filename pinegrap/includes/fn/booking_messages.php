@@ -41,6 +41,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ics_text.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_staff_bell.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_contact.php');
 
 /**
  * The campaign profile actions of the bookings, in the order the form lists
@@ -92,6 +93,7 @@ function pg_booking_mail_field_meanings()
         'booking_reference'  => lang('the booking\'s number'),
         'booking_manage_url' => lang('a link where the customer moves or cancels the booking'),
         'booking_meeting_url' => lang('the staff member\'s meeting address, for a booking made through their meeting link'),
+        'booking_contact'    => lang('the business\'s name, phone number and e-mail address for bookings'),
     );
 }
 
@@ -182,15 +184,16 @@ function pg_booking_place()
 
 /**
  * The manage link of a booking, drawn again from its row: the same link
- * every mail of the booking carries until it is moved. '' without a key.
+ * every message of the booking carries, moved or not. '' without a key or for
+ * a booking that has no link.
  *
- * @param int $id
- * @param int $end_at
+ * @param int    $id
+ * @param string $stored bookings.manage_token
  * @return string
  */
-function pg_booking_manage_url($id, $end_at)
+function pg_booking_manage_url($id, $stored)
 {
-    $token = pg_booking_manage_token($id, $end_at, pg_booking_key());
+    $token = pg_booking_manage_token($id, $stored, pg_booking_key());
 
     if ($token === '') {
         return '';
@@ -279,7 +282,8 @@ function pg_booking_staff_public_name($first_name, $last_name)
  * SMS fields.
  *
  * @param array $row     pg_booking_message_row()
- * @param array $context zone, date_code, time_code, place, manage_url
+ * @param array $context zone, date_code, time_code, place, manage_url,
+ *                       contact (pg_booking_contact())
  * @return array field name (without the booking_ prefix) => text
  */
 function pg_booking_message_values($row, $context)
@@ -298,6 +302,7 @@ function pg_booking_message_values($row, $context)
         'reference'  => (string) (int) ($row['id'] ?? 0),
         'manage_url' => (string) ($context['manage_url'] ?? ''),
         'meeting_url' => (string) ($context['meeting_url'] ?? ''),
+        'contact'    => isset($context['contact']) ? pg_booking_contact_line($context['contact']) : '',
     );
 }
 
@@ -403,7 +408,7 @@ function pg_booking_message_person($row)
 
     $email = trim((string) ($row['email'] ?? ''));
     $digits = pg_phone_search_national($row['phone'] ?? '');
-    $shared = ($email !== '') ? array("email = '" . e($email) . "'") : array();
+    $shared = ($email !== '') ? array(pg_email_address_sql('email', $email)) : array();
 
     // The digits in their order, whatever stands between them; the whole
     // number is compared by pg_booking_message_person_among().
@@ -491,8 +496,9 @@ function pg_booking_mail_fields($values)
 
 /**
  * The context of a booking's messages on this site: its zone, formats,
- * address, manage link and, for a booking made through a meeting link, the
- * staff member's meeting address as it stands now.
+ * address, manage link, for a booking made through a meeting link the staff
+ * member's meeting address as it stands now, how to reach the business, and
+ * whether the customer can no longer change the booking online.
  *
  * @param array $row
  * @return array
@@ -506,8 +512,10 @@ function pg_booking_message_context($row)
         'date_code'  => $date_code,
         'time_code'  => pg_time_format_code(),
         'place'      => pg_booking_place(),
-        'manage_url' => ((string) $row['status'] !== 'cancelled') ? pg_booking_manage_url((int) $row['id'], (int) $row['end_at']) : '',
+        'manage_url' => ((string) $row['status'] !== 'cancelled') ? pg_booking_manage_url((int) $row['id'], (string) ($row['manage_token'] ?? '')) : '',
         'meeting_url' => pg_booking_message_meeting_url($row),
+        'contact'    => pg_booking_contact(),
+        'closed'     => pg_booking_change_closed($row, pg_booking_policy(), time()),
     );
 }
 
@@ -868,7 +876,8 @@ function pg_booking_message_send($row, $event, $hours = 0)
         return;
     }
 
-    $values = pg_booking_message_values($row, pg_booking_message_context($row));
+    $context = pg_booking_message_context($row);
+    $values = pg_booking_message_values($row, $context);
     // In the language of the visitor's request, as the manage link is; the
     // mail's sentences carry the name in the middle of a text.
     $values['service'] = pg_tr_data_text($values['service']);
@@ -887,6 +896,9 @@ function pg_booking_message_send($row, $event, $hours = 0)
             'subject'          => function ($subject) use ($person) {
                 return pg_booking_mail_subject($subject, $person);
             },
+            'body'             => function ($body) use ($context) {
+                return pg_booking_mail_body($body, $context['closed'], $context['contact']);
+            },
             'fields'           => pg_booking_mail_fields($values),
             'data'             => array('booking' => $row),
         ));
@@ -896,10 +908,17 @@ function pg_booking_message_send($row, $event, $hours = 0)
         pg_sms_message_queue($action, (string) $row['phone'], array(
             'name'       => $values['name'],
             'service'    => $values['service'],
-            'built_in'   => array('service' => pg_booking_service_for($values['service'], $person)),
+            'built_in'   => array(
+                'service'    => pg_booking_service_for($values['service'], $person),
+                // In the language the built-in text is written in.
+                'manage_url' => pg_site_lang(function () use ($values, $context) {
+                    return pg_booking_sms_manage($values['manage_url'], $context['closed'], $context['contact']);
+                }, true),
+            ),
             'date'       => $values['date'],
             'time'       => $values['time'],
             'manage_url' => $values['manage_url'],
+            'contact'    => pg_booking_contact_way($context['contact']),
         ), pg_booking_sms_reference($row, $event, $hours), ($event === 'reminder') ? (int) $row['start_at'] : 0);
     }
 }

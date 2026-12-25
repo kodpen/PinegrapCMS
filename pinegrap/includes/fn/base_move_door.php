@@ -343,10 +343,10 @@ function pg_base_move_go_on()
 {
     // A browser that goes away does not stop the work; the time PHP allows
     // must outlast it.
-    ignore_user_abort(true);
+    pg_ignore_user_abort(true);
 
     if (function_exists('set_time_limit')) {
-        @set_time_limit(PG_BASE_MOVE_SAVE_SECONDS + 60);
+        pg_time_limit(PG_BASE_MOVE_SAVE_SECONDS + 60);
     }
 
     $until = microtime(true) + PG_BASE_MOVE_SAVE_SECONDS;

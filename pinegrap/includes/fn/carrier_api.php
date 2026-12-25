@@ -907,10 +907,37 @@ function pg_carrier_origin_line($carrier, $missing)
     return '';
 }
 
-/** Which carriers' missing origin the Site Log already holds. */
+/** What the Site Log already holds of why a carrier gives no rate. */
 function pg_carrier_origin_state_path()
 {
     return PG_FUNCTIONS_DIR . '/data/temp/carrier_origin.json';
+}
+
+/**
+ * Writes why a carrier gives no rate to the Site Log once, not at every
+ * checkout: again only when the reason changed or was gone in between.
+ *
+ * @param string   $key   the question: a carrier for its origin,
+ *                        "<carrier>_currency_<code>" for rates in a currency
+ * @param string   $state the reason, '' for none
+ * @param callable $line  gives the line, in the reader's language
+ */
+function pg_carrier_tell_once($key, $state, $line)
+{
+    $path = pg_carrier_origin_state_path();
+    $told = is_file($path) ? json_decode((string) @file_get_contents($path), true) : null;
+    $told = is_array($told) ? $told : array();
+
+    if ((isset($told[$key]) ? $told[$key] : '') === $state) {
+        return;
+    }
+
+    $told[$key] = $state;
+    @file_put_contents($path, json_encode($told), LOCK_EX);
+
+    if ($state !== '') {
+        log_activity(pg_staff_lang($line));
+    }
 }
 
 /**
@@ -925,21 +952,10 @@ function pg_carrier_origin_state_path()
 function pg_carrier_origin_ask($carrier)
 {
     $origin = pg_carrier_origin($carrier);
-    $path = pg_carrier_origin_state_path();
-    $told = is_file($path) ? json_decode((string) @file_get_contents($path), true) : null;
-    $told = is_array($told) ? $told : array();
-    $before = isset($told[$carrier]) ? $told[$carrier] : '';
 
-    if ($before !== $origin['missing']) {
-        $told[$carrier] = $origin['missing'];
-        @file_put_contents($path, json_encode($told), LOCK_EX);
-
-        if ($origin['missing'] !== '') {
-            log_activity(pg_staff_lang(function () use ($carrier, $origin) {
-                return pg_carrier_origin_line($carrier, $origin['missing']);
-            }));
-        }
-    }
+    pg_carrier_tell_once($carrier, $origin['missing'], function () use ($carrier, $origin) {
+        return pg_carrier_origin_line($carrier, $origin['missing']);
+    });
 
     return ($origin['missing'] === '') ? $origin : null;
 }
@@ -966,6 +982,118 @@ function pg_carrier_origin_notice($carrier, $class = 'mb-0')
 
     return '<div class="alert theme-warning ' . h($class) . '"><div>' . h($line)
         . ' <a href="' . h(pg_settings_link('general', 'pgset-organization')) . '">' . h(lang('Fill in the organization\'s address')) . '</a></div></div>';
+}
+
+/**
+ * The currency the built-in rates of a carrier are in: USPS and UPS are asked
+ * for parcels inside the United States (pg_usps_rate_request(),
+ * pg_ups_rate_request()) and price them in US dollars; USPS's answer names no
+ * currency. FedEx is asked for dates alone. Pure.
+ *
+ * @param string $carrier usps, ups or fedex
+ * @return string '' for a carrier that gives no rate
+ */
+function pg_carrier_rate_currency($carrier)
+{
+    return in_array($carrier, array('usps', 'ups'), true) ? 'USD' : '';
+}
+
+/**
+ * The shop's currency, the one the rate cache and the shipping charges are in.
+ *
+ * @return string three letters
+ */
+function pg_carrier_shop_currency()
+{
+    return defined('BASE_CURRENCY_CODE') ? strtoupper(trim((string) BASE_CURRENCY_CODE)) : 'USD';
+}
+
+/**
+ * What the owner reads about rates in another currency than the shop's.
+ *
+ * @param string $carrier  usps or ups
+ * @param string $currency the currency of its rates
+ * @return string plain text
+ */
+function pg_carrier_currency_line($carrier, $currency)
+{
+    return lang(array(
+        'string' => '{var:1} gives its rates in {var:2}, and the shop\'s currency is {var:3}. A rate in another currency is not shown, so the shipping methods with its rates are left out at checkout.',
+        'vars'   => array(pg_carrier_api_definition($carrier)['label'], $currency, pg_carrier_shop_currency())));
+}
+
+/**
+ * Whether a rate in this currency is refused because the shop's is another
+ * one. A refusal goes to the Site Log once (pg_carrier_tell_once()).
+ *
+ * @param string $carrier  usps or ups
+ * @param string $currency
+ * @return bool
+ */
+function pg_carrier_currency_refused($carrier, $currency)
+{
+    $currency = (string) $currency;
+
+    if ($currency === '') {
+        return false;
+    }
+
+    $shop = pg_carrier_shop_currency();
+    $refused = ($currency !== $shop);
+
+    pg_carrier_tell_once($carrier . '_currency_' . $currency, $refused ? $shop : '', function () use ($carrier, $currency) {
+        return pg_carrier_currency_line($carrier, $currency);
+    });
+
+    return $refused;
+}
+
+/**
+ * Where the built-in rates of the carriers are for, on the carrier's page of
+ * Connections and beside the Service field of a shipping method: the United
+ * States. A shop elsewhere is led to the label services that quote; one in
+ * the United States with another currency is told that no rate is shown.
+ *
+ * @param string[] $carriers usps, ups, fedex; those without a rate are skipped
+ * @param string   $class    classes of the line and the alert
+ * @return string HTML, '' when none of them gives a rate
+ */
+function pg_carrier_rate_place_html(array $carriers, $class)
+{
+    $carriers = array_values(array_filter($carriers, 'pg_carrier_rate_currency'));
+
+    if (!$carriers) {
+        return '';
+    }
+
+    $names = array();
+
+    foreach ($carriers as $carrier) {
+        $names[] = pg_carrier_api_definition($carrier)['label'];
+    }
+
+    $html = '<p class="pg-text-meta ' . h($class) . '">' . h(lang(array(
+        'string' => 'The built-in rates ({var:1}) are for parcels sent from the United States, in US dollars.',
+        'vars'   => array(implode(', ', $names))))) . '</p>';
+
+    if (pg_carrier_origin_country() !== 'US') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
+
+        $url = (defined('PATH') ? PATH : '') . (defined('SOFTWARE_DIRECTORY') ? SOFTWARE_DIRECTORY : '')
+            . '/' . pg_connections_screen_list_url('', '', 'shipping');
+
+        return $html . '<div class="alert theme-info small py-3 ' . h($class) . '"><div>'
+            . h(lang('Your organization is in another country: your rates, UPS\'s included, come through the label services that give prices (Shippo, Sendcloud and the local ones).'))
+            . ' <a href="' . h($url) . '">' . h(lang('See the label services')) . '</a></div></div>';
+    }
+
+    foreach ($carriers as $carrier) {
+        if (pg_carrier_rate_currency($carrier) !== pg_carrier_shop_currency()) {
+            $html .= '<div class="alert theme-warning small py-3 ' . h($class) . '"><div>' . h(pg_carrier_currency_line($carrier, pg_carrier_rate_currency($carrier))) . '</div></div>';
+        }
+    }
+
+    return $html;
 }
 
 /**
@@ -1230,12 +1358,17 @@ function pg_ups_rate_request($shipper, $ship_to, $package, $account)
  * @param array|null $data
  * @param bool       $negotiated an account number was sent, so a negotiated
  *                               rate is preferred where UPS gives one
+ * @param string     $currency   the shop's; a charge in another one is left
+ *                               out. One that names none is in US dollars, as
+ *                               the request is for the United States
+ * @param string     $other      set to the currency of a charge left out
  * @return array service => rate in cents, for the services UPS rated that the
  *               shipping methods can be set to
  */
-function pg_ups_rate_parse($data, $negotiated)
+function pg_ups_rate_parse($data, $negotiated, $currency = 'USD', &$other = '')
 {
     $rates = array();
+    $other = '';
 
     if (!is_array($data) || !isset($data['RateResponse']['RatedShipment']) || !is_array($data['RateResponse']['RatedShipment'])) {
         return $rates;
@@ -1262,16 +1395,27 @@ function pg_ups_rate_parse($data, $negotiated)
         }
 
         $value = '';
+        $charge = array();
 
         if ($negotiated && isset($shipment['NegotiatedRateCharges']['TotalCharge']['MonetaryValue'])) {
-            $value = (string) $shipment['NegotiatedRateCharges']['TotalCharge']['MonetaryValue'];
+            $charge = $shipment['NegotiatedRateCharges']['TotalCharge'];
+            $value = (string) $charge['MonetaryValue'];
         }
 
         if (($value === '') && isset($shipment['TotalCharges']['MonetaryValue'])) {
-            $value = (string) $shipment['TotalCharges']['MonetaryValue'];
+            $charge = $shipment['TotalCharges'];
+            $value = (string) $charge['MonetaryValue'];
         }
 
         if (($value === '') || !is_numeric($value)) {
+            continue;
+        }
+
+        $charged = strtoupper(trim((string) ($charge['CurrencyCode'] ?? '')));
+        $charged = ($charged !== '') ? $charged : pg_carrier_rate_currency('ups');
+
+        if ($charged !== $currency) {
+            $other = $charged;
             continue;
         }
 

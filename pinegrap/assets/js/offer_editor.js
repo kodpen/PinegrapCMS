@@ -67,10 +67,10 @@
             return (vars[i] === undefined || vars[i] === null) ? '' : String(vars[i]);
         });
     }
-    // Cents to the site's money format (prepare_amount(): symbol, the site
-    // language's separators, two decimals; none for a whole amount in a
-    // currency without a smaller unit, and a third that is always 0 in one
-    // counted in thousandths).
+    // Cents to the site's money format (prepare_amount(): symbol and
+    // separators as the panel's language writes them, two decimals; none for
+    // a whole amount in a currency without a smaller unit, and a third that
+    // is always 0 in one counted in thousandths).
     function money(cents) {
         var n = (parseInt(cents, 10) || 0) / 100;
         var neg = n < 0; if (neg) { n = -n; }
@@ -78,7 +78,7 @@
         var parts = n.toFixed(((C.money_decimals === 0) && (n % 1 === 0)) ? 0 : 2).split('.');
         parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, seps.thousands);
         if (C.money_decimals === 3) { parts[1] += '0'; }
-        return (neg ? '-' : '') + C.currency + parts.join(seps.decimal);
+        return window.pgMoneyPlaced(C.money_sign, parts.join(seps.decimal), C.currency, '', neg);
     }
     // An amount for an input box: the site's decimal separator, no grouping,
     // no ".00" tail.

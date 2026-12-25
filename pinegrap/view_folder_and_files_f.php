@@ -407,7 +407,9 @@ function pg_explorer_can_copy_pages($user)
 //
 // $copies collects what was copied, 'page' and 'folder' each as original
 // id => copy's id, for pg_page_copy_relink() once everything is copied.
-function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors, &$created, $depth = 0, &$copies = array())
+// $left_out counts the files that stay behind because this person may not
+// open them (pg_file_open()).
+function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors, &$created, $depth = 0, &$copies = array(), &$left_out = 0)
 {
     if ($depth > 20) {
         $errors[] = lang('Sorry, the folder structure is too deep to copy.');
@@ -522,9 +524,9 @@ function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors,
         WHERE folder = '" . e($source_id) . "'" . pg_picture_tr_hidden_sql('id'));
 
     if ($files) {
-        // Team chat attachments this person may not open stay behind: the
-        // copy would be an ordinary file of the new folder.
-        $chat_refused = pg_chat_attachment_refused_ids(array_column($files, 'id'), $user);
+        // Files this person may not open stay behind: the copy would be an
+        // ordinary file of the new folder.
+        $refused = array_flip(pg_files_refused_ids(array_column($files, 'id'), $user));
 
         foreach ($files as $file) {
 
@@ -534,9 +536,13 @@ function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors,
             if (
                 (($file['design'] == 1) && ($user['role'] > 1))
                 || pg_file_withheld($file['name'])
-                || in_array((int) $file['id'], $chat_refused, true)
             ) {
                 $errors[] = lang(array('string' => 'Access denied for {var:1}.', 'vars' => $file['name']));
+                continue;
+            }
+
+            if (isset($refused[(int) $file['id']])) {
+                $left_out++;
                 continue;
             }
 
@@ -591,7 +597,7 @@ function pg_explorer_copy_folder($source_id, $target_parent_id, $user, &$errors,
     $children = db_items("SELECT folder_id FROM folder WHERE folder_parent = '" . e($source_id) . "' ORDER BY folder_order, folder_name");
 
     foreach (pg_explorer_copy_child_ids($children, pg_explorer_direct_folders_hidden()) as $child_id) {
-        $copied += pg_explorer_copy_folder($child_id, $new_folder_id, $user, $errors, $created, $depth + 1, $copies);
+        $copied += pg_explorer_copy_folder($child_id, $new_folder_id, $user, $errors, $created, $depth + 1, $copies, $left_out);
     }
 
     return $copied;
@@ -839,6 +845,22 @@ function pg_explorer_file_editable_by($file, $user)
     }
 
     return true;
+}
+
+// The files among a request's items (kind, id) this person may not open, or
+// with $held those that would lose what keeps them closed by being moved
+// (pg_files_held_ids()). Asked once for the whole selection.
+function pg_explorer_refused_files($items, $user, $held = false)
+{
+    $ids = array();
+
+    foreach ((array) $items as $item) {
+        if (is_array($item) && (($item['kind'] ?? 'file') === 'file')) {
+            $ids[] = (int) ($item['id'] ?? 0);
+        }
+    }
+
+    return $held ? pg_files_held_ids($ids, $user) : pg_files_refused_ids($ids, $user);
 }
 
 function pg_explorer_file_scope_label($scope)

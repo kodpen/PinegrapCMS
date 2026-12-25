@@ -37,6 +37,12 @@ if (!defined('INSTALL_OR_UPDATE')) {
 	exit;
 }
 
+if (!defined('PG_FUNCTIONS_DIR')) {
+	define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)));
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/ini_set.php');
+
 // ─── Disabled functions ──────────────────────────────────────────────────────
 //
 // Shared hosts strip functions from PHP with disable_functions, and the list is
@@ -1544,13 +1550,13 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 	// A closed browser tab must not stop a step halfway through; the lock says so on screen.
 	if (function_exists('ignore_user_abort')) {
 
-		@ignore_user_abort(true);
+		pg_ignore_user_abort(true);
 
 	}
 
 	if (function_exists('set_time_limit')) {
 
-		@set_time_limit(0);
+		pg_time_limit(0);
 
 	}
 
@@ -2534,7 +2540,7 @@ function install_backup_database($database_version) {
 
 	if (function_exists('set_time_limit')) {
 
-		@set_time_limit(0);
+		pg_time_limit(0);
 
 	}
 

@@ -630,7 +630,7 @@ function pg_encryption_key_link_kinds($now)
 {
     return array(
         'booking' => array('bookings', 'manage_token', "''", 'end_at >= ' . (int) $now, function ($row, $key) {
-            return pg_booking_manage_token((int) $row['id'], (int) $row['end_at'], $key);
+            return pg_booking_manage_origin($row, $key);
         }, "status IN ('requested', 'confirmed')"),
         'waiting' => array('waiting_tickets', 'token_hash', "''", "cleared_at = 0 AND state IN ('waiting', 'called')", function ($row, $key) {
             return pg_waiting_ticket_token((int) $row['id'], (int) $row['joined_at'], $key);

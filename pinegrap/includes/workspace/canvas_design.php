@@ -127,7 +127,7 @@ function ws_canvas_design_read($path, $asked)
         return array('error' => 'scenes', 'read' => null);
     }
 
-    @set_time_limit(300);
+    pg_time_limit(300);
     $read = pg_image_editor_design_read($path, $pages);
 
     if (($read['error'] === '') && !$read['pages']) {

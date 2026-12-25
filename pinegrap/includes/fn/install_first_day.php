@@ -490,9 +490,34 @@ function pg_install_order_shipped_profile($language, $from_name, $email_address)
 // Give a new installation one enabled "Order Shipped" e-mail, once the
 // starter site and any design template chosen at setup are in place (the
 // template takes away the starter's pages, and with them the page of its
-// own shipping e-mail). Returns what was done: 'keep', 'enable', 'add', or
-// '' when a query failed.
+// own shipping e-mail), and mark it to become a flow at the general job's
+// first tick (includes/fn/campaign_profile_switch.php), as the profiles of an
+// upgraded site do; where data/ cannot be written it stays a profile. Asked
+// again once the flow is made, it leaves all as it is: the profile turned on
+// again would mail beside its flow. Returns what was done: 'keep', 'enable',
+// 'add', or '' when a query failed.
 function pg_install_order_shipped_mail($language, $user_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+
+    $converted = array_map('intval', array_keys(pg_profile_flow_converted()));
+
+    if ($converted && (db_value("SELECT id FROM email_campaign_profiles WHERE action = 'order_shipped' AND id IN (" . implode(', ', $converted) . ") LIMIT 1") > 0)) {
+        return 'keep';
+    }
+
+    $done = pg_install_order_shipped_write($language, $user_id);
+
+    if ($done !== '') {
+        pg_profile_flow_switch_mark_new_site(time());
+    }
+
+    return $done;
+}
+
+// The profile pg_install_order_shipped_mail() writes or enables; returns the
+// same.
+function pg_install_order_shipped_write($language, $user_id)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
 

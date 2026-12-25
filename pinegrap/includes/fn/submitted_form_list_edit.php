@@ -272,7 +272,7 @@ function pg_submitted_form_complete(array $form, $user_id, $source = 'edit')
  */
 function pg_submitted_form_quick_editor($username)
 {
-    $result = db_q("SELECT user_id, user_username FROM user WHERE user_username = ?", array((string) $username));
+    $result = db_q("SELECT user_id, user_username FROM user WHERE " . pg_email_address_sql('user_username', $username));
     $editor = $result ? mysqli_fetch_assoc($result) : null;
 
     return ($editor && ((int) $editor['user_id'] > 0)) ? $editor : null;
@@ -522,10 +522,10 @@ function pg_submitted_form_bulk_apply(array $user, array $ids, $field, $value)
 {
     // Completing records sends their e-mails, which can outlast the browser's
     // wait and one request's time limit: the run goes on to the last record.
-    @ignore_user_abort(true);
+    pg_ignore_user_abort(true);
 
     return pg_submitted_form_bulk_run($ids, function ($id) use ($user, $field, $value) {
-        @set_time_limit(60);
+        pg_time_limit(60);
 
         return pg_submitted_form_quick_write($user, $id, $field, $value);
     });

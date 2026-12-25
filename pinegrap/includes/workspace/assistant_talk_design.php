@@ -352,24 +352,12 @@ function ws_talk_document_pdf($document)
         return false;
     }
 
-    $cache = PG_FUNCTIONS_DIR . '/data/cache/dompdf';
-
-    if (!is_dir($cache)) {
-        @mkdir($cache, 0755, true);
-    }
-
     $text = (string) ($document['text'] ?? '');
     $html = function_exists('ws_render_body') ? ws_render_body($text, array(), null, false, null, null, true) : nl2br(h($text));
-    $options = new \Dompdf\Options();
-    $options->setIsRemoteEnabled(false);
-    $options->setIsPhpEnabled(false);
-    $options->setDefaultFont('DejaVu Sans');
-    $options->setChroot(PG_FUNCTIONS_DIR);
-    $options->setFontCache($cache);
-    $options->setTempDir($cache);
-    $options->setLogOutputFile('');
 
-    $dompdf = new \Dompdf\Dompdf($options);
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pdf_options.php');
+
+    $dompdf = new \Dompdf\Dompdf(pg_pdf_options($html, $hold));
     pg_pdf_rtl_prepare($dompdf, ws_talk_document_pdf_html((string) ($document['title'] ?? ''), $html));
     $dompdf->loadHtml(pg_pdf_drawable_text(ws_talk_document_pdf_html((string) ($document['title'] ?? ''), $html)), 'UTF-8');
     $dompdf->setPaper('A4', 'portrait');

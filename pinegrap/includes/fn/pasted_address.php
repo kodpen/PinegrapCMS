@@ -127,6 +127,7 @@ function pg_email_list_spelling($text)
 /**
  * A text as an SQL literal that db_q() can take in its query too: a ? in it,
  * which the part before the @ may hold, would count as a placeholder there.
+ * Escaped with escape(), the one get_file.php has.
  *
  * @param string $text
  * @return string
@@ -135,15 +136,41 @@ function pg_email_sql_literal($text)
 {
     $text = (string) $text;
 
-    return (strpos($text, '?') === false) ? "'" . e($text) . "'" : "_utf8mb4 X'" . bin2hex($text) . "'";
+    return (strpos($text, '?') === false) ? "'" . escape($text) . "'" : "_utf8mb4 X'" . bin2hex($text) . "'";
 }
 
 /**
- * The condition that a column holds an e-mail address, in either spelling of
- * its domain: the one it is stored in, or the letters of a row written before
- * there was one spelling. The letters are compared exactly, as the column's
- * collation takes münchen.de for munchen.de, somebody else's domain. For any
- * other text, a user name included, it is a plain comparison.
+ * Every spelling some e-mail addresses may be stored in, lower case: each as
+ * pg_email_one_spelling() gives it, and with its domain in letters where it
+ * has any (pg_email_domain_spellings()). Pure.
+ *
+ * @param array $addresses
+ * @return string[]
+ */
+function pg_email_spellings(array $addresses)
+{
+    $spellings = array();
+
+    foreach ($addresses as $address) {
+        $address = rtrim(pg_email_fold(pg_email_one_spelling($address)), ' ');
+        $at = strrpos($address, '@');
+
+        foreach (($at === false) ? array($address) : pg_email_domain_spellings(substr($address, $at + 1)) as $end) {
+            $spellings[] = ($at === false) ? $end : substr($address, 0, $at + 1) . $end;
+        }
+    }
+
+    return array_values(array_unique($spellings));
+}
+
+/**
+ * The condition that a column holds an e-mail address. Every lookup that
+ * takes a person or an account by an address is written by this function (or
+ * pg_email_addresses_sql() for several addresses). Letter case and the
+ * spelling of the domain do not count; an accent does: the column's collation
+ * takes münchen.de for munchen.de, so the stored address is compared exactly
+ * beside the plain comparison, which uses the index. For any other text, a
+ * user name included, it is the plain comparison alone.
  *
  * @param string $column  a trusted column name
  * @param mixed  $address
@@ -152,22 +179,35 @@ function pg_email_sql_literal($text)
 function pg_email_address_sql($column, $address)
 {
     $address = pg_email_one_spelling($address);
-    $at = strrpos($address, '@');
-    $plain = $column . ' = ' . pg_email_sql_literal($address);
 
-    if (($at === false) || (stripos($address, 'xn--') === false)) {
-        return $plain;
+    return (strpos($address, '@') === false)
+        ? $column . ' = ' . pg_email_sql_literal($address)
+        : pg_email_addresses_sql($column, array($address));
+}
+
+/**
+ * The condition that a column holds one of some e-mail addresses, compared as
+ * pg_email_address_sql() says; one that no row meets for an empty list.
+ *
+ * @param string $column    a trusted column name
+ * @param array  $addresses
+ * @return string
+ */
+function pg_email_addresses_sql($column, array $addresses)
+{
+    $literals = array_map('pg_email_sql_literal', pg_email_spellings($addresses));
+
+    if (!$literals) {
+        return '(1 = 0)';
     }
 
-    $domains = pg_email_domain_spellings(substr($address, $at + 1));
+    $one = (count($literals) === 1);
+    $exact = array_map(function ($literal) {
+        return 'CAST(' . $literal . ' AS BINARY)';
+    }, $literals);
 
-    if (!isset($domains[1])) {
-        return $plain;
-    }
-
-    $letters = pg_email_sql_literal(pg_email_fold(substr($address, 0, $at + 1)) . $domains[1]);
-
-    return '(' . $plain . ' OR (' . $column . ' = ' . $letters . ' AND CAST(LOWER(' . $column . ') AS BINARY) = CAST(' . $letters . ' AS BINARY)))';
+    return '(' . $column . ($one ? ' = ' . $literals[0] : ' IN (' . implode(', ', $literals) . ')')
+        . ' AND CAST(LOWER(RTRIM(' . $column . ')) AS BINARY)' . ($one ? ' = ' . $exact[0] : ' IN (' . implode(', ', $exact) . ')') . ')';
 }
 
 /**

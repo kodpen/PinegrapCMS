@@ -2057,6 +2057,14 @@ function pg_pb_save_new_product()
         ? $_POST['allowed_zones']
         : array();
 
+    // The shipping panel is not drawn while Shipping is off, so nobody was
+    // asked: the product takes what a new one starts with, and every zone.
+    if (!defined('ECOMMERCE_SHIPPING') || !ECOMMERCE_SHIPPING) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_product_defaults.php');
+        $common['shippable'] = pg_new_product_unasked_shippable($common) ? '1' : '';
+        $zone_ids = pg_pb_new_product_zone_ids();
+    }
+
     $product_name       = isset($_POST['name']) ? trim($_POST['name']) : '';
     $short_description  = isset($_POST['short_description']) ? trim($_POST['short_description']) : '';
     $full_description   = isset($_POST['full_description']) ? $_POST['full_description'] : '';
@@ -4036,7 +4044,9 @@ function pg_pb_render_stock_quantity($mode, $product_id, $total)
                 : '');
     }
 
-    $quantities = pg_stock_screen_quantities(pg_stock_locations(), pg_stock_rows($product_id), (int) $total);
+    $rows = pg_stock_rows($product_id);
+    $quantities = pg_stock_screen_quantities(pg_stock_locations(), $rows, (int) $total);
+    $unsold = pg_stock_web_unsold_note($rows);
 
     return '<div class="col-12"><div class="form-label mb-0">' . lang('Stock by location') . '</div>' . $bin_help . '</div>'
         . pg_bin_location_rows_html($locations, $quantities, $with_bins ? pg_bins_screen_values($locations, $bins) : null) . '
@@ -4045,7 +4055,8 @@ function pg_pb_render_stock_quantity($mode, $product_id, $total)
             <input type="number" id="inventory_quantity_total" class="form-control" value="' . h((int) $total) . '" readonly />
             ' . $held_line . '
             ' . (pg_stock_closed_ids($locations) ? '<div class="form-text">' . lang('What is for sale: units at a location closed to sale are not counted.') . '</div>' : '') . '
-        </div>';
+        </div>'
+        . (($unsold !== '') ? '<div class="col-12 mt-3">' . $unsold . '</div>' : '');
 }
 
 /**
@@ -7400,6 +7411,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
             currencySymbol: ' . str_replace('</', '<\/', encode_json(BASE_CURRENCY_SYMBOL)) . ',
             // The separators the catalog, the cart and the receipt write with.
             moneySeparators: ' . str_replace('</', '<\/', encode_json(pg_number_separators())) . ',
+            moneySign: ' . encode_json(pg_money_sign_pattern()) . ',
             moneyDecimals: ' . pg_currency_written_decimals(BASE_CURRENCY_CODE) . ',
             token: ' . str_replace('</', '<\/', encode_json($_SESSION['software']['token'])) . ',
             // Host only, the way a search result prints it — no scheme.

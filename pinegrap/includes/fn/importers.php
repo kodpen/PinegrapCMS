@@ -143,10 +143,11 @@ function pg_import_detect_kind($head)
         return true;
     };
 
-    // Shopify products: Handle with Body (HTML); customers: the name columns
+    // Shopify products: Handle with Body (HTML), URL handle with Option1
+    // name since the columns were renamed; customers: the name columns
     // with the marketing consent column (named "Accepts Marketing" before
     // 2023, "Accepts Email Marketing" after).
-    if ($has(array('handle', 'body (html)'))) {
+    if ($has(array('handle', 'body (html)')) || $has(array('url handle', 'option1 name'))) {
         return 'shopify';
     }
 
@@ -257,6 +258,23 @@ function pg_import_reader_file($kind)
     $file = PG_FUNCTIONS_DIR . '/includes/import/' . $kind . '.php';
 
     return is_file($file) ? $file : '';
+}
+
+/**
+ * The next row of an export, false at the end; every reader of a CSV reads
+ * its rows through here in all passes, so the byte offsets one pass keeps
+ * hold for the others. The exports are plain CSV: a quote in a cell is doubled and a
+ * backslash means nothing, so "3\" ends after the backslash. The NUL byte
+ * as escape character turns fgetcsv()'s backslash escape off on every PHP
+ * version ('' only does from 7.4), and is what WooCommerce writes with.
+ *
+ * @param resource $handle
+ * @param string   $separator
+ * @return array|false
+ */
+function pg_import_csv_cells($handle, $separator)
+{
+    return fgetcsv($handle, 0, $separator, '"', "\0");
 }
 
 /**
@@ -1254,6 +1272,7 @@ function pg_import_undo($import_id, $budget = 10)
     $stop = microtime(true) + max(1, (int) $budget);
     $kept_kinds = array();
     $kept_rows = 0;
+    pg_contact_left_behind_batch(true);
 
     while (microtime(true) < $stop) {
 
@@ -1293,6 +1312,7 @@ function pg_import_undo($import_id, $budget = 10)
         }
     }
 
+    pg_contact_left_behind_batch(false);
     $answer['left'] = (int) db_value("SELECT COUNT(*) FROM import_items WHERE import_id = '" . $import_id . "'");
 
     if ($kept_kinds) {

@@ -174,7 +174,7 @@ function test_currency_step_wiring()
 	$root = PG_FUNCTIONS_DIR . '/';
 	$submit = file_get_contents($root . 'submit_order.php');
 	pg_assert_contains('$money_step = pg_order_money_step(', $submit);
-	pg_assert_contains('pg_order_charged_tax($charged_lines, $discount, $money_step)', $submit);
+	pg_assert_contains('pg_order_charged_tax($charged_lines, $discount, $money_step, $include_tax)', $submit);
 	pg_assert_contains('pg_round_to_step(pg_percent_of($total, ECOMMERCE_SURCHARGE_PERCENTAGE), $money_step)', $submit);
 	pg_assert_contains('$gift_card_balance - $credit_balance, $money_step)', $submit);
 
@@ -233,7 +233,7 @@ function db_value($sql) { return (strpos($sql, "exchange_rate") !== false) ? "0.
 function pg_schema_has($table, $column = null) { return $table !== "config_text"; }
 ';
 
-	foreach (array('fn/order_currency.php', 'fn/markets.php', 'fn/ecommerce.php', 'fn/market_cart.php', 'fn/market_prices.php', 'fn/markets_site.php', 'fn/product_feeds.php', 'fn/widgets_cart.php', 'fn/subscription_renewal.php') as $name) {
+	foreach (array('fn/tax_inside.php', 'fn/cart_tax_inside.php', 'fn/order_currency.php', 'fn/markets.php', 'fn/ecommerce.php', 'fn/market_cart.php', 'fn/market_prices.php', 'fn/markets_site.php', 'fn/product_feeds.php', 'fn/widgets_cart.php', 'fn/subscription_renewal.php') as $name) {
 		$script .= 'require_once ' . var_export($root . $name, true) . ";\n";
 	}
 

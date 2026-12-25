@@ -315,19 +315,21 @@ function pg_panel_backend_search($request, $action)
         $rows = $find(
             'order',
             "orders.order_number,
-             COALESCE(NULLIF(TRIM(" . ws_record_name_sql('contacts.first_name', 'contacts.last_name') . "), ''),
-                 NULLIF(TRIM(" . ws_record_name_sql('orders.billing_first_name', 'orders.billing_last_name') . "), ''),
-                 orders.billing_company) AS customer",
+             contacts.first_name, contacts.last_name, contacts.business_country,
+             orders.billing_first_name, orders.billing_last_name, orders.billing_country, orders.billing_company",
             '',
             'orders.order_date DESC, orders.id'
         );
         foreach ($rows as $r) {
+            $customer = pg_person_name($r['first_name'], $r['last_name'], $r['business_country']);
+            $customer = ($customer !== '') ? $customer : pg_person_name($r['billing_first_name'], $r['billing_last_name'], $r['billing_country']);
+            $customer = ($customer !== '') ? $customer : $r['billing_company'];
             $add(
                 'order',
                 $r['id'],
                 '#' . $r['order_number'],
-                $r['customer'],
-                pg_panel_search_score($r['order_number'], $words, $r['customer'])
+                $customer,
+                pg_panel_search_score($r['order_number'], $words, $customer)
             );
         }
     }

@@ -207,7 +207,9 @@ if (!$_POST) {
             form_editor_user.user_username as form_editor_username,
             contacts.member_id,
             contacts.id as contact_id,
-            TRIM(CONCAT_WS(' ', contacts.first_name, contacts.last_name)) as contact_name,
+            contacts.first_name AS contact_first_name,
+            contacts.last_name AS contact_last_name,
+            contacts.business_country AS contact_country,
             submitted_user.user_username as submitted_username,
             forms.submitted_timestamp,
             last_modified_user.user_username as last_modified_username,
@@ -242,7 +244,7 @@ if (!$_POST) {
     $form_editor_username = $row['form_editor_username'];
     $member_id = $row['member_id'];
     $contact_id = (int) $row['contact_id'];
-    $contact_name = (string) $row['contact_name'];
+    $contact_name = pg_person_name($row['contact_first_name'], $row['contact_last_name'], $row['contact_country']);
     $submitted_username = $row['submitted_username'];
     $submitted_timestamp = $row['submitted_timestamp'];
     $last_modified_username = $row['last_modified_username'];
@@ -796,6 +798,20 @@ if (!$_POST) {
             
             header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path(($_POST['form_list_view_send_to'] ?? '')));
             
+        // else somebody who does not manage the form deleted it on the site and
+        // the address named no list: the panel's list is closed to them, so
+        // they go to a list the record was opened from, else to the home page
+        } elseif (!$submitted_forms_manager) {
+            $liveform->remove_form();
+            $deleted_list = pg_submitted_form_deleted_list_page($_POST['form_item_view_page_id']);
+
+            if ($deleted_list['page_id'] > 0) {
+                $liveform_form_list_view = $deleted_list['classic'] ? new liveform('form_list_view', $deleted_list['page_id']) : new liveform('form_list_view');
+                $liveform_form_list_view->add_notice(lang('The submitted form has been deleted.'));
+            }
+
+            go(PATH . (($deleted_list['page_id'] > 0) ? encode_url_path(get_page_name($deleted_list['page_id'])) : ''));
+
         // else forward user to view submitted forms in backend
         } else {
             $liveform->remove_form();
@@ -836,8 +852,8 @@ if (!$_POST) {
             // if a username was entered, then validate username
             } elseif ($liveform->get_field_value('form_editor_username') != '') {
                 // try to find a user with the username that was entered for the form editor
-                $query = "SELECT user_id FROM user WHERE user_username = ?";
-                $result = db_q($query, array((string) $liveform->get_field_value('form_editor_username'))) or output_error('Query failed.');
+                $query = "SELECT user_id FROM user WHERE " . pg_email_address_sql('user_username', $liveform->get_field_value('form_editor_username'));
+                $result = db_q($query, array()) or output_error('Query failed.');
                 
                 // if a user was found, then prepare SQL for updating form editor
                 if (mysqli_num_rows($result) > 0) {

@@ -21,7 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 function test_guest_session_flag_is_read_with_a_default()
 {
-	foreach (array('get_file.php', 'get_photo_gallery.php', 'includes/authentication.php') as $file) {
+	foreach (array('includes/fn/file_open.php', 'get_photo_gallery.php', 'includes/authentication.php') as $file) {
 		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 
 		pg_assert_true(strpos($source, "\$_SESSION['software']['guest'] ?? false") !== false, $file . ' reads the flag with a default');

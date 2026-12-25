@@ -29,6 +29,7 @@ require('init.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/iys/client.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_send.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_hold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_right.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/automatic_mail_wait.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_changed.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_present_text.php');
@@ -98,9 +99,19 @@ db(
             NOT " . pg_abandoned_order_lines_sql(pg_order_item_active_sql()) . "
         )");
 
+// A bulk campaign goes with the right of the person who scheduled it; without
+// it the campaign waits for a person. While a right cannot be read nothing is
+// sent, and the next run asks again.
+pg_email_campaign_held_bells_prune();
+pg_email_campaign_held_reasons_prune();
+
+if (!pg_email_campaigns_hold_without_right($email_campaign_job_log_user)) {
+    error_log('email_campaign_job: the right of a campaign\'s scheduler could not be read; the next run tries again');
+    return;
+}
+
 // After a standstill: a bulk campaign more than a day late waits for a
 // person, and a message set to go before an event that has begun is closed.
-pg_email_campaign_held_bells_prune();
 pg_email_campaigns_hold_late(time(), $email_campaign_job_log_user);
 pg_calendar_event_messages_cancel_gone($email_campaign_job_log_user);
 pg_calendar_event_messages_cancel_unreserved($email_campaign_job_log_user);

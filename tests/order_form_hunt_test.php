@@ -68,7 +68,8 @@ function test_order_form_hunt_dropdown_columns_qualified()
 	$branch = _order_form_hunt_branch('drop-down selection');
 	preg_match('/"SELECT(.*?)FROM products\b/s', $branch, $m);
 	pg_assert_true(isset($m[1]), 'the product query found');
-	foreach (preg_split('/\s*,\s*/', trim($m[1] ?? '')) as $column) {
+	$columns = str_replace('" . pg_stock_web_sql(\'products\') . "', 'products.inventory_quantity', trim($m[1] ?? ''));
+	foreach (preg_split('/\s*,\s*/', $columns) as $column) {
 		pg_assert_same(0, strpos($column, 'products.'), 'column ' . $column . ' names its table');
 	}
 }
