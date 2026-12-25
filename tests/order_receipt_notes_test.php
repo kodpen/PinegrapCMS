@@ -53,7 +53,9 @@ function test_order_receipt_subscription_without_a_card_will_not_renew()
 	// A card gateway on which nothing runs renewals.
 	pg_assert_same(true, pg_order_receipt_will_not_renew(array($sold), '', false, false, true));
 	pg_assert_same(false, pg_order_receipt_will_not_renew(array($sold), '', true, false, true), 'a subscription or a profile was made all the same');
-	pg_assert_same(false, pg_order_receipt_will_not_renew(array($sold), '', false, true, true), 'something was charged');
+	pg_assert_same(true, pg_order_receipt_will_not_renew(array($sold), '', false, true, true), 'something was charged, and nothing charges the next payments');
+	pg_assert_same(false, pg_order_receipt_will_not_renew(array($sold), '', true, true, true), 'charged, and a subscription was made');
+	pg_assert_same(false, pg_order_receipt_will_not_renew(array($sold), '', false, true, false), 'charged by a gateway that makes a profile, or by nobody known');
 	pg_assert_same(false, pg_order_receipt_will_not_renew(array(array('recurring' => '0') + $sold), '', false, false, true), 'no subscription');
 }
 
@@ -79,15 +81,48 @@ function test_order_receipt_gateways_on_which_nothing_renews()
 	pg_assert_same(false, strpos($recurring, "case 'Stripe':"));
 }
 
-// The shop hears once, at its one log line and mail, that the card has to be asked for.
-function test_order_receipt_failed_profile_says_to_ask_for_the_card()
+// The service that charged the order is asked, never the one the shop has now.
+function test_order_receipt_charge_nothing_renews()
 {
-	$submit = order_receipt_notes_test_source('submit_order.php');
-	$sentence = "pg_log_lang(array('string' => 'The order keeps only the last four digits of the card, so please ask the customer for the card.'))";
-	$at = strpos($submit, $sentence);
+	$card = array('payment_method' => 'Credit/Debit Card', 'transaction_id' => '', 'payment_driver' => '');
+	$classic = array('transaction_id' => 'ch_3Kx') + $card;
+	$iyzico = array('transaction_id' => '12345', 'payment_driver' => 'iyzico') + $card;
+	$stripe = array('transaction_id' => 'pi_3Kx', 'payment_driver' => 'stripe') + $card;
 
-	pg_assert_same(1, substr_count($submit, $sentence));
-	pg_assert_true(($at !== false) && ($at < strpos($submit, 'log_activity($payment_gateway_error_message')) && ($at < strpos($submit, "'body' => \$payment_gateway_error_message")), 'in the log line and in the mail');
+	foreach (array('', 'store') as $mode) {
+		foreach (array(true, false) as $placing) {
+			pg_assert_same(true, pg_order_receipt_charge_renews_nothing($classic, $mode, $placing), 'Stripe (classic), whatever is chosen today');
+			pg_assert_same(false, pg_order_receipt_charge_renews_nothing(array('transaction_id' => '40012345678') + $card, $mode, $placing), 'an older gateway or an order from before the column');
+			pg_assert_same(false, pg_order_receipt_charge_renews_nothing(array('payment_method' => 'Offline Payment') + $card, $mode, $placing), 'a bank transfer');
+			pg_assert_same(false, pg_order_receipt_charge_renews_nothing(array('payment_method' => '') + $card, $mode, $placing), 'a counter sale');
+		}
+	}
+
+	pg_assert_same(true, pg_order_receipt_charge_renews_nothing($iyzico, '', true), 'stored-card renewals off at the sale');
+	pg_assert_same(false, pg_order_receipt_charge_renews_nothing($iyzico, 'store', true), 'its subscription is made after the e-mail is drawn');
+	pg_assert_same(false, pg_order_receipt_charge_renews_nothing($stripe, 'store', true));
+	pg_assert_same(true, pg_order_receipt_charge_renews_nothing($iyzico, 'store', false), 'switched on since: the order has no subscription all the same');
+	pg_assert_same(true, pg_order_receipt_charge_renews_nothing($stripe, 'store', false));
+	pg_assert_same(false, pg_order_receipt_charge_renews_nothing($stripe, 'psp', false), 'the service charges the renewals');
+}
+
+// Only a line that still has a payment to come can miss a renewal.
+function test_order_receipt_lines_with_a_payment_to_come()
+{
+	$day = mktime(12, 0, 0, 12, 24, 2026);
+	$line = array('recurring' => '1', 'price' => '1000', 'quantity' => 1, 'recurring_payment_period' => 'Monthly', 'recurring_number_of_payments' => '0', 'recurring_start_date' => '2026-12-24');
+	$left = function (array $changes, $charged = true) use ($line, $day) {
+		return count(pg_order_receipt_lines_to_renew(array($changes + $line), $day, $charged));
+	};
+
+	pg_assert_same(1, $left(array()), 'until cancelled');
+	pg_assert_same(1, $left(array('recurring_number_of_payments' => '2')));
+	pg_assert_same(0, $left(array('recurring_number_of_payments' => '1')), 'one payment only: the order was it');
+	pg_assert_same(0, $left(array('recurring_number_of_payments' => '1'), false), 'the same when it came to nothing');
+	pg_assert_same(1, $left(array('recurring_number_of_payments' => '1', 'recurring_start_date' => '2027-01-24')), 'its one payment is still to come');
+	pg_assert_same(0, $left(array('recurring_profile_id' => 'I-1')), 'a profile was made');
+	pg_assert_same(0, $left(array('subscription_id' => '4')), 'the store renews it');
+	pg_assert_same(0, $left(array('recurring_payment_period' => '')), 'sold before the product became a subscription');
 }
 
 function test_order_receipt_member_line_only_under_a_membership()
@@ -236,7 +271,7 @@ function test_order_receipt_no_renewal_bell_row()
 
 	$display = pg_notification_display(array('action' => 'subscription_no_card', 'title' => '10<b>', 'order_id' => '9', 'target_user_id' => 0));
 
-	pg_assert_same(lang(array('string' => 'No card #{var:1}', 'vars' => array('10&lt;b&gt;'))), $display['short'], 'the number, escaped');
+	pg_assert_same(lang(array('string' => 'No renewal #{var:1}', 'vars' => array('10&lt;b&gt;'))), $display['short'], 'the number, escaped');
 	pg_assert_same(lang('The subscription will not renew'), $display['brief']);
 	pg_assert_same('view_order.php?id=9', $display['url'], 'opens the order');
 	pg_assert_same('subscription_no_card', $display['action']);

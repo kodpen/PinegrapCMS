@@ -204,6 +204,45 @@ function pg_import_detect_kind($head)
 }
 
 /**
+ * The kind of an uploaded file, with what to tell the person when it is not
+ * read. A file pg_import_detect_kind() does not know may be a WooCommerce
+ * export in another language, which its rows tell.
+ *
+ * @param string $file
+ * @return array{kind:string,refusal:string}
+ */
+function pg_import_detect_file($file)
+{
+    $head = (string) @file_get_contents($file, false, null, 0, 8192);
+    $kind = pg_import_detect_kind($head);
+
+    if ($kind !== '') {
+        return array('kind' => $kind, 'refusal' => '');
+    }
+
+    // An XML or a binary file has no rows to read.
+    if ((strncmp(ltrim($head, "\xEF\xBB\xBF \t\r\n"), '<', 1) !== 0) && (strpos($head, "\0") === false) && pg_import_reader_load('woocommerce')) {
+        $found = pg_import_woocommerce_recognize($file);
+
+        if ($found['read']) {
+            return array('kind' => 'woocommerce', 'refusal' => '');
+        }
+
+        if ($found['like']) {
+            $refusal = lang('The file looks like a WooCommerce products export, but its columns cannot be told for certain: the headings are in another language and a column was left out, moved or added.');
+
+            if ($found['doubt'] !== '') {
+                $refusal .= ' ' . lang(array('string' => 'The first column in doubt is "{var:1}".', 'vars' => array($found['doubt'])));
+            }
+
+            return array('kind' => '', 'refusal' => $refusal . ' ' . lang('In WordPress, set the Language of your user profile to English (United States), export the products again with all columns, and upload the new file.'));
+        }
+    }
+
+    return array('kind' => '', 'refusal' => lang('The file is not an export this screen knows: a WordPress or Squarespace site export (XML), a WooCommerce, Shopify, Squarespace, Webflow or Wix products CSV, a Shopify or Squarespace customers CSV, a Wix contacts CSV, a Webflow or Wix collection CSV, or a Webflow 301 redirects CSV.'));
+}
+
+/**
  * The reader file of a kind, '' when the kind has none on this site yet.
  *
  * @param string $kind

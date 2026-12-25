@@ -242,17 +242,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             go($screen_url);
         }
 
-        $handle = fopen($upload['tmp_name'], 'rb');
-        $head = ($handle !== false) ? (string) fread($handle, 8192) : '';
-
-        if ($handle !== false) {
-            fclose($handle);
-        }
-
-        $kind = pg_import_detect_kind($head);
+        $detected = pg_import_detect_file($upload['tmp_name']);
+        $kind = $detected['kind'];
 
         if ($kind === '') {
-            $liveform->mark_error('file', h(lang('The file is not an export this screen knows: a WordPress or Squarespace site export (XML), a WooCommerce, Shopify, Squarespace, Webflow or Wix products CSV, a Shopify or Squarespace customers CSV, a Wix contacts CSV, a Webflow or Wix collection CSV, or a Webflow 301 redirects CSV.')));
+            $liveform->mark_error('file', h($detected['refusal']));
             go($screen_url);
         }
 
