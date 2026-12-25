@@ -135,7 +135,10 @@ function ws_ai_permission_reach($row, $asker)
         $reach['reports'][$report] = (string) $catalogue[$report]['scope'];
     }
 
-    if (ws_design_ai() && pg_design_ai_ready() && pg_design_ai_user_may($asker)) {
+    // On a task and in a note a page's proposal needs the asker's talk.
+    $placed = (((int) ($row['note_id'] ?? 0) <= 0) && ((int) ($row['task_id'] ?? 0) <= 0)) || ws_ai_talk_holds($row, $asker);
+
+    if ($placed && ws_design_ai() && pg_design_ai_ready() && pg_design_ai_user_may($asker)) {
         $reach['page'] = pg_design_ai_scopes();
     }
 

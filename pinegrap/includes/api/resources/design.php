@@ -1059,6 +1059,20 @@ function api_design_proposals_create($params) {
 
 	$request = api_design_request_for($named['id'], $page);
 
+	// Asked on a task or in a note: its proposal needs the asker's talk.
+	if ($request) {
+
+		ws_ai_cards_load();
+		$refused = ws_ai_page_propose_refusal($request);
+
+		if ($refused !== '') {
+
+			api_fail(403, 'forbidden', $refused);
+
+		}
+
+	}
+
 	// set names a set, which only a request for the whole site has.
 	if ($request && (isset($params['set']) && ((int)$params['set'] > 0)) && !pg_design_ai_is_site_request($request)) {
 

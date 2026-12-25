@@ -3231,6 +3231,9 @@ function ws_ai_deliver($row, $text, $proposals)
         return $done;
     }
 
+    $pages = (isset($proposals['pages']) && is_array($proposals['pages'])) ? $proposals['pages'] : array();
+    ws_ai_cards_load();
+
     // Asked in a note: the answer is kept for the note, written into it
     // under the line that asked when somebody has the note open.
     // What it proposes stands in the asker's talk (assistant_task_note.php).
@@ -3241,7 +3244,13 @@ function ws_ai_deliver($row, $text, $proposals)
             return array('ok' => false, 'error' => 'changes: ' . $checked['error']);
         }
 
-        $kept = ws_ai_note_answer($row, $text, array_merge($checked['rows'], ws_ai_flow_rows($proposals)), array('app_id' => (int) (ws_ai_app()['id'] ?? 0)));
+        $wrong = ws_ai_pages_check($row, $pages);
+
+        if ($wrong !== '') {
+            return array('ok' => false, 'error' => 'page change: ' . $wrong);
+        }
+
+        $kept = ws_ai_note_answer($row, $text, array_merge($checked['rows'], ws_ai_flow_rows($proposals)), array('app_id' => (int) (ws_ai_app()['id'] ?? 0)), $pages);
 
         if (!$kept['closed']) {
             return array('ok' => $kept['ok'], 'error' => $kept['error']);
@@ -3268,7 +3277,14 @@ function ws_ai_deliver($row, $text, $proposals)
             return array('ok' => false, 'error' => 'changes: ' . $checked['error']);
         }
 
-        if (ws_task_delegation_answer($row, $text)) {
+        $wrong = ws_ai_pages_check($row, $pages);
+
+        if ($wrong !== '') {
+            return array('ok' => false, 'error' => 'page change: ' . $wrong);
+        }
+
+        // A page's change stands in the asker's talk (assistant_page_proposals.php).
+        if (ws_ai_task_answer($row, $text, $pages, array('app_id' => (int) (ws_ai_app()['id'] ?? 0)))) {
             ws_changes_store($row, 0, array_merge($checked['rows'], ws_ai_flow_rows($proposals)));
 
             // A task handed to an MCP server's alias: the calls of its tools
@@ -3328,16 +3344,10 @@ function ws_ai_deliver($row, $text, $proposals)
     }
 
     // Page changes are checked the same way, before anything is written.
-    $pages = (isset($proposals['pages']) && is_array($proposals['pages'])) ? $proposals['pages'] : array();
+    $wrong = ws_ai_pages_check($row, $pages);
 
-    if (!empty($pages) && ws_design_ai()) {
-        foreach ($pages as $page) {
-            $check = pg_design_ai_proposal_create(array('page_id' => (int) $page['page_id'], 'ops' => $page['ops'], 'request' => $row, 'dry_run' => true));
-
-            if (!$check['ok']) {
-                return array('ok' => false, 'error' => 'page change: ' . $check['error']);
-            }
-        }
+    if ($wrong !== '') {
+        return array('ok' => false, 'error' => 'page change: ' . $wrong);
     }
 
     $mention = '<@user:' . (int) $row['requested_by'] . '>';
@@ -4621,6 +4631,9 @@ function ws_ai_system_prompt($row, $asker, $readable)
     // Reporting a fault to Kodpen (ai_feedback.php).
     $lines = array_merge($lines, ws_ai_feedback_rules(ws_ai_feedback_shown()));
 
+    ws_ai_cards_load();
+    $pages = (($note || $task) && ws_design_ai() && pg_design_ai_tools_allowed($row, $asker)) ? array(ws_ai_page_place_rule($name)) : array();
+
     if ($note) {
         $lines[] = '- Your answer is written into the note under the line that asked, so write it as part of the note, without addressing anybody.';
 
@@ -4628,6 +4641,7 @@ function ws_ai_system_prompt($row, $asker, $readable)
             $lines[] = '- You cannot create, change or delete anything yourself: propose it (propose_task for a task, propose_change for a record), and never write that it was done. What you propose waits in the talk of ' . $name . ' with you, and the site adds a line with the link to it under your answer: name neither the cards nor a button, and write no link of your own.';
             ws_ai_cards_load();
             $lines[] = ws_ai_note_made_rule($name);
+            $lines = array_merge($lines, $pages);
         } else {
             $lines[] = '- Answer with text only: nothing can be proposed from this note.';
         }
@@ -4638,6 +4652,7 @@ function ws_ai_system_prompt($row, $asker, $readable)
         $lines[] = '- Finish with answer: what you did and found, what you propose, and what you need from ' . $name . ' to go on. Your answer is shown on the task, to ' . $name . '; write to them.';
         ws_ai_cards_load();
         $lines[] = ws_ai_task_made_rule($name);
+        $lines = array_merge($lines, $pages);
     } else {
         $lines[] = '- You cannot create, change or delete anything yourself. Never write that something was created, changed or deleted: write that you propose it.';
         $lines[] = '- When the request asks for one or two tasks, call propose_task for each (assignees are user ids from the list of people); three or more, a week\'s plan or a team\'s work go into one propose_bulk_change, type task, action create, a row each. Each whole in that call: its steps in checklist, its labels, column, times and the rest where the request names them. A task written only in the text cannot be opened. A proposed task is opened with one click.';
@@ -4982,6 +4997,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
 
             if ($claude) {
                 $parts[] = ws_claude_note_made_told((int) $row['id']);
+                $parts = array_merge($parts, ws_claude_page_place_told($row, $asker));
                 $parts[] = '';
             }
         }
@@ -5052,6 +5068,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
 
         if ($claude) {
             $parts[] = ws_claude_task_made_told((int) $row['id']);
+            $parts = array_merge($parts, ws_claude_page_place_told($row, $asker));
             $parts[] = '';
         }
 
@@ -5379,14 +5396,15 @@ function ws_ai_start($row)
     ws_ai_seen_add($state, implode("\n", $parts));
     ws_ai_tw_seen($state, implode("\n", $parts));
 
-    // A designer may have pages changed from a channel as well. A page the
-    // message names comes with the request, already read. A run on a task
-    // proposes no page changes.
-    if (((int) ($row['task_id'] ?? 0) === 0) && ws_design_ai() && pg_design_ai_tools_allowed($row, $asker)) {
+    // A designer may have pages changed from a channel, a task and a note as
+    // well. A page the words name comes with the request, already read.
+    if (ws_design_ai() && pg_design_ai_tools_allowed($row, $asker)) {
         $state['design_tools'] = 1;
+        $note = ((int) ($row['note_id'] ?? 0) > 0);
+        $task = ((int) ($row['task_id'] ?? 0) > 0);
         $state['proposals']['pages'] = array();
 
-        $brief = isset($message['body']) ? pg_design_ai_channel_brief($row, (string) $message['body'], (int) ($row['ai_attempts'] ?? 0)) : null;
+        $brief = pg_design_ai_channel_brief($row, (string) ($message['body'] ?? (($note || $task) ? $row['note_text'] : '')), (int) ($row['ai_attempts'] ?? 0));
 
         if ($brief) {
             // The page comes after the request; the language it is answered
@@ -5739,15 +5757,16 @@ function ws_ai_tools($row)
                 'voice' => array('type' => 'string', 'description' => 'A voice of the service in place of the site\'s, only when the request names one.'),
             ), array('text'));
         }
+    }
 
-        if ($asker && ws_design_ai() && pg_design_ai_tools_allowed($row, $asker)) {
-            $design = pg_design_ai_tools();
-            if (isset($design[0])) {
-                $design[0] = ws_ai_tool_told($design[0], 'A page of a visual design (a <#page:ID> tag) can be changed from here: read it with read_page, then change it with the page tools (read_page tells how). What you do is a proposal the person who asked previews and applies.');
-            }
+    if ($asker && ws_design_ai() && pg_design_ai_tools_allowed($row, $asker)) {
+        $design = pg_design_ai_tools();
 
-            $tools = array_merge($tools, $design);
+        if (isset($design[0])) {
+            $design[0] = ws_ai_tool_told($design[0], 'A page of a visual design (a <#page:ID> tag) can be changed from here: read it with read_page, then change it with the page tools (read_page tells how). What you do is a proposal the person who asked previews and applies.');
         }
+
+        $tools = array_merge($tools, $design);
     }
 
     // A note's are drawn in the asker's own talk (assistant_note_cards.php).

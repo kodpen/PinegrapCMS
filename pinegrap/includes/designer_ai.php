@@ -5657,6 +5657,12 @@ function pg_design_ai_linked_request($viewer, $proposal_id, $page_id)
         return null;
     }
 
+    // The words of a task, a note or a talk are read by the person who asked.
+    if (((int) $request['requested_by'] !== (int) $viewer['id'])
+        && (((int) ($request['note_id'] ?? 0) > 0) || ((int) ($request['task_id'] ?? 0) > 0) || ws_channel_is_assistant_talk(ws_channel((int) $row['channel_id'])))) {
+        return null;
+    }
+
     return pg_design_ai_request_present($request, (int) $viewer['id']);
 }
 
@@ -6060,7 +6066,9 @@ function pg_design_ai_tools_allowed($row, $asker)
         return true;
     }
 
-    if ((int) ($row['note_id'] ?? 0) > 0) {
+    // On a task and in a note the proposal stands in the asker's talk
+    // (assistant_page_proposals.php).
+    if ((((int) ($row['note_id'] ?? 0) > 0) || ((int) ($row['task_id'] ?? 0) > 0)) && !ws_ai_talk_holds($row, $asker)) {
         return false;
     }
 

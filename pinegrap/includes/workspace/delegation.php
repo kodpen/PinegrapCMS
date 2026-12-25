@@ -1240,6 +1240,8 @@ function ws_task_delegation_detail($viewer, $task)
     $open = false;
     $waiting = 0;
     $drawing = false;
+    ws_ai_cards_load();
+    $pages = ws_ai_pages_places(array_column($rows, 'id'));
 
     foreach ($rows as $row) {
         $agent = (string) ($row['agent'] ?? 'claude');
@@ -1254,9 +1256,11 @@ function ws_task_delegation_detail($viewer, $task)
             $waiting += ($change['status'] === 'pending') ? 1 : 0;
         }
 
-        ws_ai_cards_load();
         $made = ws_ai_made_of($viewer, $row);
         $drawing = $drawing || !empty($made['waiting']);
+
+        // A page it proposed to change stands in the asker's talk.
+        $line = ws_ai_task_page_line($viewer, $row, $pages[(int) $row['id']] ?? null);
 
         $runs[] = array(
             'id'          => (int) $row['id'],
@@ -1268,7 +1272,7 @@ function ws_task_delegation_detail($viewer, $task)
             'asked_by'    => $people[(int) $row['requested_by']]['name'] ?? ws_person_name($row['requested_by']),
             'asked_at'    => ws_time_label($row['created_at']),
             'instruction' => ((string) $row['note_text'] !== '') ? ws_render_body((string) $row['note_text'], $refs) : '',
-            'answer'      => (($row['status'] === 'answered') && ((string) $row['note_reply'] !== '')) ? ws_render_body((string) $row['note_reply'], $refs) : '',
+            'answer'      => (($row['status'] === 'answered') && ((string) $row['note_reply'] !== '')) ? ws_render_body((string) $row['note_reply'] . (($line !== '') ? "\n\n" . $line : ''), $refs) : '',
             'answered_at' => ((int) $row['answered_at'] > 0) ? ws_time_label($row['answered_at']) : '',
             'status'      => (string) $row['status'],
             'label'       => $state['label'],
