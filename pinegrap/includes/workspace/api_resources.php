@@ -7847,11 +7847,13 @@ function ws_api_change_record_present($row, $entry)
     // A record deleted by the change is gone: no tag points at it any more.
     // A note has no tag at all.
     $tagged = ($id > 0) && ((string) $types[$type]['tag'] !== '') && !(($entry['action'] === 'delete') && ($row['status'] === 'applied'));
+    // The number of an e-mail conversation goes with what the card shows.
+    $told = ($id > 0) && (empty($entry['hidden']) || ws_change_decision_numbered($type));
 
     return array(
         'type'       => $type,
         'type_label' => (string) $entry['type_label'],
-        'id'         => ($id > 0) ? $id : null,
+        'id'         => $told ? $id : null,
         'tag'        => $tagged ? '<#' . $types[$type]['tag'] . ':' . $id . '>' : null,
         'name'       => (string) $entry['record_label'],
     );

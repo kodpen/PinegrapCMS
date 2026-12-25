@@ -2342,6 +2342,11 @@ $widgets = array(
                                             $span(lang('Cooper'), '', lang('Last Name'), $bind('last_name')),
                                         )),
                                     )),
+                                    $el('div', 'small mb-3', lang('Contact Details'), array(
+                                        $el('p', 'pg-hide-if-empty mb-1', lang('Email'), array($span(lang('Email') . ': ', 'text-body-secondary', lang('Label')), $span('jane.cooper@example.com', 'pg-field-value text-break', lang('Email'), $bind('email')))),
+                                        $el('p', 'pg-hide-if-empty mb-1', lang('Phone'), array($span(lang('Phone') . ': ', 'text-body-secondary', lang('Label')), $span('+90 555 000 00 00', 'pg-field-value', lang('Phone'), $bind('phone')))),
+                                        $el('p', 'pg-hide-if-empty mb-1', lang('Company'), array($span(lang('Company') . ': ', 'text-body-secondary', lang('Label')), $span(lang('Sample Company'), 'pg-field-value', lang('Company'), $bind('company')))),
+                                    )),
                                     $el('div', 'lh-lg', lang('Message'), array(), array_merge(
                                         array('text' => lang('Hello, I would like to know when my order will be shipped.')), $bind('message'))),
                                 )),
@@ -2972,7 +2977,7 @@ foreach ($pages as $i => $p) {
 
 return array(
     'name'        => lang('Say hello to Pinegrap'),
-    'version'     => '2.8.6',
+    'version'     => '2.8.7',
     'framework'   => 'bootstrap5',
     'order'       => 10,
     'icon'        => 'bi-hand-thumbs-up',

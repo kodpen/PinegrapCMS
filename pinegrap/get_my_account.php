@@ -69,6 +69,10 @@ function get_my_account($properties) {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_request_form.php');
     $privacy_request = pg_privacy_request_account_view();
 
+    // The button that confirms the account's address, beside the address.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/confirm_address.php');
+    $confirm_address = pg_confirm_address_block(USER_ID, 'address', '', 'classic');
+
     $contact = db_item(
         "SELECT
             first_name,
@@ -455,6 +459,7 @@ function get_my_account($properties) {
         'store_credit' => $store_credit,
         'privacy_request' => $privacy_request,
         'bought_access' => $bought_access,
+        'confirm_address' => $confirm_address,
         'my_account_profile_url' => get_page_type_url('my account profile'),
         'first_name' => $first_name,
         'last_name' => $last_name,
@@ -504,6 +509,11 @@ function get_my_account($properties) {
     $output .= pg_address_book_remove_dialog($recipients, 'pg-address-book-remove');
 
     $form->remove();
+
+    // A layout written before the button does not print it.
+    if (($confirm_address !== '') && (strpos($output, 'pg-confirm-address') === false)) {
+        $output = $confirm_address . $output;
+    }
 
     // Outside the layout, so that a page with a saved layout of its own says
     // it too.

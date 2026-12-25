@@ -622,7 +622,7 @@ function pg_stock_locations_turned_off(array $plan, array $locations)
  * that does not track its stock, a bundle (its rows are never kept up) and
  * one in the Recycle Bin, none of which the Transfer dialog takes. An order
  * waits as the pick waves read it (pg_pick_waiting_addresses()): placed in
- * the last PG_PICK_WAITING_DAYS days, nothing keeping its payment open, and
+ * the last PG_PICK_WAITING_DAYS days (an advance order: out in them), nothing keeping its payment open, and
  * units still to send.
  *
  * @param array $location_ids
@@ -670,7 +670,7 @@ function pg_stock_locations_held(array $location_ids)
         INNER JOIN orders ON orders.id = ship_tos.order_id
         WHERE (shipping_methods.stock_location_id IN (" . $ids . "))
             AND (orders.status IN ('complete', 'exported'))
-            AND (orders.order_date >= '" . (time() - PG_PICK_WAITING_DAYS * 86400) . "')") as $row) {
+            AND (orders.order_date >= '" . (time() - pg_preorder_order_days(PG_PICK_WAITING_DAYS, PG_PICK_WAITING_DAYS, time()) * 86400) . "')") as $row) {
         $places[(int) $row['id']] = (int) $row['stock_location_id'];
     }
 

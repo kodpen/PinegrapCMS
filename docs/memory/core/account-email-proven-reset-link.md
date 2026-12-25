@@ -10,6 +10,9 @@ module: auth, signin
 - Value 1 (counted at the upgrade): nothing is removed; the password changes and the value becomes now. This differs from the provider tie on purpose ([[account-email-proven]]).
 - A real time already, staff (Administrator, Designer, Manager), a link the panel issued or the order receipt drew (`pg_set_password_link_proves_email()` false; what Edit User says when it changes the address: [[account-email-changed-by-staff]]), and a site whose upgrade has not added the column: nothing is removed.
 
+## Which other link takes this way?
+- The link of "Confirm my address" opened outside the session that asked for it ([[confirm-my-address]]).
+
 ## Where is it built?
 - The pure `pg_set_password_proof_removes($proves, $verified_at, $role)` (`includes/fn/auth.php`, `tests/set_password_proves_email_test.php`) names what goes.
 - `pg_set_password_link_proof_apply($user_id, $proves)` reads the value, removes through `pg_signin_ways_in_remove()` (`includes/fn/signin.php`), the one removal the provider tie uses too, then stamps the address. `set_password.php` calls it right after the write that spends the token, before `pg_post_password_signin()`.

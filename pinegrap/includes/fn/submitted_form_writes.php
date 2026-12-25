@@ -191,9 +191,11 @@ function pg_submitted_form_create_check($liveform, $fields, $page_id, $complete,
  *                          an entry with file_id names a file already stored,
  *                          pg_submitted_form_given_file_id())
  * @param bool   $send_notifications  Only for a completed record
- * @return array|false  id and reference_code, false when the record could not be written
+ * @param array|null $customer  the confirmed customer the record is typed in
+ *                          for (pg_submission_customer_check()), null for none
+ * @return array|false  id, reference_code and contact_id (0 for none), false when the record could not be written
  */
-function pg_submitted_form_create($liveform, $fields, $page_id, $complete, $user_id, $office_use_only_access, $pretty_urls, $files, $send_notifications)
+function pg_submitted_form_create($liveform, $fields, $page_id, $complete, $user_id, $office_use_only_access, $pretty_urls, $files, $send_notifications, $customer = null)
 {
     $reference_code = generate_form_reference_code();
 
@@ -286,6 +288,14 @@ function pg_submitted_form_create($liveform, $fields, $page_id, $complete, $user
         update_submitted_form_address_name($form_id);
     }
 
+    // Before anything is sent or entered, so that both know the customer.
+    $contact_id = 0;
+
+    if ($customer !== null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/submission_customer.php');
+        $contact_id = pg_submission_customer_tie($page_id, $form_id, $reference_code, $complete, $user_id, $customer);
+    }
+
     // A completed record enters the form's open application programme
     // whoever made it, apart from the e-mails: the entry sends nothing, and
     // a second call for the same record changes nothing.
@@ -299,10 +309,10 @@ function pg_submitted_form_create($liveform, $fields, $page_id, $complete, $user
     // Off unless asked for: the record was made by a member of staff or an
     // integration, not by a visitor waiting for a confirmation.
     if ($complete && $send_notifications) {
-        pg_send_custom_form_notifications($page_id, $form_id, 0);
+        pg_send_custom_form_notifications($page_id, $form_id, $contact_id);
     }
 
-    return array('id' => $form_id, 'reference_code' => (string) $reference_code);
+    return array('id' => $form_id, 'reference_code' => (string) $reference_code, 'contact_id' => $contact_id);
 }
 
 /**
@@ -319,9 +329,10 @@ function pg_submitted_form_create($liveform, $fields, $page_id, $complete, $user
  * @param string $reference_code
  * @param bool   $complete       false: saved for later
  * @param bool   $notify         "Send notification e-mails" was on
+ * @param int    $contact_id     the confirmed customer, 0 for none
  * @return bool whether it was announced
  */
-function pg_submitted_form_typed_announce($page_id, $form_id, $form_name, $reference_code, $complete, $notify)
+function pg_submitted_form_typed_announce($page_id, $form_id, $form_name, $reference_code, $complete, $notify, $contact_id = 0)
 {
     // A form switched off sends nothing and starts no profile
     // (pg_send_custom_form_notifications()).
@@ -329,14 +340,15 @@ function pg_submitted_form_typed_announce($page_id, $form_id, $form_name, $refer
         return false;
     }
 
-    // Without the listeners: the record has no contact and its user is the
-    // member of staff, who would get the sender's satisfaction survey.
+    // Without the listeners: the record's user is the member of staff, who
+    // would get the sender's satisfaction survey, and a customer who called
+    // was not on the site.
     pg_announce('form.submitted', array(
         'id'             => (int) $form_id,
         'form_id'        => (int) $page_id,
         'form_name'      => (string) $form_name,
         'reference_code' => (string) $reference_code,
-        'contact_id'     => null,
+        'contact_id'     => ((int) $contact_id > 0) ? (int) $contact_id : null,
         'source'         => 'panel',
     ), array('listeners' => false));
 

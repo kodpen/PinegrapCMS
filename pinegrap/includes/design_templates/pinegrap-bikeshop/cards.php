@@ -377,6 +377,9 @@ $request_facts = function ($kind = 'service', $class = 'row row-cols-2 row-cols-
             $fact(lang('Preferred drop-off date'), $ride_on(2), 'dropoff_date'),
         );
     }
+    $facts[] = $fact(lang('Email'), 'jane.cooper@example.com', 'email');
+    $facts[] = $fact(lang('Phone'), '+90 555 000 00 00', 'phone');
+    $facts[] = $fact(lang('Reply by'), lang('E-mail'), 'reply_by');
     return $el('dl', $class, lang('Request Facts'), $facts);
 };
 

@@ -118,7 +118,9 @@ function test_town_hall_fee_order_keeps_the_sender_language()
 	pg_assert_same(array(), $read['types'], 'no document was shown, none is accepted');
 	pg_assert_false($read['shown']);
 	pg_assert_same('', pg_order_legal_acceptance_read($json, '', 0, array('fr'))['language'], 'a language no longer served');
-	pg_assert_same(null, pg_form_payment_order_language('', 1800000000), 'the site language needs no note');
+	$own = pg_order_legal_acceptance_read(pg_form_payment_order_language('', 1800000000), '', 0, array('ca'));
+	pg_assert_same('', $own['language'], 'the site\'s own language');
+	pg_assert_false($own['shown'], 'no document was shown there either');
 
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/form_payments.php');
 	$insert = substr($source, (int) strpos($source, 'function pg_form_payment_order_insert('), 1400);

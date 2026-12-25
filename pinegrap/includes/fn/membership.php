@@ -158,6 +158,33 @@ function pg_membership_account_page_url()
 }
 
 /**
+ * Where a membership is opened with its member number: the site's page of
+ * that type, a designed one too, else the screen every site has.
+ *
+ * @return string path
+ */
+function pg_membership_entrance_url()
+{
+    $url = (string) get_page_type_url('membership entrance');
+
+    return ($url !== '') ? $url : PATH . SOFTWARE_DIRECTORY . '/membership_entrance.php';
+}
+
+/**
+ * What a members' page tells a signed-in account that holds no membership:
+ * one bought without an account waits for its member number, so the message
+ * leads to where it is typed. Pure but for lang().
+ *
+ * @param string $entrance_url pg_membership_entrance_url() with the way back
+ * @return string HTML
+ */
+function pg_membership_page_no_member_message($entrance_url)
+{
+    return lang(array('string' => 'Access denied. The page that you requested requires membership. Your {var:1} could not be found. You can view your membership status in your account area. Please contact us for more information.', 'vars' => h(MEMBER_ID_LABEL)))
+        . ' <a class="pg-error-link" href="' . h($entrance_url) . '">' . h(lang('Open your membership')) . '</a>';
+}
+
+/**
  * What a members' page tells the signed-in account whose membership ended:
  * the end date, the way to the account page, and to the order that sold it,
  * from which it can be bought again. Pure but for lang().
