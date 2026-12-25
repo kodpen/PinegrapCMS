@@ -991,6 +991,15 @@ function pg_contact_form_detail_cards($values, $work_extra, $groups_html, $sourc
     // its letters has to fit (contacts.tax_number is VARCHAR(20)).
     $store_country = strtoupper((string) $store_country);
 
+    if ($store_country === 'TR') {
+        $tax_number_hint = lang('11-digit TCKN for individuals, 10-digit VKN for companies.');
+    } elseif (($store_country === '') || pg_vat_eu_member($store_country)) {
+        $tax_number_hint = lang('An EU VAT id with its country prefix, for example DE123456789.');
+    } else {
+        // An EU VAT id decides nothing in a store outside the EU.
+        $tax_number_hint = lang('Printed on the customer\'s invoices.');
+    }
+
     $output_work =
         pg_contact_form_text_field($values, 'company', lang('Company'), 50, '', 'col-12 md:col-6') .
         pg_contact_form_text_field($values, 'title', lang('Job Title'), 50, '', 'col-12 md:col-6') .
@@ -999,7 +1008,7 @@ function pg_contact_form_detail_cards($values, $work_extra, $groups_html, $sourc
                                                 <div class="col-12 md:col-6 my-3">
                                                     <label for="tax_number" class="form-label pg-field-label">' . h(pg_vat_tax_number_label($store_country)) . '</label>
                                                     <input value="' . pg_contact_form_value($values, 'tax_number') . '" type="text" name="tax_number" id="tax_number" class="pg-input" maxlength="' . pg_vat_tax_number_width($store_country) . '"' . (($store_country === 'TR') ? ' inputmode="numeric"' : '') . ' aria-describedby="tax_number_hint" />
-                                                    <div class="pg-field-help" id="tax_number_hint">' . h(($store_country === 'TR') ? lang('11-digit TCKN for individuals, 10-digit VKN for companies.') : lang('An EU VAT id with its country prefix, for example DE123456789.')) . '</div>
+                                                    <div class="pg-field-help" id="tax_number_hint">' . h($tax_number_hint) . '</div>
                                                 </div>
                                                 <div class="col-12 md:col-6 my-3">
                                                     <label for="tax_office" class="form-label pg-field-label">' . lang('Tax Office') . '</label>

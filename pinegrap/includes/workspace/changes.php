@@ -1747,6 +1747,25 @@ function ws_change_erp_lines_from_built($built)
 }
 
 /**
+ * What the store calls its tax, as its invoices print it (GST, Sales tax):
+ * erp_tax_label(), whose file also names the second tax of a line.
+ *
+ * @return string '' where the ERP is off
+ */
+function ws_change_erp_tax_name()
+{
+    if (!defined('ERP_ENABLED') || !ERP_ENABLED) {
+        return '';
+    }
+
+    if (!function_exists('erp_tax_label')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/erp/bootstrap.php');
+    }
+
+    return erp_tax_label('tax');
+}
+
+/**
  * One line of an ERP document in words, as the card and the decision show
  * it: "2 × Widget · Unit price 1,250.00 · VAT 20%", with its discount, a
  * second tax and its withholding code when it has them. Written like the
@@ -1754,9 +1773,10 @@ function ws_change_erp_lines_from_built($built)
  *
  * @param array  $line     a line of ws_change_erp_lines()
  * @param string $currency the document's currency; '' writes the bare amount
+ * @param string $tax_name what the store calls its tax (ws_change_erp_tax_name()); '' for VAT
  * @return string
  */
-function ws_change_erp_line_text($line, $currency = '')
+function ws_change_erp_line_text($line, $currency = '', $tax_name = '')
 {
     $line = is_array($line) ? $line : array();
 
@@ -1794,7 +1814,7 @@ function ws_change_erp_line_text($line, $currency = '')
     );
 
     if (($line['tax_rate'] ?? null) !== null) {
-        $parts[] = lang('VAT') . ' ' . $percent($line['tax_rate']);
+        $parts[] = (($tax_name !== '') ? $tax_name : lang('VAT')) . ' ' . $percent($line['tax_rate']);
     }
 
     if ((float) ($line['discount_rate'] ?? 0) > 0) {
@@ -4983,7 +5003,7 @@ function ws_changes_map($viewer, $ids, $by = 'message_id')
                     $items[] = array(
                         'label' => lang(array('string' => 'Line {var:1}', 'vars' => $number + 1)),
                         'from'  => '',
-                        'to'    => ws_change_erp_line_text($line, $currency),
+                        'to'    => ws_change_erp_line_text($line, $currency, ws_change_erp_tax_name()),
                         'html'  => '',
                     );
                 }

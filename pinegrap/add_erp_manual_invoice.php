@@ -183,6 +183,10 @@ if (!$_POST) {
             $liveform_document->add_warning(h($credit_warning));
         }
 
+        if (($twice_warning = erp_supplier_invoice_twice_warning((int) $result['invoice_id'])) !== '') {
+            $liveform_document->add_warning($twice_warning);
+        }
+
         foreach (array_merge(erp_stock_sale_short_warnings((int) $result['invoice_id']), erp_stock_fraction_warnings((int) $result['invoice_id'])) as $stock_warning) {
             $liveform_document->add_warning($stock_warning);
         }
@@ -208,6 +212,10 @@ if (!$_POST) {
     $liveform->remove_form();
     $liveform_draft = new liveform('edit_erp_invoice_draft');
     $liveform_draft->add_notice(lang('The draft has been saved. It has no number yet; issue it when it is ready.'));
+
+    if (($twice_warning = erp_supplier_invoice_twice_warning((int) $result['invoice_id'])) !== '') {
+        $liveform_draft->add_warning($twice_warning);
+    }
 
     pg_form_saved_once_remember('add_erp_manual_invoice', PATH . SOFTWARE_DIRECTORY . '/edit_erp_invoice_draft.php?id=' . (int) $result['invoice_id'], 'edit_erp_invoice_draft');
 
