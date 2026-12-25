@@ -4372,6 +4372,28 @@ CREATE TABLE `order_item_gift_cards` (
   KEY `order_item_id` (`order_item_id`),
   KEY `quantity_number` (`quantity_number`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE `order_item_proofs` (
+  `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
+  `order_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `order_item_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `version` int(10) unsigned NOT NULL DEFAULT 0,
+  `file_id` int(10) unsigned NOT NULL DEFAULT 0,
+  `note` text DEFAULT NULL,
+  `status` varchar(16) NOT NULL DEFAULT 'sent',
+  `sent_by` int(10) unsigned NOT NULL DEFAULT 0,
+  `sent_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `answered_by` int(10) unsigned NOT NULL DEFAULT 0,
+  `answer_name` varchar(100) NOT NULL DEFAULT '',
+  `answer_note` text DEFAULT NULL,
+  `answered_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `reminded_at` int(10) unsigned NOT NULL DEFAULT 0,
+  `reminders` int(10) unsigned NOT NULL DEFAULT 0,
+  `updated_at` int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_line_version` (`order_item_id`,`version`),
+  KEY `idx_order` (`order_id`),
+  KEY `idx_updated` (`updated_at`,`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 CREATE TABLE `order_items` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `order_id` int(10) unsigned NOT NULL DEFAULT 0,
@@ -5252,6 +5274,7 @@ CREATE TABLE `products` (
   `preorder_limit` int(10) unsigned DEFAULT NULL,
   `created_timestamp` int(10) unsigned NOT NULL DEFAULT 0,
   `access_when_paid` tinyint(3) unsigned NOT NULL DEFAULT 0,
+  `proof_required` tinyint(3) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
   KEY `timestamp` (`timestamp`),
   KEY `name` (`name`),

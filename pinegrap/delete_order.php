@@ -113,6 +113,10 @@ function delete_order_locked($order_id, $put_stock_back) {
     // The order's return requests and their lines name its order lines by id.
     pg_returns_delete_for_order($order['id']);
 
+    // The proofs of its lines and their files.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+    pg_order_proofs_delete_for_order($order['id']);
+
     // The order's event tickets: a row left behind would still pass at the
     // door.
     pg_event_tickets_delete_for_order($order['id']);

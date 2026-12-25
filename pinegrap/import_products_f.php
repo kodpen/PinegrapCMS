@@ -142,7 +142,8 @@ function pg_products_import_flag_columns()
         'recurring_profile_disabled_revoke_private_access',
         'recurring_profile_disabled_email', 'grant_private_access', 'access_when_paid',
         'gift_card', 'submit_form', 'submit_form_create', 'submit_form_update',
-        'add_comment', 'add_comment_only_for_submit_form_update');
+        'add_comment', 'add_comment_only_for_submit_form_update',
+        'proof_required');
 }
 
 // A yes/no cell as '1' or '0', '' when empty, null when it is neither. A

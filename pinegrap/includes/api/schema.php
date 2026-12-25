@@ -213,6 +213,7 @@ function api_schema() {
 				'vat_exemption_code' => '',
 				'market_prices' => 'store_markets id to minor units of its currency; null removes.',
 				'access_when_paid' => '',
+				'proof_required' => '',
 				'weight_unit' => '',
 				'dimension_unit' => ''
 			),
@@ -281,6 +282,7 @@ function api_schema() {
 				array('name' => 'tax_class',         'in' => 'body', 'type' => 'enum', 'values' => array('standard', 'reduced', 'zero'), 'description' => 'VAT rate class. Needs Rates by the buyer\'s country on.'),
 				array('name' => 'vat_exemption_code','in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 10, 'description' => 'Why it is sold without VAT, for e-documents; null or empty: none.'),
 				array('name' => 'access_when_paid',  'in' => 'body', 'type' => 'bool',   'description' => 'The membership days and folder access it sells open when the order is paid. On by default.'),
+				array('name' => 'proof_required',    'in' => 'body', 'type' => 'bool',   'description' => 'Made to order: an order of it waits until the buyer approves a proof. Off by default.'),
 				array('name' => 'market_prices',     'in' => 'body', 'type' => 'object', 'description' => 'Market id (GET /store/markets) to a price in minor units of the market\'s currency; null, empty or 0 removes it.')
 			)
 		),
@@ -332,6 +334,7 @@ function api_schema() {
 				'vat_exemption_code' => '',
 				'market_prices' => 'store_markets id to minor units; null removes.',
 				'access_when_paid' => '',
+				'proof_required' => '',
 				'weight_unit' => '',
 				'dimension_unit' => ''
 			),
@@ -402,6 +405,7 @@ function api_schema() {
 				array('name' => 'tax_class',         'in' => 'body', 'type' => 'enum', 'values' => array('standard', 'reduced', 'zero'), 'description' => 'VAT rate class. Needs Rates by the buyer\'s country on.'),
 				array('name' => 'vat_exemption_code','in' => 'body', 'type' => 'string', 'nullable' => true, 'max_length' => 10, 'description' => 'Why it is sold without VAT, for e-documents; null or empty: none.'),
 				array('name' => 'access_when_paid',  'in' => 'body', 'type' => 'bool',   'description' => 'The membership days and folder access it sells open when the order is paid, and their days count from then; false: with the order. 503 service_unavailable before the database update that adds it.'),
+				array('name' => 'proof_required',    'in' => 'body', 'type' => 'bool',   'description' => 'Made to order: an order of it waits until the buyer approves a proof. Off by default.'),
 				array('name' => 'market_prices',     'in' => 'body', 'type' => 'object', 'description' => 'Market id (GET /store/markets) to a price in minor units of the market\'s currency; null, empty or 0 removes it.')
 			)
 		),

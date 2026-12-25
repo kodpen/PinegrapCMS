@@ -9098,6 +9098,7 @@ function get_tables() {
 		'order_documents',
 		'order_form_pages',
 		'order_item_gift_cards',
+		'order_item_proofs',
 		'order_items',
 		'order_packs',
 		'order_preview_pages',

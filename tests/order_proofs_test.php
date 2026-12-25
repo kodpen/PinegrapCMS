@@ -1,0 +1,154 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the proofs of order lines (includes/fn/order_proofs.php): the
+ * states and their moves, when a line and an order wait, who may answer what,
+ * the buyer's link, and the product's mark on its way through the screen, the
+ * file and a copy. The readers and writers run over SQLite in
+ * tests/helpers/order_proofs_run.php.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+
+function _order_proofs_run()
+{
+	static $result = null;
+
+	if ($result === null) {
+		$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__DIR__ . '/helpers/order_proofs_run.php') . ' 2>&1');
+		$parts = explode('@@RESULT@@', $output);
+		$result = (count($parts) === 2) ? json_decode($parts[1], true) : null;
+
+		if (!is_array($result) || (trim($parts[0]) !== '')) {
+			throw new Exception('The helper failed: ' . $output);
+		}
+	}
+
+	return $result;
+}
+
+function test_order_proofs_moves()
+{
+	$allowed = array();
+
+	foreach (pg_order_proof_states() as $from) {
+		foreach (pg_order_proof_states() as $to) {
+			if (pg_order_proof_move_allowed($from, $to)) {
+				$allowed[] = $from . ' ' . $to;
+			}
+		}
+	}
+
+	pg_assert_same(array('sent approved', 'sent changes', 'sent replaced', 'changes replaced'), $allowed, 'an answer is given once, an approval stays');
+	pg_assert_false(pg_order_proof_move_allowed('', 'approved'));
+}
+
+function test_order_proofs_line_state()
+{
+	$row = function ($version, $status) { return array('version' => (string) $version, 'status' => $status); };
+
+	pg_assert_same('', pg_order_proof_line_state(false, array()), 'an ordinary product');
+	pg_assert_same('to_send', pg_order_proof_line_state(true, array()));
+	pg_assert_same('sent', pg_order_proof_line_state(false, array($row(1, 'sent'))), 'sent for a product without the mark');
+	pg_assert_same('changes', pg_order_proof_line_state(true, array($row(1, 'replaced'), $row(2, 'changes'))));
+	pg_assert_same('approved', pg_order_proof_line_state(true, array($row(2, 'approved'), $row(1, 'replaced'))), 'whatever the order of the rows');
+	pg_assert_same('sent', pg_order_proof_line_state(true, array($row(9, 'approved'), $row(10, 'sent'))), 'a version after the approval, numbers compared as numbers');
+
+	foreach (array('' => false, 'to_send' => true, 'sent' => true, 'changes' => true, 'approved' => false) as $state => $waits) {
+		pg_assert_same($waits, pg_order_proof_state_waits($state), 'waits: ' . $state);
+		pg_assert_same($state === '', pg_order_proof_state_label($state) === '', 'words for ' . $state);
+	}
+}
+
+function test_order_proofs_link()
+{
+	$line = array('id' => 101, 'order_id' => 10, 'order_status' => 'complete', 'reference_code' => 'R10');
+	$token = pg_order_proof_link_token($line, 'the key');
+
+	pg_assert_same(1, preg_match('/^[0-9a-f]{64}$/', $token));
+	pg_assert_same('line=101&token=' . $token, pg_order_proof_link_query($line, 'the key'));
+	pg_assert_true(pg_order_proof_link_opens($line, $token, 'the key'));
+	pg_assert_true(pg_order_proof_link_opens(array('order_status' => 'exported') + $line, $token, 'the key'));
+	pg_assert_false(pg_order_proof_link_opens(array('order_status' => 'cancelled') + $line, $token, 'the key'), 'it ends with the order');
+
+	foreach (array('id' => 102, 'order_id' => 11, 'reference_code' => 'R11') as $field => $other) {
+		pg_assert_false(pg_order_proof_link_opens(array($field => $other) + $line, $token, 'the key'), 'another ' . $field);
+	}
+
+	pg_assert_false(pg_order_proof_link_opens($line, $token, 'another key'));
+	pg_assert_false(pg_order_proof_link_opens($line, array($token), 'the key'), 'an address may send a list');
+	pg_assert_false(pg_order_proof_link_opens(null, $token, 'the key'));
+
+	// A site without a key of its own makes no link, and none opens.
+	pg_assert_same('', pg_order_proof_link_query($line, ''));
+	pg_assert_false(pg_order_proof_link_opens($line, '', ''));
+}
+
+function test_order_proofs_every_refusal_has_its_words()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_proofs.php');
+	preg_match_all("/(?:return|refused\(|\?) '([a-z_]+)'/", substr($source, (int) strpos($source, 'function pg_order_proof_refused(')), $codes);
+	$failed = pg_order_proof_refusal('failed');
+
+	foreach (array_diff(array_unique($codes[1]), array('failed')) as $code) {
+		pg_assert_true(pg_order_proof_refusal($code) !== $failed, 'a sentence for ' . $code);
+	}
+}
+
+function test_order_proofs_sent_and_answered()
+{
+	if (!extension_loaded('pdo_sqlite')) {
+		return;
+	}
+
+	$run = _order_proofs_run();
+
+	pg_assert_same(array(array(array(10), array(10)), 'to_send', null), $run['nothing sent'], 'the marked line waits from the start; no cancelled order, cart or line saved for later');
+	pg_assert_same(array(true, 1, 'Front', 10, 7, 'sent', array(array(10), array(10))), $run['sent']);
+	pg_assert_same(array('name', 'words', 'answer', 'staff', 'note', 'gone', array('1 sent')), $run['refused answers'], 'a refusal writes nothing');
+	pg_assert_same(array('ok', 'Ada', 'Bigger', 1800000005, 1800000005, 'changes', array(10)), $run['changes']);
+	pg_assert_same('answered', $run['answered once']);
+	pg_assert_same(array(array('1 replaced', '2 sent'), 'newer'), $run['second'], 'the next version closes the one that came back');
+	pg_assert_same(array('ok', 7, 'approved', array(array(), array())), $run['staff']);
+	pg_assert_same(array(array('1 replaced', '2 approved', '3 sent'), 'sent', array(array(10), array(10))), $run['after the approval'], 'the approval stays, the line waits again');
+	pg_assert_same(array('ok', array('1 replaced', '2 approved', '3 replaced', '4 sent')), $run['number taken'], 'a refused number is tried again');
+	pg_assert_same(array('file', 'file', 'cancelled', 'cart', 'gone', 'gone', 'long'), $run['refused sends']);
+	pg_assert_same(array('sent', 'sent', array(array(10, 11, 15), array(10, 11, 15))), $run['without a mark'], 'the list and the condition agree');
+	pg_assert_same(array('often', 'ok'), $run['often']);
+	pg_assert_same(array(false, false, 'cancelled'), $run['cancelled']);
+	pg_assert_same(array(array(), '(1 = 0)', null, 'not_ready', 'not_ready'), $run['before the upgrade']);
+}
+
+function test_order_proofs_product_mark()
+{
+	$read = function ($path) { return str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path)); };
+
+	pg_assert_contains("\$common['proof_required'] = \$switch('proof_required');", $read('product_builder.php'), 'read from the screen');
+	pg_assert_contains("'heading' => 'proof_required'", $read('export_products_f.php'));
+
+	require_once(PG_FUNCTIONS_DIR . '/import_products_f.php');
+	pg_assert_true(in_array('proof_required', pg_products_import_flag_columns(), true), 'read as a switch');
+	pg_assert_same('proof_required', pg_products_import_fixed_column('proof_required'));
+
+	$copy = pg_product_copy_extra_sql(array('proof_required' => '1'), false);
+	pg_assert_same(array('proof_required,', "'1',"), array($copy['columns'], $copy['values']));
+	pg_assert_same("'0',", pg_product_copy_extra_sql(array('proof_required' => '0'), false)['values']);
+}
+
+function test_order_proofs_go_with_the_order()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/delete_order.php');
+
+	pg_assert_contains("pg_order_proofs_delete_for_order(\$order['id']);", $source);
+	pg_assert_contains("'order_item_proofs',", (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php'), 'a reinstall drops the table');
+}

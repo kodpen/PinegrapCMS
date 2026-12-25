@@ -370,6 +370,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_returns_choices();        // 11.0.381
 	upgrade_2026_11_0_market_price_history();   // 11.0.382
 	upgrade_2026_11_0_campaign_base_text();     // 11.0.383
+	upgrade_2026_11_0_order_item_proofs();      // 11.0.384
 
 }
 
@@ -13254,5 +13255,52 @@ function upgrade_2026_11_0_campaign_base_text() {
 	install_modify_column('email_campaign_profiles', 'schedule_base', "VARCHAR(40)"
 		. ((preg_match('/^\w+$/', $collation) === 1) ? ' COLLATE ' . $collation : '')
 		. " NOT NULL DEFAULT 'action'");
+
+}
+
+// 11.0.384 - The proofs of order lines (includes/fn/order_proofs.php).
+// order_item_proofs: one row a version of one line's proof, kept as evidence.
+// status is sent, approved, changes or replaced; sent_by and answered_by are
+// user ids, answered_by 0 for the buyer; the times are Unix seconds, 0 for
+// not yet. products.proof_required marks a product whose order lines wait for
+// an approved proof; every product there is stays at 0.
+function upgrade_2026_11_0_order_item_proofs() {
+
+	install_create_table('order_item_proofs', "CREATE TABLE order_item_proofs (
+		id             INT UNSIGNED NOT NULL AUTO_INCREMENT,
+		order_id       INT UNSIGNED NOT NULL DEFAULT 0,
+		order_item_id  INT UNSIGNED NOT NULL DEFAULT 0,
+		version        INT UNSIGNED NOT NULL DEFAULT 0,
+		file_id        INT UNSIGNED NOT NULL DEFAULT 0,
+		note           TEXT COLLATE utf8mb4_unicode_ci NULL,
+		status         VARCHAR(16) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'sent',
+		sent_by        INT UNSIGNED NOT NULL DEFAULT 0,
+		sent_at        INT UNSIGNED NOT NULL DEFAULT 0,
+		answered_by    INT UNSIGNED NOT NULL DEFAULT 0,
+		answer_name    VARCHAR(100) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '',
+		answer_note    TEXT COLLATE utf8mb4_unicode_ci NULL,
+		answered_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		reminded_at    INT UNSIGNED NOT NULL DEFAULT 0,
+		reminders      INT UNSIGNED NOT NULL DEFAULT 0,
+		updated_at     INT UNSIGNED NOT NULL DEFAULT 0,
+		PRIMARY KEY (id),
+		UNIQUE KEY uniq_line_version (order_item_id, version),
+		KEY idx_order (order_id),
+		KEY idx_updated (updated_at, id)
+	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+	if (!install_add_columns_instant('products', array('proof_required' => "TINYINT UNSIGNED NOT NULL DEFAULT 0"))) {
+
+		if (install_pass_spent()) {
+
+			install_pause(lang(array('string' => 'The column {var:1} follows in the next pass', 'vars' => 'products.proof_required')));
+
+		}
+
+		install_add_column('products', 'proof_required', "TINYINT UNSIGNED NOT NULL DEFAULT 0");
+
+	}
+
+	install_note(lang('Products: a product can be marked as needing a proof before it is made. No product is marked yet.'));
 
 }

@@ -1274,6 +1274,11 @@ function pg_pb_common_from_post($metric = null)
         $common['access_when_paid'] = $switch('access_when_paid');
     }
 
+    // "Needs a proof before it is made" (includes/fn/order_proofs.php).
+    if (pg_schema_has('products', 'proof_required')) {
+        $common['proof_required'] = $switch('proof_required');
+    }
+
     /* ---------------------------------------------------- checkout */
 
     $common['required_product'] = $post('required_product');
@@ -7112,6 +7117,22 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                                     'name'  => 'gives_tickets',
                                                     'label' => lang('Gives tickets'),
                                                     'help'  => lang('Each unit ordered gives a ticket with a QR code, made when the order is completed and checked in at the door.'),
+                                                ))) . '
+                                                </div>
+                                            </div>
+                                    </details>
+    ' : '') . '
+    ' . (pg_schema_has('products', 'proof_required') ? '
+                                    <details class="accordion-item"' . ($v('proof_required') ? ' open' : '') . '>
+                                        <summary class="accordion-header"><i class="bi bi-patch-check me-3"></i>' . lang('Proof') . ' <svg class="accordion-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m2 5 6 6 6-6"/></svg></summary>
+                                            <div class="accordion-body">
+                                                <div class="row">
+                                    ' . pg_pb_render_switch_row(
+                                                pg_pb_render_switch(array(
+                                                    'id'    => 'proof_required',
+                                                    'name'  => 'proof_required',
+                                                    'label' => lang('Needs a proof before it is made'),
+                                                    'help'  => lang('For goods made to order, such as print, engraving or a cake: an order of it waits until the buyer has approved the proof you send.'),
                                                 ))) . '
                                                 </div>
                                             </div>

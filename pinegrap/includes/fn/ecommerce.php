@@ -13091,6 +13091,12 @@ function pg_product_copy_extra_sql($row, $ai_fields, $now = null)
         $values .= "'" . (((string) $row['access_when_paid'] === '1') ? 1 : 0) . "',";
     }
 
+    // A copy is made to order as its product is.
+    if (array_key_exists('proof_required', $row)) {
+        $columns .= 'proof_required,';
+        $values .= "'" . (((string) $row['proof_required'] === '1') ? 1 : 0) . "',";
+    }
+
     if (array_key_exists('bundle', $row) && array_key_exists('bundle_pricing', $row) && array_key_exists('bundle_discount_bp', $row)) {
         $bp = (int) $row['bundle_discount_bp'];
 
@@ -17550,6 +17556,7 @@ function pg_products_import_fixed_column($heading)
         'private_folder_id' => 'private_folder',
         'private_days' => 'private_days',
         'access_when_paid' => 'access_when_paid',
+        'proof_required' => 'proof_required',
         'start_page_id' => 'send_to_page',
         'reward_points' => 'reward_points',
         'gift_card' => 'gift_card',
