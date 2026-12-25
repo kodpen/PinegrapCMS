@@ -6641,16 +6641,22 @@ function pg_sw_form_list_jsonld($page_id)
 // Returns array('title' => string, 'description' => string).
 function pg_sw_submitted_form_rss_text($form_id)
 {
-    $out = array('title' => '', 'description' => '');
-    $rows = db_items(
-        "SELECT form_data.data, form_data.type, form_fields.rss_field
+    return pg_sw_rss_text_of_rows(db_items(
+        "SELECT form_data.data, form_data.type, form_fields.rss_field, form_fields.office_use_only
          FROM form_data
          INNER JOIN form_fields ON form_data.form_field_id = form_fields.id
          WHERE form_data.form_id = '" . (int)$form_id . "'
            AND form_fields.rss_field IN ('title', 'description')
          ORDER BY form_fields.sort_order ASC, form_data.id ASC"
-    );
-    foreach ((array)$rows as $row) {
+    ));
+}
+
+// pg_sw_submitted_form_rss_text() of the values read, those of the fields
+// everybody may read (pg_form_list_view_search_fields()). Pure.
+function pg_sw_rss_text_of_rows($rows)
+{
+    $out = array('title' => '', 'description' => '');
+    foreach (pg_form_list_view_search_fields((array)$rows, false) as $row) {
         $text = (string)$row['data'];
         if ($row['type'] == 'html' && $text != '') $text = trim(convert_html_to_text($text));
         $text = trim($text);
@@ -6829,14 +6835,14 @@ function pg_sw_feed_pictures_xml($pictures, $media_rss)
     return $xml;
 }
 
-// The ids of form page $form_page_id's fields with the media role, in field
-// order (pg_record_media_field_ids()).
+// The ids of form page $form_page_id's fields with the media role that
+// everybody may read, in field order (pg_record_media_field_ids()).
 function pg_sw_feed_media_field_ids($form_page_id)
 {
-    return pg_record_media_field_ids(db_items(
-        "SELECT id, type, rss_field FROM form_fields
+    return pg_record_media_field_ids(pg_form_list_view_rss_fields(db_items(
+        "SELECT id, type, rss_field, office_use_only FROM form_fields
          WHERE page_id = '" . (int)$form_page_id . "' AND rss_field = 'media'
-         ORDER BY sort_order ASC, id ASC"));
+         ORDER BY sort_order ASC, id ASC"), 'media'));
 }
 
 // The pictures of record $form_id in its media fields $field_ids, in that
@@ -7202,14 +7208,15 @@ function pg_feed_content_encoded_xml($html)
 }
 
 // The id of form page $form_page_id's field with the RSS role "content"
-// (the first in field order), under the Structured data switch; 0 without
-// one or with the switch off.
+// (the first in field order everybody may read), under the Structured data
+// switch; 0 without one or with the switch off.
 function pg_feed_content_field_id($form_page_id)
 {
     if ((int)$form_page_id <= 0 || !pg_feed_structured_data_on()) {
         return 0;
     }
-    return (int)db_value("SELECT id FROM form_fields WHERE page_id = '" . (int)$form_page_id . "' AND rss_field = 'content' ORDER BY sort_order ASC, id ASC LIMIT 1");
+    $fields = pg_form_list_view_rss_fields(db_items("SELECT id, rss_field, office_use_only FROM form_fields WHERE page_id = '" . (int)$form_page_id . "' AND rss_field = 'content' ORDER BY sort_order ASC, id ASC"), 'content');
+    return (int)($fields[0]['id'] ?? 0);
 }
 
 // The <content:encoded> of submitted form $form_id's feed item: the value of
@@ -7463,7 +7470,8 @@ function pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_des
 
     // The category and media fields, read once; title and description per
     // record through pg_sw_submitted_form_rss_text().
-    $category_field_id = (int)db_value("SELECT id FROM form_fields WHERE page_id = '" . $form_page_id . "' AND rss_field = 'category' ORDER BY sort_order ASC LIMIT 1");
+    $category_fields   = pg_form_list_view_rss_fields(db_items("SELECT id, rss_field, office_use_only FROM form_fields WHERE page_id = '" . $form_page_id . "' AND rss_field = 'category' ORDER BY sort_order ASC"), 'category');
+    $category_field_id = (int)($category_fields[0]['id'] ?? 0);
     $media_field_ids   = pg_sw_feed_media_field_ids($form_page_id);
     $media_rss         = pg_feed_structured_data_on();
     $content_field_id  = pg_feed_content_field_id($form_page_id);
@@ -8860,8 +8868,9 @@ function pg_sw_search_index_record_url($page_name, $reference_code, $address_nam
 }
 
 // The title and description of a record's search item. $rows: the record's
-// values in form field order, each with the field's name and rss_field and
-// the value's data and type. The title is the one the record page names it
+// values in form field order, each with the field's name, rss_field and
+// office_use_only and the value's data and type; those of a field for office
+// use only are not read. The title is the one the record page names it
 // by (pg_sw_record_title(): the record view's title field, else the form's
 // RSS title fields) without the page's title suffix; the description is the
 // first RSS description value as text. Both fit the columns' 255.
@@ -8870,7 +8879,7 @@ function pg_sw_search_index_record_texts($view_cfg, $rows, $reference_code)
     $values      = array('reference_code' => (string)$reference_code);
     $titles      = array();
     $description = null;
-    foreach ((is_array($rows) ? $rows : array()) as $row) {
+    foreach (pg_form_list_view_search_fields(is_array($rows) ? $rows : array(), false) as $row) {
         if (!is_array($row)) continue;
         $text = isset($row['data']) ? (string)$row['data'] : '';
         if ($text !== '' && isset($row['type']) && $row['type'] === 'html') $text = convert_html_to_text($text);
