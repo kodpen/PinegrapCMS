@@ -10269,8 +10269,11 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
     // the checkout estimate stays an estimate, even after its day has passed.
     // A multi-recipient order is shipped when the first address goes out and
     // delivered when the last parcel arrives with nothing left to ship.
+    // An address announced as delivered stays so, whatever is sent on it since
+    // (pg_delivery_told()).
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
     $st_dates = db_items(
-        "SELECT id, first_name, last_name, ship_date, delivery_date FROM ship_tos
+        "SELECT id, first_name, last_name, ship_date, delivery_date, " . pg_delivery_told_column() . " FROM ship_tos
          WHERE order_id = '$oid_esc'
            AND complete = 1
          ORDER BY id ASC"
@@ -10300,6 +10303,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             'name'             => trim($_d['first_name'] . ' ' . $_d['last_name']),
             'ship_date'        => (string)$_d['ship_date'],
             'delivery_date'    => (string)$_d['delivery_date'],
+            'told'             => pg_delivery_told($_d),
             'shipped_quantity' => isset($st_lines[$_st_id]) ? array_sum(array_column($st_lines[$_st_id], 'shipped_quantity')) : 0,
             'parcels'          => isset($st_parcels[$_st_id]) ? $st_parcels[$_st_id] : array(),
             'lines'            => isset($st_lines[$_st_id]) ? $st_lines[$_st_id] : array(),

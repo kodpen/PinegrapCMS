@@ -332,6 +332,11 @@ function pg_order_refund_send_locked(array $plan, $log_user)
     // read after the refund row above, so it is counted.
     pg_referral_order_refunded($order_id);
 
+    // An address whose rest is not sent any more was delivered with its last
+    // arrival.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
+    pg_delivery_told_order($order_id);
+
     return $plan;
 }
 

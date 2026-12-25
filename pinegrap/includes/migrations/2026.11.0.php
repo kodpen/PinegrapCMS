@@ -369,6 +369,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_order_prices_with_tax();  // 11.0.380
 	upgrade_2026_11_0_returns_choices();        // 11.0.381
 	upgrade_2026_11_0_market_price_history();   // 11.0.382
+	upgrade_2026_11_0_delivered_told();         // 11.0.383
 
 }
 
@@ -13220,5 +13221,105 @@ function upgrade_2026_11_0_market_price_history() {
 	install_ran('product_price_history: ' . $started . ' fixed price(s) of the markets recorded as the start of their history');
 
 	install_note(lang('Markets: the price history of the fixed prices starts today. The lowest price of the last days is shown for them once those days have passed.'));
+
+}
+
+// ship_tos.delivered_told_at: the time an address was announced as delivered,
+// which is when its last goods arrived; 0 while it was not
+// (includes/fn/delivery_told.php). Its return period runs from it, and a spare
+// part sent later neither starts the period again nor is announced.
+//
+// An older address takes the time of its last arrival, so it is not announced
+// again, where three things hold: every numbered parcel arrived, no unit is
+// left to send, and no parcel left more than PG_SHIPMENT_LATER_DAYS after the
+// one before. The return period runs from the last goods: with a part still to
+// come it would end before that part arrives, and a repaired piece would open
+// the return of an old sale again. The others keep 0 and read as before; one
+// that waits for a part is announced when it arrives.
+//
+// The first statement fills the plain addresses, the loop asks
+// pg_delivery_told_older() about the rest (a line marked shipped in part may
+// be refunded, a cancelled order waits for nothing). Only a 0 is written, so
+// a rerun changes nothing.
+function upgrade_2026_11_0_delivered_told() {
+
+	install_add_column('ship_tos', 'delivered_told_at', "INT UNSIGNED NOT NULL DEFAULT 0");
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
+
+	$left = "IF(shipped_at > 0, shipped_at, created_at)";
+
+	db("UPDATE ship_tos
+		INNER JOIN (
+			SELECT ship_to_id, MAX(delivered_at) AS arrived
+			FROM shipping_tracking_numbers
+			WHERE (ship_to_id > 0) AND (TRIM(number) != '')
+			GROUP BY ship_to_id
+			HAVING (MIN(delivered_at) > 0) AND (COALESCE(MAX(" . $left . ") - MIN(NULLIF(" . $left . ", 0)), 0) <= " . (PG_SHIPMENT_LATER_DAYS * 86400) . ")
+		) AS parcels ON parcels.ship_to_id = ship_tos.id
+		SET ship_tos.delivered_told_at = parcels.arrived
+		WHERE
+			(ship_tos.delivered_told_at = 0)
+			AND NOT EXISTS (
+				SELECT 1 FROM order_items
+				WHERE
+					(order_items.ship_to_id = ship_tos.id)
+					AND ((order_items.show_shipped_quantity != 0) OR (order_items.shipped_quantity > 0))
+					AND (order_items.shipped_quantity < order_items.quantity))");
+
+	$filled = max(0, (int) mysqli_affected_rows(db::$con));
+	$last_id = 0;
+
+	do {
+
+		$rows = (array) db_items("SELECT ship_tos.id, ship_tos.order_id
+			FROM ship_tos
+			WHERE
+				(ship_tos.id > '" . $last_id . "')
+				AND (ship_tos.delivered_told_at = 0)
+				AND EXISTS (
+					SELECT 1 FROM shipping_tracking_numbers AS parcel
+					WHERE (parcel.ship_to_id = ship_tos.id) AND (TRIM(parcel.number) != '') AND (parcel.delivered_at > 0))
+			ORDER BY ship_tos.id
+			LIMIT 200");
+
+		foreach ($rows as $row) {
+
+			$last_id = (int) $row['id'];
+			$order_id = (int) $row['order_id'];
+			$at = pg_delivery_told_older(pg_delivery_told_parcels($last_id), pg_order_address_units($order_id)[$last_id] ?? array(), pg_delivery_told_closed($order_id));
+
+			if ($at > 0) {
+
+				db("UPDATE ship_tos SET delivered_told_at = '" . $at . "' WHERE (id = '" . $last_id . "') AND (delivered_told_at = 0)");
+
+				$filled += max(0, (int) mysqli_affected_rows(db::$con));
+
+			}
+
+		}
+
+		// The next pass starts from the first row again and passes over those
+		// filled so far; it pauses only after a write, so every pass gets
+		// further.
+		if (($filled > 0) && (count($rows) === 200) && (install_pass_seconds() >= install_pause_budget())) {
+
+			install_pause('ship_tos.delivered_told_at: older delivered addresses are being filled, up to id ' . $last_id . '.');
+
+		}
+
+	} while (count($rows) === 200);
+
+	if ($filled === 0) {
+
+		install_skipped('ship_tos.delivered_told_at: no older delivered address to fill');
+
+		return;
+
+	}
+
+	install_ran('ship_tos.delivered_told_at: ' . $filled . ' older delivered address(es) filled with the time of their last arrival');
+
+	install_note('Orders: an order sent in parts is announced as delivered once, when its last goods arrive, and the return period runs from that day. Orders delivered before the upgrade are not announced again.');
 
 }

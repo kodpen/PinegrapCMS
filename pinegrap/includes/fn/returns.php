@@ -1249,7 +1249,7 @@ function pg_return_counter_state($sold_on)
  * parcels and its withdrawal window. A parcel sent long after the goods (a
  * repaired piece, a spare part) is listed but is not the delivery of the
  * sale: it moves neither the day of the delivery nor the window
- * (pg_shipment_later_sale()). A counter sale is asked for with ship_to_id 0
+ * (pg_delivery_told(); pg_shipment_later_sale() for an older address). A counter sale is asked for with ship_to_id 0
  * (pg_return_counter_state()).
  *
  * @param int    $order_id
@@ -1278,8 +1278,10 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
             : null;
     }
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
+
     $ship_to = db_item(
-        "SELECT id, ship_to_name, first_name, last_name, ship_date, delivery_date, shipping_method_code
+        "SELECT id, ship_to_name, first_name, last_name, ship_date, delivery_date, shipping_method_code, " . pg_delivery_told_column() . "
         FROM ship_tos
         WHERE (id = '" . $ship_to_id . "') AND (order_id = '" . $order_id . "')");
 
@@ -1348,9 +1350,13 @@ function pg_return_delivery_state($order_id, $ship_to_id, $today = '')
         'parcel_sent'      => ($sent_at > 0) ? date('Y-m-d', $sent_at) : '',
     );
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+    // An address announced as delivered: the period runs from its last goods,
+    // whatever was sent on it since.
+    $told = pg_delivery_told($ship_to);
+    $dates = ($told > 0) ? array('delivered' => date('Y-m-d', $told)) : $dates;
 
-    $window = pg_return_window(pg_ship_to_part_sent($order_id, $ship_to_id) ? pg_return_dates_part_sent($dates, $today) : $dates, $today);
+    $waits = ($told === 0) && (($rich && pg_delivery_told_on_road($rows, $today)) || pg_ship_to_part_sent($order_id, $ship_to_id));
+    $window = pg_return_window($waits ? pg_return_dates_part_sent($dates, $today) : $dates, $today);
 
     return array(
         'ship_to'    => array(
@@ -5562,6 +5568,10 @@ function pg_return_refund($return_id, $options, $user_id = 0)
 
     // A referral's reward, when what is left of the order no longer counts.
     pg_referral_order_refunded($return['order_id']);
+
+    // An order refunded in full waits for no part of it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
+    pg_delivery_told_order($return['order_id']);
 
     // The affiliate commissions, once nothing of the order's money is left.
     if (pg_return_refund_completes_order($plan, $split)) {

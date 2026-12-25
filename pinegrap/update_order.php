@@ -159,6 +159,8 @@ function update_order($request, $locked = false) {
         // What the address held before this save, to tell a correction by.
         $stored_ship_date = (string) $recipient['ship_date'];
         $stored_delivery_date = (string) $recipient['delivery_date'];
+        $stored_told = pg_delivery_told((int) $recipient['id']);
+        $stored_told_parcels = ($stored_told > 0) ? pg_delivery_told_parcels($recipient['id']) : array();
 
         // The time the goods left, when this save states it.
         $stated_ship_time = isset($recipient_request['ship_date'])
@@ -305,10 +307,17 @@ function update_order($request, $locked = false) {
         }
 
         // A delivery date corrected or cleared also corrects the parcels that
-        // hold it, those of a number corrected in the same save included.
-        if (isset($recipient_request['delivery_date'])) {
+        // hold it, those of a number corrected in the same save included. Not
+        // one that is about a parcel sent after the address was announced.
+        $told_sent_after = ($stored_told > 0)
+            && pg_delivery_told_sent_after($stored_told, pg_delivery_told_parcels($recipient['id']), (string) $recipient['delivery_date']);
+
+        if (isset($recipient_request['delivery_date']) && !$told_sent_after) {
             pg_shipment_correction_delivery_write($recipient['id'], $stored_delivery_date, (string) $recipient_request['delivery_date']);
         }
+
+        // The time the address was announced with follows them.
+        pg_delivery_told_follow($recipient['id'], $stored_told, $stored_told_parcels, $stored_delivery_date, (string) $recipient['delivery_date'], $told_sent_after);
 
         // If there are items in the request, then deal with updating shipped qty for them.
         if (is_array($recipient_request['items'])) {
@@ -496,8 +505,8 @@ function update_order($request, $locked = false) {
     // The deliveries this save recorded, after the shipment so a save that
     // does both announces them in that order. pg_shipment_delivered() marks
     // the address's parcels and announces order.delivered (and starts the
-    // order_delivered e-mail) the first time only; 'first' is this save's own
-    // guard for an address without a tracking number to keep the record on.
+    // order_delivered e-mail) once, when nothing is waited for any more;
+    // 'first' says that goods without a tracking number arrived.
     // There the delivery of a first part announces nothing: the day the rest
     // arrives is entered as a new delivery date and speaks for the order.
     foreach ($order['recipients'] as $key => $delivered_recipient) {

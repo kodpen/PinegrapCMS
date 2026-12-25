@@ -422,10 +422,12 @@ function pg_shipment_correction_invoice_follow($order_id, $before)
  *
  * Shipped: a numbered parcel, or a line with a shipped quantity. A carrier
  * label's parcel is bought before the goods leave, so it counts once the
- * carrier moved it. Delivered: a parcel that arrived; an address without a
- * numbered parcel has only its delivery date to say so.
+ * carrier moved it. Delivered: an address announced as delivered
+ * (pg_delivery_told()), and one without a numbered parcel whose delivery date
+ * has come. Before the upgrade adds that time a parcel that arrived says so.
  *
- * @param  array  $ship_tos rows: id, delivery_date
+ * @param  array  $ship_tos rows: id, delivery_date, delivered_told_at (absent
+ *                          before the upgrade)
  * @param  array  $parcels  rows: ship_to_id, number, status, delivered_at,
  *                          source
  * @param  int    $quantity units recorded as shipped on the order's lines
@@ -434,8 +436,11 @@ function pg_shipment_correction_invoice_follow($order_id, $before)
  */
 function pg_shipment_correction_state($ship_tos, $parcels, $quantity, $today)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
+
     $state = array('shipped' => ((int) $quantity > 0), 'delivered' => false);
     $numbered = array();
+    $kept = array_column((array) $ship_tos, 'delivered_told_at', 'id');
 
     foreach ((array) $parcels as $parcel) {
         if (trim((string) $parcel['number']) === '') {
@@ -448,7 +453,7 @@ function pg_shipment_correction_state($ship_tos, $parcels, $quantity, $today)
             $state['shipped'] = true;
         }
 
-        if ((int) $parcel['delivered_at'] > 0) {
+        if (((int) $parcel['delivered_at'] > 0) && !isset($kept[(int) $parcel['ship_to_id']])) {
             $state['delivered'] = true;
         }
     }
@@ -456,7 +461,7 @@ function pg_shipment_correction_state($ship_tos, $parcels, $quantity, $today)
     foreach ((array) $ship_tos as $ship_to) {
         $day = pg_shipment_date((string) $ship_to['delivery_date']);
 
-        if (!isset($numbered[(int) $ship_to['id']]) && ($day !== '') && ($day <= $today)) {
+        if ((pg_delivery_told($ship_to) > 0) || (!isset($numbered[(int) $ship_to['id']]) && ($day !== '') && ($day <= $today))) {
             $state['delivered'] = true;
         }
     }
@@ -472,10 +477,12 @@ function pg_shipment_correction_state($ship_tos, $parcels, $quantity, $today)
  */
 function pg_shipment_correction_state_read($order_id)
 {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_told.php');
+
     $order = "order_id = '" . (int) $order_id . "'";
 
     return pg_shipment_correction_state(
-        (array) db_items("SELECT id, delivery_date FROM ship_tos WHERE " . $order),
+        (array) db_items("SELECT id, delivery_date" . (pg_delivery_told_ready() ? ', delivered_told_at' : '') . " FROM ship_tos WHERE " . $order),
         (array) db_items("SELECT ship_to_id, number, " . (pg_shipment_rows_ready()
             ? 'status, delivered_at, source'
             : "'created' AS status, 0 AS delivered_at, 'panel' AS source") . "

@@ -12,7 +12,7 @@ module: returns, shipment_later, order_mail_address, product_form_pieces
 - "Record a Return" with nothing left names the closed returns that may be in the way.
 
 ## Which day does the return period count from after a later parcel?
-- From the sale's own parcels: `pg_shipment_later_sale()` leaves out every parcel behind the first gap of more than `PG_SHIPMENT_LATER_DAYS`. The day the sale's last parcel left replaces `ship_date`; `delivery_date` counts only while it is before the later parcel. My Account's right of withdrawal date reads the same state.
+- From the time the address was announced as delivered (`order-sent-in-parts.md`). Without that time, from the sale's own parcels: `pg_shipment_later_sale()` leaves out every parcel behind the first gap of more than `PG_SHIPMENT_LATER_DAYS`. The day the sale's last parcel left replaces `ship_date`; `delivery_date` counts only while it is before the later parcel. My Account's right of withdrawal date reads the same state.
 - `pg_shipment_later_ids()` names the newest shipment alone, for its arrival: with two repairs it is not the list to leave out.
 - Left: goods sent without a number and then a repair with one (nothing tells the parcel from the sale's), and a part of the order sent more than 60 days after the first, which is taken for a later one. Staff record such a return.
 
