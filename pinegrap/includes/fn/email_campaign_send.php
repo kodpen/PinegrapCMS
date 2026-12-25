@@ -299,6 +299,28 @@ function pg_email_campaign_recipient_opted_out($campaign_id, $campaign_type, $co
 }
 
 /**
+ * Whether an automatic campaign that asks the customer to come back (a review
+ * request, an abandoned cart reminder) is for an address whose accounts are
+ * all disabled, so it is dropped rather than sent: the campaign may have been
+ * made before the account was disabled, and neither the review form nor the
+ * account's cart opens for it. News of an order still goes. An address
+ * without an account is not refused (pg_comment_address_disabled()).
+ *
+ * @param string|null $action        the campaign's action
+ * @param string      $email_address
+ * @param callable    $accounts      as pg_comment_mail_accounts()
+ * @return bool
+ */
+function pg_email_campaign_account_disabled($action, $email_address, $accounts = 'pg_comment_mail_accounts')
+{
+    if (!in_array((string) $action, array('order_abandoned', 'order_review_request'), true)) {
+        return false;
+    }
+
+    return pg_comment_address_disabled($email_address, call_user_func($accounts, array(), array((string) $email_address)));
+}
+
+/**
  * What a finished automatic campaign hands to create_auto_email_campaigns()
  * for the profiles that follow it: its recipient's contact and address. The
  * address goes too, so a campaign stored for an address without a contact

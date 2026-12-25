@@ -129,7 +129,8 @@ pg_email_campaigns_pick_due((int) $number_of_emails, $email_campaign_job_log_use
 // reading the recipient and handing the message to email(). Returns the
 // email() properties and the reference code the recipient row is stamped
 // with, or null when the recipient of a commercial campaign has opted out
-// since the campaign was created; the caller deletes that recipient.
+// since the campaign was created, or is asked back while its account is
+// disabled; the caller deletes that recipient.
 function email_campaign_job_prepare($email_recipient)
 {
     // A commercial recipient who opted out since the campaign was created
@@ -150,6 +151,11 @@ function email_campaign_job_prepare($email_recipient)
         ($email_recipient['purpose'] == 'commercial')
         and pg_iys_email_refused($email_recipient['email_address'])
     ) {
+        return null;
+    }
+
+    // A review request or an abandoned cart reminder to a disabled account.
+    if (pg_email_campaign_account_disabled($email_recipient['action'], $email_recipient['email_address'])) {
         return null;
     }
 
