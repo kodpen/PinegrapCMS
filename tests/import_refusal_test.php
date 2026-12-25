@@ -107,6 +107,47 @@ function test_import_refusal_is_counted_in_one_sentence()
 	pg_assert_false(strpos(implode(' ', $a['report']), '@') !== false, 'no address');
 }
 
+// Staff's answers one row each, an erasure two an address; no second time.
+function test_import_refusal_reads_what_the_trail_held_from_the_log()
+{
+	if (($a = import_refusal_run()) === null) {
+		return;
+	}
+
+	pg_assert_same(array(17, 0), $a['copied']);
+}
+
+// What staff and an erasure write from now on, asked the same way, with no
+// trail beside it.
+function test_import_refusal_reads_what_staff_and_erasures_write()
+{
+	if (($a = import_refusal_run()) === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		'staff_no'        => array('email refused panel 50 quiet', 'out'),
+		'staff_again'     => array('', 'out'),
+		'staff_yes'       => array('email granted panel 50', 'in'),
+		'application'     => array('email refused api 50', 'out'),
+		'visitor'         => array('', 'in'),
+		'no_address'      => array('', 'in'),
+		'moved'           => array('email refused panel 50', 'out'),
+		'over_a_file_no'  => array('email refused panel 50', 'out'),
+		'many'            => array('email refused panel 1, email refused panel 2', 'out'),
+		'not_written'     => array('', 'in'),
+		'own_answer_kept' => array('', 'out'),
+		'erased'          => array('email refused erasure 0, sms refused erasure 0, sms refused erasure 0', 'out'),
+		'erased_twice'    => array('', 'out'),
+		'erased_marked'   => array('', 'in'),
+		'erased_held'     => array('', 'in'),
+	), $a['live']);
+	pg_assert_same(2, $a['told']['many'], 'three contacts selected, two of one address: two changes announced');
+	pg_assert_same(0, $a['told']['not_written'], 'no event without its row');
+	pg_assert_same(array(true, true, false), $a['number'], 'the number alone, with another address, another number');
+	pg_assert_same(0, $a['traced'], 'no address or browser of whoever wrote it');
+}
+
 function test_import_refusal_touches_only_a_yes()
 {
 	if (($a = import_refusal_run()) === null) {

@@ -657,7 +657,7 @@ function api_webhook_event_payloads_site() {
 		'customer.consent_changed' => array(
 			'fields' => array(
 				'id'      => array('integer', 'The customer record (GET /customers/{id}/consents lists the answers).'),
-				'consent' => array('object', 'The answer: id, channel, purpose, status, source and created_at (UTC).')
+				'consent' => array('object', 'The answer: id, channel, purpose, status, source and created_at (UTC). source panel is staff\'s answer and api an application\'s; any other is the customer\'s own or İYS\'s.')
 			),
 			'sample' => array('id' => 884, 'consent' => array('id' => 3120, 'channel' => 'email', 'purpose' => 'marketing', 'status' => 'granted', 'source' => 'checkout', 'created_at' => '2026-11-17T09:12:00Z'))
 		),

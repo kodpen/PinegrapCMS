@@ -221,9 +221,10 @@ function api_webhook_core_events() {
 		'user.updated'         => 'A panel user account was changed through the API',
 		'user.deleted'         => 'A panel user account was deleted through the API',
 		// Every row of the consent log a person gave (sign-up, account and
-		// unsubscribe pages, checkout, custom forms) or İYS sent back; a
-		// cookie answer names no customer, an import is a bulk path.
-		'customer.consent_changed' => 'A customer gave or withdrew a consent: on a sign-up, account or unsubscribe page, at checkout, on a form, or as a refusal pulled back from İYS (not imports or cookie answers); GET /customers/{id}/consents lists them',
+		// unsubscribe pages, checkout, custom forms), staff or an application
+		// set, or İYS sent back; a cookie answer and an erasure name no
+		// customer, an import is a bulk path.
+		'customer.consent_changed' => 'A customer gave or withdrew a consent: on a sign-up, account or unsubscribe page, at checkout, on a form, or as a refusal pulled back from İYS; or staff or an application set it for them (consent.source is panel or api) (not imports, erasures or cookie answers); GET /customers/{id}/consents lists them',
 		// Customer rhythm (includes/fn/customer_rhythm_tell.php), from the
 		// nightly pass on a site with the shop: id is the customer's contact;
 		// the stage, the one before, the own interval, the days since the last
