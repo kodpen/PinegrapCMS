@@ -29,6 +29,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// pg_product_picture_outside(): an address outside ASCII in its encoded form.
+require_once(__DIR__ . '/asset_version.php');
+
 // Seconds to wait before attempt number $attempts + 1. Six attempts
 // (pg_mail_max_attempts()) over about eight and a half hours: long enough to
 // ride out an SMTP outage, short enough that a dead address stops being
@@ -1256,19 +1259,25 @@ function pg_mail_queue_run($limit = 25, $seconds = 20, $only_id = 0)
 // "List-Unsubscribe=One-Click" to it, without a page or a confirmation,
 // which is what List-Unsubscribe-Post announces. Without a URL there is
 // nothing a client could post to, and no header is sent.
+//
+// Both addresses are plain ASCII, as the header must be: a domain written with
+// other letters in its xn-- form, everything else percent-encoded. A mailto
+// address the form cannot be made for is left out.
 function pg_mail_list_unsubscribe_headers($mailto, $url)
 {
     $mailto = (string) $mailto;
-    $url = (string) $url;
+    $url = pg_product_picture_outside($url);
 
     if ($url === '') {
         return array();
     }
 
     $value = '<' . $url . '>';
+    $at = strrpos($mailto, '@');
+    $domain = ($at === false) ? '' : pg_email_domain_ascii(substr($mailto, $at + 1));
 
-    if ($mailto !== '') {
-        $value = '<mailto:' . $mailto . '?subject=unsubscribe>, ' . $value;
+    if ($at && (preg_match('/^[A-Za-z0-9.\-\[\]:]+$/D', $domain) === 1)) {
+        $value = '<mailto:' . rawurlencode(substr($mailto, 0, $at)) . '@' . $domain . '?subject=unsubscribe>, ' . $value;
     }
 
     return array(

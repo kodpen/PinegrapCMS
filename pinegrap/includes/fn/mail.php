@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once PG_FUNCTIONS_DIR . '/includes/phpmailer/src/Exception.php';
 require_once PG_FUNCTIONS_DIR . '/includes/phpmailer/src/PHPMailer.php';
 require_once PG_FUNCTIONS_DIR . '/includes/phpmailer/src/SMTP.php';
+// PgMailMessage: PHPMailer's message with its added headers folded, not encoded.
+require_once PG_FUNCTIONS_DIR . '/includes/mail/message.php';
 // pg_smtp_tls_prepare(), pg_smtp_tls_repair(): the SMTP connection's TLS.
 require_once PG_FUNCTIONS_DIR . '/includes/fn/smtp_tls.php';
 require_once PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_schedule.php';
@@ -2671,6 +2673,48 @@ function pg_mail_thread_headers($headers)
 }
 
 /**
+ * A header as the lines it is sent in, without the last line end: folded at
+ * its white space so that a line stays within 78 characters where it can, a
+ * word (an address, a message id) never broken. Pure.
+ *
+ * @param string $name
+ * @param string $value plain ASCII
+ * @param string $eol   the message's line end
+ * @return string '' for a value that is empty, holds a line break or another
+ *                control character, or has a word no line of 998 characters
+ *                (RFC 5322, section 2.1.1) takes: such a header is not sent
+ */
+function pg_mail_header_fold($name, $value, $eol)
+{
+    if (preg_match('/[^\x20-\x7E]/', $name . $value) === 1) {
+        return '';
+    }
+
+    $words = preg_split('/ +/', $value, -1, PREG_SPLIT_NO_EMPTY);
+
+    if (!$words) {
+        return '';
+    }
+
+    $lines = array();
+    $line = $name . ': ' . array_shift($words);
+
+    foreach ($words as $word) {
+        if (strlen($line) + 1 + strlen($word) <= 78) {
+            $line .= ' ' . $word;
+            continue;
+        }
+
+        $lines[] = $line;
+        $line = ' ' . $word;
+    }
+
+    $lines[] = $line;
+
+    return (max(array_map('strlen', $lines)) <= 998) ? implode($eol, $lines) : '';
+}
+
+/**
  * What stands in the BCC copy of a campaign mail where the customer's own
  * preferences or unsubscribe link was written out.
  *
@@ -2917,7 +2961,7 @@ function email($properties)
     $unanswered = false;
     $smtp_route = '';
 
-    $mail = new PHPMailer(true);
+    $mail = new PgMailMessage(true);
 
     // Why a message did not go is read by staff (the log, the mail queue, the
     // bell), also when a visitor's request sends it: every reason below is
