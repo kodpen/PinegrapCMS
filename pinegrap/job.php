@@ -2110,13 +2110,14 @@ try {
 // general job scheduled every minute, an action now runs within a minute of
 // its time even when nobody has the workspace open.
 //
-// The module is loaded only while it is switched on, and the look is two
-// indexed reads. Each action is claimed before it runs, so two ticks that
+// While the Workspace is on its part "job" is loaded (includes/workspace/parts.php):
+// the looks, a few small reads. The whole module, some 50 MB without OPcache,
+// is loaded only on a tick with work. Each action is claimed before it runs, so two ticks that
 // overlap cannot carry out the same one twice; a backlog is worked off a few
 // actions per tick (WS_SCHEDULED_BATCH).
 //
 // Automation flows run at every site, the Workspace on or off
-// (includes/fn/automation_flows.php). With it off the module is loaded only
+// (includes/fn/automation_flows.php). With it off the part is loaded only
 // while a live flow or an open run gives the pass something to look at, and
 // the pass is the flows' alone (ws_scheduled_run()).
 if (
@@ -2124,9 +2125,12 @@ if (
     && is_file(dirname(__FILE__) . '/includes/workspace/bootstrap.php')
 ) {
 
-    require_once(dirname(__FILE__) . '/includes/workspace/bootstrap.php');
+    // The looks alone; the module comes in where one of them says yes.
+    require_once(dirname(__FILE__) . '/includes/workspace/parts.php');
+    ws_part('job');
 
     if ((ws_enabled() || pg_flows_enabled()) && function_exists('ws_scheduled_due') && ws_scheduled_due()) {
+        require_once(dirname(__FILE__) . '/includes/workspace/bootstrap.php');
         ws_scheduled_run(WS_SCHEDULED_BATCH, WS_FLOW_BUDGET_JOB);
     }
 
@@ -2142,26 +2146,30 @@ if (
     // The agents' scheduled wakes (includes/workspace/agent_wake.php) on
     // every tick, for the same reason: "every 30m" or "at 21:00" must not
     // wait for the dispatcher's rotation. One small read when none is due.
-    if (ws_enabled() && function_exists('ws_agent_wakes_due') && ws_agent_wakes_due()) {
+    if (ws_enabled() && ws_agent_wakes_due()) {
+        require_once(dirname(__FILE__) . '/includes/workspace/bootstrap.php');
         ws_agent_wakes_run();
     }
 
     // The messages that wait at an agent's hourly brake
     // (includes/workspace/agent_wait.php): given to it once the hour has
     // room, on every tick. One small read when none waits.
-    if (ws_enabled() && function_exists('ws_agent_waiting_run')) {
+    if (ws_enabled() && ws_agent_waiting_due()) {
+        require_once(dirname(__FILE__) . '/includes/workspace/bootstrap.php');
         ws_agent_waiting_run();
     }
 
     // The tags of the notes and workflow table rows saved before ws_refs
     // took them (includes/workspace/refs.php), a few seconds a tick until
     // they are through; then one small read of the marker.
-    if (ws_enabled()) {
+    if (ws_enabled() && ws_ref_sources_backfill_due()) {
+        require_once(dirname(__FILE__) . '/includes/workspace/bootstrap.php');
         ws_ref_sources_backfill_run();
     }
 
     // The first web address of new messages (includes/workspace/link_preview.php),
-    // a few a tick under the hourly cap; one small read when none waits.
+    // a few a tick under the hourly cap; one small read when none waits. It
+    // needs nothing outside the part.
     if (ws_enabled() && function_exists('ws_link_preview_due') && ws_link_preview_due()) {
         ws_link_preview_run();
     }
@@ -2220,17 +2228,21 @@ pg_job_part('workspace_mail_send');
 try {
 // A Workspace mail still waiting on a queue row that is gone reads Not sent
 // (includes/workspace/mail_send.php): one small read on the created index.
-// With the Workspace off the module is loaded only where a mailbox is on.
+// With the Workspace off this is asked only where a mailbox is on, and the
+// module is loaded only for a mail to carry on.
 if ((defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED && ws_mail_on()) || ws_mail_in_use()) {
-    require_once(dirname(__FILE__) . '/includes/workspace/bootstrap.php');
+    require_once(dirname(__FILE__) . '/includes/workspace/parts.php');
+    ws_part('job');
 
-    if (ws_ready() && function_exists('ws_mail_send_orphans_run')) {
+    if (ws_ready() && ws_mail_send_orphans_due(time())) {
+        require_once(dirname(__FILE__) . '/includes/workspace/bootstrap.php');
         ws_mail_send_orphans_run(time());
     }
 
     // Mail written to be sent later whose time has come, read by its own
     // index (includes/workspace/mail_later.php).
-    if (ws_ready() && function_exists('ws_mail_later_run')) {
+    if (ws_ready() && ws_mail_later_due(time())) {
+        require_once(dirname(__FILE__) . '/includes/workspace/bootstrap.php');
         ws_mail_later_run(time());
     }
 }

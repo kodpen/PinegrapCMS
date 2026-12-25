@@ -3722,6 +3722,30 @@ function ws_scheduled_set_status($viewer, $row, $to)
 // ─── Running ────────────────────────────────────────────────────────────
 
 /**
+ * The scheduled actions whose time has come: the condition of the look
+ * (ws_scheduled_due()) and of the pass (ws_scheduled_run()).
+ *
+ * @param int $now
+ * @return string SQL
+ */
+function ws_scheduled_due_where($now)
+{
+    return "status = 'active' AND next_run_at > 0 AND next_run_at <= '" . (int) $now . "'
+        AND running_at < '" . ((int) $now - WS_SCHEDULED_LOCK) . "'" . ws_scheduled_running_only() . ws_scheduled_creator_enabled_only();
+}
+
+/**
+ * The queued starts whose time has come, for the same two.
+ *
+ * @param int $now
+ * @return string SQL
+ */
+function ws_scheduled_queue_due_where($now)
+{
+    return "status = 'waiting' AND due_at <= '" . (int) $now . "'" . ws_scheduled_queue_running_only();
+}
+
+/**
  * Is something due? Indexed reads, for ws_sync to tell an open screen to
  * start a run, and for the general job. With the Workspace off only what
  * flows run is asked about (ws_scheduled_running_only()).
@@ -3757,13 +3781,12 @@ function ws_scheduled_due()
     $now = time();
 
     if (db_value("SELECT id FROM ws_scheduled_actions
-        WHERE status = 'active' AND next_run_at > 0 AND next_run_at <= '" . $now . "'
-        AND running_at < '" . ($now - WS_SCHEDULED_LOCK) . "'" . ws_scheduled_running_only() . ws_scheduled_creator_enabled_only() . " LIMIT 1")) {
+        WHERE " . ws_scheduled_due_where($now) . " LIMIT 1")) {
         return true;
     }
 
     return ws_scheduled_chains_ready()
-        && (bool) db_value("SELECT id FROM ws_scheduled_queue WHERE status = 'waiting' AND due_at <= '" . $now . "'" . ws_scheduled_queue_running_only() . " LIMIT 1");
+        && (bool) db_value("SELECT id FROM ws_scheduled_queue WHERE " . ws_scheduled_queue_due_where($now) . " LIMIT 1");
 }
 
 /**
@@ -3828,8 +3851,7 @@ function ws_scheduled_run($limit = WS_SCHEDULED_BATCH, $flow_budget = 0)
     $left = max(1, (int) $limit);
 
     foreach ((array) db_values("SELECT id FROM ws_scheduled_actions
-        WHERE status = 'active' AND next_run_at > 0 AND next_run_at <= '" . $now . "'
-        AND running_at < '" . ($now - WS_SCHEDULED_LOCK) . "'" . ws_scheduled_running_only() . ws_scheduled_creator_enabled_only() . "
+        WHERE " . ws_scheduled_due_where($now) . "
         ORDER BY next_run_at LIMIT " . $left) as $id) {
 
         $status = ws_scheduled_execute((int) $id, false);
@@ -3850,7 +3872,7 @@ function ws_scheduled_run($limit = WS_SCHEDULED_BATCH, $flow_budget = 0)
     // Round by round: a start written by this run with no wait is read in
     // the next round, as long as the batch has room.
     for ($round = 0; ($round < WS_SCHEDULED_CHAIN_DEPTH) && ($left > 0); $round++) {
-        $queue = (array) db_items("SELECT * FROM ws_scheduled_queue WHERE status = 'waiting' AND due_at <= '" . time() . "'" . ws_scheduled_queue_running_only() . " ORDER BY due_at, id LIMIT " . max(1, $left));
+        $queue = (array) db_items("SELECT * FROM ws_scheduled_queue WHERE " . ws_scheduled_queue_due_where(time()) . " ORDER BY due_at, id LIMIT " . max(1, $left));
 
         if (empty($queue)) {
             break;
