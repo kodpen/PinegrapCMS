@@ -5794,6 +5794,12 @@ function ws_ai_tools($row)
             $tools = array_merge($tools, ws_canvas_ai_tools($tool));
             // Free photos a canvas adds by source and id (canvas_ai_photos.php).
             $tools[] = ws_canvas_ai_photo_tool($tool);
+
+            // 3D drawings for them, in a talk and a channel (canvas_ai_design3d.php).
+            if (!$note && !$task && pg_drawing_3d_offered()) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_design3d.php');
+                $tools = ws_canvas_design3d_tools($tools, $tool);
+            }
         }
 
         // Live pages made and edited as whole documents (page_ai.php).
@@ -5953,7 +5959,7 @@ function ws_ai_tool_groups()
         ),
         'drawing3d' => array(
             'tools' => array('read_3d_guide', 'draw_3d'),
-            'about' => 'draw a picture of things with the look of a 3D render on the open canvas',
+            'about' => 'draw a picture of things with the look of a 3D render for a canvas, and change one',
             'words' => array_merge($canvas, array('3d', 'boyut', 'render', 'kapak', 'cover', 'ikon', 'icon', 'nesne', 'object', 'maket', 'mockup', 'hikâye', 'hikaye', 'story')),
         ),
         'picture' => array(
@@ -6291,7 +6297,7 @@ function ws_ai_tool_run($row, &$state, $name, $args)
         return ws_talk_canvas_tool_run($row, $state, (array) $args);
     }
 
-    // A 3D drawing for the open canvas (canvas_ai_drawing3d.php).
+    // A 3D drawing for a canvas (canvas_ai_drawing3d.php).
     if (in_array($name, array('read_3d_guide', 'draw_3d'), true)) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/canvas_ai_drawing3d.php');
 
