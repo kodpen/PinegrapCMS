@@ -33,8 +33,28 @@ if (!defined('PG_DRAWING_3D_SCENE_BYTES')) {
 // ── The layer's field ────────────────────────────────────────────────────────
 
 /**
- * The drawing's name by language: its first thing the catalogue knows, by
- * names where the catalogue carries them, else its en and tr. Pure.
+ * A thing's names by language: its names where the catalogue carries them,
+ * else its en and tr. Pure.
+ *
+ * @param stdClass $thing an entry of the catalogue's things
+ * @return array language code => name
+ */
+function pg_drawing_3d_thing_names(stdClass $thing)
+{
+    $names = array();
+
+    foreach (get_object_vars((($thing->names ?? null) instanceof stdClass) ? $thing->names : (object) array('en' => $thing->en ?? null, 'tr' => $thing->tr ?? null)) as $code => $name) {
+        if (is_string($name) && ($name !== '') && (preg_match('/\A[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?\z/', (string) $code) === 1)) {
+            $names[$code] = mb_substr($name, 0, 80);
+        }
+    }
+
+    return $names;
+}
+
+/**
+ * The drawing's name by language: its first thing the catalogue knows
+ * (pg_drawing_3d_thing_names()). Pure.
  *
  * @param mixed         $scene     the recipe, decoded as objects
  * @param stdClass|null $catalogue
@@ -53,13 +73,7 @@ function pg_drawing_3d_name($scene, $catalogue)
             continue;
         }
 
-        $names = array();
-
-        foreach (get_object_vars((($thing->names ?? null) instanceof stdClass) ? $thing->names : (object) array('en' => $thing->en ?? null, 'tr' => $thing->tr ?? null)) as $code => $name) {
-            if (is_string($name) && ($name !== '') && (preg_match('/\A[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?\z/', (string) $code) === 1)) {
-                $names[$code] = mb_substr($name, 0, 80);
-            }
-        }
+        $names = pg_drawing_3d_thing_names($thing);
 
         if ($names) {
             return (object) $names;
@@ -165,7 +179,9 @@ function pg_drawing_3d_told(array $read, array $context = array())
     if ($state === 'used') {
         $clock = $context['clock'] ?? 'pg_drawing_3d_clock';
 
-        return array('message' => lang(array('string' => 'Today\'s 3D drawings are used up. They start again at {var:1}.', 'vars' => array(call_user_func($clock, (int) ($context['now'] ?? time()) + $told['wait']))))) + $told;
+        $by = (($body->reason ?? '') === 'daily_site_drawings_used') ? 'site' : 'licence';
+
+        return array('message' => pg_drawing_3d_used_text($by, (string) call_user_func($clock, (int) ($context['now'] ?? time()) + $told['wait']))) + $told;
     }
 
     // A call built wrong is a drawing that failed: asking again changes
@@ -352,7 +368,7 @@ function pg_image_editor_strings_drawing3d()
         'drawing3dAgain'   => lang('Draw again'),
         'drawing3dAway'    => lang('3D drawings cannot be made for now. Try again later.'),
         'drawing3dFailed'  => lang('The drawing was not finished.'),
-    );
+    ) + pg_image_editor_strings_drawing3d_things();
 }
 
 /**

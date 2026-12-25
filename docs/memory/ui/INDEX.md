@@ -175,7 +175,7 @@
 - connections-chat-notify-page.md: Slack's, Microsoft Teams' and Telegram's pages on Connections (CX11j2): each lists its chat notification targets and adds one; the Chat notifications card only leads there [decision: here]
 - connections-claude-page.md: Claude's page on Connections (CX11k2): the routine's address and token in Connection details, Save and try; Claude's row in Assistants and agents and set-up step 4 only lead there [decision: here]
 - connections-communication-page.md: WhatsApp's and İYS's pages on Connections (CX11d): the accounts typed there under the Communication gate; the cards show the connection
-- connections-drawing-3d-page.md: The page "3D drawings" on Connections: its states, today's use of the licence, the switch that takes 3D drawings off this site, who sees it and when the address is asked
+- connections-drawing-3d-page.md: The page "3D drawings" on Connections: its states, today's use of the licence, the switch that takes 3D drawings off this site, who sees it, which places it links and when the address is asked [decision: here]
 - connections-figma-page.md: Figma's page on Connections (#11558): the personal access token pasted there by a manager, Save and try asking Figma whose token it is, the token's states, Disconnect, where it is used [decision: decisions-made-product-107.md]
 - connections-google-analytics-page.md: Google Analytics' page on Connections (CX11b): the tag and the GA4 figures set there under the Visitors and privacy gate; the Visitor Tracking card shows the connection [decision: decisions-made-product-194.md]
 - connections-google-reviews-page.md: Google reviews' page on Connections (CX11i): the Places API key and Place ID typed there under the Integrations gate; the Google Reviews card shows the connection
@@ -586,6 +586,7 @@
 - image-editor-detach-sound.md: Artifact Canvas Detach sound where the hand is: the bar over a clip, a clip row's menu on the tracks, Detach from a video under Add sound; the reasons it is refused [decision: here]
 - image-editor-devices.md: Artifact Canvas device frames (ML14): the Devices chip, a photo frame whose shape names a device, M.devicePath(), tone and address, both renderers, opened SVG and the server's draw
 - image-editor-draw.md: The Artifact Canvas's Draw tool: nine kinds and the eraser's size, drawn layers as boxes with their drawing inside, line ends, corner radius, style fields, turns and flips
+- image-editor-drawing-3d-mode.md: The Artifact Canvas Photo item's 3D mode: "Search 3D things", the groups, tiles, what a press places and how it is taken back, "Ask the assistant for a scene", the action drawing3d_things
 - image-editor-drawing-3d.md: A 3D drawing on the Artifact Canvas: a picture layer that keeps its recipe, the draft first and the full size in its place, what drops the recipe, the panel part "3D drawing"
 - image-editor-drop-address.md: A site item dropped or pasted on the Artifact Canvas by its address (CD2 #16247): M.dropAddress(), the action site_file and its gates, the layer by its kind, no outside fetch, what was never tried [decision: decisions-made-panel-22.md]
 - image-editor-drop-frames-hunt.md: Artifact Canvas dropped files and frames hunt (#17425): tile drag left file drops to the browser, Files tile on a frame, the photo move, Workspace frame, Image tool refusal

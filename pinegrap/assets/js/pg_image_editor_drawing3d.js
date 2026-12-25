@@ -14,8 +14,12 @@
  * the canvas saved or exported) and takes the draft's place in the same
  * layer and the same undo step.
  *
+ * The 3D mode of the rail's Photo item stands last: a ready thing searched
+ * for and placed as such a drawing.
+ *
  * The site is asked (actions drawing3d_order, drawing3d_read and
- * drawing3d_picture, includes/fn/drawing_3d_layer.php), never the address.
+ * drawing3d_picture, includes/fn/drawing_3d_layer.php, and drawing3d_things,
+ * includes/fn/drawing_3d_things.php), never the address.
  * While 3D is not offered (config().drawing3d) nothing here shows or asks
  * and a drawing is a picture layer like any other; what drops a recipe
  * holds all the same.
@@ -558,7 +562,7 @@
             });
         }
 
-        picked = ((this.tool === 'select') && !this.layersOpen) ? this.selected() : [];
+        picked = (((this.tool === 'select') || (this.tool === 'drawing3d')) && !this.layersOpen) ? this.selected() : [];
         open = ((picked.length === 1) && drawing3dOn(picked[0])) ? picked[0].id : '';
         was = st.shown;
         st.shown = open ? { id: open, sheet: !!this.sheetOpen } : null;
@@ -680,5 +684,539 @@
         // drawing whose panel is open; waiting: what a running save holds
         // up.
         this.drawing3d = { off: false, started: false, jobs: {}, ended: {}, drafts: {}, shown: null, holding: false, waiting: [], details: false, spins: null };
+    });
+    // ---- the 3D mode ----
+
+    // A mode of the rail's Photo item, the Photos mode's panel part by part:
+    // a person searches the catalogue's ready things (action
+    // drawing3d_things, includes/fn/drawing_3d_things.php) and presses one.
+    // Until its draft comes the tile's picture stands on the stage, faded:
+    // it is no layer, so a refusal, an undo or a closed canvas leaves
+    // nothing behind. The draft then becomes a chosen picture layer in one
+    // undo step.
+
+    // The pixels of a placed thing's full size (a side), and the most of the
+    // board it takes.
+    var THING_SIDE = 1200;
+    var THING_SHARE = 0.4;
+
+    // The recipe of one ready thing alone: a cut-out.
+    function drawing3dThing(name) {
+        return JSON.stringify({ size: [THING_SIDE, THING_SIDE], stage: { transparent: true }, items: [{ id: 'thing', object: name, at: [0, 0] }] });
+    }
+
+    // The side of a thing placed on a board of w x h.
+    function drawing3dSide(w, h) {
+        return Math.min(THING_SIDE, THING_SHARE * w, THING_SHARE * h);
+    }
+
+    // Where a thing of this side goes, moved on by step until no other thing
+    // stands exactly there: place(n) gives the n-th place, taken the places
+    // already used.
+    function drawing3dSpot(place, taken) {
+        var n = 0, at = place(0), next, used = function (p) {
+            return taken.some(function (q) { return (Math.abs(q.x - p.x) < 1) && (Math.abs(q.y - p.y) < 1); });
+        };
+
+        while (used(at) && (n < 50)) {
+            next = place(++n);
+
+            // Against the board's edge no step goes further.
+            if ((next.x === at.x) && (next.y === at.y)) {
+                break;
+            }
+
+            at = next;
+        }
+
+        return at;
+    }
+
+    // A finished thing (pixels()) as a picture layer in its box, the
+    // picture's own shape kept.
+    function drawing3dLayer(made, box) {
+        var k = Math.min(box.w / made.w, box.h / made.h), w = made.w * k, h = made.h * k;
+        var l = { type: 'image', src: made.src, x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w: w, h: h, rot: 0, opacity: 1, drawing3d: M.clone(made.field) };
+
+        if (made.name) {
+            l.fileName = made.name;
+            l.alt = made.name;
+        }
+
+        return l;
+    }
+
+    Object.assign(M, { drawing3dThing: drawing3dThing, drawing3dSide: drawing3dSide, drawing3dSpot: drawing3dSpot, drawing3dLayer: drawing3dLayer });
+
+    // While 3D is not offered no list of tools has the mode.
+    var resolveTools = M.resolveTools;
+
+    M.resolveTools = function () {
+        var tools = resolveTools.apply(this, arguments), list = tools.list.filter(function (id) { return id !== 'drawing3d'; });
+
+        return X.config().drawing3d ? tools : Object.assign({}, tools, { list: list.length ? list : ['select'] });
+    };
+
+    // The licence no longer has it: the mode goes from this page's canvases.
+    Editor.prototype.drawing3dGone = function () {
+        X.config().drawing3d = null;
+
+        if (this.finished || (this.tools.list.indexOf('drawing3d') < 0)) {
+            return;
+        }
+
+        this.tools = Object.assign({}, this.tools, { list: this.tools.list.filter(function (id) { return id !== 'drawing3d'; }) });
+
+        if (this.tool === 'drawing3d') {
+            this.tool = (this.tools.list.indexOf('photos') >= 0) ? 'photos' : 'select';
+        }
+
+        this.renderTools();
+        this.render();
+    };
+
+    // ---- its things ----
+
+    // A page of things for the search and the group asked: the first
+    // replaces the tiles, a next one adds to them. An answer to an older
+    // search is dropped; one had before is not asked for again.
+    Editor.prototype.drawing3dLoad = function (page) {
+        var self = this, st = this.d3things, serial = ++st.serial, key = JSON.stringify([st.search.trim(), st.group, page]);
+        var take = function (a) {
+            st.things = (page === 1) ? a.things : st.things.concat(a.things);
+            st.more = !!a.more;
+            st.groups = a.groups;
+            st.page = page;
+            st.status = st.things.length ? '' : 'drawing3dNone';
+        };
+
+        st.started = true;
+        st.wanted = page;
+
+        if (st.answers[key]) {
+            take(st.answers[key]);
+            this.drawing3dTiles();
+            return;
+        }
+
+        st.status = 'drawing3dLoading';
+        this.drawing3dTiles();
+        X.post({ action: 'drawing3d_things', q: st.search.trim(), group: st.group, page: page }).then(function (r) {
+            return r.json();
+        }).catch(function () {
+            return null;
+        }).then(function (a) {
+            var ok = !!a && (a.status === 'success') && Array.isArray(a.things), last = -1, tile;
+
+            if (self.finished) {
+                return;
+            }
+
+            if (a && (a.code === 'off')) {
+                self.drawing3d.off = true;
+                self.showMessage(a.message || t('drawing3dAway'), true);
+                self.drawing3dGone();
+                return;
+            }
+
+            // One whose pictures did not all come is asked for anew the
+            // next time.
+            if (ok && a.things.every(function (o) { return !!o.picture; })) {
+                st.answers[key] = a;
+            }
+
+            if (ok) {
+                self.drawing3dHeld(a.held);
+            }
+
+            if (serial !== st.serial) {
+                return;
+            }
+
+            if (ok) {
+                last = ((page > 1) && !a.more && !!st.moreBtn && (document.activeElement === st.moreBtn)) ? st.things.length : -1;
+                take(a);
+            } else {
+                st.status = 'drawing3dThingsError';
+            }
+
+            self.drawing3dTiles();
+
+            // No more to come: the focus goes from the hidden button to the
+            // first of the new tiles.
+            tile = (last >= 0) ? st.grid.querySelectorAll('[data-thing]')[last] : null;
+
+            if (tile) {
+                tile.focus();
+            }
+        });
+    };
+
+    // What keeps a person from drawing now (the day used up, nobody who
+    // draws), until its time is over; null for nothing.
+    Editor.prototype.drawing3dHeld = function (told) {
+        var self = this, st = this.d3things;
+
+        st.held = (told && (told.wait > 0)) ? told : null;
+
+        if (st.held) {
+            pause(Math.min(told.wait * 1000, PAUSE)).then(function () {
+                if (!self.finished && (st.held === told)) {
+                    st.held = null;
+                    self.drawing3dTiles();
+                }
+            });
+        }
+    };
+
+    // Whether a thing is being drawn.
+    function drawn(self, name) {
+        return self.d3things.places.some(function (p) { return p.name === name; });
+    }
+
+    // The tiles, More things, the groups and the words over them, wherever
+    // the panel shows them.
+    Editor.prototype.drawing3dTiles = function () {
+        var self = this, st = this.d3things, grid = st.grid, at = document.activeElement, note, held, kept;
+
+        if (!grid) {
+            return;
+        }
+
+        at = (at && at.getAttribute && grid.contains(at)) ? at.getAttribute('data-thing') : null;
+
+        grid.textContent = '';
+        grid.setAttribute('aria-busy', (st.status === 'drawing3dLoading') ? 'true' : 'false');
+        held = st.held || st.told;
+
+        if (held && held.message) {
+            grid.appendChild(el('p', { class: 'pgie-note', text: held.message }));
+
+            if (held.details) {
+                grid.appendChild(el('button', { type: 'button', class: 'pgie-fold pgie-d3fold', 'aria-expanded': st.details ? 'true' : 'false', onclick: function () {
+                    st.details = !st.details;
+                    self.drawing3dTiles();
+                    grid.querySelector('.pgie-d3fold').focus();
+                } }, [el('span', { text: t('drawing3dDetails') }), X.icon('chev')]));
+
+                if (st.details) {
+                    grid.appendChild(el('p', { class: 'pgie-note pgie-d3why', lang: 'en', text: held.details }));
+                }
+            }
+        }
+
+        if (st.status) {
+            note = el('p', { class: 'pgie-note', text: t(st.status) });
+        }
+
+        if (note && (st.wanted === 1)) {
+            grid.appendChild(note);
+        }
+
+        st.things.forEach(function (o) {
+            var busy = drawn(self, o.name);
+            var tile = el('button', { type: 'button', class: 'pgie-stkfile pgie-ovtile pgie-d3tile' + (busy ? ' pgie-busy' : ''), title: o.label, 'aria-label': o.label, 'aria-busy': busy ? 'true' : 'false', 'data-thing': o.name,
+                onclick: function () { self.drawing3dPlace(o); } }, [
+                o.picture ? el('img', { src: o.picture, alt: '', decoding: 'async', draggable: 'false' }) : el('span', { class: 'pgie-d3blank' }, [X.icon('drawing3d')]),
+                el('span', { class: 'pgie-ovname', text: o.label })
+            ]);
+
+            tile.disabled = !!st.held;
+            grid.appendChild(tile);
+        });
+
+        if (note && (st.wanted > 1)) {
+            grid.appendChild(note);
+        }
+
+        // It stays while its page is loaded, so the focus stays on it.
+        st.moreBtn.hidden = !st.more || (!!st.status && (st.wanted === 1));
+
+        if (st.pick.options.length !== st.groups.length + 1) {
+            st.pick.textContent = '';
+            [{ key: '', label: t('drawing3dAllGroups') }].concat(st.groups).forEach(function (g) {
+                st.pick.appendChild(el('option', { value: g.key, text: g.label }));
+            });
+        }
+
+        st.pick.value = st.group;
+
+        // The focus stood on a tile: its new copy takes it, else the stage,
+        // where the editor's keys arrive.
+        if (at !== null) {
+            kept = Array.prototype.filter.call(grid.querySelectorAll('[data-thing]'), function (b) { return (b.getAttribute('data-thing') === at) && !b.disabled; })[0];
+            (kept || this.stage).focus({ preventScroll: true });
+        }
+    };
+
+    // The tiles' marks alone, the focus kept: which are being drawn.
+    function markTiles(self) {
+        Array.prototype.forEach.call(self.d3things.grid ? self.d3things.grid.querySelectorAll('[data-thing]') : [], function (b) {
+            var busy = drawn(self, b.getAttribute('data-thing'));
+
+            b.classList.toggle('pgie-busy', busy);
+            b.setAttribute('aria-busy', busy ? 'true' : 'false');
+        });
+    }
+
+    Editor.panels.drawing3d = function (body) {
+        var self = this, st = this.d3things, timer = null, rows;
+        var find = el('input', { type: 'search', class: 'pgie-input pgie-stkfind pgie-ovfind', value: st.search, maxlength: '100', placeholder: t('drawing3dFind'), 'aria-label': t('drawing3dFind') });
+
+        find.addEventListener('input', function () {
+            clearTimeout(timer);
+            st.search = find.value;
+            timer = setTimeout(function () { self.drawing3dLoad(1); }, 300);
+        });
+        // The editor's letters stay out of the field.
+        find.addEventListener('keydown', function (e) { e.stopPropagation(); });
+
+        st.pick = el('select', { class: 'pgie-select pgie-d3groups', 'aria-label': t('drawing3dGroups') });
+        st.pick.addEventListener('change', function () {
+            clearTimeout(timer);
+            st.group = st.pick.value;
+            self.drawing3dLoad(1);
+        });
+        st.grid = el('div', { class: 'pgie-stkfiles pgie-ovgrid', 'aria-live': 'polite' });
+        st.moreBtn = el('button', { type: 'button', class: 'pgie-rowbtn pgie-ovmore', hidden: 'hidden', onclick: function () {
+            if (st.status !== 'drawing3dLoading') {
+                self.drawing3dLoad(st.page + 1);
+            }
+        } }, [el('span', { text: t('drawing3dMore') }), X.icon('plus')]);
+        rows = [find, st.pick, st.grid, st.moreBtn];
+
+        body.classList.add('pgie-parts');
+        body.appendChild(X.part(t('drawing3dThings'), rows));
+
+        if (this.assistOffered && this.assistOffered()) {
+            body.appendChild(X.part(null, [el('button', { type: 'button', class: 'pgie-rowbtn', onclick: function () { self.assistShow('assistant'); } }, [
+                el('span', { text: t('drawing3dAsk') }), X.icon('bubble')
+            ])]));
+        }
+
+        // The first opening asks for the first page; a later one draws what
+        // was found, or asks again for a refused page and for a page whose
+        // pictures did not all come.
+        if (st.left && ((st.status === 'drawing3dThingsError') || st.things.some(function (o) { return !o.picture; }))) {
+            st.started = false;
+        }
+
+        st.left = false;
+
+        if (!st.started) {
+            this.drawing3dLoad(1);
+        } else {
+            this.drawing3dTiles();
+        }
+    };
+
+    // The selection keeps its handles and its press, as in Photos.
+    Editor.selectTools.push('drawing3d');
+    Editor.pointers.drawing3d = Editor.pointers.select;
+
+    // ---- a thing placed ----
+
+    // Whether the open scene is the one a thing was pressed in. A canvas of
+    // one page names none; that page is the first once there are more.
+    function sceneOf(self, p) {
+        return p.on || (self.doc.scene ? ((self.doc.scenes || [])[0] || {}).id : '');
+    }
+
+    function onScene(self, p) {
+        return sceneOf(self, p) === (self.doc.scene || '');
+    }
+
+    // The boxes the drawings of the open scene and those awaited stand in.
+    function takenSpots(self) {
+        return self.doc.layers.filter(drawing3dOn).concat(self.d3things.places.map(function (p) { return p.box; }));
+    }
+
+    // A tile pressed: the thing ordered as a draft for the middle of what is
+    // seen, or for the point its tile was dropped at. The same thing pressed
+    // again while it is being drawn adds nothing.
+    Editor.prototype.drawing3dPlace = function (o) {
+        var self = this, st = this.d3things, vr = this.viewRect(), side = drawing3dSide(vr.w, vr.h), drop = this.takeTileDrop(), scene, place, at;
+
+        if (!this.drawing3dOffered() || st.held || drawn(this, o.name)) {
+            return;
+        }
+
+        scene = drawing3dThing(o.name);
+        st.told = null;
+
+        if (!drawing3dFits(this.doc, { scene: scene, more: st.places.map(function (p) { return p.scene; }) })) {
+            this.drawing3dTold({ message: t('drawing3dNoRoom') });
+            return;
+        }
+
+        at = drawing3dSpot(function (n) { return self.dropPlace({ at: drop ? drop.at : null, n: n }, side, side); }, takenSpots(this));
+        place = { name: o.name, picture: o.picture, scene: scene, on: this.doc.scene || '', box: { x: at.x, y: at.y, w: side, h: side }, made: null, promise: null };
+        st.places.push(place);
+        place.promise = follow(this, { action: 'drawing3d_order', kind: 'draft', scene: scene }).then(function (d) {
+            return (d.state === 'done') ? pixels(self, d).then(function (made) {
+                return self.picture(made.src).then(function (img) {
+                    place.made = Object.assign({ w: img.naturalWidth || 1, h: img.naturalHeight || 1 }, made);
+                });
+            }).catch(function () {
+                place.told = { state: 'failed', message: t('drawing3dFailed') };
+            }) : (place.told = d);
+        }).then(function () {
+            self.drawing3dLand();
+        });
+        this.drawing3dTiles();
+        this.renderView();
+    };
+
+    // What a person is told when a thing was not drawn: on the stage, as the
+    // tiles may be scrolled, and over the tiles, where it stays.
+    Editor.prototype.drawing3dTold = function (told) {
+        var st = this.d3things;
+
+        if ((told.state === 'used') || (told.state === 'away') || (told.state === 'busy')) {
+            this.drawing3dHeld(told);
+        }
+
+        st.told = st.held ? null : told;
+
+        this.showMessage(told.message || t('drawing3dAway'), true);
+        this.drawing3dTiles();
+    };
+
+    // The things drawn meanwhile become layers, each one undo step in the
+    // scene it was pressed in; those that were not drawn go. Nothing lands
+    // while a save runs, a crop or a language's view is open: the next
+    // redraw after it lays them in.
+    Editor.prototype.drawing3dLand = function () {
+        var self = this, st = this.d3things, ended;
+
+        if (this.finished || !this.ready || this.lv || this.cropping() || (this.layerCropping && this.layerCropping()) || (this.saving && !this.drawing3d.holding)) {
+            return;
+        }
+
+        ended = st.places.filter(function (p) { return p.made || p.told; });
+
+        if (!ended.length) {
+            return;
+        }
+
+        st.places = st.places.filter(function (p) { return ended.indexOf(p) < 0; });
+        ended.forEach(function (p) {
+            var on = sceneOf(self, p);
+
+            if (p.told) {
+                if (p.told.state === 'off') {
+                    self.drawing3d.off = true;
+                    self.showMessage(p.told.message || t('drawing3dAway'), true);
+                } else {
+                    self.drawing3dTold(p.told);
+                }
+            } else if (!drawing3dFits(self.doc, p.made.field)) {
+                self.drawing3dTold({ message: t('drawing3dNoRoom') });
+            } else if (onScene(self, p)) {
+                self.addLayers([drawing3dLayer(p.made, p.box)], 0);
+            } else if ((self.doc.scenes || []).some(function (s) { return s.id === on; })) {
+                // Another page is open now: it lands on its own. One whose
+                // page is gone is placed nowhere.
+                self.change(function (doc) {
+                    var s = doc.scenes.filter(function (o) { return o.id === on; })[0], l = drawing3dLayer(p.made, p.box);
+
+                    // A new list: the page's small picture is kept as long
+                    // as its list of layers is the same one.
+                    l.id = M.newId({ layers: s.layers || [] });
+                    s.layers = (s.layers || []).concat([l]);
+                });
+            }
+        });
+        markTiles(this);
+        this.renderView();
+
+        if (this.drawing3d.off) {
+            this.drawing3dGone();
+        }
+    };
+
+    // An undo while a thing is being drawn takes that thing back, the one
+    // pressed last first.
+    var undo = Editor.prototype.undo;
+
+    Editor.prototype.undo = function () {
+        var self = this, st = this.d3things, mine = st ? st.places.filter(function (p) { return onScene(self, p); }) : [];
+
+        if (!mine.length) {
+            return undo.apply(this, arguments);
+        }
+
+        st.places.splice(st.places.indexOf(mine[mine.length - 1]), 1);
+        markTiles(this);
+        this.render();
+    };
+
+    // A save waits for the things being drawn too.
+    var holdDrawings = Editor.prototype.drawing3dHold;
+
+    Editor.prototype.drawing3dHold = function () {
+        var self = this, places = this.d3things.places;
+
+        if (!places.length) {
+            return holdDrawings.call(this);
+        }
+
+        return Promise.race([pause(HOLD), Promise.all(places.map(function (p) { return p.promise; })).then(function () {
+            return holdDrawings.call(self);
+        })]);
+    };
+
+    // The awaited things over the stage: the tile's picture, faded, under a
+    // small spinner.
+    Editor.views.push(function () {
+        var self = this, st = this.d3things, v = this.view, vr, mine;
+
+        if (!st || !this.stage || !this.ready) {
+            return;
+        }
+
+        st.left = st.left || (this.tool !== 'drawing3d');
+
+        if (this.drawing3d.off && (this.tools.list.indexOf('drawing3d') >= 0)) {
+            pause(0).then(function () { self.drawing3dGone(); });
+        }
+
+        if (st.places.some(function (p) { return p.made || p.told; })) {
+            pause(0).then(function () { self.drawing3dLand(); });
+        }
+
+        if (st.ghosts && st.ghosts.parentNode) {
+            st.ghosts.parentNode.removeChild(st.ghosts);
+        }
+
+        st.ghosts = null;
+        mine = (this.cropping() || this.lv) ? [] : st.places.filter(function (p) { return onScene(self, p); });
+
+        if (this.undoBtn) {
+            this.undoBtn.disabled = !mine.length && !this.history.canUndo();
+        }
+
+        if (!mine.length) {
+            return;
+        }
+
+        vr = this.viewRect();
+        st.ghosts = this.stage.appendChild(el('div', { class: 'pgie-d3spins', role: 'status', 'aria-label': t('drawing3dDrawing') }));
+        mine.forEach(function (p) {
+            var b = p.box, side = b.w * v.k;
+
+            st.ghosts.appendChild(el('span', { class: 'pgie-d3ghost', style: 'left: ' + (v.x + (b.x - vr.x) * v.k) + 'px; top: ' + (v.y + (b.y - vr.y) * v.k) + 'px; width: ' + side + 'px; height: ' + side + 'px' }, [
+                p.picture ? el('img', { class: 'pgie-d3wait', src: p.picture, alt: '' }) : null,
+                el('span', { class: 'pgie-d3spin' }, [el('span', { class: 'pgie-followspin' })])
+            ].filter(Boolean)));
+        });
+    });
+
+    Editor.inits.push(function () {
+        // The mode's search, group and answers; the tiles shown; held: what
+        // keeps a person from drawing, told: why the last thing was not
+        // drawn; places: the things being drawn.
+        this.d3things = { search: '', group: '', page: 1, wanted: 1, serial: 0, started: false, left: false, things: [], groups: [], more: false, status: '', answers: {}, held: null, told: null, details: false, places: [],
+            ghosts: null, grid: null, moreBtn: null, pick: null };
     });
 }(window.PgImageEditor.parts));

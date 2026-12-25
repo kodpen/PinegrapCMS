@@ -1108,22 +1108,19 @@ if (!$_POST) {
                         $shipment_carrier = $shipment['named'] ? (($shipment_typed !== '') ? $shipment_typed : (string) $shipment['carrier']) : '';
                         $liveform->assign_field_value($shipment_select, pg_order_opened_value($liveform->get($shipment_select), $liveform->get($shipment_select . '_was'), $shipment_carrier));
 
-                        $shipment_status_title = '';
-
-                        if (($shipment['status'] === 'delivered') && ((int) $shipment_row['delivered_at'] > 0)) {
-                            $shipment_status_title = ' title="' . h(get_absolute_time(array('timestamp' => (int) $shipment_row['delivered_at'], 'type' => 'date', 'format' => 'plain_text'))) . '"';
-                        }
+                        $shipment_delivered_on = pg_shipment_delivered_day($shipment_row);
 
                         // A parcel: its number (a link when its carrier is
-                        // known) with a copy button, its status pill, its
-                        // carrier select.
+                        // known) with a copy button, its status pill and the day it
+                        // arrived, its carrier select.
                         $output_shipping_tracking_numbers .=
                             '<li class="pg-shipment-parcel">
                                 ' . (($shipment['url'] !== '')
                                     ? '<a class="pg-link-secondary pg-shipment-number" href="' . h($shipment['url']) . '" target="_blank" rel="noopener noreferrer">' . h($shipment['number']) . '</a>'
                                     : '<span class="pg-shipment-number">' . h($shipment['number']) . '</span>') . '
                                 <span class="pg-copy pg-print-none">' . pg_copy_button($shipment['number'], lang('Copy the tracking number')) . '</span>
-                                ' . pg_pill(pg_shipment_status_label($shipment['status']), str_replace('theme-', '', pg_shipment_status_class($shipment['status'])), trim($shipment_status_title)) . '
+                                ' . pg_pill(pg_shipment_status_label($shipment['status']), str_replace('theme-', '', pg_shipment_status_class($shipment['status']))) . '
+                                ' . (($shipment_delivered_on !== '') ? '<span class="pg-text-meta">' . h($shipment_delivered_on) . '</span>' : '') . '
                                 <span class="ms-auto pg-print-none">' . (($status == 'cancelled') ? h($shipment['carrier_name']) :
                                     $liveform->output_field(array(
                                         'type'    => 'select',
@@ -2420,6 +2417,8 @@ if (!$_POST) {
     $refund_instructions = '';
     if ($refund_owed['payment'] > 0 || $refund_owed['gift_card'] <= 0) {
         $refund_instructions .= '<div class="small">' . pg_order_refund_instruction($payment_method, pg_payment_provider_name($head_order)) . '</div>';
+        $refund_taken_back = pg_order_refund_taken_back_text($payment_method);
+        $refund_instructions .= ($refund_taken_back !== '') ? '<div class="small">' . h($refund_taken_back) . '</div>' : '';
     }
     // What the cards really gave, less what a return gave back of it: a card
     // that failed at checkout paid nothing and is owed nothing.
@@ -2648,6 +2647,9 @@ if (!$_POST) {
         $output_cancel_button =
             '<button type="button" class="btn btn-sm btn-outline theme-warning" data-bs-toggle="dialog" data-bs-target="#order-cancel-modal"><i class="bi bi-x-circle me-1"></i>' . lang('Cancel Order') . '</button>';
 
+        // A marketplace's buyer has no order page here and gets no e-mail.
+        $cancel_reason_read = pg_order_cancellation_mails_customer(array('type' => $order_type));
+
         $output_cancel_modal =
             '<dialog class="dialog" id="order-cancel-modal" aria-labelledby="order-cancel-modal-label">
                     <form class="d-contents" method="post">
@@ -2665,7 +2667,8 @@ if (!$_POST) {
                                 ' . $output_cancel_subscriptions . '
                                 ' . $output_cancel_booking . '
                                 <label class="form-label fw-semibold mt-3" for="cancellation_reason">' . lang('Cancellation reason') . ' <span class="fg-secondary fw-normal">(' . lang('optional') . ')</span></label>
-                                <textarea class="form-control" id="cancellation_reason" name="cancellation_reason" rows="2" maxlength="500"></textarea>
+                                <textarea class="form-control" id="cancellation_reason" name="cancellation_reason" rows="2" maxlength="500"' . ($cancel_reason_read ? ' aria-describedby="cancellation_reason_help"' : '') . '></textarea>
+                                ' . ($cancel_reason_read ? '<div class="form-text" id="cancellation_reason_help">' . h(lang('The customer can read it, on their order page and in the cancellation e-mail.')) . '</div>' : '') . '
                             </div>
                             <div class="dialog-footer">
                                 <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="dialog">' . lang('Close') . '</button>
@@ -3321,6 +3324,11 @@ if (!$_POST) {
         } elseif (($response['refund_status'] == 'manual_required' || $response['refund_status'] == 'failed')
             && ($cancelled_total_cents > 0 || $cancelled_gift_card_cents <= 0)) {
             $liveform->add_notice(pg_order_refund_instruction($cancelled_order_row['payment_method'] ?? '', pg_payment_provider_name($cancelled_order_row)));
+
+            $cancelled_refusal = pg_order_refund_refusal_text(pg_payment_provider_name($cancelled_order_row), $response['refund_refusal'] ?? '');
+            if ($cancelled_refusal !== '') {
+                $liveform->add_notice($cancelled_refusal);
+            }
         }
 
         if ($cancelled_gift_card_cents > 0) {

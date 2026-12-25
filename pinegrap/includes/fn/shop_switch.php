@@ -7,6 +7,7 @@
  * the endpoints refuse before they write an order, a line or a session
  * value. An order already placed is read by other pages, and a payment that
  * was already started may still be finished (pg_shop_off_refuse_return()).
+ * What goes on without the shop is counted here for the switch to say.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -94,6 +95,77 @@ function pg_shop_choices(array $options, array $shop, $stored, $on = null)
 function pg_shop_off_page_feed($page_type, $on = null)
 {
     return in_array((string) $page_type, array('order form', 'catalog', 'catalog detail'), true) && pg_shop_off($on);
+}
+
+/**
+ * What goes on although the shop is switched off: the subscriptions the
+ * renewal job charges, the returns that still wait on somebody, and the
+ * marketplaces whose orders come in.
+ *
+ * @return array subscriptions, returns, marketplaces: how many of each
+ */
+function pg_shop_switch_goes_on()
+{
+    $facts = array('subscriptions' => 0, 'returns' => 0, 'marketplaces' => 0);
+
+    if (pg_subscriptions_ready()) {
+        $facts['subscriptions'] = (int) db_value("SELECT COUNT(*) FROM subscriptions WHERE status IN ('active', 'past_due')");
+    }
+
+    $facts['returns'] = (int) array_sum(array_intersect_key(pg_return_status_counts(), array_flip(pg_return_open_statuses())));
+
+    if (pg_schema_has('marketplace_accounts')) {
+        $facts['marketplaces'] = (int) db_value("SELECT COUNT(*) FROM marketplace_accounts WHERE status = 'active'");
+    }
+
+    return $facts;
+}
+
+/**
+ * The sentences about pg_shop_switch_goes_on() beside the shop's switch, ''
+ * when nothing goes on. While the shop is on each count leads to its screen;
+ * while it is off Subscriptions and Returns refuse, so only the marketplaces
+ * do. Pure but for the language.
+ *
+ * @param array $facts pg_shop_switch_goes_on()
+ * @param bool  $on    whether the shop is on
+ * @return string HTML
+ */
+function pg_shop_switch_goes_on_sentence($facts, $on)
+{
+    $said = array();
+    $closed = false;
+    $panel = pg_product_picture_panel_url();
+
+    foreach (array(
+        'subscriptions' => array('view_subscriptions.php', true, '1 subscription goes on being charged.', '{var:1} subscriptions go on being charged.'),
+        'returns'       => array('view_returns.php', true, '1 return is still open.', '{var:1} returns are still open.'),
+        'marketplaces'  => array('marketplace_settings.php', false, '1 marketplace goes on selling.', '{var:1} marketplaces go on selling.'),
+    ) as $kind => $line) {
+        $count = (int) ($facts[$kind] ?? 0);
+
+        if ($count <= 0) {
+            continue;
+        }
+
+        $text = h(($count === 1) ? lang($line[2]) : lang(array('string' => $line[3], 'vars' => array($count))));
+        $said[] = ($on || !$line[1]) ? '<a href="' . h($panel . $line[0]) . '">' . $text . '</a>' : $text;
+        $closed = $closed || $line[1];
+    }
+
+    if (!$said) {
+        return '';
+    }
+
+    if ($on) {
+        $said[] = h($closed
+            ? lang('None of this stops when Commerce is switched off, and Subscriptions and Returns do not open then: finish it first.')
+            : lang('This does not stop when Commerce is switched off.'));
+    } elseif ($closed) {
+        $said[] = h(lang('Subscriptions and Returns open again once Commerce is on.'));
+    }
+
+    return implode(' ', $said);
 }
 
 /**

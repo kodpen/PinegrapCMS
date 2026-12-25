@@ -10,6 +10,9 @@ module: order_view
 - The mail line follows the cancel's own gates: `ECOMMERCE_CANCEL_EMAIL_NOTIFICATION`, `pg_order_cancellation_mails_customer()` (no marketplace order), a billing address with `@`, `EMAIL_ADDRESS` set.
 - Event places: tickets on, `CALENDARS`, a line of a date with `reservations` and `limit_reservations` (as `pg_order_event_places()`).
 
+## Who reads the reason?
+- The customer: in the cancellation e-mail and on their order's page. The box says so under the reason, not for a marketplace order.
+
 ## Where is it built?
 - `pg_order_cancel_effects($facts)` (includes/fn/order_view.php), pure; view_order.php reads the counts and prints each line with its icon and tone. Each line is a `lang()` argument with a `key` (`payment`, `card_part`, `credit_offer`, `mail`, `gift_cards`, `commissions`, `event_places`, `invoice`): a new effect is one more fact and one more block.
 - Values put into a line (service name, amounts in the order's currency, invoice number) are HTML escaped by the caller.

@@ -165,15 +165,15 @@
     // ---- tools ----
 
     var PROFILES = {
-        photo: ['select', 'photos', 'crop', 'artboard', 'adjust', 'draw', 'text', 'redact', 'area', 'sticker', 'frame', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'motion'],
-        canvas: ['select', 'photos', 'crop', 'adjust', 'artboard', 'draw', 'text', 'sticker', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'frame', 'motion'],
+        photo: ['select', 'photos', 'drawing3d', 'crop', 'artboard', 'adjust', 'draw', 'text', 'redact', 'area', 'sticker', 'frame', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'motion'],
+        canvas: ['select', 'photos', 'drawing3d', 'crop', 'adjust', 'artboard', 'draw', 'text', 'sticker', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'frame', 'motion'],
         annotate: ['arrow', 'rect', 'text', 'pen', 'redact'],
         optimise: ['export']
     };
 
     // Tools a caller may name: the rail's and the marking tools of the mini
     // bar (one draw kind each).
-    var TOOLS = ['select', 'photos', 'crop', 'adjust', 'draw', 'text', 'redact', 'area', 'sticker', 'frame', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'artboard', 'image', 'export', 'motion',
+    var TOOLS = ['select', 'photos', 'drawing3d', 'crop', 'adjust', 'draw', 'text', 'redact', 'area', 'sticker', 'frame', 'vector', 'scissors', 'warp', 'puppet', 'builder', 'artboard', 'image', 'export', 'motion',
         'arrow', 'line', 'rect', 'ellipse', 'pen'];
 
     // The tools of one call: the caller's list (known names, first mention
@@ -212,9 +212,10 @@
     // Rail items that hold several tools, each a mode of the item's switch
     // at the top of its panel, in the switch's order. Photos (free photos
     // and the ways a picture comes in) is the Photo item's first mode on
-    // every canvas.
+    // every canvas; 3D is there while the site offers it
+    // (pg_image_editor_drawing3d.js).
     var RAIL_GROUPS = {
-        photo: ['photos', 'crop', 'adjust', 'redact', 'area', 'frame'],
+        photo: ['photos', 'drawing3d', 'crop', 'adjust', 'redact', 'area', 'frame'],
         vectors: ['vector', 'scissors', 'builder', 'warp', 'puppet']
     };
 
