@@ -1233,12 +1233,14 @@ function pg_privacy_erase_tables()
         // are found by themselves, or the erasure would leave them.
         'ap_followers' => array('find' => array('actor_id' => 'actors'), 'action' => 'delete', 'fields' => array()),
         'ap_reactions' => array('find' => array('actor_id' => 'actors'), 'action' => 'delete', 'fields' => array()),
+        // Not the refusals an erasure itself wrote (pg_consent_log_erasure()):
+        // they hold nothing but the token.
         'consent_log' => array('find' => array('person_token' => 'tokens', 'user_id' => 'user_ids', 'contact_id' => 'contact_ids'), 'action' => 'anonymise', 'fields' => array(
             'user_id'    => 0,
             'contact_id' => 0,
             'ip'         => '',
             'user_agent' => '',
-        )),
+        ), 'where' => "(source <> 'erasure')"),
         'ws_approval_guests' => array('last' => 1, 'find' => array('email' => 'emails'), 'action' => 'anonymise', 'fields' => array(
             'name'          => '',
             'email'         => '{token}',
@@ -2946,8 +2948,10 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
             // that wait, whose new lines name no record.
             $rows = (int) $spec['files']((array) ($scope[reset($spec['find'])] ?? array()), $apply);
 
+            $rows = $apply ? pg_privacy_erase_settle_section($work, $key, $spec, $rows) : pg_privacy_erase_new_rows($work, $key, $spec, $rows);
+
             if ($rows > 0) {
-                $result[$key] = array('action' => $spec['action'], 'rows' => $apply ? pg_privacy_erase_settle_section($work, $key, $spec['action'], $rows) : $rows);
+                $result[$key] = array('action' => $spec['action'], 'rows' => $rows);
             }
 
             return;
@@ -2980,7 +2984,8 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
 
         $rows = (int) db_value("SELECT COUNT(*) FROM `" . $table . "` WHERE " . $where);
 
-        // Nothing found, unless an earlier run stopped inside the section.
+        // Nothing found. A section an earlier run stopped inside runs all
+        // the same: its rows may be gone, and what hangs on them not.
         if (($rows === 0) && empty($work->part[$key])) {
             return;
         }
@@ -2997,14 +3002,10 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
 
         if ($apply) {
             pg_privacy_erase_begin($work, $key, $rows);
-
-            if ($rows > 0) {
-                $write($where, $scope);
-            }
-
-            $rows = pg_privacy_erase_settle_section($work, $key, $spec['action'], $rows);
+            $write($where, $scope);
+            $rows = pg_privacy_erase_settle_section($work, $key, $spec, $rows);
         } else {
-            $rows = pg_privacy_erase_new_rows($work, $key, $spec['action'], $rows);
+            $rows = pg_privacy_erase_new_rows($work, $key, $spec, $rows);
             pg_privacy_erase_try($work, $key, function () use ($write, $where, $scope) {
                 $write('(' . $where . ') AND (1 = 0)', pg_privacy_erase_empty_scope($scope));
             });

@@ -87,7 +87,8 @@ function pg_privacy_erase_order(array $tables)
 
 /**
  * Run a part of an erasure on its own: a failed query throws here instead
- * of ending the request, whatever is thrown is caught, a transaction left
+ * of ending the request, one a function went on after counts as failed too,
+ * whatever is thrown is caught, a transaction left
  * open is rolled back, and the section is put on the list of the failed
  * ones (of a dry run: of those that cannot run). The technical reason goes
  * to the server's log without the statement or a value.
@@ -105,7 +106,14 @@ function pg_privacy_erase_guard($work, $key, callable $part, $apply = true)
     $ran = false;
 
     try {
+        $refused = pg_db_refused();
         $part();
+
+        // db_q() answers false and lets its caller go on.
+        if (pg_db_refused() > $refused) {
+            throw new \RuntimeException('a statement was refused');
+        }
+
         $ran = true;
     } catch (\Throwable $error) {
         $list = $apply ? 'failed' : 'cannot';
@@ -224,37 +232,39 @@ function pg_privacy_erase_begin($work, $key, $rows)
  *
  * @param stdClass $work
  * @param string   $key
- * @param string   $action  delete | anonymise
- * @param int      $rows    the rows found by this run
+ * @param array    $spec  the entry
+ * @param int      $rows  the rows found by this run
  * @return int
  */
-function pg_privacy_erase_settle_section($work, $key, $action, $rows)
+function pg_privacy_erase_settle_section($work, $key, array $spec, $rows)
 {
-    $rows = pg_privacy_erase_new_rows($work, $key, $action, $rows);
+    $rows = pg_privacy_erase_new_rows($work, $key, $spec, $rows);
     unset($work->part[$key]);
 
     if ($rows > 0) {
         $work->done[$key] = (int) ($work->done[$key] ?? 0) + $rows;
-        $work->owed[$key] = array('action' => $action, 'rows' => (int) ($work->owed[$key]['rows'] ?? 0) + $rows);
+        $work->owed[$key] = array('action' => $spec['action'], 'rows' => (int) ($work->owed[$key]['rows'] ?? 0) + $rows);
     }
 
     return $rows;
 }
 
 /**
- * The rows of a section not counted yet. Pure.
+ * The rows of a section not counted yet: a deleted row is not found again;
+ * one that stays is, and so may be what an entry's own function finds (an
+ * address closed on a paper that stays). Pure.
  *
  * @param stdClass $work
  * @param string   $key
- * @param string   $action
+ * @param array    $spec
  * @param int      $rows
  * @return int
  */
-function pg_privacy_erase_new_rows($work, $key, $action, $rows)
+function pg_privacy_erase_new_rows($work, $key, array $spec, $rows)
 {
     $rows = max((int) $rows, (int) ($work->part[$key] ?? 0));
 
-    return max(0, $rows - (($action === 'delete') ? 0 : (int) ($work->done[$key] ?? 0)));
+    return max(0, $rows - ((($spec['action'] === 'delete') && !isset($spec['files'])) ? 0 : (int) ($work->done[$key] ?? 0)));
 }
 
 /**
