@@ -1,10 +1,26 @@
 ---
 name: form-item-view-own-edit-form
-description: An edit form written by hand on a form item view page counts as offering its fields; a field a save refuses is named in the Site Log
+description: An edit form written by hand on a form item view page counts as offering its fields; where it may stand, how it is told, and the Site Log line of a refused field
+module: record_page_own_form
 ---
 
-## Does an edit form written by hand on a form item view page offer its fields?
-- Yes: a form drawn on the page that posts to `edit_submitted_form.php` offers each field it prints by the field's id, and its values are saved.
-- A field a save refuses is named in the Site Log.
+## Where may an edit form written by hand stand?
+- In any text the page itself is drawn from: its designed body or style (desktop or mobile), its layout, a page, common, designer, dynamic, ad or login region, a shared component or widget, a designed pop-up, the style's or page's own scripts, a running experiment's variant.
+- `pg_own_form_page_texts()` (`includes/fn/record_page_own_form.php`) puts those together in the order of `get_page_content.php` without running any code of the site. A new kind of region added there is added here too.
+
+## Which form counts, and which of its fields?
+- A `<form>` that posts to `edit_submitted_form.php` (its action, or a button's `formaction`), holds the hidden `form_item_view_page_id`, or has no address and is named by a script that names `edit_submitted_form.php`. Not one that names another page's number.
+- Its controls named by a field's id: `name="12"`, `12[]`, `rows_12`; also those tied to it by `form="…"`.
+- A script (or `on…` attribute) that names `edit_submitted_form.php` offers the ids written in it: `append('12', …)`, `{'12': …}`, `'12='`, a `<form>` it writes.
+- A control in no such form offers nothing, wherever it stands; neither does `^^name^^` outside the layout, where it is printed as plain text.
+
+## Which hand-written forms are not told?
+- Fields sent by a linked `.js` file, names put together by code (`name="<?= $id ?>"`, a loop), markup a dynamic region includes or reads from elsewhere, controls in no form that a script gathers, a form on another page.
+- What to do on a site: write the field's id in the form, or name the field in the page's layout (`^^name^^`).
+
+## What does the Site Log say of a refused field?
+- One line a save, with the page and the fields' labels and never a value, when the sent answer differs from the stored one (`pg_submitted_form_sends_change()`, `pg_submitted_form_refused_line()`). A field sent back unchanged writes nothing, and the save goes on.
+
+Tests: `tests/submitted_form_page_offers_test.php`; `tests/design_template_edit_form_test.php` reads every shipped template, backup and the install baseline.
 
 Related: docs/memory/core/form-item-view-offered-fields.md

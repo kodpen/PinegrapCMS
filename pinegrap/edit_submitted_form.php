@@ -1010,12 +1010,23 @@ if (!$_POST) {
         // A visitor's save writes the fields the page offers. Any other one
         // reads as it is stored, for the checks and the page's hook code.
         $not_offered = array();
+        $refused_changes = array();
         $page_layouts = $submitted_forms_manager ? null : pg_submitted_form_page_layouts($_POST['form_item_view_page_id']);
 
         if ($page_layouts !== null) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/record_page_own_form.php');
+            $own_form_fields = pg_own_form_page_fields($_POST['form_item_view_page_id']);
+
             foreach ($fields as $field) {
-                if (pg_submitted_form_page_offers($field, $page_layouts)) {
+                if (pg_submitted_form_page_offers($field, $page_layouts, $own_form_fields)) {
                     continue;
+                }
+
+                if (
+                    (($field['office_use_only'] == 0) || $office_use_only_access)
+                    && pg_submitted_form_sends_change($liveform, $field, $stored_answers[(int) $field['id']] ?? array(), $page_id, $id)
+                ) {
+                    $refused_changes[] = $field;
                 }
 
                 $not_offered[] = $field['id'];
@@ -1459,6 +1470,12 @@ if (!$_POST) {
             }
 
             log_activity(lang(array('string'=>'submitted form (form name: {var:1}, reference code: {var:2}) was modified','vars'=>array($form_name,$reference_code))), $_SESSION['sessionusername']);
+
+            if ($refused_changes) {
+                log_activity(
+                    pg_submitted_form_refused_line($refused_changes, get_page_name((int) $_POST['form_item_view_page_id']), $form_name, $reference_code),
+                    $_SESSION['sessionusername']);
+            }
 
             // Saved complete by someone who may edit the form's records: its
             // texts go to the languages that translate on save. A submitter
