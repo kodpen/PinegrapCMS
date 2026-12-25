@@ -6,7 +6,8 @@ module: tax_exemption, tax_exemption_box
 
 ## Which lines does a ticked tax-exempt box exempt?
 - Signed-in customer with a certificate whose last day is not over: the lines taxed where it holds (`pg_tax_mode_at()`); the other lines are taxed.
-- Anybody else, setting off: the whole order, as before. An ended certificate alone does not close the box (Owner: it stays open to everybody until the setting is on); it only starts unticked.
+- A contact with any certificate row, setting on or off: the rows decide, as at the renewal (`pg_tax_exemption_rows_decide()`). When all of them ended or hold elsewhere, the box is not offered, a posted one exempts nothing, and the page says to send a certificate to the shop.
+- A contact with no row and a guest, setting off: whoever ticks the box buys the whole order without tax, as before.
 - Asked the same way by the tax pass (`update_order_item_taxes()`), the cart's estimate and prices (`pg_cart_tax_lines_today()`) and the untaxed shipping (`pg_order_untaxed_recipients()`), through `pg_checkout_exempt_places()`.
 - A guest, and staff seeing the page as a customer, has no certificate, whatever e-mail is typed.
 
