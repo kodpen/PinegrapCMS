@@ -92,6 +92,33 @@ function pg_sms_campaign_result_counts($queued_count, array $outbox)
 }
 
 /**
+ * What the SMS queue still knows of a campaign, in words. A week after the
+ * campaign its sent messages have left the queue while the failed ones stay
+ * for a month: counted then, a campaign that reached everybody read "0 sent".
+ * Pure but for lang().
+ *
+ * @param array $counts    pg_sms_campaign_result_counts()
+ * @param int   $queued_at the campaign's queued_at
+ * @param int   $now
+ * @return array sent_known (the sent ones are all still counted), text (plain
+ *               text, '' when there is nothing to say)
+ */
+function pg_sms_campaign_queue_words(array $counts, $queued_at, $now)
+{
+    if (((int) $now - (int) $queued_at) < pg_sms_queue_sent_kept()) {
+        return array('sent_known' => true, 'text' => lang(array('string' => 'In the SMS queue: {var:1} sent, {var:2} waiting, {var:3} failed', 'vars' => array(
+            pg_format_number($counts['sent'], 0),
+            pg_format_number($counts['waiting'], 0),
+            pg_format_number($counts['failed'], 0),
+        ))));
+    }
+
+    return array('sent_known' => false, 'text' => ($counts['failed'] > 0)
+        ? lang(array('string' => 'Failed: {var:1}. Sent messages are counted for 7 days.', 'vars' => array(pg_format_number($counts['failed'], 0))))
+        : '');
+}
+
+/**
  * The status names a campaign shows.
  *
  * @return array status => label

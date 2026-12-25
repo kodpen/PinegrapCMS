@@ -72,6 +72,7 @@
     "Failed today": "Bugün başarısız olan",
     "Failed {var:1}": "{var:1} tarihinde hata verdi",
     "Failed: {var:1} being retried, {var:2} left where they are after three attempts (named in the Site Log).": "Başarısız: {var:1} yeniden deneniyor, {var:2} üç denemeden sonra olduğu yerde bırakıldı (Site Günlüğünde adları var).",
+    "Failed: {var:1}. Sent messages are counted for 7 days.": "Başarısız: {var:1}. Gönderilen mesajlar 7 gün boyunca sayılır.",
     "Failing": "Sorunlu",
     "Fails when fewer days are left than": "Kalan gün şundan azsa başarısız olur",
     "Failures first, then the newest 50. A delivery is tried six times over about eight and a half hours; sent and failed rows are removed after 30 days.": "Önce başarısızlar, sonra en yeni 50 tanesi. Bir teslimat yaklaşık sekiz buçuk saat içinde altı kez denenir; gönderilen ve başarısız satırlar 30 gün sonra silinir.",

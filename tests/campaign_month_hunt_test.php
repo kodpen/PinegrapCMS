@@ -232,3 +232,25 @@ echo json_encode($out);
 
 	pg_assert_same(array(0, 'kept', 'kept', -5), $run, 'three days late goes now, a chosen time stays');
 }
+
+// Sent messages leave the queue after a week, failed ones after a month: in
+// between a campaign that reached everybody read "0 sent".
+function test_an_sms_campaign_read_a_week_later_claims_no_figure_it_lost()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_campaigns.php');
+	$counts = pg_sms_campaign_result_counts(35, array('sent' => 28, 'failed' => 3, 'expired' => 4));
+
+	$fresh = pg_sms_campaign_queue_words($counts, 1000, 1000 + 604799);
+	pg_assert_same(true, $fresh['sent_known']);
+	pg_assert_contains('28', $fresh['text']);
+
+	$swept = array('sent' => 0) + $counts;
+	$later = pg_sms_campaign_queue_words($swept, 1000, 1000 + 604800);
+	pg_assert_same(false, $later['sent_known'], 'no bar that reads 0 of 31');
+	pg_assert_contains('3', $later['text'], 'the failed ones are still told');
+	pg_assert_same('', pg_sms_campaign_queue_words(array('failed' => 0) + $swept, 1000, 1000 + 604800)['text']);
+
+	pg_assert_contains('pg_sms_queue_sent_kept()', pg_test_function_source('pg_sms_queue_run'), 'the sweep goes by the same number');
+	pg_assert_contains('pg_sms_campaign_queue_words(', pg_test_function_source('pg_messages_campaign_sms_rows'), 'the campaigns list');
+	pg_assert_contains('pg_sms_campaign_queue_words(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_sms_campaign.php'), 'the campaign itself');
+}
