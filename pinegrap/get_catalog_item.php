@@ -47,7 +47,7 @@ function get_catalog_item($request) {
                 selection_type,
                 address_name,
                 inventory,
-                inventory_quantity
+                " . pg_stock_web_sql('products') . " AS inventory_quantity
             FROM products
             WHERE id = '" . e($item['id']) . "'");
     }

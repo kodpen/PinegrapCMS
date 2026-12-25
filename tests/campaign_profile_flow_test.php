@@ -72,7 +72,7 @@ function test_campaign_profile_flow_starts()
 
 	$form = pg_profile_flow_start(array('action' => 'custom_form_submitted', 'action_item_id' => 12));
 
-	pg_assert_same(array('event' => 'form.submitted', 'page_id' => 12, 'status' => '', 'channel_id' => 0), $form['start']);
+	pg_assert_same(array('event' => 'form.submitted', 'page_id' => 12, 'status' => '', 'channel_id' => 0, 'tell' => 'failures'), $form['start']);
 	pg_assert_same('7', pg_profile_flow_start(array('action' => 'contact_group_joined', 'action_item_id' => 7))['start']['status'], 'the group as the filter');
 
 	$calendar = pg_profile_flow_start(array('action' => 'calendar_event_reserved', 'action_item_id' => 5));
@@ -108,6 +108,13 @@ function test_campaign_profile_flow_waits()
 	pg_assert_false($wait($calendar + array('schedule_length' => 2, 'schedule_time' => '09:00:00'))['ok'], 'a time of day before the start moves later');
 	pg_assert_false($wait(array('schedule_base' => 'calendar_event_start_time', 'schedule_length' => 1))['ok'], 'after the start');
 	pg_assert_true($wait(array('schedule_base' => 'calendar_event_start_time', 'schedule_time' => '18:00:00'))['ok'], 'at the start, then a time of day');
+
+	$end = array('schedule_base' => 'calendar_event_end_time');
+	$at_end = $wait($end + array('schedule_time' => '10:00:00'));
+	pg_assert_same(array('mode' => 'until', 'at' => '{{trigger.end_at}}', 'amount' => 0, 'unit' => 'days', 'time' => '10:00', 'passed' => 'end'), $at_end['config'], 'at the end, then a time of day');
+	pg_assert_same(array(), ws_flow_delay_problems(ws_flow_delay_normalize($at_end['config']), 'W'));
+	pg_assert_same('It waits a time after the calendar event\'s end, which no Wait box counts from.', $wait($end + array('schedule_length' => 1))['reason']['string'], 'a day after the end stays a profile');
+
 	// Before the start with no length: the profile sends at that time on
 	// the day of the start or the day before, never after the start.
 	pg_assert_false($wait($calendar + array('schedule_time' => '09:00:00'))['ok'], 'a time of day before the start, length 0, moves later');

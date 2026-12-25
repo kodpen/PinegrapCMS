@@ -422,6 +422,9 @@ function test_privacy_erase_audit_entry()
 		'entry'
 	);
 
+	$several = pg_privacy_erase_audit_entry(array('tokens' => array(str_repeat('a', 64), str_repeat('b', 64))) + privacy_erase_test_scope(), $tables);
+	pg_assert_same(array(str_repeat('b', 64)), pg_audit_redact($several)['others'] ?? null, 'the tokens of further addresses');
+
 	pg_assert_same($entry, pg_audit_redact($entry), 'nothing masked');
 	pg_assert_false(strpos(json_encode($entry), '@') !== false, 'no address');
 }
@@ -554,7 +557,7 @@ function test_privacy_erase_scope_takes_only_the_persons_records()
 {
 	$scope = pg_test_function_source('pg_privacy_erase_scope');
 
-	pg_assert_contains("\$by_user = \"(\" . \$by_user . \" AND (type <> 'local'))\";", $scope, 'orders by account leave counter sales out');
+	pg_assert_contains("\$by_user = \"(\" . \$by_user . \" AND (type <> 'local'))\";", pg_test_function_source('pg_privacy_erase_order_ids'), 'orders by account leave counter sales out');
 	pg_assert_contains("pg_privacy_export_forms_where(\$scope['user_ids'], \$scope['contact_ids'], array(), '', \$scope['member_ids'])", $scope, 'submissions by account: the export\'s condition, sent from the site for nobody else');
 	pg_assert_false(strpos($scope, "_pg_privacy_export_in('id', _pg_privacy_export_ids(\$named))") !== false, 'no submission taken whole for a field value');
 	pg_assert_contains("SELECT id FROM form_data WHERE \" . _pg_privacy_export_in('data', \$scope['emails'])", $scope, 'fields holding the address');

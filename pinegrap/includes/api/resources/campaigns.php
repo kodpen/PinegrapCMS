@@ -771,15 +771,22 @@ function api_sms_campaign_owner_filter($owner) {
 // a list would read the contacts of every group for each of its rows.
 function api_sms_campaign_present($row, $groups, $outbox) {
 
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_right.php');
+
 	$queued = ((string)$row['status'] === 'queued');
+	$held = pg_campaign_held_reason('sms', $row['id'], $row['status']);
 
 	return array(
 		'id'                => (int)$row['id'],
 		'name'              => (string)$row['name'],
 		'body'              => (string)$row['body'],
-		// draft (kept, never sent), ready (waiting for send_at), paused (too
-		// late to go by itself), queued (handed to the SMS queue) or cancelled.
+		// draft (kept, never sent), ready (waiting for send_at), paused (on
+		// hold, waiting for a person), queued (handed to the SMS queue) or
+		// cancelled.
 		'status'            => (string)$row['status'],
+		// Why a paused one is on hold, as an e-mail campaign's
+		// (api_campaign_present()); null for one that is too late.
+		'held_reason'       => ($held !== '') ? $held : null,
 		'send_at'           => api_time($row['start_at']),
 		'queued_at'         => api_time($row['queued_at']),
 		'queued'            => (int)$row['queued_count'],
@@ -806,6 +813,7 @@ function api_sms_campaign_schema() {
 		'name'              => 'string',
 		'body'              => 'string',
 		'status'            => 'string',
+		'held_reason'       => 'string?',
 		'send_at'           => 'datetime?',
 		'queued_at'         => 'datetime?',
 		'queued'            => 'integer',

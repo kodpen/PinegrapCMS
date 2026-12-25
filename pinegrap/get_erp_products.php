@@ -42,7 +42,10 @@ $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE;
 $account_id = max(0, is_scalar($_GET['account_id'] ?? null) ? (int) $_GET['account_id'] : 0);
 
 if (isset($_GET['zone_rate'])) {
-    echo json_encode(array('rate' => ($account_id > 0) ? erp_account_zone_rate($account_id) : erp_default_tax_rate()), $flags);
+    echo json_encode(array(
+        'rate' => ($account_id > 0) ? erp_account_zone_rate($account_id) : erp_default_tax_rate(),
+        'currency' => erp_fx_account_currency($account_id),
+    ), $flags);
     exit();
 }
 

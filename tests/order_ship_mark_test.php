@@ -35,16 +35,41 @@ function test_order_shipped_mail_profile_sends()
 	pg_assert_false(pg_order_shipped_mail_profile_sends(array()));
 }
 
-// Ready wins; a disabled profile a flow was made of says "flow"; else none.
+// Ready wins; without a profile that sends, a live flow that mails says
+// "flow"; else none.
 function test_order_shipped_mail_status_of()
 {
 	$off = array('id' => 4, 'enabled' => '0', 'action_item_id' => '0', 'format' => 'plain_text', 'page_name' => null);
 	$on = array('id' => 5, 'enabled' => '1', 'action_item_id' => '0', 'format' => 'plain_text', 'page_name' => null);
 
-	pg_assert_same('none', pg_order_shipped_mail_status_of(array(), array()));
-	pg_assert_same('none', pg_order_shipped_mail_status_of(array($off), array()));
-	pg_assert_same('flow', pg_order_shipped_mail_status_of(array($off), array(4 => 12)));
-	pg_assert_same('ready', pg_order_shipped_mail_status_of(array($off, $on), array(4 => 12)));
+	pg_assert_same('none', pg_order_shipped_mail_status_of(array(), false));
+	pg_assert_same('none', pg_order_shipped_mail_status_of(array($off), false), 'its flow paused or deleted: nobody mails');
+	pg_assert_same('flow', pg_order_shipped_mail_status_of(array($off), true));
+	pg_assert_same('flow', pg_order_shipped_mail_status_of(array(), true), 'a flow drawn by hand, no profile left');
+	pg_assert_same('ready', pg_order_shipped_mail_status_of(array($off, $on), true));
+}
+
+// A flow mails the customer of an event when it starts on that event and has
+// a Send an e-mail box to the record's person, or to an address read from
+// the run; one that only tells the shop's own people does not.
+function test_order_shipped_flow_mails()
+{
+	$graph = function ($event, $mail, $kind = 'email') {
+		return array('v' => 1, 'edges' => array(), 'nodes' => array(
+			array('id' => 'start', 'kind' => 'event', 'config' => array('event' => $event)),
+			array('id' => 'mail_9', 'kind' => $kind, 'config' => $mail)));
+	};
+	$person = array('recipient' => 'record_person', 'to' => '');
+
+	pg_assert_true(pg_event_flow_mails_of($graph('order.shipped', $person), 'order.shipped'));
+	pg_assert_true(pg_event_flow_mails_of($graph('order.shipped', array('to' => '{{trigger.email}}')), 'order.shipped'), 'an address of the run');
+	pg_assert_false(pg_event_flow_mails_of($graph('order.shipped', array('recipient' => 'typed', 'to' => 'depot@example.com')), 'order.shipped'), 'the shop\'s own address');
+	pg_assert_false(pg_event_flow_mails_of($graph('order.delivered', $person), 'order.shipped'), 'another event');
+	pg_assert_false(pg_event_flow_mails_of($graph('order.shipped', $person, 'sms'), 'order.shipped'), 'no e-mail box');
+	pg_assert_false(pg_event_flow_mails_of(null, 'order.shipped'));
+
+	$source = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+	pg_assert_contains("f.status = 'live'", $source, 'a paused or deleted flow is not asked');
 }
 
 // The line promises the e-mail only when it is sent, warns with "Set it up"

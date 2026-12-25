@@ -5,7 +5,8 @@
  * Tests for who finds what in the ERP account form's contact search
  * (erp_contact_search_scope() and erp_contact_search(),
  * includes/erp/accounts.php): names and companies for a clerk without the
- * contacts right, every detail with it, no search for the read-only
+ * contacts right, every detail with it, for the user role only of the
+ * contacts of the groups given to them, no search for the read-only
  * accountant.
  *
  * @author      Erdal Güral (Kodpen)
@@ -54,8 +55,11 @@ function pg_contact_heading_name($contact)
 	return '';
 }
 
-// Answers the search: a row matches when a column compared with LIKE holds
-// the word, and only the columns the query selects come back.
+// The contacts of the groups given to user 21: contact 7 alone.
+function pg_contact_owner_sql($user_id, $column) { return $column . ' IN (' . (((int) $user_id === 21) ? '7' : '0') . ')'; }
+
+// Answers the search: the query's own condition is asked of each row, and
+// only the columns the query selects come back.
 function db_items($sql)
 {
 	$rows = array(
@@ -64,24 +68,40 @@ function db_items($sql)
 		array('id' => 8, 'first_name' => 'Can', 'last_name' => 'Demir', 'company' => '', 'email_address' => 'info@example.test',
 			'business_phone' => '05320000000', 'business_city' => 'Bursa', 'business_state' => '', 'business_country' => 'DE', 'account_id' => 3),
 		array('id' => 9, 'first_name' => '', 'last_name' => null, 'company' => '', 'email_address' => 'nameless@example.test',
-			'business_phone' => '', 'business_city' => '', 'business_state' => '', 'business_country' => 'DE', 'account_id' => 0),
+			'mobile_phone' => '+49 171 1234567', 'business_phone' => '', 'business_city' => '', 'business_state' => '', 'business_country' => 'DE', 'account_id' => 0),
 	);
-	list($select, $where) = explode('WHERE c.', $sql, 2);
-	preg_match_all("/(\w+) LIKE '%(.*?)%'/", 'c.' . $where, $likes, PREG_SET_ORDER);
+	list($select, $where) = explode('FROM contacts c', $sql, 2);
+	$where = preg_replace('/^\s*WHERE|ORDER BY.*$/s', '', $where);
+	foreach (array('mobile_phone', 'business_phone', 'home_phone') as $phone) {
+		$where = str_replace(pg_sms_number_sql('c.' . $phone), 'digits.' . $phone, $where);
+	}
 
 	$found = array();
 	foreach ($rows as $row) {
-		foreach ($likes as $like) {
-			if (stripos((string) ($row[$like[1]] ?? ''), $like[2]) !== false) {
-				foreach (array_keys($row) as $column) {
-					if (strpos($select, $column) === false) {
-						unset($row[$column]);
-					}
-				}
-				$found[] = $row;
-				break;
+		$value = function ($name) use ($row) {
+			if (strpos($name, 'CONCAT') === 0) { return $row['first_name'] . ' ' . $row['last_name']; }
+			list($as, $column) = explode('.', $name);
+			$text = (string) ($row[$column] ?? '');
+			return ($as === 'digits') ? str_replace(pg_sms_number_separators(), '', $text) : $text;
+		};
+		$is = preg_replace_callback("/(CONCAT\(.*?c\.last_name\)|\w+\.\w+) (LIKE|REGEXP) '(.*?)'/", function ($ask) use ($value) {
+			$pattern = ($ask[2] === 'REGEXP') ? $ask[3] : '^' . implode('.*', array_map(function ($part) { return preg_quote($part, '~'); }, explode('%', $ask[3]))) . '$';
+			return preg_match('~' . $pattern . '~is', $value($ask[1])) ? '1' : '0';
+		}, $where);
+		$reach = function ($text) use ($row) {
+			return preg_replace_callback('/c\.id IN \((\d+)\)/', function ($ask) use ($row) { return ((int) $ask[1] === $row['id']) ? '1' : '0'; }, $text);
+		};
+		$is = $reach($is);
+		if (!preg_match('/^(?:[01()\s]|AND|OR)+$/', $is)) { throw new Exception('unexpected condition: ' . $is); }
+		if (!eval('return (bool) (' . $is . ');')) { continue; }
+
+		foreach (array_keys($row) as $column) {
+			if (strpos($select, $column) === false) {
+				unset($row[$column]);
 			}
 		}
+		if (preg_match('/(\S+ IN \(\d+\))\)? AS in_reach/', $select, $ask)) { $row['in_reach'] = trim($reach($ask[1]), '('); }
+		$found[] = $row;
 	}
 	return $found;
 }
@@ -89,6 +109,7 @@ function db_items($sql)
 require $pg_dir . '/includes/authentication.php';
 require $pg_dir . '/includes/fn/pasted_address.php';
 require $pg_dir . '/includes/fn/sms.php';
+require $pg_dir . '/includes/fn/order_report.php';
 require $pg_dir . '/includes/erp/accounts.php';
 
 PHP;
@@ -120,7 +141,7 @@ function test_erp_contact_search_rights_scope()
 		return;
 	}
 
-	pg_assert_same(array('admin' => 'all', 'manager' => 'all', 'clerk' => 'names', 'clerk_no_group' => 'names', 'clerk_contacts' => 'all', 'accountant' => 'none', 'no_erp' => 'none'), $answer, 'what each viewer may search');
+	pg_assert_same(array('admin' => 'all', 'manager' => 'all', 'clerk' => 'names', 'clerk_no_group' => 'names', 'clerk_contacts' => 'groups', 'accountant' => 'none', 'no_erp' => 'none'), $answer, 'what each viewer may search');
 }
 
 function test_erp_contact_search_rights_names_only()
@@ -164,15 +185,57 @@ function test_erp_contact_search_rights_all_and_none()
 	pg_assert_same(array(), $answer['none'], 'no search answers nothing');
 }
 
+// User 21 may open contact 7 alone.
+function test_erp_contact_search_rights_groups()
+{
+	$answer = erp_contact_search_rights_run("array(
+		'own' => array_map(function (\$query) { return erp_contact_search(\$query, 15, 'groups', 21); }, array('yilmaz', 'ayse@example')),
+		'other_name' => erp_contact_search('demir', 15, 'groups', 21),
+		'other_not' => array_map(function (\$query) { return erp_contact_search(\$query, 15, 'groups', 21); }, array('info@example.test', 'info@example', 'nameless', 'bursa', '053200000', '3200000', '171 1234', '1711234', '71 1234567', '+33 171 1234567', '+49 171 12345678')),
+		'other_whole' => array_map(function (\$query) { return erp_contact_search(\$query, 15, 'groups', 21); }, array('+49 171 1234567', '0171 1234567', '0049 (171) 123-45-67', '171.1234567')),
+		'other_named' => erp_contact_search('+90 532 000 00 00', 15, 'groups', 21),
+		'mixed' => erp_contact_search('a', 15, 'groups', 21),
+		'nobody' => array(erp_contact_search('ayse@example', 15, 'groups'), erp_contact_search('yilmaz', 15, 'groups')))");
+
+	if ($answer === null) {
+		return;
+	}
+
+	$own = array(array('id' => 7, 'name' => 'Ayse Yilmaz', 'company' => 'Mavi Ltd', 'account_id' => 0, 'email' => 'ayse@example.test', 'phone' => '02120000000', 'city' => 'Izmir'));
+	$other = array('id' => 8, 'name' => 'Can Demir', 'company' => '', 'account_id' => 3);
+
+	pg_assert_same(array($own, $own), $answer['own'], 'a contact of the person\'s groups is found by name and e-mail address, with its details');
+	pg_assert_same(array($other), $answer['other_name'], 'another contact is found by its name and answers name and company alone');
+	pg_assert_same(array_fill(0, 11, array()), $answer['other_not'], 'an e-mail address, a city, a part of a number and another number find no other contact');
+	pg_assert_same(array_fill(0, 4, array(array('id' => 9, 'name' => '#9', 'company' => '', 'account_id' => 0))), $answer['other_whole'], 'the whole number finds it however it is written, and neither the number nor the e-mail address is answered');
+	pg_assert_same(array($other), $answer['other_named'], 'a number stored the local way is the same number');
+	pg_assert_same(array(array_keys($own[0]), array_keys($other)), array_map('array_keys', $answer['mixed']), 'one answer holds both kinds of row');
+	pg_assert_same(array(array(), array(array('id' => 7, 'name' => 'Ayse Yilmaz', 'company' => 'Mavi Ltd', 'account_id' => 0))), $answer['nobody'], 'a caller that names no person reads nobody\'s details');
+}
+
+// A part of a number still finds the contacts the person may open.
+function test_erp_contact_search_rights_groups_part_of_a_number()
+{
+	$answer = erp_contact_search_rights_run("array(erp_contact_search('2120000', 15, 'groups', 21), erp_contact_search('2120000', 15, 'names'), erp_contact_search('02120000000', 15, 'names'))");
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(7), array_column($answer[0], 'id'), 'their own by a part of the number');
+	pg_assert_same(array(array(), array()), array_slice($answer, 1), 'without the contacts right a number finds nobody');
+}
+
 function test_erp_contact_search_rights_places()
 {
 	$endpoint = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_erp_contacts.php');
 	pg_assert_contains('$scope = erp_contact_search_scope($user);', $endpoint, 'the endpoint asks what the viewer may search');
 	pg_assert_contains("if (\$scope === 'none') {", $endpoint, 'and refuses who may not');
-	pg_assert_contains('15, $scope)', $endpoint, 'and hands the answer to the search');
+	pg_assert_contains('15, $scope, (int) $user[\'id\'])', $endpoint, 'and hands the answer to the search');
 
 	$form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/account_form.php');
 	pg_assert_contains('$scope = erp_contact_search_scope();', $form, 'the card asks the same function');
 	pg_assert_contains("lang('Name or company')", $form, 'the box says what can be typed when names are searched');
 	pg_assert_contains("lang('No contacts found. Only names and companies are searched.')", $form, 'and so does an empty answer');
+	pg_assert_contains("lang('No contacts found. Outside your contact groups a contact is found by its name, its company or its whole phone number.')", $form, 'in the groups too');
 }

@@ -103,7 +103,7 @@ db(
 // it the campaign waits for a person. While a right cannot be read nothing is
 // sent, and the next run asks again.
 pg_email_campaign_held_bells_prune();
-pg_email_campaign_held_reasons_prune();
+pg_campaign_held_reasons_prune('email');
 
 if (!pg_email_campaigns_hold_without_right($email_campaign_job_log_user)) {
     error_log('email_campaign_job: the right of a campaign\'s scheduler could not be read; the next run tries again');

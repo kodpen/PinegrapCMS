@@ -435,6 +435,9 @@ if (!$_POST) {
     // The group rows written, announced once a group after the file.
     $joins = array();
 
+    // Contacts corrected by the file are asked about once, after it.
+    pg_contact_left_behind_batch(true);
+
     $next_line = 1 + pg_csv_row_lines($columns);
 
     // loops through all rows of data in CSV file
@@ -531,6 +534,11 @@ if (!$_POST) {
             // The address the row stands for: a no in it reaches the contacts
             // that have it, and its left lists are not joined again.
             $row_address = isset($email_address_key) ? $row[$email_address_key] : '';
+
+            // Of a new contact only: a row that updates one opts nobody in.
+            if (($row_action !== 'update') && ($row_action !== 'skip')) {
+                $row_opt_in = pg_contact_import_hold_refusal($row_opt_in, $row_address, $opt_in_key !== false);
+            }
 
             switch (($member_end_problem === '') ? $_POST['import_mode'] : '') {
                 case 'update_member_contacts':
@@ -643,6 +651,10 @@ if (!$_POST) {
             if ($contact_id) {
                 $added_ids[$contact_id] = true;
 
+                if (!empty($row_opt_in['held'])) {
+                    $kept_opted_out++;
+                }
+
                 if (!isset($email_address_key) || ($row[$email_address_key] === '')) {
                     $unaddressed_contacts++;
                 }
@@ -740,6 +752,7 @@ if (!$_POST) {
     }
 
     pg_audit_record_many('create', 'contacts', pg_audit_created_rows($audit_created));
+    pg_contact_left_behind_batch(false);
 
     // After every row and its opt_in rows: "joined a group" campaign profiles
     // and flows start for the imported contacts, as for every other door.

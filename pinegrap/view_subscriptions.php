@@ -112,7 +112,7 @@ $output_date = function ($time) {
 };
 
 $output_customer = function ($row) {
-    $name = ((string) $row['customer_name'] !== '') ? (string) $row['customer_name'] : (string) $row['customer_username'];
+    $name = ((string) $row['customer_name'] !== '') ? pg_person_name($row['billing_first_name'], $row['billing_last_name'], $row['billing_country']) : (string) $row['customer_username'];
 
     if ($name === '') {
         $name = '#' . (int) $row['user_id'];

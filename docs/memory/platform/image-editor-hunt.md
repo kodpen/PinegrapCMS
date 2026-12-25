@@ -10,7 +10,7 @@ module: image_editor
 ## What was fixed?
 - A file of a Workspace channel's or note's folder: the editor's gates (`pg_image_editor_file()`, `_canvas_file()`, `_svg_file()`, `_animation_open()`, `_action_animation()`) asked only `check_edit_access()`, which staff pass for every folder.
 - So a manager outside a private channel, mailbox room, direct message or note read its pictures (open, versions, base, an SVG's text) and could write over them, where `get_file.php` answers 404.
-- `pg_image_editor_workspace_closed()` now asks the verdicts `get_file.php` asks (`workspace/workspace-file-address-gate.md`) and the notes lock (`ws_note_lock_folder_closed()`); a refusal reads "Sorry, we could not find the file."
+- Every gate of the editor asks `pg_file_refused()`, the question `get_file.php` asks (`platform/file-copy-chat-attachments.md`); a refusal reads "Sorry, we could not find the file."
 - It is listed in the guards `tests/workspace_mail_room_hidden_test.php` and `tests/workspace_note_lock_readers_test.php`.
 - Picture from Files, Import's SVG list, the sound list and the video list (`sticker_files`, `sound_files`, `video_files`) left out only the Recycle Bin, so staff saw the names of every conversation's files. They leave out the Workspace folder and every folder below it now (`pg_image_editor_closed_folder_ids()`), as the File Manager's lists do. Reopening a project's clips (`pg_image_editor_doc_media_fresh()`) still asks the bin only.
 - Action content (a page picture's copy put in place of the original in a product, page region, header or footer) wrote no audit line and no activity log entry; both are written now ("picture (…) was put in place of (…) from the Artifact Canvas").

@@ -120,7 +120,10 @@ function test_organization_address_html_of_the_print_views()
 
 function test_organization_address_campaign_footers()
 {
-	$given = "pg_organization_address_given(pg_organization_address())";
-	pg_assert_contains("if (ORGANIZATION_COUNTRY != '' && " . $given . ") {", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/send_email_campaign.php'), 'the plain text campaign');
-	pg_assert_contains($given . " ? h(ORGANIZATION_COUNTRY) : ''", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php'), 'the HTML campaign\'s fixed footer');
+	// pg_mail_organization() leaves out a country that stands alone.
+	foreach (array('send_email_campaign.php', 'email_campaign_job.php') as $file) {
+		pg_assert_contains('$organization = pg_mail_organization_line(pg_mail_organization());', (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/' . $file), 'the plain text campaign');
+	}
+
+	pg_assert_contains("' . pg_mail_organization_html(pg_mail_organization(), \"", (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_create.php'), 'the HTML campaign\'s fixed footer');
 }

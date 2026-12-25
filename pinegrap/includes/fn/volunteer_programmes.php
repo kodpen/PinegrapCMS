@@ -809,8 +809,7 @@ function pg_volunteer_people(array $programme, array $states, $volunteer_id = 0)
         LEFT JOIN contacts ON contacts.id = volunteers.contact_id
         WHERE volunteers.programme_id = '" . $programme['id'] . "' AND volunteers.state IN (" . $in . ")" . (($volunteer_id > 0) ? " AND volunteers.id = '" . (int) $volunteer_id . "'" : '') . "
         ORDER BY volunteers.applied_at DESC, volunteers.id DESC") as $row) {
-        $name = trim($row['first_name'] . ' ' . $row['last_name']);
-        $row['name'] = ($name !== '') ? $name : (string) $row['email_address'];
+        $row['name'] = _pg_volunteer_row_name($row);
         $row['skills'] = pg_volunteer_list_text((array) json_decode((string) $row['skills'], true));
         $row['hours'] = pg_booking_hours_clean($row['hours']);
         $row['documents'] = array();
@@ -883,7 +882,7 @@ function pg_volunteer_move(array $programme, array $volunteer, $to, $user_id)
     }
 
     // One log line for the coordinator's move and the volunteer's own.
-    $name = (string) ($volunteer['name'] ?? trim(($volunteer['first_name'] ?? '') . ' ' . ($volunteer['last_name'] ?? '')));
+    $name = (string) ($volunteer['name'] ?? pg_person_name($volunteer['first_name'] ?? '', $volunteer['last_name'] ?? '', $volunteer['business_country'] ?? ''));
     log_activity(pg_staff_lang(function () use ($name, $programme, $to, $user_id) {
         $labels = array('active' => lang('Active'), 'paused' => lang('Paused'), 'left' => lang('Has left'));
 

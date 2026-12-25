@@ -360,6 +360,23 @@ function api_customers_list($params) {
 
 	}
 
+	if (isset($params['phone']) && (trim((string)$params['phone']) !== '')) {
+
+		$phone = (string)$params['phone'];
+
+		// An empty list would read as "no such customer".
+		if (pg_phone_search_national($phone) === '') {
+
+			api_fail_validation(lang('Give a phone number of at least seven digits.'), 'phone');
+
+		}
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_phone_search.php');
+
+		$where[] = pg_contact_phone_search_sql($phone);
+
+	}
+
 	$search = api_customer_search_sql(isset($params['search']) ? $params['search'] : '', pg_list_search_turkish_charset());
 
 	if ($search !== '') {
@@ -1568,6 +1585,8 @@ function api_customers_update($params) {
 
 	pg_audit_record('update', 'contacts', $id, $audit_before);
 
+	pg_contact_left_behind(array($id => $audit_before));
+
 	$email = (string)api_value("SELECT email_address FROM contacts WHERE id = '" . $id . "' LIMIT 1");
 
 	api_customer_sync_opt_in($id, $email, api_customer_opt_in_sent($params));
@@ -1646,6 +1665,8 @@ function api_customers_delete($params) {
 	api_exec("DELETE FROM contacts WHERE id = '" . $id . "' LIMIT 1");
 
 	pg_audit_record('delete', 'contacts', $id, $audit_before);
+
+	pg_contact_left_behind(array($id => $audit_before));
 
 	api_exec("DELETE FROM contacts_contact_groups_xref WHERE contact_id = '" . $id . "'");
 

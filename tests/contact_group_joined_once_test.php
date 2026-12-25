@@ -88,7 +88,7 @@ function test_joined_once_members_query()
 	$read = function ($commercial) use ($db) {
 		$out = array();
 
-		foreach ($db->query(pg_contact_group_joined_members_query(9, array(2), $commercial))->fetchAll(PDO::FETCH_ASSOC) as $row) {
+		foreach ($db->query(str_replace('AS BINARY)', 'AS BLOB)', pg_contact_group_joined_members_query(9, array(2), $commercial)))->fetchAll(PDO::FETCH_ASSOC) as $row) {
 			$out[(int) $row['id']] = (int) $row['taken'];
 		}
 

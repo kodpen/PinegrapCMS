@@ -318,7 +318,7 @@ function list_view_export_rows_erp_orders_to_invoice()
 {
 	$order = array(
 		'id' => '12', 'order_number' => '1042', 'order_date' => (string) list_view_export_rows_time(), 'total' => '125050', 'status' => 'complete',
-		'payment_method' => 'Credit/Debit Card', 'transaction_id' => '', 'paid_at' => (string) list_view_export_rows_time(), 'gift_card_short' => '0', 'customer' => 'Yıldız Ltd',
+		'payment_method' => 'Credit/Debit Card', 'transaction_id' => '', 'paid_at' => (string) list_view_export_rows_time(), 'gift_card_short' => '0', 'billing_company' => 'Yıldız Ltd',
 	);
 
 	return array('columns' => pg_erp_order_invoice_list_columns(), 'cells' => pg_erp_order_invoice_list_rows(array($order), '/erp_orders_to_invoice.php')[0]['cells']);

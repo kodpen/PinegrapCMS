@@ -20,7 +20,7 @@ module: tax_exemption
 - Codes are compared without case and outer spaces.
 
 ## What must a door know that hands over null?
-- The counter sale (`local_sale_tax_exempt_switched()` before the switch is touched) and `POST /orders` without `tax_exempt` hand over null: the first row on a contact makes such a sale untaxed. The step that draws the switch from the certificate has to show it switched on, and rewrite the API's description of the field, which says that left out means taxed (TE3).
+- The counter sale (`local_sale_tax_exempt_switched()` before the switch is touched) and `POST /orders` without `tax_exempt` hand over null: the first row on a contact makes such a sale untaxed. The step that draws the switch from the certificate has to show it switched on, and rewrite the API's description of the field, which says that left out means taxed (TE3). So TE3 lands with TE2 or before it: TE2 alone would let a certificate untax a sale nobody marked.
 
 ## What happens to the rows with the contact?
 - A merge moves them to the contact that stays, an erasure deletes them, the personal data export has the section "Tax exemption certificates", the data inventory a line; a contact made by a form that holds one is kept when its record is deleted.

@@ -548,10 +548,11 @@ function erp_expense_number_typed($value, $signed)
  * @param int      $step          pg_currency_minor_step() of the expense's currency: the tax is worked
  *                                out in whole units of one without decimals, unless a figure typed is
  *                                not whole
+ * @param string   $currency      the expense's currency, for the refusal; '' the home one
  * @return array ['net', 'tax', 'total', 'error', 'field']: field is the
  *               form field the error belongs to (amount, tax_rate, tax_amount)
  */
-function erp_expense_figures($amount, $includes_tax, $rate, $typed_tax = null, $step = 1)
+function erp_expense_figures($amount, $includes_tax, $rate, $typed_tax = null, $step = 1, $currency = '')
 {
     $amount = (int) $amount;
     $rate = (float) $rate;
@@ -595,7 +596,7 @@ function erp_expense_figures($amount, $includes_tax, $rate, $typed_tax = null, $
         if (abs($typed_tax - $tax) > $slack) {
             return $fail(lang(array(
                 'string' => 'The tax amount does not fit the rate: at {var:1} it would be about {var:2}. Check the rate, or leave the tax amount empty.',
-                'vars' => array(erp_percent_text($rate), erp_money_out($tax, false)),
+                'vars' => array(erp_percent_text($rate), ((string) $currency !== '') ? erp_money_out_currency($tax, (string) $currency, false) : erp_money_out($tax, false)),
             )), 'tax_amount');
         }
 
@@ -1147,7 +1148,8 @@ function erp_expense_save_check($data, $id = 0)
             !empty($data['includes_tax']),
             (float) ($data['tax_rate'] ?? 0),
             (array_key_exists('tax_amount', $data) && ($data['tax_amount'] !== null)) ? (int) $data['tax_amount'] : null,
-            pg_currency_minor_step($currency)
+            pg_currency_minor_step($currency),
+            $currency
         );
 
         if ($figures['error'] !== '') {
