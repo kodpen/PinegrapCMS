@@ -10554,7 +10554,9 @@ function add_pending_offers($liveform, $redirect = true)
         }
     }
 }
-function initialize_order()
+// $view: a page that only shows the cart brings its owner up to date; it changes
+// nothing in it.
+function initialize_order($view = false)
 {
     // A visit without a cart goes on with the one the visitor left.
     pg_cart_saved_before_write();
@@ -10675,6 +10677,10 @@ function initialize_order()
         }
     }
     pg_cart_saved_after_write();
+
+    if (!$view) {
+        pg_cart_staff_unreminded((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+    }
 }
 // $read: the groups and products of several groups read together
 // (_pg_sw_search_groups_read()), so that a list asks once for all of its groups;
