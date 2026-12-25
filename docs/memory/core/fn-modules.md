@@ -613,7 +613,7 @@ description: Generated from the module field of the memory files: each includes/
 - `open_cart_tax`: [[open-cart-tax-switches]]
 - `ops_alerts`: [[certificate-chain-key-check]], [[maintenance-scan-hunt]], [[ops-alerts-bell]], [[ops-alerts-hunt]], [[ops-alerts-status-chip]], [[ops-alerts-wording]], [[post-quantum-key-exchange-check]]
 - `order_access_account`: [[bought-access-shown]], [[bought-not-shipped-hunt]], [[counter-sale-order-history]], [[magazine-for-subscribers-hunt]], [[order-access-account]], [[order-access-after-sale]], [[order-receipt-membership-and-renewal]], [[software-licences-year-hunt]]
-- `order_access_paid`: [[access-opens-when-paid]]
+- `order_access_paid`: [[access-opens-when-paid]], [[contact-group-joins-when-paid]]
 - `order_access_sale`: [[order-access-sale]]
 - `order_auto_receipt`: [[erp-auto-receipt-on-payment]], [[erp-auto-receipt-taken-back]]
 - `order_bulk`: [[many-rows-one-action-hunt]], [[order-delete]]
