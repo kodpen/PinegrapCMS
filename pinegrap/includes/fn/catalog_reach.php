@@ -760,3 +760,19 @@ function pg_catalog_open_below_sql($group_id)
         'products' => $products ? 'products.id NOT IN (' . implode(',', $products) . ')' : '',
     );
 }
+
+/**
+ * Whether pg_catalog_open_below_sql() of a group leaves out one of the groups
+ * below it, for a tree whose levels are read together.
+ *
+ * @param int $group_id
+ * @param int $below_id a group below it that is switched on
+ * @return bool
+ */
+function pg_catalog_closed_below($group_id, $below_id)
+{
+    $state = pg_catalog_reach_visitor();
+    $group_id = (int) $group_id;
+
+    return $state['any'] && ($group_id > 0) && !isset($state['groups'][$group_id]) && !$state['all'] && pg_catalog_group_closed($below_id);
+}

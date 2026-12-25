@@ -2,12 +2,15 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Runs the group walks of the shop's pages over a tree of groups in an
- * in-memory SQLite database and prints the answers with the statements they
- * took as JSON: argv[1] groups, some switched off, in the Recycle Bin, shown
- * on the product page, or without an address name, and a parent_id ring. The
- * functions are the product's own, read from its files; only mysqli_*() is
- * replaced. A process of its own, because the test runner has the real db_*().
+ * Runs what the shop's catalog, product and search pages read for their rows
+ * over a shop in an in-memory SQLite database and prints the answers with the
+ * number of statements they took as JSON: the group menu, the designed
+ * Catalog's group tree, the addresses and price ranges of a list, and the
+ * simple site search. argv[1] groups, some switched off, in the Recycle Bin,
+ * shown on the product page, or without an address name, and a parent_id ring;
+ * as many products and pages. The functions are the product's own, read from
+ * its files; only mysqli_*() is replaced. A process of its own, because the
+ * test runner has the real db_*().
  *
  * Not a test file.
  *
@@ -27,6 +30,7 @@ set_error_handler(function ($severity, $message, $file, $line) {
 });
 
 define('PG_FUNCTIONS_DIR', dirname(dirname(__DIR__)) . '/pinegrap');
+define('PATH', '/');
 
 class db { public static $con = true; }
 
@@ -53,11 +57,30 @@ function groups_assoc($rows)
 	return $row;
 }
 
+function groups_row($rows)
+{
+	$row = groups_assoc($rows);
+
+	return is_array($row) ? array_values($row) : $row;
+}
+
 function escape($value) { return str_replace("'", "''", (string) $value); }
 function e($value) { return escape($value); }
 function lang($text) { return is_array($text) ? $text['string'] : $text; }
 function output_error($message) { throw new RuntimeException($message); }
+function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
 function pg_catalog_bin_live_sql($table) { return " AND ($table.recycled = '0')"; }
+function encode_url_path($path) { return implode('/', array_map('rawurlencode', explode('/', $path))); }
+function pg_market_prices_read($products) {}
+function pg_market_pricing() { return false; }
+function pg_tax_note_due($product_ids) { return false; }
+function pg_page_region_read_sql() { return '1'; }
+function pg_page_tree_sql_expr() { return "COALESCE(NULLIF(page.page_tree_json, ''), style.style_tree_json)"; }
+function pg_tree_search_components() { return array(); }
+function pg_tree_search_plain_text($tree, array $components = array()) { return implode("\n", (array) $tree); }
+// What the visitor may open: no page lists group 1, and the groups named here
+// are listed by pages closed to them (false) or open (true).
+function pg_catalog_reach_visitor() { return $GLOBALS['reach']; }
 
 // The functions $names of a file, from its own text.
 function groups_load($file, array $names)
@@ -73,12 +96,21 @@ function groups_load($file, array $names)
 		$code .= $found[0] . "\n";
 	}
 
-	eval(str_replace(array('mysqli_query(', 'mysqli_fetch_assoc('), array('groups_query(', 'groups_assoc('), $code));
+	$code = preg_replace('/^\s*require_once\(.*$/m', '', $code);
+	eval(str_replace(array('mysqli_query(', 'mysqli_fetch_assoc(', 'mysqli_fetch_row('), array('groups_query(', 'groups_assoc(', 'groups_row('), $code));
 }
 
 groups_load('includes/fn/core.php', array('pg_db_counters', 'pg_db_run', 'pg_db_bind', 'db_q', 'pg_db_kept', 'pg_db_is_keeping',
-	'pg_db_keepable', 'pg_db_written_words', 'pg_db_kept_drop', 'pg_db_keep', 'pg_db_kept_answer', 'db_item', 'db_items'));
-groups_load('includes/fn/ecommerce.php', array('get_product_groups'));
+	'pg_db_keepable', 'pg_db_written_words', 'pg_db_kept_drop', 'pg_db_keep', 'pg_db_kept_answer', 'db_item', 'db_items', 'db_values'));
+groups_load('includes/fn/ecommerce.php', array('get_product_groups', 'get_price_range'));
+groups_load('includes/fn/content.php', array('get_catalog_item_address_name_from_id'));
+groups_load('includes/fn/classic_catalog.php', array('pg_catalog_items_read', 'pg_catalog_items_address', 'pg_catalog_set_on_sale_sql'));
+groups_load('includes/fn/widgets.php', array('_pg_sw_search_groups_read', 'pg_search_page_collections'));
+groups_load('includes/fn/widgets_catalog.php', array('pg_catalog_child_groups_sql', '_pg_render_catalog_group_tree', '_pg_catalog_group_tree_read',
+	'pg_catalog_group_tree_level', 'pg_catalog_group_link', '_pg_catalog_group_subtree_ids'));
+groups_load('includes/fn/catalog_reach.php', array('pg_catalog_open_below_sql', 'pg_catalog_closed_below', 'pg_catalog_group_closed', 'pg_catalog_closed_products'));
+groups_load('includes/fn/page_list.php', array('pg_page_list_folder_styles'));
+groups_load('get_search_results.php', array('pg_search_simple_matches'));
 
 // Group 1 is the top. Each group hangs under one of the ten before the
 // middle, so that a tree of any size is as deep; the sort orders repeat, and
@@ -129,5 +161,88 @@ foreach (array(
 	$answer[$name] = array('list' => $list, 'ran' => count($ran),
 		'expected' => groups_by_one($case[0], $case[2], isset($case[1]['address']) ? 'id, name, address_name' : 'id, name'));
 }
+
+// A list of groups and products, one of each gone.
+$pdo->exec('CREATE TABLE products (id INTEGER, address_name, price INTEGER, enabled INTEGER, selection_type)');
+$pdo->exec('CREATE TABLE products_groups_xref (product INTEGER, product_group INTEGER)');
+$items = array(array('type' => 'product group', 'id' => '888888'), array('type' => 'product', 'id' => '888888'));
+
+for ($i = 1; $i <= (int) $argv[1]; $i++) {
+	$pdo->exec("INSERT INTO products VALUES ($i, " . (($i % 9) ? "'product-$i'" : "''") . ', ' . (1000 + $i * 37 % 501) . ', ' . (($i % 10) ? 1 : 0) . ", '" . (($i % 7) ? 'quantity' : 'donation') . "')");
+	$pdo->exec("INSERT INTO products_groups_xref VALUES ($i, $i), ($i, " . (1 + $i % 20) . ')');
+	$items[] = array('type' => 'product group', 'id' => (string) $i);
+	$items[] = array('type' => 'product', 'id' => (string) $i);
+}
+
+// The designed Catalog's tree, and the same drawn with a query a group. The
+// ring is drawn from inside, down to the depth the tree stops at.
+function groups_tree_by_one($parent_id, $depth = 0)
+{
+	$rows = ($depth > 6) ? array() : db_items(pg_catalog_child_groups_sql($parent_id, 'id, name, address_name, display_type', pg_catalog_open_below_sql($parent_id)['groups']));
+
+	return $rows ? pg_catalog_group_tree_level($rows, '/shop/', 5, '/item/', $depth, 'groups_tree_by_one', 'stock=1') : '';
+}
+
+$everything = array('any' => false, 'all' => false, 'groups' => array());
+$some = array('any' => true, 'all' => false, 'groups' => array(4 => false, 7 => true, 8 => false, 30 => false));
+
+foreach (array('tree' => array(1, $everything), 'tree of the shop' => array(0, $everything), 'tree with closed groups' => array(1, $some), 'tree of a ring' => array(9001, $everything)) as $name => $case) {
+	$reach = $case[1];
+	$expected = groups_tree_by_one($case[0]);
+	$ran = array();
+	$answer[$name] = array('list' => _pg_render_catalog_group_tree($case[0], '/shop/', '/shop', 5, '/item/', 0, 'stock=1'), 'ran' => count($ran), 'expected' => $expected);
+}
+
+$discounted = array(3 => 900, 22 => 800, 41 => 5);
+$expected = array();
+$list = array();
+
+foreach ($items as $item) {
+	$expected[] = array(get_catalog_item_address_name_from_id($item['id'], $item['type']), ($item['type'] === 'product') ? null : get_price_range($item['id'], $discounted));
+}
+
+$ran = array();
+$read = pg_catalog_items_read($items);
+
+foreach ($items as $item) {
+	$list[] = array(pg_catalog_items_address($read, $item), ($item['type'] === 'product') ? null : get_price_range($item['id'], $discounted, $read['groups']));
+}
+
+$answer['list'] = array('list' => $list, 'ran' => count($ran), 'expected' => $expected);
+
+// The simple search over as many pages: a style of their own with its
+// collection, one from the folder above, or none; words in the regions of the
+// collection shown, of the other one, and in a design.
+foreach (array(
+	'CREATE TABLE folder (folder_id INTEGER, folder_parent INTEGER, folder_level INTEGER, folder_style INTEGER)',
+	'INSERT INTO folder VALUES (1, 0, 0, 0), (2, 1, 1, 12), (3, 2, 2, 0)',
+	'CREATE TABLE style (style_id INTEGER, collection, style_tree_json)',
+	"INSERT INTO style VALUES (11, 'a', NULL), (12, 'b', NULL), (13, '', '[\"Lemon in the style\"]')",
+	'CREATE TABLE page (page_id INTEGER, page_style INTEGER, page_tree_json)',
+	'CREATE TABLE pregion (pregion_page INTEGER, collection, pregion_content)',
+) as $sql) {
+	$pdo->exec($sql);
+}
+
+$pages = array();
+$expected = array();
+
+for ($i = (int) $argv[1]; $i >= 1; $i--) {
+	$style = array(0, 11, 12, 13)[$i % 4];
+	$folder = 1 + $i % 3;
+	$pages[$i] = array('style' => $style, 'folder' => $folder);
+	$pdo->exec("INSERT INTO page VALUES ($i, $style, " . (($i % 5) ? 'NULL' : "'[\"lemon LEMON\", \"tea\"]'") . ')');
+	$pdo->exec("INSERT INTO pregion VALUES ($i, 'a', '" . str_repeat('Lemon ', $i % 3) . "'), ($i, 'a', 'lemonade'), ($i, 'b', '" . str_repeat('LEMON ', $i % 6) . "')");
+	$shows_b = ($style === 12) || (($style === 0) && ($folder > 1));
+	$found = ($shows_b ? $i % 6 : $i % 3 + 1) + (($style === 0) ? 0 : (($i % 5) ? (($style === 13) ? 1 : 0) : 2));
+
+	if ($found) {
+		$expected[] = array($i, $found);
+	}
+}
+
+$ran = array();
+$found = pg_search_simple_matches($pages, 'Lemon');
+$answer['search'] = array('list' => array_map(null, array_keys($found), array_values($found)), 'ran' => count($ran), 'expected' => $expected);
 
 echo json_encode($answer);

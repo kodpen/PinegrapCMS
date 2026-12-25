@@ -8541,22 +8541,26 @@ function _pg_sw_search_groups_read($group_ids)
     while ($level) {
         $all += array_fill_keys($level, true);
         $next = array();
-        foreach ((array)db_items("SELECT id, parent_id FROM product_groups WHERE parent_id IN (" . implode(',', $level) . ") AND enabled = '1'") as $group) {
-            $read['groups'][(int)$group['parent_id']][] = array('id' => $group['id']);
-            // Two of the groups asked for can stand one below the other.
-            if (!isset($all[(int)$group['id']])) $next[] = (int)$group['id'];
+        foreach (array_chunk($level, 1000) as $ids) {
+            foreach ((array)db_items("SELECT id, parent_id FROM product_groups WHERE parent_id IN (" . implode(',', $ids) . ") AND enabled = '1'") as $group) {
+                $read['groups'][(int)$group['parent_id']][] = array('id' => $group['id']);
+                // Two of the groups asked for can stand one below the other.
+                if (!isset($all[(int)$group['id']])) $next[] = (int)$group['id'];
+            }
         }
         $level = $next;
     }
     if (!$all) return $read;
     $products = array();
-    foreach ((array)db_items(
-        "SELECT products_groups_xref.product_group, products.id, products.price
-         FROM products_groups_xref INNER JOIN products ON products.id = products_groups_xref.product
-         WHERE products_groups_xref.product_group IN (" . implode(',', array_keys($all)) . ")
-           AND products.enabled = '1' AND products.selection_type != 'donation'") as $product) {
-        $read['products'][(int)$product['product_group']][] = array('id' => $product['id'], 'price' => $product['price']);
-        $products[] = $product['id'];
+    foreach (array_chunk(array_keys($all), 1000) as $ids) {
+        foreach ((array)db_items(
+            "SELECT products_groups_xref.product_group, products.id, products.price
+             FROM products_groups_xref INNER JOIN products ON products.id = products_groups_xref.product
+             WHERE products_groups_xref.product_group IN (" . implode(',', $ids) . ")
+               AND products.enabled = '1' AND products.selection_type != 'donation'") as $product) {
+            $read['products'][(int)$product['product_group']][] = array('id' => $product['id'], 'price' => $product['price']);
+            $products[] = $product['id'];
+        }
     }
     pg_market_prices_read($products);
     return $read;
@@ -8579,6 +8583,32 @@ function _pg_sw_search_group_price($range)
                . pg_shown_price_output($range['largest_price'], false, '', 'html');
     }
     return ($discounted ? '<span class="software_discounted_price">' . $price . '</span>' : $price) . $tax_note;
+}
+
+// The collection of page regions each page shows, read together: that of its
+// style, or of its folder's for a page without one, and "a" when the style
+// names none. $pages: page id => array(style: its own style or 0, folder).
+function pg_search_page_collections(array $pages)
+{
+    $styles = array_map('intval', array_column($pages, 'style'));
+    if (in_array(0, $styles, true)) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_list.php');
+        $of_folder = pg_page_list_folder_styles(db_items("SELECT folder_id, folder_parent, folder_level, folder_style FROM folder"), 'desktop');
+    }
+    $style_of = array();
+    foreach ($pages as $page_id => $page) {
+        $style_of[$page_id] = (int)$page['style'] ?: (isset($of_folder[(int)$page['folder']]) ? $of_folder[(int)$page['folder']] : 0);
+    }
+    $collections = array();
+    foreach (array_chunk(array_unique($style_of), 1000) as $ids) {
+        foreach ((array)db_items("SELECT style_id, collection FROM style WHERE style_id IN (" . implode(',', $ids) . ")") as $row) {
+            $collections[(int)$row['style_id']] = (string)$row['collection'];
+        }
+    }
+    foreach ($style_of as $page_id => $style_id) {
+        $style_of[$page_id] = (isset($collections[$style_id]) && $collections[$style_id] !== '') ? $collections[$style_id] : 'a';
+    }
+    return $style_of;
 }
 
 // One search of _pg_sw_search_collect(), without synonyms or promoted results.
@@ -8812,16 +8842,14 @@ function _pg_sw_search_collect_one($query, $cfg, $advanced = null)
            AND page.page_id NOT IN ($not_featured)$binned
            AND pregion.pregion_content LIKE $like
            AND " . pg_page_region_read_sql('pregion.pregion_page'));
-    $collections = array();
+    $region_pages = array();
+    foreach ((array)$region_rows as $r) {
+        if ($allowed($r['page_folder'])) $region_pages[(int)$r['page_id']] = array('style' => $r['page_style'], 'folder' => $r['page_folder']);
+    }
+    $collections = pg_search_page_collections($region_pages);
     foreach ((array)$region_rows as $r) {
         $pid = (int)$r['page_id'];
-        if (!$allowed($r['page_folder'])) continue;
-        if (!isset($collections[$pid])) {
-            $style_id = (int)$r['page_style'] ?: (int)get_style($r['page_folder']);
-            $c = (string)db_value("SELECT collection FROM style WHERE style_id = '" . $style_id . "'");
-            $collections[$pid] = ($c !== '') ? $c : 'a';
-        }
-        if ((string)$r['collection'] !== $collections[$pid]) continue;
+        if (!isset($collections[$pid]) || (string)$r['collection'] !== $collections[$pid]) continue;
         $plain = html_entity_decode(strip_tags((string)$r['pregion_content']), ENT_QUOTES, 'UTF-8');
         $hits  = mb_substr_count(mb_strtolower($plain), $needle);
         if ($hits > 0) {
