@@ -90,9 +90,11 @@ function pg_tr_active()
     }
 
     // A language held for one part of the request (pg_tr_in_language())
-    // was checked to be served when it was taken.
+    // was checked to be served when it was taken. The source language held
+    // for an e-mail (pg_site_lang()) is no translation: its pages have no
+    // directory, and /<source>/page would be a page that is not there.
     if (pg_tr_held_language() !== '') {
-        return true;
+        return (pg_tr_held_language() !== pg_tr_source_language());
     }
 
     if ($active !== null) {

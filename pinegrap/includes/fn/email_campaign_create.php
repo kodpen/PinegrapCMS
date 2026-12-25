@@ -24,21 +24,26 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_recipients.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_pick.php');
 
 /**
  * The recipients of a new manual campaign: the addresses of the included
  * groups (opted-in contacts only for a commercial campaign), less every
  * address of the excluded groups, plus one entered address. Each address is
- * kept once, with the first contact found for it. Nothing is written.
+ * kept once, with the first contact found for it. With a campaign named, the
+ * people it reached are taken as an included group's are
+ * (pg_email_campaign_got_people()). Nothing is written.
  *
  * @param array  $user
  * @param string $purpose  commercial or transactional
  * @param array  $groups   contact group id => 'included' or 'excluded'
  * @param string $entered  one more address, '' for none (checked by the caller)
+ * @param int    $got_id   the campaign whose people are taken, 0 for none
+ *                         (checked with pg_email_campaign_got_id())
  * @return array|false  recipients (addresses), contact_ids (address => id),
- *                      included and excluded (group ids); false when a query failed
+ *                      included and excluded (group ids), entered; false when a query failed
  */
-function pg_email_campaign_find_recipients($user, $purpose, $groups, $entered)
+function pg_email_campaign_find_recipients($user, $purpose, $groups, $entered, $got_id = 0)
 {
     $recipients = array();
     $contact_ids = array();
@@ -87,7 +92,23 @@ function pg_email_campaign_find_recipients($user, $purpose, $groups, $entered)
         }
     }
 
+    if ((int) $got_id > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_got.php');
+
+        $got = pg_email_campaign_got_people($user, (int) $got_id, array($purpose));
+
+        if ($got === false) {
+            return false;
+        }
+
+        $recipients = array_merge($recipients, $got[$purpose]['recipients']);
+        $contact_ids += $got[$purpose]['contact_ids'];
+    }
+
     $recipients = array_unique($recipients);
+    // Looked up by address, not by a search of the whole list for each
+    // excluded contact.
+    $places = array_flip($recipients);
 
     foreach ($contact_groups as $contact_group_id) {
         if ((($groups[$contact_group_id] ?? '') !== 'excluded') || !validate_contact_group_access($user, $contact_group_id)) {
@@ -110,10 +131,10 @@ function pg_email_campaign_find_recipients($user, $purpose, $groups, $entered)
         }
 
         while ($row = mysqli_fetch_assoc($result)) {
-            $key = array_search(mb_strtolower($row['email_address']), $recipients);
+            $email_address = mb_strtolower($row['email_address']);
 
-            if ($key !== false) {
-                unset($recipients[$key]);
+            if (isset($places[$email_address])) {
+                unset($recipients[$places[$email_address]]);
             }
         }
     }
@@ -127,6 +148,7 @@ function pg_email_campaign_find_recipients($user, $purpose, $groups, $entered)
         'contact_ids' => $contact_ids,
         'included'    => $included,
         'excluded'    => $excluded,
+        'entered'     => mb_strtolower($entered),
     );
 }
 
@@ -140,11 +162,12 @@ function pg_email_campaign_find_recipients($user, $purpose, $groups, $entered)
  * @param string $purpose
  * @param array  $groups
  * @param string $entered
+ * @param int    $got_id
  * @return array|false
  */
-function pg_email_campaign_pick_recipients($user, $purpose, $groups, $entered)
+function pg_email_campaign_pick_recipients($user, $purpose, $groups, $entered, $got_id = 0)
 {
-    $picked = pg_email_campaign_find_recipients($user, $purpose, $groups, $entered);
+    $picked = pg_email_campaign_find_recipients($user, $purpose, $groups, $entered, $got_id);
 
     if (($picked !== false) && ($entered !== '')) {
         // An address nobody has yet becomes a contact, for a user above the
@@ -179,12 +202,45 @@ function pg_email_campaign_pick_recipients($user, $purpose, $groups, $entered)
 }
 
 /**
+ * The recipient rows of a new campaign in batches of 500, each row its
+ * address and contact id (0 without one). Pure.
+ *
+ * @param string[] $recipients
+ * @param array    $contact_ids address => contact id
+ * @return array of batches of array(address, contact id)
+ */
+function pg_email_campaign_recipient_batches($recipients, $contact_ids)
+{
+    $rows = array();
+
+    foreach ($recipients as $email_address) {
+        $rows[] = array((string) $email_address, (int) ($contact_ids[$email_address] ?? 0));
+    }
+
+    return $rows ? array_chunk($rows, 500) : array();
+}
+
+/**
+ * The INSERT of a batch, three placeholders a row: the campaign, the address
+ * and the contact id. Pure.
+ *
+ * @param int $count
+ * @return string
+ */
+function pg_email_campaign_recipient_insert_query($count)
+{
+    return "INSERT INTO email_recipients (email_campaign_id, email_address, contact_id) VALUES " . implode(', ', array_fill(0, $count, '(?, ?, ?)'));
+}
+
+/**
  * Writes a new manual campaign, one recipient row per address and the groups
  * it was put together from.
  *
  * @param array $values  from_name, from_email_address, reply_email_address,
  *                       subject, format, body, page_id, start_time (the
- *                       column value), purpose, status (ready or paused)
+ *                       column value), purpose, status (ready or paused),
+ *                       got_campaign_id (the campaign whose people were
+ *                       taken, kept as the action; none by default)
  * @param array $picked  pg_email_campaign_pick_recipients()
  * @param int   $user_id
  * @return int  the campaign's id, 0 when it could not be written
@@ -198,6 +254,13 @@ function pg_email_campaign_insert($values, $picked, $user_id)
     $body = (string) $values['body'];
     $status = (($values['status'] ?? 'ready') === 'paused') ? 'paused' : 'ready';
     $user_id = (string) (int) $user_id;
+    $got_id = max(0, (int) ($values['got_campaign_id'] ?? 0));
+    $action = '';
+
+    if ($got_id > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_campaign_got.php');
+        $action = pg_email_campaign_got_action();
+    }
 
     $result = db_q(
         "INSERT INTO email_campaigns (
@@ -211,15 +274,17 @@ function pg_email_campaign_insert($values, $picked, $user_id)
             start_time,
             purpose,
             status,
+            action,
+            action_item_id,
             created_user_id,
             created_timestamp,
             last_modified_user_id,
             last_modified_timestamp)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, UNIX_TIMESTAMP(), ?, UNIX_TIMESTAMP())",
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, UNIX_TIMESTAMP(), ?, UNIX_TIMESTAMP())",
         array(
             (string) $values['from_name'], (string) $values['from_email_address'], (string) $values['reply_email_address'],
             (string) $values['subject'], (string) $values['format'], $body, (string) $values['page_id'],
-            (string) $values['start_time'], (string) $values['purpose'], $status, $user_id, $user_id
+            (string) $values['start_time'], (string) $values['purpose'], $status, $action, (string) $got_id, $user_id, $user_id
         ));
 
     if ($result === false) {
@@ -228,12 +293,24 @@ function pg_email_campaign_insert($values, $picked, $user_id)
 
     $email_campaign_id = (int) mysqli_insert_id(db::$con);
 
-    foreach ($picked['recipients'] as $email_address) {
-        $contact_id = array_key_exists($email_address, $picked['contact_ids']) ? $picked['contact_ids'][$email_address] : 0;
+    // One statement a batch: 20,000 single inserts took most of the save.
+    foreach (pg_email_campaign_recipient_batches($picked['recipients'], $picked['contact_ids']) as $batch) {
+        $values = array();
 
-        db_q(
-            "INSERT INTO email_recipients (email_campaign_id, email_address, contact_id) VALUES (?, ?, ?)",
-            array((string) $email_campaign_id, (string) $email_address, (string) $contact_id));
+        foreach ($batch as $row) {
+            array_push($values, (string) $email_campaign_id, $row[0], (string) $row[1]);
+        }
+
+        $written = db_q(pg_email_campaign_recipient_insert_query(count($batch)), $values);
+
+        // A row the table refuses is left out alone, not with its batch.
+        if ($written === false) {
+            foreach ($batch as $row) {
+                db_q(
+                    "INSERT INTO email_recipients (email_campaign_id, email_address, contact_id) VALUES (?, ?, ?)",
+                    array((string) $email_campaign_id, $row[0], (string) $row[1]));
+            }
+        }
     }
 
     foreach (array('included', 'excluded') as $type) {
@@ -244,7 +321,8 @@ function pg_email_campaign_insert($values, $picked, $user_id)
         }
     }
 
-    return $email_campaign_id;
+    // With a group filled by rules the recipients are picked again at the send.
+    return pg_email_campaign_pick_later($email_campaign_id, $picked, $status, (string) $values['purpose']) ? $email_campaign_id : 0;
 }
 
 /**

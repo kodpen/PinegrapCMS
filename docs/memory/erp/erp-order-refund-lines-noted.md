@@ -6,7 +6,7 @@ description: The order screen's refund by lines notes the lines it gave back on 
 # Refund by lines: lines noted
 
 ## What is noted?
-`view_order.php`'s refund by lines (`refund_mode = lines`, ERP on) with source `order` (no issued ERP sales invoice) writes `erp_order_refund_lines_note()` on its `order_refunds` row, after the points marker: `Reward points taken back: 40 lines:101=1,-1=1`.
+The order screen's refund by lines (`pg_order_refund_send()`, ERP on) with source `order` (no issued ERP sales invoice) writes `erp_order_refund_lines_note()` on its `order_refunds` row, after the points marker: `Reward points taken back: 40 lines:101=1,-1=1`.
 Ids are the refund line ids: `order_items.id`, `-1` shipping, `-2` surcharge. Source `invoice` notes the invoice's line ids under that invoice, `lines@77:501=1`, beside `points-lines:` for the reward points count (`commerce/store-credit-points-take-back.md`, #10694). Each reader takes its own marker only: `lines:`, `lines@<id>:` and `points-lines:` can stand in one note.
 
 ## How is an invoiced order's line counted?

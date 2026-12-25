@@ -270,6 +270,7 @@
     "Keyboard shortcuts": "Tastenkürzel",
     "Keyboard shortcuts (?)": "Tastenkürzel (?)",
     "Keyframe at {time}": "Keyframe bei {time}",
+    "Keyframe at {time}, easing into it: {ease}. Drag to move it, Delete removes it.": "Keyframe bei {time}, Beschleunigung dorthin: {ease}. Ziehen zum Verschieben, Entf entfernt ihn.",
     "Keyframe at {time}. Drag to move it, Delete removes it.": "Keyframe bei {time}. Ziehen zum Verschieben, Entf entfernt ihn.",
     "Keyframes": "Keyframes",
     "Keynote": "Keynote",

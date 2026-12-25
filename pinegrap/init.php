@@ -1207,6 +1207,9 @@ if (ECOMMERCE == true) {
         }
     }
 
+    // A link may name the country the page is priced for (?pg_country=DE).
+    pg_market_link_take();
+
     // On a site with markets the visitor's country decides the currency
     // (pg_market_visitor()): the market's, and the picked currency is not
     // read. A market whose currency has no rate above zero prices in base.

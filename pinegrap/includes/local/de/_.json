@@ -2307,6 +2307,7 @@
     "{var:1} of {var:2} pages opened": "{var:1} von {var:2} Seiten geöffnet",
     "{var:1} of {var:2} parcels delivered": "{var:1} von {var:2} Paketen zugestellt",
     "{var:1} of {var:2} parcels delivered, the rest is still to be shipped": "{var:1} von {var:2} Paketen zugestellt, der Rest ist noch zu versenden",
+    "{var:1} of {var:2} permissions": "{var:1} von {var:2} Berechtigungen",
     "{var:1} of {var:2} picked": "{var:1} von {var:2} kommissioniert",
     "{var:1} of {var:2} products cannot be ordered now.": "{var:1} von {var:2} Produkten können jetzt nicht bestellt werden.",
     "{var:1} of {var:2} products read": "{var:1} von {var:2} Produkten gelesen",

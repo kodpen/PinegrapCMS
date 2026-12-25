@@ -10,7 +10,7 @@ description: Settings pages outside the Site Settings dialog in look A (S6b): Ap
 ## What changed on Application Access?
 - Card titles are `h2.card-header.bg-reset.border-0.pg-title-section`, no icon; a card's side note `pg-text-2`.
 - Summary is `dl.pg-kv` (`look-kv-list.md`); Errors in 24 hours keeps `fg-danger` on its `dd`.
-- Row and drawer buttons are `pg-button pg-button-quiet pg-button-sm`; Remove, Delete, Yes, delete and a device's revoke `pg-button-danger pg-button-sm`. The drawer's Save, New application's Create and step 3's Close are the view's one `pg-button-fill`, its Cancel `pg-button-quiet`.
+- Row and drawer buttons are `pg-button pg-button-quiet pg-button-sm`; Remove, Delete, Yes, delete and a device's revoke `pg-button-danger pg-button-sm`. The application window's Save, New application's Create and step 3's Close are the view's one `pg-button-fill`, its Cancel `pg-button-quiet`.
 - `api_settings_copy_button()` takes the whole class list; its Bootstrap fallback went.
 - Redrawn in 2026.11.0: `api/application-access-overview.md`.
 - The drawer's tabs are `div.pg-seg.pg-list-seg[role=tablist]` > `button.pg-seg-item` with Bootstrap's `data-bs-toggle="tab"`, which moves `aria-selected` (the thumb). The script hides Devices / Webhook events on the buttons (`d_devices_label`, `d_hooks_label`); on a phone the row scrolls sideways.
@@ -30,7 +30,7 @@ description: Settings pages outside the Site Settings dialog in look A (S6b): Ap
 - Pair a device: Show a pairing code and New code fill, Cancel quiet; the second lines `pg-text-2`.
 
 ## What stayed?
-- The status columns' `top:3.3rem` sticky offset, the drawer's `min(760px,100%)` width, the pairing card's 520 px cap and the QR code's white box: no token names them.
+- The status columns' `top:3.3rem` sticky offset, New application's `min(760px,100%)` width, the application window's 980 px, the pairing card's 520 px cap and the QR code's white box: no token names them.
 - The permission rows' control is a `pg-seg` radio group since #10826 (`api/application-access-permission-picker.md`), `.pg-start` cards since #10745.
 - The plug glyph's size on a connection card (an icon outside a tile, `look-sheet-silent.md`).
 

@@ -105,7 +105,8 @@
         return a.off ? true : !!(window.pgAssistantTalk && window.pgAssistantTalk.mount);
     };
 
-    // The scope a request goes with now (M.assistScope()).
+    // The scope a request goes with now (M.assistScope()); the notes' part
+    // makes it Canvas while notes are pinned, but for "Go on" (goOn).
     Editor.prototype.assistScope = function () {
         return M.assistScope(this.assistPick, this.sel);
     };
@@ -113,18 +114,20 @@
     // The fields a line sent from here carries: the outline of the open
     // document in the scope chosen. The scope, the layers chosen and the
     // scene are kept for the answer's steps (assistAsked, then by the
-    // line's id in assistSent).
-    Editor.prototype.assistExtra = function () {
-        var self = this, scope = this.assistScope();
+    // line's id in assistSent). goOn: "Go on", which carries no notes.
+    Editor.prototype.assistExtra = function (goOn) {
+        var self = this, scope = this.assistScope(goOn), notes = (!goOn && this.notesTold) ? this.notesTold() : [];
         var outline = M.assistOutline(this.doc, {
             name: (this.opts.fileId && this.nameEl) ? (this.nameEl.textContent || '') : '',
             scope: scope,
             sel: this.sel.slice(),
-            size: M.docSize(this.doc),
-            layerName: function (l) { return self.layerName(l); }
+            size: M.saveBox(this.doc),
+            layerName: function (l) { return self.layerName(l); },
+            notes: notes
         });
 
         this.assistAsked = this.assistLine(scope);
+        this.assistAsked.notes = notes;
 
         // The picture of the whole open scene, also with Selection: the
         // layers chosen are read against it. One drawn of another scene (a
@@ -560,8 +563,8 @@
                 // The saved file names the place; a canvas not saved yet is
                 // the canvas alone.
                 placeId: function () { return self.opts.fileId || 0; },
-                extra: function () {
-                    var fields = self.assistExtra();
+                extra: function (goOn) {
+                    var fields = self.assistExtra(goOn);
 
                     line = self.assistAsked;
 
@@ -572,6 +575,12 @@
                 sent: function (id) { self.assistLineSent(id, line); },
                 // Lines asked in the panel, the Studio or the Workspace fold.
                 here: 'canvas',
+                // The notes pinned on the canvas (pg_image_editor_notes.js):
+                // enough for a line with no message, why they cannot go now,
+                // and those a sent line went with.
+                adds: function () { return self.noteList().length > 0; },
+                stops: function () { return self.noteStops(); },
+                own: function (item) { return self.assistOwn(item); },
                 // Under an answer: the steps it ran on this canvas.
                 under: function (item) { return self.assistUnder(item); },
                 onPick: function (key) {
