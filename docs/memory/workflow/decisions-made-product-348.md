@@ -27,8 +27,9 @@ description: Decisions made, product part 348 (2026-12-25, architect): a backup 
 ## What does the question before deleting a user say about their records? (architect, 2026-12-25, #20374)
 - How many records of the person a visitor can still reach on the site, with a link to them in Submitted Forms; in a bulk delete one total, in the API's dry run the count. Nothing is taken down by itself, and there is no switch.
 
-## What becomes of the fee order when a record is deleted unpaid? (architect, 2026-12-25, #20374)
-- The unpaid fee order is cancelled with the record through the staff's cancel door, with a line naming the record's code; the question says so and offers that door's choice of telling the customer.
-- An order paid, partly paid or under a payment is left and named in the question. The record's e-mails that waited for the payment leave the queue.
+## What becomes of the fee order when a record is deleted unpaid? (architect, 2026-12-25, #20374, #20411)
+- It goes with the record: a placed unpaid order through the cancel door, an open one through `delete_order()` with a log line naming the record's code and no mail.
+- An order paid, partly paid or taken by the payment service stays and is named. A delete of many leaves and counts orders with a started payment.
+- The question has the switch "Tell the customer by e-mail", on, drawn only when a mail would go. The record's e-mails that waited for the payment leave the queue.
 
 Related: docs/memory/workflow/decisions-made-product-347.md, docs/memory/workflow/decisions-made-schema-111.md
