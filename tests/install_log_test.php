@@ -86,17 +86,14 @@ function test_install_log_failed_load_says_the_reason()
 }
 
 // The other requests that may meet a database without a site: a backup of a
-// newer version, a discarded restore, an uploaded archive, an expired session.
+// newer version, a discarded restore, an expired session.
 function test_install_log_requests_without_a_site()
 {
 	$source = pg_test_read_source(PG_FUNCTIONS_DIR . '/install/index.php');
 
-	foreach (array('The backup {var:1} could not be restored: {var:2}', 'The unfinished restore of the backup {var:1} was discarded.\', \'vars\' => array($state[\'folder\']))), get_', 'uploaded a backup archive to the installation screen') as $text) {
-		pg_assert_same(1, preg_match_all('/^.*' . preg_quote($text, '/') . '.*$/m', $source, $lines) > 0 ? 1 : 0, $text);
-
-		foreach ($lines[0] as $line) {
-			pg_assert_same(0, strpos(trim($line), 'pg_install_log_activity('), trim($line));
-		}
+	foreach (array('The backup {var:1} could not be restored: {var:2}' => 2, 'The unfinished restore of the backup {var:1} was discarded.' => 1) as $text => $count) {
+		pg_assert_same($count, preg_match_all('/^\s*pg_install_log_activity\(.*' . preg_quote($text, '/') . '/m', $source), $text);
+		pg_assert_same(0, preg_match_all('/^\s*log_activity\(.*' . preg_quote($text, '/') . '/m', $source), $text . ' ends no request');
 	}
 
 	$start = (int) strpos($source, '// If the token does not exist in the session,');

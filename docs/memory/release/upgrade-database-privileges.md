@@ -14,7 +14,7 @@ module: install_grants
 - MySQL 8 with `partial_revokes` on: the name is taken letter by letter, the backslash too, so `` `shop\_site` `` does not cover `shop_site`; a `REVOKE … ON` line takes rights from those on `*.*`. (confirmed 1, 2026-12-25)
 
 ## Are several grants added up?
-- Rights on `*.*` and rights on the database are. Two database names of one account that both cover the database are not: the server uses one of them. `SELECT…` on `` `shop\_site` `` and `CREATE…` on `` `shop\_%` `` leaves the user without CREATE. (confirmed 1, 2026-12-25: all six servers)
+- Rights on `*.*` and rights on the database are. Two database names of one account that both cover the database are not: the server uses one of them. `SELECT…` on `` `shop\_site` `` and `CREATE…` on `` `shop\_%` `` leaves the user without CREATE. (confirmed 1, 2026-12-25: the same six servers)
 - The name without a wildcard wins everywhere. Between two patterns the servers differ: MySQL and MariaDB 10.3 take the later first wildcard and, on a tie, the grant given first; MariaDB 10.11 and 11.4 take the one with more plain characters. The check does not guess: when the patterns give different answers it says "could not be checked".
 - A MariaDB role and `PUBLIC` are read as accounts of their own and added. MySQL 8 merges an active role into the user's lines and picks among them differently; a user with a role is never told that a right is missing, only "could not be checked".
 

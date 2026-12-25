@@ -61,15 +61,14 @@ function pg_install_grant_covers($pattern, $database, $fold = false, $literal = 
 }
 
 /**
- * Where the first wildcard of a grant's database name stands; PHP_INT_MAX in
- * a name without one. Pure.
+ * Whether a grant's database name holds a wildcard. Pure.
  *
  * @param string $pattern
- * @return int
+ * @return bool
  */
 function pg_install_grant_wildcard($pattern)
 {
-    return preg_match('/\A((?:\\\\.|[^\\\\%_])*+)[%_]/s', (string) $pattern, $match) ? strlen($match[1]) : PHP_INT_MAX;
+    return (preg_match('/\A(?:\\\\.|[^\\\\%_])*+[%_]/s', (string) $pattern) === 1);
 }
 
 /**
@@ -110,7 +109,7 @@ function pg_install_grant_line($line)
  * Whether the lines of SHOW GRANTS give every right of $required on a
  * database. Rights on *.* count together with those on the database, but of
  * several database names of one account that cover it the server uses one:
- * the name without a wildcard, else one that MySQL and MariaDB choose
+ * the name without a wildcard, else a pattern that MySQL and MariaDB choose
  * differently. Where the choice decides the answer, the state is unknown.
  * Pure.
  *
@@ -161,23 +160,22 @@ function pg_install_grants_state(array $lines, $database, array $required, $fold
             if ($grant['revoke']) {
                 $revoked |= $rights;
             } else {
-                $accounts[$grant['to']][] = array($literal ? PHP_INT_MAX : pg_install_grant_wildcard($grant['database']), $rights);
+                $accounts[$grant['to']][] = array($literal || !pg_install_grant_wildcard($grant['database']), $rights);
             }
         }
     }
 
     // Every set of rights the user may have, by the name the server uses for
-    // each account (the user, and on MariaDB a role and PUBLIC); the likeliest
-    // first.
+    // each account (the user, and on MariaDB a role and PUBLIC). MySQL 8 puts
+    // a role's names among the user's, and then uses another than its own rule.
     $possible = array(($everywhere & ~$revoked) => true);
 
     foreach ($accounts as $names) {
-        usort($names, function ($a, $b) {
-            return ($a[0] === $b[0]) ? 0 : (($a[0] > $b[0]) ? -1 : 1);
-        });
-
-        if (!$role && ($names[0][0] === PHP_INT_MAX)) {
-            $names = array($names[0]);
+        foreach ($names as $entry) {
+            if ($entry[0] && !$role) {
+                $names = array($entry);
+                break;
+            }
         }
 
         $next = array();
@@ -191,19 +189,24 @@ function pg_install_grants_state(array $lines, $database, array $required, $fold
         $possible = $next;
     }
 
-    $possible = array_keys($possible);
-
-    if ($possible === array($all)) {
+    if (array_keys($possible) === array($all)) {
         return array('state' => 'ok', 'missing' => array());
+    }
+
+    // What no choice gives.
+    $any = 0;
+
+    foreach (array_keys($possible) as $rights) {
+        $any |= $rights;
     }
 
     $missing = array();
 
     foreach ($required as $bit => $privilege) {
-        if (($possible[0] & (1 << $bit)) === 0) {
+        if (($any & (1 << $bit)) === 0) {
             $missing[] = $privilege;
         }
     }
 
-    return array('state' => ($role || in_array($all, $possible, true)) ? 'unknown' : 'warning', 'missing' => $missing);
+    return array('state' => ($role || (count($possible) > 1)) ? 'unknown' : 'warning', 'missing' => $missing);
 }

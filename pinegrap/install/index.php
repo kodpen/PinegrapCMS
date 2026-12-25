@@ -7825,7 +7825,7 @@ function process_install_backup_upload($liveform, $install_site_exists) {
 	// select the folder that we just extracted
 	$liveform->assign_field_value('install_from_folder', $folder_name);
 
-	pg_install_log_activity(lang(array('string' => 'uploaded a backup archive to the installation screen and extracted it to {var:1}', 'vars' => $folder_name)), get_install_log_username());
+	log_activity(lang(array('string' => 'uploaded a backup archive to the installation screen and extracted it to {var:1}', 'vars' => $folder_name)), get_install_log_username());
 
 	$liveform->add_notice(lang(array(
 		'string' => 'The archive was extracted to {var:1} and selected. {var:2} files were extracted.',

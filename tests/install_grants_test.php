@@ -76,8 +76,10 @@ function install_grants_test_cases()
 		'*.* and the other half elsewhere' => array(array('GRANT ' . $read . ' ON *.*' . $to, 'GRANT ' . $shape . ' ON `blog\_%`.*' . $to), 'shop_site', 'warning', $shape_missing),
 		'the name before a pattern' => array(array($usage, 'GRANT ' . $shape . ' ON `shop\_%`.*' . $to, 'GRANT ' . $read . ' ON `shop\_site`.*' . $to), 'shop_site', 'warning', $shape_missing),
 		'the name has all, a pattern some' => array(array($usage, 'GRANT SELECT ON `shop\_%`.*' . $to, 'GRANT ALL PRIVILEGES ON `shop\_site`.*' . $to), 'shop_site', 'ok', array()),
-		'two patterns, each lacks' => array(array($usage, 'GRANT ' . $shape . ' ON `shop%`.*' . $to, 'GRANT ' . $read . ' ON `shop\_%`.*' . $to), 'shop_site', 'warning', $shape_missing),
-		'two patterns, servers differ' => array(array($usage, 'GRANT SELECT ON `shop\_%`.*' . $to, 'GRANT ALL PRIVILEGES ON `shop_site`.*' . $to), 'shop_site', 'unknown', array('INSERT', 'UPDATE', 'DELETE', 'CREATE', 'DROP', 'ALTER', 'INDEX')),
+		'two patterns, each lacks' => array(array($usage, 'GRANT ' . $shape . ' ON `shop%`.*' . $to, 'GRANT ' . $read . ' ON `shop\_%`.*' . $to), 'shop_site', 'unknown', array()),
+		'two patterns, the same right lacks' => array(array($usage, 'GRANT SELECT ON `shop%`.*' . $to, 'GRANT SELECT ON `shop\_%`.*' . $to), 'shop_site', 'warning', array_slice($every, 1)),
+		'two patterns, all on both' => array(array($usage, 'GRANT ALL PRIVILEGES ON `shop%`.*' . $to, $pattern), 'shop_site', 'ok', array()),
+		'two patterns, servers differ' => array(array($usage, 'GRANT SELECT ON `shop\_%`.*' . $to, 'GRANT ALL PRIVILEGES ON `shop_site`.*' . $to), 'shop_site', 'unknown', array()),
 
 		// lines that give nothing on the database
 		'a table' => array(array($usage, 'GRANT ALL PRIVILEGES ON `shop_site`.`t`' . $to, 'GRANT SELECT (`a`) ON `shop_site`.`t`' . $to), 'shop_site', 'warning', $every),
