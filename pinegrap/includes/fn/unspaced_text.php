@@ -291,7 +291,8 @@ function pg_csv_country_encoding($bytes, $language)
 }
 
 /**
- * Bytes in an encoding of pg_csv_country_encoding() as UTF-8.
+ * Bytes in an encoding of pg_csv_country_encoding() as UTF-8, a byte with no
+ * letter there as the replacement mark, as pg_text_page_utf8() writes it.
  *
  * @param string $bytes
  * @param string $encoding
@@ -303,7 +304,12 @@ function pg_csv_country_utf8($bytes, $encoding)
         return pg_text_page_utf8($bytes, 'CP874');
     }
 
-    return (string) mb_convert_encoding((string) $bytes, 'UTF-8', $encoding);
+    $before = mb_substitute_character();
+    mb_substitute_character(0xFFFD);
+    $text = (string) mb_convert_encoding((string) $bytes, 'UTF-8', $encoding);
+    mb_substitute_character($before);
+
+    return $text;
 }
 
 /**
