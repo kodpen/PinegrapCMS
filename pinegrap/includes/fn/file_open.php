@@ -817,13 +817,16 @@ function pg_file_open_record_address($viewer, $form_id)
 // Whether the person watches a record on a page.
 function pg_file_open_record_watched($viewer, $page_id, $form_id)
 {
+    // The lookup of a watcher by the account's address.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/pasted_address.php');
+
     return db_value(
         "SELECT COUNT(*)
         FROM watchers
         WHERE
             (
                 (user_id = '" . $viewer['id'] . "')
-                OR ((email_address = '" . escape(pg_proven_email_address($viewer['id'], $viewer['row']['email_address'])) . "') AND (email_address != ''))
+                OR ((" . pg_email_address_sql('email_address', pg_proven_email_address($viewer['id'], $viewer['row']['email_address'])) . ") AND (email_address != ''))
             )
             AND (page_id = '" . (int) $page_id . "')
             AND (item_id = '" . (int) $form_id . "')
