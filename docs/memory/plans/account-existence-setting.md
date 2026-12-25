@@ -25,7 +25,7 @@ priority: 6
 - E-mails to a known address are limited to one an hour an address, so the switch cannot be used to fill a mailbox.
 
 ## Which steps?
-- AE1 (S) The schema step (its turn is marked in the agent channel; rerun twice), the function, the switch on its row, and a memory file `core/account-existence-doors.md` listing every answer a signed-out visitor or another member gets that differs by whether an address has an account, found by reading. Screen check.
+- AE1 (S) `free` The schema step (its turn is marked in the agent channel; rerun twice), the function, the switch on its row, and a memory file `core/account-existence-doors.md` listing every answer a signed-out visitor or another member gets that differs by whether an address has an account, found by reading. Screen check.
 
 - AE2 (M) after AE1: sign-up, membership sign-up and affiliate sign-up (`pg_member_register()`, the registration widget, `affiliate_sign_up_form.php`), the two e-mails, the account that waits for its link. Tests first.
 

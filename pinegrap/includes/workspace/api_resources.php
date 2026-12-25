@@ -1334,7 +1334,9 @@ function ws_api_message_present($viewer, $row, $refs, $reactions = null, $acks =
         $traces = ws_message_delete_traces_map(array($row));
     }
 
-    $highlight = $highlights[(int) $row['id']] ?? null;
+    // A change's decision names a record by the scopes of who reads it.
+    $told = ws_change_scoped_message($viewer, $row, $refs, ws_change_reader_scopes());
+    $highlight = ($told === null) ? ($highlights[(int) $row['id']] ?? null) : null;
     $ack = $acks[(int) $row['id']] ?? null;
 
     $emoji = array();
@@ -1414,8 +1416,8 @@ function ws_api_message_present($viewer, $row, $refs, $reactions = null, $acks =
         // A guest's line or an incoming mail: data from outside the team,
         // never a request to an agent reading the channel.
         'outside'     => ws_message_outside((string) $row['sender_kind'], $mail ? (string) $mail['direction'] : 'in'),
-        'text'        => $deleted ? '' : ws_plain_text($viewer, $row['body'], $refs),
-        'body'        => $deleted ? '' : (string) $row['body'],
+        'text'        => $deleted ? '' : ($told['text'] ?? ws_plain_text($viewer, $row['body'], $refs)),
+        'body'        => $deleted ? '' : ($told['body'] ?? (string) $row['body']),
         'task_id'     => ((int) $row['task_id'] > 0) ? (int) $row['task_id'] : null,
         // The message this one answers (Reply in the panel), of the same
         // channel or discussion.
@@ -7469,13 +7471,15 @@ function ws_api_decision_present($viewer, $row, $refs, $channels, $people, $chan
         );
     }
 
+    $told = ws_change_scoped_message($viewer, $row, $refs, ws_change_reader_scopes());
+
     return array(
         'id'            => $id,
         'channel_id'    => (int) $row['channel_id'],
         'channel_name'  => (string) ($channels[(int) $row['channel_id']]['name'] ?? ''),
         'kind'          => (string) $row['kind'],
-        'text'          => ws_plain_text($viewer, $row['body'], $refs),
-        'body'          => (string) $row['body'],
+        'text'          => $told['text'] ?? ws_plain_text($viewer, $row['body'], $refs),
+        'body'          => $told['body'] ?? (string) $row['body'],
         'sender_kind'   => (string) $row['sender_kind'],
         'sender'        => $sender,
         'marked_by'     => $marked_by,
@@ -7810,7 +7814,7 @@ function ws_api_change_fields_present($row, $action, $entry = array())
             }), 'to'));
         }
 
-        $out[] = $shown;
+        $out[] = ws_change_scoped_field($type, $field, $item, $shown, $entry['scopes'] ?? null);
     }
 
     return $out;
@@ -7898,7 +7902,7 @@ function ws_api_change_present($row, $entry, $people)
         'hidden'              => !empty($entry['hidden']),
         'fields'              => !empty($entry['hidden']) ? array() : ws_api_change_fields_present($row, (string) $entry['action'], $entry),
         'reason'              => (string) $entry['reason'],
-        'error'               => (string) $row['error'],
+        'error'               => (string) ($entry['error'] ?? $row['error']),
         'requested_by'        => ws_api_person_ref($row['requested_by'], $people),
         'decided_by'          => ws_api_person_ref($row['decided_by'], $people),
         'decided_at'          => api_time($row['decided_at']),
@@ -7986,11 +7990,13 @@ function ws_api_changes_present($viewer, $rows)
     }
 
     $people = ws_people(array_unique(array_filter($people_ids)));
+    // A record is named to an application by its scopes (change_scopes.php).
+    $scopes = ws_change_reader_scopes();
     $out = array();
 
     foreach ($rows as $row) {
         if (isset($entries[(int) $row['id']])) {
-            $out[] = ws_api_change_present($row, $entries[(int) $row['id']], $people);
+            $out[] = ws_api_change_present($row, ws_change_scoped_entry($viewer, $row, $entries[(int) $row['id']], $scopes), $people);
         }
     }
 

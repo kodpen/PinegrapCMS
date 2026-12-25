@@ -1050,6 +1050,8 @@ function erp_edoc_isbasi_item_code($product_id, $withholding_code = '', $withhol
  */
 function erp_edoc_isbasi_line_detail($line, $sku = '')
 {
+    // İşbaşı multiplies the quantity and the price.
+    $line = erp_line_at_its_price($line);
     $discount = erp_edoc_isbasi_line_discount($line);
     $product_id = (int) ($line['product_id'] ?? 0);
     $has_withholding = ((float) $line['withholding_rate'] > 0) && ((string) $line['withholding_code'] !== '');

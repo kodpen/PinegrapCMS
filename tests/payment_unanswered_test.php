@@ -426,8 +426,10 @@ function payment_silent_test_iyzico_unclear($answer, $label, $payment_id = '-')
 	pg_assert_contains('#438', $answer['log'][0], $label);
 	pg_assert_contains('payment ' . $payment_id . ',', $answer['log'][0], $label);
 
+	// The conversation id is nine random digits: the card's digits may stand
+	// inside it, so they are looked for as numbers of their own.
 	foreach (array('5528', '0008', 'TypeError', 'must be') as $text) {
-		pg_assert_false(strpos($answer['log'][0], $text), $label . ': ' . $text);
+		pg_assert_same(0, preg_match('/(?<![0-9])' . $text . '(?![0-9])/', $answer['log'][0]), $label . ': ' . $text);
 	}
 }
 

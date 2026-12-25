@@ -197,6 +197,7 @@ if (!$_POST) {
     $order_type = $row['type'];
     $order_number = $row['order_number'];
     $order_date = get_absolute_time(array('timestamp' => $row['order_date']));
+    $order_placed_at = (int) $row['order_date'];
     $subtotal = $row['subtotal'] / 100;
     $discount = $row['discount'] / 100;
     $tax = $row['tax'] / 100;
@@ -323,6 +324,10 @@ if (!$_POST) {
             </div>
         </div>';
     }
+
+    // A contact group the buyer is still in after a cancel or a payment taken back.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_group_left.php');
+    $output_marketplace_banner .= pg_order_group_left_html($id, $user, $_GET['send_to'] ?? '');
 
     // The Delete button's question, with the "Put the stock back" switch while
     // the order still holds units; a hidden field tells that it was drawn.
@@ -564,6 +569,8 @@ if (!$_POST) {
 
     // if there is a gift card discount, then prepare to output row for it
     if ($gift_card_discount > 0) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_past.php');
+
         // get applied gift cards in order to output them
         $query =
             "SELECT
@@ -2114,7 +2121,7 @@ if (!$_POST) {
             $output_applied_gift_card_rows .=
                 '<div class="d-flex justify-content-between gap-3">
                     <span class="translateable fg-secondary">' . lang('Remaining Balance') . '</span>
-                    <span class="text-end text-break">' . pg_format_money($applied_gift_card['new_balance'] / 100, BASE_CURRENCY_SYMBOL) . '</span>
+                    <span class="text-end text-break">' . pg_format_money(pg_base_move_past_card_base($applied_gift_card['new_balance'], $order_placed_at, pg_base_move_past()) / 100, BASE_CURRENCY_SYMBOL) . '</span>
                 </div>';
         }
         
@@ -3311,6 +3318,8 @@ if (!$_POST) {
         pg_audit_record('cancel', 'orders', $order_id, $audit_before);
 
         $liveform->add_notice(lang('The order has been cancelled.'));
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_group_left.php');
+        pg_order_group_left_tell($liveform, (int) $order_id);
 
         // Surface the refund outcome so a failed void is never silent. The
         // provider wording applies only to payment money not refunded before
@@ -3422,6 +3431,11 @@ if (!$_POST) {
             }
         }
 
+        if (($response['status'] ?? '') == 'success') {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_group_left.php');
+            pg_order_group_left_tell($refund_to_return ? new liveform('add_erp_return') : $liveform, (int) $order_id);
+        }
+
         // Another cancellation or a restore did not end in time.
         if (($response['status'] ?? '') == 'busy') {
             $liveform->add_warning(lang('The refund was made, but the order was not cancelled.') . ' ' . h($response['message']));
@@ -3529,6 +3543,8 @@ if (!$_POST) {
         } elseif (pg_order_unmark_paid($order_id, (int) (isset($user['id']) ? $user['id'] : 0))) {
             pg_audit_record('update', 'orders', $order_id, $audit_before);
             $liveform->add_notice(lang('The payment was taken back. The order waits for its payment again.'));
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_group_left.php');
+            pg_order_group_left_tell($liveform, (int) $order_id);
         } else {
             // Somebody changed the order between the check and the write: the
             // order as it stands now gives the reason.
@@ -3538,6 +3554,20 @@ if (!$_POST) {
         }
 
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
+
+    // if the operator takes the buyer out of a contact group the order joined
+    } elseif ((int) $liveform->get_field_value('submit_leave_group') > 0) {
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_group_left.php');
+        $leave_refusal = pg_order_group_left_take_out($user, (array) db_item("SELECT * FROM orders WHERE id = '" . e($id) . "'") + array('id' => (int) $id), (int) $liveform->get_field_value('submit_leave_group'));
+
+        if ($leave_refusal !== '') {
+            $liveform->mark_error('_error', h($leave_refusal));
+        } else {
+            $liveform->add_notice(lang('The buyer was taken out of the contact group.'));
+        }
+
+        go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
 
     // if the operator sends the gift cards of an order that is not paid yet
     } elseif ($liveform->get_field_value('submit_send_gift_cards') == 'send') {

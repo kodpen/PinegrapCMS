@@ -78,14 +78,14 @@ function pg_credit_points_parse_smallest($raw)
 
 /**
  * Why the smallest conversion typed in Site Settings is refused: a third
- * decimal in a currency counted in thousandths. '' for any other. Plain text.
+ * decimal other than 0. '' when it is taken. Plain text.
  *
  * @param mixed $raw
  * @return string
  */
 function pg_credit_points_smallest_refusal($raw)
 {
-    return pg_money_thousandth_refusal(lang('Smallest conversion'), $raw, pg_shop_currency_code());
+    return pg_money_decimals_refusal(lang('Smallest conversion'), $raw, pg_shop_currency_code());
 }
 
 /**

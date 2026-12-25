@@ -825,6 +825,21 @@ function pg_vat_tax_number_hint($store_country)
 }
 
 /**
+ * The hint a designed checkout shows under its tax number box: '' for a
+ * Turkish store (the box keeps the digits hint), the VAT id hint in the EU;
+ * a VAT id says nothing to a buyer of a store elsewhere.
+ *
+ * @param string $store_country ISO code
+ * @return string
+ */
+function pg_vat_tax_number_box_hint($store_country)
+{
+    $hint = pg_vat_tax_number_hint($store_country);
+
+    return (($hint === '') || pg_vat_tax_boxes_offered($store_country)) ? $hint : lang('Your tax number, printed on the invoice.');
+}
+
+/**
  * What the empty tax boxes of the checkout are filled with: the contact's
  * own number and office. Pure.
  *

@@ -102,7 +102,7 @@ function pg_currency_name_and_code($name, $code) { return $name . ' (' . $code .
 function pg_payment_method_label($method) { return $method; }
 function pg_geo_country_label($name, $code = '') { return $name; }
 
-foreach (array('fn/ecommerce', 'fn/order_currency', 'fn/order_discount_donation', 'fn/order_report', 'fn/report_view', 'erp/bootstrap', 'fn/gift_card_sales',
+foreach (array('fn/ecommerce', 'fn/tax_inside', 'fn/order_currency', 'fn/order_discount_donation', 'fn/order_report', 'fn/report_view', 'erp/bootstrap', 'fn/gift_card_sales',
     'api/resources/reports') as $file) {
     require_once(PG_FUNCTIONS_DIR . '/includes/' . $file . '.php');
 }

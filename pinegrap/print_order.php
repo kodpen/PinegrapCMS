@@ -63,6 +63,7 @@ $row = mysqli_fetch_assoc($result);
 $status = $row['status'];
 $order_number = $row['order_number'] ?? '';
 $order_date = get_absolute_time(array('timestamp' => $row['order_date']));
+$order_placed_at = (int) $row['order_date'];
 // The company the order was placed with, as it was on that day.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/company_renamed.php');
 $company = pg_company_at((int) $row['order_date']);
@@ -365,6 +366,8 @@ if ($order_tax_exempt_shown) {
 $output_gift_card_discount_row = '';
 // if there is a gift card discount, then prepare to output row for it
 if ($gift_card_discount > 0) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/base_move_past.php');
+
     // get applied gift cards in order to output them
     $query =
         "SELECT
@@ -1600,7 +1603,7 @@ if (($gift_card_discount > 0)  && (count($applied_gift_cards) > 0)) {
             </div>' : '') . '
             <div class="row" >
                 <span class="translateable col fg-secondary">' . lang('Remaining Balance') . ':</span>
-                <span class="col text-end">' . pg_format_money($applied_gift_card['new_balance'] / 100, BASE_CURRENCY_SYMBOL) . '</span>
+                <span class="col text-end">' . pg_format_money(pg_base_move_past_card_base($applied_gift_card['new_balance'], $order_placed_at, pg_base_move_past()) / 100, BASE_CURRENCY_SYMBOL) . '</span>
             </div>';
     }
     

@@ -92,7 +92,7 @@ function pg_config_text($key) { return ''; }
 function pg_config_text_save($key, $value) { return true; }
 function api_money($amount) { return (int) $amount; }
 
-foreach (array('fn/ecommerce', 'fn/order_currency', 'fn/order_discount_donation', 'fn/order_report', 'erp/bootstrap', 'fn/gift_card_sales',
+foreach (array('fn/ecommerce', 'fn/tax_inside', 'fn/order_currency', 'fn/order_discount_donation', 'fn/order_report', 'erp/bootstrap', 'fn/gift_card_sales',
     'api/resources/reports', 'dashboard/v2/cards/goals', 'dashboard/widgets/widget_3') as $file) {
     require_once(PG_FUNCTIONS_DIR . '/includes/' . $file . '.php');
 }

@@ -392,7 +392,7 @@ if ($legal_documents_ready) {
                     </div>
                     <div class="col-12">
                         <div class="form-text mt-0">' . lang('The templates are a starting point. Have them reviewed for your business before switching this on, and add what only you know, such as your MERSİS number and your return carrier. Clear a template to go back to the built-in one.') . '</div>
-                    </div>' . $legal_template_fields . '
+                    </div>' . pg_legal_document_field_note_html(pg_legal_document_field_news_now()) . $legal_template_fields . '
                     <div class="col-12">
                         <details>
                             <summary class="form-text">' . lang('Fields you can use in a template') . '</summary>

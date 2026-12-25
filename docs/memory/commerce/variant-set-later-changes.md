@@ -12,7 +12,7 @@ module: variant_set_change
 
 ## What does a new variant start with?
 - What the members have alike (`pg_variant_change_shared()`), their zones, and the set's pictures when it has none of its own. What they differ in is not guessed: the card and `warnings` name it.
-- Price: its own, else the price rules the set keeps, while more than half of the members still have the price these give. An option the rules say nothing of needs a price. Nothing rewrites kept rules when prices change later, so rules nobody follows would sell at an old price.
+- Price: its own, else the price rules the set keeps, while more than half of the members still have the price these give, and more than half of those with the new variant's own priced option (after a rise for one metal alone, a new size of that metal needs a price). An option the rules say nothing of needs a price. Nothing rewrites kept rules when prices change later, so rules nobody follows would sell at an old price.
 - Stock: a variant that names none is at 0 where every member keeps stock, never unlimited.
 
 ## What does taking a variant out do?
