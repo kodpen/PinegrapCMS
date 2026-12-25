@@ -64,6 +64,7 @@ function ws_claude_api_routes()
             'returns'     => array('list' => 'WorkspaceClaudeRequest'),
             'summary'     => 'The requests waiting for Claude',
             'description' => 'For the application chosen for Claude under Site Settings › Assistants and agents, and for the asker\'s own session through an OAuth connection: a connection lists only what its owner asked, and a request asked in a message waits two minutes for the asker\'s session while one is online (it called within two minutes) before the routine lists it. status open (the default) is what is waiting to be claimed, oldest first; all is the latest 50 of every state. message.text is the request with every tag spelled out.',
+            'details'     => 'Names of records come with the scope that reads them: design.page_name with pages:read, and what the task block says of the task beside its id and number with tasks:read; without it they are empty.',
             'params'      => array(
                 array('name' => 'status', 'in' => 'query', 'type' => 'enum', 'values' => array('open', 'running', 'answered', 'failed', 'cancelled', 'all'), 'default' => 'open'),
                 array('name' => 'version', 'in' => 'query', 'type' => 'int', 'min' => 0, 'description' => 'The version of the prompt pasted into the routine, as the instructions say to send it. Left out, Site Settings › Assistants and agents says the routine still runs a prompt pasted before it read its instructions from the site.'),
@@ -797,7 +798,8 @@ function ws_api_claude_request_present($viewer, $row, $place = null)
             'title' => $note ? (string) $note['title'] : '',
             'body'  => $note ? ws_calc_plain((string) $note['body']) : '',
         ),
-        'design'           => $design,
+        // The page's name with the scope that reads a page (change_scopes.php).
+        'design'           => ws_change_kind_read('page', $viewer['record_scopes'] ?? null) ? $design : array_merge($design, array('page_name' => '')),
         'task'             => $task,
         'summary'          => $summary,
         // A flow job (assist_claude.php): its brief hands it over; 0 for none.
@@ -885,7 +887,8 @@ function ws_api_claude_request_schema()
  * The task block of a request: filled for a run on a task, empty otherwise.
  * The task is read with the rights of the person who asked; channel_id is
  * set only where Claude may be asked in the task's channel and that person
- * reads it.
+ * reads it. An application without tasks:read is given the task's number and
+ * nothing it holds.
  *
  * @param array $row
  * @return array
@@ -932,6 +935,17 @@ function ws_api_claude_task_present($row)
         return $out;
     }
 
+    $place = array(
+        'id'          => (int) $task['id'],
+        'number'      => ws_task_number($task['id']),
+        'channel_id'  => ($channel && ws_api_claude_task_channel_allowed($row, $task, $channel) && ws_can_read_channel($asker, $channel)) ? (int) $channel['id'] : 0,
+        'handed_over' => (bool) $context['delegated'],
+    );
+
+    if (!ws_change_kind_read('task', $asker['record_scopes'] ?? null)) {
+        return array_merge($out, $place);
+    }
+
     $read = ws_ai_task_present($asker, $task);
     $earlier = array();
 
@@ -945,21 +959,17 @@ function ws_api_claude_task_present($row)
         );
     }
 
-    return array(
-        'id'          => (int) $task['id'],
-        'number'      => (string) $read['number'],
+    return array_merge($out, $place, array(
         'title'       => (string) $read['title'],
         'description' => (string) $read['description'],
         'status'      => (string) $read['status'],
         'priority'    => (string) $read['priority'],
         'start_date'  => $read['start_date'],
         'due_date'    => $read['due_date'],
-        'channel_id'  => ($channel && ws_api_claude_task_channel_allowed($row, $task, $channel) && ws_can_read_channel($asker, $channel)) ? (int) $channel['id'] : 0,
-        'handed_over' => (bool) $context['delegated'],
         'assignees'   => array_values($read['assignees']),
         'notes'       => array_values($read['notes']),
         'earlier'     => $earlier,
-    );
+    ));
 }
 
 /**
