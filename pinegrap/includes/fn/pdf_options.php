@@ -170,7 +170,9 @@ function pg_pdf_fonts_check($directory, $library)
     $temporary = @tempnam($directory, 'fonts-');
 
     if ($temporary && (@file_put_contents($temporary, json_encode($kept, JSON_PRETTY_PRINT)) !== false) && @rename($temporary, $file)) {
-        @chmod($file, 0644);
+        if (function_exists('chmod')) {
+            @chmod($file, 0644);
+        }
     } elseif ($temporary) {
         @unlink($temporary);
     }
