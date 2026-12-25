@@ -1,10 +1,10 @@
 ---
 name: sandbox-and-environment
-description: Cloud sandbox (PHP 8.3, no Composer), when and how to run tools/setup_sandbox.sh, how it serves theme files, what the owner's dev machine dev.pinegrap.com is and where its checkout's update is written
+description: Cloud sandbox (PHP 8.3, 8.6 by a script, no Composer), when and how to run tools/setup_sandbox.sh, how it serves theme files, the owner's dev machine dev.pinegrap.com and its checkout
 ---
 
 ## What does a cloud session have?
-- PHP 8.3 ready; `bash tools/install_ci_php.sh` makes it 8.6, CI's version (`cloud-php-version.md`); no Composer. Reading, editing and the checks under `tools/` need no setup; `bash tools/static_analysis.sh` fetches its pinned PHPStan and PHPCompatibility from GitHub on first use (`static-analysis.md`).
+- PHP 8.3 until `bash tools/install_ci_php.sh` is run, by hand and once in a session: then 8.6, CI's version, in 11 to 15 s (measured in two containers, 2026-12-25; `cloud-php-version.md`). No Composer. Reading, editing and the checks under `tools/` need no setup; `bash tools/static_analysis.sh` fetches its pinned PHPStan and PHPCompatibility from GitHub on first use (`static-analysis.md`).
 
 ## When do I need a running instance?
 - To reproduce a runtime error, and for a step that changes a screen. `bash tools/setup_sandbox.sh` installs and starts MariaDB, creates the database, writes `data/config.php`, runs the installer and serves on `127.0.0.1:8000` (no SQL dump; the schema comes from the migration runner).
