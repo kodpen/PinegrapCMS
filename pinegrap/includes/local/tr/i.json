@@ -2370,5 +2370,6 @@
     "iyzico rejected payment {var:1} as fraud.": "iyzico {var:1} numaralı ödemeyi dolandırıcılık şüphesiyle reddetti.",
     "iyzico rejected the renewal of subscription #{var:1} as fraud (payment {var:2}).": "iyzico #{var:1} numaralı aboneliğin yenilemesini dolandırıcılık şüphesiyle reddetti (ödeme {var:2}).",
     "iyzico renewal of subscription #{var:1} was not accepted: code {var:2}, message {var:3}": "#{var:1} numaralı aboneliğin iyzico yenilemesi kabul edilmedi: kod {var:2}, mesaj {var:3}",
-    "iyzico says that the renewal of subscription #{var:1} was paid ({var:2}).": "iyzico, #{var:1} numaralı aboneliğin yenilemesinin ödendiğini bildiriyor ({var:2})."
+    "iyzico says that the renewal of subscription #{var:1} was paid ({var:2}).": "iyzico, #{var:1} numaralı aboneliğin yenilemesinin ödendiğini bildiriyor ({var:2}).",
+    "iyzico: {var:1} payment records without a time were deleted": "iyzico: zamanı olmayan {var:1} ödeme kaydı silindi"
 }
