@@ -343,6 +343,7 @@
 - dashboard-welcome-card.md: The dashboard top card (welcome.php, .pg-clockbar): greeting on the left, time and date on the right in one full-width card; phone stacking, themes, ids the scripts read [decision: here]
 - dashboard-widget-files.md: Adding a dashboard widget: includes/dashboard/widgets/widget_<id>.php and its function contract, the welcome.php registry entry, retired ids never reused, the refresh and solo lists, charts. [decision: decisions-made-product-5.md]
 - date-field-read-only.md: A read-only date, date-and-time or time field keeps a read-only box whose calendar neither opens nor picks, follows the field, and the Site Settings guard mark (#13306)
+- date-field-site-order.md: Where a date field learns whether the day or the month comes first: the settings on the tag of pg_datetime.js carry the site's order and first weekday, so no screen can forget it; the screens that did
 - datetime-control-history.md: The one date-and-time control across panel and sites (#2693): which change landed where (P1-P11, F1, S1-S4b), the rules kept from its plan, the risks still open [decision: decisions-made-panel.md]
 - decimal-boxes-are-text.md: A box for a price, rate, size or hours is type=text with inputmode=decimal, never type=number, which loses a typed comma; which boxes changed and which reader each uses
 - default-page-type-screens.md: The default registration entrance, membership entrance and email preferences screens (no page of the type, or maintenance mode): look A cards, the helpers, what stays the system layout's (#17096)

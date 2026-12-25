@@ -97,6 +97,8 @@ function workspace_ai_step_size_load()
 		"/ws_talk_channel_read\(\\\$row\)\[1\] === ''/" => 'false',
 		'/ws_ai_change_tool_guide\(/' => 'workspace_ai_step_size_change_tool(',
 		'/ws_bulk_guide\(\$asker\)/' => "str_repeat('Bulk guide. ', 170)",
+		// 3D drawings for a canvas ask the site's licence and its kept state.
+		workspace_ai_step_size_call('pg_drawing_3d_offered') => 'false',
 		// The channel tools come only when the request's words ask for them.
 		workspace_ai_step_size_call('ws_ai_channel_tools') => 'array()',
 		// The look at the screen is offered while the asker's switch is on.

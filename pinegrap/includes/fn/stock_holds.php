@@ -508,11 +508,13 @@ function pg_stock_hold_place($order_id)
  */
 function pg_stock_hold_release($order_id)
 {
-    $order_id = (int) $order_id;
+    return pg_db_not_keeping(function () use ($order_id) {
+        $order_id = (int) $order_id;
 
-    if (($order_id > 0) && pg_stock_holds_ready()) {
-        db("DELETE FROM stock_holds WHERE order_id = '" . $order_id . "'");
-    }
+        if (($order_id > 0) && pg_stock_holds_ready()) {
+            db("DELETE FROM stock_holds WHERE order_id = '" . $order_id . "'");
+        }
+    });
 }
 
 /**

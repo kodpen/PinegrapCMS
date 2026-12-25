@@ -366,10 +366,13 @@ function ws_canvas_edit_split_mode($op)
  *                               or null when it may not be read
  *                               (ws_canvas_data_table_resolver()); none
  *                               refuses every data layer
+ * @param array|null    $drawings the answer's 3D drafts
+ *                               (ws_canvas_design3d_known()); without them
+ *                               redraw, type drawing3d and on are unknown
  * @return array error ('' or the refusal), index (of the refused operation, -1), doc (array);
  *               words (ws_canvas_words_report()) when an operation took layers words
  */
-function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, $tone = '', $tables = null)
+function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, $tone = '', $tables = null, $drawings = null)
 {
     $fail = function ($error, $index = -1) {
         return array('error' => $error, 'index' => $index, 'doc' => null);
@@ -400,6 +403,25 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
         }
 
         $before = $doc;
+        $on = null;
+
+        // A 3D drawing, and what stands on its things (canvas_ai_design3d.php).
+        if ($drawings !== null) {
+            $step = ws_canvas_design3d_step($doc, $op, array_slice($operations, 0, $i), $drawings);
+
+            if (!is_array($step)) {
+                return $fail($step, $i);
+            }
+
+            if (isset($step['doc'])) {
+                $doc = $step['doc'];
+                continue;
+            }
+
+            $op = $step['op'];
+            $on = $step['on'];
+        }
+
         $kind = is_array($op) ? (string) ($op['op'] ?? '') : '';
 
         if (!in_array($kind, ws_canvas_edit_ops(), true)) {
@@ -527,6 +549,15 @@ function ws_canvas_edit_apply($doc, $operations, $resolve = null, $file = null, 
             }
 
             $doc['layers'][] = $made;
+
+            if ($on !== null) {
+                $doc = ws_canvas_design3d_lay($doc, $on, $op, $drawings['layout']);
+
+                if (!is_array($doc)) {
+                    return $fail($doc, $i);
+                }
+            }
+
             continue;
         }
 
@@ -864,6 +895,11 @@ function ws_canvas_edit_error_text($error)
     // The field's name is the caller's own word: a few letters of it do.
     if (strncmp($error, 'field:', 6) === 0) {
         return lang(array('string' => 'This add does not take the field {var:1}.', 'vars' => mb_substr(substr($error, 6), 0, 60)));
+    }
+
+    // Said in full already (canvas_ai_design3d.php).
+    if (strncmp($error, 'say:', 4) === 0) {
+        return substr($error, 4);
     }
 
     switch ($error) {

@@ -251,6 +251,13 @@ function ws_flow_share_input_problem($target_type, $target_id, $level)
 function &ws_flow_share_cache()
 {
     static $cache = array();
+    static $read_at = 0;
+
+    // Read anew after ws_person_ask_again().
+    if ($read_at !== (int) ($GLOBALS['ws_person_asks'] ?? 0)) {
+        $read_at = (int) ($GLOBALS['ws_person_asks'] ?? 0);
+        $cache = array();
+    }
 
     return $cache;
 }
@@ -356,7 +363,7 @@ function ws_flow_channel_readable($viewer, $channel_id, $also = array())
     }
 
     $prefix = (int) ($GLOBALS['ws_membership_generation'] ?? 0)
-        . ':' . (int) ($viewer['id'] ?? 0)
+        . ':' . ws_person_key($viewer['id'] ?? 0)
         . ':' . (int) ($viewer['role'] ?? 3)
         . ':' . (empty($viewer['member']) ? 0 : 1)
         . ':';

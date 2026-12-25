@@ -1286,7 +1286,7 @@ function ws_wtable_home_channel($channel_id, $also = array())
         return null;
     }
 
-    $generation = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . ':';
+    $generation = (int) ($GLOBALS['ws_membership_generation'] ?? 0) . '.' . (int) ($GLOBALS['ws_person_asks'] ?? 0) . ':';
     $wanted = array();
 
     foreach (array_merge(array($channel_id), (array) $also) as $id) {
@@ -1419,6 +1419,13 @@ function ws_wtables_select_sql()
 function ws_wtable_owner_present($user_id, $also = array())
 {
     static $seen = array();
+    static $read_at = 0;
+
+    // Read anew after ws_person_ask_again().
+    if ($read_at !== (int) ($GLOBALS['ws_person_asks'] ?? 0)) {
+        $read_at = (int) ($GLOBALS['ws_person_asks'] ?? 0);
+        $seen = array();
+    }
 
     $user_id = (int) $user_id;
 
