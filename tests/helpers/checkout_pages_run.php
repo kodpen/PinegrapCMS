@@ -87,6 +87,11 @@ function pg_sw_tree_shared_ids($json)
 
 function db_items($sql)
 {
+	if (preg_match("/FROM aclfolder WHERE aclfolder_user = '(\d+)'/", $sql, $match)) {
+		return (($GLOBALS['who'] === 'member-in') && ($match[1] === '7'))
+			? array(array('aclfolder_folder' => '3', 'rights' => '1', 'expiration_date' => '0000-00-00')) : array();
+	}
+
 	$rows = array();
 
 	if (preg_match('/FROM shared_components WHERE id IN \(([\d, ]+)\)/', $sql, $match)) {
@@ -133,11 +138,6 @@ function db_item($sql)
 		return $open ? array('page_id' => (string) $id, 'page_name' => 'p' . $id, 'page_folder' => (string) $page[1], 'folder_archived' => $GLOBALS['run_folders'][$page[1]][3]) : null;
 	}
 
-	if (preg_match("/aclfolder_user = '7'.*aclfolder_folder = '(\d+)'/s", $sql, $match)) {
-		return (($GLOBALS['who'] === 'member-in') && ($match[1] === '3'))
-			? array('rights' => '1', 'expiration_date' => '0000-00-00', 'parent_folder_id' => '1') : null;
-	}
-
 	if (preg_match("/FROM contacts WHERE id = '(\d+)'/", $sql, $match)) {
 		$contacts = array(21 => array('M1', '0000-00-00'), 22 => array('M2', '2001-01-01'), 23 => array('', '0000-00-00'));
 
@@ -149,10 +149,6 @@ function db_item($sql)
 
 function db_value($sql)
 {
-	if (preg_match("/SELECT folder_parent .*folder_id = '(\d+)'/s", $sql, $match)) {
-		return (string) $GLOBALS['run_folders'][(int) $match[1]][1];
-	}
-
 	if (preg_match("/SELECT (page_id|page_style|page_folder|page_type) FROM page WHERE page_id = '(\d+)'/", $sql, $match)) {
 		$page = $GLOBALS['run_pages'][(int) $match[2]] ?? null;
 		$of = $page ? array('page_id' => $match[2], 'page_style' => '0', 'page_folder' => (string) $page[1], 'page_type' => $page[0]) : array();

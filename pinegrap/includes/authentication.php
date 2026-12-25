@@ -1211,6 +1211,146 @@ function pg_folder_view_access($folder_id, $person, $always_grant_access_for_reg
     return $access;
 }
 
+// How many seconds the folder rights read by the request are used. A page asks
+// for hundreds of rows within them; a request that waits (an assistant's
+// answer, a carrier) or a job that runs for minutes reads again, so a right
+// taken away meanwhile is not used on.
+const PG_FOLDER_RIGHTS_SECONDS = 2;
+
+// How many users' rights are held at a time.
+const PG_FOLDER_RIGHTS_USERS = 100;
+
+// The folder rights this request has read: parents (folder id => id of the
+// folder above, null when no folder has the id), whole (parents holds every
+// folder), rights (user id => folder id => rights and expiration date), read
+// (when the first of them was read) and written (a folder or a right was
+// written since).
+//
+// pg_folder_access_tree() is not used: it keeps its first answer for the whole
+// request, also after a folder was moved.
+function &pg_folder_rights_kept()
+{
+    static $kept = array('parents' => array(), 'whole' => false, 'rights' => array(), 'read' => 0, 'written' => false);
+
+    $now = microtime(true);
+
+    // A clock set back counts as time passed.
+    if (abs($now - $kept['read']) >= PG_FOLDER_RIGHTS_SECONDS) {
+        $kept = array('parents' => array(), 'whole' => false, 'rights' => array(), 'read' => $now, 'written' => false);
+    }
+
+    return $kept;
+}
+
+// Drops the folder rights read so far when a statement may change them. The
+// helpers that run statements call it with each one: a statement that names
+// the folder or the aclfolder table, one that takes writes back, and a lock,
+// for which another request that changed them may have been waited for.
+function pg_folder_rights_drop($query)
+{
+    if (preg_match('/^[\s(]*(SELECT|SHOW)\b/i', $query)) {
+        if (stripos($query, 'GET_LOCK') === false) {
+            return;
+        }
+    } elseif (!preg_match('/\b(acl)?folder\b|^\s*ROLLBACK\b/i', $query)) {
+        return;
+    }
+
+    $kept = &pg_folder_rights_kept();
+    $kept['parents'] = array();
+    $kept['whole'] = false;
+    $kept['rights'] = array();
+    $kept['written'] = true;
+}
+
+// A folder id as the database compares it with folder_id: the number a text
+// starts with. A number that is not a whole one is no folder's id (-1); what
+// the database answers to it depends on the index it reads.
+function pg_folder_rights_id($folder_id)
+{
+    $number = (float) (string) $folder_id;
+
+    return (($number >= 0) && ($number <= 4294967295) && (floor($number) === $number)) ? (int) $number : -1;
+}
+
+// The aclfolder rows of one user: folder id => rights, expiration_date. Two
+// rows may exist for one folder; the first one counts.
+function pg_folder_rights_of($user_id)
+{
+    $kept = &pg_folder_rights_kept();
+    $user_id = (int) $user_id;
+
+    if (!isset($kept['rights'][$user_id])) {
+        $rights = array();
+
+        foreach ((array) db_items("SELECT aclfolder_folder, aclfolder_rights AS rights, expiration_date FROM aclfolder WHERE aclfolder_user = '" . $user_id . "'") as $row) {
+            $rights += array((int) $row['aclfolder_folder'] => array('rights' => $row['rights'], 'expiration_date' => $row['expiration_date']));
+        }
+
+        if (count($kept['rights']) >= PG_FOLDER_RIGHTS_USERS) {
+            $kept['rights'] = array();
+        }
+
+        $kept['rights'][$user_id] = $rights;
+    }
+
+    return $kept['rights'][$user_id];
+}
+
+// The folder above a folder, 0 at the root and for an id no folder has. All
+// folders are read at once, but one by one after a write: a request that adds
+// folders and asks after each would read them all each time.
+function pg_folder_rights_parent($folder_id)
+{
+    $kept = &pg_folder_rights_kept();
+
+    if (!$kept['whole'] && !$kept['written']) {
+        foreach ((array) db_items("SELECT folder_id, folder_parent FROM folder") as $row) {
+            $kept['parents'][(int) $row['folder_id']] = (int) $row['folder_parent'];
+        }
+
+        $kept['whole'] = true;
+    }
+
+    if (!$kept['whole'] && !array_key_exists($folder_id, $kept['parents'])) {
+        $kept['parents'][$folder_id] = (int) db_value("SELECT folder_parent FROM folder WHERE folder_id = '" . (int) $folder_id . "'");
+    }
+
+    return isset($kept['parents'][$folder_id]) ? $kept['parents'][$folder_id] : 0;
+}
+
+// The user's rows on a folder and on every folder above it, the folder's own
+// first. A loop in the parents ends the way up where it closes.
+function pg_folder_rights_way_up($folder_id, $user_id)
+{
+    $rights = pg_folder_rights_of($user_id);
+    $rows = array();
+    $visited = array();
+    $current = pg_folder_rights_id($folder_id);
+
+    // A user without a row has none on the way up either.
+    while ($rights && !isset($visited[$current])) {
+        $visited[$current] = true;
+
+        if (isset($rights[$current])) {
+            $rows[] = $rights[$current];
+
+            // Edit rights open the folder: nothing above changes that.
+            if ($rights[$current]['rights'] == 2) {
+                break;
+            }
+        }
+
+        $current = pg_folder_rights_parent($current);
+
+        if ($current == 0) {
+            break;
+        }
+    }
+
+    return $rows;
+}
+
 // Whether one person may edit what a folder holds.
 //
 // The walk is the one check_edit_access() has always done: a manager or above
@@ -1225,39 +1365,10 @@ function pg_folder_edit_access($folder_id, $user_id, $user_role)
         return true;
     }
 
-    // Determine what type of access user has to folder.
-    $row = db_item("SELECT
-
-            aclfolder.aclfolder_rights AS rights,
-
-            folder.folder_parent AS parent_folder_id
-
-        FROM aclfolder
-
-        LEFT JOIN folder ON aclfolder.aclfolder_folder = folder.folder_id
-
-        WHERE
-
-            (aclfolder.aclfolder_user = '" . (int) $user_id . "')
-
-            AND (aclfolder.aclfolder_folder = '" . escape($folder_id) . "')");
-
-    $rights = isset($row['rights']) ? $row['rights'] : '';
-    $parent_folder_id = isset($row['parent_folder_id']) ? $row['parent_folder_id'] : '';
-
-    // If this user has edit rights to this folder, then remember that.
-    if ($rights == 2) {
-        return true;
-    }
-
-    // If the parent folder has not been found yet, then get it.
-    if ($parent_folder_id == '') {
-        $parent_folder_id = db_value("SELECT folder_parent AS parent_folder_id FROM folder WHERE folder_id = '" . escape($folder_id) . "'");
-    }
-
-    // If this is not the root folder, then use recursion to check parent folder for access.
-    if ($parent_folder_id != 0) {
-        return pg_folder_edit_access($parent_folder_id, $user_id, $user_role);
+    foreach (pg_folder_rights_way_up($folder_id, $user_id) as $row) {
+        if ($row['rights'] == 2) {
+            return true;
+        }
     }
 
     return false;
@@ -1295,83 +1406,41 @@ function check_private_access($folder_id)
 // no row, so it never closes what a folder above opens. "expired" is set
 // only when nothing gives access and a row on the way up has ended.
 // A view right opens nothing while the folder is in the Recycle Bin.
-// $asked_folder_id is the folder the walk started at, passed by the walk itself.
-function pg_folder_private_access($folder_id, $user_id, $user_role, $asked_folder_id = null)
+function pg_folder_private_access($folder_id, $user_id, $user_role)
 {
-    if ($asked_folder_id === null) {
-        $asked_folder_id = $folder_id;
-    }
-
-    $result = array();
-    // Assume that the visitor does not have access and access has not expired until we find out otherwise.
-    $result['access'] = false;
-    $result['expired'] = false;
     // If the user is a manager or above, then the user has private access.
     if ($user_role < 3) {
-        $result['access'] = true;
-        // Otherwise the user has a user role, so continue to check if user has private access.
-    } else {
-        // Determine what type of access user has to folder.
-        $row = db_item("SELECT
-
-                aclfolder.aclfolder_rights AS rights,
-
-                aclfolder.expiration_date,
-
-                folder.folder_parent AS parent_folder_id
-
-            FROM aclfolder
-
-            LEFT JOIN folder ON aclfolder.aclfolder_folder = folder.folder_id
-
-            WHERE
-
-                (aclfolder.aclfolder_user = '" . (int) $user_id . "')
-
-                AND (aclfolder.aclfolder_folder = '" . escape($folder_id) . "')");
-        // No ACL row for this user and folder is the common case for a
-        // plain member browsing a private folder; the parent walk below
-        // then decides.
-        $rights = isset($row['rights']) ? $row['rights'] : '';
-        $expiration_date = isset($row['expiration_date']) ? $row['expiration_date'] : '';
-        $parent_folder_id = isset($row['parent_folder_id']) ? $row['parent_folder_id'] : '';
-        // If this user has edit rights to this folder, then they also have private access.
-        if ($rights == 2) {
-            $result['access'] = true;
-            // Otherwise if this user has private access, then determine if access has expired.
-        } else if (($rights == 1) && !pg_folder_binned($asked_folder_id)) {
-            // date() below must use the site's timezone. init.php sets it
-            // up front; get_file.php never runs init.php and sets it
-            // lazily with its own initialize_timezone(), which exists
-            // only there.
-            if (function_exists('initialize_timezone')) {
-                initialize_timezone();
-            }
-            // If there is an expiration date and it has expired, then remember that.
-            if (($expiration_date != '0000-00-00') && ($expiration_date < date('Y-m-d'))) {
-                $result['expired'] = true;
-                // Otherwise the private access has not expired, so user has access.
-            } else {
-                $result['access'] = true;
-            }
-        }
-        // If nothing on this folder gives access, and this is not the root folder,
-        // then use recursion to check for access in parent folder.
-        if ($result['access'] == false) {
-            // If the parent folder has not been found yet, then get it.
-            if ($parent_folder_id == '') {
-                $parent_folder_id = db_value("SELECT folder_parent AS parent_folder_id FROM folder WHERE folder_id = '" . escape($folder_id) . "'");
-            }
-            // If this is not the root folder, then use recursion to check parent folder for access.
-            if ($parent_folder_id != 0) {
-                $parent_result = pg_folder_private_access($parent_folder_id, $user_id, $user_role, $asked_folder_id);
-                $result['access'] = $parent_result['access'];
-                // The access that ended here is the reason only when the parent gives none.
-                $result['expired'] = ($parent_result['access'] == false) && ($result['expired'] || $parent_result['expired']);
-            }
-        }
+        return array('access' => true, 'expired' => false);
     }
-    return $result;
+
+    $expired = false;
+
+    foreach (pg_folder_rights_way_up($folder_id, $user_id) as $row) {
+        // Edit rights to a folder give private access as well.
+        if ($row['rights'] == 2) {
+            return array('access' => true, 'expired' => false);
+        }
+
+        if (($row['rights'] != 1) || pg_folder_binned($folder_id)) {
+            continue;
+        }
+
+        // date() below must use the site's timezone. init.php sets it
+        // up front; get_file.php never runs init.php and sets it
+        // lazily with its own initialize_timezone(), which exists
+        // only there.
+        if (function_exists('initialize_timezone')) {
+            initialize_timezone();
+        }
+
+        if (($row['expiration_date'] == '0000-00-00') || ($row['expiration_date'] >= date('Y-m-d'))) {
+            return array('access' => true, 'expired' => false);
+        }
+
+        $expired = true;
+    }
+
+    return array('access' => false, 'expired' => $expired);
 }
 
 // Whether an address someone gave (typed into a form, or reported by a
