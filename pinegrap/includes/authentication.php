@@ -769,7 +769,13 @@ function pg_session_sign_in($user_id, $username)
     // custom_form.php sets that after this call.
     unset($_SESSION['software']['form_account_user']);
 
-    pg_session_sign_in_stamp($user_id);
+    // A request already signed in as someone else (login_as_user.php) is not
+    // that person's act.
+    $signed_in_as_other = defined('USER_LOGGED_IN') && USER_LOGGED_IN && defined('USER_ID') && ((int) USER_ID !== (int) $user_id);
+
+    if (!$signed_in_as_other) {
+        pg_session_sign_in_stamp($user_id);
+    }
 
     // The form token is renewed with the identity: a token that was handed
     // out while the visitor was anonymous must not keep authorising the
@@ -782,11 +788,8 @@ function pg_session_sign_in($user_id, $username)
     }
 
     // The visitor journey: a person's own sign-in ties the browser that
-    // allowed marketing cookies to their contact. A request already signed
-    // in as someone else (login_as_user.php) is not that person's act.
+    // allowed marketing cookies to their contact.
     // functions.php is not loaded by get_file.php.
-    $signed_in_as_other = defined('USER_LOGGED_IN') && USER_LOGGED_IN && defined('USER_ID') && ((int) USER_ID !== (int) $user_id);
-
     if (!$signed_in_as_other && function_exists('pg_lead_sign_in')) {
         pg_lead_sign_in((int) $user_id);
     }

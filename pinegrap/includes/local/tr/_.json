@@ -397,6 +397,7 @@
     "(deleted page)": "(silinmiş sayfa)",
     "(deleted)": "(silinmiş)",
     "(document needed)": "(belge gerekli)",
+    "(done by {var:1}, logged in as this user)": "(işlemi yapan: {var:1}, bu kullanıcı olarak oturum açmış)",
     "(edited)": "(düzenlendi)",
     "(empty)": "(boş)",
     "(file attached)": "(dosya eklendi)",
