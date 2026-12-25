@@ -19,7 +19,6 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_notice.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_back.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale.php');
 
 function calendar_event_text_test_side($start, $overrides = array())
 {
@@ -54,7 +53,8 @@ function test_calendar_event_text_who_gets_one()
 	pg_assert_same(array('order_number' => '1010', 'name' => 'Ana', 'phone' => '+44 7911 123456', 'dial' => '+447911123456', 'number' => '447911123456'), pg_calendar_event_text_contact($order, true));
 	pg_assert_same('', $number(array(), false), 'a site that texts no order notice');
 	pg_assert_same('', $number(array('type' => 'marketplace')), 'a marketplace tells its own buyer');
-	pg_assert_same('', $number(array('type' => 'local')), 'a number given at the till');
+	pg_assert_same('447911123456', $number(array('type' => 'local')), 'a till buyer is told of their own booking');
+	pg_assert_same('', $number(array('type' => 'local'), false), 'and only where the site texts its order notices');
 	pg_assert_same('', $number(array('billing_phone_number' => 'ask at the desk')));
 }
 

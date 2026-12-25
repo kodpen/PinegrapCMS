@@ -71,8 +71,10 @@ function pg_calendar_event_text_contact(array $order, $texts)
         'name'         => trim($order['billing_first_name'] . ' ' . $order['billing_last_name']),
         'phone'        => $phone,
         'dial'         => pg_sms_dial($number),
-        // A number given at the till was given for the sale alone.
-        'number'       => ($texts && pg_sms_order_texted($order) && !pg_order_is_counter_sale($order)) ? $number : '',
+        // A till buyer is told too: this is a notice about what the sale
+        // booked. Every other sender leaves a counter sale out
+        // (pg_order_is_counter_sale()).
+        'number'       => ($texts && pg_sms_order_texted($order)) ? $number : '',
     );
 }
 
@@ -88,7 +90,6 @@ function pg_calendar_event_text_contacts(array $rows)
     $contacts = array();
 
     if ($ids) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/fn/counter_sale.php');
         $texts = pg_calendar_event_texts_on();
         $orders = (array) db_items(
             "SELECT id, order_number, billing_first_name, billing_last_name, billing_phone_number, billing_country, "

@@ -120,6 +120,20 @@ function test_counter_sale_buyer_gets_no_sms_nor_whatsapp_from_a_flow()
 	pg_assert_same('', ws_step_sms_phone_of('order', $row + array('type' => 'local')));
 }
 
+// The one text a till buyer gets: what they booked at the till is moved or
+// cancelled. The same sale stays out of surveys and flows.
+function test_counter_sale_buyer_is_told_of_a_changed_event_alone()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/calendar_event_text.php');
+
+	$sale = array('type' => 'local', 'order_number' => '12', 'billing_first_name' => '', 'billing_last_name' => '', 'billing_phone_number' => '+905321112233', 'billing_country' => 'TR');
+	$facts = array('phone' => '+905321112233', 'contact_id' => 5, 'subject_id' => 0, 'state' => 'complete', 'type' => 'local');
+
+	pg_assert_same('905321112233', pg_calendar_event_text_contact($sale, true)['number'], 'the notice of a changed event');
+	pg_assert_same('', counter_sale_buyer_phone_call('pg_feedback_record_facts', array('orders' => $facts), array('order', 12))['phone'], 'no survey');
+	pg_assert_same('', counter_sale_buyer_phone_call('ws_step_sms_person', array('orders' => $sale + array('email' => '', 'contact_id' => 5)), array(array('id' => 1), array()))['number'], 'no flow text');
+}
+
 // The number of the till is not the one the customer's checkout answer was
 // about: the lookup stays on the latest order placed on the site.
 function test_counter_sale_is_no_checkout_of_the_sms_consent()

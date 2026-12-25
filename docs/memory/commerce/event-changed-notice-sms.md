@@ -7,7 +7,7 @@ module: calendar_event_text
 ## Who is told by text that an event changed?
 - Whoever holds a place through an order with no e-mail address to write to (`event-changed-notice.md` says which address counts) and with a phone number a text can go to. Before, such an order was only counted as "could not be told". Who has an address gets the e-mail and no text.
 - Only while the site texts its order notices: one of Order received, Order shipped and Order delivered is on (Settings › Communication › SMS messages), SMS is set up, and the general job ran in the last fifteen minutes (`pg_calendar_event_texts_on()`). Without the job a text would expire in the queue while staff read "told". No setting and no column of its own.
-- Not a marketplace's order (`pg_sms_order_texted()`), and not a counter sale (`counter-sale-buyer-phone.md`): its buyer is on the list to call.
+- A counter sale's buyer too: the one text a till's number is used for (`counter-sale-buyer-phone.md`). Not a marketplace's order (`pg_sms_order_texted()`).
 - One text a number, however many places, dates and orders; the number is compared with its country code, so "07911 …" and "+44 7911 …" are one person.
 
 ## Is a refusal asked for?
