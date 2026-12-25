@@ -111,6 +111,8 @@ function pg_config_text($key) { global $texts; return $texts[$key] ?? ''; }
 function pg_config_text_save($key, $value) { global $texts; $texts[$key] = (string) $value; return true; }
 function erp_shipping_taxed() { return false; }
 function erp_stock_ready() { return true; }
+function pg_returns_ready() { return false; }
+function pg_stock_ready() { return false; }
 function erp_stock_cost($product_id) { return db_item("SELECT avg_cost, last_cost FROM erp_product_costs WHERE product_id = '" . (int) $product_id . "'") ?: array('avg_cost' => 0, 'last_cost' => 0); }
 function pg_base_move_erp_refusal() { return ''; }
 function pg_list_search_fold($text) { return strtolower((string) $text); }
