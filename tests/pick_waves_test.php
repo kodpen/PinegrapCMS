@@ -296,6 +296,6 @@ function test_pick_waves_pack_screen_names_the_recipient()
 
 	$screen = (string) pg_test_read_source(PG_FUNCTIONS_DIR . '/pack.php');
 	pg_assert_contains("\$choice['recipient']", $screen, 'in the select');
-	pg_assert_contains("\$address['recipient']", $screen, 'above the opened address');
+	pg_assert_contains("pg_rtl_isolate(h(\$address['recipient']))", $screen, 'above the opened address, whole: the top bar cuts its heading');
 	pg_assert_contains('pg_pick_recipients($ids)', $screen, 'on the choices after a scan');
 }
