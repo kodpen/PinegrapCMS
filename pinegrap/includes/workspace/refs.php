@@ -2618,6 +2618,27 @@ function ws_refs_resolve($viewer, $tokens)
 }
 
 /**
+ * Message rows as this reader is given their words. A person reads them as
+ * they stand; for an application (ws_viewer_scoped()) the decision of a
+ * change to a record goes by its scopes. Taken before the tags of the rows
+ * are resolved.
+ *
+ * @param array   $viewer
+ * @param array[] $rows   ws_messages rows, or parts of them with their id
+ * @return array[]
+ */
+function ws_rows_as_read($viewer, $rows)
+{
+    if (!isset($viewer['record_scopes'])) {
+        return $rows;
+    }
+
+    return array_map(function ($row) use ($viewer) {
+        return ws_change_scoped_row($viewer, $row);
+    }, (array) $rows);
+}
+
+/**
  * The tone of a record's status pill in the # list, from the status code
  * the record stores: teal done or paid, blue under way, amber waiting on
  * somebody, rose cancelled or refused, gray switched off or over. '' for a

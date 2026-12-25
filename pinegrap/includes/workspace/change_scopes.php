@@ -290,7 +290,7 @@ function ws_viewer_scoped($viewer, $scopes)
  */
 function ws_viewer_of_app($viewer, $app)
 {
-    require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
+    pg_api_panel_require('scopes');
     $granted = json_decode((string) ($app['scopes'] ?? ''), true);
 
     return ws_viewer_scoped($viewer, api_scopes_expand(is_array($granted) ? $granted : array()));

@@ -180,6 +180,7 @@ foreach (array('access', 'frame', 'groups', 'refs', 'render', 'commands', 'app_h
 	require_once PG_FUNCTIONS_DIR . '/includes/workspace/' . $file . '.php';
 }
 
+require_once PG_FUNCTIONS_DIR . '/includes/fn/api_gate.php';
 require_once PG_FUNCTIONS_DIR . '/includes/api/outbound/webhooks.php';
 
 // Read once for a whole request, before the list is counted.
