@@ -23,7 +23,6 @@ module: stock_pickup, order_completion, store_lookups
 
 ## What was left?
 - `submit_order.php` does not check the day and the cut-off again: a cut-off that passes while the order preview is open still lets the order in (#19297).
-- The designed order view (`includes/fn/widgets.php`) was not checked for the pickup place: other open PRs hold the file.
 - A method's unticked shipping weekday does not close a pickup place on that weekday, and an own delivery may be asked for an excluded date.
 - The product has no limit of orders a day, no pickup hour, no "ready for pickup" status or mail and no kitchen list by the text on the cake.
 
