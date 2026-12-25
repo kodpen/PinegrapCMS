@@ -9,6 +9,7 @@ Files: `includes/erp/reconciliation.php`, `includes/erp/templates/reconciliation
 - Sign is the ledger's: positive = debit (account owes you), negative = credit; the letter sentence is built from it.
 - The own-currency sentence and the balance box figure name their own side when they run against the base balance (erp-account-fc-position-side.md).
 - It is a movement list, not an invoice list: `paid_total` is today's value and cannot be rebuilt as of a date; the statement is cut exactly by date.
+- A cancelled receipt or payment and a cheque's step are named by their document (`erp-movement-words-for-outsiders.md`).
 
 ## How are options and the reference handled?
 - `erp_reconciliation_options()` falls back to defaults on bad input (today / start of the fiscal year / 7 days) and never errors; `as_of` cannot be after today, `from` cannot be after `as_of`.

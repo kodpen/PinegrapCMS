@@ -577,6 +577,7 @@
 - offer-rule-gift-lines-not-counted.md: An offer's required products, required subtotal, group condition and up-sell count only lines the shopper added (added_by_offer = 0), so a gift cannot keep its own offer alive
 - offer-same-customer.md: Which earlier orders count as this customer's for an offer: the "at most N time(s) per customer" limit and the "new customer" condition, for a member and for a guest (#18651, #18652, #18696)
 - offer-screens-hunt.md: Bug hunts of the offer screens (2026-12-06, 2026-12-12, 2026-12-21): All Offers, the offer editor, duplicate; what each fixed, what read clean, what was left
+- offer-two-gifts-one-line.md: Two offers that give the same product, both taken from one paid cart line: which pieces they take, at what price they come off, and why the order of the offers does not matter
 - offer-use-at-submit.md: The checkout's submit asks again whether the offers an order uses still hold (dates, usage limit, code), under a lock per limited offer and single-use key code (pg_order_offer_use_check(), PR #11414) [decision: decisions-made-schema-69.md]
 - offline-payment-hunt.md: Bug hunt of cash on delivery, bank transfer and orders on account (2026-12-22, PR #17593): what the unpaid transfer sweep leaves out, credit limit, collection and payment name fixes, what read clean
 - old-order-breaks-hunt.md: Bug hunt (2026-12-23, #19103) of an order whose product breaks two years on: a repaired piece's parcel restarts nothing of the sale (pg_shipment_later_send()), what read clean, what was left

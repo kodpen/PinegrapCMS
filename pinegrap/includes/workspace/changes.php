@@ -2505,14 +2505,15 @@ function ws_change_record($type, $id)
         $row['__answers'] = array();
         $row['__answer_kinds'] = array();
 
-        foreach ((array) db_items("SELECT ff.id, ff.name, ff.type, fd.data
+        foreach ((array) db_items("SELECT ff.id, ff.name, ff.type, ff.label, ff.office_use_only, fd.data
             FROM form_fields ff
             LEFT JOIN form_data fd ON fd.form_field_id = ff.id AND fd.form_id = '" . (int) $row['id'] . "'
             WHERE ff.page_id = '" . (int) $row['page_id'] . "' AND ff.type IN ('text box', 'text area', 'email address') AND ff.name <> ''
             ORDER BY ff.sort_order, ff.id") as $answer) {
             if (!isset($row['__answers'][$answer['name']])) {
                 $row['__answers'][$answer['name']] = trim(str_replace("\r\n", "\n", (string) $answer['data']));
-                $row['__answer_kinds'][$answer['name']] = array('id' => (int) $answer['id'], 'type' => (string) $answer['type']);
+                $row['__answer_kinds'][$answer['name']] = array('id' => (int) $answer['id'], 'type' => (string) $answer['type'],
+                    'label' => (string) $answer['label'], 'staff' => ((int) $answer['office_use_only'] === 1));
             }
         }
     }
@@ -5774,9 +5775,8 @@ function ws_change_told_job($change)
  * @param bool   $named     whether the name the record holds may be posted
  *                          (ws_change_decision_named())
  * @param bool   $own       whether the person who applied it is its one
- *                          reader (ws_ai_pk_own_talk()): to anybody else a
- *                          person's address is named without its value
- *                          (ws_change_decision_unsaid())
+ *                          reader (ws_ai_pk_own_talk()); what anybody else
+ *                          is told of a field: ws_change_decision_says()
  * @return array body (the translated sentence), lines (the value lines)
  */
 function ws_change_decision_text(array $types, $type, $action, array $fields, array $values, $record, $record_id, array $done, $label = '', $named = true, $own = false)
@@ -5784,7 +5784,7 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
     $record_id = (int) $record_id;
     // A name the change gives is a value too.
     $tag = $named
-        ? ws_change_decision_name($types[$type], $type, ws_change_name_after($types[$type], $type, $values, $record, true), $record_id, $label)
+        ? ws_change_decision_name($types[$type], $type, ws_change_decision_name_said($type, $named, $own) ? ws_change_name_after($types[$type], $type, $values, $record, true) : '', $record_id, $label)
         : ws_change_decision_name($types[$type], $type, '', $record_id);
 
     if ($type === 'setting') {
@@ -5795,10 +5795,11 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
     // A private kind is named by its tag alone, as the proposal card hides
     // the values from a reader without the kind's right.
     $private = ws_change_decision_private($type);
-    $open = ws_change_decision_open($type);
 
     foreach ($named ? $fields : array() as $item) {
-        if (($private && !in_array((string) $item['name'], $open, true)) || in_array((string) $item['name'], ws_change_decision_left_out($type, $named), true)) {
+        $says = ws_change_decision_says($type, (string) $item['name'], $action, $named, $own);
+
+        if ($says === '') {
             continue;
         }
 
@@ -5809,8 +5810,8 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
             continue;
         }
 
-        if (!$own && in_array((string) $item['name'], ws_change_decision_unsaid($type), true)) {
-            $lines[] = lang(array('string' => '{var:1}: changed', 'vars' => $field[2]));
+        if ($says === 'label') {
+            $lines[] = ws_change_decision_label_line($field, $item['to'], $record);
             continue;
         }
 
@@ -5853,7 +5854,7 @@ function ws_change_decision_text(array $types, $type, $action, array $fields, ar
                 break;
             }
 
-            $name = $named ? ws_change_record_name($type, (array) $record, $types[$type]) : '';
+            $name = ws_change_decision_name_said($type, $named, $own) ? ws_change_record_name($type, (array) $record, $types[$type]) : '';
             $tag = $types[$type]['label'] . ' #' . $record_id;
             $tag = ($name !== '') ? '“' . $name . '” (' . $tag . ')' : $tag;
 
