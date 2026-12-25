@@ -17,6 +17,7 @@ description: Start file of the counter sale notes (Create Order, add_order.php, 
 - Back orders sold past the stock: `counter-sale-back-orders.md`.
 - Tax switched off in Commerce: `counter-sale-tax-switched-off.md`; a sale to a tax-exempt buyer: `counter-sale-tax-exempt.md`.
 - The site checkout's line stages, rights, gift cards refused: `counter-sale-site-line-stages.md`.
+- Closed while Commerce is off: `shop-off-renewals-wait.md`.
 - Focus and keyboard on the Create Order screen: `counter-sale-keyboard-focus.md`; on a phone: `counter-sale-phone.md`.
 - A second person of a firm is sold to the firm's account: `erp/erp-firm-second-person.md`; the credit limit: `erp/erp-credit-limit-and-on-account.md`.
 - The buyer's phone on the order, and who does not write to it: `counter-sale-buyer-phone.md`.
