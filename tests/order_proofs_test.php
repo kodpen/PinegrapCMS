@@ -128,6 +128,7 @@ function test_order_proofs_sent_and_answered()
 	pg_assert_same(array('sent', 'sent', array(array(10, 11, 15), array(10, 11, 15))), $run['without a mark'], 'the list and the condition agree');
 	pg_assert_same(array('often', 'ok'), $run['often']);
 	pg_assert_same(array(false, false, 'cancelled'), $run['cancelled']);
+	pg_assert_same(array(1, 0, 0, ''), $run['own statement'], 'a marked product, another, one that is gone; nothing before the upgrade');
 	pg_assert_same(array(true, 'to_send', null), $run['switch turned'], 'on or off, no order there is changes');
 	pg_assert_same(array(null, 'to_send'), $run['copy'], 'the product\'s mark of the day of the copy');
 	pg_assert_same(array(array(), '(1 = 0)', null, 'not_ready', 'not_ready'), $run['before the upgrade']);
@@ -193,16 +194,18 @@ function test_order_proofs_marketplace_import()
 		}, ARRAY_FILTER_USE_BOTH));
 	};
 
-	pg_assert_same(array('mp_order_write'), $calls('pg_order_proof_mark_lines'), 'where the lines are inserted');
+	pg_assert_same(array('mp_order_write'), $calls('pg_order_proof_line_mark_sql'), 'where the lines are inserted');
+	pg_assert_same(array(), $calls('pg_order_proof_mark_lines'), 'no second statement');
 	pg_assert_same(array('mp_import_claimed'), $calls('mp_order_write'), 'an order is written once: a later sync of it applies its status only');
 
 	$claimed = $bodies['mp_import_claimed'];
 	pg_assert_true(strpos($claimed, "=== 'cancelled'") < strpos($claimed, 'mp_order_write('), 'a cancelled package writes no order');
 
 	$write = $bodies['mp_order_write'];
-	$mark = strpos($write, "if (mp_order_stage(\$account, \$package) === 'open') {\n\n\t\tpg_order_proof_mark_lines(\$order_id);");
-	pg_assert_true($mark > strpos($write, 'INSERT INTO order_items'), 'a package already sent is not marked');
-	pg_assert_true($mark < strpos($write, 'mp_order_take_stock('));
+	$insert = substr($write, (int) strpos($write, 'INSERT INTO order_items'), 500);
+
+	pg_assert_contains('$proof_open = (mp_order_stage($account, $package) === \'open\');', $write, 'a package already sent is not marked');
+	pg_assert_contains('($proof_open ? pg_order_proof_line_mark_sql($entry[\'product\'][\'id\']) : \'\')', $insert, 'in the line\'s own statement, so no line is left without it');
 }
 
 function test_order_proofs_go_with_the_order()

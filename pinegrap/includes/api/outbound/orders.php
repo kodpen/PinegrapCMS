@@ -1277,6 +1277,11 @@ function mp_order_write($account, $package, $map_id) {
 
 	}
 
+	// This order never passes the checkout's completion, so each line is
+	// inserted with the proof mark of its product, once: a known package comes
+	// back without this function. One that already left waits for nothing.
+	$proof_open = (mp_order_stage($account, $package) === 'open');
+
 	// The recipient, when the marketplace told us where it goes and this shop
 	// ships at all. order_items.ship_to_id may be 0 and often is; what a
 	// ship_to buys here is the address on the packing slip and the two dates
@@ -1303,7 +1308,7 @@ function mp_order_write($account, $package, $map_id) {
 			ship_to_id   = '" . e((int)$ship_to_id) . "',
 			product_id   = '" . e((int)$entry['product']['id']) . "',
 			product_name = '" . e(mb_substr((string)$entry['product']['name'], 0, 100)) . "',
-			quantity     = '" . e($quantity) . "',
+			quantity     = '" . e($quantity) . "'" . ($proof_open ? pg_order_proof_line_mark_sql($entry['product']['id']) : '') . ",
 			price        = '" . e((int)$line['price']) . "',
 			tax          = '" . e((int)$line['tax']) . "',
 			tax_total    = '" . e($line_tax['tax_total']) . "'" . $line_tax_sql . ",
@@ -1311,15 +1316,6 @@ function mp_order_write($account, $package, $map_id) {
 
 		// A bundle line keeps the contents it was sold with against its row.
 		$matched[$index]['order_item_id'] = (int) mysqli_insert_id(db::$con);
-
-	}
-
-	// This order never passes the checkout's completion, so its lines get the
-	// proof mark of their products here, once: a known package comes back
-	// without this function. One that already left waits for nothing.
-	if (mp_order_stage($account, $package) === 'open') {
-
-		pg_order_proof_mark_lines($order_id);
 
 	}
 

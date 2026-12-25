@@ -302,8 +302,8 @@ function pg_order_proof_line($order_item_id)
 
 /**
  * Marks the lines of an order whose products need a proof now. Called once,
- * as the order completes (pg_order_complete_lines()); nothing else writes the
- * column. A set goes by its own mark, not by its parts'.
+ * as the order completes (pg_order_complete_lines()); only a line inserted into
+ * a complete order brings its mark (pg_order_proof_line_mark_sql()). A set goes by its own mark, not by its parts'.
  *
  * @param int $order_id
  */
@@ -320,6 +320,24 @@ function pg_order_proof_mark_lines($order_id)
             (order_id = ?)" . pg_order_item_active_sql() . "
             AND (product_id IN (SELECT products.id FROM products WHERE products.proof_required = 1))",
         array((int) $order_id));
+}
+
+/**
+ * The same mark as a part of the statement that inserts a line, for an order
+ * that is written complete (the marketplace import): no run cut off between
+ * two statements leaves a line without it.
+ *
+ * @param int $product_id
+ * @return string ", proof_required = ..." for an INSERT ... SET, '' before
+ *                the upgrade
+ */
+function pg_order_proof_line_mark_sql($product_id)
+{
+    if (!pg_order_proofs_ready()) {
+        return '';
+    }
+
+    return ", proof_required = COALESCE((SELECT products.proof_required FROM products WHERE products.id = '" . (int) $product_id . "'), 0)";
 }
 
 /**

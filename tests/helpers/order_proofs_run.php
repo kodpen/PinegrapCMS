@@ -129,6 +129,19 @@ foreach (array(10, 11, 12, 14, 15, 16) as $id) {
 
 $result['marked'] = array($marks(), $line(17, 171), $line(16, 161));
 
+// A line that is inserted with its mark. SQLite has no INSERT ... SET, so the
+// expression alone is read.
+$own = array();
+
+foreach (array(1, 2, 99) as $id) {
+	$own[] = (int) db_value('SELECT ' . str_replace(', proof_required = ', '', pg_order_proof_line_mark_sql($id)));
+}
+
+db::$ready = false;
+$own[] = pg_order_proof_line_mark_sql(1);
+db::$ready = true;
+$result['own statement'] = $own;
+
 $result['nothing sent'] = array($waiting(), $line(10, 101), $line(10, 102));
 
 $first = pg_order_proof_send(101, 1, ' Front ', 7, $now);
