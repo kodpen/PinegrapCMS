@@ -12,6 +12,7 @@
 - account-referral-open-blocks.md: My Account's referral section opened into elements: the values and conditions it stands on, the list account.referrals, the kept link box with Copy
 - account-subscription-credit-open-blocks.md: My Account subscriptions and store credit opened (CB6e2): account.subscriptions with the section's own action forms, account.store_credit and its uses, the points form kept
 - account-tickets-requests-open-blocks.md: My Account tickets and support requests opened into elements: account.tickets, the new list account.requests, separators as their own element so the canvas keeps its spaces
+- account-volunteering-open.md: My Account's volunteering section ("My volunteering") opened into elements: a card a programme, its lists in a list, the forms kept; what a deleted or copied piece does
 - account-widget-forms.md: Designed account widgets: the login region's two states and per-placement ids, account_security's one form per block, links dropped in a grid, comments on a form detail page, one-screen widget kinds.
 - ad-region-interval-default.md: A blank autoplay Interval (stored 0) turns every five seconds on the classic <ad> region and the Ad Region widget alike, through pg_ad_region_interval_seconds() (#13199)
 - ad-region-widget.md: Ad Region widget (ad_region, #1836): the classic <ad> region in the designer; which ads show and in which order, the carousel and its rotation, raw ad markup, edit chips, what is left out.
