@@ -10,8 +10,9 @@
  * what was planned. The note is numbered when it is saved; a form opened and
  * abandoned costs the series nothing.
  *
- * An order whose goods go to several addresses takes a note for each: the
- * screen asks which address (&ship_to_id=) and fills that one.
+ * An order whose goods go to several addresses takes notes for each: the
+ * screen asks which address (&ship_to_id=) and fills that one. An address
+ * whose goods go in parts is filled with the units on no note yet.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -97,13 +98,13 @@ if (!$_POST) {
         $pick = erp_waybill_address_pick($addresses, $ship_to_id);
 
         if ($pick['do'] === 'note') {
-            // One address, one note. The one that exists is where to go.
+            // All of it is on a note. The one that exists is where to go.
             $order_number = (string) db_value("SELECT order_number FROM orders WHERE id = '" . $order_id . "' LIMIT 1");
             $order_number = ($order_number !== '') ? $order_number : (string) $order_id;
             $liveform->remove_form();
             $liveform_document = new liveform('edit_erp_waybill');
 
-            if (!$addresses['several']) {
+            if (count($addresses['rows']) < 2) {
                 $liveform_document->add_notice(lang(array('string' => 'Order #{var:1} already has delivery note {var:2}.', 'vars' => array($order_number, h($pick['waybill']['full_number'])))));
             } elseif ($addresses['missing']) {
                 $liveform_document->add_notice(lang(array('string' => 'This address of order #{var:1} already has delivery note {var:2}.', 'vars' => array($order_number, h($pick['waybill']['full_number'])))));
@@ -158,7 +159,7 @@ if (!$_POST) {
     <div class="card pg-card my-7">
         <div class="card-header bg-reset border-0">
             <h2 class="pg-title-section mb-0">' . lang('Which address is the note for?') . '</h2>
-            <div class="small fg-secondary">' . h(lang(array('string' => 'The goods of order #{var:1} go to {var:2} addresses, and each takes a note of its own. Still without one: {var:3}.', 'vars' => array((string) $order['order_number'], (string) count($addresses['rows']), (string) count($addresses['missing']))))) . '</div>
+            <div class="small fg-secondary">' . h(lang(array('string' => 'The goods of order #{var:1} go to {var:2} addresses, and each takes a note of its own. Addresses with goods on no note yet: {var:3}.', 'vars' => array((string) $order['order_number'], (string) count($addresses['rows']), (string) count($addresses['missing']))))) . '</div>
         </div>
         <div class="list-group list-group-flush">' . erp_waybill_address_choices($addresses, $source_url) . '
         </div>
@@ -240,8 +241,9 @@ if (!$_POST) {
                     ' . erp_waybill_form_aside_cards($liveform, array(
                         'order' => $order,
                         'invoice' => $invoice,
-                        'address' => (($addresses !== null) && $addresses['several']) ? erp_waybill_addresses_name($addresses, $pick['ship_to_id']) : '',
+                        'address' => (($addresses !== null) && (count($addresses['rows']) > 1)) ? erp_waybill_addresses_name($addresses, $pick['ship_to_id']) : '',
                         'address_url' => (($addresses !== null) && (count($addresses['missing']) > 1)) ? $source_url : '',
+                        'units' => $from_order['units'] ?? null,
                     )) . '
                 </div>
             </div>
@@ -299,7 +301,16 @@ if (!$_POST) {
 
     if (!$result['success']) {
         // The box the refusal is about is marked, the message above the form.
-        $liveform->mark_error((string) ($result['field'] ?? '_error'), h($result['error']));
+        $refused = (string) ($result['field'] ?? '_error');
+
+        // A line's box is drawn from the lines, but once marked from its own
+        // name: without its value there it came back empty.
+        if (preg_match('/^lines\[(\d+)\]\[(\w+)\]$/', $refused, $box)) {
+            $line = pg_request_row_values(array_values($read['data']['lines'])[(int) $box[1]] ?? array());
+            $liveform->assign_field_value($refused, (string) ($line[$box[2]] ?? ''));
+        }
+
+        $liveform->mark_error($refused, h($result['error']));
         go($back_url);
     }
 
@@ -309,11 +320,13 @@ if (!$_POST) {
     $liveform_document = new liveform('edit_erp_waybill');
     $liveform_document->add_notice(lang(array('string' => 'Delivery note {var:1} created.', 'vars' => h($result['full_number']))));
 
-    // The order's other addresses still wait for theirs.
+    // The order's other addresses, or the rest of this one, still wait.
     $noted_order_id = (int) $read['data']['order_id'];
     $addresses = ($noted_order_id > 0) ? erp_waybill_addresses_read($noted_order_id) : null;
     if (($addresses !== null) && $addresses['missing']) {
-        $liveform_document->add_notice(h(lang(array('string' => 'Addresses of the order still without a delivery note: {var:1}.', 'vars' => (string) count($addresses['missing']))))
+        $part = (count($addresses['rows']) === 1) ? erp_waybill_addresses_part($addresses['rows'][0]) : '';
+        $liveform_document->add_notice(h(($part !== '') ? lang(array('string' => 'The goods of the order: {var:1}.', 'vars' => $part))
+            : lang(array('string' => 'Addresses of the order with goods on no delivery note yet: {var:1}.', 'vars' => (string) count($addresses['missing']))))
             . ' <a href="add_erp_waybill.php?order_id=' . $noted_order_id . '">' . lang('Write the next one') . '</a>');
     }
 

@@ -8028,7 +8028,7 @@ function api_error_catalogue() {
 		'validation_failed'        => array(422, 'A parameter is missing, the wrong type or out of range. The field is named in the answer.'),
 		'booking_staff'            => array(422, 'The booking cannot be with that staff member: they take no bookings, do not give its service, or the caller may not hand it over. GET /bookings/slots with booking lists who it may go to.'),
 		'limit_reached'            => array(422, 'The assistant job has made as many changes as its flow box allows. Propose nothing more.'),
-		'ship_to_required'         => array(422, 'The goods of the order go to several addresses and each takes a delivery note of its own. Send ship_to_id, one of the shipments of GET /orders/{id}.'),
+		'ship_to_required'         => array(422, 'The goods of the order go to several addresses and each takes delivery notes of its own. Send ship_to_id, one of the shipments of GET /orders/{id}.'),
 		'period_locked'            => array(422, 'The date falls in a period whose books are locked: nothing dated there can be issued, cancelled or paid. Date it after the lock, or have the lock moved in the panel.'),
 		'note_locked'              => array(423, 'The workspace note is behind its owner\'s notes lock, which the API never holds open: read it as title only, and change, delete or read its versions on the notes screen with the PIN.'),
 		'location'                 => array(422, 'location is not one of the site\'s stock locations, or the site keeps no stock per location. Leave it out to use the default.'),

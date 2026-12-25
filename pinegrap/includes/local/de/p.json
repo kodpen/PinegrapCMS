@@ -636,6 +636,8 @@
     "Part service history": "Teilweise Wartungshistorie",
     "Part time": "Teilzeit",
     "Part to take (1 the first, -1 the last)": "Zu nehmender Teil (1 der erste, -1 der letzte)",
+    "Part {var:1} of the order": "Teil {var:1} der Bestellung",
+    "Part {var:1} of the order's goods for this address": "Teil {var:1} der Waren der Bestellung für diese Adresse",
     "Part {var:1} of the payment was not recorded: {var:2}": "Teil {var:1} der Zahlung wurde nicht erfasst: {var:2}",
     "Part {var:1}: amount": "Teil {var:1}: Betrag",
     "Part {var:1}: how it is paid": "Teil {var:1}: Zahlungsart",

@@ -457,7 +457,8 @@ function erp_waybill_form_cards($liveform, $options = array())
  *
  * @param array  $options  order, invoice: as erp_waybill_form_cards() takes them;
  *                         address, address_url: which of the order's several
- *                         addresses the note is for, and where to pick another
+ *                         addresses the note is for, and where to pick another;
+ *                         units: erp_waybill_units_state() of the address, or null
  * @param string $kind     alert: a row of the Delivery Note card; card: a
  *                         card of its own for a status column
  * @return string  HTML, empty for a note written by hand
@@ -476,6 +477,16 @@ function erp_waybill_form_source($options, $kind = 'alert')
         if ((string) ($options['address'] ?? '') !== '') {
             $text .= ' ' . h(lang(array('string' => 'This note is for the address of {var:1} only.', 'vars' => (string) $options['address'])))
                 . (((string) ($options['address_url'] ?? '') !== '') ? ' <a href="' . h($options['address_url']) . '">' . lang('Choose another address') . '</a>' : '');
+        }
+
+        // Goods that go in parts: why the lines hold fewer than was ordered.
+        $units = $options['units'] ?? null;
+
+        if (is_array($units) && $units['numbers']) {
+            $text .= ' ' . h(lang(array('string' => 'On delivery note {var:1}: {var:2} of {var:3}. This one takes from the rest.',
+                'vars' => array(implode(', ', $units['numbers']), erp_quantity_text($units['noted']), erp_quantity_text($units['total'])))));
+        } elseif (is_array($units) && ($units['offered'] < $units['left'])) {
+            $text .= ' ' . h(lang(array('string' => 'Recorded as sent: {var:1} of {var:2}. The note lists those.', 'vars' => array(erp_quantity_text($units['offered']), erp_quantity_text($units['left'])))));
         }
     } elseif ($invoice !== null) {
         $icon = 'bi-receipt';

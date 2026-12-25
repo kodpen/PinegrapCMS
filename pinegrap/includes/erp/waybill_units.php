@@ -255,7 +255,7 @@ function erp_waybill_units_refusal(array $state, array $lines, array $rows = arr
 
         if ($asked[$key] > $left) {
             return array('code' => 'too_many', 'field' => $field, 'error' => lang(array(
-                'string' => 'Line {var:1}: {var:2} of {var:3} can still go on a delivery note, not {var:4}. Ordered: {var:5}, refunded before it was sent: {var:6}, on delivery notes already: {var:7}.',
+                'string' => 'Line {var:1}: at most {var:2} of {var:3}, not {var:4}. Ordered {var:5}, refunded unsent {var:6}, on delivery notes {var:7}.',
                 'vars' => array((string) ($row + 1), erp_quantity_text($left), (string) $line['description'], erp_quantity_text(($quantity === (float) $line['quantity']) ? $asked[$key] : $line['quantity']),
                     erp_quantity_text($good['ordered']), erp_quantity_text($good['refunded']), erp_quantity_text($good['noted'])),
             )));
@@ -275,7 +275,7 @@ function erp_waybill_units_refusal(array $state, array $lines, array $rows = arr
 function erp_waybill_units_none_text(array $state)
 {
     return $state['numbers']
-        ? lang(array('string' => 'All the goods of this address are on a delivery note already: {var:1}. Cancel it first to write another.', 'vars' => implode(', ', $state['numbers'])))
+        ? lang(array('string' => 'All the goods of this address are on delivery notes already: {var:1}. Cancel one first to write another.', 'vars' => implode(', ', $state['numbers'])))
         : lang('Everything ordered for this address was refunded before it was sent, so there is nothing to write a delivery note for.');
 }
 
@@ -288,4 +288,136 @@ function erp_waybill_units_none_text(array $state)
 function erp_waybill_units_text(array $state)
 {
     return lang(array('string' => '{var:1} of {var:2} on a note', 'vars' => array(erp_quantity_text($state['noted']), erp_quantity_text($state['total']))));
+}
+
+/**
+ * The open notes of one address. Pure.
+ *
+ * @param array $waybills    erp_waybills_for_order() rows
+ * @param int   $ship_to_id  ship_tos.id, above 0
+ * @return array
+ */
+function erp_waybill_address_notes(array $waybills, $ship_to_id)
+{
+    return array_values(array_filter($waybills, function ($waybill) use ($ship_to_id) {
+        return ((int) $ship_to_id > 0) && ((int) ($waybill['ship_to_id'] ?? 0) === (int) $ship_to_id);
+    }));
+}
+
+/**
+ * Delivery notes with their lines, in one query.
+ *
+ * @param array $waybills  rows with id
+ * @return array  the rows, each with lines
+ */
+function erp_waybill_units_notes(array $waybills)
+{
+    if (!$waybills) {
+        return array();
+    }
+
+    $lines = array();
+
+    foreach ((array) db_items("SELECT waybill_id, product_id, description, quantity, unit_code FROM erp_waybill_items
+        WHERE waybill_id IN (" . implode(', ', array_map('intval', array_column($waybills, 'id'))) . ") ORDER BY waybill_id ASC, line_no ASC, id ASC") as $line) {
+        $lines[(int) $line['waybill_id']][] = $line;
+    }
+
+    foreach ($waybills as $i => $waybill) {
+        $waybills[$i]['lines'] = $lines[(int) $waybill['id']] ?? array();
+    }
+
+    return $waybills;
+}
+
+/**
+ * pg_orders_units_to_send() of the orders whose goods can go in parts. A
+ * counter sale was handed over as it was paid: it is left out, and takes one
+ * note.
+ *
+ * @param array $order_ids
+ * @return array  order id => pg_units_to_send()
+ */
+function erp_waybill_units_of_orders(array $order_ids)
+{
+    $order_ids = array_filter(array_map('intval', $order_ids));
+
+    if (!$order_ids) {
+        return array();
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/units_to_send.php');
+
+    return pg_orders_units_to_send(array_map('intval', (array) db_values("SELECT id FROM orders WHERE id IN (" . implode(', ', $order_ids) . ") AND type <> 'local'")));
+}
+
+/**
+ * Which part of its address's goods each note prints: 1, 2, ... in the order
+ * they were issued, 0 for the only one, since nobody knows then whether
+ * another follows. Pure.
+ *
+ * @param array $waybills    erp_waybills_for_order() rows
+ * @param int   $ship_to_id
+ * @return array  note id => part
+ */
+function erp_waybill_parts(array $waybills, $ship_to_id)
+{
+    $ids = array_map('intval', array_column(erp_waybill_address_notes($waybills, $ship_to_id), 'id'));
+
+    return $ids ? array_combine($ids, (count($ids) > 1) ? range(1, count($ids)) : array(0)) : array();
+}
+
+/**
+ * "Part 2 of the order" on a note whose address has more than one, '' on any
+ * other.
+ *
+ * @param array $waybill  erp_waybill() row
+ * @return string  plain text
+ */
+function erp_waybill_part_text(array $waybill)
+{
+    $order_id = (int) $waybill['order_id'];
+    $ship_to_id = (int) ($waybill['ship_to_id'] ?? 0);
+
+    if (($order_id <= 0) || ($ship_to_id <= 0) || ((string) $waybill['status'] === 'cancelled')) {
+        return '';
+    }
+
+    $part = erp_waybill_parts(erp_waybills_for_order($order_id), $ship_to_id)[(int) $waybill['id']] ?? 0;
+
+    if ($part === 0) {
+        return '';
+    }
+
+    // The recipient of one of several addresses waits for their own parts.
+    $addresses = (int) db_value("SELECT COUNT(DISTINCT ship_to_id) FROM order_items WHERE order_id = '" . $order_id . "' AND ship_to_id > 0 AND saved_for_later = 0");
+
+    return ($addresses > 1)
+        ? lang(array('string' => 'Part {var:1} of the order\'s goods for this address', 'vars' => (string) $part))
+        : lang(array('string' => 'Part {var:1} of the order', 'vars' => (string) $part));
+}
+
+/**
+ * Draws again the kept PDFs of an address's notes whose part changed: the
+ * first one once a second is written, those left once one is cancelled. A
+ * template that prints no part keeps its copies.
+ *
+ * @param int   $order_id
+ * @param int   $ship_to_id
+ * @param array $before  erp_waybills_for_order() rows before the change
+ * @return void
+ */
+function erp_waybill_parts_redraw($order_id, $ship_to_id, array $before)
+{
+    $before = erp_waybill_parts($before, $ship_to_id);
+
+    if (!$before || !function_exists('erp_archive_replace_waybill') || (strpos(erp_waybill_template(), 'waybill.part') === false)) {
+        return;
+    }
+
+    foreach (erp_waybill_parts(erp_waybills_for_order($order_id), $ship_to_id) as $waybill_id => $part) {
+        if (isset($before[$waybill_id]) && ($before[$waybill_id] !== $part)) {
+            erp_archive_replace_waybill($waybill_id);
+        }
+    }
 }
