@@ -62,7 +62,7 @@ function pg_event_tickets_page_throttled()
  *
  * @param mixed $order_id ?o=
  * @param mixed $token    ?t=
- * @return array|null id, order_number, order_date, status, billing_first_name, billing_last_name
+ * @return array|null id, order_number, order_date, status, billing_first_name, billing_last_name, billing_country
  */
 function pg_event_tickets_page_find($order_id, $token)
 {
@@ -81,7 +81,7 @@ function pg_event_tickets_page_find($order_id, $token)
     }
 
     $order = db_item(
-        "SELECT id, order_number, order_date, status, billing_first_name, billing_last_name
+        "SELECT id, order_number, order_date, status, billing_first_name, billing_last_name, billing_country
         FROM orders
         WHERE (id = '" . (int) $order_id . "')
             AND EXISTS (SELECT 1 FROM event_tickets WHERE event_tickets.order_id = orders.id)");

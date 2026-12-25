@@ -330,6 +330,23 @@ function test_event_tickets_page_names_the_child_and_not_the_parent_who_filled_t
 	pg_assert_same('Mary Jones', pg_event_ticket_guest_name(_event_tickets_page_answers(array('parent_name' => 'Mary Jones', 'diet' => 'None'))));
 }
 
+function test_event_tickets_page_reads_from_the_order_all_it_writes()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets_page.php');
+	$views = substr($source, strpos($source, 'function pg_event_tickets_page_views('));
+
+	pg_assert_same(1, preg_match('/"SELECT ([a-z_, ]+)\s+FROM orders/', $source, $select), 'the order\'s own read');
+	$columns = explode(', ', trim($select[1]));
+
+	// The buyer's name is written in the order of their country.
+	preg_match_all('/\$order\[\'([a-z_]+)\'\]/', $views, $read);
+	pg_assert_true(in_array('billing_country', $read[1], true));
+
+	foreach (array_unique($read[1]) as $column) {
+		pg_assert_true(in_array($column, $columns, true), $column);
+	}
+}
+
 function test_event_tickets_page_void_says_why()
 {
 	$key = event_tickets_page_test_key();
