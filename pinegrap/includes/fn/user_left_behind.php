@@ -29,11 +29,31 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_shown_records.php');
 
 /**
+ * The bulk campaigns that wait for their hour and were scheduled by an
+ * account (pg_email_campaign_scheduler_id()): the job holds them then when
+ * the account is gone or disabled. Pure.
+ *
+ * @param string $table email_campaigns or sms_campaigns
+ * @param string $last  its column of who saved it last
+ * @param string $maker its column of who made it
+ * @param int    $user_id
+ * @return string SQL
+ */
+function pg_user_scheduled_campaigns_sql($table, $last, $maker, $user_id)
+{
+    $id = "'" . (int) $user_id . "'";
+
+    return 'SELECT COUNT(*) FROM ' . $table . " WHERE status = 'ready'" . (($table === 'email_campaigns') ? " AND type = 'manual'" : '')
+        . ' AND (' . $last . ' = ' . $id . ' OR (' . $last . ' = 0 AND ' . $maker . ' = ' . $id . '))';
+}
+
+/**
  * Counts what hangs on an account, by kind; a kind whose table is not there
  * counts nothing.
  *
  * @param int $user_id
- * @return int[] bookings, visits, flows, waiting, tasks, keys, notes, tables
+ * @return int[] bookings, visits, flows, waiting, campaigns, tasks, keys,
+ *               notes, tables
  */
 function pg_user_left_behind($user_id)
 {
@@ -59,6 +79,9 @@ function pg_user_left_behind($user_id)
     foreach ($queries as $kind => $query) {
         $counts[$kind] = pg_schema_has($query[0], $query[1]) ? (int) db_value($query[2]) : 0;
     }
+
+    $counts['campaigns'] = (int) db_value(pg_user_scheduled_campaigns_sql('email_campaigns', 'last_modified_user_id', 'created_user_id', $id))
+        + (pg_schema_has('sms_campaigns', 'updated_by') ? (int) db_value(pg_user_scheduled_campaigns_sql('sms_campaigns', 'updated_by', 'created_by', $id)) : 0);
 
     return $counts;
 }
@@ -96,6 +119,7 @@ function pg_user_left_behind_text($counts)
         'visits'  => 'customer visits ahead that lose this person: {var:1}',
         'flows'   => 'running flows that stop: {var:1}',
         'waiting' => 'scheduled messages and actions that will not run: {var:1}',
+        'campaigns' => 'scheduled campaigns that are put on hold: {var:1}',
         'tasks'   => 'open tasks given to the account: {var:1}',
         'keys'    => 'application keys that stop working: {var:1}',
         'notes'   => 'notes nobody else can open: {var:1}',
@@ -501,7 +525,8 @@ function pg_user_delete_selected_question($editor, array $user_ids)
 
 /**
  * What a disabled account leaves, a sentence each: its flows, its scheduled
- * messages and its applications wait until it is enabled again, its bookings
+ * messages and its applications wait until it is enabled again, its scheduled
+ * campaigns are put on hold when their hour comes meanwhile, its bookings
  * and customer visits ahead stay; tasks, notes and tables stay as they are and are not named.
  * The question before the save and the notice after it say the same. Plain
  * text. Pure.
@@ -527,6 +552,10 @@ function pg_user_disabled_sentences(array $counts)
 
     if ($parts) {
         $told[] = lang(array('string' => 'What stops while it is disabled: {var:1}. They go on when it is enabled again.', 'vars' => implode('; ', $parts)));
+    }
+
+    if ((int) ($counts['campaigns'] ?? 0) > 0) {
+        $told[] = lang(array('string' => 'Scheduled campaigns that are put on hold at their hour if the account is still disabled then: {var:1}.', 'vars' => pg_format_number((int) $counts['campaigns'], 0)));
     }
 
     if ((int) ($counts['bookings'] ?? 0) > 0) {
