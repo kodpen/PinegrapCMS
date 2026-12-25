@@ -10,7 +10,7 @@ description: Bug hunt of the daily digest's sheet with data in every row (2026-1
 - "Visits yesterday: 100, 300% above the average" on a site two weeks old: the weeks before its first figure counted as zeros. Visits and orders now need figures over all four weeks.
 - A flow run was read by its start, so one that waited five days and failed today was not told of, and 100 runs of one flow hid the others. Read by its end (`finished_since` of `ws_flow_runs_across()`), up to `WS_DIGEST_SHEET_RUN_PAGES` pages, then "or more".
 - Payment waited for: the condition was a copy without the gift cards' unpaid part and with orders of nothing. Now `pg_order_list_quick_sql('awaiting_payment')`, the orders list's filter.
-- "Paid and not shipped" named orders not paid yet, which stood under payment waited for too, and counted a late transfer from the order's day. It waits from the later of order and payment; an unpaid cash on delivery order reads "To be paid on delivery and not shipped" and has no payment row before it ships.
+- "Paid and not shipped" named orders not paid yet, which stood under payment waited for too, and counted a late transfer from the order's day. It waits from the later of order and payment; an unpaid cash on delivery order reads "To be paid on delivery and not shipped", one on the ERP account "Put on the customer's account and not shipped"; neither has a payment row before it ships.
 - Mail in an archived channel or of a removed mailbox (`Mailbox ""`) stood there every day, though nobody can answer it.
 - An approval's title from a private channel went to everybody who reads the digest: `ws_digest_sheet_title_shown()`.
 - Mailboxes, flows and forms had no limit, and a line break in a product's name began a row of its own.

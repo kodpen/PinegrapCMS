@@ -1270,17 +1270,34 @@ function pg_order_list_quick_value($value)
 }
 
 /**
+ * The condition that an order was placed on the customer's ERP account ("Put
+ * it on my account" at the checkout). It asks how this order was placed, not
+ * whether its customer has an account: their order by bank transfer is none.
+ *
+ * @param bool $known orders.erp_on_account exists (before 2026.4.10 no order
+ *                    is on the account)
+ * @return string
+ */
+function pg_order_on_account_sql($known)
+{
+    return $known ? '(orders.erp_on_account = 1)' : '(0 = 1)';
+}
+
+/**
  * The condition that an order's payment has not arrived and the shop's work
  * waits for it: orders.paid_at still 0, except on an order with nothing to
  * pay (total 0: free, discounted or covered by gift cards), whose paid_at is
  * never set, on a cash-on-delivery order (pg_order_is_cod_sql()), which is
- * paid at the door, and on a bank transfer order from before the store
- * recorded payments (pg_transfer_payment_unknown_sql()). The one rule behind
+ * paid at the door, on an order put on the customer's ERP account
+ * (pg_order_on_account_sql()), which the account pays by its due date, and on
+ * a bank transfer order from before the store recorded payments (pg_transfer_payment_unknown_sql()). The one rule behind
  * the Operations Desk's To ship lane, the pick waves, Pack and the orders
  * list's To ship; each adds which payment methods it asks about.
  *
  * @param bool $cod_on           pg_cod_event_on()
- * @param bool $on_account_known orders.erp_on_account exists
+ * @param bool $on_account_known orders.erp_on_account exists; false with
+ *                               $cod_on false asks whether the order is unpaid,
+ *                               whoever waits for it
  * @return string conditions joined by AND, to stand inside parentheses
  */
 function pg_order_payment_waits_sql($cod_on, $on_account_known)
@@ -1288,6 +1305,7 @@ function pg_order_payment_waits_sql($cod_on, $on_account_known)
     $unknown = pg_transfer_payment_unknown_sql();
 
     return "(orders.paid_at = 0) AND (orders.total > 0)" . ($cod_on ? ' AND NOT ' . pg_order_is_cod_sql(true, $on_account_known) : '')
+        . ($on_account_known ? ' AND NOT ' . pg_order_on_account_sql(true) : '')
         . (($unknown !== '') ? ' AND NOT ' . $unknown : '');
 }
 
@@ -1310,8 +1328,9 @@ function pg_order_payment_waits_sql($cod_on, $on_account_known)
  * under Shipped, and the code 'returned', which no quick filter offers, keeps
  * the orders whose pill reads Returned to sender.
  *
- * An unpaid cash-on-delivery order is both awaiting payment, as its badge
- * says, and to ship (pg_order_payment_waits_sql()).
+ * An unpaid cash-on-delivery order, and one put on the ERP account, is both
+ * awaiting payment, as its badge says, and to ship
+ * (pg_order_payment_waits_sql()).
  *
  * An address with only advance orders, whose products are not out yet, is not
  * to ship: the pick waves and the automatic label leave it out by the same
