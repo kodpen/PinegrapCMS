@@ -1807,7 +1807,7 @@ function api_calendar_reservation_present($row, $with_customer) {
 		$customer = array(
 			'contact_id' => ((int)$row['contact_id'] > 0) ? (int)$row['contact_id'] : null,
 			'name'       => trim((string)$row['billing_first_name'] . ' ' . (string)$row['billing_last_name']),
-			'email'      => (string)$row['billing_email_address']
+			'email'      => pg_privacy_shown_address($row['billing_email_address'], 'api')
 		);
 
 	}
@@ -1845,7 +1845,7 @@ function api_calendar_reservation_customer_schema() {
 	return array(
 		'contact_id' => 'integer?',
 		'name'       => 'string',
-		'email'      => 'string'
+		'email'      => 'string?'
 	);
 
 }

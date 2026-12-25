@@ -56,6 +56,8 @@ $currency = 'USD';
 $amount = 123450;
 $notice = array('amount' => 234500, 'detail' => '2027-05-04 vat_confirmed');
 
+function pg_privacy_is_person_token($token) { return false; }
+function pg_privacy_shown_address($email, $as = '') { return (string) $email; }
 function e($text) { return addslashes((string) $text); }
 function h($text) { return htmlspecialchars((string) $text, ENT_QUOTES); }
 function pg_schema_has($table, $column) { return true; }
