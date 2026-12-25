@@ -1484,7 +1484,8 @@ function ws_agent_brief($agent, $row, $scopes)
         }
 
         // Tagged outside a message (a shared note, a table cell, a task).
-        $item = ws_item_of($row);
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/request_place.php');
+        $item = ws_request_item_open(ws_item_of($row), $asker);
 
         // Several messages that waited are given with their items below.
         if ($item && empty($waited)) {
