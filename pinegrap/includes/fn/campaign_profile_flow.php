@@ -108,8 +108,8 @@ function pg_profile_flow_item_fires($profile)
 /**
  * The Wait box a profile's delay and send time become: none for "at once,
  * any time", a wait of its length moved on to its send time, or for a
- * calendar event a wait until the event's start less the length; else why no
- * Wait box can carry it. Pure.
+ * calendar event a wait until the event's start less the length, or its start
+ * or end and the length after it; else why no Wait box can carry it. Pure.
  *
  * @param array $profile   schedule_length, schedule_unit, schedule_time,
  *                         schedule_period, schedule_base
@@ -130,18 +130,12 @@ function pg_profile_flow_wait($profile, $max)
         return array('ok' => false, 'config' => null, 'minutes' => 0, 'reason' => $reason);
     };
 
-    if (($profile['schedule_base'] ?? '') === 'calendar_event_end_time') {
-        if ($before || ($length > 0)) {
-            return $refuse(array('string' => 'It waits a time after the calendar event\'s end, which no Wait box counts from.'));
-        }
+    $moments = array('calendar_event_start_time' => 'start_at', 'calendar_event_end_time' => 'end_at');
+    $moment = $moments[(string) ($profile['schedule_base'] ?? '')] ?? '';
 
-        return array('ok' => true, 'minutes' => 0, 'reason' => '', 'config' => array('mode' => 'until', 'at' => '{{trigger.end_at}}',
-            'amount' => 0, 'unit' => $unit, 'time' => $time, 'passed' => 'end'));
-    }
-
-    if (($profile['schedule_base'] ?? '') === 'calendar_event_start_time') {
-        if (!$before && ($length > 0)) {
-            return $refuse(array('string' => 'It waits a time after the calendar event\'s start, which no Wait box counts from.'));
+    if ($moment !== '') {
+        if ($before && ($moment === 'end_at')) {
+            return $refuse(array('string' => 'It counts back from the calendar event\'s end, which a campaign profile may not.'));
         }
 
         // The Wait box moves a moment on to its time of day, never back: a
@@ -152,12 +146,14 @@ function pg_profile_flow_wait($profile, $max)
             return $refuse(array('string' => 'It sends at a time of day before the calendar event\'s start, which a Wait box would move to later.'));
         }
 
-        // The Wait box keeps the time before its date within the same limit.
+        // The Wait box keeps the time before or after its date within the
+        // same limit.
         if ($minutes > (int) $max) {
             return $refuse(array('string' => 'It waits longer than a flow\'s Wait box may.'));
         }
 
-        return array('ok' => true, 'minutes' => 0, 'reason' => '', 'config' => array('mode' => 'until', 'at' => '{{trigger.start_at}}',
+        return array('ok' => true, 'minutes' => 0, 'reason' => '', 'config' => array('mode' => 'until',
+            'side' => (!$before && ($length > 0)) ? 'after' : 'before', 'at' => '{{trigger.' . $moment . '}}',
             'amount' => $length, 'unit' => $unit, 'time' => $time, 'passed' => 'end'));
     }
 
@@ -181,7 +177,7 @@ function pg_profile_flow_wait($profile, $max)
     }
 
     return array('ok' => true, 'minutes' => $minutes + (($time !== '') ? 1440 : 0), 'reason' => '',
-        'config' => array('mode' => 'for', 'at' => '', 'amount' => $length, 'unit' => $unit, 'time' => $time, 'passed' => 'go'));
+        'config' => array('mode' => 'for', 'side' => 'before', 'at' => '', 'amount' => $length, 'unit' => $unit, 'time' => $time, 'passed' => 'go'));
 }
 
 /**
@@ -534,7 +530,7 @@ function pg_profile_flow_convert($profiles, $facts)
             $id = $place[0];
             $wait = pg_profile_flow_wait($profiles[$id], $limits['delay_max']);
             $until = $wait['ok'] && is_array($wait['config']) && ($wait['config']['mode'] === 'until');
-            // A wait until the event's start holds a run as long as its
+            // A wait counted from the event holds a run as long as its
             // reservations were ahead of the send time, read from its last
             // 30 days' campaigns.
             $held[$id] = (($place[1] > 0) ? $held[$place[1]] : 0) + ($until ? (int) ($facts['stats'][$id]['ahead'] ?? 0) : $wait['minutes']);
@@ -632,11 +628,16 @@ function pg_profile_flow_box_line($node, $events = array())
 
         case 'delay':
             $length = pg_profile_flow_length_text($config['amount'], $config['unit']);
-            $line = (($config['mode'] === 'until') && ((int) $config['amount'] === 0))
-                ? lang(array('string' => 'Wait until {var:1}; if it has passed, end the run', 'vars' => $config['at']))
-                : (($config['mode'] === 'until')
-                ? lang(array('string' => 'Wait until {var:1} less {var:2}; if it has passed, end the run', 'vars' => array($config['at'], $length)))
-                : lang(array('string' => 'Wait {var:1}', 'vars' => $length)));
+
+            if ($config['mode'] !== 'until') {
+                $line = lang(array('string' => 'Wait {var:1}', 'vars' => $length));
+            } elseif ((int) $config['amount'] === 0) {
+                $line = lang(array('string' => 'Wait until {var:1}; if it has passed, end the run', 'vars' => $config['at']));
+            } elseif (($config['side'] ?? '') === 'after') {
+                $line = lang(array('string' => 'Wait until {var:1} plus {var:2}; if it has passed, end the run', 'vars' => array($config['at'], $length)));
+            } else {
+                $line = lang(array('string' => 'Wait until {var:1} less {var:2}; if it has passed, end the run', 'vars' => array($config['at'], $length)));
+            }
 
             return $line . (($config['time'] !== '') ? ' · ' . lang(array('string' => 'then at {var:1}', 'vars' => $config['time'])) : '');
 

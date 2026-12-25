@@ -32,7 +32,7 @@ module: privacy_own_forms
 - A record whose account was taken off it has 0 as well (`core/record-leaves-its-account-whole.md`).
 
 ## Is a new submission tied to the sender?
-- To their contact, when the account has one: `custom_form.php` writes `forms.contact_id` for a form without contact fields too, and did before. Without a contact nothing in the row says "site" without a new column, so the account decides.
+- One staff type in: to the customer they confirm (`ui/submission-for-the-customer.md`). From the site, to the sender's contact, when the account has one: `custom_form.php` writes `forms.contact_id` for a form without contact fields too, and did before. Without a contact nothing in the row says "site" without a new column, so the account decides.
 
 Tests: `tests/privacy_own_forms_test.php`
 

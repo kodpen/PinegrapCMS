@@ -500,7 +500,7 @@ $file_link = function ($field, $sample) use ($link, $span, $bind) {
     return array(
         $span($sample, 'pg-field-value d-none', lang('Value'), $bind($field)),
         $link($sample, '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
-            '_bindings' => array('href' => $field, 'text' => $field))),
+            '_bindings' => array('href' => $field, 'text' => $field . '__file_name'))),
     );
 };
 
@@ -673,6 +673,7 @@ $mail_tradein = function () use ($mail_box, $mail_line, $span, $bind, $sample_ol
         $mail_line(lang('Storage'), array($span($storage_sizes['128'], '', lang('Storage'), $bind('old_storage')))),
         $mail_line(lang('Phone condition'), array($span($conditions[1][1], '', lang('Phone condition'), $bind('condition')))),
         $mail_line(lang('New Orbit'), array($span($sample_model, '', lang('New Orbit'), $bind('new_model')))),
+        $mail_line(lang('Photos of the phone'), array($span('phone-front.jpg', '', lang('Value'), $bind('photos__file_name')))),
     ), lang('Trade-in'));
 };
 $mail_support = function () use ($mail_box, $mail_line, $span, $bind, $support_topics, $sample_model) {
@@ -680,6 +681,7 @@ $mail_support = function () use ($mail_box, $mail_line, $span, $bind, $support_t
         $mail_line(lang('What it is about'), array($span($support_topics[1], '', lang('Topic'), $bind('issue')))),
         $mail_line(lang('Phone model'), array($span($sample_model, '', lang('Phone model'), $bind('model')))),
         $mail_line(lang('Order number'), array($span('10042', '', lang('Order number'), $bind('phone_order')))),
+        $mail_line(lang('Receipt or photo'), array($span('receipt.pdf', '', lang('Value'), $bind('documents__file_name')))),
     ), lang('Support Request'));
 };
 $sample_tradein_note = lang('The battery lasts about half a day; there is a small chip on the bottom corner. Box and cable included.');
@@ -782,6 +784,8 @@ $request_widgets = array(
                             $detail(lang('New Orbit'), '', lang('New Orbit'), $bound($sample_model, 'new_model')),
                             $detail(lang('Customer'), '', lang('Customer'), $person_name(), true),
                             $detail(lang('Photos of the phone'), 'text-break', lang('Photos'), $file_link('photos', 'phone-front.jpg'), true),
+                            $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                            $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                             $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
                         )),
                     )),
@@ -844,6 +848,8 @@ $request_widgets = array(
                             $detail(lang('Order number'), '', lang('Order number'), $bound('10042', 'phone_order')),
                             $detail(lang('Customer'), '', lang('Customer'), $person_name(), true),
                             $detail(lang('Receipt or photo'), 'text-break', lang('Documents'), $file_link('documents', 'receipt.pdf'), true),
+                            $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                            $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                             $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
                         )),
                     )),

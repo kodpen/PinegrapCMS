@@ -1224,6 +1224,11 @@ function mp_order_write($account, $package, $map_id) {
 		charged_currency = '" . e($charged['currency']) . "',
 		charged_rate    = '" . e($charged['rate']) . "',";
 
+	// The marketplace showed its own terms; the store's documents were not
+	// shown to this buyer.
+	$legal_sql = pg_schema_has('orders', 'legal_acceptance') ? "
+		legal_acceptance = '" . e(pg_order_no_document_shown_json(time())) . "'," : '';
+
 	// A marketplace order is a sale to a customer, so it is typed as one and
 	// shows up in the order list beside the web orders rather than behind a
 	// filter nobody changed.
@@ -1249,7 +1254,7 @@ function mp_order_write($account, $package, $map_id) {
 		shipping        = '" . e((int)$shipping) . "',
 		surcharge       = 0,
 		total           = '" . e((int)$total) . "',
-		currency_code   = '" . e(mb_substr((string)$package['currency'], 0, 3)) . "'," . $charged_sql . "
+		currency_code   = '" . e(mb_substr((string)$package['currency'], 0, 3)) . "'," . $charged_sql . $legal_sql . "
 		transaction_id  = '" . e(mb_substr((string)$package['remote_order_id'], 0, 50)) . "',
 		billing_first_name   = '" . e(mb_substr((string)$customer['first_name'], 0, 50)) . "',
 		billing_last_name    = '" . e(mb_substr((string)$customer['last_name'], 0, 50)) . "',

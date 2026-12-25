@@ -470,13 +470,15 @@ $mail_new_account = function () use ($el, $span, $link, $bind, $show_when, $mail
     ), array_merge($mail_style('border-top:1px solid #bfdbfe;padding-top:16px'), $show_when('has_new_account')));
 };
 // The promoter's lines of the staff e-mail.
-$mail_promoter = function () use ($mail_box, $mail_line, $span, $bind, $promoter_name, $sample_details) {
+$mail_promoter = function () use ($mail_box, $mail_line, $span, $bind, $promoter_name, $sample_details, $contact_choices) {
     return $mail_box(array(
         $mail_line(lang('Promoter'), $promoter_name()),
         $mail_line(lang('Organisation'), array($span(lang('Harbour Events'), '', lang('Organisation'), $bind('organisation')))),
         $mail_line(lang('Email'), array($span('jane.cooper@example.com', '', lang('Email'), $bind('email')))),
         $mail_line(lang('Phone'), array($span('+90 555 000 00 00', '', lang('Phone'), $bind('phone')))),
+        $mail_line(lang('Best way to reach you'), array($span($contact_choices[0][1], '', lang('Best way to reach you'), $bind('contact_by')))),
         $mail_line(lang('About the event'), array($span($sample_details, '', lang('About the event'), $bind('details')))),
+        $mail_line(lang('Attachment'), array($span('event-plan.pdf', '', lang('Value'), $bind('attachment__file_name')))),
     ), lang('Promoter'));
 };
 // The form detail settings of an e-mail page's widget (any reader: the
@@ -668,6 +670,14 @@ $press_widgets = array(
                                         $detail(lang('Fee'), '', lang('Fee'), $bound($fee_choices[1], 'fee')),
                                         $detail(lang('Promoter'), '', lang('Promoter'), $promoter_name(), true),
                                         $detail(lang('Organisation'), '', lang('Organisation'), $bound(lang('Harbour Events'), 'organisation')),
+                                        $detail(lang('Best way to reach you'), '', lang('Contact by'), $bound($contact_choices[0][1], 'contact_by')),
+                                        $detail(lang('Attachment'), 'text-break', lang('Attachment'), array(
+                                            $span('event-plan.pdf', 'pg-field-value d-none', lang('Value'), $bind('attachment')),
+                                            $link('event-plan.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
+                                                '_bindings' => array('href' => 'attachment', 'text' => 'attachment__file_name'))),
+                                        ), true),
+                                        $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                                        $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                                         $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
                                     )),
                                 )),

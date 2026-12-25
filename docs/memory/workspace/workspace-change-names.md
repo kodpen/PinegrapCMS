@@ -10,7 +10,7 @@ description: What a change card and its decision call their record: a booking's 
 
 ## How is a record without a tag named in the decision?
 - By the name the change gives it, else the one it held (`ws_change_name_after()`), else `ws_assist_up_record_label()`, else kind and number ("Gift Card #4"). The person's own status and quiet hours have no number. Before, a change that left the name as it was read "“” (Tax Zone) was changed" (#17548).
-- A note, a group of notes, a table's row, a flow and a message's file open to some people only: named in the person's own talk (a file also in its message's channel), by kind and number in any other channel (`ws_change_decision_named()`).
+- Which kind is named where: the lists of `ws_change_decision_kinds()` (`workspace-channel-told-changes.md`), asked by `ws_change_decision_named()`; where it is not named, by kind and number, an e-mail conversation by its kind.
 - A decision that names its record by kind and number lists which fields changed and no value, before or after (`ws_change_decision_changed()`); a name the change gives is a value too. A new or a deleted one gives its kind and number, nothing of its content.
 - An undo names its record as the decision does (`ws_change_undo_name()`): a tag stays a tag; one taken away goes by name and number, or by kind and number where the decision may not name it or the kind is private; a submitted form taken away is always "Form #12".
 

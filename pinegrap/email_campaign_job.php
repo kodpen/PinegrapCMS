@@ -117,6 +117,10 @@ pg_calendar_event_messages_cancel_gone($email_campaign_job_log_user);
 pg_calendar_event_messages_cancel_unreserved($email_campaign_job_log_user);
 pg_email_campaigns_close_begun(time(), $email_campaign_job_log_user);
 
+// A review request whose customer reviewed everything while it waited is
+// cancelled; the present text below lists only what is left of the others.
+pg_review_requests_close_reviewed((int) $number_of_emails);
+
 // The automatic campaigns this run is about to send say what their profile
 // says now, not what it said when the person signed up or ordered.
 pg_campaign_present_refresh_due((int) $number_of_emails);

@@ -672,9 +672,10 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         $output_answered_filter .= '<a class="pg-button pg-button-quiet pg-button-sm active" role="button" aria-pressed="true" title="' . h(lang('Show every date in the range again')) . '" href="view_submitted_forms.php?recent=0' . h($summary_query) . '"><i class="bi bi-clock-history" aria-hidden="true"></i>' . h($recent_labels[$recent]) . '<i class="bi bi-x" aria-hidden="true"></i></a>';
     }
 
-    // Two filters only a link sets, each a chip that takes it off: the words
-    // a link searched the list for ('query'), and the dates read by when a
-    // form was submitted ('date_type'), not by its last change. They stand on
+    // Three filters only a link sets, each a chip that takes it off: the words
+    // a link searched the list for ('query'), the dates read by when a form
+    // was submitted ('date_type'), not by its last change, and what visitors
+    // sent ('sender', pg_form_visitor_sql()). They stand on
     // a line of their own: on a phone the toolbar's filters are a row that
     // scrolls sideways, where a chip is out of sight.
     $link_search = pg_submitted_form_list_value($list_state, 'query');
@@ -684,6 +685,11 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     if ($date_type_column === 'submitted_timestamp') {
         $output_link_filters .= pg_list_link_chip('calendar-check', lang('By submission date'),
             lang('Filter the dates by the last change again'), 'view_submitted_forms.php?date_type=last+modified' . $summary_query);
+    }
+
+    if (pg_submitted_form_list_value($list_state, 'sender') === 'visitors') {
+        $output_link_filters .= pg_list_link_chip('person', lang('Sent by visitors'),
+            lang('Show the forms staff made or saved for later too'), 'view_submitted_forms.php?sender=any' . $summary_query);
     }
 
     // The question names the contacts the selected forms made and, on a site

@@ -466,7 +466,6 @@ function pg_order_receipt_notes($order_id)
     $number = is_array($contact) ? (string) $contact['member_id'] : '';
     $viewer = (defined('USER_LOGGED_IN') && USER_LOGGED_IN && defined('USER_ID')) ? (int) USER_ID : 0;
     $opened = pg_order_new_account_entry();
-    $url = (string) get_page_type_url('membership entrance');
 
     $notes['members'] = pg_order_receipt_member_lines($lines, array(
         'completed'    => in_array((string) $order['status'], array('complete', 'exported'), true),
@@ -483,7 +482,7 @@ function pg_order_receipt_notes($order_id)
             'reference_code' => $order['reference_code'],
         )),
         'account'      => ($account_contact_id > 0),
-        'url'          => ($url !== '') ? URL_SCHEME . HOSTNAME_SETTING . $url : '',
+        'url'          => URL_SCHEME . HOSTNAME_SETTING . pg_membership_entrance_url(),
     ));
 
     return $notes;

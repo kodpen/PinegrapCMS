@@ -2896,6 +2896,7 @@
     "field needs form_id, the form the field is on.": "field braucht form_id, das Formular, auf dem das Feld ist.",
     "field(s)": "Feld(er)",
     "field_name": "feld_name",
+    "fields ({var:1}) were not saved because the page ({var:2}) does not offer them for editing (form name: {var:3}, reference code: {var:4})": "Felder ({var:1}) wurden nicht gespeichert, weil die Seite ({var:2}) sie nicht zur Bearbeitung anbietet (Formularname: {var:3}, Referenzcode: {var:4})",
     "fields names at least one field and its new value.": "fields nennt mindestens ein Feld und seinen neuen Wert.",
     "file": "Datei",
     "file ({var:1}) from a submitted form was deleted because a custom form field was deleted": "Datei ({var:1}) aus einem gesendeten Formular wurde gelöscht, weil ein Feld eines benutzerdefinierten Formulars gelöscht wurde",

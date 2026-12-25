@@ -196,8 +196,8 @@ function pg_dashboard_v2_figure_url($key, $url, $midnight, $now)
  * orders and forms lists keep their filters in the session and one left by
  * an earlier visit (the Next up card's Ship or Reply row, a form or type
  * chosen by hand) would hide counted rows. Orders: every type and the
- * list's default statuses. Forms: every form, dates by submission, no
- * search, Unread, Not answered, payment or last-24-hours filter. Other
+ * list's default statuses. Forms: every form and sender, dates by submission,
+ * no search, Unread, Not answered, payment or last-24-hours filter. Other
  * lists are returned as they are. Pure.
  *
  * @param string $url   view_orders.php, view_submitted_forms.php or another
@@ -218,6 +218,7 @@ function pg_dashboard_v2_counted_list_url($url, $start, $now)
             'payment'          => 'any',
             'answered'         => 'any',
             'recent'           => '0',
+            'sender'           => 'any',
         ),
     );
 
@@ -653,6 +654,14 @@ function pg_dashboard_v2_chips($keys, $user, $since)
 
     foreach ($keys as $key) {
         if (isset($list[$key]) && pg_dashboard_v2_figure_gate($list[$key]['gate'], $user)) {
+            // The forms chip counts what visitors sent, as the greeting it
+            // stands under; a goal and the first week count every record.
+            if ($key === 'forms') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_visitor.php');
+                $counts[$key] = pg_form_visitor_count($since)['count'];
+                continue;
+            }
+
             $counts[$key] = pg_dashboard_v2_chip_count($key, $user, $since);
         }
     }

@@ -644,16 +644,19 @@ function ws_flow_delay_units()
 
 /**
  * A delay box's settings as it keeps them: mode (for: a time to wait; until:
- * a date and time read from at, a value or a written date), at (one line),
+ * a date and time read from at, a value or a written date), side (until mode:
+ * whether its time lies before the date or after it; before for a box drawn
+ * before it was offered), at (one line),
  * amount ('' when none is set, else a whole number of at least 0, held below
- * a size the problems still name; in until mode how long before the date),
+ * a size the problems still name; in until mode how long before or after the
+ * date),
  * unit (ws_flow_delay_units()), time ('' or HH:MM, a time of day in the
  * site's zone the wait's end moves on to) and passed (until mode: go, the
  * boxes after it start at once, or end, the run ends here, when the moment
  * has passed; go for a box drawn before it was offered).
  *
  * @param array $config
- * @return array mode, at, amount, unit, time, passed
+ * @return array mode, side, at, amount, unit, time, passed
  */
 function ws_flow_delay_normalize($config)
 {
@@ -663,6 +666,7 @@ function ws_flow_delay_normalize($config)
 
     return array(
         'mode'   => (($config['mode'] ?? '') === 'until') ? 'until' : 'for',
+        'side'   => (($config['side'] ?? '') === 'after') ? 'after' : 'before',
         'at'     => is_scalar($at) ? ws_flow_line((string) $at, 200) : '',
         'amount' => (is_bool($amount) || !is_numeric($amount)) ? '' : (int) max(0, min(999999, (float) $amount)),
         'unit'   => isset(ws_flow_delay_units()[$unit]) ? $unit : 'minutes',
@@ -813,9 +817,73 @@ function ws_flow_delay_moment($text)
 }
 
 /**
+ * The moment so much later, a day as a day of the calendar in the site's
+ * zone: the same time on that day, over a clock change too. Minutes and
+ * hours are exact.
+ *
+ * @param int    $moment unix time
+ * @param int    $amount
+ * @param string $unit   ws_flow_delay_units()
+ * @return int unix time
+ */
+function ws_flow_delay_later($moment, $amount, $unit)
+{
+    if ($unit !== 'days') {
+        return (int) $moment + (int) $amount * ws_flow_delay_units()[$unit] * 60;
+    }
+
+    $day = new DateTime('@' . (int) $moment);
+    $day->setTimezone(new DateTimeZone(date_default_timezone_get()));
+    $day->modify('+' . (int) $amount . ' day');
+
+    return $day->getTimestamp();
+}
+
+/**
+ * The moment a delay box in until mode wants, from the moment of its date:
+ * its time before or after it, moved on to its time of day when it has one.
+ * A day before is 1440 minutes, a day after a day of the calendar
+ * (ws_flow_delay_later()).
+ *
+ * @param array $config ws_flow_delay_normalize()
+ * @param int   $moment unix time of the date
+ * @return int unix time, which may have passed
+ */
+function ws_flow_delay_side_moment($config, $moment)
+{
+    $config = ws_flow_delay_normalize($config);
+    $wanted = ($config['side'] === 'after')
+        ? ws_flow_delay_later($moment, (int) $config['amount'], $config['unit'])
+        : (int) $moment - ws_flow_delay_minutes($config) * 60;
+
+    return ws_flow_delay_at_time($wanted, $config['time']);
+}
+
+/**
+ * The last moment a delay box in until mode may wait until: WS_FLOW_DELAY_MAX
+ * minutes from now. For a time after the date these are days of the calendar
+ * too, moved on to its time of day, so the longest time after a date that is
+ * now is never refused for a clock change or for its time of day.
+ *
+ * @param array $config ws_flow_delay_normalize()
+ * @param int   $now
+ * @return int unix time
+ */
+function ws_flow_delay_far($config, $now)
+{
+    if ($config['side'] !== 'after') {
+        return (int) $now + WS_FLOW_DELAY_MAX * 60;
+    }
+
+    $days = (int) (WS_FLOW_DELAY_MAX / ws_flow_delay_units()['days']);
+
+    return max((int) $now + WS_FLOW_DELAY_MAX * 60, ws_flow_delay_at_time(ws_flow_delay_later($now, $days, 'days'), $config['time']));
+}
+
+/**
  * The moment a delay box in until mode waits until, from its date as filled
- * ($at): the date less the time before it, moved on to its time of day when
- * it has one; at once when that has passed (passed true: the box's passed
+ * ($at): the date less the time before it or with the time after it
+ * (ws_flow_delay_side_moment()), moved on to its time of day when it has one; at once when that has passed (passed true: the box's passed
  * setting decides whether the run goes on). Pure but for the site's zone of
  * a date written without one.
  *
@@ -834,10 +902,10 @@ function ws_flow_delay_until_date($config, $at, $now)
         return array('until' => 0, 'passed' => false, 'error' => lang(array('string' => 'The delay box has no date to wait until: “{var:1}” is not a date.', 'vars' => mb_substr(trim((string) $at), 0, 80))));
     }
 
-    $wanted = ws_flow_delay_at_time($moment - ws_flow_delay_minutes($config) * 60, $config['time']);
+    $wanted = ws_flow_delay_side_moment($config, $moment);
     $until = max((int) $now, $wanted);
 
-    if ($until > (int) $now + WS_FLOW_DELAY_MAX * 60) {
+    if ($until > ws_flow_delay_far($config, $now)) {
         return array('until' => 0, 'passed' => false, 'error' => lang('The delay box waits at most 90 days: the date is further away.'));
     }
 
@@ -846,7 +914,7 @@ function ws_flow_delay_until_date($config, $at, $now)
 
 /**
  * The time a delay box waits, in words: "2 hours" (in until mode the time
- * before its date).
+ * before or after its date).
  *
  * @param array $config
  * @return string

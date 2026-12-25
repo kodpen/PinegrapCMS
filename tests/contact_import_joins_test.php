@@ -3,9 +3,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the joins a contact import announces: Import Contacts and
- * Import Users gather the groups each new contact was put into
- * (pg_contact_import_joins_add()) and announce them once per group after
- * the file (pg_contact_import_announce_joins()), so "joined a group"
+ * Import Users note the groups each new contact was put into and announce
+ * them once per group after the file (pg_list_run_announce(), through
+ * pg_contact_import_announce_joins()), so "joined a group"
  * campaign profiles and contact_group.joined flows start for them. The
  * platform importers' contact writer (includes/import/write_contact.php)
  * holds its joins and the import run announces them at the end of each of
@@ -52,14 +52,14 @@ function test_contact_import_joins_importers_announce()
 	foreach (array('import_contacts.php', 'import_users.php') as $file) {
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 
-		$gather = strpos($source, 'pg_contact_import_joins_add(');
+		$gather = strpos($source, "\$note('>', 'joins', array(\$contact_id");
 		$insert = strpos($source, 'INSERT INTO contacts_contact_groups_xref');
-		$announce = strpos($source, 'pg_contact_import_announce_joins(');
+		$announce = strpos($source, 'pg_list_run_announce($run)');
 
 		pg_assert_true($insert !== false, $file . ' writes the joins');
 		pg_assert_true(($gather !== false) && ($gather > $insert), $file . ' gathers the joins it wrote');
 		pg_assert_true(($announce !== false) && ($announce > $gather), $file . ' announces them after the rows');
-		pg_assert_same(1, substr_count($source, 'pg_contact_import_announce_joins('), $file . ' announces once');
+		pg_assert_same(1, substr_count($source, 'pg_list_run_announce($run)'), $file . ' announces once');
 		pg_assert_contains("lang('The contacts put into a group start the campaign profiles and Workspace flows that follow joining it.')", $source, $file . ' says so on the screen');
 	}
 

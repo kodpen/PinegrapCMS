@@ -543,6 +543,14 @@ $order_widgets = array(
                                         $detail(lang('Recipient\'s phone'), '', lang('Recipient\'s phone'), $bound('+90 555 111 11 11', 'recipient_phone')),
                                         $detail(lang('Address'), '', lang('Address'), $bound($sample_address, 'address')),
                                         $detail(lang('Card'), '', lang('Card'), $bound($card_choices[0][1], 'card')),
+                                        array(
+                                            $el('div', 'row mx-0 px-0 pg-hide-if-empty', lang('Detail'), array(
+                                                $el('dt', 'col-sm-4 fw-normal text-body-secondary', lang('Label'), array(), array('text' => lang('Name'))),
+                                                $el('dd', 'col-sm-8', lang('Name'), $sender_name()),
+                                            )),
+                                        ),
+                                        $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                                        $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                                         $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
                                     )),
                                 )),

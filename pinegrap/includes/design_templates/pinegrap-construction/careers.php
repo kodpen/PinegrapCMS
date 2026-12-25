@@ -303,6 +303,7 @@ $mail_application = function ($staff) use ($mail_box, $mail_line, $span, $bind, 
         $lines[] = $mail_line(lang('Email'), array($span('jane.cooper@example.com', '', lang('Email'), $bind('email'))));
         $lines[] = $mail_line(lang('Phone'), array($span('+90 555 000 00 00', '', lang('Phone'), $bind('phone'))));
         $lines[] = $mail_line(lang('Experience'), array($span(lang('Three to five years'), '', lang('Experience'), $bind('experience'))));
+        $lines[] = $mail_line(lang('CV'), array($span('cv.pdf', '', lang('Value'), $bind('cv__file_name'))));
         $lines[] = $mail_line(lang('A few words about you'), array($span($sample_letter, '', lang('Text'), $bind('cover_letter'))));
     }
     return $mail_box($lines, lang('Job Application'));
@@ -553,6 +554,8 @@ $career_widgets = array(
                                             $link('cv.pdf', '#', '', array(), array('target' => '_blank', 'rel' => 'noopener',
                                                 '_bindings' => array('href' => 'cv', 'text' => 'cv__file_name'))),
                                         ), true),
+                                        $detail(lang('Email'), 'text-break', lang('Email'), $bound('jane.cooper@example.com', 'email')),
+                                        $detail(lang('Phone'), '', lang('Phone'), $bound('+90 555 000 00 00', 'phone')),
                                         $detail(lang('Reference Code'), 'mb-0 font-monospace', lang('Reference Code'), $bound('ABC123', 'reference_code'))
                                     )),
                                 )),
