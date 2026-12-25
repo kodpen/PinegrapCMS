@@ -11062,6 +11062,40 @@ function get_discounted_product_prices($for_member = true, &$offer_ends = null)
 // machine format 1234.56.
 
 /**
+ * The sample figure of a panel language in a store's country. Spanish is one
+ * language with two ways of writing a figure: 1.234,56 in Spain and most of
+ * South America, 1,234.56 from Mexico to Panama, in the Caribbean, in Peru
+ * and in the United States. Every other language keeps its own sample. Pure.
+ *
+ * @param string $language
+ * @param string $sample  the language file's "1,234.56"
+ * @param string $country two letters, '' when the store names none
+ * @return string
+ */
+function pg_number_sample_for_country($language, $sample, $country)
+{
+    $point = array('MX', 'GT', 'HN', 'SV', 'NI', 'PA', 'DO', 'PR', 'PE', 'US');
+
+    return (($language === 'es') && in_array(strtoupper((string) $country), $point, true)) ? '1,234.56' : (string) $sample;
+}
+
+/**
+ * The store's country as two letters, the one the country list opens with
+ * (the ERP reads the same row, erp_default_country_code()).
+ *
+ * @return string '' when the list names none, or no database is open
+ */
+function pg_number_store_country()
+{
+    // A figure may be written before there is a database (the installer).
+    if (!class_exists('db', false) || empty(db::$con)) {
+        return '';
+    }
+
+    return strtoupper(trim((string) db_value("SELECT code FROM countries WHERE default_selected = 1 ORDER BY id ASC LIMIT 1")));
+}
+
+/**
  * Decimal and thousands separators of the language being written
  * (pg_page_language()). The panel's are read from the translation of the
  * sample figure "1,234.56"; a page or an e-mail in another language takes
@@ -11087,6 +11121,7 @@ function pg_number_separators()
         // Settings > Languages and Translation, else the known languages.
         $own = $other ? pg_tr_number_sample($language) : '';
         if ($own !== '') $sample = $own;
+        elseif ($language === 'es') $sample = pg_number_sample_for_country($language, $sample, pg_number_store_country());
         // "1<thousands>234<decimal>56"; the thousands separator may be empty
         // ("1234,56") or a space.
         if (preg_match('/^1(\D?)234(\D)56$/u', $sample, $m) && ($m[1] !== $m[2])) {
