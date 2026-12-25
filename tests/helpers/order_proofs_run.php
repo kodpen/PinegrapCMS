@@ -100,7 +100,7 @@ db::$con = new \PDO('sqlite::memory:');
 db::$con->setAttribute(\PDO::ATTR_ERRMODE, \PDO::ERRMODE_EXCEPTION);
 
 foreach (array(
-	"CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, order_number INT, reference_code TEXT, type TEXT DEFAULT 'online', last_modified_timestamp INT DEFAULT 0)",
+	"CREATE TABLE orders (id INTEGER PRIMARY KEY, status TEXT, order_number INT, reference_code TEXT, billing_email_address TEXT DEFAULT 'ada@example.test', billing_first_name TEXT DEFAULT 'Ada', type TEXT DEFAULT 'online', last_modified_timestamp INT DEFAULT 0)",
 	"CREATE TABLE products (id INTEGER PRIMARY KEY, proof_required INT)",
 	"CREATE TABLE order_items (id INTEGER PRIMARY KEY, order_id INT, ship_to_id INT DEFAULT 0, product_id INT, saved_for_later INT DEFAULT 0, proof_required INT DEFAULT 0, quantity INT DEFAULT 1, shipped_quantity INT DEFAULT 0, show_shipped_quantity INT DEFAULT 0)",
 	"CREATE TABLE ship_tos (id INTEGER PRIMARY KEY, order_id INT, ship_date TEXT DEFAULT '0000-00-00')",

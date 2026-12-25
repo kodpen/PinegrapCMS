@@ -33,9 +33,10 @@ define('PG_CONTACT_BOOKINGS_READ', 200);
  * @param int      $contact_id
  * @param array    $contact the contacts row: email_address, the name and the phone columns
  * @param int|null $scope pg_booking_agenda_user_scope()'s answer (not false)
+ * @param int[]|null $user_ids the contact's accounts, when the caller read them
  * @return array bookings, one more than PG_CONTACT_BOOKINGS_READ when there are more
  */
-function pg_contact_bookings_read($contact_id, $contact, $scope)
+function pg_contact_bookings_read($contact_id, $contact, $scope, $user_ids = null)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_phone_person.php');
 
@@ -46,7 +47,11 @@ function pg_contact_bookings_read($contact_id, $contact, $scope)
         $whose[] = pg_email_address_sql('bookings.email', $email);
     }
 
-    $user_ids = array_map('intval', (array) db_values("SELECT user_id FROM user WHERE user_contact = '" . (int) $contact_id . "'"));
+    if ($user_ids === null) {
+        $user_ids = (array) db_values("SELECT user_id FROM user WHERE user_contact = '" . (int) $contact_id . "'");
+    }
+
+    $user_ids = array_map('intval', $user_ids);
 
     if ($user_ids) {
         $whose[] = 'bookings.user_id IN (' . implode(', ', $user_ids) . ')';
@@ -73,33 +78,68 @@ function pg_contact_bookings_read($contact_id, $contact, $scope)
 }
 
 /**
- * The bookings among these that are the contact's: several people may share
- * its address or its account. Pure.
+ * pg_booking_agenda_contact_id() of several bookings, its reads made together:
+ * one for the e-mail addresses, one for the accounts of those without a
+ * contact on the address, one a phone number for the rest, whose numbers are
+ * the contact's own.
  *
- * @param array    $rows
- * @param int      $contact_id
- * @param callable $find a booking => its contact's id; asked once for the
- *                       same address, name and account
- * @return array
+ * @param array $rows bookings: id, name, email, phone, user_id
+ * @return array booking id => contact id, 0 for none
  */
-function pg_contact_bookings_own($rows, $contact_id, $find)
+function pg_contact_bookings_contact_ids(array $rows)
 {
-    $answers = array();
-    $own = array();
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_of_person.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_phone_person.php');
+
+    $by_address = pg_contact_of_person_rows(array_column($rows, 'email'));
+    $ids = array();
+    $by_account = array();
+    $by_phone = array();
 
     foreach ($rows as $row) {
-        $person = json_encode(array($row['email'], $row['name'], $row['phone'], (int) $row['user_id']), JSON_PARTIAL_OUTPUT_ON_ERROR);
+        $id = pg_contact_of_person_pick($by_address[trim((string) $row['email'])] ?? array(), $row['name'], (int) $row['user_id']);
+        $ids[(int) $row['id']] = $id;
 
-        if (!isset($answers[$person])) {
-            $answers[$person] = (int) call_user_func($find, $row);
-        }
-
-        if ($answers[$person] === (int) $contact_id) {
-            $own[] = $row;
+        if (($id === 0) && ((int) $row['user_id'] > 0)) {
+            $by_account[(int) $row['id']] = (int) $row['user_id'];
+        } elseif (($id === 0) && (trim((string) $row['email']) === '')) {
+            $by_phone[pg_phone_search_national((string) $row['phone'])][] = $row;
         }
     }
 
-    return $own;
+    if ($by_account) {
+        $contacts = array_column((array) db_items("SELECT user_id, user_contact FROM user WHERE user_id IN (" . implode(', ', array_unique($by_account)) . ")"), 'user_contact', 'user_id');
+
+        foreach ($by_account as $booking_id => $user_id) {
+            $ids[$booking_id] = (int) ($contacts[$user_id] ?? 0);
+        }
+    }
+
+    foreach ($by_phone as $bookings) {
+        $contacts = pg_booking_phone_contacts((string) $bookings[0]['phone']);
+
+        foreach ($bookings as $row) {
+            $ids[(int) $row['id']] = pg_booking_phone_contact_pick($row, $contacts);
+        }
+    }
+
+    return $ids;
+}
+
+/**
+ * The bookings among these that are the contact's: several people may share
+ * its address or its account. Pure.
+ *
+ * @param array $rows
+ * @param int   $contact_id
+ * @param array $contact_ids pg_contact_bookings_contact_ids()
+ * @return array
+ */
+function pg_contact_bookings_own($rows, $contact_id, $contact_ids)
+{
+    return array_values(array_filter($rows, function ($row) use ($contact_id, $contact_ids) {
+        return ($contact_ids[(int) $row['id']] ?? 0) === (int) $contact_id;
+    }));
 }
 
 /**
@@ -219,9 +259,10 @@ function pg_contact_bookings_card_html($rows, $staff, $now, $only_own = false, $
  * @param int   $contact_id
  * @param array $contact the contacts row
  * @param array $user    validate_user()'s answer
+ * @param int[]|null $user_ids the contact's accounts, when the caller read them
  * @return string HTML
  */
-function pg_contact_bookings_card($contact_id, $contact, $user)
+function pg_contact_bookings_card($contact_id, $contact, $user, $user_ids = null)
 {
     if (!pg_menu_bookings_open($user)) {
         return '';
@@ -237,9 +278,10 @@ function pg_contact_bookings_card($contact_id, $contact, $user)
         return '';
     }
 
-    $rows = pg_contact_bookings_read($contact_id, $contact, $scope);
+    $rows = pg_contact_bookings_read($contact_id, $contact, $scope, $user_ids);
     $more = (count($rows) > PG_CONTACT_BOOKINGS_READ);
-    $rows = pg_contact_bookings_own(array_slice($rows, 0, PG_CONTACT_BOOKINGS_READ), $contact_id, 'pg_booking_agenda_contact_id');
+    $rows = array_slice($rows, 0, PG_CONTACT_BOOKINGS_READ);
+    $rows = pg_contact_bookings_own($rows, $contact_id, pg_contact_bookings_contact_ids($rows));
 
     return pg_contact_bookings_card_html($rows, pg_booking_agenda_staff(), time(), $scope !== null, $more);
 }
