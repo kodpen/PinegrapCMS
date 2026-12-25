@@ -1087,6 +1087,7 @@ function api_openapi_objects()
         'LocalSale'    => 'api_local_sale_schema',
         'LocalSaleInvoice' => 'api_local_sale_invoice_schema',
         'LocalSaleReceipt' => 'api_local_sale_receipt_schema',
+        'LocalSaleAccount' => 'api_local_sale_account_schema',
         'OrderItemFile' => 'api_order_item_file_schema',
         'OrderShipment' => 'api_order_shipment_schema',
         'OrderPayment' => 'api_order_payment_schema',

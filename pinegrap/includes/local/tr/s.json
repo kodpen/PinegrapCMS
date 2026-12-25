@@ -7583,6 +7583,7 @@
     "sent once a day": "günde bir kez gönderiliyor",
     "seo, meta, robots, sitemap, title, description, canonical, indexnow": "seo, meta, robots, site haritası, başlık, açıklama, kanonik, indexnow, sitemap, title, description, canonical",
     "seo, meta, robots, sitemap, title, description, jsonld, json-ld, canonical, indexnow, sharing, social, og, merchant, structured data": "seo, meta, robots, sitemap, title, description, jsonld, json-ld, canonical, indexnow, sharing, social, og, merchant, structured data, site haritasi, baslik, aciklama, paylasim, yapilandirilmis veri",
+    "separate_account goes with contact_id, and only with it.": "separate_account yalnızca contact_id ile birlikte gönderilir.",
     "service": "servis",
     "service-areas": "hizmet-bolgeleri",
     "service-details": "hizmet-detay",
