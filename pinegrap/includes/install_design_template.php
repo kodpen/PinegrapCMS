@@ -81,7 +81,10 @@ require_once(dirname(__FILE__) . '/install_starter_removal.php');
 // The upload folders of the template's forms (pg_idt_set_upload_folders()).
 require_once(dirname(__FILE__) . '/install_upload_folders.php');
 // A run the server killed, and the one that asks again.
-require_once(dirname(__FILE__) . '/fn/install_design_cut.php');
+if (!defined('PG_FUNCTIONS_DIR')) {
+    define('PG_FUNCTIONS_DIR', dirname(dirname(__FILE__)));
+}
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_design_cut.php');
 
 // ── The request ─────────────────────────────────────────────────────────────
 

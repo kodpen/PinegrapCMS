@@ -13,7 +13,7 @@
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
-if (!defined('PG_INSTALL_DESIGN_TEMPLATE') && !defined('PG_FUNCTIONS_DIR')) {
+if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
