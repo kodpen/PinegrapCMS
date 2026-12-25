@@ -46,5 +46,4 @@ Team and working hours
 ## Questions for the architect
 
 - Low stock: ERP › Minimum stock, per product (ERP stock, purchase orders, bell), or `ECOMMERCE_LOW_STOCK_THRESHOLD`, by hand in `data/config.php`, no screen (Running low, cart widget, dashboard, `stock.low`)?
-- Shipping promise: SS › Structured data's Standard Shipping Rate and Transit Time (`#pgset-structured`; JSON-LD in `seo.php`), or Shipping methods' rates and days (checkout)? Google can show what checkout does not charge.
 - Days off: Working calendar (`#pgset-ws-calendar`; tasks, bookings), Excluded Dates per shipping method (checkout), Closed periods (rhythm), a queue place's days off, and Delivery problems' fixed Monday–Friday (`delivery_tower.php`). One list for all?
