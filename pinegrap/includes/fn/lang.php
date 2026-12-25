@@ -789,8 +789,8 @@ function pg_guest_page_language()
         return pg_tr_language();
     }
 
-    // Defined, not held: a held language counts as a translated page
-    // (pg_tr_active()), whose addresses and texts would be rewritten.
+    // Defined, not held: this is the language of the whole page, not of one
+    // part of the request.
     if (!defined('FRONTEND_LANGUAGE')) {
         define('FRONTEND_LANGUAGE', pg_tr_source_language());
     }

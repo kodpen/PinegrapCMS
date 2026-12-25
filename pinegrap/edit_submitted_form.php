@@ -20,6 +20,13 @@ include('init.php');
 $user = validate_user();
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
 
+// A file over post_max_size arrives as an empty body, the record's id gone with
+// it. A site's record page has no screen of the panel to go back to: the
+// limit is named, and the browser's Back fills the form in again.
+if (!empty($_GET['form_item_view_page_id'])) {
+    pg_upload_refuse_discarded_body();
+}
+
 // Stop early when the screen is opened without an existing record (stale
 // link, hand-typed URL, row deleted meanwhile, an id sent as an array): a
 // "not found" screen instead of PHP notices from the unchecked row below or
@@ -1080,6 +1087,11 @@ if (!$_POST) {
                 }
             }
 
+            // The folder the stored choice files the uploads in, and the files
+            // this save stores: they follow the choice once it is written.
+            $option_folder = pg_submitted_form_option_folder($id, $page_id);
+            $stored_uploads = array();
+
             // Whether this save is the one that completes the record.
             $completed_now = $new_complete && pg_submitted_form_take_complete($id);
 
@@ -1125,6 +1137,7 @@ if (!$_POST) {
                                     continue;
                                 }
 
+                                $stored_uploads[] = $file_id;
                                 $files_changed[] = $field['id'];
                                 $replaced_changes[] = pg_submitted_form_replaced_file($field, $liveform->get_field_value($field['id'] . '_opened'), pg_submitted_form_stored_file($id, $field['id']));
 
@@ -1193,6 +1206,8 @@ if (!$_POST) {
                 }
             }
 
+            pg_submitted_form_files_follow_option($id, $page_id, $option_folder, $stored_uploads);
+
             if ($restore_revision) {
                 pg_record_revision_restore_files($id, $page_id, $restore_revision, $files_changed);
             }
@@ -1220,6 +1235,12 @@ if (!$_POST) {
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
 
                 pg_submitted_form_completed_actions($custom_form_page_id, $id, $contact_id);
+
+                // Finished by its sender: staff find it in the bell, as a
+                // form sent in one go.
+                if (!$submitted_forms_manager) {
+                    create_notification(array('action' => 'form_submited', 'type' => 'success', 'form_id' => $id, 'title' => $reference_code, 'user' => ''));
+                }
             }
             
             log_activity(lang(array('string'=>'submitted form (form name: {var:1}, reference code: {var:2}) was modified','vars'=>array($form_name,$reference_code))), $_SESSION['sessionusername']);
@@ -1318,6 +1339,14 @@ if (!$_POST) {
             // errors where it was posted from; this screen shows them itself
             // and keeps the page to go back to.
             if (!empty($_POST['form_item_view_page_id']) && (isset($_POST['send_to']) == TRUE) && ($_POST['send_to'] != '')) {
+                // The files chosen on the form that goes back are lost with
+                // this request.
+                $files_again = pg_cf_files_again_message($fields, $_FILES, $liveform->field_error_texts());
+
+                if ($files_again !== '') {
+                    $liveform->add_warning($files_again);
+                }
+
                 header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path(($_POST['send_to'] ?? '')));
                 
             // else forward user to edit submitted form in backend

@@ -511,6 +511,21 @@ function api_product_groups_update($params) {
 
 	}
 
+	// Taken off sale, some of its products go on in the bundles that hold them
+	// and the subscriptions that renew them: said in warnings, one sentence
+	// for the group, in a rehearsal too.
+	$off_sale = '';
+
+	if ($publish === 0) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+
+		$off_sale = pg_product_off_sale_sentence(pg_product_off_sale_facts_named(pg_product_groups_going_off(array($id))), false);
+
+	}
+
+	api_answer_warnings(($off_sale !== '') ? array($off_sale) : array());
+
 	// Above: the group exists and the body is one this endpoint can carry out.
 	// Below: a write, and - if publishing changed - a write that runs down the
 	// whole tree underneath it.
@@ -1599,5 +1614,13 @@ function api_product_group_schema() {
 		'added'            => 'integer',
 		'removed'          => 'integer'
 	);
+
+}
+
+// What POST and PATCH /product-groups/{id} answer with: the group, and what
+// the write has to say beside it (api_answer_warnings()).
+function api_product_group_updated_schema() {
+
+	return api_product_group_schema() + array('warnings' => 'string[]');
 
 }

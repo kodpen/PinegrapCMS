@@ -403,7 +403,7 @@ function ws_flow_event_outputs()
     // An affiliate's application or approval (pg_affiliate_applied_event()).
     $affiliate = array($value('affiliate_code', 'text', lang('Affiliate code')), $value('affiliate_name', 'text', lang('Affiliate name')));
     // A walk-in queue number (pg_waiting_event_payload()).
-    $queue = array($value('number', 'text', lang('Number')), $value('place_name', 'text', lang('Place')), $value('service_name', 'text', lang('Service')),
+    $queue = array($value('number', 'text', lang('Queue number')), $value('place_name', 'text', lang('Place')), $value('service_name', 'text', lang('Service')),
         $value('desk_name', 'text', lang('Desk')), $value('state', 'text', lang('Status')), $value('name', 'text', lang('Name')),
         $value('phone', 'text', lang('Mobile number')), $value('email', 'text', lang('E-mail')), $value('contact_id', 'number', lang('Contact')),
         $value('booking_id', 'number', lang('Booking')));

@@ -564,47 +564,11 @@ function api_products_name_or_fail($raw, $except_id = 0) {
 // starts its variants from it too.
 function api_products_create_defaults($owner_id) {
 
-	// Defaults for a product nobody described in full. taxable and shippable
-	// are on because that is what the product screen starts from and what a
-	// physical article normally is; enabled is off so an import can be looked
-	// at before the shop starts selling it.
-	return array(
-		'enabled'           => '0',
-		'price'             => 0,
-		'taxable'           => '1',
-		'shippable'         => '1',
-		'free_shipping'     => '0',
-		'title'             => '',
-		'short_description' => '',
-		'meta_description'  => '',
-		'brand'             => '',
-		'gtin'              => '',
-		'mpn'               => '',
-		'keywords'          => '',
-		'weight'            => 0,
-		'length'            => 0,
-		'width'             => 0,
-		'height'            => 0,
-		'inventory'         => '0',
-		'inventory_quantity'=> 0,
-		'user'              => $owner_id,
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/new_product_defaults.php');
 
-		// NOT NULL text columns with no database default. MySQL is asked for a
-		// permissive sql_mode elsewhere in the application and would fill these
-		// in itself, but a row that only inserts because the mode is loose is a
-		// row that stops inserting the day somebody tightens it.
-		'full_description'      => '',
-		'meta_keywords'         => '',
-		'notes'                 => '',
-		'details'               => '',
-		'seo_analysis'          => '',
-		'code'                  => '',
-		'out_of_stock_message'  => '',
-		'order_receipt_message' => '',
-		'add_comment_message'   => '',
-		'gift_card_email_body'  => '',
-		'google_product_category' => ''
-	);
+	// enabled is off, so an import can be looked at before the shop starts
+	// selling it.
+	return pg_new_product_row($owner_id);
 
 }
 
@@ -2397,6 +2361,14 @@ function api_products_delete($params) {
 		api_fail(409, 'product_in_bundle', lang('This product is part of a bundle. Take it out of the bundle before deleting it.'));
 
 	}
+
+	// The subscriptions that go on renewing it: said in warnings, in a
+	// rehearsal too.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_off_sale.php');
+
+	$off_sale = pg_product_off_sale_sentence(pg_product_off_sale_facts(array($id)), false);
+
+	api_answer_warnings(($off_sale !== '') ? array($off_sale) : array());
 
 	if (!$permanent) {
 

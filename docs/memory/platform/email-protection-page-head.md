@@ -24,4 +24,8 @@ module: email_in_text
 - A product feed goes to a shopping service by the shop's own hand and stays as it is.
 - The ActivityPub outbox still sends a post's description with the address in it (issue #20153).
 
+## How is a long text read?
+- Protection keeps every word of a long text and stays quick. Every repeated group of the pattern is bounded, HTML and feeds are read with string functions, and `pg_text_email_words_marked()` is the plain walk beside the pattern. The answer of a `preg_*` call is checked, never cast to a string.
+- PCRE1 (PHP 7.1 and 7.2) limits the size of a pattern, so the domain's label is a named group called with `(?&label)`. A PR's checks run no unit test on PHP 7.1: try a change of the pattern there, with `pcre.jit` on and off.
+
 Related: docs/memory/core/content-translation-mail-links.md

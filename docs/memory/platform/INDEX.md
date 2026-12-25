@@ -88,6 +88,7 @@
 - comment-attachment-upload-refusal.md: The comment form's attachment (add_comment.php) refuses a file PHP did not take in whole before the comment is written, and writes a files row only after a successful copy.
 - company-address-left.md: A changed Support E-mail Address: the save of Site Settings › General names the accounts, Workspace mailboxes and flows that go on using the old one, with links to who may open them (#19213)
 - company-name-applied-told.md: Who is told where the old company name or address still stands when an applied proposal, the Site API or an assistant changed it, and which firm name a reprinted certificate carries.
+- company-of-the-papers-day.md: A paper of a past day printed again after the company changed its name or address: order sheets name the company of the order's day, a sent packing slip of the day it left
 - company-renamed-hunt.md: What follows a company's new name, address and e-mail address saved in Site Settings (PR #18655), what the save says still holds the old ones, and what keeps the old ones on purpose.
 - company-tax-number-changed-hunt.md: What a company's new tax number, name or bank account leaves behind, which texts the save looks through for the old ones, and which tax number an incoming e-invoice is held against (PR #19464).
 - connections-unsplash-cloudflare-hunt.md: The bug hunt of the Unsplash key and the Cloudflare token and zone on Connections (CK1, CK2), 2026-12-08, PR #14231: one text fault fixed, issue #14239, what read clean
@@ -187,8 +188,8 @@
 - folder-private-access-walk.md: Who opens a private folder: a valid aclfolder row on it or on any folder above; an ended row counts as no row; "expired" only when nothing gives access; who asks, and the walks that differ
 - form-list-send-to-nesting.md: Form List View item links name the list page without its own send_to (pg_form_list_back_url()), so hops through item pages never nest send_to and crawlers meet a bounded URL space (#14213) [decision: decisions-made-product-294.md]
 - form-photo-small-copies.md: Photos of a form's image field, a comment or a review get small copies (?w=, ?f=) behind the original's own access check: who may ask, no EXIF, when copies go, which lists use them
-- form-upload-beside-fields.md: Forms that carry a file beside typed fields (ERP expense, bank statement, ERP accounts import, Add/Edit Submitted Form): discarded body, the record in the action, the stated limit, refused uploads.
-- form-upload-folder-fallback.md: Where a form files an upload or a signature when its chosen folder is in the Recycle Bin or deleted: pg_cf_upload_folder(), the folder it came from, the private "Form uploads" folder
+- form-upload-beside-fields.md: Forms that carry a file beside typed fields (ERP expense, bank statement, ERP accounts import, Add/Edit Submitted Form): discarded body, the record in the action, the stated limit, refused uploads. [decision: decisions-made-product-340.md]
+- form-upload-folder-fallback.md: Where a form files an upload or a signature when its chosen folder is in the Recycle Bin or deleted: pg_cf_upload_folder(), the folder it came from, the private "Form uploads" folder [decision: decisions-made-product-340.md]
 - front-visitor-missing-keys.md: Front-end paths a visitor reaches must not read session, property or row keys unguarded (form list feed and comment form included): the warning prints before the DOCTYPE
 - ga-cookieless-measurement.md: Google Analytics measures visitors who refuse statistics cookies without cookies, behind a switch off by default (config_text ga_cookieless, PR #14688): pg_ga_tag_runs(), the notice row [decision: decisions-made-product-194.md]
 - gd-image-destroy.md: Freeing a GD image: pg_image_destroy() calls imagedestroy() only below PHP 8.0, since it does nothing from 8.0 on and PHP 8.5 deprecates it (#1669)
@@ -289,6 +290,7 @@
 - install-region-euro-countries.md: The region files of Germany, Spain and France (regions/de.php, es.php, fr.php): VAT rate and source, one home zone with Standard Shipping, Spain's provinces, places outside the country's VAT area
 - install-region-files.md: The region a new site takes by its country: the files in includes/install/regions/ (default, tr, de, es, fr), their loader install_region.php, what a file holds, tr's 20 % VAT and its source [decision: decisions-made-product-223.md, decisions-made-product-295.md]
 - install-region-own-states.md: The region files of Australia, Switzerland, Canada and India: GST 10 % and VAT 8.1 % with their sources, whose states are listed, why CH has no cantons and CA and IN no tax [decision: here]
+- install-region-second-set.md: The region files of AE, PL, CZ, RO, GR, SA and MX: rate and source, the tax's own word, sample price, shipping days; why Ukraine and Brazil have none [decision: here]
 - install-region-shipping.md: IB4b: the shipping zones, shipping methods and excluded transit dates a region file carries, how the loader links them, what tr and default hold [decision: here]
 - install-run-cut-request.md: A new installation request cut by the web server: the continuation waits for it, a run the server finished shows its result, a refused one leads to sign-in (#13137)
 - install-run-screen.md: The installer's run, result and restore way (ND6): steps ticking in the Summary's place, one success block, a fault with Try again, backups as rows over a drop area
@@ -372,6 +374,7 @@
 - office-cell-edit-package.md: What a workbook cell save writes beside the cells (office_edit.php): formula results worked out or taken out, the sheet's dimension widened and the calculation chain kept true (PR #12625)
 - office-cell-edits.md: Excel cells changed in the file window (office_edit.php, PR #656): what may change, how a typed value is stored, the row splice
 - office-cell-locks.md: Which workbook cells the file window never changes (formulas that are not simple, merges, tables, signed or password-reserved files) and how the grid tells which cells of a protected sheet are open
+- office-collects-client-documents-hunt.md: Bug hunt (#20181) of an accounting office that collects its client firms' papers every month, in Turkish and German; what the walk covers, what was fixed, read clean and left [decision: decisions-made-product-340.md]
 - office-csv-preview.md: .csv and .tsv as a sheet in Quick Look and a channel's Preview (PR #10484): separator and character set guessed, the choice above the sheet, limits, view only
 - office-direction.md: Where Office files stand in the product (owner 2026-11-28): the own types (note, table, canvas) are the centre, Office files the way in and out; in-place editing is not grown further [decision: decisions-made-product-120.md, decisions-made-workspace-56.md]
 - office-documents-hunt.md: Bug hunt of Office documents in the File Manager (2026-12-11, PR #15028): what was fixed, what read clean, what was left

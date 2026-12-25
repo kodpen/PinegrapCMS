@@ -4098,7 +4098,7 @@ function _pg_cart_item_form($order_item_id, $product_id, $quantity, $product_nam
     // We alias them to underscore-suffixed names for cleaner PHP access.
     $fields = db_items(
         "SELECT id, label, type, required, default_value, `rows` AS rows_, `cols` AS cols_,
-                size, maxlength, multiple, information, wysiwyg, contact_field
+                size, maxlength, multiple, information, wysiwyg, contact_field, " . (pg_schema_has('form_fields', 'rules') ? 'rules' : 'NULL AS rules') . "
          FROM form_fields
          WHERE (product_id = '" . (int)$product_id . "') AND (form_type = 'product')
          ORDER BY sort_order ASC, id ASC"
@@ -4234,6 +4234,9 @@ function _pg_cart_item_form_blocks($order_item_id, $fields, $existing, $options_
                 'cols'      => ($kind === 'textarea') ? max(1, (int)$f['cols_']) : 0,
                 'multiple'  => $multiple,
                 'options'   => array(),
+                // The types the field takes: an iPhone turns a HEIC photo into
+                // a JPEG for a box that asks for one.
+                'accept'    => ($kind === 'file') ? pg_pfu_accept_attribute(pg_pfu_rule_clean($f['rules'] ?? null)) : '',
                 'file'      => $kept ? $kept['name'] : '',
                 'file_size' => $kept ? $kept['size'] : '',
                 'file_url'  => $kept ? $kept['url'] : '',
@@ -4328,7 +4331,7 @@ function _pg_render_cart_item_form_html($order_item_id, $blocks, $cart_form_id =
                 $out .= '</div>';
             } elseif ($kind === 'file') {
                 $out .= '<input type="file" name="' . h($f['name']) . '" id="' . h($f['id']) . '"'
-                      . ' class="form-control"'
+                      . ' class="form-control"' . ((($f['accept'] ?? '') !== '') ? ' accept="' . h($f['accept']) . '"' : '')
                       . $form_attr . $req_attr . '>';
             } else {
                 $out .= '<input type="' . $f['type'] . '" name="' . h($f['name']) . '" id="' . h($f['id']) . '"'
@@ -6313,13 +6316,9 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             $_civ_path      = defined('OUTPUT_PATH') ? OUTPUT_PATH : '/';
             $_civ_main_img  = db_value("SELECT image_name FROM products WHERE id = '$_civ_pid' LIMIT 1");
             $_civ_gallery[] = pg_product_picture_url($_civ_main_img, $_civ_path);
-            $_civ_extra_imgs = db_items(
-                "SELECT file_name FROM products_images_xref
-                 WHERE product = '$_civ_pid' AND file_name != ''"
-            );
-            if (is_array($_civ_extra_imgs)) {
-                foreach ($_civ_extra_imgs as $_civ_row) {
-                    $_civ_gallery[] = pg_product_picture_url($_civ_row['file_name'], $_civ_path);
+            foreach (pg_product_more_images(array($_civ_pid)) as $_civ_extra_imgs) {
+                foreach ($_civ_extra_imgs as $_civ_extra_img) {
+                    $_civ_gallery[] = pg_product_picture_url($_civ_extra_img, $_civ_path);
                 }
             }
             $_civ_gallery = array_values(array_filter($_civ_gallery, 'strlen'));
@@ -6872,28 +6871,16 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             $vattrs = _civ_variant_attr_order($vattrs, $_civ_attr_sort, $_civ_option_sort);
         }
 
-        // Gallery URLs per product — one batched lookup so we don't issue
-        // a query per variant. Fed into the JS payload as `gallery: [url, …]`.
+        // Gallery URLs per product, in the order the shop saved — one batched
+        // lookup so we don't issue a query per variant. Fed into the JS payload
+        // as `gallery: [url, …]`.
         $variant_attr_count = count($vattrs);
         if ($vproducts) {
-            $_pids_csv = implode(',', array_map('intval', array_keys($vproducts)));
-            // products_images_xref has no `id` column — only (product,file_name).
-            // Order by product groups all images for one product together;
-            // file_name is a stable secondary so the gallery order is at
-            // least deterministic across requests.
-            $_gx_rows = db_items(
-                "SELECT product, file_name FROM products_images_xref
-                 WHERE product IN ($_pids_csv)
-                 ORDER BY product ASC, file_name ASC"
-            );
             foreach ($vproducts as &$_vp_ref) { $_vp_ref['gallery'] = array(); }
             unset($_vp_ref);
-            if (is_array($_gx_rows)) {
-                foreach ($_gx_rows as $_gx) {
-                    $_pid = (int)$_gx['product'];
-                    if (isset($vproducts[$_pid]) && !empty($_gx['file_name'])) {
-                        $vproducts[$_pid]['gallery'][] = pg_file_page_address((string)$_gx['file_name'], $base_path);
-                    }
+            foreach (pg_product_more_images(array_keys($vproducts)) as $_pid => $_gx_names) {
+                foreach ($_gx_names as $_gx_name) {
+                    $vproducts[$_pid]['gallery'][] = pg_file_page_address($_gx_name, $base_path);
                 }
             }
             // Prepend the main image to each product's gallery (so the
@@ -7214,17 +7201,12 @@ function _render_system_widget_catalog_item_view($product_group_id, $tree_json, 
             pg_sw_list_publish('crumbs', array('catalog.crumbs' => array(1 => _civ_breadcrumb_rows($p, (int)$select_group_id, (string)$select_group_name, $_civ_cat_pid, $_civ_cat_root, $_civ_root_label))));
         }
 
-        // Gallery images from products_images_xref (up to 5 named tokens + total count).
-        $gallery_rows = db_items(
-            "SELECT file_name FROM products_images_xref
-             WHERE product = '" . (int)$p_id . "'
-             ORDER BY file_name ASC
-             LIMIT 10"
-        );
+        // The first ten gallery images in the order the shop saved (up to 5
+        // named tokens + total count).
         $gallery_urls = array();
-        if (is_array($gallery_rows)) {
-            foreach ($gallery_rows as $gr) {
-                $_civ_gallery_url = pg_product_picture_url($gr['file_name'], $base_path);
+        foreach (pg_product_more_images(array($p_id)) as $_civ_gallery_names) {
+            foreach (array_slice($_civ_gallery_names, 0, 10) as $_civ_gallery_name) {
+                $_civ_gallery_url = pg_product_picture_url($_civ_gallery_name, $base_path);
                 if ($_civ_gallery_url !== '') $gallery_urls[] = $_civ_gallery_url;
             }
         }
@@ -8130,7 +8112,8 @@ function _pg_catalog_rss_product_columns()
             products.meta_description, products.price, products.image_name,
             products.timestamp, products.inventory, products.inventory_quantity,
             products.backorder, products.mpn, products.gtin, products.brand,
-            products.google_product_category, products.selection_type";
+            products.google_product_category, products.selection_type"
+            . pg_preorder_select_sql('products', pg_product_preorder_ready());
 }
 
 // The feed's ORDER BY for the listing's own sort setting: 'created_at',
@@ -8459,7 +8442,10 @@ function _pg_build_product_rss_item($product, $detail_url, $extra = array())
             URL_SCHEME . HOSTNAME_SETTING . (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/')
         );
     }
+    // A pre-order goes out with its day, as in the shopping feeds.
+    $preorder_date = pg_preorder_active_date($product, pg_preorder_today());
     $availability = _pg_product_is_out_of_stock($product) ? 'out of stock' : 'in stock';
+    if ($preorder_date !== '') $availability = 'preorder';
     $category = '';
     if (!empty($product['google_product_category'])) {
         $category = '<g:google_product_category>' . h(trim($product['google_product_category'])) . '</g:google_product_category>';
@@ -8486,6 +8472,7 @@ function _pg_build_product_rss_item($product, $detail_url, $extra = array())
             ' . $mpn . '
             ' . $product_type . '
             <g:availability>' . $availability . '</g:availability>
+            ' . (($preorder_date !== '') ? '<g:availability_date>' . h(pg_preorder_moment($preorder_date)) . '</g:availability_date>' : '') . '
         </item>';
 }
 
@@ -8511,31 +8498,23 @@ function _pg_product_rss_additional_images_xml($image_name, $gallery, $base_url)
 }
 
 // The gallery of products $product_ids for their feed items: file names
-// from products_images_xref in file name order, as the product page, its
-// JSON-LD and the product feeds read it, only files every visitor opens
-// (pg_files_public_sql()) and pictures on another site. Product id => list
-// of names; none under the Structured data switch turned off.
+// in the order the shop saved (pg_product_more_images()), as the product page,
+// its JSON-LD and the product feeds give it, only files every visitor opens
+// (pg_product_pictures_open()) and pictures on another site. Product id =>
+// list of names; none under the Structured data switch turned off.
 function _pg_product_rss_galleries($product_ids)
 {
-    $ids = array();
-    foreach ((array)$product_ids as $id) {
-        if ((int)$id > 0) $ids[(int)$id] = (int)$id;
-    }
-    if (!$ids || !pg_feed_structured_data_on() || !function_exists('pg_files_public_sql')) {
+    if (!pg_feed_structured_data_on() || !function_exists('pg_files_public_sql')) {
         return array();
     }
+    $galleries = pg_product_more_images($product_ids);
+    if (!$galleries) return array();
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_pictures.php');
-    $out = array();
-    foreach ((array)db_items(
-        "SELECT products_images_xref.product, products_images_xref.file_name
-         FROM products_images_xref
-         LEFT JOIN files ON files.name = products_images_xref.file_name
-         WHERE (products_images_xref.product IN (" . implode(', ', $ids) . "))
-             AND (products_images_xref.file_name != '')
-             AND (" . pg_product_picture_address_sql('products_images_xref.file_name') . " OR (" . pg_files_public_sql() . "))
-         ORDER BY products_images_xref.product ASC, products_images_xref.file_name ASC"
-    ) as $row) {
-        $out[(int)$row['product']][] = (string)$row['file_name'];
+    $open = pg_product_pictures_open(call_user_func_array('array_merge', array_values($galleries)));
+    $out  = array();
+    foreach ($galleries as $id => $names) {
+        $names = pg_product_pictures_keep_open($names, $open);
+        if ($names) $out[$id] = $names;
     }
     return $out;
 }
@@ -8711,7 +8690,6 @@ function _pg_build_catalog_item_rss_parts($page_id, $page_name, $widget)
 // the product's group is its category (pg_product_jsonld_category()).
 function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = false, $questions = array(), $category_root = 0)
 {
-    $currency_code = defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '';
     $description = pg_product_jsonld_description($product);
 
     $data = array(
@@ -8726,12 +8704,14 @@ function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = fals
     if (!empty($product['gtin']))   $data['gtin'] = $product['gtin'];
 
     // The offer price everybody gets is the price the page shows a visitor
-    // who is not signed in (get_discounted_product_prices(false)).
+    // who is not signed in (get_discounted_product_prices(false)); in a
+    // market it is the market's, in its currency.
     $offer_ends = array();
     $offer_prices = function_exists('get_discounted_product_prices') ? get_discounted_product_prices(false, $offer_ends) : array();
     $product_id = isset($product['id']) ? (int)$product['id'] : 0;
     $offer_price = (is_array($offer_prices) && isset($offer_prices[$product_id])) ? $offer_prices[$product_id] : null;
-    $price_cents = pg_product_jsonld_price_cents(isset($product['price']) ? $product['price'] : 0, $offer_price);
+    $price = pg_product_jsonld_price($product_id, isset($product['price']) ? $product['price'] : 0, $offer_price,
+        isset($offer_ends[$product_id]) ? $offer_ends[$product_id] : null, date('Y-m-d'));
 
     // A donation with an open amount has no price to name: no offer, rather
     // than one of 0.00.
@@ -8739,15 +8719,10 @@ function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = fals
         $data['offers'] = array(
             '@type'           => 'Offer',
             'url'             => $canonical_url,
-            'priceCurrency'   => $currency_code,
-            'price'           => sprintf('%01.2f', $price_cents / 100),
+            'priceCurrency'   => $price['currency'],
+            'price'           => sprintf('%01.2f', $price['cents'] / 100),
             'itemCondition'   => 'https://schema.org/NewCondition',
-            'availability'    => pg_product_jsonld_availability(
-                isset($product['inventory']) ? $product['inventory'] : 0,
-                isset($product['inventory_quantity']) ? $product['inventory_quantity'] : 0,
-                isset($product['backorder']) ? $product['backorder'] : 0
-            ),
-        );
+        ) + pg_product_jsonld_stock($product, date('Y-m-d'));
 
         // Google's merchant listing facts ride on the offer (shipping cost and
         // time, return policy). Site-wide values from Settings; nothing is added
@@ -8776,8 +8751,7 @@ function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = fals
     return pg_product_jsonld_apply_parts($data, array(
         'image'             => pg_product_jsonld_images($product_id, isset($product['image_name']) ? $product['image_name'] : ''),
         'category'          => pg_product_jsonld_category($product_id, $category_root),
-        'price_valid_until' => pg_product_jsonld_price_valid_until(isset($product['price']) ? $product['price'] : 0, $offer_price,
-            isset($offer_ends[$product_id]) ? $offer_ends[$product_id] : null, date('Y-m-d')),
+        'price_valid_until' => $price['valid_until'],
     ));
 }
 

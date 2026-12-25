@@ -22,11 +22,11 @@ description: The 'moves_money' route mark and its per-path form: no money move f
 
 ## What is `api_plugin_scopes()`?
 - In `includes/api/scopes.php`: every group's read except `api_assistant_scopes_left_out()`, plus the writes of `api_plugin_writes()` (bookings, calendars, campaigns, comments, contact groups, erp, files, forms, inventory, offers, pages, products, store, tasks, translations, workspace, and `workspace:mail_send`).
-- Never in it: `campaigns:sms`, `orders:write`, `gift_cards:write`, `erp_cash:write`, `commissions:write`, `customers:write`, `webhooks:manage`, `account:write`, `users:write`.
+- Never in it: `campaigns:sms`, `customers:addresses`, `orders:write`, `gift_cards:write`, `erp_cash:write`, `commissions:write`, `customers:write`, `webhooks:manage`, `account:write`, `users:write`.
 - The test fails when a marked route sits under a scope of the set; it builds the scope groups from the routes.
 
 ## Which permission does a new money route go under?
-- An existing one only if it already holds a money route; otherwise a write-only permission of its own, which no existing key or connection holds after the update (architect, 2026-12-24). Example: `campaigns:sms`.
+- An existing one only if it already holds a money route; otherwise a write-only permission of its own, which no existing key holds (architect, 2026-12-24). Example: `campaigns:sms`.
 
 ## What does it not do?
 - The consent screen and token are unchanged; the person ticks every write. No consent opt-in for money routes (architect, 2026-11-14).

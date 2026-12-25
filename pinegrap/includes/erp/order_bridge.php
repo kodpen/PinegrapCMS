@@ -50,6 +50,8 @@ require_once(PG_FUNCTIONS_DIR . '/includes/erp/books_start.php');
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/erp_notice_texts.php');
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/charges_untaxed.php');
+
 /**
  * The order statuses that are a finished sale and can be invoiced.
  *
@@ -321,6 +323,21 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
         'surcharge' => array(lang('Surcharge'), (int) ($order['surcharge'] ?? 0)),
         'installment' => array(lang('Installment Charge'), (int) ($order['installment_charges'] ?? 0)),
     );
+
+    // The shipping of a recipient who pays no tax beside goods that are taxed
+    // was charged without it and stands on a line of its own at 0.
+    $by_item = array();
+    foreach ($lines as $index => $line) {
+        $by_item[$line['order_item_id'] ?: -$index - 1] = array('index' => $index, 'rate' => $line['tax_rate']);
+    }
+    if (($charged['shipping'][1] > 0) && (array_sum(array_map('intval', array_column($items, 'ship_to_id'))) > 0) && (($charges_taxed === null) ? erp_shipping_taxed() : $charges_taxed)) {
+        foreach (pg_order_shipping_apart((int) ($order['id'] ?? 0), $by_item) as $line) {
+            if (isset($line['apart'])) {
+                $lines[$line['index']]['apart'] = $line['apart'];
+            }
+        }
+    }
+
     $charges = erp_order_charge_lines($lines, $charged, $charges_taxed, $settle_charges ? array_keys($charged) : array(), $money_step);
 
     // What of the charges the invoice leaves to the payment.
@@ -331,6 +348,10 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
         foreach ($charges[$name] as $line) {
             $charges_left -= (int) $line['line_total'] + (int) $line['tax_total'];
         }
+    }
+
+    foreach ($lines as $index => $line) {
+        unset($lines[$index]['apart']);
     }
 
     $shipping_lines = $charges['shipping'];
@@ -425,6 +446,10 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
  * shared by reachable, as the checkout lowers the shipping: its lines then
  * come to that much less than was charged.
  *
+ * The shipping of a recipient who paid no tax beside goods that were taxed
+ * ('apart' on its goods lines, pg_order_shipping_apart()) holds none: it is a
+ * line at 0, and the rest of the shipping is shared without those goods.
+ *
  * @param array     $item_lines  The order's goods lines, discount applied, their tax final
  * @param array     $charges     name => [label, int kurus charged], in the order they are placed
  * @param bool|null $taxed       The charges hold tax; null asks the store (erp_shipping_taxed())
@@ -437,7 +462,7 @@ function erp_order_lines($order, $items, $charges_taxed = null, $settle_charges 
 function erp_order_charge_lines($item_lines, $charges, $taxed = null, $lower = array(), $step = 1)
 {
     if ((int) $step > 1) {
-        $goods = erp_money_in_units((array) $item_lines, array('line_total', 'discount_amount', 'tax_total'), (int) $step);
+        $goods = erp_money_in_units((array) $item_lines, array('line_total', 'discount_amount', 'tax_total', 'apart'), (int) $step);
         $whole = erp_money_in_units($charges, array(1), (int) $step);
 
         if (($goods !== null) && ($whole !== null)) {
@@ -489,6 +514,15 @@ function erp_order_charge_lines($item_lines, $charges, $taxed = null, $lower = a
         $shared[$key]['total'] = $goods_total[$key];
     }
 
+    $apart = array_filter((array) $item_lines, function ($line) {
+        return isset($line['apart']);
+    });
+    $apart_net = 0;
+
+    foreach ($apart as $line) {
+        $apart_net += max(0, (int) $line['line_total'] - (int) $line['discount_amount']);
+    }
+
     // The lines of each charge, and which of them stand at each rate.
     $members = array();
 
@@ -498,6 +532,15 @@ function erp_order_charge_lines($item_lines, $charges, $taxed = null, $lower = a
 
         if ($gross <= 0) {
             continue;
+        }
+
+        $every = $shared;
+        $aside = 0;
+
+        if (($name === 'shipping') && $taxed && $apart) {
+            $aside = min($gross, (int) array_sum(array_column($apart, 'apart')));
+            $gross -= $aside;
+            $shared = pg_order_charge_groups_without($shared, $apart_net);
         }
 
         $shares = ($taxed && !empty($shared)) ? pg_order_charge_shares($gross, $shared) : array('0.000' => $gross);
@@ -522,6 +565,8 @@ function erp_order_charge_lines($item_lines, $charges, $taxed = null, $lower = a
             }
         }
 
+        $shared = $every;
+        $shares['0.000'] = ($shares['0.000'] ?? 0) + $aside;
         $several = (count(array_filter($shares)) > 1);
 
         foreach ($shares as $key => $share) {

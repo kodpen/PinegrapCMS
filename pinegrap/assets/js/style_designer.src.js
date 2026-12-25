@@ -5459,6 +5459,12 @@ const StyleDesigner = (function () {
         return String(fs.notify_email || '').trim() === '' && !parseInt(fs.confirm_email || 0, 10);
     }
 
+    // Notification addresses the column cannot hold: the save leaves the
+    // stored ones as they are (pg_cf_notify_email_columns()).
+    function _cfNotifyTooLong(fs) {
+        return Array.from(String((fs || {}).notify_email || '').trim()).length > 100;
+    }
+
     // "Send the answer by choice": who gets the answer of each choice of the
     // page's own form (assets/js/pg_choice_mail.js).
     var _cfMailApi = null;
@@ -17588,7 +17594,7 @@ const StyleDesigner = (function () {
         ],
         'order.return_delivery_lines': [
             { __return_item_id: '2', __return_item_name: _sdT('Ceramic Mug'), __return_item_ordered: '1', __return_item_left: '1', __return_item_gift_card: '',
-              __return_item_qty_label: _sdT('How many to return: {var:1}', _sdT('Ceramic Mug')), __return_item_qty: '0' }
+              __return_item_qty_label: _sdT('How many to return: {var:1}', _sdT('Ceramic Mug')), __return_item_qty: '0', __return_item_qty_invalid: '' }
         ],
         // The rest of a week after the card's Monday: a month grid draws its
         // seven columns (buildRowListAreaEl()).
@@ -19639,6 +19645,7 @@ const StyleDesigner = (function () {
         '__result_type': 'page',
         '__result_type_label': _sdT('Page'),
         '__result_section': _sdT('Shipping and returns'),
+        '__result_preorder_label': '',
         // Calendar and calendar event
         '__period_label': _sdT('September 2026'),
         '__event_title': _sdT('Sample Event'),
@@ -21995,7 +22002,7 @@ const StyleDesigner = (function () {
             __field_name: 'monogram', __field_id: 'monogram', __field_type: 'text box', __field_maxlength: '3',
             __field_rows: '', __field_cols: '', __field_multiple: '', __field_file: '',
             __field_file_size: '', __field_file_url: '', __field_file_image: '', __field_file_remove: '',
-            __field_control_required: '1', __field_error: '',
+            __field_accept: '', __field_control_required: '1', __field_error: '',
             __option_label: _sdT('Navy'), __option_value: 'navy', __option_id: 'thread-navy', __option_name: 'thread',
             __option_type: 'radio', __option_checked: '1', __option_required: '',
             // A gift card of a line (order.item_gift_cards, cart.item_gift_cards).
@@ -22019,7 +22026,7 @@ const StyleDesigner = (function () {
             __return_delivery_id: '1', __return_delivery_label: _sdT('Delivery 1'), __return_delivery_several: '',
             __return_delivery_deadline: day, __return_item_id: '1', __return_item_name: _sdT('Linen Shirt'),
             __return_item_ordered: '2', __return_item_left: '2', __return_item_gift_card: '',
-            __return_item_qty_label: _sdT('How many to return: {var:1}', _sdT('Linen Shirt')), __return_item_qty: '0',
+            __return_item_qty_label: _sdT('How many to return: {var:1}', _sdT('Linen Shirt')), __return_item_qty: '0', __return_item_qty_invalid: '',
             __return_delivery_note: ''
         };
         _sdOrderSampleMap = out;
@@ -48956,6 +48963,10 @@ const StyleDesigner = (function () {
                             '<div id="sd-cf-silent-warn" style="font-size:.7rem;color:#b45309;background:rgba(245,158,11,.10);padding:5px 8px;border-radius:3px;line-height:1.45;margin-top:4px' + (_cfSettingsSilent(_cfFS) ? '' : ';display:none') + '">' +
                                 '<span class="bi bi-exclamation-triangle-fill me-1"></span>' +
                                 esc(_sdT('This form notifies nobody: no notification address and no auto-reply.')) +
+                            '</div>' +
+                            '<div id="sd-cf-notify-long" role="status" style="font-size:.7rem;color:#b45309;background:rgba(245,158,11,.10);padding:5px 8px;border-radius:3px;line-height:1.45;margin-top:4px' + (_cfNotifyTooLong(_cfFS) ? '' : ';display:none') + '">' +
+                                '<span class="bi bi-exclamation-triangle-fill me-1"></span>' +
+                                esc(_sdT('These addresses take more than 100 characters together and are not saved. One address that reaches the whole team needs less.')) +
                             '</div>'
                         ) +
                         _cfMail().partHtml(_cfActive, row) +
@@ -51334,6 +51345,8 @@ const StyleDesigner = (function () {
                 if (el.dataset.s === 'return_type') renderProperties();
                 var warn = (el.dataset.s === 'notify_email') ? document.getElementById('sd-cf-silent-warn') : null;
                 if (warn) warn.style.display = _cfSettingsSilent(_cfPageSettings()) ? '' : 'none';
+                var longWarn = (el.dataset.s === 'notify_email') ? document.getElementById('sd-cf-notify-long') : null;
+                if (longWarn) longWarn.style.display = _cfNotifyTooLong(_cfPageSettings()) ? '' : 'none';
                 var shareWarn = (el.dataset.s === 'share_image_field') ? document.getElementById('sd-cf-share-warn') : null;
                 if (shareWarn) shareWarn.style.display = (shareWarn.dataset.media !== '1' && el.value === '') ? '' : 'none';
             });
@@ -54133,6 +54146,7 @@ const StyleDesigner = (function () {
             ['__result_type_label',  _sdT('Type label (translated)')],
             ['__result_image',       _sdT('Image (products; empty for pages)')],
             ['__result_price',       _sdT('Price (products; HTML)')],
+            ['__result_preorder_label', _sdT('Pre-order note')],
             ['__result_is_featured', _sdT('Featured result (1 or empty)')],
             ['__result_number',      _sdT('Result number')],
             ['__result_section',     _sdT('Section the result links to (search section; empty without one)')]
@@ -57244,7 +57258,7 @@ const StyleDesigner = (function () {
         return '<form action="#" method="post" class="mb-3">'
             + '<label for="pg_sw_reward_points_convert" class="form-label">' + esc(_sdT('Reward points: {var:1}').replace('{var:1}', points)) + '</label>'
             + '<div class="input-group" style="max-width: 24rem">'
-            + '<input type="number" id="pg_sw_reward_points_convert" name="points" class="form-control" min="1" max="' + esc(points) + '" step="1" value="' + esc(points) + '" required>'
+            + '<input type="text" inputmode="numeric" autocomplete="off" id="pg_sw_reward_points_convert" name="points" class="form-control" value="' + esc(points) + '" required>'
             + '<button type="submit" class="btn btn-outline-primary">' + esc(_sdT('Convert to store credit')) + '</button>'
             + '</div>'
             + '<div class="form-text">' + esc(_sdT('All your points are worth {var:1}.').replace('{var:1}', worth)) + '</div>'
@@ -58049,7 +58063,7 @@ const StyleDesigner = (function () {
     // server gives each its name, value and the gateway's rules.
     var SW_CART_SCHEDULE_CONTROLS = {
         schedule_period:   ['recurring_payment_period_', '__schedule_period', 'select'],
-        schedule_payments: ['recurring_number_of_payments_', '__schedule_payments', 'number'],
+        schedule_payments: ['recurring_number_of_payments_', '__schedule_payments', 'whole'],
         schedule_start:    ['recurring_start_date_', '__schedule_start', 'date']
     };
 
@@ -77625,7 +77639,8 @@ const StyleDesigner = (function () {
                 ['__return_item_left',      _sdT('How many may go back')],
                 ['__return_item_gift_card', _sdT('Gift card (1 or empty)')],
                 ['__return_item_qty_label', _sdT('Label of the quantity box')],
-                ['__return_item_qty',       _sdT('Quantity entered')]
+                ['__return_item_qty',       _sdT('Quantity entered')],
+                ['__return_item_qty_invalid', _sdT('Error class of the quantity box')]
             ]
         },
         'account.orders': {
@@ -77881,6 +77896,7 @@ const StyleDesigner = (function () {
                 ['__field_file_url',     _sdT('Address of the current file')],
                 ['__field_file_image',   _sdT('Preview of the current file (an image\'s address, or empty)')],
                 ['__field_file_remove',  _sdT('Name of the Remove check of the current file')],
+                ['__field_accept', _sdT('The file types an upload takes, for its accept attribute')],
                 ['__field_control_required', _sdT('The control is required (1 or empty; not with a kept file)')],
                 ['__field_error',        _sdT('Message of the last save')]
             ]
@@ -80151,7 +80167,8 @@ const StyleDesigner = (function () {
                                                         }, []),
                                                         sem('div', 'flex-grow-1 min-width-0', [
                                                             sem('p', 'fw-semibold mb-1', _sdT('Sample Product Name'), { bindings: { text: '__item_short_description' } }),
-                                                            sem('p', 'small text-muted mb-0', _sdT('A sample product description — short and clear.'), { bindings: { text: '__item_summary' } })
+                                                            sem('p', 'small text-muted mb-0', _sdT('A sample product description — short and clear.'), { bindings: { text: '__item_summary' } }),
+                                                            sem('p', 'pg-hide-if-empty small fw-semibold mb-0', _sdT('Pre-order'), { bindings: { text: '__item_preorder_label' } })
                                                         ])
                                                     ])
                                                 ]),
@@ -80944,6 +80961,18 @@ const StyleDesigner = (function () {
                                         createNode('semantic', { tag: 'span', cssClass: '', customName: _sdT('Price'),
                                             text: _sdMoney(0),
                                             _bindings: { text: '__reference_price' } })
+                                    ]),
+                                    // A sold-out product, whose Add to Cart the
+                                    // server leaves out, says so; a pre-order says
+                                    // its day. Twin: pg_sw_stock_note().
+                                    createNode('semantic', { tag: 'div', cssClass: 'pg-hide-if-empty fs-6 fw-normal',
+                                        customName: _sdT('Stock Note') }, [
+                                        createNode('semantic', { tag: 'span', cssClass: 'badge text-bg-secondary', customName: _sdT('Out of Stock Badge'),
+                                            text: _sdT('Out of stock'),
+                                            _bindings: { text: '__out_of_stock_label' } }),
+                                        createNode('semantic', { tag: 'span', cssClass: 'small fw-semibold', customName: _sdT('Pre-order Note'),
+                                            text: _sdT('Pre-order'),
+                                            _bindings: { text: '__preorder_label' } })
                                     ])
                                 ]),
                                 // `flex-wrap`: a flex item cannot shrink below its
@@ -81182,6 +81211,8 @@ const StyleDesigner = (function () {
                             text: _sdT('Sorry, this product is not available right now.'),
                             cssClass: 'text-danger fw-semibold mb-3',
                             _bindings: { text: '__out_of_stock_message' } }),
+                        createNode('content', { contentType: 'paragraph', text: _sdT('Pre-order'), cssClass: 'fw-semibold mb-2',
+                            _bindings: { text: '__preorder_label' } }),
                         // Variant attribute template — ONE block that backend
                         // duplicates per shared attribute (Color, Size, …)
                         // when the URL's product belongs to a select-type
@@ -81686,7 +81717,9 @@ const StyleDesigner = (function () {
                         // Empty for pages, so the bound element hides itself.
                         createNode('content', { contentType: 'paragraph',
                             text: _sdT('Price'), cssClass: 'fw-semibold mt-1 mb-0',
-                            _bindings: { text: '__result_price' } })
+                            _bindings: { text: '__result_price' } }),
+                        createNode('content', { contentType: 'paragraph', text: _sdT('Pre-order'), cssClass: 'pg-hide-if-empty small fw-semibold mb-0',
+                            _bindings: { text: '__result_preorder_label' } })
                     ])
                 ]);
                 return createNode('root', {}, [
@@ -81903,6 +81936,8 @@ const StyleDesigner = (function () {
                                 text: _sdT('Out of stock'), cssClass: 'text-danger small mb-0',
                                 customName: _sdT('Out of Stock Message'),
                                 _bindings: { text: '__item_out_of_stock_message' } }),
+                            createNode('content', { contentType: 'paragraph', text: _sdT('Pre-order'), cssClass: 'pg-hide-if-empty small fw-semibold mb-0',
+                                _bindings: { text: '__item_preorder_label' } }),
                             // Event name + date range on calendar reservation rows.
                             // Empty on a normal product → hidden.
                             createNode('semantic', { tag: 'div', cssClass: '',
@@ -82134,6 +82169,8 @@ const StyleDesigner = (function () {
                                 createNode('content', { contentType: 'paragraph',
                                     text: _sdT('Stock code'), cssClass: 'text-muted small mb-0 font-monospace',
                                     _bindings: { text: '__item_number' } }),
+                                createNode('content', { contentType: 'paragraph', text: _sdT('Pre-order'), cssClass: 'pg-hide-if-empty small fw-semibold mb-0',
+                                    _bindings: { text: '__item_preorder_label' } }),
                                 // What a bundle held when it was sold.
                                 createNode('content', { contentType: 'paragraph',
                                     text: _sdT('Contents of the bundle as it was sold'), cssClass: 'text-muted small mb-0',
@@ -84414,6 +84451,8 @@ const StyleDesigner = (function () {
                                 _bindings: { text: '__description' } }),
                             createNode('semantic', { tag: 'div', cssClass: 'small text-danger', text: _sdT('Out of stock message'), customName: _sdT('Out of Stock'),
                                 _bindings: { text: '__out_of_stock_message', eo_visible_if: 'order_form_unavailable' } }),
+                            createNode('content', { contentType: 'paragraph', text: _sdT('Pre-order'), cssClass: 'pg-hide-if-empty small fw-semibold mb-0',
+                                _bindings: { text: '__preorder_label' } }),
                             createNode('semantic', { tag: 'div', cssClass: '', customName: _sdT('Payment Schedule'),
                                 _bindings: { section: 'recurring_schedule' } })
                         ]),

@@ -654,21 +654,23 @@ function pg_money_step_kept($step, $amounts)
 }
 
 /**
- * Why a refund typed with a fraction cannot be given: the order's currency
- * has no decimals, and half a yen cannot be paid back. An order charged in
- * hundredths before has a fraction left to give back, so it takes one. Pure
- * but for the words.
+ * Why a return's refund with a fraction cannot be given: half a yen cannot
+ * be paid back (pg_money_fraction_refusal()). An order charged in hundredths
+ * before has a fraction to give back, so it takes one.
  *
- * @param array $order   the orders row (charged_currency)
+ * @param array $plan    pg_return_refund_plan(): order, remaining,
+ *                       gift_card_owed, suggested
  * @param int   $amount  minor units of the order's currency
- * @param array $left    what may still be refunded, minor units
  * @return string  '' when the amount may be given
  */
-function pg_order_refund_amount_refusal($order, $amount, $left)
+function pg_return_refund_fraction_refusal($plan, $amount)
 {
-    $step = pg_currency_minor_step(pg_order_amount_currency($order, defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : ''));
+    $code = pg_order_amount_currency($plan['order'] ?? array(), defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '');
+    $kept = array($plan['remaining'] ?? 0, $plan['gift_card_owed'] ?? 0, $plan['suggested'] ?? 0);
 
-    return (((int) $amount % pg_money_step_kept($step, $left)) !== 0) ? lang('Please enter a valid amount.') : '';
+    return (pg_money_step_kept(pg_currency_minor_step($code), $kept) > 1)
+        ? pg_money_fraction_refusal(lang('Amount to refund'), $amount, $code)
+        : '';
 }
 
 /**

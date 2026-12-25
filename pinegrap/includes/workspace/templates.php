@@ -777,7 +777,7 @@ function ws_templates_builtin()
                         array(lang('Show the panel'), lang('Hand the accounts over safely')), array(3)),
                 ),
                 'notes' => array(
-                    array('title' => lang('Launch notes'), 'body' => ws_template_note_table(lang('Launch'), array(lang('Item'), lang('Status'), lang('Note')))),
+                    array('title' => lang('Launch notes'), 'body' => ws_template_note_table(lang('Launch'), array((lang(array('string' => 'Item (of a list)', 'if_known' => true)) ?? lang('Item')), lang('Status'), lang('Note')))),
                 ),
             ),
         ),
@@ -799,7 +799,7 @@ function ws_templates_builtin()
                         array(lang('Income and expenses'), lang('Collections'), lang('Open balances')), array(0, 1)),
                 ),
                 'notes' => array(
-                    array('title' => lang('Figures of the month'), 'body' => ws_template_note_table(lang('Figures'), array(lang('Item'), lang('Amount')), array(lang('Income'), lang('Expenses'), lang('Collections')))),
+                    array('title' => lang('Figures of the month'), 'body' => ws_template_note_table(lang('Figures'), array((lang(array('string' => 'Item (of a list)', 'if_known' => true)) ?? lang('Item')), lang('Amount')), array(lang('Income'), lang('Expenses'), lang('Collections')))),
                 ),
             ),
         ),

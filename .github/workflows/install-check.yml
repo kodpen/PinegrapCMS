@@ -150,12 +150,22 @@ jobs:
           echo "The database server did not come up." >&2
           exit 1
 
-      # The panel smoke (sign in, open every screen of the main menu once) runs
-      # on one server only: the others would repeat the same PHP.
+      # The new site with a design template needs an empty database of its own.
+      - name: Create the database of the design template's installation
+        if: ${{ needs.changes.outputs.checked != 'true' && matrix.db == 'mariadb:11.4' && hashFiles('tools/check_install.sh') != '' }}
+        run: |
+          # The dollar signs are PHP's, not the shell's.
+          # shellcheck disable=SC2016
+          php -r '$c = mysqli_connect("127.0.0.1", "root", "root"); exit((mysqli_query($c, "CREATE DATABASE pinegrap_design") && mysqli_query($c, "GRANT ALL PRIVILEGES ON pinegrap_design.* TO pinegrap")) ? 0 : 1);'
+
+      # The panel smoke (sign in, open every screen of the main menu once) and
+      # the design template run on one server each: the others would repeat the
+      # same PHP.
       - name: Install and upgrade to the last version (tools/check_install.sh)
         if: ${{ needs.changes.outputs.checked != 'true' && hashFiles('tools/check_install.sh') != '' }}
         env:
           PANEL_SMOKE: ${{ matrix.db == 'mysql:8.4' && '1' || '' }}
+          DESIGN_DATABASE: ${{ matrix.db == 'mariadb:11.4' && 'pinegrap_design' || '' }}
           DB_HOST: 127.0.0.1
           DB_USERNAME: pinegrap
           DB_PASSWORD: pinegrap
