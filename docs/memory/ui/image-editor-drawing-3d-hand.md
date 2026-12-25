@@ -1,6 +1,7 @@
 ---
 name: image-editor-drawing-3d-hand
 description: A 3D drawing changed by hand on the Artifact Canvas: Thing, Colors, Turn, Room for words, Scene and Reset of its panel; the field change, when a draft is ordered, what a refusal does
+module: drawing_3d_hand
 ---
 
 ## Where are the controls?
