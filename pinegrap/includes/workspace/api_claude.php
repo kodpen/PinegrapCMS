@@ -2576,7 +2576,12 @@ function ws_api_claude_answer($params)
 
         api_dry_run_stop('answered', 'workspace_claude_request', array('id' => (int) $row['id'], 'origin' => 'task', 'changes' => count($changes['rows'])));
 
-        if (ws_task_delegation_answer($row, ws_api_claude_text_with_left_out((string) $params['text'], $changes['drafts']))) {
+        ws_ai_cards_load();
+        $writer = ws_api_message_writer();
+
+        // Its page proposals stand in the asker's talk (assistant_page_proposals.php).
+        if (ws_ai_task_answer($row, ws_api_claude_text_with_left_out((string) $params['text'], $changes['drafts']), array(),
+            array('app_id' => $writer['app_id'], 'via_client_id' => $writer['via_client_id']))) {
             ws_changes_store($row, 0, $changes['rows']);
             ws_api_log(lang(array('string' => 'Claude answered on task {var:1}', 'vars' => ws_task_number($row['task_id']))));
         }

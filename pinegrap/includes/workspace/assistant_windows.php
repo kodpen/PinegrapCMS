@@ -129,8 +129,7 @@ function ws_assistant_window_kinds()
         'channel_work' => 'left_out: pins, emoji, the summary and the topic are asked for in the channel itself',
         'allowance'    => 'left_out: the licence\'s figure is told in a talk or a channel (workspace-ai-allowance-left)',
         'voice'        => 'left_out: a voice message is a message of a channel or a talk',
-        'page_start'   => 'owed: a change of a page\'s content or design cannot be started from here',
-        'design'       => 'owed: a page of a design cannot be read or changed from here',
+        'page_start'   => 'left_out: the page tools themselves are here',
     );
 
     return array(
@@ -167,7 +166,8 @@ function ws_assistant_window_kinds()
         ),
         'task'    => $task,
         // What it makes and proposes stands in the asker's own talk
-        // (assistant_note_cards.php, assistant_task_note.php).
+        // (assistant_note_cards.php, assistant_task_note.php,
+        // assistant_page_proposals.php).
         'note'    => $task + array(
             'channel_read' => 'left_out: a note stands in no channel',
             'look_picture' => 'left_out: a note stands in no channel whose older pictures could be looked at',
