@@ -1804,6 +1804,7 @@
     "No credit check is made when you send this form.": "Bu formu gönderdiğinizde kredi sorgusu yapılmaz.",
     "No crew calls are open just now. Send an open application: we keep it for the next production.": "Şu anda açık ekip ilanı yok. Genel başvuru gönderin: bir sonraki yapım için saklarız.",
     "No currency picked beside {var:1}": "{var:1} dışında para birimi seçilmedi",
+    "No customer is picked: what is left unpaid is written to the walk-in account and names nobody. Pick a customer to record who owes it.": "Müşteri seçilmedi: ödenmeyen tutar sıcak satış carisine yazılır ve borçlunun adı kaydedilmez. Borcun kime ait olduğunu kaydetmek için müşteri seçin.",
     "No customer is recorded on the order": "Siparişe müşteri yazılmaz",
     "No customer is told by e-mail.": "Hiçbir müşteriye e-posta gitmez.",
     "No customer yet.": "Henüz müşteri yok.",

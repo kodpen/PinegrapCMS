@@ -68,8 +68,8 @@ function pg_contact_heading_name($contact) { return $contact['first_name']; }
 function pg_contact_owner_sql($user_id, $column) { return $column . ' IN (group of ' . (int) $user_id . ')'; }
 function db_items($sql) {
 	if (strpos($sql, 'FROM erp_accounts') === false) { return array(); }
-	preg_match("/= '([^']*)'\s+AND status = 'active' AND id <> '(\d+)'/", $sql, $m);
-	return array_values(array_filter($GLOBALS['accounts'], function ($row) use ($m) { return $row['id'] !== (int) $m[2] && strtoupper($row['tax_number']) === $m[1]; }));
+	preg_match("/= '([^']*)'(\s+AND status = 'active')? AND id <> '(\d+)'/", $sql, $m);
+	return array_values(array_filter($GLOBALS['accounts'], function ($row) use ($m) { return $row['id'] !== (int) $m[3] && ($m[2] === '' || $row['status'] === 'active') && strtoupper(preg_replace('/[^A-Za-z0-9]/', '', $row['tax_number'])) === $m[1]; }));
 }
 function db_item($sql) {
 	preg_match("/FROM (\w+) WHERE id = '(\d+)'/", $sql, $m);

@@ -1,10 +1,28 @@
 ---
 name: counter-sale-who-owes
-description: The words of the counter sale (Create Order) on who owes the unpaid part, on cash short of the total, and on a tax number another account holds
+description: The words of the counter sale (Create Order) on who owes the unpaid part with no customer picked, on cash short of the total, and on a tax number another account holds
 module: local_order
 ---
 
 ## What does Create Order say about an unpaid sale with no customer?
-- The debt goes to the walk-in account and names nobody (`local_sale_walkin_account()`); the payment card says so while nobody is picked.
+- The debt goes to the walk-in account and names nobody (`local_sale_walkin_account()`), for a cashier without the cash right too. That stays; the payment card says it: "No customer is picked: what is left unpaid is written to the walk-in account and names nobody. Pick a customer to record who owes it."
+- Shown while nobody is picked and "Collect later" is chosen, or a split's parts leave a rest; not for a sale of nothing or a split with no part yet. It goes when a customer is picked and comes back when they are removed (`walkinOwes()`, `refreshWalkin()` in `assets/js/add_order.js`; `#pg_sale_walkin`, drawn with the ERP on only).
+- Its box is a live region that is always there, and is written only when the line comes or goes, so a screen reader says it once.
+- The done card ("Walk-in sale"), the print ("Unpaid", no name) and the description of `POST /orders` (walk-in sales go to the walk-in account) agree with it.
 
-Related: docs/memory/commerce/counter-sale-overview.md, docs/memory/erp/erp-local-sale.md
+## What is said when the cash received is short of the total?
+- `pg_local_order_cash_short_text($amount, $can_split)` for the screen (`i18n.cashShort`), the server's check and the API: "Correct it or split the payment." where the sale can be split, else "Correct it to complete the sale."
+- `local_sale_can_record()` decides (the ERP cash right and a till): it draws the Split payment button. Before, a cashier with the ERP off, no cash right or no till was told to split.
+
+## What does the customer search do with a tax number that has an account?
+- The last row, "Open a new account", is left out: a second account of the number would be refused (`local_sale_number_held()`, only for who may open accounts there). A text too short to be searched for as a number (`erp_tax_number_search_key()`) is a name and keeps the row.
+- A contact is found by the number of the account it is linked to, though its own card has none (`local_sale_account_number_or_sql()`), inside the contact rule (`counter-sale-contact-rule.md`).
+- An account the search does not list is explained in the list: a passive one ("Set it to Active on its card, then search for it."), a supplier only ("Set it to Customer and supplier …").
+
+## What does "New account" say of a number that is taken?
+- `erp_account_number_taken_text()` (`includes/erp/account_quick.php`), shared with the New account dialog of the ERP's document screens: "Search for it instead" only where that screen's search lists the account (`erp_account_number_unlisted()`), else the sentence above. The document screens list suppliers, so only a passive account is explained there.
+- Among several accounts of one number (`erp_accounts_by_tax_number()`) the one that is listed is named.
+
+Tests: `tests/counter_sale_who_owes_test.php`.
+
+Related: docs/memory/commerce/counter-sale-overview.md, docs/memory/erp/erp-local-sale.md, docs/memory/erp/erp-firm-second-person.md, docs/memory/commerce/counter-sale-cash-and-add-quantity.md

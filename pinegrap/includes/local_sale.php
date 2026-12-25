@@ -1348,7 +1348,7 @@ function local_sale_quick_account($user, $data)
 
     // The counter opens customers only; whatever kind was posted is ignored.
     $data['kind'] = 'customer';
-    $created = erp_account_quick_create($user, $data);
+    $created = erp_account_quick_create($user, $data, true);
 
     if (!$created['success']) {
         return local_sale_fail($created['error'], !empty($created['field_errors']) ? array('field_errors' => $created['field_errors']) : array());
@@ -1359,6 +1359,60 @@ function local_sale_quick_account($user, $data)
     unset($_SESSION['ecommerce']['local_sale_customer_left']);
 
     return local_sale_ok(lang(array('string' => 'Account “{var:1}” opened and picked for this sale.', 'vars' => array($created['title']))) . local_sale_drop_tax_exempt($before), array('customer_changed' => true));
+}
+
+/**
+ * The condition, to append to a search of contacts, that finds a contact by
+ * the tax number of the ERP account it is linked to: its own card may hold
+ * none. '' for a text that is no tax number.
+ *
+ * @param string $column  the contact id column of the caller's query
+ * @param string $text    what was typed
+ * @return string
+ */
+function local_sale_account_number_or_sql($column, $text)
+{
+    $number = erp_tax_number_search_or_sql('a.tax_number', $text);
+
+    return ($number === '') ? '' : (' OR ' . $column . ' IN (SELECT a.contact_id FROM erp_accounts a WHERE a.contact_id > 0 AND (1 = 0' . $number . '))');
+}
+
+/**
+ * Whether what was typed in the customer search is the tax number of an
+ * account, for who may open accounts here: a second one of that number is
+ * refused, so the search does not offer it. An account of a contact the sale
+ * may not be made to counts as one that is not there
+ * (pg_local_order_customer()).
+ *
+ * @param array  $user
+ * @param string $text
+ * @return array  held (bool), note (what to do when the search does not list
+ *                the account, '' when it does)
+ */
+function local_sale_number_held($user, $text)
+{
+    $none = array('held' => false, 'note' => '');
+
+    // A number the search does not look for (too short) is a name.
+    if (!local_sale_can_erp($user) || (erp_tax_number_search_key($text) === '')) {
+        return $none;
+    }
+
+    $accounts = array_values(array_filter(erp_accounts_by_tax_number($text), function ($account) use ($user) {
+        return ((int) $account['contact_id'] <= 0) || pg_local_order_contact_open($user, (int) $account['contact_id']);
+    }));
+
+    if (!$accounts) {
+        return $none;
+    }
+
+    foreach ($accounts as $account) {
+        if (erp_account_number_unlisted($account, true) === '') {
+            return array('held' => true, 'note' => '');
+        }
+    }
+
+    return array('held' => true, 'note' => erp_account_number_taken_text($accounts, true));
 }
 
 /**
@@ -2301,7 +2355,10 @@ function local_sale_render_pay($user)
         . (!$erp ? '<div class="pg-sale-note mt-3"><i class="bi bi-info-circle" aria-hidden="true"></i><span>' . lang('This amount is not stored; it only works out the change.') . '</span></div>' : '')
         . '</div>';
 
-    $output .= '<div id="pg_sale_invoice">' . local_sale_render_invoice_note($user) . '</div>'
+    // Under the invoice's note, who owes what a sale without a customer
+    // leaves unpaid; the script fills it (refreshWalkin()).
+    $invoice = '<div id="pg_sale_invoice">' . local_sale_render_invoice_note($user) . '</div>';
+    $output .= ($erp ? '<div>' . $invoice . '<div aria-live="polite"><div class="pg-sale-note" id="pg_sale_walkin" hidden><i class="bi bi-person-x" aria-hidden="true"></i><span></span></div></div></div>' : $invoice)
         . '<div id="pg_sale_credit" data-sale-when="later"></div>';
 
     $output .= '<button type="button" class="btn btn-solid theme-success pg-sale-go no-submit" id="pg_sale_complete" disabled>'
