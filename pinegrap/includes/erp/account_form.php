@@ -1208,6 +1208,29 @@ function erp_account_form_check_days($liveform)
 }
 
 /**
+ * The account's columns compared with what Edit Account was drawn with.
+ *
+ * @return array column => kind (includes/fn/form_opened_values.php)
+ */
+function erp_account_form_opened_kinds()
+{
+    return array_diff_key(pg_form_opened_kinds('erp_accounts'), array_flip(array(
+        'id', 'balance', 'balance_fc', 'balance_updated_at', 'created_by', 'created_at', 'updated_at')));
+}
+
+/**
+ * The fields nobody changed on Edit Account since it was drawn.
+ *
+ * @param liveform $liveform
+ * @param array    $fields erp_account_form_save_fields(), or some of them
+ * @return array column names
+ */
+function erp_account_form_untouched($liveform, array $fields)
+{
+    return pg_form_opened_untouched($liveform->get_field_value('opened_values'), $fields, erp_account_form_opened_kinds());
+}
+
+/**
  * The card's fields as erp_account_save() takes them, without 'id' and
  * 'created_by'. Every key is sent: the save writes some columns (contact,
  * state, country, invoice e-mail, credit limit) only when their key is
