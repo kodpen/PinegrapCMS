@@ -869,7 +869,7 @@ function pg_pick_wave_lines($wave_id, &$refunded = null)
             'options' => isset($options[$product_id]) ? $options[$product_id] : array(),
         );
         $images[$product_id] = (string) $item['image_name'];
-        $titles[$product_id] = ($name !== '') ? $name : (string) $item['product_name'];
+        $titles[$product_id] = $shown['name'];
     }
 
     $names = array();
