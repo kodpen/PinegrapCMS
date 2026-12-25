@@ -5036,6 +5036,7 @@
     "Counting…": "Sayılıyor…",
     "Countries": "Ülkeler",
     "Countries clients work from": "Müşterilerin çalıştığı ülke",
+    "Countries list": "Ülkeler listesi",
     "Countries we have built in": "Yapı yaptığımız ülke",
     "Country": "Ülke",
     "Country ({var:1}) was changed through the API by the application {var:2} (key {var:3}).": "Ülke ({var:1}) API üzerinden {var:2} uygulaması tarafından değiştirildi (anahtar {var:3}).",

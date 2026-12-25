@@ -671,6 +671,11 @@ function pg_settings_categories()
         unset($categories['appearance']['sections']['pgset-private-label'], $categories['appearance']['keywords']['pgset-private-label']);
     } else {
         $categories['appearance']['description'] = lang('The panel theme, the dashboard, the rich-text editor and private label branding.');
+
+        // The set-up card's fields on the Dashboard card are an
+        // administrator's alone: only their search knows the words.
+        $categories['appearance']['keywords']['pgset-dashboard'] = array_merge(
+            $categories['appearance']['keywords']['pgset-dashboard'], pg_settings_keywords(lang('set-up card, site purpose, agency summary')));
     }
 
     // The Sales watch card is drawn only with the shop on; with it off, no
@@ -1364,6 +1369,10 @@ function pg_settings_legacy_anchors()
         'pgset-datetime'   => array('general',    'pgset-datetime'),
         'pgset-theme'      => array('appearance', 'pgset-theme'),
         'pgset-editor'     => array('appearance', 'pgset-editor'),
+        // The set-up card's fields left General's Organization for the
+        // Dashboard card.
+        'launch_purpose'   => array('appearance', 'pgset-dashboard'),
+        'launch_show'      => array('appearance', 'pgset-dashboard'),
         'pgset-features'   => array('features',   'pgset-features'),
         // Courses and Tickets were cards of their own; their switches are
         // rows of the Modules board now.

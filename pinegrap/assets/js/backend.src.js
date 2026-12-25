@@ -15859,7 +15859,11 @@ var pgSettingsModal = (function () {
             // place to scroll to.
             window.pgSettingsFoldReveal(card);
 
-            form.scrollTop += card.getBoundingClientRect().top - form.getBoundingClientRect().top - 8;
+            // A field named by its own id comes with its label, which stands
+            // above it on a phone.
+            var head = (card.matches('input, select, textarea') && card.closest('[class*="pg-f-"], [class*="col-"]')) || card;
+
+            form.scrollTop += head.getBoundingClientRect().top - form.getBoundingClientRect().top - 8;
 
             // A search hit that named a field: the field, out of a shut
             // sub-fold, scrolled to and marked, as a long card would leave
@@ -16887,6 +16891,16 @@ window.pgCodeEditorReady = function (markup, done) {
         if (shift) {
             key = shift[0];
             section = section || shift[1] || '';
+        }
+
+        // A field that moved to another category: an address naming the old
+        // one opens the new. A card's own id is left alone, its old category
+        // may still hold a row that leads on.
+        var went = (key && section && !/^(?:pg(?:set|sub)|ws)-/.test(String(section)) && anchors[String(section)])
+            ? String(anchors[String(section)]).split('|') : null;
+
+        if (went && known(went[0])) {
+            key = went[0];
         }
 
         // A card that moved to another category opens there, for a reader who
