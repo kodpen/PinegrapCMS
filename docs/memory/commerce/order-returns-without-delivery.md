@@ -24,6 +24,9 @@ module: returns, return_pieces, return_tickets
 ## What does the API do?
 - `POST /orders/{id}/returns` and its MCP tool take the same lines: when every named line has no delivery, `ship_to_id` is left out and the return answers `received`. With `customer_rules` they are refused as before (409 `no_shipping_address`).
 
+## Where is the code loaded?
+- `includes/fn/return_tickets.php` is not in `functions.php`: each screen or function that calls it loads it first (a test holds this).
+
 Tests: `tests/returns_without_delivery_test.php`, `tests/event_tickets_returns_test.php`.
 
 Related: docs/memory/commerce/event-tickets-returns-which.md, docs/memory/commerce/order-returns-pieces.md, docs/memory/commerce/order-returns-staff-request.md

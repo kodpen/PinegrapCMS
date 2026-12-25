@@ -73,6 +73,7 @@ if (!$return) {
 
 // Opening the return reads its bell rows for the person who opened it.
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/notification_records.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
 pg_notification_record_opened('return', $return['id'], $user);
 
 $return_id = (int) $return['id'];

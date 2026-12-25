@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(__DIR__ . '/helpers/source_reader.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/return_tickets.php');
 
 // An order line, as pg_return_order_lines() gives it.
 function returns_without_delivery_test_line($extra = array())
@@ -136,4 +137,49 @@ function test_returns_without_delivery_notice()
 {
 	pg_assert_same(lang('The return was recorded and marked as received. Give the money back next.'),
 		pg_return_staff_notice(array('repeat' => false, 'counter' => true, 'undelivered' => true, 'mailed' => null)));
+}
+
+// functions.php does not load the file, so a visitor's page does not carry
+// it: whoever calls one of its functions loads it first.
+function test_returns_without_delivery_file_is_loaded_where_it_is_called()
+{
+	$file = '/includes/fn/return_tickets.php';
+
+	pg_assert_false(strpos(file_get_contents(PG_FUNCTIONS_DIR . '/functions.php'), $file), 'functions.php does not load it');
+
+	preg_match_all('/^function (\w+)\(/m', file_get_contents(PG_FUNCTIONS_DIR . $file), $names);
+	$call = '/\b(' . implode('|', $names[1]) . ')\(/';
+	$callers = array();
+
+	$paths = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(PG_FUNCTIONS_DIR, FilesystemIterator::SKIP_DOTS));
+
+	foreach ($paths as $path) {
+		$path = str_replace('\\', '/', (string) $path);
+
+		if ((substr($path, -4) !== '.php') || (substr($path, -strlen($file)) === $file)) {
+			continue;
+		}
+
+		$source = file_get_contents($path);
+
+		if (strpos($source, 'pg_return_') === false) {
+			continue;
+		}
+
+		// The functions of a file one by one; a screen's own lines come first.
+		foreach (preg_split('/^(?=function )/m', $source) as $part) {
+			$code = preg_replace('~^\s*(\*|//|/\*).*$~m', '', $part);
+
+			if (preg_match($call, $code, $found, PREG_OFFSET_CAPTURE)) {
+				$loaded = strpos($code, $file);
+				$callers[] = basename($path);
+				pg_assert_true(($loaded !== false) && ($loaded < $found[0][1]), basename($path) . ' calls ' . $found[1][0] . '() before it loads the file');
+			}
+		}
+	}
+
+	$callers = array_values(array_unique($callers));
+	sort($callers);
+
+	pg_assert_same(array('add_return.php', 'orders.php', 'return_pieces.php', 'returns.php', 'returns_stock.php', 'view_return.php'), $callers);
 }
