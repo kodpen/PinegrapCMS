@@ -139,6 +139,7 @@ function pg_order_membership_take_back($order_id, $lines) {}
 function pg_event_tickets_return_refunded($order_id, $lines, $return) { db::$followed['tickets'] = $lines; }
 function pg_review_refresh_products($ids) {}
 function pg_return_order_fully_refunded($order_id) { return false; }
+function pg_review_order_refunded($order_id) {}
 function pg_order_auto_receipt_back($order_id) { db::$followed['receipt'] = $order_id; }
 function pg_order_cancel_commissions($order_id, $user_id) { db::$followed['commissions'] = (int) $order_id; return array('voided' => 1, 'stopped' => 0); }
 function pg_booking_deposit_order_refunded($order_id) { return false; }

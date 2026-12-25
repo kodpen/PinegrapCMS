@@ -411,18 +411,28 @@ function pg_order_sent_already_html($sent)
 
 /**
  * The update_order() recipient a mark sends: today's ship date and every
- * line shipped in full, as the bulk action sends, plus the typed numbers.
- * Pure.
+ * line shipped in full, as the bulk action sends, plus the typed numbers. A
+ * line whose shipped quantity was changed on the screen is sent as typed: the
+ * rest of it is not in the box. Pure.
  *
  * @param  array    $recipient ship_tos row: id, delivery_date
  * @param  array    $items     its order_items rows: id, quantity
  * @param  string   $today     Y-m-d
  * @param  array    $numbers   tracking_numbers of pg_order_opened_tracking_request()
+ * @param  array    $typed     items of pg_order_opened_shipped_request()
  * @return array
  */
-function pg_order_ship_mark_request($recipient, $items, $today, $numbers)
+function pg_order_ship_mark_request($recipient, $items, $today, $numbers, $typed = array())
 {
     $request = pg_shipping_bulk_mark_recipient($recipient, $items, $today);
+    // An emptied box names no quantity.
+    $typed = array_filter(array_column($typed, 'shipped_quantity', 'id'), 'strlen');
+
+    foreach ($request['items'] as $index => $item) {
+        if (isset($typed[$item['id']])) {
+            $request['items'][$index]['shipped_quantity'] = (int) $typed[$item['id']];
+        }
+    }
 
     if ($numbers) {
         $request['tracking_numbers'] = array_values($numbers);
@@ -455,7 +465,7 @@ function pg_order_ship_mark_read($order_id, $ship_to_id)
     }
 
     $items = db_items(
-        "SELECT id, quantity, shipped_quantity FROM order_items
+        "SELECT id, quantity, shipped_quantity, show_shipped_quantity FROM order_items
         WHERE ship_to_id = '" . $ship_to_id . "' AND order_id = '" . $order_id . "'");
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/pack_units.php');
     $items = pg_pack_items_refunded(is_array($items) ? $items : array(), $ship_to_id);

@@ -7,8 +7,8 @@
  * name" field (how the posted value is cleaned, when it is refused, and the
  * site's title and organization name written from it), the last screen's
  * sign-in grant, the marker that starts the site's people on the new
- * dashboard, and the enabled "Order Shipped" e-mail. Loaded by
- * install/index.php and includes/install_design_template.php.
+ * dashboard, the enabled "Order Shipped" e-mail and the owner of the sample
+ * records. Loaded by install/index.php and includes/install_design_template.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -57,6 +57,25 @@ function pg_install_from_baseline($starter_language, $design, $baseline_exists)
 function pg_install_writes_new_site_state($new_site_language)
 {
     return is_string($new_site_language) && ($new_site_language !== '');
+}
+
+// The query that gives a new site's sample records (posts, team members,
+// tickets) to the administrator the installation made, or '' when nothing is to
+// be given: a restored backup's records ('' as $new_site_language) are its
+// visitors' and stay theirs. The starter's dump holds no accounts, so its
+// samples name one that does not exist and would count as sent by visitors
+// (pg_form_visitor_sql()). The contact goes too: the dump does not hold it,
+// and a staff account's record with the contact of somebody else counts as
+// that person's. Pure.
+function pg_install_samples_owner_sql($new_site_language, $user_id)
+{
+    $user_id = (int) $user_id;
+
+    if (($user_id <= 0) || (pg_install_writes_new_site_state($new_site_language) == false)) {
+        return '';
+    }
+
+    return "UPDATE forms SET user_id = '" . $user_id . "', contact_id = '0', last_modified_user_id = '" . $user_id . "'";
 }
 
 // The encryption key the installation writes into data/config.php. A

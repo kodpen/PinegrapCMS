@@ -7,7 +7,8 @@
  * the endpoints refuse before they write an order, a line or a session
  * value. An order already placed is read by other pages, and a payment that
  * was already started may still be finished (pg_shop_off_refuse_return()).
- * What goes on without the shop is counted here for the switch to say.
+ * What goes on without the shop is counted here for the switch to say, and
+ * what the shop still owes stays open by what it holds (pg_shop_part_open()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -32,6 +33,48 @@ function pg_shop_off($on = null)
     }
 
     return !$on;
+}
+
+/**
+ * Whether a part of the shop is open: always while the shop is on; while it
+ * is off, what it still owes stays open as long as the part holds a record.
+ * Every screen, job and endpoint of such a part asks here instead of the
+ * switch, after the person's rights. A part is asked once a request. The
+ * counter sale (counter) is open while the shop or the ERP is on.
+ *
+ * @param string    $part orders, returns, subscriptions, parcels, credit or
+ *                        counter
+ * @param bool|null $on   null reads the site's switch
+ * @return bool
+ */
+function pg_shop_part_open($part, $on = null)
+{
+    static $held = array();
+
+    if (!pg_shop_off($on)) {
+        return true;
+    }
+
+    if (!isset($held[$part])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/shop_owed.php');
+        $held[$part] = pg_shop_owed_holds($part);
+    }
+
+    return $held[$part];
+}
+
+/**
+ * Ends the request with an error screen while a part of the shop is closed
+ * (pg_shop_part_open()).
+ *
+ * @param string $part
+ * @return void
+ */
+function pg_shop_part_refuse($part)
+{
+    if (!pg_shop_part_open($part)) {
+        output_error(lang('E-commerce is not enabled on this site.'));
+    }
 }
 
 /**
@@ -220,18 +263,23 @@ function pg_shop_off_refuse()
 
 /**
  * Whether the designer's order view may go on to the order asked for: always
- * while the shop is on, only to the order this session has just completed
- * while it is off. The widget's own access rule still decides who reads the
- * order. Pure with $on given.
+ * while the shop is on; while it is off, to the order this session has just
+ * completed, and to any other while the shop holds placed orders. The
+ * widget's own access rule still decides who reads the order.
  *
  * @param mixed     $order_id           the order asked for, 0 for none
  * @param mixed     $completed_order_id the session's completed order, 0 for none
  * @param bool|null $on                 null reads the site's switch
+ * @param bool|null $open               null asks pg_shop_part_open('orders')
  * @return bool
  */
-function pg_shop_off_order_drawn($order_id, $completed_order_id, $on = null)
+function pg_shop_off_order_drawn($order_id, $completed_order_id, $on = null, $open = null)
 {
-    return !pg_shop_off($on) || (((int) $order_id > 0) && ((int) $order_id === (int) $completed_order_id));
+    if (!pg_shop_off($on) || (((int) $order_id > 0) && ((int) $order_id === (int) $completed_order_id))) {
+        return true;
+    }
+
+    return ((int) $order_id > 0) && (($open === null) ? pg_shop_part_open('orders', $on) : (bool) $open);
 }
 
 /**

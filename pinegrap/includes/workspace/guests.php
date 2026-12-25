@@ -2381,11 +2381,11 @@ function ws_guest_vote($context, $poll_id, $option_ids, $other_text = '')
         return array('ok' => false, 'error' => $worded['error']);
     }
 
-    db("DELETE FROM ws_poll_votes WHERE poll_id = '" . (int) $poll['id'] . "' AND user_id = 0 AND guest_id = '" . $guest_id . "'");
+    require_once(dirname(__FILE__) . '/poll_vote_write.php');
+    $written = ws_poll_vote_write((int) $poll['id'], 0, $guest_id, $chosen, $other_id, $text);
 
-    foreach ($chosen as $option_id) {
-        db("INSERT IGNORE INTO ws_poll_votes SET poll_id = '" . (int) $poll['id'] . "', option_id = '" . (int) $option_id . "', user_id = 0, guest_id = '" . $guest_id . "',
-            created_at = '" . time() . "'" . ((($other_id > 0) && ($option_id === $other_id)) ? ", other_text = '" . e($text) . "'" : ''));
+    if (!$written['ok']) {
+        return array('ok' => false, 'error' => $written['error']);
     }
 
     ws_message_touch($poll['message_id']);

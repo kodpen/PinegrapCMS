@@ -92,7 +92,9 @@ function pg_offline_payment_widget_choice($cfg)
  * Whether a checkout page offers offline payment on every order: the switch
  * of the widget the page carries, read as it is now, else the flag of the
  * page's settings row. The row follows the switch at the page's next view; a
- * form posted before that is weighed by the switch.
+ * form posted before that is weighed by the switch. A page that is no
+ * checkout any more says nothing (pg_checkout_page_now()): its row stays for
+ * the day it is one again.
  *
  * @param string $type_value express_order or order_preview
  * @param int    $page_id
@@ -101,9 +103,29 @@ function pg_offline_payment_widget_choice($cfg)
  */
 function pg_checkout_page_offline_always($type_value, $page_id, $stored)
 {
-    $choice = pg_offline_payment_widget_choice(pg_checkout_page_widget($page_id, $type_value));
+    $now = pg_checkout_page_now($type_value, $page_id);
+
+    if ($now === null) {
+        return 0;
+    }
+
+    $choice = pg_offline_payment_widget_choice($now['widget']);
 
     return ($choice !== null) ? $choice : (((int) $stored === 1) ? 1 : 0);
+}
+
+/**
+ * A page's flag as its checkout draws it: a draft opened by staff offers what
+ * its submit is given, the site's rule. A background render (the designer's
+ * Preview) shows the page as it will be on the site.
+ *
+ * @param int   $page_id
+ * @param mixed $always the page's flag
+ * @return mixed
+ */
+function pg_checkout_page_drawn_always($page_id, $always)
+{
+    return (pg_preview_as_may_write() && pg_checkout_page_off_site($page_id)) ? 0 : $always;
 }
 
 /**
@@ -127,7 +149,7 @@ function pg_express_order_offline_offered($page_id, $cfg, $order_id)
 
     $allowed = ((int) $order_id > 0) ? db_value("SELECT offline_payment_allowed FROM orders WHERE id = '" . (int) $order_id . "'") : 0;
 
-    return pg_offline_payment_offered($always, $allowed);
+    return pg_offline_payment_offered(pg_checkout_page_drawn_always($page_id, $always), $allowed);
 }
 
 /**
@@ -150,34 +172,26 @@ function pg_express_order_offline_store($page_id, $cfg)
 
 /**
  * The checkout pages on the site that offer offline payment on every order,
- * by name: the classic pages and the designed ones. A row left by a widget
- * its page no longer carries is no checkout.
+ * by name: the pages pg_checkout_page_offline_always() accepts, classic and
+ * designed.
  *
  * @return array rows of page_id, page_name
  */
 function pg_offline_payment_always_pages()
 {
     $pages = array();
-    $away = pg_designer_not_binned_sql_for(pg_page_off_site_folder_ids(), 'page.page_folder');
 
-    foreach (array('express_order' => 'express order', 'order_preview' => 'order preview') as $type_value => $page_type) {
+    foreach (array('express_order', 'order_preview') as $type_value) {
         $rows = (array) db_items(
-            "SELECT page.page_id, page.page_name, page.page_type, settings.offline_payment_always_allowed AS page_always
+            "SELECT page.page_id, page.page_name, settings.offline_payment_always_allowed AS page_always
              FROM " . $type_value . "_pages AS settings
              INNER JOIN page ON page.page_id = settings.page_id
-             WHERE page.page_name <> ''" . $away);
+             WHERE page.page_name <> ''");
 
         foreach ($rows as $row) {
             $page_id = (int) $row['page_id'];
-            $widget = pg_checkout_page_widget($page_id, $type_value);
 
-            if (($widget === null) && ($row['page_type'] !== $page_type)) {
-                continue;
-            }
-
-            $choice = pg_offline_payment_widget_choice($widget);
-
-            if ((($choice !== null) ? $choice : (int) $row['page_always']) === 1) {
+            if (pg_checkout_page_offline_always($type_value, $page_id, $row['page_always']) === 1) {
                 $pages[$page_id] = array('page_id' => $page_id, 'page_name' => (string) $row['page_name']);
             }
         }

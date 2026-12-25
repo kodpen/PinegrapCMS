@@ -229,7 +229,7 @@ function pg_pick_ship_by($ship_date, $paid_at, $handling_days)
  */
 function pg_pick_wave_rule_match(array $address, array $rule)
 {
-    if (empty($address['paid']) || !empty($address['shipped']) || !empty($address['packed']) || !empty($address['in_wave'])) {
+    if (empty($address['paid']) || !empty($address['shipped']) || !empty($address['packed']) || !empty($address['in_wave']) || !empty($address['proof'])) {
         return false;
     }
 

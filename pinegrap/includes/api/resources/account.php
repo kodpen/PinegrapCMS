@@ -913,6 +913,7 @@ function api_notification_subjects() {
 		'oversold'      => array('order', 'order_id'),
 		'access_waits'  => array('order', 'order_id'),
 		'gift_cards_wait' => array('order', 'order_id'),
+		'order_proof'   => array('order', 'order_id'),
 		'subscription_no_card' => array('order', 'order_id'),
 		'form_submited' => array('form_submission', 'form_id'),
 		'new_comment'   => array('comment', 'comment_id'),

@@ -1560,11 +1560,11 @@ function ws_poll_vote($viewer, $poll, $option_ids, $other_text = '')
         }
     }
 
-    db("DELETE FROM ws_poll_votes WHERE poll_id = '" . (int) $poll['id'] . "' AND user_id = '" . (int) $viewer['id'] . "'");
+    require_once(dirname(__FILE__) . '/poll_vote_write.php');
+    $written = ws_poll_vote_write((int) $poll['id'], (int) $viewer['id'], 0, $chosen, $other_id, $text, $question);
 
-    foreach ($chosen as $option_id) {
-        db("INSERT IGNORE INTO ws_poll_votes SET poll_id = '" . (int) $poll['id'] . "', option_id = '" . (int) $option_id . "', user_id = '" . (int) $viewer['id'] . "',
-            created_at = '" . time() . "'" . ((($other_id > 0) && ($option_id === $other_id)) ? ", other_text = '" . e($text) . "'" : ''));
+    if (!$written['ok']) {
+        return $written;
     }
 
     // The answer as a line of the conversation, before the box is touched so
@@ -1679,6 +1679,10 @@ function ws_poll_close($viewer, $poll)
     foreach ((array) db_items("SELECT id, label FROM ws_poll_options WHERE poll_id = '" . (int) $poll['id'] . "' ORDER BY sort, id") as $option) {
         $labels[(int) $option['id']] = (string) $option['label'];
     }
+
+    // A vote being written this moment is still counted.
+    require_once(dirname(__FILE__) . '/poll_vote_write.php');
+    ws_poll_votes_wait((int) $poll['id']);
 
     // A guest of the room votes with user_id 0 and their own guest_id.
     $guest_votes = function_exists('ws_guest_votes_ready') && ws_guest_votes_ready();

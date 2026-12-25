@@ -4582,12 +4582,15 @@ function update_submitted_form_address_name($submitted_form_id, $own_save = true
 {
     // The address name comes from a slug field of a collection form when it
     // has a value, else from the Title field (the one with the RSS title
-    // setting). For pretty URLs we do not support multiple title fields.
+    // setting) that visitors may read. For pretty URLs we do not support
+    // multiple title fields.
     $slug = pg_coll_ready() ? "(form_fields.collection_kind = 'slug') OR " : '';
     $rows = db_items("SELECT
             form_data.data,
             " . ($slug !== '' ? 'form_fields.collection_kind' : "''") . " AS kind,
-            form_fields.rss_field AS rss
+            form_fields.id,
+            form_fields.rss_field AS rss,
+            form_fields.office_use_only
 
         FROM form_data
 
@@ -4616,8 +4619,9 @@ function update_submitted_form_address_name($submitted_form_id, $own_save = true
     if (!$own_save && ($stored_name === '') && (pg_address_name_of_ascii(pg_transliterate_to_ascii($title)) === '')) {
         return '';
     }
-    // A name made of this title before the table knew its letters stays.
-    if (pg_address_name_kept($stored_name, $title)) {
+    // A name made of this title before the table knew its letters stays, and
+    // one of a record whose title is for office use only.
+    if (pg_address_name_kept($stored_name, $title) || pg_coll_address_stays($stored_name, $rows)) {
         return $stored_name;
     }
     if ($address_name != '') {
@@ -5293,7 +5297,9 @@ function get_unique_username($username, $number = 0)
         return get_unique_username($username, $number + 1);
     }
 }
-function get_submitted_form_title($id)
+// $edits: whether it is for somebody who may edit the form's records; anybody
+// else reads the title fields that are not for office use only.
+function get_submitted_form_title($id, $edits = false)
 {
     // Get title values for this submitted form.  The title field is the one where the RSS title
     // setting is enabled for the field.  There can be multiple title fields (e.g. first name, last name).
@@ -5301,7 +5307,9 @@ function get_submitted_form_title($id)
 
             form_data.data,
 
-            form_data.type
+            form_data.type,
+
+            form_fields.office_use_only
 
         FROM form_data
 
@@ -5316,7 +5324,7 @@ function get_submitted_form_title($id)
         ORDER BY form_fields.sort_order ASC");
     $combined_title = '';
     // Loop through the title values, in order to prepare the combined title.
-    foreach ($titles as $title) {
+    foreach (pg_form_list_view_search_fields((array) $titles, $edits) as $title) {
         // If the title contains HTML, from a rich-text editor field,
         // and the title is not blank, then convert HTML to plain-text,
         // because HTML is not supported in the title tag.  It was necessary
@@ -5473,6 +5481,11 @@ function smart_cache($file_name)
 // If you don't store user_id in the session it will fall back to sessionusername.
 function who_is_online($check_time = 50)
 {
+    // Staff in a customer's account ("Log in as User"): the customer is not here.
+    if (!empty($_SESSION['software']['logged_in_as_different_user'])) {
+        return;
+    }
+
     // normalize check time (default 50 seconds)
     $ct = (int) $check_time;
     if ($ct <= 0) {

@@ -39,6 +39,7 @@ function guest_page_language_test_pages()
 		'feedback.php'                => 'first',
 		'launch_summary.php'          => 'first',
 		'privacy_download.php'        => 'first',
+		'proof.php'                   => 'first',
 		'subscription_card.php'       => 'first',
 		'workspace_approval.php'      => 'first',
 		'workspace_guest.php'         => 'first',

@@ -1065,7 +1065,8 @@ function erp_audit_erase_account_sentence($line, array $titles, $name, array $se
  * @param string[] $emails  the person's addresses, in lower case
  * @param string[] $shared  those of them another living record has
  * @return array  changes: line id => column => new value; left: how many
- *                lines keep a shared address
+ *                lines keep a shared address; titles: those the accounts have
+ *                and had
  */
 function erp_audit_erase_changes(array $account_ids, array $fields, $name, $token, array $emails = array(), array $shared = array())
 {
@@ -1076,7 +1077,7 @@ function erp_audit_erase_changes(array $account_ids, array $fields, $name, $toke
 
         return array('changes' => array_map(function ($line) {
             return array('description' => $line);
-        }, $mails['lines']), 'left' => $mails['left']);
+        }, $mails['lines']), 'left' => $mails['left'], 'titles' => array());
     }
 
     $in = implode(', ', $account_ids);
@@ -1171,7 +1172,7 @@ function erp_audit_erase_changes(array $account_ids, array $fields, $name, $toke
     }
 
     if (!$only) {
-        return array('changes' => $changes, 'left' => $mails['left']);
+        return array('changes' => $changes, 'left' => $mails['left'], 'titles' => $titles);
     }
 
     // The log lines of the other requests.
@@ -1196,7 +1197,7 @@ function erp_audit_erase_changes(array $account_ids, array $fields, $name, $toke
         $changes[$id] = array('description' => $line);
     }
 
-    return array('changes' => $changes, 'left' => $mails['left']);
+    return array('changes' => $changes, 'left' => $mails['left'], 'titles' => $titles);
 }
 
 /**

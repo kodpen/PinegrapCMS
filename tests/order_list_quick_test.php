@@ -486,6 +486,9 @@ function test_order_list_quick_value_and_html()
 	pg_assert_contains('href="view_orders.php?quick="', $html, 'All clears the filter');
 	pg_assert_contains('<span class="pg-seg-count pg-tabular">' . pg_format_number(1234, 0) . '</span>', $html, 'each filter\'s count');
 	pg_assert_same(5, substr_count($html, 'pg-seg-item'), 'All and the four filters');
+	pg_assert_contains('href="view_orders.php?quick=proof">' . h(lang('Waiting for proof approval')) . ' <span class="pg-seg-count pg-tabular">2<', pg_order_list_quick_html('', array('n_proof' => 2)), 'the proofs\' filter while an order waits');
+	pg_assert_contains('is-active" aria-current="true" href="view_orders.php?quick=proof"', pg_order_list_quick_html('proof', array('n_proof' => 0)), 'and while it is on');
+	pg_assert_false(strpos(pg_order_list_quick_html('', array('n_proof' => 0)), 'quick=proof') !== false, 'a shop that sends no proofs is not offered it');
 	pg_assert_false(strpos(pg_order_list_quick_html('', array()), 'pg-seg-count') !== false, 'no counts, none drawn');
 }
 
